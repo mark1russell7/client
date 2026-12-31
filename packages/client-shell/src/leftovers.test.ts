@@ -149,6 +149,40 @@ describe("a sweep", () => {
     expect(span).toMatchObject({ attributes: { "error.type": "timeout", [SWEEP_ATTRIBUTES.alive]: 1 }, status: { code: SpanStatusCode.ERROR } });
   });
 
+  it("ends a process that lost its marked parent, and leaves a new process with the same id", async () => {
+    // 10 has the mark and ends at SIGTERM. Its children 11, 12 and 13 wrote over their variables, so only the parent named them.
+    const start: Record<number, number> = { 10: 100, 11: 110, 12: 120, 13: 130 };
+    let parent = 10;
+    const reads: ProcessReads = {
+      pids: () => Object.keys(start).map(Number),
+      read: (pid, file) => {
+        const time = start[pid];
+        if (time === undefined) return null;
+        if (file === "stat") return `${pid} (a (b) c) S ${pid === 10 ? 1 : parent} ${"0 ".repeat(17)}${time} 0`;
+        return file === "environ" && pid === 10 ? `${VARIABLE}=s-1:5\0` : "";
+      },
+    };
+    const sent: string[] = [];
+    let now = 0;
+    const io: SweepIo = {
+      now: () => now,
+      pause: async (ms) => void (now += ms),
+      signal: (pid, signal) => {
+        sent.push(`${signal} ${pid}`);
+        if (pid === 10) {
+          delete start[10];
+          parent = 1;
+        }
+        if (pid === 12) delete start[12];
+        // 13 ends, and the system gives its id to a new process
+        if (pid === 13) start[13] = 999;
+        if (signal === "SIGKILL") delete start[pid];
+      },
+    };
+    expect(await sweepRun(mark("s-1:5"), { reads, self: 0, io })).toEqual({ left: 4, killed: 1, alive: [] });
+    expect(sent).toEqual(["SIGTERM 10", "SIGTERM 11", "SIGTERM 12", "SIGTERM 13", "SIGKILL 11"]);
+  });
+
   it("ends its span when a read throws", async () => {
     await expect(sweepProcesses(() => { throw new TypeError("no table"); })).rejects.toThrow("no table");
     const [span] = await capture.spans();

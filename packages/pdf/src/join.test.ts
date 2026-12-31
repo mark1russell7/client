@@ -98,6 +98,12 @@ describe("joinPdf", () => {
     expect((error as CliToolError).exitCode).toBe(1);
   });
 
+  it("throws for a pdfunite that something stopped, also with the exit code 0", async () => {
+    const shell = fakeShell({ exitCode: 0, timedOut: true, timeLimitMs: 50, signal: "SIGTERM" });
+    const error = await joinPdf({ files: ["a.pdf"], output: join(folder, "late.pdf") }, { client: shell.client }).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ message: "pdfunite failed (the time limit of 50 ms stopped it):", exitCode: 1, end: { timedOut: true } });
+  });
+
   it("gives the standard output when pdfunite fails with no standard error", async () => {
     const shell = fakeShell({ exitCode: 99, stdout: "pdfunite version 24.02.0\n" });
     await expect(joinPdf({ files: ["a.pdf"], output: join(folder, "c.pdf"), tool: "" }, { client: shell.client })).rejects.toThrow(

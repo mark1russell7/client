@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-predicatesManifest: dist/manifest.d.ts#manifest
-predicatesModule: dist/module.d.ts#predicatesModule
-registerPredicatesProcedures: dist/module.d.ts#registerPredicatesProcedures
+predicatesManifest: .:predicatesManifest#manifest
+predicatesModule: .#predicatesModule
+registerPredicatesProcedures: .#registerPredicatesProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#predicatesModule
-predicatesManifest: dist/manifest.d.ts#manifest
-predicatesModule: dist/module.d.ts#predicatesModule
-registerPredicatesProcedures: dist/module.d.ts#registerPredicatesProcedures
+default: .#predicatesModule
+predicatesManifest: .:predicatesManifest#manifest
+predicatesModule: .#predicatesModule
+registerPredicatesProcedures: .#registerPredicatesProcedures
 
 ## ./register (dist/register.d.ts): names
 
-predicatesManifest: dist/manifest.d.ts#manifest
-predicatesModule: dist/module.d.ts#predicatesModule
-registerPredicatesProcedures: dist/module.d.ts#registerPredicatesProcedures
+predicatesManifest: .:predicatesManifest#manifest
+predicatesModule: .#predicatesModule
+registerPredicatesProcedures: .#registerPredicatesProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#predicatesModule
+### .#predicatesModule
 export declare const predicatesModule: ProcedureModule;
 
-### dist/module.d.ts#registerPredicatesProcedures
+### .#registerPredicatesProcedures
 export declare function registerPredicatesProcedures(registry?: ProcedureRegistry): void;
+
+### .:predicatesManifest#manifest
+export declare const manifest: ExportsManifest;

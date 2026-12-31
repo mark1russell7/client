@@ -6,438 +6,341 @@
 
 ## . (dist/index.d.ts): names
 
-type ArgValue: dist/cli/argv.d.ts#ArgValue
-CLI_TOOL_ATTRIBUTES: dist/cli/telemetry.d.ts#CLI_TOOL_ATTRIBUTES
-CLI_TOOL_DURATION: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION
-CLI_TOOL_DURATION_BUCKETS: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION_BUCKETS
-CLI_TOOL_FAILURE_EVENT: dist/cli/telemetry.d.ts#CLI_TOOL_FAILURE_EVENT
-CLI_TOOL_SCOPE: dist/cli/telemetry.d.ts#CLI_TOOL_SCOPE
-COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
-type CliProgram: dist/cli/program.d.ts#CliProgram
-type CliRunOptions: dist/cli/tool.d.ts#CliRunOptions
-type CliShellInput: dist/cli/tool.d.ts#CliShellInput
-type CliTool: dist/cli/tool.d.ts#CliTool
-type CliToolAttributeValue: dist/cli/telemetry.d.ts#CliToolAttributeValue
-type CliToolContext: dist/cli/tool.d.ts#CliToolContext
-CliToolError: dist/cli/tool.d.ts#CliToolError
-type CliToolJsonOutput: dist/cli/output.d.ts#CliToolJsonOutput
-type CliToolOptions: dist/cli/tool.d.ts#CliToolOptions
-type CliToolOutput: dist/cli/output.d.ts#CliToolOutput
-type CliToolOutputFields: dist/cli/output.d.ts#CliToolOutputFields
-type CommandEnd: dist/command/trace.d.ts#CommandEnd
-type CommandLineRead: dist/command/parse.d.ts#CommandLineRead
-type CommandLineReason: dist/command/parse.d.ts#CommandLineReason
-type CommandOptions: dist/command/run.d.ts#CommandOptions
-type CommandResult: dist/command/run.d.ts#CommandResult
-type CommandSecrets: dist/command/failure-words.d.ts#CommandSecrets
-type CommandSpan: dist/command/trace.d.ts#CommandSpan
-type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
-DEFAULT_MAX_LINE_LENGTH: dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
-DEFAULT_MAX_OUTPUT_BYTES: dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
-EXEC_MAX_BUFFER: dist/command/exec.d.ts#EXEC_MAX_BUFFER
-type ExecProgramError: dist/command/exec.d.ts#ExecProgramError
-type ExecProgramOptions: dist/command/exec.d.ts#ExecProgramOptions
-type ExecProgramSyncOptions: dist/command/exec.d.ts#ExecProgramSyncOptions
-FLAG_NAME: dist/cli/argv.d.ts#FLAG_NAME
-FOLLOW_BUFFER_BYTES: dist/command/processes.d.ts#FOLLOW_BUFFER_BYTES
-type FindProgramOptions: dist/cli/search.d.ts#FindProgramOptions
-type FollowOptions: dist/command/processes.d.ts#FollowOptions
-HOMEBREW_FOLDERS: dist/cli/search.d.ts#HOMEBREW_FOLDERS
-type LineSplitter: dist/command/lines.d.ts#LineSplitter
-type LineSplitterOptions: dist/command/lines.d.ts#LineSplitterOptions
-type ManagedProcessInfo: dist/command/processes.d.ts#ManagedProcessInfo
-type OtherProgram: dist/cli/search.d.ts#OtherProgram
-OutputLimitError: dist/command/limit.d.ts#OutputLimitError
-type ProcessFollowItem: dist/command/processes.d.ts#ProcessFollowItem
-type ProcessOutputChunk: dist/command/processes.d.ts#ProcessOutputChunk
-type ProcessOutputListener: dist/command/processes.d.ts#ProcessOutputListener
-ProcessRegistry: dist/command/processes.d.ts#ProcessRegistry
-type ProgramEnv: dist/cli/search.d.ts#ProgramEnv
-type ProgramError: dist/command/exec.d.ts#ProgramError
-ProgramMissingError: dist/cli/search.d.ts#ProgramMissingError
-type ProgramSpawnOptions: dist/command/spawn.d.ts#ProgramSpawnOptions
-type ProgramSpec: dist/cli/search.d.ts#ProgramSpec
-SHELL_TRACER_NAME: dist/command/trace.d.ts#SHELL_TRACER_NAME
-type ShellExecInput: dist/types.d.ts#ShellExecInput
-ShellExecInputSchema: dist/types.d.ts#ShellExecInputSchema
-type ShellExecOutput: dist/types.d.ts#ShellExecOutput
-type ShellLockReadInput: dist/types.d.ts#ShellLockReadInput
-ShellLockReadInputSchema: dist/types.d.ts#ShellLockReadInputSchema
-type ShellLockReadOutput: dist/types.d.ts#ShellLockReadOutput
-type ShellParseInput: dist/types.d.ts#ShellParseInput
-ShellParseInputSchema: dist/types.d.ts#ShellParseInputSchema
-type ShellParseOutput: dist/types.d.ts#ShellParseOutput
-type ShellRunInput: dist/types.d.ts#ShellRunInput
-ShellRunInputSchema: dist/types.d.ts#ShellRunInputSchema
-type ShellRunOutput: dist/types.d.ts#ShellRunOutput
-type ShellStreamInput: dist/types.d.ts#ShellStreamInput
-ShellStreamInputSchema: dist/types.d.ts#ShellStreamInputSchema
-type ShellStreamItem: dist/types.d.ts#ShellStreamItem
-type ShellWhichInput: dist/types.d.ts#ShellWhichInput
-ShellWhichInputSchema: dist/types.d.ts#ShellWhichInputSchema
-type ShellWhichOutput: dist/types.d.ts#ShellWhichOutput
-type SpawnOptions: dist/command/spawn.d.ts#SpawnOptions
-type StartProcessOptions: dist/command/processes.d.ts#StartProcessOptions
-type StopResult: dist/command/processes.d.ts#StopResult
-type StreamCommandOptions: dist/command/stream.d.ts#StreamCommandOptions
-TRACE_ENV: dist/command/trace.d.ts#TRACE_ENV
-buildArgv: dist/cli/argv.d.ts#buildArgv
-cliArg: dist/cli/argv.d.ts#cliArg
-cliToolErrorType: dist/cli/telemetry.d.ts#cliToolErrorType
-cliToolJsonOutputSchema: dist/cli/output.d.ts#cliToolJsonOutputSchema
-cliToolOutputFields: dist/cli/output.d.ts#cliToolOutputFields
-cliToolOutputSchema: dist/cli/output.d.ts#cliToolOutputSchema
-createLineSplitter: dist/command/lines.d.ts#createLineSplitter
-defineCliTool: dist/cli/tool.d.ts#defineCliTool
-execPathProgram: dist/cli/program.d.ts#execPathProgram
-execProgram: dist/command/exec.d.ts#execProgram
-execProgramSync: dist/command/exec.d.ts#execProgramSync
-findInPath: dist/cli/program.d.ts#findInPath
-findProgram: dist/cli/search.d.ts#findProgram
-killTree: dist/command/tree-kill.d.ts#killTree
-limitError: dist/command/limit.d.ts#limitError
-nodeScript: dist/cli/program.d.ts#nodeScript
-parseJsonDocument: dist/cli/argv.d.ts#parseJsonDocument
-parseJsonOutput: dist/cli/argv.d.ts#parseJsonOutput
-processes: dist/command/processes.d.ts#processes
-programCandidates: dist/cli/search.d.ts#programCandidates
-programError: dist/command/exec.d.ts#programError
-programFilesFolders: dist/cli/search.d.ts#programFilesFolders
-programNotFound: dist/cli/search.d.ts#programNotFound
-readCommandLine: dist/command/parse.d.ts#readCommandLine
-readWithin: dist/command/limit.d.ts#readWithin
-registerShellProcedures: dist/module.d.ts#registerShellProcedures
-requireProgram: dist/cli/search.d.ts#requireProgram
-runCommand: dist/command/run.d.ts#runCommand
-shellExec: dist/procedures/shell/exec.d.ts#shellExec
-shellLockRead: dist/procedures/shell/lock/read.d.ts#shellLockRead
-shellRun: dist/procedures/shell/run.d.ts#shellRun
-shellStream: dist/procedures/shell/stream.d.ts#shellStream
-shellWhich: dist/procedures/shell/which.d.ts#shellWhich
-spawnProgram: dist/command/spawn.d.ts#spawnProgram
-spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
-startCommandSpan: dist/command/trace.d.ts#startCommandSpan
-streamCommand: dist/command/stream.d.ts#streamCommand
-withinLimit: dist/command/limit.d.ts#withinLimit
+type ArgValue: .#ArgValue
+CLI_TOOL_ATTRIBUTES: .#CLI_TOOL_ATTRIBUTES
+CLI_TOOL_DURATION: .#CLI_TOOL_DURATION
+CLI_TOOL_DURATION_BUCKETS: .#CLI_TOOL_DURATION_BUCKETS
+CLI_TOOL_FAILURE_EVENT: .#CLI_TOOL_FAILURE_EVENT
+CLI_TOOL_SCOPE: .#CLI_TOOL_SCOPE
+COMMAND_SPAN_ATTRIBUTES: .#COMMAND_SPAN_ATTRIBUTES
+type CliProgram: .#CliProgram
+type CliRunOptions: .#CliRunOptions
+type CliShellInput: .#CliShellInput
+type CliTool: .#CliTool
+type CliToolAttributeValue: .#CliToolAttributeValue
+type CliToolContext: .#CliToolContext
+CliToolError: .#CliToolError
+type CliToolJsonOutput: .#CliToolJsonOutput
+type CliToolOptions: .#CliToolOptions
+type CliToolOutput: .#CliToolOutput
+type CliToolOutputFields: .#CliToolOutputFields
+type CommandEnd: .#CommandEnd
+type CommandExitItem: .#CommandExitItem
+type CommandLineRead: .#CommandLineRead
+type CommandLineReason: .#CommandLineReason
+type CommandOptions: .#CommandOptions
+type CommandOutcome: .#CommandOutcome
+type CommandOutcomeFields: .#CommandOutcomeFields
+type CommandResult: .#CommandResult
+type CommandSecrets: .#CommandSecrets
+type CommandSpan: .#CommandSpan
+type CommandStreamItem: .#CommandStreamItem
+DEFAULT_MAX_LINE_LENGTH: .#DEFAULT_MAX_LINE_LENGTH
+DEFAULT_MAX_OUTPUT_BYTES: .#DEFAULT_MAX_OUTPUT_BYTES
+END_GRACE_MS: .#END_GRACE_MS
+EXEC_MAX_BUFFER: .#EXEC_MAX_BUFFER
+type EndCommandOptions: .#EndCommandOptions
+type ExecProgramError: .#ExecProgramError
+type ExecProgramOptions: .#ExecProgramOptions
+type ExecProgramSyncOptions: .#ExecProgramSyncOptions
+FLAG_NAME: .#FLAG_NAME
+FOLLOW_BUFFER_BYTES: .#FOLLOW_BUFFER_BYTES
+type FindProgramOptions: .#FindProgramOptions
+type FollowOptions: .#FollowOptions
+HOMEBREW_FOLDERS: .#HOMEBREW_FOLDERS
+type LineSplitter: .#LineSplitter
+type LineSplitterOptions: .#LineSplitterOptions
+type ManagedProcessInfo: .#ManagedProcessInfo
+NO_END_CODE: .#NO_END_CODE
+type OtherProgram: .#OtherProgram
+OutputLimitError: .#OutputLimitError
+type ProcessFollowItem: .#ProcessFollowItem
+type ProcessOutputChunk: .#ProcessOutputChunk
+type ProcessOutputListener: .#ProcessOutputListener
+ProcessRegistry: .#ProcessRegistry
+type ProgramEnv: .#ProgramEnv
+type ProgramError: .#ProgramError
+ProgramMissingError: .#ProgramMissingError
+type ProgramSpawnOptions: .#ProgramSpawnOptions
+type ProgramSpec: .#ProgramSpec
+SHELL_TRACER_NAME: .#SHELL_TRACER_NAME
+type ShellExecInput: .#ShellExecInput
+ShellExecInputSchema: .#ShellExecInputSchema
+type ShellExecOutput: .#ShellExecOutput
+type ShellLockReadInput: .#ShellLockReadInput
+ShellLockReadInputSchema: .#ShellLockReadInputSchema
+type ShellLockReadOutput: .#ShellLockReadOutput
+type ShellParseInput: .#ShellParseInput
+ShellParseInputSchema: .#ShellParseInputSchema
+type ShellParseOutput: .#ShellParseOutput
+type ShellRunInput: .#ShellRunInput
+ShellRunInputSchema: .#ShellRunInputSchema
+type ShellRunOutput: .#ShellRunOutput
+type ShellStreamInput: .#ShellStreamInput
+ShellStreamInputSchema: .#ShellStreamInputSchema
+type ShellStreamItem: .#ShellStreamItem
+type ShellWhichInput: .#ShellWhichInput
+ShellWhichInputSchema: .#ShellWhichInputSchema
+type ShellWhichOutput: .#ShellWhichOutput
+type SpawnOptions: .#SpawnOptions
+type StartProcessOptions: .#StartProcessOptions
+type StopResult: .#StopResult
+type StreamCommandOptions: .#StreamCommandOptions
+TRACE_ENV: .#TRACE_ENV
+answerCode: .#answerCode
+buildArgv: .#buildArgv
+cliArg: .#cliArg
+cliToolErrorType: .#cliToolErrorType
+cliToolJsonOutputSchema: .#cliToolJsonOutputSchema
+cliToolOutputFields: .#cliToolOutputFields
+cliToolOutputSchema: .#cliToolOutputSchema
+commandFailure: .#commandFailure
+commandOutcomeFields: .#commandOutcomeFields
+createLineSplitter: .#createLineSplitter
+defineCliTool: .#defineCliTool
+endCommand: .#endCommand
+endWords: .#endWords
+execPathProgram: .#execPathProgram
+execProgram: .#execProgram
+execProgramSync: .#execProgramSync
+findInPath: .#findInPath
+findProgram: .#findProgram
+killTree: .#killTree
+limitError: .#limitError
+nodeScript: .#nodeScript
+outcomeOf: .#outcomeOf
+parseJsonDocument: .#parseJsonDocument
+parseJsonOutput: .#parseJsonOutput
+processes: .#processes
+programCandidates: .#programCandidates
+programError: .#programError
+programFilesFolders: .#programFilesFolders
+programNotFound: .#programNotFound
+readCommandLine: .#readCommandLine
+readWithin: .#readWithin
+registerShellProcedures: .#registerShellProcedures
+requireProgram: .#requireProgram
+runCommand: .#runCommand
+shellExec: .#shellExec
+shellLockRead: .#shellLockRead
+shellRun: .#shellRun
+shellStream: .#shellStream
+shellWhich: .#shellWhich
+spawnProgram: .#spawnProgram
+spawnProgramSync: .#spawnProgramSync
+startCommandSpan: .#startCommandSpan
+stopWords: .#stopWords
+streamCommand: .#streamCommand
+withinLimit: .#withinLimit
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#shellModule
-registerShellProcedures: dist/module.d.ts#registerShellProcedures
-shellModule: dist/module.d.ts#shellModule
+default: ./module#shellModule
+registerShellProcedures: .#registerShellProcedures
+shellModule: ./module#shellModule
 
 ## ./register (dist/register.d.ts): names
 
-registerShellProcedures: dist/module.d.ts#registerShellProcedures
-shellModule: dist/module.d.ts#shellModule
+registerShellProcedures: .#registerShellProcedures
+shellModule: ./module#shellModule
 
 ## ./command (dist/command/index.d.ts): names
 
-COMMAND_SPAN_ATTRIBUTES: dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
-type CommandEnd: dist/command/trace.d.ts#CommandEnd
-type CommandLineRead: dist/command/parse.d.ts#CommandLineRead
-type CommandLineReason: dist/command/parse.d.ts#CommandLineReason
-type CommandOptions: dist/command/run.d.ts#CommandOptions
-type CommandResult: dist/command/run.d.ts#CommandResult
-type CommandSecrets: dist/command/failure-words.d.ts#CommandSecrets
-type CommandSpan: dist/command/trace.d.ts#CommandSpan
-type CommandStreamItem: dist/command/stream.d.ts#CommandStreamItem
-DEFAULT_MAX_LINE_LENGTH: dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
-DEFAULT_MAX_OUTPUT_BYTES: dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
-EXEC_MAX_BUFFER: dist/command/exec.d.ts#EXEC_MAX_BUFFER
-type ExecProgramError: dist/command/exec.d.ts#ExecProgramError
-type ExecProgramOptions: dist/command/exec.d.ts#ExecProgramOptions
-type ExecProgramSyncOptions: dist/command/exec.d.ts#ExecProgramSyncOptions
-FOLLOW_BUFFER_BYTES: dist/command/processes.d.ts#FOLLOW_BUFFER_BYTES
-type FollowOptions: dist/command/processes.d.ts#FollowOptions
-type LineSplitter: dist/command/lines.d.ts#LineSplitter
-type LineSplitterOptions: dist/command/lines.d.ts#LineSplitterOptions
-type ManagedProcessInfo: dist/command/processes.d.ts#ManagedProcessInfo
-OutputLimitError: dist/command/limit.d.ts#OutputLimitError
-type ProcessFollowItem: dist/command/processes.d.ts#ProcessFollowItem
-type ProcessOutputChunk: dist/command/processes.d.ts#ProcessOutputChunk
-type ProcessOutputListener: dist/command/processes.d.ts#ProcessOutputListener
-ProcessRegistry: dist/command/processes.d.ts#ProcessRegistry
-type ProgramError: dist/command/exec.d.ts#ProgramError
-type ProgramSpawnOptions: dist/command/spawn.d.ts#ProgramSpawnOptions
-SHELL_TRACER_NAME: dist/command/trace.d.ts#SHELL_TRACER_NAME
-type SpawnOptions: dist/command/spawn.d.ts#SpawnOptions
-type StartProcessOptions: dist/command/processes.d.ts#StartProcessOptions
-type StopResult: dist/command/processes.d.ts#StopResult
-type StreamCommandOptions: dist/command/stream.d.ts#StreamCommandOptions
-TRACE_ENV: dist/command/trace.d.ts#TRACE_ENV
-createLineSplitter: dist/command/lines.d.ts#createLineSplitter
-execProgram: dist/command/exec.d.ts#execProgram
-execProgramSync: dist/command/exec.d.ts#execProgramSync
-killTree: dist/command/tree-kill.d.ts#killTree
-limitError: dist/command/limit.d.ts#limitError
-processes: dist/command/processes.d.ts#processes
-programError: dist/command/exec.d.ts#programError
-readCommandLine: dist/command/parse.d.ts#readCommandLine
-readWithin: dist/command/limit.d.ts#readWithin
-runCommand: dist/command/run.d.ts#runCommand
-spawnProgram: dist/command/spawn.d.ts#spawnProgram
-spawnProgramSync: dist/command/spawn.d.ts#spawnProgramSync
-startCommandSpan: dist/command/trace.d.ts#startCommandSpan
-streamCommand: dist/command/stream.d.ts#streamCommand
-withinLimit: dist/command/limit.d.ts#withinLimit
+COMMAND_SPAN_ATTRIBUTES: .#COMMAND_SPAN_ATTRIBUTES
+type CommandEnd: .#CommandEnd
+type CommandExitItem: .#CommandExitItem
+type CommandLineRead: .#CommandLineRead
+type CommandLineReason: .#CommandLineReason
+type CommandOptions: .#CommandOptions
+type CommandOutcome: .#CommandOutcome
+type CommandResult: .#CommandResult
+type CommandSecrets: .#CommandSecrets
+type CommandSpan: .#CommandSpan
+type CommandStreamItem: .#CommandStreamItem
+DEFAULT_MAX_LINE_LENGTH: .#DEFAULT_MAX_LINE_LENGTH
+DEFAULT_MAX_OUTPUT_BYTES: .#DEFAULT_MAX_OUTPUT_BYTES
+END_GRACE_MS: .#END_GRACE_MS
+EXEC_MAX_BUFFER: .#EXEC_MAX_BUFFER
+type EndCommandOptions: .#EndCommandOptions
+type ExecProgramError: .#ExecProgramError
+type ExecProgramOptions: .#ExecProgramOptions
+type ExecProgramSyncOptions: .#ExecProgramSyncOptions
+FOLLOW_BUFFER_BYTES: .#FOLLOW_BUFFER_BYTES
+type FollowOptions: .#FollowOptions
+type LineSplitter: .#LineSplitter
+type LineSplitterOptions: .#LineSplitterOptions
+type ManagedProcessInfo: .#ManagedProcessInfo
+NO_END_CODE: .#NO_END_CODE
+OutputLimitError: .#OutputLimitError
+type ProcessFollowItem: .#ProcessFollowItem
+type ProcessOutputChunk: .#ProcessOutputChunk
+type ProcessOutputListener: .#ProcessOutputListener
+ProcessRegistry: .#ProcessRegistry
+type ProgramError: .#ProgramError
+type ProgramSpawnOptions: .#ProgramSpawnOptions
+SHELL_TRACER_NAME: .#SHELL_TRACER_NAME
+type SpawnOptions: .#SpawnOptions
+type StartProcessOptions: .#StartProcessOptions
+type StopResult: .#StopResult
+type StreamCommandOptions: .#StreamCommandOptions
+TRACE_ENV: .#TRACE_ENV
+answerCode: .#answerCode
+createLineSplitter: .#createLineSplitter
+endCommand: .#endCommand
+endWords: .#endWords
+execProgram: .#execProgram
+execProgramSync: .#execProgramSync
+killTree: .#killTree
+limitError: .#limitError
+outcomeOf: .#outcomeOf
+processes: .#processes
+programError: .#programError
+readCommandLine: .#readCommandLine
+readWithin: .#readWithin
+runCommand: .#runCommand
+spawnProgram: .#spawnProgram
+spawnProgramSync: .#spawnProgramSync
+startCommandSpan: .#startCommandSpan
+stopWords: .#stopWords
+streamCommand: .#streamCommand
+withinLimit: .#withinLimit
 
 ## ./lock (dist/lock.d.ts): names
 
-FILE_LOCK_ATTRIBUTES: dist/lock-telemetry.d.ts#FILE_LOCK_ATTRIBUTES
-FILE_LOCK_FREED_EVENT: dist/lock-telemetry.d.ts#FILE_LOCK_FREED_EVENT
-FILE_LOCK_SCOPE: dist/lock-telemetry.d.ts#FILE_LOCK_SCOPE
-FILE_LOCK_WAIT: dist/lock-telemetry.d.ts#FILE_LOCK_WAIT
-LockFound: dist/lock.d.ts#LockFound
-LockFreeReason: dist/lock.d.ts#LockFreeReason
-LockOwner: dist/lock.d.ts#LockOwner
-LockPolicy: dist/lock.d.ts#LockPolicy
-LockStep: dist/lock.d.ts#LockStep
-LockVerdict: dist/lock.d.ts#LockVerdict
-LockWait: dist/lock.d.ts#LockWait
-type LockWaitEnd: dist/lock-telemetry.d.ts#LockWaitEnd
-REMOVE_STALE_MS: dist/lock.d.ts#REMOVE_STALE_MS
-REMOVE_WAIT_MS: dist/lock.d.ts#REMOVE_WAIT_MS
-SELF_START: dist/lock.d.ts#SELF_START
-START_MARGIN_MS: dist/lock.d.ts#START_MARGIN_MS
-WaitPolicy: dist/lock.d.ts#WaitPolicy
-acquireLock: dist/lock.d.ts#acquireLock
-acquireLockAsync: dist/lock.d.ts#acquireLockAsync
-acquireLockUnless: dist/lock.d.ts#acquireLockUnless
-holds: dist/lock.d.ts#holds
-judgeLock: dist/lock.d.ts#judgeLock
-lockText: dist/lock.d.ts#lockText
-parseOwner: dist/lock.d.ts#parseOwner
-processRuns: dist/lock.d.ts#processRuns
-processStart: dist/lock.d.ts#processStart
-processStartAsync: dist/lock.d.ts#processStartAsync
-readLock: dist/lock.d.ts#readLock
-releaseHeld: dist/lock.d.ts#releaseHeld
-releaseLock: dist/lock.d.ts#releaseLock
-removalLock: dist/lock.d.ts#removalLock
-removeIfSame: dist/lock.d.ts#removeIfSame
-selfOwner: dist/lock.d.ts#selfOwner
-withFileLock: dist/lock.d.ts#withFileLock
+FILE_LOCK_ATTRIBUTES: ./lock#FILE_LOCK_ATTRIBUTES
+FILE_LOCK_FREED_EVENT: ./lock#FILE_LOCK_FREED_EVENT
+FILE_LOCK_SCOPE: ./lock#FILE_LOCK_SCOPE
+FILE_LOCK_WAIT: ./lock#FILE_LOCK_WAIT
+LockFound: ./lock#LockFound
+LockFreeReason: ./lock#LockFreeReason
+LockOwner: ./lock#LockOwner
+LockPolicy: ./lock#LockPolicy
+LockStep: ./lock#LockStep
+LockVerdict: ./lock#LockVerdict
+LockWait: ./lock#LockWait
+type LockWaitEnd: ./lock#LockWaitEnd
+REMOVE_STALE_MS: ./lock#REMOVE_STALE_MS
+REMOVE_WAIT_MS: ./lock#REMOVE_WAIT_MS
+SELF_START: ./lock#SELF_START
+START_MARGIN_MS: ./lock#START_MARGIN_MS
+WaitPolicy: ./lock#WaitPolicy
+acquireLock: ./lock#acquireLock
+acquireLockAsync: ./lock#acquireLockAsync
+acquireLockUnless: ./lock#acquireLockUnless
+holds: ./lock#holds
+judgeLock: ./lock#judgeLock
+lockText: ./lock#lockText
+parseOwner: ./lock#parseOwner
+processRuns: ./lock#processRuns
+processStart: ./lock#processStart
+processStartAsync: ./lock#processStartAsync
+readLock: ./lock#readLock
+releaseHeld: ./lock#releaseHeld
+releaseLock: ./lock#releaseLock
+removalLock: ./lock#removalLock
+removeIfSame: ./lock#removeIfSame
+selfOwner: ./lock#selfOwner
+withFileLock: ./lock#withFileLock
 
 ## ./cli (dist/cli/index.d.ts): names
 
-type ArgValue: dist/cli/argv.d.ts#ArgValue
-CLI_TOOL_ATTRIBUTES: dist/cli/telemetry.d.ts#CLI_TOOL_ATTRIBUTES
-CLI_TOOL_DURATION: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION
-CLI_TOOL_DURATION_BUCKETS: dist/cli/telemetry.d.ts#CLI_TOOL_DURATION_BUCKETS
-CLI_TOOL_FAILURE_EVENT: dist/cli/telemetry.d.ts#CLI_TOOL_FAILURE_EVENT
-CLI_TOOL_SCOPE: dist/cli/telemetry.d.ts#CLI_TOOL_SCOPE
-type CliProgram: dist/cli/program.d.ts#CliProgram
-type CliRunOptions: dist/cli/tool.d.ts#CliRunOptions
-type CliShellInput: dist/cli/tool.d.ts#CliShellInput
-type CliTool: dist/cli/tool.d.ts#CliTool
-type CliToolAttributeValue: dist/cli/telemetry.d.ts#CliToolAttributeValue
-type CliToolContext: dist/cli/tool.d.ts#CliToolContext
-CliToolError: dist/cli/tool.d.ts#CliToolError
-type CliToolJsonOutput: dist/cli/output.d.ts#CliToolJsonOutput
-type CliToolOptions: dist/cli/tool.d.ts#CliToolOptions
-type CliToolOutput: dist/cli/output.d.ts#CliToolOutput
-type CliToolOutputFields: dist/cli/output.d.ts#CliToolOutputFields
-FLAG_NAME: dist/cli/argv.d.ts#FLAG_NAME
-type FindProgramOptions: dist/cli/search.d.ts#FindProgramOptions
-HOMEBREW_FOLDERS: dist/cli/search.d.ts#HOMEBREW_FOLDERS
-type OtherProgram: dist/cli/search.d.ts#OtherProgram
-type ProgramEnv: dist/cli/search.d.ts#ProgramEnv
-ProgramMissingError: dist/cli/search.d.ts#ProgramMissingError
-type ProgramSpec: dist/cli/search.d.ts#ProgramSpec
-buildArgv: dist/cli/argv.d.ts#buildArgv
-cliArg: dist/cli/argv.d.ts#cliArg
-cliToolErrorType: dist/cli/telemetry.d.ts#cliToolErrorType
-cliToolJsonOutputSchema: dist/cli/output.d.ts#cliToolJsonOutputSchema
-cliToolOutputFields: dist/cli/output.d.ts#cliToolOutputFields
-cliToolOutputSchema: dist/cli/output.d.ts#cliToolOutputSchema
-defineCliTool: dist/cli/tool.d.ts#defineCliTool
-execPathProgram: dist/cli/program.d.ts#execPathProgram
-findInPath: dist/cli/program.d.ts#findInPath
-findProgram: dist/cli/search.d.ts#findProgram
-nodeScript: dist/cli/program.d.ts#nodeScript
-parseJsonDocument: dist/cli/argv.d.ts#parseJsonDocument
-parseJsonOutput: dist/cli/argv.d.ts#parseJsonOutput
-programCandidates: dist/cli/search.d.ts#programCandidates
-programFilesFolders: dist/cli/search.d.ts#programFilesFolders
-programNotFound: dist/cli/search.d.ts#programNotFound
-requireProgram: dist/cli/search.d.ts#requireProgram
+type ArgValue: .#ArgValue
+CLI_TOOL_ATTRIBUTES: .#CLI_TOOL_ATTRIBUTES
+CLI_TOOL_DURATION: .#CLI_TOOL_DURATION
+CLI_TOOL_DURATION_BUCKETS: .#CLI_TOOL_DURATION_BUCKETS
+CLI_TOOL_FAILURE_EVENT: .#CLI_TOOL_FAILURE_EVENT
+CLI_TOOL_SCOPE: .#CLI_TOOL_SCOPE
+type CliProgram: .#CliProgram
+type CliRunOptions: .#CliRunOptions
+type CliShellInput: .#CliShellInput
+type CliTool: .#CliTool
+type CliToolAttributeValue: .#CliToolAttributeValue
+type CliToolContext: .#CliToolContext
+CliToolError: .#CliToolError
+type CliToolJsonOutput: .#CliToolJsonOutput
+type CliToolOptions: .#CliToolOptions
+type CliToolOutput: .#CliToolOutput
+type CliToolOutputFields: .#CliToolOutputFields
+type CommandOutcome: .#CommandOutcome
+type CommandOutcomeFields: .#CommandOutcomeFields
+FLAG_NAME: .#FLAG_NAME
+type FindProgramOptions: .#FindProgramOptions
+HOMEBREW_FOLDERS: .#HOMEBREW_FOLDERS
+type OtherProgram: .#OtherProgram
+type ProgramEnv: .#ProgramEnv
+ProgramMissingError: .#ProgramMissingError
+type ProgramSpec: .#ProgramSpec
+answerCode: .#answerCode
+buildArgv: .#buildArgv
+cliArg: .#cliArg
+cliToolErrorType: .#cliToolErrorType
+cliToolJsonOutputSchema: .#cliToolJsonOutputSchema
+cliToolOutputFields: .#cliToolOutputFields
+cliToolOutputSchema: .#cliToolOutputSchema
+commandFailure: .#commandFailure
+commandOutcomeFields: .#commandOutcomeFields
+defineCliTool: .#defineCliTool
+endWords: .#endWords
+execPathProgram: .#execPathProgram
+findInPath: .#findInPath
+findProgram: .#findProgram
+nodeScript: .#nodeScript
+outcomeOf: .#outcomeOf
+parseJsonDocument: .#parseJsonDocument
+parseJsonOutput: .#parseJsonOutput
+programCandidates: .#programCandidates
+programFilesFolders: .#programFilesFolders
+programNotFound: .#programNotFound
+requireProgram: .#requireProgram
+stopWords: .#stopWords
 
 ## ./testing (dist/testing.d.ts): names
 
-FakeShell: dist/testing.d.ts#FakeShell
-FakeShellInput: dist/testing.d.ts#FakeShellInput
-FakeShellOptions: dist/testing.d.ts#FakeShellOptions
-FakeShellResult: dist/testing.d.ts#FakeShellResult
-FakeShellResults: dist/testing.d.ts#FakeShellResults
-fakeShell: dist/testing.d.ts#fakeShell
+FakeShell: ./testing#FakeShell
+FakeShellInput: ./testing#FakeShellInput
+FakeShellOptions: ./testing#FakeShellOptions
+FakeShellResult: ./testing#FakeShellResult
+FakeShellResults: ./testing#FakeShellResults
+fakeShell: ./testing#fakeShell
 
 ## ./estimate (dist/estimate.d.ts): names
 
-BASH_BUILTINS: dist/estimate.d.ts#BASH_BUILTINS
-StartEstimate: dist/estimate.d.ts#StartEstimate
-commandWords: dist/estimate.d.ts#commandWords
-estimateStarts: dist/estimate.d.ts#estimateStarts
-maskHeredocs: dist/estimate.d.ts#maskHeredocs
-maskQuotes: dist/estimate.d.ts#maskQuotes
-programCalls: dist/estimate.d.ts#programCalls
+BASH_BUILTINS: ./estimate#BASH_BUILTINS
+CommandText: ./estimate#CommandText
+ProgramCalls: ./estimate#ProgramCalls
+StartEstimate: ./estimate#StartEstimate
+commandWords: ./estimate#commandWords
+estimateStarts: ./estimate#estimateStarts
+maskHeredocs: ./estimate#maskHeredocs
+maskQuotes: ./estimate#maskQuotes
+programCalls: ./estimate#programCalls
+readCommandText: ./estimate#readCommandText
+readProgramCalls: ./estimate#readProgramCalls
 
 ## ./leftovers (dist/leftovers.d.ts): names
 
-ProcessReads: dist/leftovers.d.ts#ProcessReads
-ProcessesOfRunOptions: dist/leftovers.d.ts#ProcessesOfRunOptions
-RunMark: dist/leftovers.d.ts#RunMark
-SWEEP_ATTRIBUTES: dist/leftovers.d.ts#SWEEP_ATTRIBUTES
-SWEEP_GRACE_MS: dist/leftovers.d.ts#SWEEP_GRACE_MS
-SWEEP_LIMIT_MS: dist/leftovers.d.ts#SWEEP_LIMIT_MS
-SweepEnd: dist/leftovers.d.ts#SweepEnd
-SweepIo: dist/leftovers.d.ts#SweepIo
-SweepOptions: dist/leftovers.d.ts#SweepOptions
-procReads: dist/leftovers.d.ts#procReads
-processesOfRun: dist/leftovers.d.ts#processesOfRun
-runMark: dist/leftovers.d.ts#runMark
-sweepProcesses: dist/leftovers.d.ts#sweepProcesses
-sweepRun: dist/leftovers.d.ts#sweepRun
-sweepText: dist/leftovers.d.ts#sweepText
+ProcessReads: ./leftovers#ProcessReads
+ProcessesOfRunOptions: ./leftovers#ProcessesOfRunOptions
+RunMark: ./leftovers#RunMark
+SWEEP_ATTRIBUTES: ./leftovers#SWEEP_ATTRIBUTES
+SWEEP_GRACE_MS: ./leftovers#SWEEP_GRACE_MS
+SWEEP_LIMIT_MS: ./leftovers#SWEEP_LIMIT_MS
+SweepEnd: ./leftovers#SweepEnd
+SweepIo: ./leftovers#SweepIo
+SweepOptions: ./leftovers#SweepOptions
+procReads: ./leftovers#procReads
+processesOfRun: ./leftovers#processesOfRun
+runMark: ./leftovers#runMark
+sweepProcesses: ./leftovers#sweepProcesses
+sweepRun: ./leftovers#sweepRun
+sweepText: ./leftovers#sweepText
 
 ## Declarations
 
-### dist/cli/argv.d.ts#ArgValue
+### .#ArgValue
 export type ArgValue = string | number | boolean | readonly string[];
 
-### dist/cli/argv.d.ts#FLAG_NAME
-export declare const FLAG_NAME: RegExp;
-
-### dist/cli/argv.d.ts#buildArgv
-export declare function buildArgv(input: {
-    readonly path: readonly string[];
-    readonly args?: Readonly<Record<string, ArgValue>> | undefined;
-    readonly positional?: readonly string[] | undefined;
-    readonly flags?: readonly string[] | undefined;
-}): string[];
-
-### dist/cli/argv.d.ts#cliArg
-export declare function cliArg(name: string, value: string): string;
-
-### dist/cli/argv.d.ts#parseJsonDocument
-export declare function parseJsonDocument(stdout: string): unknown;
-
-### dist/cli/argv.d.ts#parseJsonOutput
-export declare function parseJsonOutput(stdout: string): unknown;
-
-### dist/cli/output.d.ts#CliToolJsonOutput
-export interface CliToolJsonOutput extends CliToolOutput {
-    data?: unknown;
-}
-
-### dist/cli/output.d.ts#CliToolOutput
-export interface CliToolOutput {
-    exitCode: number;
-    stdout: string;
-    stderr: string;
-    success: boolean;
-    duration: number;
-}
-
-### dist/cli/output.d.ts#CliToolOutputFields
-export interface CliToolOutputFields {
-    exitCode: z.ZodNumber;
-    stdout: z.ZodString;
-    stderr: z.ZodString;
-    success: z.ZodBoolean;
-    duration: z.ZodNumber;
-}
-
-### dist/cli/output.d.ts#cliToolJsonOutputSchema
-export declare function cliToolJsonOutputSchema(program: string): z.ZodType<CliToolJsonOutput>;
-
-### dist/cli/output.d.ts#cliToolOutputFields
-export declare function cliToolOutputFields(program: string): CliToolOutputFields;
-
-### dist/cli/output.d.ts#cliToolOutputSchema
-export declare function cliToolOutputSchema(program: string): z.ZodType<CliToolOutput>;
-
-### dist/cli/program.d.ts#CliProgram
-export interface CliProgram {
-    command: string;
-    prefix: string[];
-}
-
-### dist/cli/program.d.ts#execPathProgram
-export declare function execPathProgram(match: {
-    script?: RegExp | undefined;
-    executable?: RegExp | undefined;
-}): CliProgram | undefined;
-
-### dist/cli/program.d.ts#findInPath
-export declare function findInPath(find: (dir: string) => CliProgram | undefined, path?: string): CliProgram | undefined;
-
-### dist/cli/program.d.ts#nodeScript
-export declare function nodeScript(script: string): CliProgram;
-
-### dist/cli/search.d.ts#FindProgramOptions
-export interface FindProgramOptions {
-    readonly env?: ProgramEnv | undefined;
-    readonly platform?: NodeJS.Platform | undefined;
-    readonly exists?: ((path: string) => boolean) | undefined;
-}
-
-### dist/cli/search.d.ts#HOMEBREW_FOLDERS
-export declare const HOMEBREW_FOLDERS: readonly string[];
-
-### dist/cli/search.d.ts#OtherProgram
-export interface OtherProgram {
-    readonly name: string;
-    readonly matches: (output: string) => boolean;
-}
-
-### dist/cli/search.d.ts#ProgramEnv
-export type ProgramEnv = Readonly<Record<string, string | undefined>>;
-
-### dist/cli/search.d.ts#ProgramMissingError
-export declare class ProgramMissingError extends Error {
-    readonly code: string;
-    readonly tool: string;
-    readonly searched: readonly string[];
-    readonly other: string | undefined;
-    readonly name: string;
-    constructor(spec: ProgramSpec, searched: readonly string[], cause?: string, other?: string);
-}
-
-### dist/cli/search.d.ts#ProgramSpec
-export interface ProgramSpec {
-    readonly name: string;
-    readonly env: readonly string[];
-    readonly folderEnv?: readonly string[] | undefined;
-    readonly installed: (platform: NodeJS.Platform, env: ProgramEnv) => readonly string[];
-    readonly install: string;
-    readonly others?: readonly OtherProgram[] | undefined;
-}
-
-### dist/cli/search.d.ts#findProgram
-export declare function findProgram(spec: ProgramSpec, options?: FindProgramOptions & {
-    readonly executable?: string | undefined;
-}): string | undefined;
-
-### dist/cli/search.d.ts#programCandidates
-export declare function programCandidates(spec: ProgramSpec, platform: NodeJS.Platform, env: ProgramEnv): string[];
-
-### dist/cli/search.d.ts#programFilesFolders
-export declare function programFilesFolders(env: ProgramEnv): string[];
-
-### dist/cli/search.d.ts#programNotFound
-export declare function programNotFound(result: {
-    readonly exitCode: number;
-    readonly stdout: string;
-    readonly stderr: string;
-}): boolean;
-
-### dist/cli/search.d.ts#requireProgram
-export declare function requireProgram(spec: ProgramSpec, options?: FindProgramOptions & {
-    readonly executable?: string | undefined;
-}): string;
-
-### dist/cli/telemetry.d.ts#CLI_TOOL_ATTRIBUTES
+### .#CLI_TOOL_ATTRIBUTES
 export declare const CLI_TOOL_ATTRIBUTES: {
     readonly executableName: "process.executable.name";
     readonly command: "process.command";
@@ -447,25 +350,35 @@ export declare const CLI_TOOL_ATTRIBUTES: {
     readonly leased: "procedure.cli.leased";
 };
 
-### dist/cli/telemetry.d.ts#CLI_TOOL_DURATION
+### .#CLI_TOOL_DURATION
 export declare const CLI_TOOL_DURATION = "procedure.cli.duration";
 
-### dist/cli/telemetry.d.ts#CLI_TOOL_DURATION_BUCKETS
+### .#CLI_TOOL_DURATION_BUCKETS
 export declare const CLI_TOOL_DURATION_BUCKETS: readonly number[];
 
-### dist/cli/telemetry.d.ts#CLI_TOOL_FAILURE_EVENT
+### .#CLI_TOOL_FAILURE_EVENT
 export declare const CLI_TOOL_FAILURE_EVENT = "procedure.cli.failure";
 
-### dist/cli/telemetry.d.ts#CLI_TOOL_SCOPE
+### .#CLI_TOOL_SCOPE
 export declare const CLI_TOOL_SCOPE = "@procedures/shell/cli";
 
-### dist/cli/telemetry.d.ts#CliToolAttributeValue
-export type CliToolAttributeValue = string | number | boolean;
+### .#COMMAND_SPAN_ATTRIBUTES
+export declare const COMMAND_SPAN_ATTRIBUTES: {
+    readonly executableName: "process.executable.name";
+    readonly operation: "procedure.cli.operation";
+    readonly pid: "process.pid";
+    readonly exitCode: "process.exit.code";
+    readonly errorType: "error.type";
+    readonly signal: "shell.command.signal";
+};
 
-### dist/cli/telemetry.d.ts#cliToolErrorType
-export declare function cliToolErrorType(error: unknown): string;
+### .#CliProgram
+export interface CliProgram {
+    command: string;
+    prefix: string[];
+}
 
-### dist/cli/tool.d.ts#CliRunOptions
+### .#CliRunOptions
 export interface CliRunOptions {
     cwd?: string | undefined;
     timeout?: number | undefined;
@@ -473,7 +386,7 @@ export interface CliRunOptions {
     stdin?: string | undefined;
 }
 
-### dist/cli/tool.d.ts#CliShellInput
+### .#CliShellInput
 export interface CliShellInput {
     command: string;
     args: string[];
@@ -484,7 +397,7 @@ export interface CliShellInput {
     answerExitCodes?: number[];
 }
 
-### dist/cli/tool.d.ts#CliTool
+### .#CliTool
 export interface CliTool {
     readonly name: string;
     arg(name: string, value: string): string;
@@ -496,119 +409,74 @@ export interface CliTool {
     json<T>(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<T>;
 }
 
-### dist/cli/tool.d.ts#CliToolContext
+### .#CliToolAttributeValue
+export type CliToolAttributeValue = string | number | boolean;
+
+### .#CliToolContext
 export type CliToolContext = Pick<ProcedureContext, "client"> & Partial<Pick<ProcedureContext, "metadata">>;
 
-### dist/cli/tool.d.ts#CliToolError
+### .#CliToolError
 export declare class CliToolError extends Error {
     readonly exitCode: number;
     readonly stderr: string;
+    readonly end: CommandOutcome;
     readonly name: string;
-    constructor(message: string, exitCode: number, stderr: string);
+    constructor(message: string, exitCode: number, stderr: string, end?: CommandOutcome);
 }
 
-### dist/cli/tool.d.ts#CliToolOptions
+### .#CliToolJsonOutput
+export interface CliToolJsonOutput extends CliToolOutput {
+    data?: unknown;
+}
+
+### .#CliToolOptions
 export interface CliToolOptions {
     readonly name: string;
     readonly resolve?: (() => CliProgram | string) | undefined;
-    readonly error?: ((message: string, exitCode: number, stderr: string) => Error) | undefined;
+    readonly error?: ((message: string, exitCode: number, stderr: string, end: CommandOutcome) => Error) | undefined;
     readonly operation?: ((args: readonly string[]) => string | undefined) | undefined;
     readonly answerExitCode?: ((exitCode: number, args: readonly string[]) => boolean) | undefined;
     readonly attributes?: Readonly<Record<string, CliToolAttributeValue>> | undefined;
 }
 
-### dist/cli/tool.d.ts#defineCliTool
-export declare function defineCliTool(options: CliToolOptions): CliTool;
-
-### dist/command/exec.d.ts#EXEC_MAX_BUFFER
-export declare const EXEC_MAX_BUFFER: number;
-
-### dist/command/exec.d.ts#ExecProgramError
-export interface ExecProgramError extends Error {
-    code?: number | string | null;
-    signal?: NodeJS.Signals | null;
-    killed?: boolean;
-    cmd?: string;
+### .#CliToolOutput
+export interface CliToolOutput extends CommandOutcome {
+    exitCode: number;
     stdout: string;
     stderr: string;
+    success: boolean;
+    duration: number;
 }
 
-### dist/command/exec.d.ts#ExecProgramOptions
-export interface ExecProgramOptions extends Omit<NodeSpawnOptions, "shell" | "stdio" | "timeout" | "killSignal"> {
-    readonly input?: string | Buffer | undefined;
-    readonly timeout?: number | undefined;
-    readonly killSignal?: NodeJS.Signals | number | undefined;
-    readonly maxBuffer?: number | undefined;
-    readonly encoding?: BufferEncoding | undefined;
+### .#CliToolOutputFields
+export interface CliToolOutputFields extends CommandOutcomeFields {
+    exitCode: z.ZodNumber;
+    stdout: z.ZodString;
+    stderr: z.ZodString;
+    success: z.ZodBoolean;
+    duration: z.ZodNumber;
 }
 
-### dist/command/exec.d.ts#ExecProgramSyncOptions
-export type ExecProgramSyncOptions = Omit<ExecFileSyncOptions, "shell">;
-
-### dist/command/exec.d.ts#ProgramError
-export type ProgramError = Error & Partial<SpawnSyncReturns<string | Buffer>>;
-
-### dist/command/exec.d.ts#execProgram
-export declare function execProgram(command: string, args: readonly string[], options?: ExecProgramOptions): Promise<{
-    stdout: string;
-    stderr: string;
-}>;
-
-### dist/command/exec.d.ts#execProgramSync
-export declare function execProgramSync(command: string, args: readonly string[], options: Omit<ExecFileSyncOptionsWithStringEncoding, "shell">): string;
-export declare function execProgramSync(command: string, args: readonly string[], options?: Omit<ExecFileSyncOptionsWithBufferEncoding, "shell">): Buffer;
-export declare function execProgramSync(command: string, args: readonly string[], options?: ExecProgramSyncOptions): string | Buffer;
-
-### dist/command/exec.d.ts#programError
-export declare function programError(result: SpawnSyncReturns<string | Buffer>, words: readonly string[]): ProgramError | undefined;
-
-### dist/command/failure-words.d.ts#CommandSecrets
-export interface CommandSecrets {
-    readonly args?: readonly string[] | undefined;
-    readonly env?: Readonly<Record<string, string | undefined>> | undefined;
-    readonly input?: string | Buffer | Readable | undefined;
-    readonly secrets?: readonly string[] | undefined;
+### .#CommandEnd
+export interface CommandEnd {
+    readonly code: number | null;
+    readonly signal?: string | null | undefined;
+    readonly timedOut?: boolean | undefined;
+    readonly aborted?: boolean | undefined;
+    readonly stoppedAtLimit?: boolean | undefined;
+    readonly outputFailed?: boolean | undefined;
+    readonly answer?: boolean | undefined;
+    readonly startError?: unknown;
 }
 
-### dist/command/limit.d.ts#OutputLimitError
-export declare class OutputLimitError extends Error {
-    readonly maxBuffer: number;
-    constructor(command: string, maxBuffer: number);
+### .#CommandExitItem
+export interface CommandExitItem extends CommandOutcome {
+    type: "exit";
+    exitCode: number;
+    duration: number;
 }
 
-### dist/command/limit.d.ts#limitError
-export declare function limitError(error: unknown, command: string, maxBuffer: number): OutputLimitError | undefined;
-
-### dist/command/limit.d.ts#readWithin
-export declare function readWithin<Value>(command: string, maxBuffer: number, read: () => Value): Value;
-
-### dist/command/limit.d.ts#withinLimit
-export declare function withinLimit<Run extends {
-    readonly error?: unknown;
-}>(run: Run, command: string, maxBuffer: number): Run;
-
-### dist/command/lines.d.ts#DEFAULT_MAX_LINE_LENGTH
-export declare const DEFAULT_MAX_LINE_LENGTH: number;
-
-### dist/command/lines.d.ts#LineSplitter
-export interface LineSplitter {
-    push(chunk: string | Uint8Array): string[];
-    flush(): string[];
-}
-
-### dist/command/lines.d.ts#LineSplitterOptions
-export interface LineSplitterOptions {
-    maxLineLength?: number | undefined;
-    encoding?: BufferEncoding | undefined;
-}
-
-### dist/command/lines.d.ts#createLineSplitter
-export declare function createLineSplitter(options?: LineSplitterOptions): LineSplitter;
-
-### dist/command/output.d.ts#DEFAULT_MAX_OUTPUT_BYTES
-export declare const DEFAULT_MAX_OUTPUT_BYTES: number;
-
-### dist/command/parse.d.ts#CommandLineRead
+### .#CommandLineRead
 export type CommandLineRead = {
     read: true;
     commands: string[][];
@@ -619,23 +487,168 @@ export type CommandLineRead = {
     message: string;
 };
 
-### dist/command/parse.d.ts#CommandLineReason
+### .#CommandLineReason
 export type CommandLineReason = "expansion" | "glob" | "operator" | "redirect" | "assignment" | "reserved-word" | "comment" | "line-end" | "open-quote" | "escape" | "empty-command" | "character";
 
-### dist/command/parse.d.ts#readCommandLine
-export declare function readCommandLine(line: string): CommandLineRead;
+### .#CommandOptions
+export interface CommandOptions extends SpawnOptions {
+    input?: string | Buffer | Readable | undefined;
+    timeout?: number | undefined;
+    killGraceMs?: number | undefined;
+    signal?: AbortSignal | undefined;
+    maxOutputBytes?: number | undefined;
+    maxStdoutBytes?: number | undefined;
+    keep?: "head" | "tail" | undefined;
+    onLimit?: "keep" | "stop" | undefined;
+    stdoutTo?: Writable | undefined;
+    encoding?: BufferEncoding | undefined;
+    answerExitCodes?: readonly number[] | undefined;
+    secrets?: readonly string[] | undefined;
+    isAnswer?: ((result: Pick<CommandResult, "exitCode" | "stdout" | "stderr">) => boolean) | undefined;
+}
 
-### dist/command/processes.d.ts#FOLLOW_BUFFER_BYTES
+### .#CommandOutcome
+export interface CommandOutcome {
+    signal?: string | undefined;
+    timedOut?: boolean | undefined;
+    timeLimitMs?: number | undefined;
+    aborted?: boolean | undefined;
+    truncated?: {
+        stdout: boolean;
+        stderr: boolean;
+    } | undefined;
+    stoppedAtLimit?: boolean | undefined;
+    error?: string | undefined;
+    errorCode?: string | undefined;
+}
+
+### .#CommandOutcomeFields
+export interface CommandOutcomeFields {
+    signal: z.ZodOptional<z.ZodString>;
+    timedOut: z.ZodOptional<z.ZodBoolean>;
+    timeLimitMs: z.ZodOptional<z.ZodNumber>;
+    aborted: z.ZodOptional<z.ZodBoolean>;
+    truncated: z.ZodOptional<z.ZodObject<{
+        stdout: z.ZodBoolean;
+        stderr: z.ZodBoolean;
+    }>>;
+    stoppedAtLimit: z.ZodOptional<z.ZodBoolean>;
+    error: z.ZodOptional<z.ZodString>;
+    errorCode: z.ZodOptional<z.ZodString>;
+}
+
+### .#CommandResult
+export interface CommandResult extends CommandOutcome {
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+    success: boolean;
+    duration: number;
+    outputError?: string;
+}
+
+### .#CommandSecrets
+export interface CommandSecrets {
+    readonly args?: readonly string[] | undefined;
+    readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+    readonly input?: string | Buffer | Readable | undefined;
+    readonly secrets?: readonly string[] | undefined;
+}
+
+### .#CommandSpan
+export interface CommandSpan {
+    readonly env: Readonly<Record<string, string>>;
+    started(pid: number | undefined): void;
+    stderr(part: Buffer | string): void;
+    end(end: CommandEnd): void;
+}
+
+### .#CommandStreamItem
+export type CommandStreamItem = {
+    type: "stdout" | "stderr";
+    line: string;
+} | CommandExitItem;
+
+### .#DEFAULT_MAX_LINE_LENGTH
+export declare const DEFAULT_MAX_LINE_LENGTH: number;
+
+### .#DEFAULT_MAX_OUTPUT_BYTES
+export declare const DEFAULT_MAX_OUTPUT_BYTES: number;
+
+### .#END_GRACE_MS
+export declare const END_GRACE_MS = 5000;
+
+### .#EXEC_MAX_BUFFER
+export declare const EXEC_MAX_BUFFER: number;
+
+### .#EndCommandOptions
+export interface EndCommandOptions {
+    readonly signal?: NodeJS.Signals | number | undefined;
+    readonly graceMs?: number | undefined;
+    readonly noEnd?: (() => void) | undefined;
+}
+
+### .#ExecProgramError
+export interface ExecProgramError extends Error, Pick<CommandOutcome, "timedOut" | "timeLimitMs" | "aborted" | "truncated"> {
+    code?: number | string | null;
+    signal?: NodeJS.Signals | null;
+    killed?: boolean;
+    cmd?: string;
+    stdout: string;
+    stderr: string;
+}
+
+### .#ExecProgramOptions
+export interface ExecProgramOptions extends Omit<NodeSpawnOptions, "shell" | "stdio" | "timeout" | "killSignal" | "signal"> {
+    readonly input?: string | Buffer | undefined;
+    readonly timeout?: number | undefined;
+    readonly killSignal?: NodeJS.Signals | number | undefined;
+    readonly killGraceMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly detached?: boolean | undefined;
+    readonly maxBuffer?: number | undefined;
+    readonly encoding?: BufferEncoding | undefined;
+}
+
+### .#ExecProgramSyncOptions
+export type ExecProgramSyncOptions = Omit<ExecFileSyncOptions, "shell">;
+
+### .#FLAG_NAME
+export declare const FLAG_NAME: RegExp;
+
+### .#FOLLOW_BUFFER_BYTES
 export declare const FOLLOW_BUFFER_BYTES: number;
 
-### dist/command/processes.d.ts#FollowOptions
+### .#FindProgramOptions
+export interface FindProgramOptions {
+    readonly env?: ProgramEnv | undefined;
+    readonly platform?: NodeJS.Platform | undefined;
+    readonly exists?: ((path: string) => boolean) | undefined;
+}
+
+### .#FollowOptions
 export interface FollowOptions {
     backlog?: boolean | undefined;
     signal?: AbortSignal | undefined;
     maxBufferedBytes?: number | undefined;
 }
 
-### dist/command/processes.d.ts#ManagedProcessInfo
+### .#HOMEBREW_FOLDERS
+export declare const HOMEBREW_FOLDERS: readonly string[];
+
+### .#LineSplitter
+export interface LineSplitter {
+    push(chunk: string | Uint8Array): string[];
+    flush(): string[];
+}
+
+### .#LineSplitterOptions
+export interface LineSplitterOptions {
+    maxLineLength?: number | undefined;
+    encoding?: BufferEncoding | undefined;
+}
+
+### .#ManagedProcessInfo
 export interface ManagedProcessInfo {
     id: string;
     pid: number;
@@ -652,7 +665,22 @@ export interface ManagedProcessInfo {
     error?: string;
 }
 
-### dist/command/processes.d.ts#ProcessFollowItem
+### .#NO_END_CODE
+export declare const NO_END_CODE = "ERR_NO_END";
+
+### .#OtherProgram
+export interface OtherProgram {
+    readonly name: string;
+    readonly matches: (output: string) => boolean;
+}
+
+### .#OutputLimitError
+export declare class OutputLimitError extends Error {
+    readonly maxBuffer: number;
+    constructor(command: string, maxBuffer: number);
+}
+
+### .#ProcessFollowItem
 export type ProcessFollowItem =
 {
     type: "backlog";
@@ -672,19 +700,19 @@ export type ProcessFollowItem =
     info: ManagedProcessInfo;
 };
 
-### dist/command/processes.d.ts#ProcessOutputChunk
+### .#ProcessOutputChunk
 export interface ProcessOutputChunk {
     stream: "stdout" | "stderr";
     data: Buffer;
 }
 
-### dist/command/processes.d.ts#ProcessOutputListener
+### .#ProcessOutputListener
 export interface ProcessOutputListener {
     output?(chunk: ProcessOutputChunk): void;
     end?(info: ManagedProcessInfo): void;
 }
 
-### dist/command/processes.d.ts#ProcessRegistry
+### .#ProcessRegistry
 export declare class ProcessRegistry {
     constructor(options?: {
         keepExited?: number;
@@ -707,474 +735,42 @@ export declare class ProcessRegistry {
     reap(): number;
 }
 
-### dist/command/processes.d.ts#StartProcessOptions
-export interface StartProcessOptions extends SpawnOptions {
-    group?: string | undefined;
-    label?: string | undefined;
+### .#ProgramEnv
+export type ProgramEnv = Readonly<Record<string, string | undefined>>;
+
+### .#ProgramError
+export type ProgramError = Error & Partial<SpawnSyncReturns<string | Buffer>>;
+
+### .#ProgramMissingError
+export declare class ProgramMissingError extends Error {
+    readonly code: string;
+    readonly tool: string;
+    readonly searched: readonly string[];
+    readonly other: string | undefined;
+    readonly name: string;
+    constructor(spec: ProgramSpec, searched: readonly string[], cause?: string, other?: string);
 }
 
-### dist/command/processes.d.ts#StopResult
-export interface StopResult {
-    stopped: boolean;
-    exitCode?: number;
-    signal?: string;
-}
-
-### dist/command/processes.d.ts#processes
-export declare const processes: ProcessRegistry;
-
-### dist/command/run.d.ts#CommandOptions
-export interface CommandOptions extends SpawnOptions {
-    input?: string | Buffer | Readable | undefined;
-    timeout?: number | undefined;
-    signal?: AbortSignal | undefined;
-    maxOutputBytes?: number | undefined;
-    maxStdoutBytes?: number | undefined;
-    keep?: "head" | "tail" | undefined;
-    onLimit?: "keep" | "stop" | undefined;
-    stdoutTo?: Writable | undefined;
-    encoding?: BufferEncoding | undefined;
-    answerExitCodes?: readonly number[] | undefined;
-    secrets?: readonly string[] | undefined;
-    isAnswer?: ((result: Pick<CommandResult, "exitCode" | "stdout" | "stderr">) => boolean) | undefined;
-}
-
-### dist/command/run.d.ts#CommandResult
-export interface CommandResult {
-    exitCode: number;
-    stdout: string;
-    stderr: string;
-    success: boolean;
-    duration: number;
-    signal?: string;
-    timedOut?: boolean;
-    aborted?: boolean;
-    truncated?: {
-        stdout: boolean;
-        stderr: boolean;
-    };
-    stoppedAtLimit?: boolean;
-    outputError?: string;
-    error?: string;
-}
-
-### dist/command/run.d.ts#runCommand
-export declare function runCommand(command: string, options?: CommandOptions): Promise<CommandResult>;
-
-### dist/command/spawn.d.ts#ProgramSpawnOptions
+### .#ProgramSpawnOptions
 export type ProgramSpawnOptions = Omit<NodeSpawnOptions, "shell">;
 
-### dist/command/spawn.d.ts#SpawnOptions
-export interface SpawnOptions {
-    args?: readonly string[] | undefined;
-    cwd?: string | undefined;
-    env?: Record<string, string | undefined> | undefined;
-    inheritEnv?: boolean | undefined;
-    windowsVerbatimArguments?: boolean | undefined;
+### .#ProgramSpec
+export interface ProgramSpec {
+    readonly name: string;
+    readonly env: readonly string[];
+    readonly folderEnv?: readonly string[] | undefined;
+    readonly installed: (platform: NodeJS.Platform, env: ProgramEnv) => readonly string[];
+    readonly install: string;
+    readonly others?: readonly OtherProgram[] | undefined;
 }
 
-### dist/command/spawn.d.ts#spawnProgram
-export declare function spawnProgram(command: string, args: readonly string[], options?: ProgramSpawnOptions): ChildProcess;
-
-### dist/command/spawn.d.ts#spawnProgramSync
-export declare function spawnProgramSync(command: string, args: readonly string[], options: Omit<SpawnSyncOptionsWithStringEncoding, "shell">): SpawnSyncReturns<string>;
-export declare function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptionsWithBufferEncoding, "shell">): SpawnSyncReturns<Buffer>;
-export declare function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptions, "shell">): SpawnSyncReturns<string | Buffer>;
-
-### dist/command/stream.d.ts#CommandStreamItem
-export type CommandStreamItem = {
-    type: "stdout" | "stderr";
-    line: string;
-} | {
-    type: "exit";
-    exitCode: number;
-    duration: number;
-    signal?: string;
-    timedOut?: boolean;
-    aborted?: boolean;
-};
-
-### dist/command/stream.d.ts#StreamCommandOptions
-export interface StreamCommandOptions extends SpawnOptions {
-    input?: string | Buffer | Readable | undefined;
-    timeout?: number | undefined;
-    signal?: AbortSignal | undefined;
-    answerExitCodes?: readonly number[] | undefined;
-    secrets?: readonly string[] | undefined;
-    highWaterMark?: number | undefined;
-    maxLineLength?: number | undefined;
-    encoding?: BufferEncoding | undefined;
-}
-
-### dist/command/stream.d.ts#streamCommand
-export declare function streamCommand(command: string, options?: StreamCommandOptions): AsyncGenerator<CommandStreamItem, void, undefined>;
-
-### dist/command/trace.d.ts#COMMAND_SPAN_ATTRIBUTES
-export declare const COMMAND_SPAN_ATTRIBUTES: {
-    readonly executableName: "process.executable.name";
-    readonly operation: "procedure.cli.operation";
-    readonly pid: "process.pid";
-    readonly exitCode: "process.exit.code";
-    readonly errorType: "error.type";
-};
-
-### dist/command/trace.d.ts#CommandEnd
-export interface CommandEnd {
-    readonly code: number | null;
-    readonly signal?: string | null | undefined;
-    readonly timedOut?: boolean | undefined;
-    readonly aborted?: boolean | undefined;
-    readonly answer?: boolean | undefined;
-    readonly startError?: unknown;
-}
-
-### dist/command/trace.d.ts#CommandSpan
-export interface CommandSpan {
-    readonly env: Readonly<Record<string, string>>;
-    started(pid: number | undefined): void;
-    stderr(part: Buffer | string): void;
-    end(end: CommandEnd): void;
-}
-
-### dist/command/trace.d.ts#SHELL_TRACER_NAME
+### .#SHELL_TRACER_NAME
 export declare const SHELL_TRACER_NAME = "@procedures/shell";
 
-### dist/command/trace.d.ts#TRACE_ENV
-export declare const TRACE_ENV: {
-    readonly traceparent: "TRACEPARENT";
-    readonly tracestate: "TRACESTATE";
-};
-
-### dist/command/trace.d.ts#startCommandSpan
-export declare function startCommandSpan(command: string, run?: CommandSecrets): CommandSpan;
-
-### dist/command/tree-kill.d.ts#killTree
-export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals): void;
-
-### dist/estimate.d.ts#BASH_BUILTINS
-export declare const BASH_BUILTINS: ReadonlySet<string>;
-
-### dist/estimate.d.ts#StartEstimate
-export interface StartEstimate {
-    readonly starts: number;
-    readonly programs: number;
-    readonly forks: number;
-}
-
-### dist/estimate.d.ts#commandWords
-export declare function commandWords(raw: string, masked: string, start: number): string[];
-
-### dist/estimate.d.ts#estimateStarts
-export declare function estimateStarts(cmd: unknown): StartEstimate;
-
-### dist/estimate.d.ts#maskHeredocs
-export declare function maskHeredocs(cmd: string): string;
-
-### dist/estimate.d.ts#maskQuotes
-export declare function maskQuotes(cmd: string): string;
-
-### dist/estimate.d.ts#programCalls
-export declare function programCalls(cmd: string, program: string): string[][];
-
-### dist/leftovers.d.ts#ProcessReads
-export interface ProcessReads {
-    pids(): readonly number[];
-    read(pid: number, file: "environ" | "cgroup" | "stat"): string | null;
-}
-
-### dist/leftovers.d.ts#ProcessesOfRunOptions
-export interface ProcessesOfRunOptions {
-    readonly reads?: ProcessReads;
-    readonly self?: number;
-    readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>, own: string) => boolean;
-}
-
-### dist/leftovers.d.ts#RunMark
-export interface RunMark {
-    readonly variable: string;
-    readonly value: string;
-}
-
-### dist/leftovers.d.ts#SWEEP_ATTRIBUTES
-export declare const SWEEP_ATTRIBUTES: {
-    readonly left: "shell.sweep.left";
-    readonly killed: "shell.sweep.killed";
-    readonly alive: "shell.sweep.alive";
-};
-
-### dist/leftovers.d.ts#SWEEP_GRACE_MS
-export declare const SWEEP_GRACE_MS = 3000;
-
-### dist/leftovers.d.ts#SWEEP_LIMIT_MS
-export declare const SWEEP_LIMIT_MS = 10000;
-
-### dist/leftovers.d.ts#SweepEnd
-export interface SweepEnd {
-    readonly left: number;
-    readonly killed: number;
-    readonly alive: readonly number[];
-}
-
-### dist/leftovers.d.ts#SweepIo
-export interface SweepIo {
-    now(): number;
-    pause(ms: number): Promise<unknown>;
-    signal(pid: number, signal: "SIGTERM" | "SIGKILL"): void;
-}
-
-### dist/leftovers.d.ts#SweepOptions
-export interface SweepOptions {
-    readonly graceMs?: number;
-    readonly limitMs?: number;
-    readonly io?: SweepIo;
-    readonly tracer?: Tracer;
-}
-
-### dist/leftovers.d.ts#procReads
-export declare const procReads: ProcessReads;
-
-### dist/leftovers.d.ts#processesOfRun
-export declare function processesOfRun(mark: RunMark, options?: ProcessesOfRunOptions): number[];
-
-### dist/leftovers.d.ts#runMark
-export declare function runMark(variable: string, name: string, startedAt: number): RunMark;
-
-### dist/leftovers.d.ts#sweepProcesses
-export declare function sweepProcesses(list: () => readonly number[], options?: SweepOptions): Promise<SweepEnd>;
-
-### dist/leftovers.d.ts#sweepRun
-export declare function sweepRun(mark: RunMark, options?: ProcessesOfRunOptions & SweepOptions): Promise<SweepEnd>;
-
-### dist/leftovers.d.ts#sweepText
-export declare function sweepText(end: SweepEnd): string | null;
-
-### dist/lock-telemetry.d.ts#FILE_LOCK_ATTRIBUTES
-export declare const FILE_LOCK_ATTRIBUTES: {
-    readonly name: "procedure.file_lock.name";
-    readonly outcome: "procedure.file_lock.outcome";
-    readonly reason: "procedure.file_lock.reason";
-    readonly age: "procedure.file_lock.age";
-    readonly errorType: "error.type";
-};
-
-### dist/lock-telemetry.d.ts#FILE_LOCK_FREED_EVENT
-export declare const FILE_LOCK_FREED_EVENT = "procedure.file_lock.freed";
-
-### dist/lock-telemetry.d.ts#FILE_LOCK_SCOPE
-export declare const FILE_LOCK_SCOPE = "@procedures/shell/lock";
-
-### dist/lock-telemetry.d.ts#FILE_LOCK_WAIT
-export declare const FILE_LOCK_WAIT = "procedure.file_lock.wait.duration";
-
-### dist/lock-telemetry.d.ts#LockWaitEnd
-export type LockWaitEnd = "held" | "timeout" | "abandoned" | "error";
-
-### dist/lock.d.ts#LockFound
-export type LockFound = {
-    readonly kind: "none";
-}
- | {
-    readonly kind: "unknown";
-    readonly text: string;
-    readonly ageMs: number;
-} | {
-    readonly kind: "owner";
-    readonly text: string;
-    readonly ageMs: number;
-    readonly owner: LockOwner;
-};
-
-### dist/lock.d.ts#LockFreeReason
-export type LockFreeReason = "owner-stopped" | "stale" | "pid-reused";
-
-### dist/lock.d.ts#LockOwner
-export interface LockOwner {
-    readonly pid: number;
-    readonly start: number;
-    readonly host: string;
-    readonly at: string;
-}
-
-### dist/lock.d.ts#LockPolicy
-export interface LockPolicy {
-    readonly staleMs: number;
-    readonly checkAfterMs: number;
-}
-
-### dist/lock.d.ts#LockStep
-export type LockStep = {
-    readonly kind: "pause";
-    readonly ms: number;
-} | {
-    readonly kind: "start";
-    readonly pid: number;
-};
-
-### dist/lock.d.ts#LockVerdict
-export type LockVerdict = {
-    readonly kind: "wait";
-} | {
-    readonly kind: "start";
-    readonly pid: number;
-} | {
-    readonly kind: "free";
-    readonly why: string;
-    readonly reason: LockFreeReason;
-};
-
-### dist/lock.d.ts#LockWait
-export type LockWait = {
-    readonly kind: "held";
-    readonly text: string;
-} | {
-    readonly kind: "done";
-} | {
-    readonly kind: "timeout";
-};
-
-### dist/lock.d.ts#REMOVE_STALE_MS
-export declare const REMOVE_STALE_MS = 10000;
-
-### dist/lock.d.ts#REMOVE_WAIT_MS
-export declare const REMOVE_WAIT_MS = 200;
-
-### dist/lock.d.ts#SELF_START
-export declare const SELF_START: number;
-
-### dist/lock.d.ts#START_MARGIN_MS
-export declare const START_MARGIN_MS = 1000;
-
-### dist/lock.d.ts#WaitPolicy
-export interface WaitPolicy extends LockPolicy {
-    readonly pauseMs: number;
-    readonly tries: number;
-}
-
-### dist/lock.d.ts#acquireLock
-export declare function acquireLock(file: string, policy: WaitPolicy, runs?: (pid: number) => boolean): Generator<LockStep, string | null, unknown>;
-
-### dist/lock.d.ts#acquireLockAsync
-export declare function acquireLockAsync(file: string, policy: WaitPolicy, runs?: (pid: number) => boolean, startOf?: (pid: number) => Promise<number | null>): Promise<string | null>;
-
-### dist/lock.d.ts#acquireLockUnless
-export declare function acquireLockUnless(file: string, policy: WaitPolicy, done: () => boolean, runs?: (pid: number) => boolean, startOf?: (pid: number) => Promise<number | null>): Promise<LockWait>;
-
-### dist/lock.d.ts#holds
-export declare const holds: (file: string) => boolean;
-
-### dist/lock.d.ts#judgeLock
-export declare function judgeLock(found: Exclude<LockFound, {
-    kind: "none";
-}>, policy: LockPolicy, runs?: (pid: number) => boolean, started?: number | null): LockVerdict;
-
-### dist/lock.d.ts#lockText
-export declare const lockText: (owner: LockOwner) => string;
-
-### dist/lock.d.ts#parseOwner
-export declare function parseOwner(text: string): LockOwner | null;
-
-### dist/lock.d.ts#processRuns
-export declare function processRuns(pid: number): boolean;
-
-### dist/lock.d.ts#processStart
-export declare function processStart(pid: number): number | null;
-
-### dist/lock.d.ts#processStartAsync
-export declare function processStartAsync(pid: number): Promise<number | null>;
-
-### dist/lock.d.ts#readLock
-export declare function readLock(file: string, now?: number): LockFound;
-
-### dist/lock.d.ts#releaseHeld
-export declare function releaseHeld(): void;
-
-### dist/lock.d.ts#releaseLock
-export declare function releaseLock(file: string, text: string): void;
-
-### dist/lock.d.ts#removalLock
-export declare const removalLock: (file: string) => string;
-
-### dist/lock.d.ts#removeIfSame
-export declare function removeIfSame(file: string, text: string): boolean;
-
-### dist/lock.d.ts#selfOwner
-export declare function selfOwner(now?: Date): LockOwner;
-
-### dist/lock.d.ts#withFileLock
-export declare function withFileLock<T>(file: string, policy: WaitPolicy, work: () => Promise<T>, busy: () => Error): Promise<T>;
-
-### dist/module.d.ts#registerShellProcedures
-export declare const registerShellProcedures: PackageDefinition["register"];
-
-### dist/module.d.ts#shellModule
-export declare const shellModule: ProcedureModule;
-
-### dist/procedures/shell/exec.d.ts#shellExec
-export declare function shellExec(input: ShellExecInput, ctx?: {
-    signal?: AbortSignal | undefined;
-}): Promise<ShellExecOutput>;
-
-### dist/procedures/shell/lock/read.d.ts#shellLockRead
-export declare function shellLockRead(input: ShellLockReadInput): Promise<ShellLockReadOutput>;
-
-### dist/procedures/shell/run.d.ts#shellRun
-export declare function shellRun(input: ShellRunInput, ctx?: {
-    signal?: AbortSignal | undefined;
-}): Promise<ShellRunOutput>;
-
-### dist/procedures/shell/stream.d.ts#shellStream
-export declare function shellStream(input: ShellStreamInput, ctx?: {
-    signal?: AbortSignal | undefined;
-}): AsyncGenerator<ShellStreamItem, void, undefined>;
-
-### dist/procedures/shell/which.d.ts#shellWhich
-export declare function shellWhich(input: ShellWhichInput, ctx?: {
-    signal?: AbortSignal | undefined;
-}): Promise<ShellWhichOutput>;
-
-### dist/testing.d.ts#FakeShell
-export interface FakeShell {
-    readonly calls: FakeShellInput[];
-    readonly streams: FakeShellInput[];
-    readonly procedures: AnyProcedure[];
-    readonly module: ProcedureModule;
-    readonly client: ProcedureContext["client"];
-    args(index?: number): string[];
-}
-
-### dist/testing.d.ts#FakeShellInput
-export interface FakeShellInput {
-    command: string;
-    args: string[];
-    cwd?: string | undefined;
-    timeout?: number | undefined;
-    env?: Record<string, string> | undefined;
-    [field: string]: unknown;
-}
-
-### dist/testing.d.ts#FakeShellOptions
-export interface FakeShellOptions {
-    fallback?: FakeShellResult | undefined;
-}
-
-### dist/testing.d.ts#FakeShellResult
-export interface FakeShellResult {
-    exitCode?: number | undefined;
-    stdout?: string | undefined;
-    stderr?: string | undefined;
-    signal?: string | undefined;
-}
-
-### dist/testing.d.ts#FakeShellResults
-export type FakeShellResults = FakeShellResult | readonly FakeShellResult[] | ((input: FakeShellInput, index: number) => FakeShellResult);
-
-### dist/testing.d.ts#fakeShell
-export declare function fakeShell(results?: FakeShellResults, options?: FakeShellOptions): FakeShell;
-
-### dist/types.d.ts#ShellExecInput
+### .#ShellExecInput
 export type ShellExecInput = z.infer<typeof ShellExecInputSchema>;
 
-### dist/types.d.ts#ShellExecInputSchema
+### .#ShellExecInputSchema
 export declare const ShellExecInputSchema: z.ZodObject<{
     command: z.ZodString;
     cwd: z.ZodOptional<z.ZodString>;
@@ -1186,26 +782,25 @@ export declare const ShellExecInputSchema: z.ZodObject<{
     answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }>;
 
-### dist/types.d.ts#ShellExecOutput
-export interface ShellExecOutput {
+### .#ShellExecOutput
+export interface ShellExecOutput extends CommandOutcome {
     exitCode: number;
     stdout: string;
     stderr: string;
     success: boolean;
     duration: number;
-    signal?: string | undefined;
 }
 
-### dist/types.d.ts#ShellLockReadInput
+### .#ShellLockReadInput
 export type ShellLockReadInput = z.infer<typeof ShellLockReadInputSchema>;
 
-### dist/types.d.ts#ShellLockReadInputSchema
+### .#ShellLockReadInputSchema
 export declare const ShellLockReadInputSchema: z.ZodObject<{
     path: z.ZodString;
     staleMs: z.ZodDefault<z.ZodNumber>;
 }>;
 
-### dist/types.d.ts#ShellLockReadOutput
+### .#ShellLockReadOutput
 export type ShellLockReadOutput = {
     state: "none";
 } | {
@@ -1220,21 +815,21 @@ export type ShellLockReadOutput = {
     why: string;
 };
 
-### dist/types.d.ts#ShellParseInput
+### .#ShellParseInput
 export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
 
-### dist/types.d.ts#ShellParseInputSchema
+### .#ShellParseInputSchema
 export declare const ShellParseInputSchema: z.ZodObject<{
     command: z.ZodString;
 }>;
 
-### dist/types.d.ts#ShellParseOutput
+### .#ShellParseOutput
 export type ShellParseOutput = CommandLineRead;
 
-### dist/types.d.ts#ShellRunInput
+### .#ShellRunInput
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;
 
-### dist/types.d.ts#ShellRunInputSchema
+### .#ShellRunInputSchema
 export declare const ShellRunInputSchema: z.ZodObject<{
     command: z.ZodString;
     args: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -1246,20 +841,19 @@ export declare const ShellRunInputSchema: z.ZodObject<{
     answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }>;
 
-### dist/types.d.ts#ShellRunOutput
-export interface ShellRunOutput {
+### .#ShellRunOutput
+export interface ShellRunOutput extends CommandOutcome {
     exitCode: number;
     stdout: string;
     stderr: string;
     success: boolean;
     duration: number;
-    signal?: string | undefined;
 }
 
-### dist/types.d.ts#ShellStreamInput
+### .#ShellStreamInput
 export type ShellStreamInput = z.infer<typeof ShellStreamInputSchema>;
 
-### dist/types.d.ts#ShellStreamInputSchema
+### .#ShellStreamInputSchema
 export declare const ShellStreamInputSchema: z.ZodObject<{
     command: z.ZodString;
     args: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -1269,27 +863,553 @@ export declare const ShellStreamInputSchema: z.ZodObject<{
     answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }>;
 
-### dist/types.d.ts#ShellStreamItem
+### .#ShellStreamItem
 export type ShellStreamItem = {
     type: "stdout" | "stderr";
     line: string;
-} | {
+} | ({
     type: "exit";
     exitCode: number;
     duration: number;
-    signal?: string | undefined;
-};
+} & CommandOutcome);
 
-### dist/types.d.ts#ShellWhichInput
+### .#ShellWhichInput
 export type ShellWhichInput = z.infer<typeof ShellWhichInputSchema>;
 
-### dist/types.d.ts#ShellWhichInputSchema
+### .#ShellWhichInputSchema
 export declare const ShellWhichInputSchema: z.ZodObject<{
     command: z.ZodString;
 }>;
 
-### dist/types.d.ts#ShellWhichOutput
+### .#ShellWhichOutput
 export interface ShellWhichOutput {
     path: string | null;
     found: boolean;
 }
+
+### .#SpawnOptions
+export interface SpawnOptions {
+    args?: readonly string[] | undefined;
+    cwd?: string | undefined;
+    env?: Record<string, string | undefined> | undefined;
+    inheritEnv?: boolean | undefined;
+    windowsVerbatimArguments?: boolean | undefined;
+}
+
+### .#StartProcessOptions
+export interface StartProcessOptions extends SpawnOptions {
+    group?: string | undefined;
+    label?: string | undefined;
+}
+
+### .#StopResult
+export interface StopResult {
+    stopped: boolean;
+    exitCode?: number;
+    signal?: string;
+}
+
+### .#StreamCommandOptions
+export interface StreamCommandOptions extends SpawnOptions {
+    input?: string | Buffer | Readable | undefined;
+    timeout?: number | undefined;
+    killGraceMs?: number | undefined;
+    signal?: AbortSignal | undefined;
+    answerExitCodes?: readonly number[] | undefined;
+    secrets?: readonly string[] | undefined;
+    highWaterMark?: number | undefined;
+    maxLineLength?: number | undefined;
+    encoding?: BufferEncoding | undefined;
+}
+
+### .#TRACE_ENV
+export declare const TRACE_ENV: {
+    readonly traceparent: "TRACEPARENT";
+    readonly tracestate: "TRACESTATE";
+};
+
+### .#answerCode
+export declare function answerCode(end: CommandOutcome & {
+    readonly exitCode: number;
+}): number | undefined;
+
+### .#buildArgv
+export declare function buildArgv(input: {
+    readonly path: readonly string[];
+    readonly args?: Readonly<Record<string, ArgValue>> | undefined;
+    readonly positional?: readonly string[] | undefined;
+    readonly flags?: readonly string[] | undefined;
+}): string[];
+
+### .#cliArg
+export declare function cliArg(name: string, value: string): string;
+
+### .#cliToolErrorType
+export declare function cliToolErrorType(error: unknown): string;
+
+### .#cliToolJsonOutputSchema
+export declare function cliToolJsonOutputSchema(program: string): z.ZodType<CliToolJsonOutput>;
+
+### .#cliToolOutputFields
+export declare function cliToolOutputFields(program: string): CliToolOutputFields;
+
+### .#cliToolOutputSchema
+export declare function cliToolOutputSchema(program: string): z.ZodType<CliToolOutput>;
+
+### .#commandFailure
+export declare function commandFailure(what: string, result: CliToolOutput, text?: string): CliToolError;
+
+### .#commandOutcomeFields
+export declare const commandOutcomeFields: CommandOutcomeFields;
+
+### .#createLineSplitter
+export declare function createLineSplitter(options?: LineSplitterOptions): LineSplitter;
+
+### .#defineCliTool
+export declare function defineCliTool(options: CliToolOptions): CliTool;
+
+### .#endCommand
+export declare function endCommand(child: ChildProcess, options?: EndCommandOptions): void;
+
+### .#endWords
+export declare function endWords(end: CommandOutcome & {
+    readonly exitCode: number;
+}): string;
+
+### .#execPathProgram
+export declare function execPathProgram(match: {
+    script?: RegExp | undefined;
+    executable?: RegExp | undefined;
+}): CliProgram | undefined;
+
+### .#execProgram
+export declare function execProgram(command: string, args: readonly string[], options?: ExecProgramOptions): Promise<{
+    stdout: string;
+    stderr: string;
+}>;
+
+### .#execProgramSync
+export declare function execProgramSync(command: string, args: readonly string[], options: Omit<ExecFileSyncOptionsWithStringEncoding, "shell">): string;
+export declare function execProgramSync(command: string, args: readonly string[], options?: Omit<ExecFileSyncOptionsWithBufferEncoding, "shell">): Buffer;
+export declare function execProgramSync(command: string, args: readonly string[], options?: ExecProgramSyncOptions): string | Buffer;
+
+### .#findInPath
+export declare function findInPath(find: (dir: string) => CliProgram | undefined, path?: string): CliProgram | undefined;
+
+### .#findProgram
+export declare function findProgram(spec: ProgramSpec, options?: FindProgramOptions & {
+    readonly executable?: string | undefined;
+}): string | undefined;
+
+### .#killTree
+export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals | number): void;
+
+### .#limitError
+export declare function limitError(error: unknown, command: string, maxBuffer: number): OutputLimitError | undefined;
+
+### .#nodeScript
+export declare function nodeScript(script: string): CliProgram;
+
+### .#outcomeOf
+export declare function outcomeOf(end: CommandOutcome): CommandOutcome;
+
+### .#parseJsonDocument
+export declare function parseJsonDocument(stdout: string): unknown;
+
+### .#parseJsonOutput
+export declare function parseJsonOutput(stdout: string): unknown;
+
+### .#processes
+export declare const processes: ProcessRegistry;
+
+### .#programCandidates
+export declare function programCandidates(spec: ProgramSpec, platform: NodeJS.Platform, env: ProgramEnv): string[];
+
+### .#programError
+export declare function programError(result: SpawnSyncReturns<string | Buffer>, words: readonly string[]): ProgramError | undefined;
+
+### .#programFilesFolders
+export declare function programFilesFolders(env: ProgramEnv): string[];
+
+### .#programNotFound
+export declare function programNotFound(result: {
+    readonly exitCode: number;
+    readonly stdout: string;
+    readonly stderr: string;
+}): boolean;
+
+### .#readCommandLine
+export declare function readCommandLine(line: string): CommandLineRead;
+
+### .#readWithin
+export declare function readWithin<Value>(command: string, maxBuffer: number, read: () => Value): Value;
+
+### .#registerShellProcedures
+export declare const registerShellProcedures: PackageDefinition["register"];
+
+### .#requireProgram
+export declare function requireProgram(spec: ProgramSpec, options?: FindProgramOptions & {
+    readonly executable?: string | undefined;
+}): string;
+
+### .#runCommand
+export declare function runCommand(command: string, options?: CommandOptions): Promise<CommandResult>;
+
+### .#shellExec
+export declare function shellExec(input: ShellExecInput, ctx?: {
+    signal?: AbortSignal | undefined;
+}): Promise<ShellExecOutput>;
+
+### .#shellLockRead
+export declare function shellLockRead(input: ShellLockReadInput): Promise<ShellLockReadOutput>;
+
+### .#shellRun
+export declare function shellRun(input: ShellRunInput, ctx?: {
+    signal?: AbortSignal | undefined;
+}): Promise<ShellRunOutput>;
+
+### .#shellStream
+export declare function shellStream(input: ShellStreamInput, ctx?: {
+    signal?: AbortSignal | undefined;
+}): AsyncGenerator<ShellStreamItem, void, undefined>;
+
+### .#shellWhich
+export declare function shellWhich(input: ShellWhichInput, ctx?: {
+    signal?: AbortSignal | undefined;
+}): Promise<ShellWhichOutput>;
+
+### .#spawnProgram
+export declare function spawnProgram(command: string, args: readonly string[], options?: ProgramSpawnOptions): ChildProcess;
+
+### .#spawnProgramSync
+export declare function spawnProgramSync(command: string, args: readonly string[], options: Omit<SpawnSyncOptionsWithStringEncoding, "shell">): SpawnSyncReturns<string>;
+export declare function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptionsWithBufferEncoding, "shell">): SpawnSyncReturns<Buffer>;
+export declare function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptions, "shell">): SpawnSyncReturns<string | Buffer>;
+
+### .#startCommandSpan
+export declare function startCommandSpan(command: string, run?: CommandSecrets): CommandSpan;
+
+### .#stopWords
+export declare function stopWords(end: CommandOutcome): string | undefined;
+
+### .#streamCommand
+export declare function streamCommand(command: string, options?: StreamCommandOptions): AsyncGenerator<CommandStreamItem, void, undefined>;
+
+### .#withinLimit
+export declare function withinLimit<Run extends {
+    readonly error?: unknown;
+}>(run: Run, command: string, maxBuffer: number): Run;
+
+### ./estimate#BASH_BUILTINS
+export declare const BASH_BUILTINS: ReadonlySet<string>;
+
+### ./estimate#CommandText
+export interface CommandText {
+    readonly raw: string;
+    readonly masked: string;
+    readonly exact: boolean;
+}
+
+### ./estimate#ProgramCalls
+export interface ProgramCalls {
+    readonly calls: string[][];
+    readonly exact: boolean;
+}
+
+### ./estimate#StartEstimate
+export interface StartEstimate {
+    readonly starts: number;
+    readonly programs: number;
+    readonly forks: number;
+    readonly exact: boolean;
+}
+
+### ./estimate#commandWords
+export declare function commandWords(raw: string, _masked: string, start: number): string[];
+
+### ./estimate#estimateStarts
+export declare function estimateStarts(cmd: unknown): StartEstimate;
+
+### ./estimate#maskHeredocs
+export declare function maskHeredocs(cmd: string): string;
+
+### ./estimate#maskQuotes
+export declare function maskQuotes(cmd: string): string;
+
+### ./estimate#programCalls
+export declare function programCalls(cmd: string, program: string): string[][];
+
+### ./estimate#readCommandText
+export declare function readCommandText(cmd: string): CommandText;
+
+### ./estimate#readProgramCalls
+export declare function readProgramCalls(cmd: string, program: string): ProgramCalls;
+
+### ./leftovers#ProcessReads
+export interface ProcessReads {
+    pids(): readonly number[];
+    read(pid: number, file: "environ" | "cgroup" | "stat"): string | null;
+}
+
+### ./leftovers#ProcessesOfRunOptions
+export interface ProcessesOfRunOptions {
+    readonly reads?: ProcessReads;
+    readonly self?: number;
+    readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>, own: string) => boolean;
+}
+
+### ./leftovers#RunMark
+export interface RunMark {
+    readonly variable: string;
+    readonly value: string;
+}
+
+### ./leftovers#SWEEP_ATTRIBUTES
+export declare const SWEEP_ATTRIBUTES: {
+    readonly left: "shell.sweep.left";
+    readonly killed: "shell.sweep.killed";
+    readonly alive: "shell.sweep.alive";
+};
+
+### ./leftovers#SWEEP_GRACE_MS
+export declare const SWEEP_GRACE_MS = 3000;
+
+### ./leftovers#SWEEP_LIMIT_MS
+export declare const SWEEP_LIMIT_MS = 10000;
+
+### ./leftovers#SweepEnd
+export interface SweepEnd {
+    readonly left: number;
+    readonly killed: number;
+    readonly alive: readonly number[];
+}
+
+### ./leftovers#SweepIo
+export interface SweepIo {
+    now(): number;
+    pause(ms: number): Promise<unknown>;
+    signal(pid: number, signal: "SIGTERM" | "SIGKILL"): void;
+    startTime?(pid: number): number | null;
+}
+
+### ./leftovers#SweepOptions
+export interface SweepOptions {
+    readonly graceMs?: number;
+    readonly limitMs?: number;
+    readonly io?: SweepIo;
+    readonly tracer?: Tracer;
+}
+
+### ./leftovers#procReads
+export declare const procReads: ProcessReads;
+
+### ./leftovers#processesOfRun
+export declare function processesOfRun(mark: RunMark, options?: ProcessesOfRunOptions): number[];
+
+### ./leftovers#runMark
+export declare function runMark(variable: string, name: string, startedAt: number): RunMark;
+
+### ./leftovers#sweepProcesses
+export declare function sweepProcesses(list: () => readonly number[], options?: SweepOptions): Promise<SweepEnd>;
+
+### ./leftovers#sweepRun
+export declare function sweepRun(mark: RunMark, options?: ProcessesOfRunOptions & SweepOptions): Promise<SweepEnd>;
+
+### ./leftovers#sweepText
+export declare function sweepText(end: SweepEnd): string | null;
+
+### ./lock#FILE_LOCK_ATTRIBUTES
+export declare const FILE_LOCK_ATTRIBUTES: {
+    readonly name: "procedure.file_lock.name";
+    readonly outcome: "procedure.file_lock.outcome";
+    readonly reason: "procedure.file_lock.reason";
+    readonly age: "procedure.file_lock.age";
+    readonly errorType: "error.type";
+};
+
+### ./lock#FILE_LOCK_FREED_EVENT
+export declare const FILE_LOCK_FREED_EVENT = "procedure.file_lock.freed";
+
+### ./lock#FILE_LOCK_SCOPE
+export declare const FILE_LOCK_SCOPE = "@procedures/shell/lock";
+
+### ./lock#FILE_LOCK_WAIT
+export declare const FILE_LOCK_WAIT = "procedure.file_lock.wait.duration";
+
+### ./lock#LockFound
+export type LockFound = {
+    readonly kind: "none";
+}
+ | {
+    readonly kind: "unknown";
+    readonly text: string;
+    readonly ageMs: number;
+} | {
+    readonly kind: "owner";
+    readonly text: string;
+    readonly ageMs: number;
+    readonly owner: LockOwner;
+};
+
+### ./lock#LockFreeReason
+export type LockFreeReason = "owner-stopped" | "stale" | "pid-reused";
+
+### ./lock#LockOwner
+export interface LockOwner {
+    readonly pid: number;
+    readonly start: number;
+    readonly host: string;
+    readonly at: string;
+}
+
+### ./lock#LockPolicy
+export interface LockPolicy {
+    readonly staleMs: number;
+    readonly checkAfterMs: number;
+}
+
+### ./lock#LockStep
+export type LockStep = {
+    readonly kind: "pause";
+    readonly ms: number;
+} | {
+    readonly kind: "start";
+    readonly pid: number;
+};
+
+### ./lock#LockVerdict
+export type LockVerdict = {
+    readonly kind: "wait";
+} | {
+    readonly kind: "start";
+    readonly pid: number;
+} | {
+    readonly kind: "free";
+    readonly why: string;
+    readonly reason: LockFreeReason;
+};
+
+### ./lock#LockWait
+export type LockWait = {
+    readonly kind: "held";
+    readonly text: string;
+} | {
+    readonly kind: "done";
+} | {
+    readonly kind: "timeout";
+};
+
+### ./lock#LockWaitEnd
+export type LockWaitEnd = "held" | "timeout" | "abandoned" | "error";
+
+### ./lock#REMOVE_STALE_MS
+export declare const REMOVE_STALE_MS = 10000;
+
+### ./lock#REMOVE_WAIT_MS
+export declare const REMOVE_WAIT_MS = 200;
+
+### ./lock#SELF_START
+export declare const SELF_START: number;
+
+### ./lock#START_MARGIN_MS
+export declare const START_MARGIN_MS = 1000;
+
+### ./lock#WaitPolicy
+export interface WaitPolicy extends LockPolicy {
+    readonly pauseMs: number;
+    readonly tries: number;
+}
+
+### ./lock#acquireLock
+export declare function acquireLock(file: string, policy: WaitPolicy, runs?: (pid: number) => boolean): Generator<LockStep, string | null, unknown>;
+
+### ./lock#acquireLockAsync
+export declare function acquireLockAsync(file: string, policy: WaitPolicy, runs?: (pid: number) => boolean, startOf?: (pid: number) => Promise<number | null>): Promise<string | null>;
+
+### ./lock#acquireLockUnless
+export declare function acquireLockUnless(file: string, policy: WaitPolicy, done: () => boolean, runs?: (pid: number) => boolean, startOf?: (pid: number) => Promise<number | null>): Promise<LockWait>;
+
+### ./lock#holds
+export declare const holds: (file: string) => boolean;
+
+### ./lock#judgeLock
+export declare function judgeLock(found: Exclude<LockFound, {
+    kind: "none";
+}>, policy: LockPolicy, runs?: (pid: number) => boolean, started?: number | null): LockVerdict;
+
+### ./lock#lockText
+export declare const lockText: (owner: LockOwner) => string;
+
+### ./lock#parseOwner
+export declare function parseOwner(text: string): LockOwner | null;
+
+### ./lock#processRuns
+export declare function processRuns(pid: number): boolean;
+
+### ./lock#processStart
+export declare function processStart(pid: number): number | null;
+
+### ./lock#processStartAsync
+export declare function processStartAsync(pid: number): Promise<number | null>;
+
+### ./lock#readLock
+export declare function readLock(file: string, now?: number): LockFound;
+
+### ./lock#releaseHeld
+export declare function releaseHeld(): void;
+
+### ./lock#releaseLock
+export declare function releaseLock(file: string, text: string): void;
+
+### ./lock#removalLock
+export declare const removalLock: (file: string) => string;
+
+### ./lock#removeIfSame
+export declare function removeIfSame(file: string, text: string): boolean;
+
+### ./lock#selfOwner
+export declare function selfOwner(now?: Date): LockOwner;
+
+### ./lock#withFileLock
+export declare function withFileLock<T>(file: string, policy: WaitPolicy, work: () => Promise<T>, busy: () => Error): Promise<T>;
+
+### ./module#shellModule
+export declare const shellModule: ProcedureModule;
+
+### ./testing#FakeShell
+export interface FakeShell {
+    readonly calls: FakeShellInput[];
+    readonly streams: FakeShellInput[];
+    readonly procedures: AnyProcedure[];
+    readonly module: ProcedureModule;
+    readonly client: ProcedureContext["client"];
+    args(index?: number): string[];
+}
+
+### ./testing#FakeShellInput
+export interface FakeShellInput {
+    command: string;
+    args: string[];
+    cwd?: string | undefined;
+    timeout?: number | undefined;
+    env?: Record<string, string> | undefined;
+    [field: string]: unknown;
+}
+
+### ./testing#FakeShellOptions
+export interface FakeShellOptions {
+    fallback?: FakeShellResult | undefined;
+}
+
+### ./testing#FakeShellResult
+export interface FakeShellResult extends CommandOutcome {
+    exitCode?: number | undefined;
+    stdout?: string | undefined;
+    stderr?: string | undefined;
+}
+
+### ./testing#FakeShellResults
+export type FakeShellResults = FakeShellResult | readonly FakeShellResult[] | ((input: FakeShellInput, index: number) => FakeShellResult);
+
+### ./testing#fakeShell
+export declare function fakeShell(results?: FakeShellResults, options?: FakeShellOptions): FakeShell;

@@ -19,6 +19,9 @@
  *   an open of a network path connects to its host.
  * - The procedure gets the absolute path, so the paths of the output are absolute.
  *
+ * A delete, a move and a copy change the entry at a path and not the target of its last link. So
+ * `entryInRoot()` examines the entry itself, and it refuses the root as the entry.
+ *
  * On Windows, the comparison ignores the case of the letters, and `/` and `\` are the same.
  *
  * A check and the operation of a call start in one hold of the roots (`root-hold.ts`). So the
@@ -26,12 +29,14 @@
  */
 
 import { readlink, realpath } from "node:fs/promises";
-import { basename, dirname, join, resolve, win32 } from "node:path";
+import { basename, dirname, join, parse, resolve, sep, win32 } from "node:path";
 import { isInside } from "@mark1russell7/files";
 import { InvocationError, type ProcedurePath } from "@procedures/client";
 import { isMissing, linkDestination } from "./link-target.js";
+import { DEFAULT_ROOT_WAIT_MS, holdRoots, type HoldWaitOptions, type RootHoldMode } from "./root-hold.js";
+import { throwIfStopped } from "./stop.js";
 
-export { holdRoots, type RootHoldMode } from "./root-hold.js";
+export { DEFAULT_ROOT_WAIT_MS, holdRoots, type HoldOptions, type HoldWaitOptions, type RootHoldMode } from "./root-hold.js";
 
 /** The reason of the `FORBIDDEN` error for a path outside the root. */
 export const OUTSIDE_ROOT = "outside-root";
@@ -135,6 +140,11 @@ export async function resolveRoot(root: string, owner = "the file procedures"): 
   }
 }
 
+/** This function tells if two real paths are the same. On Windows, the case of the letters is not significant. */
+export function isSamePath(left: string, right: string): boolean {
+  return isInside(left, right) && isInside(right, left);
+}
+
 /** The `FORBIDDEN` error for a path outside the root. */
 export function outsideRoot(procedure: ProcedurePath, message: string): InvocationError {
   return new InvocationError("FORBIDDEN", `${procedure.join(".")}: ${message}`, procedure, OUTSIDE_ROOT);
@@ -176,4 +186,106 @@ export async function inRoot(root: ResolvedRoot, path: string, procedure: Proced
     throw outsideRoot(procedure, `the path ${JSON.stringify(path)} leads out of the root ${root.folder} through a symlink`);
   }
   return absolute;
+}
+
+/**
+ * This function gives the absolute path of an entry that a procedure removes, moves or replaces.
+ * It does the check of `inRoot()`, and it also examines the entry itself, because these operations
+ * do not follow the last link of the path:
+ * - The entry must be in the root. A link outside the root that leads into the root is refused.
+ * - The entry must not be the root.
+ */
+export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string> {
+  const absolute = await inRoot(root, path, procedure);
+  const isFolder = isSamePath(absolute, root.folder);
+  const entry = isFolder ? root.real : join(await realPathOf(dirname(absolute)), basename(absolute));
+  if (!isInside(root.real, entry)) {
+    throw outsideRoot(procedure, `the entry ${JSON.stringify(path)} is a symlink outside the root ${root.folder}`);
+  }
+  if (isSamePath(entry, root.real)) {
+    throw outsideRoot(procedure, `the path ${JSON.stringify(path)} is the root ${root.folder} itself, and this procedure cannot remove, move or replace it`);
+  }
+  return absolute;
+}
+
+/**
+ * This function gives the places of a root for its hold: the real path of the root, and each symlink
+ * that the path of the root goes through. A move of one of these symlinks changes the root.
+ */
+async function holdPlacesOf(root: ResolvedRoot): Promise<readonly string[]> {
+  if (root.real === root.folder) return [root.real];
+  const namesOf = (path: string): string[] => path.split(sep).filter((name) => name !== "" && name !== ".");
+  const places = [root.real];
+  let current = parse(root.folder).root;
+  const names = namesOf(root.folder.slice(current.length));
+  while (names.length > 0) {
+    const name = names.shift()!;
+    if (name === "..") {
+      current = dirname(current);
+      continue;
+    }
+    const path = join(current, name);
+    const target = await linkTarget(path);
+    if (target === undefined) {
+      current = path;
+      continue;
+    }
+    places.push(path);
+    if (places.length > MAX_LINKS) break;
+    const start = parse(target).root;
+    if (start !== "") current = resolve(current, start);
+    names.unshift(...namesOf(target.slice(start.length)));
+  }
+  return places;
+}
+
+/** The options of `holdRoot()`. */
+export interface HoldRootOptions extends HoldWaitOptions {
+  /** The owner of the root for the error of a missing root, for example "the archive procedures". */
+  readonly owner?: string | undefined;
+}
+
+/** The places of each root that a call used. A next call holds them at once and then examines them. */
+const knownPlaces = new Map<string, readonly string[]>();
+
+/** The largest number of roots in `knownPlaces`. */
+const MAX_KNOWN = 1_000;
+
+/** After this number of attempts, a call holds each path of the process. A root that changes again cannot stop it. */
+const MAX_ATTEMPTS = 3;
+
+/**
+ * This function starts `work` in a hold of one root, and gives it the resolved root. The hold covers
+ * only the tree of the root, so calls of two different folders do not wait for each other. A root in
+ * another root is in the same tree. The function reads the links of the root in the hold. When they
+ * are not the links that the hold covers, it takes a new hold.
+ *
+ * The wait has the limit `waitMs` and ends at the abort of `signal` (`holdRoots()`). After the abort,
+ * `work` does not start. Each new hold is one wait of the telemetry. Thus the first call of a root
+ * with a symlink in its path gives two waits, and it keeps its position in the sequence of the calls.
+ */
+export async function holdRoot<T>(root: string, mode: RootHoldMode, work: (root: ResolvedRoot) => T | PromiseLike<T>, options: HoldRootOptions = {}): Promise<T> {
+  const { owner, waitMs = DEFAULT_ROOT_WAIT_MS, signal, procedure } = options;
+  const folder = resolve(root);
+  const start = performance.now();
+  for (let attempt = 1; ; attempt++) {
+    const places = attempt < MAX_ATTEMPTS ? (knownPlaces.get(folder) ?? [folder]) : undefined;
+    const left = attempt === 1 ? waitMs : Math.max(0, waitMs - (performance.now() - start));
+    const done = await holdRoots(
+      mode,
+      async () => {
+        const resolved = await resolveRoot(folder, owner);
+        const found = await holdPlacesOf(resolved);
+        if (places !== undefined && (found.length !== places.length || found.some((place, index) => place !== places[index]))) {
+          if (knownPlaces.size >= MAX_KNOWN) knownPlaces.clear();
+          knownPlaces.set(folder, found);
+          return undefined;
+        }
+        throwIfStopped(signal, procedure ?? []);
+        return { value: await work(resolved) };
+      },
+      { places, signal, waitMs: left, procedure },
+    );
+    if (done !== undefined) return done.value;
+  }
 }

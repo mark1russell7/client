@@ -67,8 +67,14 @@ export const GATES: readonly Gate[] = [
   { id: "mongo-contract-repeat", folder: "packages/client-mongo", within: ["packages/client-mongo/", "packages/client-collections/", ".github/"] },
   { id: "eventlog-gates", folder: "packages/eventlog" },
   { id: "live-query-delay", folder: "packages/datastore" },
-  // The tests of the log on real servers of NATS and Redis, and the bench of each backend
-  { id: "event-brokers", folder: "packages/eventlog", within: ["packages/eventlog/", ".github/"] },
+  // The tests of the log on real servers of NATS, Redis and Kafka, the bench of each backend, and the live query of the
+  // datastore that moves between the backends
+  {
+    id: "event-brokers",
+    folder: "packages/eventlog",
+    entries: ["packages/datastore/src/eventlog/backend-live-source.test.ts"],
+    within: ["packages/eventlog/", "packages/datastore/src/eventlog/", ".github/"],
+  },
   // The gate times the install and the start of a bin, and its script knows the bin only by its name. The manifest decides
   // what npx installs. The bin also loads the client, but a change of that source changes the installed files very little
   {

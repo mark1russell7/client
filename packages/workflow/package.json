@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/workflow",
-  "version": "0.77.0",
-  "description": "The operations of a workflow document as procedures: create a workflow, add a job, edit a step, add a need and check it, from the table of operations of @mark1russell7/workflow.",
+  "version": "0.77.1",
+  "description": "The operations of a workflow document as procedures: create a workflow, add a job, edit a step, add a need and check it, from the table of operations of @mark1russell7/workflow. With the store and the runner of a host: save, run and read a run.",
   "keywords": [
     "workflow",
     "builder",
@@ -87,7 +87,12 @@
     "@opentelemetry/sdk-logs": "^3.1.1",
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-trace": "^3.1.1",
-    "fast-check": "^4.10.2"
+    "fast-check": "^4.10.2",
+    "@mark1russell7/algebra": "^0.9.23",
+    "@mark1russell7/rigor-chaos": "^0.5.0",
+    "@mark1russell7/rigor-proxy": "^0.5.3",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@procedures/mcp-server": "workspace:*"
   },
   "client": {
     "procedures": "./dist/register.js",

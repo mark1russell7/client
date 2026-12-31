@@ -1,5 +1,60 @@
 # @procedures/lib
 
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+  - @procedures/git@0.78.3
+
+## 0.77.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+  - @procedures/git@0.78.2
+
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [0403197]
+- Updated dependencies [0403197]
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/git@0.78.0
+  - @procedures/shell@0.78.0
+  - @procedures/pnpm@0.77.2
+
+## 0.77.1
+
+### Patch Changes
+
+- 739d537: `lib.new` makes a package with a version of its own in a workspace with no fixed group. The package starts at `0.1.0`, and it gets the license, the repository and the other publish fields of `@procedures/client`. Before, a workspace with no fixed group gave no publish fields. A workspace with a fixed group works as before.
+- Updated dependencies [2405872]
+- Updated dependencies [28ba78a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [fbcc6f5]
+- Updated dependencies [7137c36]
+- Updated dependencies [8820a26]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/fs@0.77.1
+  - @procedures/dag@0.77.1
+  - @procedures/pnpm@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

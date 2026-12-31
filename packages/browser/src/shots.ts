@@ -6,8 +6,9 @@
  * open, and for a page whose status matters. It is also for a script that has a browser of Playwright.
  */
 
-import { mkdirSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
+import { renameWithRetry } from "@mark1russell7/files/atomic";
 import { SpanKind, SpanStatusCode, context, trace, type Context } from "@opentelemetry/api";
 import { BROWSER_TRACER_NAME } from "./launch.js";
 import { watchNetwork, type QuietPage, type StreamRule } from "./network.js";
@@ -128,7 +129,7 @@ async function takeShot(browser: ShotBrowser, shot: PageShot, options: TakeShots
     else await network.quiet(idleMs);
     mkdirSync(dirname(shot.file), { recursive: true });
     await page.screenshot({ path: part, animations: "disabled" });
-    renameSync(part, shot.file);
+    await renameWithRetry(part, shot.file);
     return undefined;
   } catch (error) {
     rmSync(part, { force: true });

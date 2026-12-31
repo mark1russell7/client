@@ -9,6 +9,7 @@
 import { errorMessage } from "@mark1russell7/text";
 import { InvocationError, closableUnread, type Interceptor, type Invocation, type ProcedureOutput } from "./invoke.js";
 import { pathToKey, type ProcedurePath } from "./types.js";
+import { keyOfProcedurePath } from "./path-key.js";
 import { toMs, type Duration } from "../duration.js";
 import { realClock, type Cancel } from "../clock.js";
 import { deadlinePassed, type Scope } from "../call-scope.js";
@@ -16,6 +17,7 @@ import { TRACEPARENT_METADATA_KEY, formatTraceparent, newSpanId, newTraceId, par
 import { context as otelContext, isSpanContextValid, SpanKind, trace, type Context, type Span } from "@opentelemetry/api";
 import { recordCallTree, recordDeadlineHit, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
 import { endApiSpan, hasApiTracer, recordCallSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
+import { linked } from "../tracing/linked-context.js";
 import { startHostSpan } from "../tracing/call-edge.js";
 
 // =============================================================================
@@ -228,19 +230,24 @@ export function tracingInterceptor(options: TracingInterceptorOptions): Intercep
   return interceptor;
 }
 
+/** One open invocation of a tracing interceptor. */
+interface OpenSpan {
+  readonly span: InvocationSpan & { remoteParent?: boolean };
+  /** The span of the API, with an SDK */
+  readonly api: Span | undefined;
+  /** For a call of the host: the context of its point of the metric. Its span of the API has the kind SERVER. */
+  served: Context | undefined;
+  /** For a call of the host: its nested calls, as the deepest level and the count */
+  tree: { deepest: number; nested: number } | undefined;
+}
+
 /** This function makes the interceptor of `tracingInterceptor`, without the mark. */
 function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
   const now = options.now ?? (() => performance.now());
-  /** The open spans, by the id of their invocation */
-  const open = new Map<number, InvocationSpan>();
-  /** The open spans of the API, by the id of their invocation */
-  const apiOpen = new Map<number, Span>();
-  /** The contexts of the open calls of the host, by the id of their invocation: each one gives a point of the metric */
-  const served = new Map<number, Context>();
-  /** The nested calls of each open call of the host, by the id of its invocation: the deepest level and the count */
-  const trees = new Map<number, { deepest: number; nested: number }>();
+  /** The open invocations, by their id */
+  const open = new Map<number, OpenSpan>();
 
-  const finish = (span: InvocationSpan, invocationId: number, error?: unknown): void => {
+  const finish = ({ span, api, served, tree }: OpenSpan, invocationId: number, error?: unknown): void => {
     span.end = now();
     span.durationMs = span.end - span.start;
     if (error !== undefined) {
@@ -252,45 +259,34 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
       span.status = "ok";
     }
     open.delete(invocationId);
-    // A call of the host has a context in `served`: its span of the API has the kind SERVER
-    const from = served.get(invocationId);
-    const apiSpan = apiOpen.get(invocationId);
-    if (apiSpan !== undefined) {
-      apiOpen.delete(invocationId);
-      endApiSpan(apiSpan, error, from === undefined ? SpanKind.INTERNAL : SpanKind.SERVER);
-    }
+    if (api !== undefined) endApiSpan(api, error, served === undefined ? SpanKind.INTERNAL : SpanKind.SERVER);
     // An error of a remote call is a refusal of the remote host: that host counts it
-    if (error instanceof InvocationError && options.apiSpans !== false) recordRefusal(span.key, span.depth, error, from ?? otelContext.active());
-    if (from !== undefined) {
-      served.delete(invocationId);
-      recordServedCall(span.key, span.durationMs, error, from);
-      const tree = trees.get(invocationId);
-      if (tree !== undefined) {
-        trees.delete(invocationId);
-        recordCallTree(span.key, tree.deepest, tree.nested, from);
-      }
-    }
+    if (error instanceof InvocationError && options.apiSpans !== false) recordRefusal(span.key, span.depth, error, served ?? otelContext.active());
+    if (served !== undefined) recordServedCall(span.key, span.durationMs, error, served);
+    if (served !== undefined && tree !== undefined) recordCallTree(span.key, tree.deepest, tree.nested, served);
     options.onSpan(span);
   };
 
-  return async (invocation, next) => {
-    const parent = invocation.parent ? open.get(invocation.parent.id) : undefined;
-    const key = pathToKey(invocation.path);
+  // No async function here: it keeps each of its variables on the heap until the call ends, and each nested call has one
+  return (invocation, next) => {
+    const outer = invocation.parent ? open.get(invocation.parent.id) : undefined;
+    const parent = outer?.span;
+    const key = keyOfProcedurePath(invocation.path);
     // With no SDK, the API gives no ids, so the call reads no parent for it
     const api = options.apiSpans !== false && hasApiTracer();
     // With an SDK, the span of the API gives the ids (roadmap C8 of otel-ts, D5). The parent is the
     // span of the parent invocation, else the span of the traceparent of the call.
-    const parentApi = invocation.parent ? apiOpen.get(invocation.parent.id) : undefined;
+    const parentApi = outer?.api;
     // A span that the handler of the parent started (a step span of client.chain) is active, in the
     // trace of the parent: it is the parent of the nested call.
     const active = parentApi === undefined ? undefined : trace.getSpan(otelContext.active());
     const handlerSpan = parentApi !== undefined && active !== undefined && active !== parentApi && active.spanContext().traceId === parentApi.spanContext().traceId;
-    const apiParent = !api ? otelContext.active() : parentApi === undefined ? remoteParent(invocation.metadata) : handlerSpan ? otelContext.active() : trace.setSpan(otelContext.active(), parentApi);
+    const apiParent = !api ? otelContext.active() : parentApi === undefined ? remoteParent(invocation.metadata) : handlerSpan ? otelContext.active() : trace.setSpan(linked(otelContext.active()), parentApi);
     // The span has the attributes of the RPC semantic conventions: the system and the method
     // A call of the host can be a link or a junction: then its span is the root of a new trace
     const host = api && !invocation.parent ? startHostSpan(key, apiParent, invocation.metadata) : undefined;
     const apiSpan = host ? host.span : api ? startApiSpan(key, SpanKind.INTERNAL, apiParent, rpcAttributes(key)) : undefined;
-    const apiContext = apiSpan === undefined ? undefined : trace.setSpan(apiParent, apiSpan);
+    const apiContext = apiSpan === undefined ? undefined : trace.setSpan(linked(apiParent), apiSpan);
     // A failure of the call goes to the log after the span ended: the host keeps this context for it
     if (apiContext !== undefined && !invocation.parent) recordCallSpan(apiContext);
     const apiParentSpan = apiSpan === undefined || host?.root ? undefined : trace.getSpanContext(apiParent);
@@ -299,7 +295,7 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     // W3C span ids, so a trace backend can join the spans of the client and of the server
     const id = apiSpan?.spanContext().spanId ?? newSpanId();
     const apiParentId = apiParentSpan !== undefined && isSpanContextValid(apiParentSpan) ? apiParentSpan.spanId : undefined;
-    const span: InvocationSpan & { remoteParent?: boolean } = {
+    const span: OpenSpan["span"] = {
       id,
       parentId: apiSpan ? apiParentId : (parent?.id ?? remote?.spanId),
       traceId: apiSpan?.spanContext().traceId ?? parent?.traceId ?? remote?.traceId ?? newTraceId(),
@@ -313,18 +309,18 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     };
     // Not a spread in the object above: each field after a spread makes the object larger one step at a time
     if (remote || (apiParentId !== undefined && apiParentSpan?.isRemote === true)) span.remoteParent = true;
-    open.set(invocation.id, span);
-    if (apiSpan !== undefined) apiOpen.set(invocation.id, apiSpan);
+    const opened: OpenSpan = { span, api: apiSpan, served: undefined, tree: undefined };
+    open.set(invocation.id, opened);
     if (options.apiSpans !== false && !invocation.parent) {
       // The points of the call have its own span in their context. An SDK with exemplars reads the ids there.
       const from = otelContext.active();
-      served.set(invocation.id, apiSpan === undefined ? from : trace.setSpan(from, apiSpan));
-      trees.set(invocation.id, { deepest: 0, nested: 0 });
-    } else if (invocation.parent && trees.size > 0) {
+      opened.served = apiSpan === undefined ? from : trace.setSpan(from, apiSpan);
+      opened.tree = { deepest: 0, nested: 0 };
+    } else if (invocation.parent) {
       // A nested call counts in the tree of its call of the host, while that call is open
       let root: Invocation = invocation;
       while (root.parent) root = root.parent;
-      const tree = trees.get(root.id);
+      const tree = open.get(root.id)?.tree;
       if (tree !== undefined) {
         tree.nested++;
         tree.deepest = Math.max(tree.deepest, invocation.depth);
@@ -332,48 +328,57 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     }
     options.onStart?.(span);
 
-    let output: ProcedureOutput<unknown>;
-    try {
-      // The nested calls (and their remote calls) carry the span of this invocation (R16)
-      const sampled = apiSpan === undefined || (apiSpan.spanContext().traceFlags & 1) === 1;
-      const run = () => next({ metadata: { ...invocation.metadata, [TRACEPARENT_METADATA_KEY]: formatTraceparent(span.traceId, id, sampled) } });
-      // The handler runs in the context of its span, so its logs, metrics and calls get the ids
-      output = await (apiContext === undefined ? run() : otelContext.with(apiContext, run));
-    } catch (error) {
-      finish(span, invocation.id, error);
-      throw error;
-    }
-    if (output.kind === "value") {
-      span.kind = "value";
-      finish(span, invocation.id);
-      return output;
-    }
-    span.kind = "stream";
-    span.items = 0;
-    const items = output.items;
-    return {
-      kind: "stream",
-      items: closableUnread(
-        (async function* () {
-          let failure: unknown;
-          try {
-            for await (const item of items) {
-              span.items = (span.items ?? 0) + 1;
-              yield item;
-            }
-          } catch (error) {
-            failure = error;
-            throw error;
-          } finally {
-            finish(span, invocation.id, failure);
-          }
-        })(),
-        items,
-        // A stream closed before its first item ends its span too
-        () => finish(span, invocation.id),
-      ),
-    };
+    // The nested calls (and their remote calls) carry the span of this invocation (R16)
+    const sampled = apiSpan === undefined || (apiSpan.spanContext().traceFlags & 1) === 1;
+    const metadata = { ...invocation.metadata, [TRACEPARENT_METADATA_KEY]: formatTraceparent(span.traceId, id, sampled) };
+    return finished(opened, invocation.id, next, metadata, apiContext);
   };
+
+  /** This function runs the invocation in the context of its span, and ends the span at the value, at the error or at the end of the stream. */
+  function finished(opened: OpenSpan, id: number, next: Parameters<Interceptor>[1], metadata: Invocation["metadata"], active: Context | undefined): Promise<ProcedureOutput<unknown>> {
+    // The handler runs in the context of its span, so its logs, metrics and calls get the ids
+    const running = active === undefined ? next({ metadata }) : otelContext.with(active, next, undefined, { metadata });
+    return running.then(
+      (output) => {
+        const { span } = opened;
+        span.kind = output.kind;
+        if (output.kind === "value") {
+          finish(opened, id);
+          return output;
+        }
+        span.items = 0;
+        const count = (): void => void (span.items = (span.items ?? 0) + 1);
+        return { kind: "stream", items: endedItems(output.items, (error) => finish(opened, id, error), count) };
+      },
+      (error: unknown) => {
+        finish(opened, id, error);
+        throw error;
+      },
+    );
+  }
+}
+
+/** This function gives the items of a stream, and calls `end` one time: at the last item, at an error or at the close of the reader. */
+function endedItems(items: AsyncGenerator<unknown, void, undefined>, end: (error?: unknown) => void, onItem?: () => void): AsyncGenerator<unknown, void, undefined> {
+  return closableUnread(
+    (async function* () {
+      let failure: unknown;
+      try {
+        for await (const item of items) {
+          onItem?.();
+          yield item;
+        }
+      } catch (error) {
+        failure = error;
+        throw error;
+      } finally {
+        end(failure);
+      }
+    })(),
+    items,
+    // A stream closed before its first item ends too
+    () => end(),
+  );
 }
 
 // =============================================================================
@@ -456,57 +461,63 @@ export interface MetricsInterceptorOptions {
  * `client.chain` call.
  */
 export function metricsInterceptor(options: MetricsInterceptorOptions = {}): MetricsInterceptor {
+  const now = options.now ?? (() => performance.now());
   const idle = options.idle ?? eventLoopIdle;
   const counts = new Map<string, ProcedureMetrics>();
-  /** The idle time of the event loop at the start of each open request */
-  const idleAtStart = new WeakMap<InvocationSpan, number>();
-  /** The number of steps of each open `client.chain` call */
-  const chainLengths = new WeakMap<InvocationSpan, number>();
-  /** The number of steps of the call that starts now. `onStart` runs in the same turn and reads it. */
-  let starting: number | undefined;
   const entryOf = (key: string): ProcedureMetrics => {
     let entry = counts.get(key);
     if (entry === undefined) counts.set(key, (entry = { calls: 0, errors: 0, totalMs: 0, maxMs: 0 }));
     return entry;
   };
-  const recordRequest = (entry: ProcedureMetrics, span: InvocationSpan, duration: number): void => {
+  const recordRequest = (entry: ProcedureMetrics, duration: number, idleAtStart: number | undefined): void => {
     const requests = (entry.requests ??= { calls: 0, totalMs: 0, maxMs: 0 });
     requests.calls++;
     requests.totalMs += duration;
     requests.maxMs = Math.max(requests.maxMs, duration);
-    const before = idleAtStart.get(span);
-    const after = before === undefined ? undefined : idle();
-    if (before !== undefined && after !== undefined) requests.waitMs = (requests.waitMs ?? 0) + Math.min(duration, Math.max(0, after - before));
+    const after = idleAtStart === undefined ? undefined : idle();
+    if (idleAtStart !== undefined && after !== undefined) requests.waitMs = (requests.waitMs ?? 0) + Math.min(duration, Math.max(0, after - idleAtStart));
   };
-  const spans = tracingInterceptor({
-    apiSpans: false,
-    onStart: (span) => {
-      if (starting !== undefined) chainLengths.set(span, starting);
-      if (span.depth !== 0) return;
-      const before = idle();
-      if (before !== undefined) idleAtStart.set(span, before);
-    },
-    onSpan: (span) => {
-      const duration = span.durationMs ?? 0;
-      const entry = entryOf(span.key);
-      entry.calls++;
-      if (span.status === "error") entry.errors++;
-      entry.totalMs += duration;
-      entry.maxMs = Math.max(entry.maxMs, duration);
-      if (span.depth === 0) recordRequest(entry, span, duration);
-      const length = chainLengths.get(span);
-      if (length !== undefined) {
-        const steps = (entry.steps ??= { total: 0, max: 0 });
-        steps.total += length;
-        steps.max = Math.max(steps.max, length);
-      }
-    },
-    ...(options.now ? { now: options.now } : {}),
-  });
+  /** An open call. The host has one for each nested call, thus it holds no span, no id and no trace: the tracing interceptor makes these. */
+  interface OpenCall {
+    readonly key: string;
+    readonly start: number;
+    readonly request: boolean;
+    readonly idleAtStart: number | undefined;
+    readonly steps: number | undefined;
+  }
+  const record = (call: OpenCall, failed: boolean): void => {
+    const duration = now() - call.start;
+    const entry = entryOf(call.key);
+    entry.calls++;
+    if (failed) entry.errors++;
+    entry.totalMs += duration;
+    entry.maxMs = Math.max(entry.maxMs, duration);
+    if (call.request) recordRequest(entry, duration, call.idleAtStart);
+    if (call.steps !== undefined) {
+      const steps = (entry.steps ??= { total: 0, max: 0 });
+      steps.total += call.steps;
+      steps.max = Math.max(steps.max, call.steps);
+    }
+  };
+  const recorded = (call: OpenCall, running: Promise<ProcedureOutput<unknown>>): Promise<ProcedureOutput<unknown>> =>
+    running.then(
+      (output) => {
+        // The time of a stream ends with its last item, or when its reader closes it
+        if (output.kind === "stream") return { kind: "stream", items: endedItems(output.items, (error) => record(call, error !== undefined)) };
+        record(call, false);
+        return output;
+      },
+      (error: unknown) => {
+        record(call, true);
+        throw error;
+      },
+    );
   return {
     interceptor: (invocation, next) => {
-      starting = pathToKey(invocation.path) === CHAIN_KEY ? stepsOf(invocation.input) : undefined;
-      return spans(invocation, next);
+      const key = keyOfProcedurePath(invocation.path);
+      const request = invocation.depth === 0;
+      const call: OpenCall = { key, start: now(), request, idleAtStart: request ? idle() : undefined, steps: key === CHAIN_KEY ? stepsOf(invocation.input) : undefined };
+      return recorded(call, next());
     },
     snapshot: () =>
       Object.fromEntries(

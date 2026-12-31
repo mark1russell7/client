@@ -31,15 +31,17 @@ describe("shell.words", () => {
   });
 
   it("gives the words of each call of the program", async () => {
-    expect(await words("git log | head -3; git push $(echo origin) --force")).toEqual({ calls: [["log"], ["push", "$(echo origin)", "--force"]] });
-    expect(await words("ls git")).toEqual({ calls: [] });
+    expect(await words("git log | head -3; git push $(echo origin) --force")).toEqual({ calls: [["log"], ["push", "$(echo origin)", "--force"]], exact: true });
+    expect(await words("ls git")).toEqual({ calls: [], exact: true });
+    // A name that bash makes at run time can be the program.
+    expect(await words("$TOOL a")).toEqual({ calls: [["a"]], exact: false });
   });
 
   it("declares no effect, and runs under a root of the host", async () => {
     const registry = createRegistry(shellModule);
     expect(registry.get(["shell", "words"])?.metadata).toMatchObject({ effects: { reads: [], writes: [] } });
     confineToRoot(registry, process.cwd());
-    expect(await words("git a", registry)).toEqual({ calls: [["a"]] });
+    expect(await words("git a", registry)).toEqual({ calls: [["a"]], exact: true });
   });
 
   it("gives one client span and one duration point for a call, with no part of the line", async () => {

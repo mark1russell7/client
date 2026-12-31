@@ -15,6 +15,7 @@ import type { CallContext } from "@mark1russell7/service";
 import type { Scope, ScopeKey } from "@mark1russell7/service/scope";
 import { ROOT_CONTEXT, context, createContextKey, isSpanContextValid, trace, type Context } from "@opentelemetry/api";
 import type { Principal } from "./server/types.js";
+import { linked } from "./tracing/linked-context.js";
 import { callerContext, injectContext } from "./tracing/otel.js";
 
 export type { Scope, ScopeKey } from "@mark1russell7/service/scope";
@@ -47,7 +48,7 @@ export function asScope(value: unknown): Scope | undefined {
 
 /** This function gives the context of OpenTelemetry `from` with `scope` as its active scope. */
 export function withActiveScope(from: Context, scope: Scope): Context {
-  return from.setValue(ACTIVE_SCOPE, scope);
+  return linked(from).setValue(ACTIVE_SCOPE, scope);
 }
 
 /**
@@ -91,13 +92,23 @@ export function deadlinePassed(scope: Scope | undefined): boolean {
   return scope !== undefined && scope.signal.aborted && (scope.signal.reason as { name?: unknown } | undefined)?.name === "TimeoutError";
 }
 
+/** The signal that a scope follows (`follow()`). */
+const FOLLOWED = new WeakMap<Scope, AbortSignal>();
+
+/** True when a scope above `scope` aborts with `signal`. The abort of a scope goes to each open child, with its reason. */
+function aboveFollows(scope: Scope, signal: AbortSignal): boolean {
+  for (let at = scope.parent; at !== null; at = at.parent) if (at.signal === signal || FOLLOWED.get(at) === signal) return true;
+  return false;
+}
+
 /**
- * This function aborts `scope` when `signal` aborts, until the close of the scope. The timer of an
+ * This function aborts `scope` when `signal` aborts, until the close of the scope. A nested call has the signal of its
+ * caller in most cases, and then the scope of the caller gives it the abort: the nested call adds no listener. The timer of an
  * interceptor can end a call before the timer of its scope, with an error of the code `TIMEOUT`.
  * The reason of the scope is a `TimeoutError` in each case, so `deadlinePassed()` sees the deadline.
  */
 export function follow(scope: Scope, signal: AbortSignal | undefined): void {
-  if (signal === undefined || signal === scope.signal || scope.closed) return;
+  if (signal === undefined || signal === scope.signal || scope.closed || (!signal.aborted && aboveFollows(scope, signal))) return;
   const abort = (): void => {
     const { reason } = signal;
     scope.abort(reason?.code === "TIMEOUT" ? new DOMException(reason.message, "TimeoutError") : reason);
@@ -106,6 +117,7 @@ export function follow(scope: Scope, signal: AbortSignal | undefined): void {
     abort();
     return;
   }
+  FOLLOWED.set(scope, signal);
   signal.addEventListener("abort", abort, { once: true });
   scope.defer(() => signal.removeEventListener("abort", abort));
 }

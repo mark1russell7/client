@@ -11,6 +11,7 @@
  * WRP-2). The work is done by `streamCommand`.
  */
 
+import { outcomeOf } from "../../command/outcome.js";
 import { streamCommand } from "../../command/stream.js";
 import type { ShellStreamInput, ShellStreamItem } from "../../types.js";
 
@@ -35,7 +36,7 @@ export async function* shellStream(
         type: "exit",
         exitCode: item.exitCode,
         duration: item.duration,
-        ...(item.signal ? { signal: item.signal } : {}),
+        ...outcomeOf(item),
       };
     } else {
       yield item;

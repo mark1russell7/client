@@ -1,5 +1,20 @@
 # @procedures/vex-domains
 
+## 0.77.1
+
+### Patch Changes
+
+- 76bc920: The release workflow publishes the package from this version. The version before it was the first one on npm.
+- Updated dependencies [2405872]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [7137c36]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+
 ## 0.77.0
 
 ### Patch Changes

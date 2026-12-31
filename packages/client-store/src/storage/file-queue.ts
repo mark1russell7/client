@@ -12,8 +12,9 @@
  * - One storage uses one file. Two processes must not use the same file.
  */
 
-import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import { retryOnContention } from "../program-store/file.js";
 import { isQueuedOperation, type QueuedOperation, type QueueStore } from "./queue.js";
 
@@ -90,14 +91,8 @@ export class FileQueueStore implements QueueStore {
   /** Write the file through a temporary file and a rename. */
   private async write(operations: QueuedOperation[]): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true });
-    const temporary = `${this.path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-    try {
-      await writeFile(temporary, operations.map((operation) => `${JSON.stringify(operation)}\n`).join(""), "utf8");
-      await retryOnContention(() => rename(temporary, this.path));
-    } catch (error) {
-      await rm(temporary, { force: true });
-      throw error;
-    }
+    // An append does not wait for the disk, so a replace does not wait for it either.
+    await writeFileAtomic(this.path, operations.map((operation) => `${JSON.stringify(operation)}\n`).join(""), { fsync: false });
   }
 
   private serial<R>(run: () => Promise<R>): Promise<R> {

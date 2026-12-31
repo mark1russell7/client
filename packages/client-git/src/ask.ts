@@ -13,7 +13,7 @@
 
 import { existsSync } from "node:fs";
 import { logs, SeverityNumber } from "@opentelemetry/api";
-import { gitTry, type GitTryResult } from "./procedures/git/run.js";
+import { gitAnswerCode, gitTry, type GitTryResult } from "./procedures/git/run.js";
 import { gitSubcommand } from "./shared-tree.js";
 
 /** The scope name of the records of `askGit`. */
@@ -35,7 +35,7 @@ export function isGitAnswer(result: { readonly exitCode: number; readonly stderr
 export interface GitFault {
   /** The program and its subcommand, for example `git remote`. It has no other argument, because an argument can hold a secret. */
   readonly command: string;
-  /** The end of git: `timeout`, `aborted`, `no start`, `too long` or the exit code, for example `exit code 129`. */
+  /** The end of git: `timeout`, `aborted`, `no start`, `too long`, the signal or the exit code, for example `exit code 129`. */
   readonly end: string;
   /** The first line of the errors of git. It can hold a path or a name, so no record has it. The span of git has it with the known secrets removed. */
   readonly words: string;
@@ -58,7 +58,8 @@ function endOf(result: GitTryResult): string {
   if (result.timedOut) return "timeout";
   if (result.aborted) return "aborted";
   if (result.error !== undefined) return "no start";
-  return result.truncated ? "too long" : `exit code ${result.exitCode}`;
+  if (result.truncated) return "too long";
+  return result.signal === undefined ? `exit code ${result.exitCode}` : `signal ${result.signal}`;
 }
 
 /**
@@ -76,7 +77,7 @@ export async function askGit(args: readonly string[], options: AskGitOptions = {
   if (cwd !== undefined && !existsSync(cwd)) return { kind: "no" };
   const result = await gitTry([...args], { cwd, timeout, signal, env: { ...ASK_ENV }, isAnswer: isGitAnswer });
   if (result.success) return { kind: "yes", text: result.stdout };
-  if (!result.timedOut && !result.aborted && !result.truncated && result.error === undefined && isGitAnswer(result)) return { kind: "no" };
+  if (gitAnswerCode(result) !== undefined && isGitAnswer(result)) return { kind: "no" };
   const fault: GitFault = { command: `git ${gitSubcommand(args)}`.trim(), end: endOf(result), words: (result.error ?? result.stderr).trim().split(/\r?\n/)[0] ?? "" };
   logs.getLogger(ASK_SCOPE).emit({
     severityNumber: SeverityNumber.WARN,

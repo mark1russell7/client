@@ -6,30 +6,30 @@
 
 ## . (dist/index.d.ts): names
 
-rationalManifest: dist/manifest.d.ts#manifest
-rationalModule: dist/module.d.ts#rationalModule
-registerRationalProcedures: dist/module.d.ts#registerRationalProcedures
+rationalManifest: .:rationalManifest#manifest
+rationalModule: .#rationalModule
+registerRationalProcedures: .#registerRationalProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#rationalModule
-rationalManifest: dist/manifest.d.ts#manifest
-rationalModule: dist/module.d.ts#rationalModule
-registerRationalProcedures: dist/module.d.ts#registerRationalProcedures
+default: .#rationalModule
+rationalManifest: .:rationalManifest#manifest
+rationalModule: .#rationalModule
+registerRationalProcedures: .#registerRationalProcedures
 
 ## ./register (dist/register.d.ts): names
 
-rationalManifest: dist/manifest.d.ts#manifest
-rationalModule: dist/module.d.ts#rationalModule
-registerRationalProcedures: dist/module.d.ts#registerRationalProcedures
+rationalManifest: .:rationalManifest#manifest
+rationalModule: .#rationalModule
+registerRationalProcedures: .#registerRationalProcedures
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#rationalModule
+### .#rationalModule
 export declare const rationalModule: ProcedureModule;
 
-### dist/module.d.ts#registerRationalProcedures
+### .#registerRationalProcedures
 export declare function registerRationalProcedures(registry?: ProcedureRegistry): void;
+
+### .:rationalManifest#manifest
+export declare const manifest: ExportsManifest;

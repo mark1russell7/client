@@ -20,7 +20,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, defineCliTool, findProgram, programNotFound, requireProgram, type CliTool, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
+import { commandFailure, defineCliTool, findProgram, programNotFound, requireProgram, type CliTool, type FindProgramOptions, type ProgramSpec } from "@procedures/shell/cli";
 import * as z from "zod";
 import { deleteArgs, EndpointSchema, getArgs, globalArgs, LeaseIdSchema, putArgs, TextSchema } from "./argv.js";
 import { parseEtcdJson, parseGet, parseLeaseGrant, parseVersionText, revisionOf, type KeyValue } from "./parse.js";
@@ -117,7 +117,7 @@ export function createEtcdctlProcedures(options: EtcdctlProceduresOptions = {}):
   /** This function runs a command with JSON output, and gives its standard output. */
   const run = async (verb: Verb, args: readonly string[], input: { endpoints?: string[] | undefined; timeout: number }, ctx: ProcedureContext): Promise<string> => {
     const result = await tools[verb].call([...globalArgs(input.endpoints ?? options.endpoints), ...args], { timeout: input.timeout }, ctx);
-    if (result.exitCode !== 0) throw new CliToolError(`etcdctl ${verb} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(-2_000)}`, result.exitCode, result.stderr);
+    if (!result.success) throw commandFailure(`etcdctl ${verb} failed`, result, result.stderr.trim().slice(-2_000));
     return result.stdout;
   };
 
@@ -179,7 +179,7 @@ export function createEtcdctlProcedures(options: EtcdctlProceduresOptions = {}):
       if (findProgram(ETCDCTL, options) === undefined) return { found: false };
       const result = await tools.version.call(["version"], { timeout: input.timeout }, ctx);
       if (programNotFound(result)) return { found: false };
-      if (result.exitCode !== 0) throw new CliToolError(`etcdctl version failed (exit ${result.exitCode}): ${result.stderr.trim()}`, result.exitCode, result.stderr);
+      if (!result.success) throw commandFailure("etcdctl version failed", result);
       return { found: true, ...parseVersionText(result.stdout) };
     })
     .build();

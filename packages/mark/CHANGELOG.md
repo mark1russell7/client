@@ -1,5 +1,183 @@
 # @procedures/mark
 
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+  - @procedures/crawler@0.77.5
+  - @procedures/highways@0.77.5
+  - @procedures/ireko@0.77.5
+  - @procedures/layout-contract@0.77.5
+  - @procedures/market-sources@0.77.5
+  - @procedures/optional-schema@0.77.5
+  - @procedures/packing@0.77.5
+  - @procedures/render-dsl@0.77.5
+  - @procedures/typeset@0.77.5
+  - @procedures/vex@0.77.5
+  - @procedures/vex-compiler@0.77.5
+  - @procedures/lib@0.77.4
+  - @procedures/pnpm@0.77.2
+  - @procedures/procedure@0.77.0
+  - @procedures/peer@0.77.0
+  - @procedures/shell@0.78.1
+  - @procedures/files@0.77.1
+  - @procedures/mcp-dev-tools@0.77.3
+  - @procedures/server@0.77.4
+
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+  - @procedures/crawler@0.77.4
+  - @procedures/highways@0.77.4
+  - @procedures/ireko@0.77.4
+  - @procedures/layout-contract@0.77.4
+  - @procedures/market-sources@0.77.4
+  - @procedures/optional-schema@0.77.4
+  - @procedures/packing@0.77.4
+  - @procedures/render-dsl@0.77.4
+  - @procedures/typeset@0.77.4
+  - @procedures/vex@0.77.4
+  - @procedures/vex-compiler@0.77.4
+  - @procedures/lib@0.77.3
+  - @procedures/pnpm@0.77.2
+  - @procedures/procedure@0.77.0
+  - @procedures/peer@0.77.0
+  - @procedures/shell@0.78.1
+  - @procedures/files@0.77.1
+  - @procedures/mcp-dev-tools@0.77.2
+  - @procedures/server@0.77.3
+
+## 0.77.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [3af6331]
+  - @procedures/client@0.77.3
+  - @procedures/shell@0.78.1
+  - @procedures/crawler@0.77.3
+  - @procedures/highways@0.77.3
+  - @procedures/ireko@0.77.3
+  - @procedures/layout-contract@0.77.3
+  - @procedures/market-sources@0.77.3
+  - @procedures/optional-schema@0.77.3
+  - @procedures/packing@0.77.3
+  - @procedures/render-dsl@0.77.3
+  - @procedures/typeset@0.77.3
+  - @procedures/vex@0.77.3
+  - @procedures/vex-compiler@0.77.3
+  - @procedures/peer@0.77.0
+
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [0403197]
+- Updated dependencies [0403197]
+  - @procedures/client@0.77.2
+  - @procedures/shell@0.78.0
+  - @procedures/pnpm@0.77.2
+  - @procedures/crawler@0.77.2
+  - @procedures/highways@0.77.2
+  - @procedures/ireko@0.77.2
+  - @procedures/layout-contract@0.77.2
+  - @procedures/market-sources@0.77.2
+  - @procedures/optional-schema@0.77.2
+  - @procedures/packing@0.77.2
+  - @procedures/render-dsl@0.77.2
+  - @procedures/typeset@0.77.2
+  - @procedures/vex@0.77.2
+  - @procedures/vex-compiler@0.77.2
+  - @procedures/lib@0.77.2
+  - @procedures/peer@0.77.0
+  - @procedures/cli-run@0.77.1
+  - @procedures/vitest@0.77.2
+  - @procedures/netdiag@0.77.2
+  - @procedures/server@0.77.2
+
+## 0.77.1
+
+### Patch Changes
+
+- 6f47b3a: `@procedures/cli-kit` has the rules that a program with a hand-written parser needs. Each new option keeps the old behavior by default.
+  
+  - `defaultCommand` names the command that starts when the command line names none. In a program with only that command, no word names a command, and `--help` shows the help of the command (`programHelp()`).
+  - `usageExitCode` of `createProcedureCli()` gives a wrong command line an exit code of its own, for example 2.
+  - `meta.aliases` gives more names to a flag, and `meta.separators` reads a list in one flag (`--only=a,b`). The description of a procedure and the manifest of `mark` keep the two keys.
+  - `checkValues` of `parseCommandLine()` gives a problem for a text that is not in the list of its enum.
+  - `path: false` of `commandLineOf()` leaves out the command path, for a program with a default command.
+  - The procedures `cli.parse`, `cli.help` and `cli.argv` have the same options.
+- Updated dependencies [2405872]
+- Updated dependencies [28ba78a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [6f47b3a]
+- Updated dependencies [2bae9b2]
+- Updated dependencies [76bc920]
+- Updated dependencies [fbcc6f5]
+- Updated dependencies [739d537]
+- Updated dependencies [7137c36]
+- Updated dependencies [927cc19]
+- Updated dependencies [8820a26]
+- Updated dependencies [09dc759]
+- Updated dependencies [3455b83]
+- Updated dependencies [68695ef]
+- Updated dependencies [68695ef]
+  - @procedures/client@0.77.1
+  - @procedures/fs@0.77.1
+  - @procedures/server@0.77.1
+  - @procedures/cli-kit@0.77.1
+  - @procedures/netdiag@0.77.1
+  - @procedures/conventions@0.77.1
+  - @procedures/api-report@0.77.1
+  - @procedures/testkit@0.77.1
+  - @procedures/bench@0.77.1
+  - @procedures/files@0.77.1
+  - @procedures/service@0.77.1
+  - @procedures/ste-lint@0.77.1
+  - @procedures/boundaries@0.77.1
+  - @procedures/chaos@0.77.1
+  - @procedures/site-pages@0.77.1
+  - @procedures/package-id@0.77.1
+  - @procedures/proxy@0.77.1
+  - @procedures/coeval@0.77.1
+  - @procedures/market@0.77.1
+  - @procedures/algebra@0.77.1
+  - @procedures/collections@0.77.1
+  - @procedures/collections-graph@0.77.1
+  - @procedures/collections-summary-tree@0.77.1
+  - @procedures/collections-testing@0.77.1
+  - @procedures/rational@0.77.1
+  - @procedures/lib@0.77.1
+  - @procedures/predicates@0.77.1
+  - @procedures/vitest@0.77.1
+  - @procedures/pnpm@0.77.1
+  - @procedures/mcp-dev-tools@0.77.1
+  - @procedures/crawler@0.77.1
+  - @procedures/highways@0.77.1
+  - @procedures/ireko@0.77.1
+  - @procedures/layout-contract@0.77.1
+  - @procedures/market-sources@0.77.1
+  - @procedures/optional-schema@0.77.1
+  - @procedures/packing@0.77.1
+  - @procedures/render-dsl@0.77.1
+  - @procedures/typeset@0.77.1
+  - @procedures/vex@0.77.1
+  - @procedures/vex-compiler@0.77.1
+  - @procedures/procedure@0.77.0
+  - @procedures/peer@0.77.0
+  - @procedures/shell@0.77.0
+
 ## 0.77.0
 
 ### Patch Changes

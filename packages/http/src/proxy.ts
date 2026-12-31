@@ -13,6 +13,8 @@
  *   rebinding).
  * - A host that the policy refuses gets the status 403. The proxy records each refusal and gives
  *   it to `onRefusal`.
+ * - The proxy looks each host up one time. A page can have many blocked hosts, and a wait for each one
+ *   delays the page.
  * - A host with no address, a connection that fails and a response that the proxy cannot send on
  *   get the status 502.
  * - Each other request gets the status 400.
@@ -180,7 +182,8 @@ function answer(response: ServerResponse, failure: Failure): void {
  * ```
  */
 export async function startPolicyProxy(options: PolicyProxyOptions = {}): Promise<PolicyProxy> {
-  const policy = options.policy ?? DEFAULT_HOST_POLICY;
+  // A program behind the proxy waits for each answer: a loopback answer is a refusal at once
+  const policy: HostPolicy = { ...(options.policy ?? DEFAULT_HOST_POLICY), loopbackWaitMs: 0 };
   const refusals: ProxyRefusal[] = [];
   const sockets = new Set<Duplex>();
   let requests = 0;

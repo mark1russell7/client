@@ -10,12 +10,13 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
+import { mkdir, open, readFile, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
+import { renameWithRetry } from "@mark1russell7/files/atomic";
 import { ArchiveError } from "../../errors.js";
 import { DEFAULT_ARCHIVE_SETTINGS, formatOfName, type ArchiveSettings } from "../../format.js";
 import { entryParts } from "../../paths.js";
-import { inHold, placesOf, type Places } from "../../root.js";
+import { inHold, placesOf, type Places, type CallContext } from "../../root.js";
 import { createTar } from "../../tar.js";
 import { folderNames, under, walk } from "../../walk.js";
 import { writeZip, type ZipWriteEntry } from "../../zip.js";
@@ -46,9 +47,9 @@ async function inputNames(input: ArchiveCreateInput, places: Places): Promise<{ 
 /**
  * Make a tar.gz or zip archive of a folder or of files
  */
-export function archiveCreate(input: ArchiveCreateInput, settings: ArchiveSettings = DEFAULT_ARCHIVE_SETTINGS): Promise<ArchiveCreateOutput> {
-  // The check of the paths and the work start in one hold of the roots: it reads files and writes one archive file, and it makes no link
-  return inHold(settings.root, "shared", () => createInRoot(input, settings));
+export function archiveCreate(input: ArchiveCreateInput, settings: ArchiveSettings = DEFAULT_ARCHIVE_SETTINGS, ctx?: CallContext): Promise<ArchiveCreateOutput> {
+  // The check of the paths and the work start in one hold of the root: it reads files and writes one archive file, and it makes no link
+  return inHold(settings.root, "shared", ["archive", "create"], ctx, () => createInRoot(input, settings));
 }
 
 /** The work of `archiveCreate()`, in its hold of the roots. */
@@ -88,7 +89,7 @@ async function createInRoot(input: ArchiveCreateInput, settings: ArchiveSettings
         format === "tar.gz",
       );
     }
-    await rename(temporary, output);
+    await renameWithRetry(temporary, output);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/git",
-  "version": "0.77.0",
+  "version": "0.78.3",
   "description": "Git as 56 typed procedures: status, diff, log, show, blame, commit, push, pull, branch, tag, merge, rebase, worktree, stash and more, run with argv, async and abortable.",
   "keywords": [
     "git",
@@ -39,6 +39,11 @@
       "types": "./dist/repo-files.d.ts",
       "import": "./dist/repo-files.js",
       "default": "./dist/repo-files.js"
+    },
+    "./change-notes": {
+      "types": "./dist/change-notes.d.ts",
+      "import": "./dist/change-notes.js",
+      "default": "./dist/change-notes.js"
     },
     "./merge-probe": {
       "types": "./dist/merge-probe.d.ts",

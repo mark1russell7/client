@@ -6,36 +6,36 @@
 
 ## . (dist/index.d.ts): names
 
-registerServiceProcedures: dist/module.d.ts#registerServiceProcedures
-serviceEntryManifests: dist/module.d.ts#serviceEntryManifests
-serviceManifest: dist/manifest.d.ts#manifest
-serviceModule: dist/module.d.ts#serviceModule
+registerServiceProcedures: .#registerServiceProcedures
+serviceEntryManifests: .#serviceEntryManifests
+serviceManifest: .:serviceManifest#manifest
+serviceModule: .#serviceModule
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#serviceModule
-registerServiceProcedures: dist/module.d.ts#registerServiceProcedures
-serviceEntryManifests: dist/module.d.ts#serviceEntryManifests
-serviceManifest: dist/manifest.d.ts#manifest
-serviceModule: dist/module.d.ts#serviceModule
+default: .#serviceModule
+registerServiceProcedures: .#registerServiceProcedures
+serviceEntryManifests: .#serviceEntryManifests
+serviceManifest: .:serviceManifest#manifest
+serviceModule: .#serviceModule
 
 ## ./register (dist/register.d.ts): names
 
-registerServiceProcedures: dist/module.d.ts#registerServiceProcedures
-serviceEntryManifests: dist/module.d.ts#serviceEntryManifests
-serviceManifest: dist/manifest.d.ts#manifest
-serviceModule: dist/module.d.ts#serviceModule
+registerServiceProcedures: .#registerServiceProcedures
+serviceEntryManifests: .#serviceEntryManifests
+serviceManifest: .:serviceManifest#manifest
+serviceModule: .#serviceModule
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#registerServiceProcedures
+### .#registerServiceProcedures
 export declare function registerServiceProcedures(registry?: ProcedureRegistry): void;
 
-### dist/module.d.ts#serviceEntryManifests
+### .#serviceEntryManifests
 export declare const serviceEntryManifests: Readonly<Record<string, ExportsManifest>>;
 
-### dist/module.d.ts#serviceModule
+### .#serviceModule
 export declare const serviceModule: ProcedureModule;
+
+### .:serviceManifest#manifest
+export declare const manifest: ExportsManifest;

@@ -75,6 +75,7 @@ const DECLARED: Record<string, Effects> = {
   "git.merge.probe": { reads: ["fs", "network"], writes: ["fs"], destructive: false, idempotent: true },
   "git.join.check": READS,
   "git.join.make": { reads: ["fs"], writes: ["fs", "process"], destructive: false },
+  "git.changeNotes": READS,
   "git.objects.read": READS,
   "git.mergeFile": READS,
   "git.sharedTree.check": { reads: [], writes: [] },

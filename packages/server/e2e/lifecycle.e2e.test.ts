@@ -20,8 +20,8 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { spawnSync, type ChildProcess } from "node:child_process";
-import { appendFileSync, closeSync, constants, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import type { ChildProcess } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -38,6 +38,8 @@ const SERVER_BIN = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const MARK_BIN = join(import.meta.dirname, "..", "..", "mark", "dist", "bin.js");
 /** The procedures `lifecycle.ticks`, `lifecycle.ticksOnce` and `lifecycle.count`, for `--procedures`. */
 const FIXTURE = new URL("./fixture-lifecycle.ts", import.meta.url).href;
+/** The module that holds the open of one file in the process of `mark`, for `--import`. */
+const HELD_OPEN = new URL("./fixture-held-open.ts", import.meta.url).href;
 
 /** The margin over the sum of the caps of the stages: the signal, the exit of Node and a slow runner. */
 const MARGIN_MS = 5_000;
@@ -71,12 +73,9 @@ interface HostProcess {
 /** The hosts of a test. The group stops them at the end of the test. */
 const hosts = childServerGroup();
 const folders: string[] = [];
-const descriptors: number[] = [];
 
 afterEach(async () => {
   await hosts.stopAll();
-  // The write end of a pipe that a failed test did not close
-  for (const fd of descriptors.splice(0)) closeSync(fd);
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
 });
 
@@ -540,13 +539,12 @@ describe.skipIf(process.platform === "win32")("the hosts stop under run(): SIGTE
     folders.push(home);
     const watched = join(home, "watched");
     mkdirSync(watched);
-    // A named pipe: fs.read of it waits until the test writes and closes the pipe
-    const pipe = join(home, "grace.fifo");
-    const made = spawnSync("mkfifo", [pipe], { encoding: "utf8" });
-    expect(made.status, made.stderr).toBe(0);
+    // The host holds the open of this file until the file of the release exists (fixture-held-open.ts)
+    const held = join(home, "grace.held");
+    writeFileSync(held, "drained");
     // mark --server writes its lockfile under the home folder, and takes the commands of its folder.
     // On the port 0, the lockfile has the port that the listener got.
-    const host = await startHost([MARK_BIN, "--server", "--port", "0"], { cwd: home, env: { HOME: home, USERPROFILE: home }, timeoutMs: 90_000 });
+    const host = await startHost(["--import", HELD_OPEN, MARK_BIN, "--server", "--port", "0"], { cwd: home, env: { HOME: home, USERPROFILE: home }, timeoutMs: 90_000 });
     const { port } = host;
     let read: { status: number; body: unknown } | undefined;
     try {
@@ -574,11 +572,11 @@ describe.skipIf(process.platform === "win32")("the hosts stop under run(): SIGTE
           // fs.watch reads files and writes nothing: a cut of it is retryable
           return [{ name: "fs.watch", call: watch, code: "UNAVAILABLE", retryable: true }];
         },
-        // fs.read of the pipe is in flight when the read end of the pipe is open: then an open of
-        // the write end without a wait succeeds. The release writes a text and closes the pipe.
+        // fs.read of the held file is in flight when the host wrote the file of the open. The
+        // release writes the file that the open waits for.
         startGraceCall: async () => {
           let settled = false;
-          const response = fetch(`${lock.endpoint}/fs/read`, { method: "POST", headers: headersOf(lock.token), body: JSON.stringify({ path: pipe }) });
+          const response = fetch(`${lock.endpoint}/fs/read`, { method: "POST", headers: headersOf(lock.token), body: JSON.stringify({ path: held }) });
           const ended = response.then(async (answer) => {
             read = { status: answer.status, body: await answer.json() };
             return performance.now();
@@ -587,28 +585,16 @@ describe.skipIf(process.platform === "win32")("the hosts stop under run(): SIGTE
             () => (settled = true),
             () => (settled = true),
           );
-          let fd: number | undefined;
           await until(
             () => {
-              if (settled) throw new Error(`fs.read of the pipe ended before the test wrote to it: ${JSON.stringify(read)}`);
-              try {
-                fd = openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK);
-                descriptors.push(fd);
-                return true;
-              } catch {
-                // ENXIO: the host has not opened the read end yet
-                return false;
-              }
+              if (settled) throw new Error(`fs.read of the held file ended before the release: ${JSON.stringify(read)}`);
+              return existsSync(`${held}.opened`);
             },
             10_000,
-            "the open of the pipe by fs.read",
+            "the open of the held file by fs.read",
           );
           return {
-            release: () => {
-              descriptors.splice(descriptors.indexOf(fd!), 1);
-              writeSync(fd!, "drained");
-              closeSync(fd!);
-            },
+            release: () => writeFileSync(`${held}.release`, ""),
             ended,
           };
         },

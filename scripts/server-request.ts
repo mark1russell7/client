@@ -762,6 +762,7 @@ if (process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathS
       for (const t of [a, b]) console.log(`${t.id}: ${t.functions} functions with bytes, ${Math.round(t.perCallBytes)} bytes per call`);
       const top = functions[0];
       console.log(`excess: ${Math.round(totalExcessBytes)} bytes per call; top ${top?.key ?? "none"} (${((top?.share ?? Number.NaN) * 100).toFixed(1)} %); top group ${groups[0]?.group ?? "none"}`);
+      console.log(`parts: ${record.analysis.parts.map((p) => `${p.part} ${Math.round(p.excess)} (${(p.share * 100).toFixed(1)} %)`).join(", ")}`);
       // A probe that gives no number fails the run (the 10-30 rule: gates and probes fail closed)
       if (!(totalExcessBytes > 0)) {
         console.error("The heap profile is not valid: the total excess is not above 0.");

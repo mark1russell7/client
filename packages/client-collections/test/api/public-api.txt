@@ -18,14 +18,14 @@ type BoundedCollection: @mark1russell7/collections#BoundedCollection (external)
 type BoundedOptions: @mark1russell7/collections#BoundedOptions (external)
 type Collection: @mark1russell7/collections#Collection (external)
 type CollectionEvents: @mark1russell7/collections#CollectionEvents (external)
-type CollectionStorage: dist/storage/interface.d.ts#CollectionStorage
+type CollectionStorage: .#CollectionStorage
 type Collector: @mark1russell7/collections#Collector (external)
 type Compare: @mark1russell7/collections#Compare (external)
 type CurrentItem: @procedures/client/query#CurrentItem (external)
 DEFAULT_FIND_LIMIT: @procedures/client/query#DEFAULT_FIND_LIMIT (external)
 DEFAULT_QUERY_OPERATORS: @procedures/client/query#DEFAULT_QUERY_OPERATORS (external)
 DEFAULT_QUERY_POLICY: @procedures/client/query#DEFAULT_QUERY_POLICY (external)
-DELETED_FIELD: dist/overlay/overlay.d.ts#DELETED_FIELD
+DELETED_FIELD: .#DELETED_FIELD
 type Deque: @mark1russell7/collections#Deque (external)
 type DequeEvents: @mark1russell7/collections#DequeEvents (external)
 Emitter: @mark1russell7/collections#Emitter (external)
@@ -40,15 +40,15 @@ HashSet: @mark1russell7/collections#HashSet (external)
 type HashSetOptions: @mark1russell7/collections#HashSetOptions (external)
 type IAsyncQueue: @mark1russell7/collections#IAsyncQueue (external)
 type IPriorityQueue: @mark1russell7/collections#IPriorityQueue (external)
-InMemoryStorage: dist/storage/memory.d.ts#InMemoryStorage
-type InMemoryStorageOptions: dist/storage/memory.d.ts#InMemoryStorageOptions
+InMemoryStorage: .#InMemoryStorage
+type InMemoryStorageOptions: .#InMemoryStorageOptions
 type KeyCheckOptions: @mark1russell7/collections#KeyCheckOptions (external)
 type KeyedItem: @mark1russell7/collections#KeyedItem (external)
-LAYER_FIELD: dist/overlay/overlay.d.ts#LAYER_FIELD
+LAYER_FIELD: .#LAYER_FIELD
 LRUCache: @mark1russell7/collections#LRUCache (external)
 type LRUOptions: @mark1russell7/collections#LRUOptions (external)
-type LayerCopy: dist/overlay/overlay.d.ts#LayerCopy
-type LayerResolver: dist/overlay/stacks.d.ts#LayerResolver
+type LayerCopy: .#LayerCopy
+type LayerResolver: .#LayerResolver
 LinkedHashMap: @mark1russell7/collections#LinkedHashMap (external)
 type LinkedHashMapOptions: @mark1russell7/collections#LinkedHashMapOptions (external)
 LinkedList: @mark1russell7/collections#LinkedList (external)
@@ -60,14 +60,14 @@ type ListenerErrorHandler: @mark1russell7/collections#ListenerErrorHandler (exte
 MAX_EXPECTED_VERSION_LENGTH: @procedures/client/query#MAX_EXPECTED_VERSION_LENGTH (external)
 type MapEvents: @mark1russell7/collections#MapEvents (external)
 type MapLike: @mark1russell7/collections#MapLike (external)
-type MergeMode: dist/overlay/overlay.d.ts#MergeMode
+type MergeMode: .#MergeMode
 type Middleware: @mark1russell7/collections#Middleware (external)
 type NavigableMap: @mark1russell7/collections#NavigableMap (external)
 type NavigableSet: @mark1russell7/collections#NavigableSet (external)
 type OverflowContext: @mark1russell7/collections#OverflowContext (external)
 type OverflowHandler: @mark1russell7/collections#OverflowHandler (external)
 type OverflowPolicy: @mark1russell7/collections#OverflowPolicy (external)
-type OverlayFields: dist/overlay/overlay.d.ts#OverlayFields
+type OverlayFields: .#OverlayFields
 PRECONDITION_NOT_SUPPORTED: @procedures/client/query#PRECONDITION_NOT_SUPPORTED (external)
 type Point: @mark1russell7/collections#Point (external)
 PriorityQueue: @mark1russell7/collections#PriorityQueue (external)
@@ -83,7 +83,7 @@ type ReadonlyMapLike: @mark1russell7/collections#ReadonlyMapLike (external)
 type ReadonlyOptions: @mark1russell7/collections#ReadonlyOptions (external)
 type ReadonlyQueue: @mark1russell7/collections#ReadonlyQueue (external)
 type ReadonlySet: @mark1russell7/collections#ReadonlySet (external)
-type ResolvedStack: dist/overlay/stacks.d.ts#ResolvedStack
+type ResolvedStack: .#ResolvedStack
 type SafeDequeOperations: @mark1russell7/collections#SafeDequeOperations (external)
 type SafeListOperations: @mark1russell7/collections#SafeListOperations (external)
 type SafeMapOperations: @mark1russell7/collections#SafeMapOperations (external)
@@ -93,28 +93,28 @@ type Settled: @mark1russell7/collections#Settled (external)
 type SortedMap: @mark1russell7/collections#SortedMap (external)
 type SortedSet: @mark1russell7/collections#SortedSet (external)
 type Stack: @mark1russell7/collections#Stack (external)
-type StackRule: dist/overlay/stacks.d.ts#StackRule
-type StorageBatchWriteOptions: dist/storage/interface.d.ts#StorageBatchWriteOptions
-type StorageChangeBatch: dist/storage/interface.d.ts#StorageChangeBatch
-type StorageChangeEvent: dist/storage/interface.d.ts#StorageChangeEvent
-type StorageChanges: dist/storage/interface.d.ts#StorageChanges
-type StorageClearChange: dist/storage/interface.d.ts#StorageClearChange
-type StorageDeleteChange: dist/storage/interface.d.ts#StorageDeleteChange
+type StackRule: .#StackRule
+type StorageBatchWriteOptions: .#StorageBatchWriteOptions
+type StorageChangeBatch: .#StorageChangeBatch
+type StorageChangeEvent: .#StorageChangeEvent
+type StorageChanges: .#StorageChanges
+type StorageClearChange: .#StorageClearChange
+type StorageDeleteChange: .#StorageDeleteChange
 type StorageFieldOperators: @procedures/client/query#StorageFieldOperators (external)
-type StorageItemWriteOptions: dist/storage/interface.d.ts#StorageItemWriteOptions
+type StorageItemWriteOptions: .#StorageItemWriteOptions
 StorageListeners: @mark1russell7/collections#StorageListeners (external)
-type StorageMetadata: dist/storage/interface.d.ts#StorageMetadata
-type StorageObserver: dist/storage/interface.d.ts#StorageObserver
+type StorageMetadata: .#StorageMetadata
+type StorageObserver: .#StorageObserver
 type StoragePatch: @procedures/client/query#StoragePatch (external)
 type StoragePatchOperations: @procedures/client/query#StoragePatchOperations (external)
 type StorageQueryOperator: @procedures/client/query#StorageQueryOperator (external)
 type StorageQueryOptions: @procedures/client/query#StorageQueryOptions (external)
 type StorageQueryPolicy: @procedures/client/query#StorageQueryPolicy (external)
 type StorageSelector: @procedures/client/query#StorageSelector (external)
-type StorageSetChange: dist/storage/interface.d.ts#StorageSetChange
+type StorageSetChange: .#StorageSetChange
 type StorageSort: @procedures/client/query#StorageSort (external)
 type StorageSortDirection: @procedures/client/query#StorageSortDirection (external)
-type StorageWriteOptions: dist/storage/interface.d.ts#StorageWriteOptions
+type StorageWriteOptions: .#StorageWriteOptions
 type SummaryLocation: @mark1russell7/collections#SummaryLocation (external)
 type SummaryMonoid: @mark1russell7/collections#SummaryMonoid (external)
 type SummarySearch: @mark1russell7/collections#SummarySearch (external)
@@ -127,12 +127,12 @@ TreeMap: @mark1russell7/collections#TreeMap (external)
 type TreeMapOptions: @mark1russell7/collections#TreeMapOptions (external)
 TreeSet: @mark1russell7/collections#TreeSet (external)
 type TreeSetOptions: @mark1russell7/collections#TreeSetOptions (external)
-UNSET: dist/overlay/overlay.d.ts#UNSET
-type UndoChange: dist/undo/undo-log.d.ts#UndoChange
-UndoConflictError: dist/undo/undo-log.d.ts#UndoConflictError
-type UndoEntry: dist/undo/undo-log.d.ts#UndoEntry
-UndoLog: dist/undo/undo-log.d.ts#UndoLog
-type UndoLogOptions: dist/undo/undo-log.d.ts#UndoLogOptions
+UNSET: .#UNSET
+type UndoChange: .#UndoChange
+UndoConflictError: .#UndoConflictError
+type UndoEntry: .#UndoEntry
+UndoLog: .#UndoLog
+type UndoLogOptions: .#UndoLogOptions
 type Unsubscribe: @mark1russell7/collections#Unsubscribe (external)
 VERSION_CONFLICTS_METADATA_KEY: @procedures/client/query#VERSION_CONFLICTS_METADATA_KEY (external)
 type VersionConflict: @procedures/client/query#VersionConflict (external)
@@ -170,7 +170,7 @@ comparingKey: @mark1russell7/collections#comparingKey (external)
 compileSelector: @procedures/client/query#compileSelector (external)
 compose: @mark1russell7/collections#compose (external)
 concat: @mark1russell7/collections#concat (external)
-copyAsPatch: dist/overlay/overlay.d.ts#copyAsPatch
+copyAsPatch: .#copyAsPatch
 count: @mark1russell7/collections#count (external)
 counting: @mark1russell7/collections#counting (external)
 createEmitter: @mark1russell7/collections#createEmitter (external)
@@ -198,7 +198,7 @@ every: @mark1russell7/collections#every (external)
 filter: @mark1russell7/collections#filter (external)
 filtering: @mark1russell7/collections#filtering (external)
 find: @mark1russell7/collections#find (external)
-fingerprintOf: dist/undo/undo-log.d.ts#fingerprintOf
+fingerprintOf: .#fingerprintOf
 first: @mark1russell7/collections#first (external)
 flatMap: @mark1russell7/collections#flatMap (external)
 flatMapping: @mark1russell7/collections#flatMapping (external)
@@ -215,10 +215,10 @@ hashString: @mark1russell7/collections#hashString (external)
 immutableListOf: @mark1russell7/collections#immutableListOf (external)
 immutableMapOf: @mark1russell7/collections#immutableMapOf (external)
 interceptMethods: @mark1russell7/collections#interceptMethods (external)
-inversePatch: dist/undo/inverse.d.ts#inversePatch
+inversePatch: .#inversePatch
 isExpectedVersion: @procedures/client/query#isExpectedVersion (external)
 isPatchOperations: @procedures/client/query#isPatchOperations (external)
-isUnset: dist/overlay/overlay.d.ts#isUnset
+isUnset: .#isUnset
 isValidKey: @mark1russell7/collections#isValidKey (external)
 iterToMap: @mark1russell7/collections#iterToMap (external)
 joining: @mark1russell7/collections#joining (external)
@@ -237,13 +237,13 @@ mapping: @mark1russell7/collections#mapping (external)
 matchesSelector: @procedures/client/query#matchesSelector (external)
 max: @mark1russell7/collections#max (external)
 maxBy: @mark1russell7/collections#maxBy (external)
-mergeCopies: dist/overlay/overlay.d.ts#mergeCopies
+mergeCopies: .#mergeCopies
 mergePatch: @procedures/client/query#mergePatch (external)
 min: @mark1russell7/collections#min (external)
 minBy: @mark1russell7/collections#minBy (external)
 nCopies: @mark1russell7/collections#nCopies (external)
 none: @mark1russell7/collections#none (external)
-normalizeStorageResult: dist/storage/interface.d.ts#normalizeStorageResult
+normalizeStorageResult: .#normalizeStorageResult
 nullsFirst: @mark1russell7/collections#nullsFirst (external)
 nullsLast: @mark1russell7/collections#nullsLast (external)
 numberCompare: @mark1russell7/collections#numberCompare (external)
@@ -268,7 +268,7 @@ reduce: @mark1russell7/collections#reduce (external)
 reducing: @mark1russell7/collections#reducing (external)
 reducingWith: @mark1russell7/collections#reducingWith (external)
 reportListenerError: @mark1russell7/collections#reportListenerError (external)
-resolveStacks: dist/overlay/stacks.d.ts#resolveStacks
+resolveStacks: .#resolveStacks
 reverse: @mark1russell7/collections#reverse (external)
 reversed: @mark1russell7/collections#reversed (external)
 safeDeque: @mark1russell7/collections#safeDeque (external)
@@ -284,7 +284,7 @@ skip: @mark1russell7/collections#skip (external)
 skipWhile: @mark1russell7/collections#skipWhile (external)
 some: @mark1russell7/collections#some (external)
 sort: @mark1russell7/collections#sort (external)
-stackOf: dist/overlay/stacks.d.ts#stackOf
+stackOf: .#stackOf
 stringCompare: @mark1russell7/collections#stringCompare (external)
 stringCompareIgnoreCase: @mark1russell7/collections#stringCompareIgnoreCase (external)
 sum: @mark1russell7/collections#sum (external)
@@ -310,7 +310,7 @@ treeSet: @mark1russell7/collections#treeSet (external)
 ttlCache: @mark1russell7/collections#ttlCache (external)
 ttlCollection: @mark1russell7/collections#ttlCollection (external)
 ttlMap: @mark1russell7/collections#ttlMap (external)
-valuesEqual: dist/values.d.ts#valuesEqual
+valuesEqual: .#valuesEqual
 versionConflict: @procedures/client/query#versionConflict (external)
 versionConflicts: @procedures/client/query#versionConflicts (external)
 versionConflictsOf: @procedures/client/query#versionConflictsOf (external)
@@ -319,99 +319,32 @@ zip: @mark1russell7/collections#zip (external)
 
 ## ./module (dist/module.d.ts): names
 
-collectionsManifest: dist/manifest.d.ts#manifest
-collectionsModule: dist/module.d.ts#collectionsModule
-default: dist/module.d.ts#collectionsModule
-registerCollectionsProcedures: dist/module.d.ts#registerCollectionsProcedures
+collectionsManifest: ./module:collectionsManifest#manifest
+collectionsModule: ./module#collectionsModule
+default: ./module#collectionsModule
+registerCollectionsProcedures: ./module#registerCollectionsProcedures
 
 ## ./register (dist/register.d.ts): names
 
-collectionsManifest: dist/manifest.d.ts#manifest
-collectionsModule: dist/module.d.ts#collectionsModule
-registerCollectionsProcedures: dist/module.d.ts#registerCollectionsProcedures
+collectionsManifest: ./module:collectionsManifest#manifest
+collectionsModule: ./module#collectionsModule
+registerCollectionsProcedures: ./module#registerCollectionsProcedures
 
 ## ./testing (dist/testing/index.d.ts): names
 
-type CollectionStorageContractOptions: dist/testing/storage-contract.d.ts#CollectionStorageContractOptions
-type ContractCase: dist/testing/storage-contract.d.ts#ContractCase
-type ContractItem: dist/testing/storage-contract.d.ts#ContractItem
-type ContractStorage: dist/testing/storage-contract.d.ts#ContractStorage
-type ContractTestApi: dist/testing/storage-contract.d.ts#ContractTestApi
-type ContractTestContext: dist/testing/storage-contract.d.ts#ContractTestContext
-collectionStorageContract: dist/testing/storage-contract.d.ts#collectionStorageContract
-contractVersionOf: dist/testing/storage-contract.d.ts#contractVersionOf
-describeCollectionStorageContract: dist/testing/storage-contract.d.ts#describeCollectionStorageContract
+type CollectionStorageContractOptions: ./testing#CollectionStorageContractOptions
+type ContractCase: ./testing#ContractCase
+type ContractItem: ./testing#ContractItem
+type ContractStorage: ./testing#ContractStorage
+type ContractTestApi: ./testing#ContractTestApi
+type ContractTestContext: ./testing#ContractTestContext
+collectionStorageContract: ./testing#collectionStorageContract
+contractVersionOf: ./testing#contractVersionOf
+describeCollectionStorageContract: ./testing#describeCollectionStorageContract
 
 ## Declarations
 
-### dist/manifest.d.ts#manifest
-export declare const manifest: ExportsManifest;
-
-### dist/module.d.ts#collectionsModule
-export declare const collectionsModule: ProcedureModule;
-
-### dist/module.d.ts#registerCollectionsProcedures
-export declare function registerCollectionsProcedures(registry?: ProcedureRegistry): void;
-
-### dist/overlay/overlay.d.ts#DELETED_FIELD
-export declare const DELETED_FIELD = "_deleted";
-
-### dist/overlay/overlay.d.ts#LAYER_FIELD
-export declare const LAYER_FIELD = "_scope";
-
-### dist/overlay/overlay.d.ts#LayerCopy
-export type LayerCopy = Readonly<Record<string, unknown>>;
-
-### dist/overlay/overlay.d.ts#MergeMode
-export type MergeMode = "field" | "doc";
-
-### dist/overlay/overlay.d.ts#OverlayFields
-export interface OverlayFields {
-    readonly deleted?: string | undefined;
-    readonly layer?: string | undefined;
-}
-
-### dist/overlay/overlay.d.ts#UNSET
-export declare const UNSET: Readonly<{
-    __unset: true;
-}>;
-
-### dist/overlay/overlay.d.ts#copyAsPatch
-export declare function copyAsPatch(copy: LayerCopy, fields?: OverlayFields): StoragePatchOperations;
-
-### dist/overlay/overlay.d.ts#isUnset
-export declare function isUnset(value: unknown): boolean;
-
-### dist/overlay/overlay.d.ts#mergeCopies
-export declare function mergeCopies(copies: ReadonlyArray<LayerCopy | undefined>, mode?: MergeMode, fields?: OverlayFields): Record<string, unknown> | undefined;
-
-### dist/overlay/stacks.d.ts#LayerResolver
-export type LayerResolver = (variable: string) => string | undefined;
-
-### dist/overlay/stacks.d.ts#ResolvedStack
-export interface ResolvedStack {
-    readonly docs?: readonly string[];
-    readonly layers: readonly string[];
-    readonly write: readonly string[];
-    readonly mode: MergeMode;
-}
-
-### dist/overlay/stacks.d.ts#StackRule
-export interface StackRule {
-    readonly collection: string | readonly string[];
-    readonly doc?: string | readonly string[] | undefined;
-    readonly read: readonly string[];
-    readonly write?: string | readonly string[] | undefined;
-    readonly mode?: MergeMode | undefined;
-}
-
-### dist/overlay/stacks.d.ts#resolveStacks
-export declare function resolveStacks(rules: readonly StackRule[] | undefined, resolve: LayerResolver): Map<string, ResolvedStack[]>;
-
-### dist/overlay/stacks.d.ts#stackOf
-export declare function stackOf(stacks: ReadonlyMap<string, readonly ResolvedStack[]>, collection: string, id?: string): ResolvedStack | undefined;
-
-### dist/storage/interface.d.ts#CollectionStorage
+### .#CollectionStorage
 export interface CollectionStorage<T> {
     get(id: string): Promise<T | undefined>;
     getAll(): Promise<T[]>;
@@ -435,77 +368,10 @@ export interface CollectionStorage<T> {
     getMetadata?(): Promise<StorageMetadata>;
 }
 
-### dist/storage/interface.d.ts#StorageBatchWriteOptions
-export interface StorageBatchWriteOptions extends StorageWriteOptions {
-    readonly expectedVersions?: ReadonlyArray<readonly [string, string | null]> | undefined;
-}
+### .#DELETED_FIELD
+export declare const DELETED_FIELD = "_deleted";
 
-### dist/storage/interface.d.ts#StorageChangeBatch
-export type StorageChangeBatch<T> = readonly StorageChangeEvent<T>[];
-
-### dist/storage/interface.d.ts#StorageChangeEvent
-export type StorageChangeEvent<T> = StorageSetChange<T> | StorageDeleteChange | StorageClearChange;
-
-### dist/storage/interface.d.ts#StorageChanges
-export interface StorageChanges<T> {
-    version: string;
-    full: boolean;
-    changed: Array<[string, T]>;
-    deleted: string[];
-    held?: boolean;
-}
-
-### dist/storage/interface.d.ts#StorageClearChange
-export interface StorageClearChange {
-    readonly type: "clear";
-    readonly origin?: string | undefined;
-}
-
-### dist/storage/interface.d.ts#StorageDeleteChange
-export interface StorageDeleteChange {
-    readonly type: "delete";
-    readonly id: string;
-    readonly origin?: string | undefined;
-}
-
-### dist/storage/interface.d.ts#StorageItemWriteOptions
-export interface StorageItemWriteOptions extends StorageWriteOptions {
-    readonly expectedVersion?: string | null | undefined;
-}
-
-### dist/storage/interface.d.ts#StorageMetadata
-export interface StorageMetadata {
-    type: "memory" | "api" | "hybrid" | "synced" | "custom";
-    size: number;
-    stats?: {
-        hitRate?: number;
-        lastSync?: number;
-        pendingOps?: number;
-        memoryUsage?: number;
-        [key: string]: unknown;
-    };
-}
-
-### dist/storage/interface.d.ts#StorageObserver
-export type StorageObserver<T> = (changes: StorageChangeBatch<T>) => void;
-
-### dist/storage/interface.d.ts#StorageSetChange
-export interface StorageSetChange<T> {
-    readonly type: "set";
-    readonly id: string;
-    readonly value: T;
-    readonly origin?: string | undefined;
-}
-
-### dist/storage/interface.d.ts#StorageWriteOptions
-export interface StorageWriteOptions {
-    readonly origin?: string | undefined;
-}
-
-### dist/storage/interface.d.ts#normalizeStorageResult
-export declare function normalizeStorageResult<T>(value: Promise<T>): Promise<T>;
-
-### dist/storage/memory.d.ts#InMemoryStorage
+### .#InMemoryStorage
 export declare class InMemoryStorage<T> implements CollectionStorage<T> {
     constructor(options?: InMemoryStorageOptions<T>);
     get(id: string): Promise<T | undefined>;
@@ -534,7 +400,7 @@ export declare class InMemoryStorage<T> implements CollectionStorage<T> {
     [Symbol.iterator](): IterableIterator<[string, T]>;
 }
 
-### dist/storage/memory.d.ts#InMemoryStorageOptions
+### .#InMemoryStorageOptions
 export interface InMemoryStorageOptions<T = unknown> {
     onObserverError?: ListenerErrorHandler | undefined;
     queryPolicy?: StorageQueryPolicy | undefined;
@@ -543,54 +409,114 @@ export interface InMemoryStorageOptions<T = unknown> {
     versionOf?: ((item: T) => string | undefined) | undefined;
 }
 
-### dist/testing/storage-contract.d.ts#CollectionStorageContractOptions
-export interface CollectionStorageContractOptions {
-    create(): ContractStorage | Promise<ContractStorage>;
-    createWithMaxTombstones?: ((max: number) => ContractStorage | Promise<ContractStorage>) | undefined;
-    createWithQueryPolicy?: ((policy: StorageQueryPolicy) => ContractStorage | Promise<ContractStorage>) | undefined;
-    createWithVersions?: ((versionOf: (item: ContractItem) => string | undefined) => ContractStorage | Promise<ContractStorage>) | undefined;
+### .#LAYER_FIELD
+export declare const LAYER_FIELD = "_scope";
+
+### .#LayerCopy
+export type LayerCopy = Readonly<Record<string, unknown>>;
+
+### .#LayerResolver
+export type LayerResolver = (variable: string) => string | undefined;
+
+### .#MergeMode
+export type MergeMode = "field" | "doc";
+
+### .#OverlayFields
+export interface OverlayFields {
+    readonly deleted?: string | undefined;
+    readonly layer?: string | undefined;
 }
 
-### dist/testing/storage-contract.d.ts#ContractCase
-export interface ContractCase {
-    readonly name: string;
-    run(context?: ContractTestContext): Promise<void>;
+### .#ResolvedStack
+export interface ResolvedStack {
+    readonly docs?: readonly string[];
+    readonly layers: readonly string[];
+    readonly write: readonly string[];
+    readonly mode: MergeMode;
 }
 
-### dist/testing/storage-contract.d.ts#ContractItem
-export interface ContractItem {
-    id: string;
-    n: number;
-    tags?: string[];
+### .#StackRule
+export interface StackRule {
+    readonly collection: string | readonly string[];
+    readonly doc?: string | readonly string[] | undefined;
+    readonly read: readonly string[];
+    readonly write?: string | readonly string[] | undefined;
+    readonly mode?: MergeMode | undefined;
 }
 
-### dist/testing/storage-contract.d.ts#ContractStorage
-export type ContractStorage = CollectionStorage<ContractItem>;
-
-### dist/testing/storage-contract.d.ts#ContractTestApi
-export interface ContractTestApi {
-    describe(name: string, body: () => void): unknown;
-    it(name: string, body: (context: ContractTestContext) => Promise<void>): unknown;
+### .#StorageBatchWriteOptions
+export interface StorageBatchWriteOptions extends StorageWriteOptions {
+    readonly expectedVersions?: ReadonlyArray<readonly [string, string | null]> | undefined;
 }
 
-### dist/testing/storage-contract.d.ts#ContractTestContext
-export interface ContractTestContext {
-    skip?(note?: string): void;
+### .#StorageChangeBatch
+export type StorageChangeBatch<T> = readonly StorageChangeEvent<T>[];
+
+### .#StorageChangeEvent
+export type StorageChangeEvent<T> = StorageSetChange<T> | StorageDeleteChange | StorageClearChange;
+
+### .#StorageChanges
+export interface StorageChanges<T> {
+    version: string;
+    full: boolean;
+    changed: Array<[string, T]>;
+    deleted: string[];
+    held?: boolean;
 }
 
-### dist/testing/storage-contract.d.ts#collectionStorageContract
-export declare function collectionStorageContract(options: CollectionStorageContractOptions): ContractCase[];
+### .#StorageClearChange
+export interface StorageClearChange {
+    readonly type: "clear";
+    readonly origin?: string | undefined;
+}
 
-### dist/testing/storage-contract.d.ts#contractVersionOf
-export declare function contractVersionOf(item: ContractItem): string | undefined;
+### .#StorageDeleteChange
+export interface StorageDeleteChange {
+    readonly type: "delete";
+    readonly id: string;
+    readonly origin?: string | undefined;
+}
 
-### dist/testing/storage-contract.d.ts#describeCollectionStorageContract
-export declare function describeCollectionStorageContract(name: string, options: CollectionStorageContractOptions, api: ContractTestApi): void;
+### .#StorageItemWriteOptions
+export interface StorageItemWriteOptions extends StorageWriteOptions {
+    readonly expectedVersion?: string | null | undefined;
+}
 
-### dist/undo/inverse.d.ts#inversePatch
-export declare function inversePatch(before: unknown, patch: StoragePatch): StoragePatchOperations | undefined;
+### .#StorageMetadata
+export interface StorageMetadata {
+    type: "memory" | "api" | "hybrid" | "synced" | "custom";
+    size: number;
+    stats?: {
+        hitRate?: number;
+        lastSync?: number;
+        pendingOps?: number;
+        memoryUsage?: number;
+        [key: string]: unknown;
+    };
+}
 
-### dist/undo/undo-log.d.ts#UndoChange
+### .#StorageObserver
+export type StorageObserver<T> = (changes: StorageChangeBatch<T>) => void;
+
+### .#StorageSetChange
+export interface StorageSetChange<T> {
+    readonly type: "set";
+    readonly id: string;
+    readonly value: T;
+    readonly origin?: string | undefined;
+}
+
+### .#StorageWriteOptions
+export interface StorageWriteOptions {
+    readonly origin?: string | undefined;
+}
+
+### .#UNSET
+export declare const UNSET: Readonly<{
+    __unset: true;
+}>;
+
+### .#UndoChange
 export interface UndoChange {
     readonly collection: string;
     readonly id: string;
@@ -600,13 +526,13 @@ export interface UndoChange {
     readonly group?: string;
 }
 
-### dist/undo/undo-log.d.ts#UndoConflictError
+### .#UndoConflictError
 export declare class UndoConflictError extends Error {
     readonly entry: UndoEntry;
     constructor(entry: UndoEntry);
 }
 
-### dist/undo/undo-log.d.ts#UndoEntry
+### .#UndoEntry
 export interface UndoEntry {
     readonly key: string;
     readonly collection: string;
@@ -620,7 +546,7 @@ export interface UndoEntry {
     readonly seq: number;
 }
 
-### dist/undo/undo-log.d.ts#UndoLog
+### .#UndoLog
 export declare class UndoLog {
     constructor(entries: CollectionStorage<UndoEntry>, storageOf: (collection: string) => CollectionStorage<unknown> | undefined, options?: UndoLogOptions);
     record(change: UndoChange): Promise<UndoEntry>;
@@ -628,15 +554,89 @@ export declare class UndoLog {
     undo(): Promise<UndoEntry[]>;
 }
 
-### dist/undo/undo-log.d.ts#UndoLogOptions
+### .#UndoLogOptions
 export interface UndoLogOptions {
     readonly cap?: number;
     readonly now?: () => number;
     readonly keepAfter?: boolean;
 }
 
-### dist/undo/undo-log.d.ts#fingerprintOf
+### .#copyAsPatch
+export declare function copyAsPatch(copy: LayerCopy, fields?: OverlayFields): StoragePatchOperations;
+
+### .#fingerprintOf
 export declare function fingerprintOf(item: unknown): string;
 
-### dist/values.d.ts#valuesEqual
+### .#inversePatch
+export declare function inversePatch(before: unknown, patch: StoragePatch): StoragePatchOperations | undefined;
+
+### .#isUnset
+export declare function isUnset(value: unknown): boolean;
+
+### .#mergeCopies
+export declare function mergeCopies(copies: ReadonlyArray<LayerCopy | undefined>, mode?: MergeMode, fields?: OverlayFields): Record<string, unknown> | undefined;
+
+### .#normalizeStorageResult
+export declare function normalizeStorageResult<T>(value: Promise<T>): Promise<T>;
+
+### .#resolveStacks
+export declare function resolveStacks(rules: readonly StackRule[] | undefined, resolve: LayerResolver): Map<string, ResolvedStack[]>;
+
+### .#stackOf
+export declare function stackOf(stacks: ReadonlyMap<string, readonly ResolvedStack[]>, collection: string, id?: string): ResolvedStack | undefined;
+
+### .#valuesEqual
 export declare function valuesEqual(a: unknown, b: unknown): boolean;
+
+### ./module#collectionsModule
+export declare const collectionsModule: ProcedureModule;
+
+### ./module#registerCollectionsProcedures
+export declare function registerCollectionsProcedures(registry?: ProcedureRegistry): void;
+
+### ./module:collectionsManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### ./testing#CollectionStorageContractOptions
+export interface CollectionStorageContractOptions {
+    create(): ContractStorage | Promise<ContractStorage>;
+    createWithMaxTombstones?: ((max: number) => ContractStorage | Promise<ContractStorage>) | undefined;
+    createWithQueryPolicy?: ((policy: StorageQueryPolicy) => ContractStorage | Promise<ContractStorage>) | undefined;
+    createWithVersions?: ((versionOf: (item: ContractItem) => string | undefined) => ContractStorage | Promise<ContractStorage>) | undefined;
+}
+
+### ./testing#ContractCase
+export interface ContractCase {
+    readonly name: string;
+    run(context?: ContractTestContext): Promise<void>;
+}
+
+### ./testing#ContractItem
+export interface ContractItem {
+    id: string;
+    n: number;
+    tags?: string[];
+}
+
+### ./testing#ContractStorage
+export type ContractStorage = CollectionStorage<ContractItem>;
+
+### ./testing#ContractTestApi
+export interface ContractTestApi {
+    describe(name: string, body: () => void): unknown;
+    it(name: string, body: (context: ContractTestContext) => Promise<void>): unknown;
+}
+
+### ./testing#ContractTestContext
+export interface ContractTestContext {
+    skip?(note?: string): void;
+}
+
+### ./testing#collectionStorageContract
+export declare function collectionStorageContract(options: CollectionStorageContractOptions): ContractCase[];
+
+### ./testing#contractVersionOf
+export declare function contractVersionOf(item: ContractItem): string | undefined;
+
+### ./testing#describeCollectionStorageContract
+export declare function describeCollectionStorageContract(name: string, options: CollectionStorageContractOptions, api: ContractTestApi): void;

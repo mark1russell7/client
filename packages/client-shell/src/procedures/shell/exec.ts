@@ -9,6 +9,7 @@
  * started (deep dive WRP-10), and the `stdin` input reaches the command.
  */
 
+import { outcomeOf } from "../../command/outcome.js";
 import { runCommand } from "../../command/run.js";
 import type { ShellExecInput, ShellExecOutput } from "../../types.js";
 
@@ -51,6 +52,6 @@ export async function shellExec(
     stderr: result.stderr,
     success: result.success,
     duration: result.duration,
-    signal: result.signal,
+    ...outcomeOf(result),
   };
 }

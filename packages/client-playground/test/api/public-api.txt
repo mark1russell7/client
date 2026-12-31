@@ -6,23 +6,23 @@
 
 ## . (dist/index.d.ts): names
 
-OutputRef: dist/index.d.ts#OutputRef
-ProcBuilder: dist/index.d.ts#ProcBuilder
+OutputRef: .#OutputRef
+ProcBuilder: .#ProcBuilder
 type ProcedurePath: @procedures/client#ProcedurePath (external)
 type ProcedureRefJson: @procedures/client#ProcedureRefJson (external)
-RunOptions: dist/index.d.ts#RunOptions
-proc: dist/index.d.ts#proc
-ref: dist/index.d.ts#ref
-run: dist/index.d.ts#run
+RunOptions: .#RunOptions
+proc: .#proc
+ref: .#ref
+run: .#run
 
 ## Declarations
 
-### dist/index.d.ts#OutputRef
+### .#OutputRef
 export interface OutputRef {
     readonly $ref: string;
 }
 
-### dist/index.d.ts#ProcBuilder
+### .#ProcBuilder
 export interface ProcBuilder<TInput = unknown> {
     input<T>(input: T): ProcBuilder<T>;
     name(name: string): ProcBuilder<TInput>;
@@ -30,17 +30,17 @@ export interface ProcBuilder<TInput = unknown> {
     readonly ref: ProcedureRefJson<TInput>;
 }
 
-### dist/index.d.ts#RunOptions
+### .#RunOptions
 export interface RunOptions {
     print?: boolean;
     format?: "json" | "text";
 }
 
-### dist/index.d.ts#proc
+### .#proc
 export declare function proc(path: ProcedurePath): ProcBuilder<unknown>;
 
-### dist/index.d.ts#ref
+### .#ref
 export declare function ref(path: string): OutputRef;
 
-### dist/index.d.ts#run
+### .#run
 export declare function run<T = unknown>(procedureRef: ProcedureRefJson, options?: RunOptions): Promise<T>;

@@ -47,14 +47,15 @@ jobs:
       statuses: read
       pages: write
       id-token: write
-    uses: mark1russell7/template/.github/workflows/reusable-pages.yml@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
     with:
       # The site values (the build command, the folder, the environment, the token, the site check,
       # the data stamps and the IndexNow key) are in .github/site.json. The job site of ci.yml reads
       # the same file, so each pull request checks the site that main deploys. The site deploys with
       # no measured record, and the job measured-record below fails, so the missing record stays red.
       pending: green
-      timeout-minutes: 25
+      # The same limit as the job site of ci.yml, for the same build
+      timeout-minutes: 45
 
   # The strict read of the measured record. The build above deploys without a record, so this job
   # keeps a missing record red: no nightly run of main yet, a failed nightly, or an expired artifact.

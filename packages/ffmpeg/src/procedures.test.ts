@@ -59,6 +59,8 @@ describe("ffmpeg.convert", () => {
 
   it("gives an error with the standard error of ffmpeg", async () => {
     await expect(call(fakeShell({ exitCode: 1, stderr: "a.png: No such file or directory" }), "convert", { inputs: [{ file: "a.png" }], output: "b.gif" })).rejects.toThrow("No such file");
+    // ffmpeg ends cleanly after SIGTERM, and its output file is then a part of the film
+    await expect(call(fakeShell({ exitCode: 0, aborted: true, signal: "SIGTERM" }), "convert", { inputs: [{ file: "a.png" }], output: "b.gif" })).rejects.toThrow("ffmpeg failed (an abort stopped it)");
   });
 });
 

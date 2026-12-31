@@ -75,13 +75,16 @@ const registry = createRegistry(createHttpModule({ allow: ["localhost:11434", "1
 |---|---|
 | `allow` | More hosts: a host name, a wildcard (`*.example.com`), an IP address or a CIDR range. Each entry can end with a port. |
 | `publicHosts` | `false`: only the hosts of `allow`. The default is `true`. |
+| `loopbackNames` | `false`: a public name of `allow` does not keep a loopback address, and it gets the new lookups. The default is `true`. |
 | `maxRequestBytes` | The largest body of a request. The default is 10 MiB. |
 | `maxResponseBytes` | The largest body of a response, and the maximum of each input. The default is 10 MiB. |
 | `resolve` | The resolver of host names. The default is `dns.lookup`. A test gives its own resolver. |
+| `loopbackWaitMs` | The longest time of the new lookups after a loopback answer. The default and the maximum is 30,000 ms. With 0, the check looks up one time, and writes no telemetry of the lookups. |
+| `clock`, `random` | The clock and the random part of the waits between these lookups. A test gives a fake clock. |
 
 ### Rules
 
-- A host name in `allow` lets the procedures reach each address of that name. A wildcard lets them reach the names under it, not the name itself.
+- A host name in `allow` lets the procedures reach each address of that name. `loopbackNames: false` removes the loopback addresses of a public name. A wildcard lets them reach the names under it, not the name itself.
 - An IP address or a range in `allow` lets the procedures reach that address, also when a host name resolves to it.
 - An entry without a port applies to each port. An entry with a port applies only to that port.
 - The check resolves the host name and examines each address. The connection uses only the addresses that pass the check, so a second DNS answer cannot change the address.
@@ -89,6 +92,28 @@ const registry = createRegistry(createHttpModule({ allow: ["localhost:11434", "1
 - Each redirect goes through the same check before its connection.
 - A bad entry of `allow` makes `createHttpModule()` throw.
 - A host gives `createHttpModule()` to `createRegistry()` before its bundles. Then it replaces the `httpModule` in the modules of a bundle.
+
+### A public name with a loopback address
+
+On some machines, the name of a public host resolves to a loopback address for a time, for example `127.0.0.2`. The check does not connect to it. It asks the same resolver again:
+
+- Only a public name whose addresses are all loopback addresses gets a new lookup. A private address, a name of the local network and an IP address in the URL get none.
+- The waits are 1, 2, 4 and then 8 seconds, less a random part of up to a quarter. The whole time is at most `loopbackWaitMs`.
+- The lookups end one second before the time limit of the call. Thus the caller gets the refusal, and not a time-out. The abort of the caller stops the wait.
+- The error names the host, its addresses, the resolver and the count of the lookups. An example is `127.0.0.2 is a loopback address (the resolver of the operating system, 7 lookups in 28 s)`.
+- The policy proxy looks each host up one time, because a page can have many blocked hosts.
+
+A caller of `createHostFetch()` gives its time limit as `timeoutMs`, next to its signal. The lookups then end before that limit.
+
+A server that takes the URLs of its users can set `loopbackWaitMs: 0`. Then a name with a loopback address gets its refusal at once.
+
+The API of OpenTelemetry gets each lookup of such a name. The scope is `@procedures/http`:
+
+| Signal | Name | Content |
+|---|---|---|
+| Counter | `http.host.lookups` | The lookups by `http.host.lookup.outcome`: `again`, `recovered`, `refused` or `failed` |
+| Event of the active span | `http.host.lookup` | The host (`server.address`), the outcome, the number of the lookup, the addresses and the time from the first answer |
+| WARN log record | none | The same attributes, for each loopback answer |
 
 ### The host policy in other packages
 
@@ -107,7 +132,7 @@ const registry = createRegistry(createGeoModule({ fetch: createHostFetch({ allow
 
 A refusal is `FORBIDDEN` with the reason `host-not-allowed`. When the signal of the caller aborts, the function throws the reason of the signal, as `fetch` does.
 
-The member `check(url, { method })` of the fetch examines a URL with the same rules, and sends no request. It throws the refusal of the fetch, and nothing for a different fault. A caller with a pace starts it before the pace, so a refusal does not wait. `geoSend` of `@procedures/geo` does this.
+The member `check(url, { method, signal })` of the fetch examines a URL with the same rules, and sends no request. It throws the refusal of the fetch, and nothing for a different fault. A caller with a pace starts it before the pace, so a refusal does not wait. `geoSend` of `@procedures/geo` does this.
 
 The response has `headers`, with names in lowercase. The option `method: "HEAD"` reads only the headers of a page, for example for `frameRefusal`:
 

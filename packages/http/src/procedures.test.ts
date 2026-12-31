@@ -411,7 +411,7 @@ describe("the hosts", () => {
   });
 
   it("refuses a redirect to a name that resolves to loopback, unless a range of allow has the address", async () => {
-    const defaults = createRegistry(createHttpModule({ resolve }));
+    const defaults = createRegistry(createHttpModule({ resolve, loopbackWaitMs: 0 }));
     const error = await refusal(call("http.request", { url: `http://rebind.test:${port}/json` }, { at: defaults }));
     expect(error.message).toContain("the host rebind.test of the URL is not allowed: 127.0.0.1 is a loopback address");
     // The range 127.0.0.1 of allow has the address of the name

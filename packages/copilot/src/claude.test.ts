@@ -4,7 +4,8 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { context, trace } from "@opentelemetry/api";
-import { afterAll, describe, expect, it } from "vitest";
+import { END_GRACE_MS } from "@procedures/shell/command";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { useTelemetry } from "../test/telemetry.js";
 import type { EngineEvent } from "./broker.js";
@@ -45,6 +46,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     continue;
   }
   event({ type: "content_block_start", content_block: { type: "text" } });
+  if (asked === "deaf") { process.on("SIGTERM", () => undefined); setInterval(() => undefined, 1000); text("deaf"); }
   if (asked === "limit") { out({ type: "result", is_error: true, result: "SECRETWORD limit" }); continue; }
   if (asked === "args") text(JSON.stringify({ args, mode, cwd: process.cwd(), key: process.env.ANTHROPIC_API_KEY ?? null }));
   if (asked === "tool") {
@@ -149,6 +151,20 @@ describe("the Claude engine", () => {
     expect(starts).toHaveLength(1);
     expect(starts[0]!.parentSpanContext?.spanId).toBe(question.spanContext().spanId);
     expect(starts[0]!.spanContext().traceId).toBe(question.spanContext().traceId);
+  });
+
+  it("stops a process that ignores SIGTERM and the end of its input, after the grace", async () => {
+    const session = await engine.start({ system: "S", tools: [] });
+    expect(await streamedText(session.ask("deaf"))).toBe("deaf");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const stopped = session.stop();
+      vi.advanceTimersByTime(END_GRACE_MS);
+      await stopped;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(readdirSync(folder)).toEqual([]);
   });
 
   it("gives a warning with the error output of a process that ended by itself, and none for a stop", async () => {

@@ -6,36 +6,36 @@
 
 ## . (dist/index.d.ts): names
 
-bundleDevModule: dist/module.d.ts#bundleDevModule
-bundleDevModules: dist/module.d.ts#bundleDevModules
-registerBundleDevProcedures: dist/module.d.ts#registerBundleDevProcedures
+bundleDevModule: .#bundleDevModule
+bundleDevModules: .#bundleDevModules
+registerBundleDevProcedures: .#registerBundleDevProcedures
 
 ## ./module (dist/module.d.ts): names
 
-bundleDevModule: dist/module.d.ts#bundleDevModule
-bundleDevModules: dist/module.d.ts#bundleDevModules
-default: dist/module.d.ts#bundleDevModule
-registerBundleDevProcedures: dist/module.d.ts#registerBundleDevProcedures
+bundleDevModule: .#bundleDevModule
+bundleDevModules: .#bundleDevModules
+default: .#bundleDevModule
+registerBundleDevProcedures: .#registerBundleDevProcedures
 
 ## ./register (dist/register.d.ts): names
 
-bundleDevModule: dist/module.d.ts#bundleDevModule
-bundleDevModules: dist/module.d.ts#bundleDevModules
-registerBundleDevProcedures: dist/module.d.ts#registerBundleDevProcedures
+bundleDevModule: .#bundleDevModule
+bundleDevModules: .#bundleDevModules
+registerBundleDevProcedures: .#registerBundleDevProcedures
 
 ## ./register.js (dist/register.d.ts): names
 
-bundleDevModule: dist/module.d.ts#bundleDevModule
-bundleDevModules: dist/module.d.ts#bundleDevModules
-registerBundleDevProcedures: dist/module.d.ts#registerBundleDevProcedures
+bundleDevModule: .#bundleDevModule
+bundleDevModules: .#bundleDevModules
+registerBundleDevProcedures: .#registerBundleDevProcedures
 
 ## Declarations
 
-### dist/module.d.ts#bundleDevModule
+### .#bundleDevModule
 export declare const bundleDevModule: ProcedureModule;
 
-### dist/module.d.ts#bundleDevModules
+### .#bundleDevModules
 export declare const bundleDevModules: readonly ProcedureModule[];
 
-### dist/module.d.ts#registerBundleDevProcedures
+### .#registerBundleDevProcedures
 export declare const registerBundleDevProcedures: PackageDefinition["register"];

@@ -286,6 +286,12 @@ describe("the git procedures under the root of a host", () => {
     expect(await call("git.objects.read", { cwd: "repo", names: ["HEAD:a.txt"] })).toMatchObject({ objects: [{ found: true, content: "one\n" }] });
     expect(await call("git.mergeFile", { cwd: "repo", ours: "a\n", base: "b\n", theirs: "b\n" })).toEqual({ conflict: false, text: "a\n" });
     await refused("git.objects.read", { cwd: base, names: ["HEAD"] });
+    mkdirSync(join(root, "repo", ".changeset"));
+    writeFileSync(join(root, "repo", ".changeset", "one.md"), '---\n"a": patch\n---\n');
+    git(join(root, "repo"), "add", "-A");
+    git(join(root, "repo"), "commit", "-q", "-m", "note");
+    expect(await call("git.changeNotes", { cwd: "repo" })).toMatchObject({ oldest: { path: ".changeset/one.md", packages: ["a"] } });
+    await refused("git.changeNotes", { cwd: base });
   });
 
   it("make their files one time, with only the identity of the host, and delete them", async () => {

@@ -6,210 +6,89 @@
 
 ## . (dist/index.d.ts): names
 
-CRON_NAMES: dist/cron.d.ts#CRON_NAMES
-type CronExpression: dist/cron.d.ts#CronExpression
-DEFAULT_LOCK_STALE_MS: dist/store.d.ts#DEFAULT_LOCK_STALE_MS
-DEFAULT_RUN_TIMEOUT_MS: dist/scheduler.d.ts#DEFAULT_RUN_TIMEOUT_MS
-DEFAULT_SCHEDULE_SETTINGS: dist/programs.d.ts#DEFAULT_SCHEDULE_SETTINGS
-FileScheduleStore: dist/store.d.ts#FileScheduleStore
-type FileScheduleStoreOptions: dist/store.d.ts#FileScheduleStoreOptions
-MemoryScheduleStore: dist/store.d.ts#MemoryScheduleStore
-PROGRAM_KEY: dist/programs.d.ts#PROGRAM_KEY
-Schedule: dist/types.d.ts#Schedule
-ScheduleAddInput: dist/types.d.ts#ScheduleAddInput
-ScheduleAddOutput: dist/types.d.ts#ScheduleAddOutput
-ScheduleError: dist/errors.d.ts#ScheduleError
-type ScheduleErrorCode: dist/errors.d.ts#ScheduleErrorCode
-ScheduleListInput: dist/types.d.ts#ScheduleListInput
-ScheduleListOutput: dist/types.d.ts#ScheduleListOutput
-ScheduleModuleOptions: dist/module.d.ts#ScheduleModuleOptions
-ScheduleNextInput: dist/types.d.ts#ScheduleNextInput
-ScheduleNextOutput: dist/types.d.ts#ScheduleNextOutput
-ScheduleRemoveInput: dist/types.d.ts#ScheduleRemoveInput
-ScheduleRemoveOutput: dist/types.d.ts#ScheduleRemoveOutput
-ScheduleRun: dist/types.d.ts#ScheduleRun
-type ScheduleRunEvent: dist/scheduler.d.ts#ScheduleRunEvent
-type ScheduleSettings: dist/programs.d.ts#ScheduleSettings
-type ScheduleStore: dist/store.d.ts#ScheduleStore
-ScheduleTimeZone: dist/types.d.ts#ScheduleTimeZone
-ScheduleView: dist/types.d.ts#ScheduleView
-Scheduler: dist/scheduler.d.ts#Scheduler
-type SchedulerOptions: dist/scheduler.d.ts#SchedulerOptions
-checkSchedule: dist/store.d.ts#checkSchedule
-checkTimeZone: dist/cron.d.ts#checkTimeZone
-createScheduleModule: dist/module.d.ts#createScheduleModule
-defaultScheduleStore: dist/store.d.ts#defaultScheduleStore
-findProgram: dist/programs.d.ts#findProgram
-formatTime: dist/cron.d.ts#formatTime
-hostTimeZone: dist/cron.d.ts#hostTimeZone
-nextTime: dist/cron.d.ts#nextTime
-nextTimes: dist/cron.d.ts#nextTimes
-parseCron: dist/cron.d.ts#parseCron
-registerScheduleProcedures: dist/module.d.ts#registerScheduleProcedures
-scheduleAdd: dist/procedures/schedule/add.d.ts#scheduleAdd
-scheduleList: dist/procedures/schedule/list.d.ts#scheduleList
-scheduleModule: dist/module.d.ts#scheduleModule
-scheduleNext: dist/procedures/schedule/next.d.ts#scheduleNext
-scheduleRemove: dist/procedures/schedule/remove.d.ts#scheduleRemove
-viewOf: dist/procedures/schedule/add.d.ts#viewOf
-zoneFor: dist/cron.d.ts#zoneFor
+CRON_NAMES: .#CRON_NAMES
+type CronExpression: .#CronExpression
+DEFAULT_LOCK_STALE_MS: .#DEFAULT_LOCK_STALE_MS
+DEFAULT_RUN_TIMEOUT_MS: .#DEFAULT_RUN_TIMEOUT_MS
+DEFAULT_SCHEDULE_SETTINGS: .#DEFAULT_SCHEDULE_SETTINGS
+FileScheduleStore: .#FileScheduleStore
+type FileScheduleStoreOptions: .#FileScheduleStoreOptions
+MemoryScheduleStore: .#MemoryScheduleStore
+PROGRAM_KEY: .#PROGRAM_KEY
+Schedule: .#Schedule
+ScheduleAddInput: .#ScheduleAddInput
+ScheduleAddOutput: .#ScheduleAddOutput
+ScheduleError: .#ScheduleError
+type ScheduleErrorCode: .#ScheduleErrorCode
+ScheduleListInput: .#ScheduleListInput
+ScheduleListOutput: .#ScheduleListOutput
+ScheduleModuleOptions: .#ScheduleModuleOptions
+ScheduleNextInput: .#ScheduleNextInput
+ScheduleNextOutput: .#ScheduleNextOutput
+ScheduleRemoveInput: .#ScheduleRemoveInput
+ScheduleRemoveOutput: .#ScheduleRemoveOutput
+ScheduleRun: .#ScheduleRun
+type ScheduleRunEvent: .#ScheduleRunEvent
+type ScheduleSettings: .#ScheduleSettings
+type ScheduleStore: .#ScheduleStore
+ScheduleTimeZone: .#ScheduleTimeZone
+ScheduleView: .#ScheduleView
+Scheduler: .#Scheduler
+type SchedulerOptions: .#SchedulerOptions
+checkSchedule: .#checkSchedule
+checkTimeZone: .#checkTimeZone
+createScheduleModule: .#createScheduleModule
+defaultScheduleStore: .#defaultScheduleStore
+findProgram: .#findProgram
+formatTime: .#formatTime
+hostTimeZone: .#hostTimeZone
+nextTime: .#nextTime
+nextTimes: .#nextTimes
+parseCron: .#parseCron
+registerScheduleProcedures: .#registerScheduleProcedures
+scheduleAdd: .#scheduleAdd
+scheduleList: .#scheduleList
+scheduleModule: .#scheduleModule
+scheduleNext: .#scheduleNext
+scheduleRemove: .#scheduleRemove
+viewOf: .#viewOf
+zoneFor: .#zoneFor
 
 ## ./module (dist/module.d.ts): names
 
-ScheduleModuleOptions: dist/module.d.ts#ScheduleModuleOptions
-createScheduleModule: dist/module.d.ts#createScheduleModule
-default: dist/module.d.ts#scheduleModule
-registerScheduleProcedures: dist/module.d.ts#registerScheduleProcedures
-scheduleModule: dist/module.d.ts#scheduleModule
+ScheduleModuleOptions: .#ScheduleModuleOptions
+createScheduleModule: .#createScheduleModule
+default: .#scheduleModule
+registerScheduleProcedures: .#registerScheduleProcedures
+scheduleModule: .#scheduleModule
 
 ## ./register (dist/register.d.ts): names
 
-ScheduleModuleOptions: dist/module.d.ts#ScheduleModuleOptions
-createScheduleModule: dist/module.d.ts#createScheduleModule
-registerScheduleProcedures: dist/module.d.ts#registerScheduleProcedures
-scheduleModule: dist/module.d.ts#scheduleModule
+ScheduleModuleOptions: .#ScheduleModuleOptions
+createScheduleModule: .#createScheduleModule
+registerScheduleProcedures: .#registerScheduleProcedures
+scheduleModule: .#scheduleModule
 
 ## Declarations
 
-### dist/cron.d.ts#CRON_NAMES
+### .#CRON_NAMES
 export declare const CRON_NAMES: Readonly<Record<string, string>>;
 
-### dist/cron.d.ts#CronExpression
+### .#CronExpression
 export interface CronExpression extends Cron {
     readonly source: string;
 }
 
-### dist/cron.d.ts#checkTimeZone
-export declare function checkTimeZone(timeZone: string): ScheduleTimeZone;
-
-### dist/cron.d.ts#formatTime
-export declare function formatTime(time: number, timeZone?: ScheduleTimeZone): string;
-
-### dist/cron.d.ts#hostTimeZone
-export declare function hostTimeZone(): string;
-
-### dist/cron.d.ts#nextTime
-export declare function nextTime(cron: CronExpression, after: number, timeZone?: ScheduleTimeZone): number | undefined;
-
-### dist/cron.d.ts#nextTimes
-export declare function nextTimes(cron: CronExpression, after: number, count: number, timeZone?: ScheduleTimeZone): number[];
-
-### dist/cron.d.ts#parseCron
-export declare function parseCron(text: string): CronExpression;
-
-### dist/cron.d.ts#zoneFor
-export declare function zoneFor(timeZone: ScheduleTimeZone, local: string | undefined): ScheduleTimeZone;
-
-### dist/errors.d.ts#ScheduleError
-export declare class ScheduleError extends Error {
-    readonly name = "ScheduleError";
-    readonly code: ScheduleErrorCode;
-    constructor(code: ScheduleErrorCode, message: string);
-}
-
-### dist/errors.d.ts#ScheduleErrorCode
-export type ScheduleErrorCode =
-"BAD_CRON"
- | "BAD_TIME_ZONE"
- | "LOCKED"
- | "EXISTS"
- | "NOT_FOUND"
- | "NOT_A_PROGRAM"
- | "BAD_STORE";
-
-### dist/module.d.ts#ScheduleModuleOptions
-export interface ScheduleModuleOptions {
-    readonly store?: ScheduleStore | undefined;
-    readonly now?: (() => number) | undefined;
-    readonly timeZone?: string | undefined;
-}
-
-### dist/module.d.ts#createScheduleModule
-export declare function createScheduleModule(options?: ScheduleModuleOptions): ProcedureModule;
-
-### dist/module.d.ts#registerScheduleProcedures
-export declare function registerScheduleProcedures(registry?: ProcedureRegistry, options?: ScheduleModuleOptions): void;
-
-### dist/module.d.ts#scheduleModule
-export declare const scheduleModule: ProcedureModule;
-
-### dist/procedures/schedule/add.d.ts#scheduleAdd
-export declare function scheduleAdd(input: ScheduleAddInput, ctx?: Pick<ProcedureContext, "capability" | "registry">, settings?: ScheduleSettings): Promise<ScheduleAddOutput>;
-
-### dist/procedures/schedule/add.d.ts#viewOf
-export declare function viewOf(schedule: Schedule, now: number, local?: string): ScheduleView;
-
-### dist/procedures/schedule/list.d.ts#scheduleList
-export declare function scheduleList(input: ScheduleListInput, settings?: ScheduleSettings): Promise<ScheduleListOutput>;
-
-### dist/procedures/schedule/next.d.ts#scheduleNext
-export declare function scheduleNext(input: ScheduleNextInput, settings?: Pick<ScheduleSettings, "now" | "timeZone">): Promise<ScheduleNextOutput>;
-
-### dist/procedures/schedule/remove.d.ts#scheduleRemove
-export declare function scheduleRemove(input: ScheduleRemoveInput, settings?: ScheduleSettings): Promise<ScheduleRemoveOutput>;
-
-### dist/programs.d.ts#DEFAULT_SCHEDULE_SETTINGS
-export declare const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings;
-
-### dist/programs.d.ts#PROGRAM_KEY
-export declare const PROGRAM_KEY: RegExp;
-
-### dist/programs.d.ts#ScheduleSettings
-export interface ScheduleSettings {
-    readonly store: ScheduleStore;
-    readonly now: () => number;
-    readonly timeZone?: string | undefined;
-}
-
-### dist/programs.d.ts#findProgram
-export declare function findProgram(registry: ProcedureRegistryLike, key: string): Promise<"registry" | "store">;
-
-### dist/scheduler.d.ts#DEFAULT_RUN_TIMEOUT_MS
-export declare const DEFAULT_RUN_TIMEOUT_MS = 600000;
-
-### dist/scheduler.d.ts#ScheduleRunEvent
-export interface ScheduleRunEvent {
-    readonly id: string;
-    readonly program: string;
-    readonly outcome: "success" | "failure" | "skipped";
-    readonly startedAt: number;
-    readonly durationMs: number;
-    readonly error?: {
-        readonly code?: string | undefined;
-        readonly message: string;
-    } | undefined;
-}
-
-### dist/scheduler.d.ts#Scheduler
-export declare class Scheduler {
-    constructor(options?: SchedulerOptions);
-    get started(): boolean;
-    get active(): string[];
-    start(): Promise<void>;
-    stop(): Promise<void>;
-    settled(): Promise<void>;
-    tick(): Promise<void>;
-    runNow(id: string): Promise<ScheduleRunEvent>;
-}
-
-### dist/scheduler.d.ts#SchedulerOptions
-export interface SchedulerOptions {
-    readonly registry?: ProcedureRegistry | undefined;
-    readonly store?: ScheduleStore | undefined;
-    readonly capability?: Capability | undefined;
-    readonly policy?: HostPolicy | undefined;
-    readonly clock?: Clock | undefined;
-    readonly now?: (() => number) | undefined;
-    readonly timeZone?: string | undefined;
-    readonly runTimeoutMs?: number | undefined;
-    readonly onRun?: ((event: ScheduleRunEvent) => void) | undefined;
-    readonly onError?: ((error: unknown) => void) | undefined;
-}
-
-### dist/store.d.ts#DEFAULT_LOCK_STALE_MS
+### .#DEFAULT_LOCK_STALE_MS
 export declare const DEFAULT_LOCK_STALE_MS = 30000;
 
-### dist/store.d.ts#FileScheduleStore
+### .#DEFAULT_RUN_TIMEOUT_MS
+export declare const DEFAULT_RUN_TIMEOUT_MS = 600000;
+
+### .#DEFAULT_SCHEDULE_SETTINGS
+export declare const DEFAULT_SCHEDULE_SETTINGS: ScheduleSettings;
+
+### .#FileScheduleStore
 export declare class FileScheduleStore implements ScheduleStore {
     readonly path: string;
     readonly kind = "file";
@@ -222,12 +101,12 @@ export declare class FileScheduleStore implements ScheduleStore {
     update(id: string, change: (schedule: Schedule) => Schedule | undefined): Promise<Schedule | undefined>;
 }
 
-### dist/store.d.ts#FileScheduleStoreOptions
+### .#FileScheduleStoreOptions
 export interface FileScheduleStoreOptions {
     readonly staleMs?: number | undefined;
 }
 
-### dist/store.d.ts#MemoryScheduleStore
+### .#MemoryScheduleStore
 export declare class MemoryScheduleStore implements ScheduleStore {
     readonly kind = "memory";
     get(id: string): Promise<Schedule | undefined>;
@@ -237,23 +116,10 @@ export declare class MemoryScheduleStore implements ScheduleStore {
     update(id: string, change: (schedule: Schedule) => Schedule | undefined): Promise<Schedule | undefined>;
 }
 
-### dist/store.d.ts#ScheduleStore
-export interface ScheduleStore {
-    readonly kind: string;
-    get(id: string): Promise<Schedule | undefined>;
-    list(): Promise<Schedule[]>;
-    put(schedule: Schedule): Promise<void>;
-    delete(id: string): Promise<boolean>;
-    update(id: string, change: (schedule: Schedule) => Schedule | undefined): Promise<Schedule | undefined>;
-}
+### .#PROGRAM_KEY
+export declare const PROGRAM_KEY: RegExp;
 
-### dist/store.d.ts#checkSchedule
-export declare function checkSchedule(value: unknown): Schedule;
-
-### dist/store.d.ts#defaultScheduleStore
-export declare const defaultScheduleStore: ScheduleStore;
-
-### dist/types.d.ts#Schedule
+### .#Schedule
 export interface Schedule {
     id: string;
     cron: string;
@@ -271,7 +137,7 @@ export interface Schedule {
     skipped: number;
 }
 
-### dist/types.d.ts#ScheduleAddInput
+### .#ScheduleAddInput
 export interface ScheduleAddInput {
     id?: string | undefined;
     cron: string;
@@ -281,22 +147,46 @@ export interface ScheduleAddInput {
     replace?: boolean | undefined;
 }
 
-### dist/types.d.ts#ScheduleAddOutput
+### .#ScheduleAddOutput
 export interface ScheduleAddOutput {
     schedule: ScheduleView;
 }
 
-### dist/types.d.ts#ScheduleListInput
+### .#ScheduleError
+export declare class ScheduleError extends Error {
+    readonly name = "ScheduleError";
+    readonly code: ScheduleErrorCode;
+    constructor(code: ScheduleErrorCode, message: string);
+}
+
+### .#ScheduleErrorCode
+export type ScheduleErrorCode =
+"BAD_CRON"
+ | "BAD_TIME_ZONE"
+ | "LOCKED"
+ | "EXISTS"
+ | "NOT_FOUND"
+ | "NOT_A_PROGRAM"
+ | "BAD_STORE";
+
+### .#ScheduleListInput
 export interface ScheduleListInput {
     program?: string | undefined;
 }
 
-### dist/types.d.ts#ScheduleListOutput
+### .#ScheduleListOutput
 export interface ScheduleListOutput {
     schedules: ScheduleView[];
 }
 
-### dist/types.d.ts#ScheduleNextInput
+### .#ScheduleModuleOptions
+export interface ScheduleModuleOptions {
+    readonly store?: ScheduleStore | undefined;
+    readonly now?: (() => number) | undefined;
+    readonly timeZone?: string | undefined;
+}
+
+### .#ScheduleNextInput
 export interface ScheduleNextInput {
     cron: string;
     count?: number | undefined;
@@ -304,22 +194,22 @@ export interface ScheduleNextInput {
     timeZone?: ScheduleTimeZone | undefined;
 }
 
-### dist/types.d.ts#ScheduleNextOutput
+### .#ScheduleNextOutput
 export interface ScheduleNextOutput {
     times: string[];
 }
 
-### dist/types.d.ts#ScheduleRemoveInput
+### .#ScheduleRemoveInput
 export interface ScheduleRemoveInput {
     id: string;
 }
 
-### dist/types.d.ts#ScheduleRemoveOutput
+### .#ScheduleRemoveOutput
 export interface ScheduleRemoveOutput {
     removed: boolean;
 }
 
-### dist/types.d.ts#ScheduleRun
+### .#ScheduleRun
 export interface ScheduleRun {
     startedAt: number;
     durationMs: number;
@@ -330,10 +220,120 @@ export interface ScheduleRun {
     } | undefined;
 }
 
-### dist/types.d.ts#ScheduleTimeZone
+### .#ScheduleRunEvent
+export interface ScheduleRunEvent {
+    readonly id: string;
+    readonly program: string;
+    readonly outcome: "success" | "failure" | "skipped";
+    readonly startedAt: number;
+    readonly durationMs: number;
+    readonly error?: {
+        readonly code?: string | undefined;
+        readonly message: string;
+    } | undefined;
+}
+
+### .#ScheduleSettings
+export interface ScheduleSettings {
+    readonly store: ScheduleStore;
+    readonly now: () => number;
+    readonly timeZone?: string | undefined;
+}
+
+### .#ScheduleStore
+export interface ScheduleStore {
+    readonly kind: string;
+    get(id: string): Promise<Schedule | undefined>;
+    list(): Promise<Schedule[]>;
+    put(schedule: Schedule): Promise<void>;
+    delete(id: string): Promise<boolean>;
+    update(id: string, change: (schedule: Schedule) => Schedule | undefined): Promise<Schedule | undefined>;
+}
+
+### .#ScheduleTimeZone
 export type ScheduleTimeZone = "utc" | "local" | (string & {});
 
-### dist/types.d.ts#ScheduleView
+### .#ScheduleView
 export interface ScheduleView extends Schedule {
     nextRunAt: string | null;
 }
+
+### .#Scheduler
+export declare class Scheduler {
+    constructor(options?: SchedulerOptions);
+    get started(): boolean;
+    get active(): string[];
+    start(): Promise<void>;
+    stop(): Promise<void>;
+    settled(): Promise<void>;
+    tick(): Promise<void>;
+    runNow(id: string): Promise<ScheduleRunEvent>;
+}
+
+### .#SchedulerOptions
+export interface SchedulerOptions {
+    readonly registry?: ProcedureRegistry | undefined;
+    readonly store?: ScheduleStore | undefined;
+    readonly capability?: Capability | undefined;
+    readonly policy?: HostPolicy | undefined;
+    readonly clock?: Clock | undefined;
+    readonly now?: (() => number) | undefined;
+    readonly timeZone?: string | undefined;
+    readonly runTimeoutMs?: number | undefined;
+    readonly onRun?: ((event: ScheduleRunEvent) => void) | undefined;
+    readonly onError?: ((error: unknown) => void) | undefined;
+}
+
+### .#checkSchedule
+export declare function checkSchedule(value: unknown): Schedule;
+
+### .#checkTimeZone
+export declare function checkTimeZone(timeZone: string): ScheduleTimeZone;
+
+### .#createScheduleModule
+export declare function createScheduleModule(options?: ScheduleModuleOptions): ProcedureModule;
+
+### .#defaultScheduleStore
+export declare const defaultScheduleStore: ScheduleStore;
+
+### .#findProgram
+export declare function findProgram(registry: ProcedureRegistryLike, key: string): Promise<"registry" | "store">;
+
+### .#formatTime
+export declare function formatTime(time: number, timeZone?: ScheduleTimeZone): string;
+
+### .#hostTimeZone
+export declare function hostTimeZone(): string;
+
+### .#nextTime
+export declare function nextTime(cron: CronExpression, after: number, timeZone?: ScheduleTimeZone): number | undefined;
+
+### .#nextTimes
+export declare function nextTimes(cron: CronExpression, after: number, count: number, timeZone?: ScheduleTimeZone): number[];
+
+### .#parseCron
+export declare function parseCron(text: string): CronExpression;
+
+### .#registerScheduleProcedures
+export declare function registerScheduleProcedures(registry?: ProcedureRegistry, options?: ScheduleModuleOptions): void;
+
+### .#scheduleAdd
+export declare function scheduleAdd(input: ScheduleAddInput, ctx?: Pick<ProcedureContext, "capability" | "registry">, settings?: ScheduleSettings): Promise<ScheduleAddOutput>;
+
+### .#scheduleList
+export declare function scheduleList(input: ScheduleListInput, settings?: ScheduleSettings): Promise<ScheduleListOutput>;
+
+### .#scheduleModule
+export declare const scheduleModule: ProcedureModule;
+
+### .#scheduleNext
+export declare function scheduleNext(input: ScheduleNextInput, settings?: Pick<ScheduleSettings, "now" | "timeZone">): Promise<ScheduleNextOutput>;
+
+### .#scheduleRemove
+export declare function scheduleRemove(input: ScheduleRemoveInput, settings?: ScheduleSettings): Promise<ScheduleRemoveOutput>;
+
+### .#viewOf
+export declare function viewOf(schedule: Schedule, now: number, local?: string): ScheduleView;
+
+### .#zoneFor
+export declare function zoneFor(timeZone: ScheduleTimeZone, local: string | undefined): ScheduleTimeZone;

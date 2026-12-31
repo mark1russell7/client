@@ -19,7 +19,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
-import { runCommand } from "@procedures/shell/command";
+import { answerCode, runCommand } from "@procedures/shell/command";
 import { GH_CREDENTIAL_ARGS } from "./network.js";
 
 /** The name of the tracer of the merge test */
@@ -101,7 +101,7 @@ const TREE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 /** The default runner: `runCommand`, which stops the whole tree of git at the time limit. */
 const runGit: ProbeRun = async (_cmd, args, options) => {
   const result = await runCommand("git", { args: [...args], cwd: options?.cwd, timeout: options?.timeoutMs, env: { ...options?.env, LC_ALL: "C" }, maxOutputBytes: 16 * 1024 * 1024 });
-  return { code: result.error !== undefined || result.timedOut === true ? null : result.exitCode, stdout: result.stdout, stderr: result.error ?? result.stderr };
+  return { code: answerCode(result) ?? null, stdout: result.stdout, stderr: result.error ?? result.stderr };
 };
 
 /** This function gives the reason why the target is not safe for the argv of git, or undefined for a good target. */

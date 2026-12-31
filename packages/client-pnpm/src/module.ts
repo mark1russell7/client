@@ -95,7 +95,7 @@ const pnpmInstallProcedure = (settings: PnpmHostOptions) => createProcedure()
     // pnpm reads the npm registry, rewrites node_modules and the lockfile, and runs the
     // lifecycle scripts and the pnpmfile of the project
     effects: PNPM_COMMAND,
-    job: INSTALL_JOB,
+    job: { ...INSTALL_JOB, inputs: ["packages", "dev", "frozen", "noFrozen", "offline", "preferOffline", "ignoreScripts", "lockfileOnly", "recursive"] },
     shorts: { cwd: "C", dev: "D", frozen: "F" },
     output: "json",
   })

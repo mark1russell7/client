@@ -21,13 +21,14 @@ export interface CallWork {
 
 /**
  * The most function calls of one call of each case. The count has no noise: two runs of one tree give the same number.
- * Each limit is the count of this tree (264, 16,636, 16,411 and 12,047), plus 5 to 6 % for a new version of a dependency.
+ * Each limit is the count of this tree (246, 12,785, 16,060 and 11,447), plus 5 to 6 % for a new version of a dependency.
  * The counts come from Node.js 26, so the gate runs only there (`CALL_WORK_NODE`).
- * Before the fill plans of `program.ts`, the counts were 262, 20,503, 19,060 and 31,930.
+ * Before the shared plan of the chains (`SHARED_CHAIN` of `program.ts`), the counts were 264, 16,636, 16,411 and 12,047.
+ * Before the fill plans, they were 262, 20,503, 19,060 and 31,930.
  */
 export const CALL_WORK_LIMITS: Readonly<Record<CallWorkCase, number>> = {
-  "exec-one-call": 280,
-  "exec-chain-50": 17_500,
-  "exec-map-100": 17_300,
-  "hydrate-200-refs": 12_700,
+  "exec-one-call": 260,
+  "exec-chain-50": 13_500,
+  "exec-map-100": 16_900,
+  "hydrate-200-refs": 12_100,
 };

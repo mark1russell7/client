@@ -10,6 +10,8 @@ import { basename, join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import {
   CliToolError,
+  outcomeOf,
+  stopWords,
   defineCliTool,
   ProgramMissingError,
   programNotFound,
@@ -71,9 +73,9 @@ export function createSpeechRunner(options: SpeechHostOptions = {}): SpeechRunne
         const args = whisperArgs({ model, file: run.file, output, language: run.language, threads: run.threads, prompt: run.prompt });
         const result = await tool.call(args, { timeout: run.timeout }, ctx);
         if (programNotFound(result)) throw new ProgramMissingError(WHISPER_CLI, [tool.shellInput(args, { timeout: run.timeout }).command], result.stderr.trim());
-        if (result.exitCode !== 0) {
+        if (!result.success) {
           const text = result.stderr.trim() || result.stdout.trim();
-          throw new CliToolError(`${WHISPER_CLI.name} failed (exit code ${result.exitCode}): ${text}`.trim(), result.exitCode, result.stderr);
+          throw new CliToolError(`${WHISPER_CLI.name} failed (${stopWords(result) ?? `exit code ${result.exitCode}`}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));
         }
         // The engine can cut a word in the middle of a character. The utf8 read gives U+FFFD for such bytes.
         const json = await readFile(`${output}.json`, "utf8");

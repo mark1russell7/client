@@ -8,6 +8,7 @@
  */
 import { context, SpanKind, trace, type Attributes, type Context } from "@opentelemetry/api";
 import { pathToKey } from "../procedures/types.js";
+import { linked } from "./linked-context.js";
 import { endApiSpan, startApiSpan } from "./otel.js";
 
 /** The names of the step spans: one for each kind of composed procedure. */
@@ -51,7 +52,7 @@ export function startStepSpan(name: string, parent: Context | undefined, attribu
   if (span === undefined) return NO_SPAN(parent);
   let ended = false;
   return {
-    trace: trace.setSpan(from, span),
+    trace: trace.setSpan(linked(from), span),
     end(error?: unknown): void {
       if (ended) return;
       ended = true;
@@ -62,10 +63,10 @@ export function startStepSpan(name: string, parent: Context | undefined, attribu
 
 /** The attributes of the step `index` of a composed procedure. `id` is its `$name`, `method` its procedure path. */
 export function stepAttributes(index: number | undefined, id: string | undefined, method: readonly string[] | undefined): Attributes {
-  return {
-    ...(index === undefined ? {} : { [STEP_ATTRIBUTES.index]: index }),
-    [STEP_ATTRIBUTES.id]: id ?? String(index),
-    ...(method === undefined ? {} : { [STEP_ATTRIBUTES.method]: pathToKey(method) }),
-  };
+  const attributes: Attributes = {};
+  if (index !== undefined) attributes[STEP_ATTRIBUTES.index] = index;
+  attributes[STEP_ATTRIBUTES.id] = id ?? String(index);
+  if (method !== undefined) attributes[STEP_ATTRIBUTES.method] = pathToKey(method);
+  return attributes;
 }
 

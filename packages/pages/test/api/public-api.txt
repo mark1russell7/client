@@ -7,174 +7,268 @@
 ## . (dist/index.d.ts): names
 
 type BudgetClock: @procedures/client/observed#BudgetClock (external)
-type CallerReader: dist/page-sources.d.ts#CallerReader
-CatalogError: dist/module.d.ts#CatalogError
-ChartsCheckInput: dist/types.d.ts#ChartsCheckInput
-ChartsCheckInputSchema: dist/types.d.ts#ChartsCheckInputSchema
-ChartsCheckOutput: dist/types.d.ts#ChartsCheckOutput
-ChartsCheckOutputSchema: dist/types.d.ts#ChartsCheckOutputSchema
-ChartsProposeInput: dist/types.d.ts#ChartsProposeInput
-ChartsProposeInputSchema: dist/types.d.ts#ChartsProposeInputSchema
-ChartsProposeOutputSchema: dist/types.d.ts#ChartsProposeOutputSchema
-type ClassReader: dist/page-sources.d.ts#ClassReader
-ComponentRecordSchema: dist/types.d.ts#ComponentRecordSchema
-ComponentsDescribeInput: dist/types.d.ts#ComponentsDescribeInput
-ComponentsDescribeInputSchema: dist/types.d.ts#ComponentsDescribeInputSchema
-ComponentsDescribeOutputSchema: dist/types.d.ts#ComponentsDescribeOutputSchema
-ComponentsDrawInput: dist/types.d.ts#ComponentsDrawInput
-ComponentsDrawInputSchema: dist/types.d.ts#ComponentsDrawInputSchema
-ComponentsDrawOutputSchema: dist/types.d.ts#ComponentsDrawOutputSchema
-ComponentsListInput: dist/types.d.ts#ComponentsListInput
-ComponentsListInputSchema: dist/types.d.ts#ComponentsListInputSchema
-ComponentsListOutputSchema: dist/types.d.ts#ComponentsListOutputSchema
-ComponentsRankInput: dist/types.d.ts#ComponentsRankInput
-ComponentsRankInputSchema: dist/types.d.ts#ComponentsRankInputSchema
-ComponentsRankOutputSchema: dist/types.d.ts#ComponentsRankOutputSchema
-ComponentsValidateInput: dist/types.d.ts#ComponentsValidateInput
-ComponentsValidateInputSchema: dist/types.d.ts#ComponentsValidateInputSchema
-ComponentsValidateOutput: dist/types.d.ts#ComponentsValidateOutput
-ComponentsValidateOutputSchema: dist/types.d.ts#ComponentsValidateOutputSchema
-DEFAULT_DRAW_LIMITS: dist/limits.d.ts#DEFAULT_DRAW_LIMITS
-type DrawBlock: dist/draw.d.ts#DrawBlock
-DrawBudgetError: dist/draw.d.ts#DrawBudgetError
-type DrawCut: dist/draw.d.ts#DrawCut
-type DrawFailure: dist/pages.d.ts#DrawFailure
-type DrawFailureCode: dist/pages.d.ts#DrawFailureCode
-type DrawHost: dist/draw.d.ts#DrawHost
-DrawLimits: dist/limits.d.ts#DrawLimits
-type DrawPlan: dist/draw.d.ts#DrawPlan
-type DrawResult: dist/draw.d.ts#DrawResult
-type ExposeRule: dist/expose.d.ts#ExposeRule
-HIDDEN_ARGUMENTS: dist/page-actions.d.ts#HIDDEN_ARGUMENTS
-HIDDEN_TEXT: dist/page-texts.d.ts#HIDDEN_TEXT
-HIDDEN_TEXT_WORDS: dist/page-texts.d.ts#HIDDEN_TEXT_WORDS
-HIDDEN_VALUE: dist/page-texts.d.ts#HIDDEN_VALUE
-PAGES_ATTRIBUTES: dist/telemetry.d.ts#PAGES_ATTRIBUTES
-PAGES_DURATION: dist/telemetry.d.ts#PAGES_DURATION
-PAGES_DURATION_BUCKETS: dist/telemetry.d.ts#PAGES_DURATION_BUCKETS
-PAGES_FAILURE_EVENT: dist/telemetry.d.ts#PAGES_FAILURE_EVENT
-PAGES_MODULE_NAME: dist/module.d.ts#PAGES_MODULE_NAME
-PAGES_SCOPE: dist/telemetry.d.ts#PAGES_SCOPE
-PAGES_SOURCE_SPAN: dist/telemetry.d.ts#PAGES_SOURCE_SPAN
-PAGES_STORE_DURATION: dist/telemetry.d.ts#PAGES_STORE_DURATION
-PAGES_STORE_SPAN: dist/telemetry.d.ts#PAGES_STORE_SPAN
-PROCEDURE_SOURCE: dist/expose.d.ts#PROCEDURE_SOURCE
-type PageCache: dist/page-sources.d.ts#PageCache
-type PageProposal: dist/page-store.d.ts#PageProposal
-type PageRefusal: dist/pages.d.ts#PageRefusal
-type PageRefusalCode: dist/pages.d.ts#PageRefusalCode
-type PageRights: dist/page-rights.d.ts#PageRights
-type PageSource: dist/page-sources.d.ts#PageSource
-type PageStore: dist/page-store.d.ts#PageStore
-PageStoreCallError: dist/page-store.d.ts#PageStoreCallError
-PageStoreError: dist/page-store.d.ts#PageStoreError
-type PageStoreOperation: dist/page-store.d.ts#PageStoreOperation
-type PageVersion: dist/page-store.d.ts#PageVersion
-type PageWrite: dist/page-store.d.ts#PageWrite
-type PagesChangeInput: dist/pages.d.ts#PagesChangeInput
-PagesChangeInputSchema: dist/types.d.ts#PagesChangeInputSchema
-type PagesChangeOutput: dist/pages.d.ts#PagesChangeOutput
-PagesChangeOutputSchema: dist/types.d.ts#PagesChangeOutputSchema
-type PagesDrawInput: dist/pages.d.ts#PagesDrawInput
-PagesDrawInputSchema: dist/types.d.ts#PagesDrawInputSchema
-type PagesDrawOutput: dist/pages.d.ts#PagesDrawOutput
-PagesDrawOutputSchema: dist/types.d.ts#PagesDrawOutputSchema
-PagesHostOptions: dist/module.d.ts#PagesHostOptions
-type PagesOutcome: dist/telemetry.d.ts#PagesOutcome
-type PagesReadInput: dist/pages.d.ts#PagesReadInput
-PagesReadInputSchema: dist/types.d.ts#PagesReadInputSchema
-type PagesReadOutput: dist/pages.d.ts#PagesReadOutput
-PagesReadOutputSchema: dist/types.d.ts#PagesReadOutputSchema
-type PagesStoreOptions: dist/pages.d.ts#PagesStoreOptions
-ProblemSchema: dist/types.d.ts#ProblemSchema
-type ProposalView: dist/pages.d.ts#ProposalView
-RowLimitError: dist/module.d.ts#RowLimitError
-type WithheldPart: dist/pages.d.ts#WithheldPart
-type WorkspacesOf: dist/page-sources.d.ts#WorkspacesOf
-createPagesModule: dist/module.d.ts#createPagesModule
-createPagesProcedures: dist/module.d.ts#createPagesProcedures
-cutRows: dist/draw.d.ts#cutRows
-drawBlock: dist/draw.d.ts#drawBlock
-drawLimits: dist/limits.d.ts#drawLimits
-hasHiddenArguments: dist/page-actions.d.ts#hasHiddenArguments
-holdsWorkspace: dist/page-texts.d.ts#holdsWorkspace
-namesWorkspace: dist/page-texts.d.ts#namesWorkspace
-pageMediaHolder: dist/pages.d.ts#pageMediaHolder
-pageRights: dist/page-rights.d.ts#pageRights
-pagesModule: dist/module.d.ts#pagesModule
-procedureSource: dist/page-sources.d.ts#procedureSource
-registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
-rowCount: dist/draw.d.ts#rowCount
-sourceCacheKey: dist/page-sources.d.ts#sourceCacheKey
-sourceRefusal: dist/page-rights.d.ts#sourceRefusal
+type CallerReader: .#CallerReader
+CatalogError: .#CatalogError
+ChartsCheckInput: .#ChartsCheckInput
+ChartsCheckInputSchema: .#ChartsCheckInputSchema
+ChartsCheckOutput: .#ChartsCheckOutput
+ChartsCheckOutputSchema: .#ChartsCheckOutputSchema
+ChartsProposeInput: .#ChartsProposeInput
+ChartsProposeInputSchema: .#ChartsProposeInputSchema
+ChartsProposeOutputSchema: .#ChartsProposeOutputSchema
+type ClassReader: .#ClassReader
+ComponentRecordSchema: .#ComponentRecordSchema
+ComponentsDescribeInput: .#ComponentsDescribeInput
+ComponentsDescribeInputSchema: .#ComponentsDescribeInputSchema
+ComponentsDescribeOutputSchema: .#ComponentsDescribeOutputSchema
+ComponentsDrawInput: .#ComponentsDrawInput
+ComponentsDrawInputSchema: .#ComponentsDrawInputSchema
+ComponentsDrawOutputSchema: .#ComponentsDrawOutputSchema
+ComponentsListInput: .#ComponentsListInput
+ComponentsListInputSchema: .#ComponentsListInputSchema
+ComponentsListOutputSchema: .#ComponentsListOutputSchema
+ComponentsRankInput: .#ComponentsRankInput
+ComponentsRankInputSchema: .#ComponentsRankInputSchema
+ComponentsRankOutputSchema: .#ComponentsRankOutputSchema
+ComponentsValidateInput: .#ComponentsValidateInput
+ComponentsValidateInputSchema: .#ComponentsValidateInputSchema
+ComponentsValidateOutput: .#ComponentsValidateOutput
+ComponentsValidateOutputSchema: .#ComponentsValidateOutputSchema
+DEFAULT_DRAW_LIMITS: .#DEFAULT_DRAW_LIMITS
+type DrawBlock: .#DrawBlock
+DrawBudgetError: .#DrawBudgetError
+type DrawCut: .#DrawCut
+type DrawFailure: .#DrawFailure
+type DrawFailureCode: .#DrawFailureCode
+type DrawHost: .#DrawHost
+DrawLimits: .#DrawLimits
+type DrawPlan: .#DrawPlan
+type DrawResult: .#DrawResult
+type ExposeRule: .#ExposeRule
+HIDDEN_ARGUMENTS: .#HIDDEN_ARGUMENTS
+HIDDEN_TEXT: .#HIDDEN_TEXT
+HIDDEN_TEXT_WORDS: .#HIDDEN_TEXT_WORDS
+HIDDEN_VALUE: .#HIDDEN_VALUE
+PAGES_ATTRIBUTES: .#PAGES_ATTRIBUTES
+PAGES_DURATION: .#PAGES_DURATION
+PAGES_DURATION_BUCKETS: .#PAGES_DURATION_BUCKETS
+PAGES_FAILURE_EVENT: .#PAGES_FAILURE_EVENT
+PAGES_MODULE_NAME: .#PAGES_MODULE_NAME
+PAGES_SCOPE: .#PAGES_SCOPE
+PAGES_SOURCE_SPAN: .#PAGES_SOURCE_SPAN
+PAGES_STORE_DURATION: .#PAGES_STORE_DURATION
+PAGES_STORE_SPAN: .#PAGES_STORE_SPAN
+PROCEDURE_SOURCE: .#PROCEDURE_SOURCE
+type PageCache: .#PageCache
+type PageProposal: .#PageProposal
+type PageRefusal: .#PageRefusal
+type PageRefusalCode: .#PageRefusalCode
+type PageRights: .#PageRights
+type PageSource: .#PageSource
+type PageStore: .#PageStore
+PageStoreCallError: .#PageStoreCallError
+PageStoreError: .#PageStoreError
+type PageStoreOperation: .#PageStoreOperation
+type PageVersion: .#PageVersion
+type PageWrite: .#PageWrite
+type PagesChangeInput: .#PagesChangeInput
+PagesChangeInputSchema: .#PagesChangeInputSchema
+type PagesChangeOutput: .#PagesChangeOutput
+PagesChangeOutputSchema: .#PagesChangeOutputSchema
+type PagesDrawInput: .#PagesDrawInput
+PagesDrawInputSchema: .#PagesDrawInputSchema
+type PagesDrawOutput: .#PagesDrawOutput
+PagesDrawOutputSchema: .#PagesDrawOutputSchema
+PagesHostOptions: .#PagesHostOptions
+type PagesOutcome: .#PagesOutcome
+type PagesReadInput: .#PagesReadInput
+PagesReadInputSchema: .#PagesReadInputSchema
+type PagesReadOutput: .#PagesReadOutput
+PagesReadOutputSchema: .#PagesReadOutputSchema
+type PagesStoreOptions: .#PagesStoreOptions
+ProblemSchema: .#ProblemSchema
+type ProposalView: .#ProposalView
+RowLimitError: .#RowLimitError
+type WithheldPart: .#WithheldPart
+type WorkspacesOf: .#WorkspacesOf
+createPagesModule: .#createPagesModule
+createPagesProcedures: .#createPagesProcedures
+cutRows: .#cutRows
+drawBlock: .#drawBlock
+drawLimits: .#drawLimits
+hasHiddenArguments: .#hasHiddenArguments
+holdsWorkspace: .#holdsWorkspace
+namesWorkspace: .#namesWorkspace
+pageMediaHolder: .#pageMediaHolder
+pageRights: .#pageRights
+pagesModule: .#pagesModule
+procedureSource: .#procedureSource
+registerPagesProcedures: .#registerPagesProcedures
+rowCount: .#rowCount
+sourceCacheKey: .#sourceCacheKey
+sourceRefusal: .#sourceRefusal
 
 ## ./datastore (dist/datastore/index.d.ts): names
 
-DatastorePageStoreOptions: dist/datastore/index.d.ts#DatastorePageStoreOptions
-PAGE_COLUMNS: dist/datastore/index.d.ts#PAGE_COLUMNS
-PAGE_DOCUMENT_KINDS: dist/datastore/index.d.ts#PAGE_DOCUMENT_KINDS
-PAGE_TABLE: dist/datastore/index.d.ts#PAGE_TABLE
-PageDocumentKind: dist/datastore/index.d.ts#PageDocumentKind
-addPage: dist/datastore/index.d.ts#addPage
-datastorePageStore: dist/datastore/index.d.ts#datastorePageStore
-pageRowId: dist/datastore/index.d.ts#pageRowId
-withPageTable: dist/datastore/index.d.ts#withPageTable
+DatastorePageStoreOptions: ./datastore#DatastorePageStoreOptions
+PAGE_COLUMNS: ./datastore#PAGE_COLUMNS
+PAGE_DOCUMENT_KINDS: ./datastore#PAGE_DOCUMENT_KINDS
+PAGE_TABLE: ./datastore#PAGE_TABLE
+PageDocumentKind: ./datastore#PageDocumentKind
+addPage: ./datastore#addPage
+datastorePageStore: ./datastore#datastorePageStore
+pageRowId: ./datastore#pageRowId
+withPageTable: ./datastore#withPageTable
 
 ## ./module (dist/module.d.ts): names
 
-CatalogError: dist/module.d.ts#CatalogError
-PAGES_MODULE_NAME: dist/module.d.ts#PAGES_MODULE_NAME
-PagesHostOptions: dist/module.d.ts#PagesHostOptions
-RowLimitError: dist/module.d.ts#RowLimitError
-createPagesModule: dist/module.d.ts#createPagesModule
-createPagesProcedures: dist/module.d.ts#createPagesProcedures
-default: dist/module.d.ts#pagesModule
-pagesModule: dist/module.d.ts#pagesModule
-registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
+CatalogError: .#CatalogError
+PAGES_MODULE_NAME: .#PAGES_MODULE_NAME
+PagesHostOptions: .#PagesHostOptions
+RowLimitError: .#RowLimitError
+createPagesModule: .#createPagesModule
+createPagesProcedures: .#createPagesProcedures
+default: .#pagesModule
+pagesModule: .#pagesModule
+registerPagesProcedures: .#registerPagesProcedures
 
 ## ./register (dist/register.d.ts): names
 
-CatalogError: dist/module.d.ts#CatalogError
-PAGES_MODULE_NAME: dist/module.d.ts#PAGES_MODULE_NAME
-PagesHostOptions: dist/module.d.ts#PagesHostOptions
-RowLimitError: dist/module.d.ts#RowLimitError
-createPagesModule: dist/module.d.ts#createPagesModule
-createPagesProcedures: dist/module.d.ts#createPagesProcedures
-pagesModule: dist/module.d.ts#pagesModule
-registerPagesProcedures: dist/module.d.ts#registerPagesProcedures
+CatalogError: .#CatalogError
+PAGES_MODULE_NAME: .#PAGES_MODULE_NAME
+PagesHostOptions: .#PagesHostOptions
+RowLimitError: .#RowLimitError
+createPagesModule: .#createPagesModule
+createPagesProcedures: .#createPagesProcedures
+pagesModule: .#pagesModule
+registerPagesProcedures: .#registerPagesProcedures
 
 ## Declarations
 
-### dist/datastore/index.d.ts#DatastorePageStoreOptions
-export interface DatastorePageStoreOptions {
-    readonly versionOf?: (row: DatastoreRow) => string | undefined;
+### .#CallerReader
+export interface CallerReader extends ClassReader {
+    readonly call: (name: string, input: unknown) => Promise<unknown>;
 }
 
-### dist/datastore/index.d.ts#PAGE_COLUMNS
-export declare const PAGE_COLUMNS: readonly ColumnRecord[];
+### .#CatalogError
+export declare class CatalogError extends Error {
+    readonly name = "CatalogError";
+    readonly code = "BAD_CATALOG";
+    readonly problems: readonly CatalogProblem[];
+    constructor(problems: readonly CatalogProblem[]);
+}
 
-### dist/datastore/index.d.ts#PAGE_DOCUMENT_KINDS
-export declare const PAGE_DOCUMENT_KINDS: readonly ["page", "version", "proposal"];
+### .#ChartsCheckInput
+export interface ChartsCheckInput {
+    readonly chart?: unknown;
+}
 
-### dist/datastore/index.d.ts#PAGE_TABLE
-export declare const PAGE_TABLE: TableRecord;
+### .#ChartsCheckInputSchema
+export declare const ChartsCheckInputSchema: z.ZodType<ChartsCheckInput>;
 
-### dist/datastore/index.d.ts#PageDocumentKind
-export type PageDocumentKind = (typeof PAGE_DOCUMENT_KINDS)[number];
+### .#ChartsCheckOutput
+export type ChartsCheckOutput = ReturnType<typeof checkChart>;
 
-### dist/datastore/index.d.ts#addPage
-export declare function addPage(datastore: Datastore<unknown>, page: StoredPage, version: PageVersion): Promise<boolean>;
+### .#ChartsCheckOutputSchema
+export declare const ChartsCheckOutputSchema: z.ZodType<ChartsCheckOutput>;
 
-### dist/datastore/index.d.ts#datastorePageStore
-export declare function datastorePageStore(datastore: Datastore<unknown>, options?: DatastorePageStoreOptions): PageStore;
+### .#ChartsProposeInput
+export interface ChartsProposeInput {
+    readonly source: Source;
+    readonly fields: readonly SourceField[];
+}
 
-### dist/datastore/index.d.ts#pageRowId
-export declare const pageRowId: (kind: PageDocumentKind, id: string) => string;
+### .#ChartsProposeInputSchema
+export declare const ChartsProposeInputSchema: z.ZodType<ChartsProposeInput>;
 
-### dist/datastore/index.d.ts#withPageTable
-export declare function withPageTable(catalog: Catalog): Catalog;
+### .#ChartsProposeOutputSchema
+export declare const ChartsProposeOutputSchema: z.ZodType<ChartDoc[]>;
 
-### dist/draw.d.ts#DrawBlock
+### .#ClassReader
+export interface ClassReader {
+    readonly workspaces: readonly string[];
+}
+
+### .#ComponentRecordSchema
+export declare const ComponentRecordSchema: z.ZodType<ComponentRecord>;
+
+### .#ComponentsDescribeInput
+export interface ComponentsDescribeInput {
+    readonly id: string;
+}
+
+### .#ComponentsDescribeInputSchema
+export declare const ComponentsDescribeInputSchema: z.ZodType<ComponentsDescribeInput>;
+
+### .#ComponentsDescribeOutputSchema
+export declare const ComponentsDescribeOutputSchema: z.ZodType<ComponentDescription | null>;
+
+### .#ComponentsDrawInput
+export interface ComponentsDrawInput {
+    readonly id: string;
+    readonly props?: unknown;
+    readonly rows?: unknown;
+    readonly binding?: unknown;
+    readonly state?: Record<string, unknown> | undefined;
+    readonly event?: Record<string, unknown> | undefined;
+}
+
+### .#ComponentsDrawInputSchema
+export declare const ComponentsDrawInputSchema: z.ZodType<ComponentsDrawInput>;
+
+### .#ComponentsDrawOutputSchema
+export declare const ComponentsDrawOutputSchema: z.ZodType<DrawResult>;
+
+### .#ComponentsListInput
+export interface ComponentsListInput {
+    readonly place?: string | undefined;
+    readonly kind?: ViewKind | undefined;
+    readonly shape?: string | undefined;
+}
+
+### .#ComponentsListInputSchema
+export declare const ComponentsListInputSchema: z.ZodType<ComponentsListInput>;
+
+### .#ComponentsListOutputSchema
+export declare const ComponentsListOutputSchema: z.ZodType<ComponentRecord[]>;
+
+### .#ComponentsRankInput
+export interface ComponentsRankInput {
+    readonly rows?: unknown;
+    readonly shapes?: string[] | undefined;
+    readonly words?: string[] | undefined;
+    readonly place?: string | undefined;
+}
+
+### .#ComponentsRankInputSchema
+export declare const ComponentsRankInputSchema: z.ZodType<ComponentsRankInput>;
+
+### .#ComponentsRankOutputSchema
+export declare const ComponentsRankOutputSchema: z.ZodType<Ranked[]>;
+
+### .#ComponentsValidateInput
+export interface ComponentsValidateInput {
+    readonly id: string;
+    readonly props?: unknown;
+    readonly rows?: unknown;
+}
+
+### .#ComponentsValidateInputSchema
+export declare const ComponentsValidateInputSchema: z.ZodType<ComponentsValidateInput>;
+
+### .#ComponentsValidateOutput
+export interface ComponentsValidateOutput {
+    readonly valid: boolean;
+    readonly problems: readonly CatalogProblem[];
+}
+
+### .#ComponentsValidateOutputSchema
+export declare const ComponentsValidateOutputSchema: z.ZodType<ComponentsValidateOutput>;
+
+### .#DEFAULT_DRAW_LIMITS
+export declare const DEFAULT_DRAW_LIMITS: DrawLimits;
+
+### .#DrawBlock
 export interface DrawBlock {
     readonly id: string;
     readonly props?: unknown;
@@ -184,7 +278,7 @@ export interface DrawBlock {
     readonly event?: Fields;
 }
 
-### dist/draw.d.ts#DrawBudgetError
+### .#DrawBudgetError
 export declare class DrawBudgetError extends Error {
     readonly name = "DrawBudgetError";
     readonly code = "DRAW_BUDGET";
@@ -192,7 +286,7 @@ export declare class DrawBudgetError extends Error {
     constructor(message: string, budgetMs: number);
 }
 
-### dist/draw.d.ts#DrawCut
+### .#DrawCut
 export interface DrawCut {
     readonly part: string;
     readonly limit: number;
@@ -200,7 +294,18 @@ export interface DrawCut {
     readonly step?: number;
 }
 
-### dist/draw.d.ts#DrawHost
+### .#DrawFailure
+export interface DrawFailure {
+    readonly binding?: string;
+    readonly action?: string;
+    readonly code: DrawFailureCode;
+    readonly problems: readonly PageProblem[];
+}
+
+### .#DrawFailureCode
+export type DrawFailureCode = "REFUSED" | "SOURCE" | "BAD_OUTPUT";
+
+### .#DrawHost
 export interface DrawHost {
     readonly catalog: Catalog;
     readonly shapes?: readonly Shape[];
@@ -212,7 +317,16 @@ export interface DrawHost {
     readonly clock?: () => number;
 }
 
-### dist/draw.d.ts#DrawPlan
+### .#DrawLimits
+export interface DrawLimits {
+    readonly maxRows: number;
+    readonly maxStepRows: number;
+    readonly stepBudgetMs: number;
+    readonly maxStepBudgetMs: number;
+    readonly readBudgetMs: number;
+}
+
+### .#DrawPlan
 export interface DrawPlan {
     readonly id: string;
     readonly version: string;
@@ -225,7 +339,7 @@ export interface DrawPlan {
     readonly cuts: readonly DrawCut[];
 }
 
-### dist/draw.d.ts#DrawResult
+### .#DrawResult
 export type DrawResult = {
     readonly ok: true;
     readonly plan: DrawPlan;
@@ -234,84 +348,10 @@ export type DrawResult = {
     readonly problems: readonly CatalogProblem[];
 };
 
-### dist/draw.d.ts#cutRows
-export declare function cutRows(data: Readonly<Record<string, readonly unknown[]>>, maxRows: number): {
-    data: Record<string, readonly unknown[]>;
-    cuts: DrawCut[];
-};
-
-### dist/draw.d.ts#drawBlock
-export declare function drawBlock(host: DrawHost, block: DrawBlock): Promise<DrawResult>;
-
-### dist/draw.d.ts#rowCount
-export declare function rowCount(data: unknown): number;
-
-### dist/expose.d.ts#ExposeRule
+### .#ExposeRule
 export type ExposeRule = ProcedureContext["expose"];
 
-### dist/expose.d.ts#PROCEDURE_SOURCE
-export declare const PROCEDURE_SOURCE = "procedure";
-
-### dist/limits.d.ts#DEFAULT_DRAW_LIMITS
-export declare const DEFAULT_DRAW_LIMITS: DrawLimits;
-
-### dist/limits.d.ts#DrawLimits
-export interface DrawLimits {
-    readonly maxRows: number;
-    readonly maxStepRows: number;
-    readonly stepBudgetMs: number;
-    readonly maxStepBudgetMs: number;
-    readonly readBudgetMs: number;
-}
-
-### dist/limits.d.ts#drawLimits
-export declare function drawLimits(given?: Partial<DrawLimits>): DrawLimits;
-
-### dist/module.d.ts#CatalogError
-export declare class CatalogError extends Error {
-    readonly name = "CatalogError";
-    readonly code = "BAD_CATALOG";
-    readonly problems: readonly CatalogProblem[];
-    constructor(problems: readonly CatalogProblem[]);
-}
-
-### dist/module.d.ts#PAGES_MODULE_NAME
-export declare const PAGES_MODULE_NAME = "@procedures/pages";
-
-### dist/module.d.ts#PagesHostOptions
-export interface PagesHostOptions {
-    readonly catalog?: unknown;
-    readonly shapes?: readonly Shape[];
-    readonly adapters?: SourceAdapters;
-    readonly runStep?: StepRunner;
-    readonly limits?: Partial<DrawLimits>;
-    readonly now?: () => number;
-    readonly clock?: () => number;
-    readonly pages?: PagesStoreOptions;
-}
-
-### dist/module.d.ts#RowLimitError
-export declare class RowLimitError extends Error {
-    readonly name = "RowLimitError";
-    readonly code = "ROW_LIMIT";
-    readonly rows: number;
-    readonly limit: number;
-    constructor(rows: number, limit: number);
-}
-
-### dist/module.d.ts#createPagesModule
-export declare function createPagesModule(options?: PagesHostOptions): ProcedureModule;
-
-### dist/module.d.ts#createPagesProcedures
-export declare function createPagesProcedures(options?: PagesHostOptions): AnyProcedure[];
-
-### dist/module.d.ts#pagesModule
-export declare const pagesModule: ProcedureModule;
-
-### dist/module.d.ts#registerPagesProcedures
-export declare function registerPagesProcedures(registry?: ProcedureRegistry): void;
-
-### dist/page-actions.d.ts#HIDDEN_ARGUMENTS
+### .#HIDDEN_ARGUMENTS
 export declare const HIDDEN_ARGUMENTS: {
     readonly type: "lit";
     readonly value: {
@@ -319,34 +359,55 @@ export declare const HIDDEN_ARGUMENTS: {
     };
 };
 
-### dist/page-actions.d.ts#hasHiddenArguments
-export declare function hasHiddenArguments(action: unknown): boolean;
+### .#HIDDEN_TEXT
+export declare const HIDDEN_TEXT = "[hidden]";
 
-### dist/page-rights.d.ts#PageRights
-export interface PageRights {
-    readonly read: boolean;
-    readonly write: boolean;
-    readonly workspaces: readonly string[];
-    readonly hidden: readonly string[];
-}
+### .#HIDDEN_TEXT_WORDS
+export declare const HIDDEN_TEXT_WORDS = "this text names a workspace that you or this page cannot read";
 
-### dist/page-rights.d.ts#pageRights
-export declare function pageRights(model: WorkspaceModel, subject: AccessSubject, workspace: string): PageRights;
+### .#HIDDEN_VALUE
+export declare const HIDDEN_VALUE: {
+    readonly $hidden: true;
+};
 
-### dist/page-rights.d.ts#sourceRefusal
-export declare function sourceRefusal(rights: PageRights, workspaces: readonly string[]): string | undefined;
+### .#PAGES_ATTRIBUTES
+export declare const PAGES_ATTRIBUTES: {
+    readonly method: "rpc.method";
+    readonly errorType: "error.type";
+    readonly outcome: "procedures.pages.outcome";
+    readonly sourceKind: "procedures.pages.source.kind";
+    readonly sourceCache: "procedures.pages.source.cache";
+    readonly storeOperation: "procedures.pages.store.operation";
+};
 
-### dist/page-sources.d.ts#CallerReader
-export interface CallerReader extends ClassReader {
-    readonly call: (name: string, input: unknown) => Promise<unknown>;
-}
+### .#PAGES_DURATION
+export declare const PAGES_DURATION = "procedures.pages.duration";
 
-### dist/page-sources.d.ts#ClassReader
-export interface ClassReader {
-    readonly workspaces: readonly string[];
-}
+### .#PAGES_DURATION_BUCKETS
+export declare const PAGES_DURATION_BUCKETS: readonly number[];
 
-### dist/page-sources.d.ts#PageCache
+### .#PAGES_FAILURE_EVENT
+export declare const PAGES_FAILURE_EVENT = "procedures.pages.failure";
+
+### .#PAGES_MODULE_NAME
+export declare const PAGES_MODULE_NAME = "@procedures/pages";
+
+### .#PAGES_SCOPE
+export declare const PAGES_SCOPE = "@procedures/pages";
+
+### .#PAGES_SOURCE_SPAN
+export declare const PAGES_SOURCE_SPAN = "pages.source";
+
+### .#PAGES_STORE_DURATION
+export declare const PAGES_STORE_DURATION = "procedures.pages.store.duration";
+
+### .#PAGES_STORE_SPAN
+export declare const PAGES_STORE_SPAN = "pages.store";
+
+### .#PROCEDURE_SOURCE
+export declare const PROCEDURE_SOURCE = "procedure";
+
+### .#PageCache
 export interface PageCache {
     readonly get: (key: string) => {
         readonly output: unknown;
@@ -358,7 +419,29 @@ export interface PageCache {
     }) => unknown;
 }
 
-### dist/page-sources.d.ts#PageSource
+### .#PageProposal
+export type PageProposal = ProposalDoc<PageChange, "page">;
+
+### .#PageRefusal
+export interface PageRefusal {
+    readonly ok: false;
+    readonly code: PageRefusalCode;
+    readonly problems: readonly PageProblem[];
+    readonly head?: number;
+}
+
+### .#PageRefusalCode
+export type PageRefusalCode = "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "INVALID";
+
+### .#PageRights
+export interface PageRights {
+    readonly read: boolean;
+    readonly write: boolean;
+    readonly workspaces: readonly string[];
+    readonly hidden: readonly string[];
+}
+
+### .#PageSource
 export type PageSource = {
     readonly workspaces: WorkspacesOf;
     readonly cached?: false;
@@ -369,19 +452,7 @@ export type PageSource = {
     readonly read: (request: SourceRequest, reader: ClassReader) => unknown;
 };
 
-### dist/page-sources.d.ts#WorkspacesOf
-export type WorkspacesOf = (request: SourceRequest) => readonly string[] | Promise<readonly string[]>;
-
-### dist/page-sources.d.ts#procedureSource
-export declare function procedureSource(workspaces: WorkspacesOf): PageSource;
-
-### dist/page-sources.d.ts#sourceCacheKey
-export declare function sourceCacheKey(workspaces: readonly string[], request: SourceRequest): string;
-
-### dist/page-store.d.ts#PageProposal
-export type PageProposal = ProposalDoc<PageChange, "page">;
-
-### dist/page-store.d.ts#PageStore
+### .#PageStore
 export interface PageStore {
     readonly page: (id: string) => unknown;
     readonly versions: (id: string) => readonly unknown[] | Promise<readonly unknown[]>;
@@ -389,7 +460,7 @@ export interface PageStore {
     readonly commit: (write: PageWrite) => boolean | Promise<boolean>;
 }
 
-### dist/page-store.d.ts#PageStoreCallError
+### .#PageStoreCallError
 export declare class PageStoreCallError extends Error {
     readonly name = "PageStoreCallError";
     readonly code: "STORE_TIMEOUT" | "STORE_FAILED";
@@ -398,19 +469,19 @@ export declare class PageStoreCallError extends Error {
     constructor(operation: PageStoreOperation, cause: unknown);
 }
 
-### dist/page-store.d.ts#PageStoreError
+### .#PageStoreError
 export declare class PageStoreError extends Error {
     readonly name = "PageStoreError";
     readonly code = "BAD_STORE";
 }
 
-### dist/page-store.d.ts#PageStoreOperation
+### .#PageStoreOperation
 export type PageStoreOperation = keyof PageStore | "workspaces";
 
-### dist/page-store.d.ts#PageVersion
+### .#PageVersion
 export type PageVersion = VersionDoc<PageChange, "page">;
 
-### dist/page-store.d.ts#PageWrite
+### .#PageWrite
 export interface PageWrite {
     readonly id: string;
     readonly head: number;
@@ -422,46 +493,7 @@ export interface PageWrite {
     };
 }
 
-### dist/page-texts.d.ts#HIDDEN_TEXT
-export declare const HIDDEN_TEXT = "[hidden]";
-
-### dist/page-texts.d.ts#HIDDEN_TEXT_WORDS
-export declare const HIDDEN_TEXT_WORDS = "this text names a workspace that you or this page cannot read";
-
-### dist/page-texts.d.ts#HIDDEN_VALUE
-export declare const HIDDEN_VALUE: {
-    readonly $hidden: true;
-};
-
-### dist/page-texts.d.ts#holdsWorkspace
-export declare function holdsWorkspace(value: unknown, ids: readonly string[]): boolean;
-
-### dist/page-texts.d.ts#namesWorkspace
-export declare function namesWorkspace(text: string, ids: readonly string[]): boolean;
-
-### dist/pages.d.ts#DrawFailure
-export interface DrawFailure {
-    readonly binding?: string;
-    readonly action?: string;
-    readonly code: DrawFailureCode;
-    readonly problems: readonly PageProblem[];
-}
-
-### dist/pages.d.ts#DrawFailureCode
-export type DrawFailureCode = "REFUSED" | "SOURCE" | "BAD_OUTPUT";
-
-### dist/pages.d.ts#PageRefusal
-export interface PageRefusal {
-    readonly ok: false;
-    readonly code: PageRefusalCode;
-    readonly problems: readonly PageProblem[];
-    readonly head?: number;
-}
-
-### dist/pages.d.ts#PageRefusalCode
-export type PageRefusalCode = "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "INVALID";
-
-### dist/pages.d.ts#PagesChangeInput
+### .#PagesChangeInput
 export interface PagesChangeInput {
     readonly id: string;
     readonly base: number;
@@ -475,7 +507,10 @@ export interface PagesChangeInput {
     } | undefined;
 }
 
-### dist/pages.d.ts#PagesChangeOutput
+### .#PagesChangeInputSchema
+export declare const PagesChangeInputSchema: z.ZodType<PagesChangeInput>;
+
+### .#PagesChangeOutput
 export type PagesChangeOutput = {
     readonly ok: true;
     readonly version: number;
@@ -484,7 +519,10 @@ export type PagesChangeOutput = {
     readonly proposal?: number;
 } | PageRefusal;
 
-### dist/pages.d.ts#PagesDrawInput
+### .#PagesChangeOutputSchema
+export declare const PagesChangeOutputSchema: z.ZodType<PagesChangeOutput>;
+
+### .#PagesDrawInput
 export interface PagesDrawInput {
     readonly id: string;
     readonly version?: number | undefined;
@@ -495,7 +533,10 @@ export interface PagesDrawInput {
     } | undefined;
 }
 
-### dist/pages.d.ts#PagesDrawOutput
+### .#PagesDrawInputSchema
+export declare const PagesDrawInputSchema: z.ZodType<PagesDrawInput>;
+
+### .#PagesDrawOutput
 export type PagesDrawOutput = {
     readonly ok: true;
     readonly id: string;
@@ -507,13 +548,34 @@ export type PagesDrawOutput = {
     readonly at: string;
 } | PageRefusal;
 
-### dist/pages.d.ts#PagesReadInput
+### .#PagesDrawOutputSchema
+export declare const PagesDrawOutputSchema: z.ZodType<PagesDrawOutput>;
+
+### .#PagesHostOptions
+export interface PagesHostOptions {
+    readonly catalog?: unknown;
+    readonly shapes?: readonly Shape[];
+    readonly adapters?: SourceAdapters;
+    readonly runStep?: StepRunner;
+    readonly limits?: Partial<DrawLimits>;
+    readonly now?: () => number;
+    readonly clock?: () => number;
+    readonly pages?: PagesStoreOptions;
+}
+
+### .#PagesOutcome
+export type PagesOutcome = "ok" | "problems" | "error";
+
+### .#PagesReadInput
 export interface PagesReadInput {
     readonly id: string;
     readonly version?: number | undefined;
 }
 
-### dist/pages.d.ts#PagesReadOutput
+### .#PagesReadInputSchema
+export declare const PagesReadInputSchema: z.ZodType<PagesReadInput>;
+
+### .#PagesReadOutput
 export type PagesReadOutput = {
     readonly ok: true;
     readonly page: StoredPage;
@@ -522,7 +584,10 @@ export type PagesReadOutput = {
     readonly proposals: readonly ProposalView[];
 } | PageRefusal;
 
-### dist/pages.d.ts#PagesStoreOptions
+### .#PagesReadOutputSchema
+export declare const PagesReadOutputSchema: z.ZodType<PagesReadOutput>;
+
+### .#PagesStoreOptions
 export interface PagesStoreOptions {
     readonly store: PageStore;
     readonly storeBudgetMs?: number;
@@ -534,7 +599,10 @@ export interface PagesStoreOptions {
     readonly procedures?: ProcedureLookup;
 }
 
-### dist/pages.d.ts#ProposalView
+### .#ProblemSchema
+export declare const ProblemSchema: z.ZodType<CatalogProblem>;
+
+### .#ProposalView
 export interface ProposalView {
     readonly number: number;
     readonly base: number;
@@ -544,7 +612,16 @@ export interface ProposalView {
     readonly words: readonly string[];
 }
 
-### dist/pages.d.ts#WithheldPart
+### .#RowLimitError
+export declare class RowLimitError extends Error {
+    readonly name = "RowLimitError";
+    readonly code = "ROW_LIMIT";
+    readonly rows: number;
+    readonly limit: number;
+    constructor(rows: number, limit: number);
+}
+
+### .#WithheldPart
 export interface WithheldPart {
     readonly binding?: string;
     readonly action?: string;
@@ -553,162 +630,85 @@ export interface WithheldPart {
     readonly words: string;
 }
 
-### dist/pages.d.ts#pageMediaHolder
-export declare function pageMediaHolder(pages: PagesStoreOptions, shapes?: HostFacts["shapes"]): MediaHolder;
+### .#WorkspacesOf
+export type WorkspacesOf = (request: SourceRequest) => readonly string[] | Promise<readonly string[]>;
 
-### dist/telemetry.d.ts#PAGES_ATTRIBUTES
-export declare const PAGES_ATTRIBUTES: {
-    readonly method: "rpc.method";
-    readonly errorType: "error.type";
-    readonly outcome: "procedures.pages.outcome";
-    readonly sourceKind: "procedures.pages.source.kind";
-    readonly sourceCache: "procedures.pages.source.cache";
-    readonly storeOperation: "procedures.pages.store.operation";
+### .#createPagesModule
+export declare function createPagesModule(options?: PagesHostOptions): ProcedureModule;
+
+### .#createPagesProcedures
+export declare function createPagesProcedures(options?: PagesHostOptions): AnyProcedure[];
+
+### .#cutRows
+export declare function cutRows(data: Readonly<Record<string, readonly unknown[]>>, maxRows: number): {
+    data: Record<string, readonly unknown[]>;
+    cuts: DrawCut[];
 };
 
-### dist/telemetry.d.ts#PAGES_DURATION
-export declare const PAGES_DURATION = "procedures.pages.duration";
+### .#drawBlock
+export declare function drawBlock(host: DrawHost, block: DrawBlock): Promise<DrawResult>;
 
-### dist/telemetry.d.ts#PAGES_DURATION_BUCKETS
-export declare const PAGES_DURATION_BUCKETS: readonly number[];
+### .#drawLimits
+export declare function drawLimits(given?: Partial<DrawLimits>): DrawLimits;
 
-### dist/telemetry.d.ts#PAGES_FAILURE_EVENT
-export declare const PAGES_FAILURE_EVENT = "procedures.pages.failure";
+### .#hasHiddenArguments
+export declare function hasHiddenArguments(action: unknown): boolean;
 
-### dist/telemetry.d.ts#PAGES_SCOPE
-export declare const PAGES_SCOPE = "@procedures/pages";
+### .#holdsWorkspace
+export declare function holdsWorkspace(value: unknown, ids: readonly string[]): boolean;
 
-### dist/telemetry.d.ts#PAGES_SOURCE_SPAN
-export declare const PAGES_SOURCE_SPAN = "pages.source";
+### .#namesWorkspace
+export declare function namesWorkspace(text: string, ids: readonly string[]): boolean;
 
-### dist/telemetry.d.ts#PAGES_STORE_DURATION
-export declare const PAGES_STORE_DURATION = "procedures.pages.store.duration";
+### .#pageMediaHolder
+export declare function pageMediaHolder(pages: PagesStoreOptions, shapes?: HostFacts["shapes"]): MediaHolder;
 
-### dist/telemetry.d.ts#PAGES_STORE_SPAN
-export declare const PAGES_STORE_SPAN = "pages.store";
+### .#pageRights
+export declare function pageRights(model: WorkspaceModel, subject: AccessSubject, workspace: string): PageRights;
 
-### dist/telemetry.d.ts#PagesOutcome
-export type PagesOutcome = "ok" | "problems" | "error";
+### .#pagesModule
+export declare const pagesModule: ProcedureModule;
 
-### dist/types.d.ts#ChartsCheckInput
-export interface ChartsCheckInput {
-    readonly chart?: unknown;
+### .#procedureSource
+export declare function procedureSource(workspaces: WorkspacesOf): PageSource;
+
+### .#registerPagesProcedures
+export declare function registerPagesProcedures(registry?: ProcedureRegistry): void;
+
+### .#rowCount
+export declare function rowCount(data: unknown): number;
+
+### .#sourceCacheKey
+export declare function sourceCacheKey(workspaces: readonly string[], request: SourceRequest): string;
+
+### .#sourceRefusal
+export declare function sourceRefusal(rights: PageRights, workspaces: readonly string[]): string | undefined;
+
+### ./datastore#DatastorePageStoreOptions
+export interface DatastorePageStoreOptions {
+    readonly versionOf?: (row: DatastoreRow) => string | undefined;
 }
 
-### dist/types.d.ts#ChartsCheckInputSchema
-export declare const ChartsCheckInputSchema: z.ZodType<ChartsCheckInput>;
+### ./datastore#PAGE_COLUMNS
+export declare const PAGE_COLUMNS: readonly ColumnRecord[];
 
-### dist/types.d.ts#ChartsCheckOutput
-export type ChartsCheckOutput = ReturnType<typeof checkChart>;
+### ./datastore#PAGE_DOCUMENT_KINDS
+export declare const PAGE_DOCUMENT_KINDS: readonly ["page", "version", "proposal"];
 
-### dist/types.d.ts#ChartsCheckOutputSchema
-export declare const ChartsCheckOutputSchema: z.ZodType<ChartsCheckOutput>;
+### ./datastore#PAGE_TABLE
+export declare const PAGE_TABLE: TableRecord;
 
-### dist/types.d.ts#ChartsProposeInput
-export interface ChartsProposeInput {
-    readonly source: Source;
-    readonly fields: readonly SourceField[];
-}
+### ./datastore#PageDocumentKind
+export type PageDocumentKind = (typeof PAGE_DOCUMENT_KINDS)[number];
 
-### dist/types.d.ts#ChartsProposeInputSchema
-export declare const ChartsProposeInputSchema: z.ZodType<ChartsProposeInput>;
+### ./datastore#addPage
+export declare function addPage(datastore: Datastore<unknown>, page: StoredPage, version: PageVersion): Promise<boolean>;
 
-### dist/types.d.ts#ChartsProposeOutputSchema
-export declare const ChartsProposeOutputSchema: z.ZodType<ChartDoc[]>;
+### ./datastore#datastorePageStore
+export declare function datastorePageStore(datastore: Datastore<unknown>, options?: DatastorePageStoreOptions): PageStore;
 
-### dist/types.d.ts#ComponentRecordSchema
-export declare const ComponentRecordSchema: z.ZodType<ComponentRecord>;
+### ./datastore#pageRowId
+export declare const pageRowId: (kind: PageDocumentKind, id: string) => string;
 
-### dist/types.d.ts#ComponentsDescribeInput
-export interface ComponentsDescribeInput {
-    readonly id: string;
-}
-
-### dist/types.d.ts#ComponentsDescribeInputSchema
-export declare const ComponentsDescribeInputSchema: z.ZodType<ComponentsDescribeInput>;
-
-### dist/types.d.ts#ComponentsDescribeOutputSchema
-export declare const ComponentsDescribeOutputSchema: z.ZodType<ComponentDescription | null>;
-
-### dist/types.d.ts#ComponentsDrawInput
-export interface ComponentsDrawInput {
-    readonly id: string;
-    readonly props?: unknown;
-    readonly rows?: unknown;
-    readonly binding?: unknown;
-    readonly state?: Record<string, unknown> | undefined;
-    readonly event?: Record<string, unknown> | undefined;
-}
-
-### dist/types.d.ts#ComponentsDrawInputSchema
-export declare const ComponentsDrawInputSchema: z.ZodType<ComponentsDrawInput>;
-
-### dist/types.d.ts#ComponentsDrawOutputSchema
-export declare const ComponentsDrawOutputSchema: z.ZodType<DrawResult>;
-
-### dist/types.d.ts#ComponentsListInput
-export interface ComponentsListInput {
-    readonly place?: string | undefined;
-    readonly kind?: ViewKind | undefined;
-    readonly shape?: string | undefined;
-}
-
-### dist/types.d.ts#ComponentsListInputSchema
-export declare const ComponentsListInputSchema: z.ZodType<ComponentsListInput>;
-
-### dist/types.d.ts#ComponentsListOutputSchema
-export declare const ComponentsListOutputSchema: z.ZodType<ComponentRecord[]>;
-
-### dist/types.d.ts#ComponentsRankInput
-export interface ComponentsRankInput {
-    readonly rows?: unknown;
-    readonly shapes?: string[] | undefined;
-    readonly words?: string[] | undefined;
-    readonly place?: string | undefined;
-}
-
-### dist/types.d.ts#ComponentsRankInputSchema
-export declare const ComponentsRankInputSchema: z.ZodType<ComponentsRankInput>;
-
-### dist/types.d.ts#ComponentsRankOutputSchema
-export declare const ComponentsRankOutputSchema: z.ZodType<Ranked[]>;
-
-### dist/types.d.ts#ComponentsValidateInput
-export interface ComponentsValidateInput {
-    readonly id: string;
-    readonly props?: unknown;
-    readonly rows?: unknown;
-}
-
-### dist/types.d.ts#ComponentsValidateInputSchema
-export declare const ComponentsValidateInputSchema: z.ZodType<ComponentsValidateInput>;
-
-### dist/types.d.ts#ComponentsValidateOutput
-export interface ComponentsValidateOutput {
-    readonly valid: boolean;
-    readonly problems: readonly CatalogProblem[];
-}
-
-### dist/types.d.ts#ComponentsValidateOutputSchema
-export declare const ComponentsValidateOutputSchema: z.ZodType<ComponentsValidateOutput>;
-
-### dist/types.d.ts#PagesChangeInputSchema
-export declare const PagesChangeInputSchema: z.ZodType<PagesChangeInput>;
-
-### dist/types.d.ts#PagesChangeOutputSchema
-export declare const PagesChangeOutputSchema: z.ZodType<PagesChangeOutput>;
-
-### dist/types.d.ts#PagesDrawInputSchema
-export declare const PagesDrawInputSchema: z.ZodType<PagesDrawInput>;
-
-### dist/types.d.ts#PagesDrawOutputSchema
-export declare const PagesDrawOutputSchema: z.ZodType<PagesDrawOutput>;
-
-### dist/types.d.ts#PagesReadInputSchema
-export declare const PagesReadInputSchema: z.ZodType<PagesReadInput>;
-
-### dist/types.d.ts#PagesReadOutputSchema
-export declare const PagesReadOutputSchema: z.ZodType<PagesReadOutput>;
-
-### dist/types.d.ts#ProblemSchema
-export declare const ProblemSchema: z.ZodType<CatalogProblem>;
+### ./datastore#withPageTable
+export declare function withPageTable(catalog: Catalog): Catalog;

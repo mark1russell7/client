@@ -15,6 +15,8 @@
 
 export * from "./procedures/fs.js";
 export * from "./module.js";
+// The context that each procedure function takes for its stop
+export type { StopContext } from "./stop.js";
 // The root that confines each path (roadmap R33)
 export { OUTSIDE_ROOT, isInside, isOutsideRoot } from "./root.js";
 // The file helpers: atomic write, NDJSON tail heal, keyed lock, serialized edit (roadmap O51)

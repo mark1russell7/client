@@ -40,6 +40,11 @@ export async function pnpmInstall(
     // Add flags
     if (input.dev) args.push("--save-dev");
     if (input.frozen) args.push("--frozen-lockfile");
+    if (input.noFrozen) args.push("--no-frozen-lockfile");
+    if (input.offline) args.push("--offline");
+    if (input.preferOffline) args.push("--prefer-offline");
+    if (input.ignoreScripts) args.push("--ignore-scripts");
+    if (input.lockfileOnly) args.push("--lockfile-only");
 
     return runPnpm(args, input, ctx, options);
   }

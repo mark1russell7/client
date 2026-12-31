@@ -4,7 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { ProcedureServer, tokenMatches } from "./procedure-server.js";
+import { ProcedureServer } from "./procedure-server.js";
+import { tokenMatches } from "./server-engine.js";
 import { LOCAL_CREDENTIALS } from "./request-auth.js";
 import { defineProcedure } from "../procedures/define.js";
 import { outputSchema } from "../procedures/core/schemas.js";

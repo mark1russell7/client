@@ -55,8 +55,9 @@
         "reason": "It needs a sql.js database with the method exec."
       },
       "startCheckpointWorker": {
-        "kind": "callback",
-        "reason": "Its options have onNote, a function that takes each note of the worker."
+        "kind": "hand-written",
+        "procedure": "sqlite.startCheckpointWorker",
+        "reason": "Its options have onNote, a function that takes each note of the worker. The procedure writes each note as a log record, and it gives the worker as a handle."
       },
       "syncedTransaction": {
         "kind": "callback",

@@ -6,12 +6,14 @@
 
 import { mkdir as fsMkdir } from "node:fs/promises";
 import { FileType, type MkdirInput, type MkdirOutput, type StatOutput } from "../../types.js";
-import { stat } from "./stat.js";
+import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { statOf } from "./stat.js";
 
-/**
- * Create directory
- */
-export async function mkdir(input: MkdirInput): Promise<MkdirOutput> {
+/** The path of the procedure, for its errors. */
+const MKDIR = ["fs", "mkdir"];
+
+/** This function makes a folder. It makes nothing after the abort of the signal. */
+export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promise<MkdirOutput> {
   const { path, recursive } = input;
 
   // Probe the existing path. Only a genuine "not found" (ENOENT) means we
@@ -19,7 +21,7 @@ export async function mkdir(input: MkdirInput): Promise<MkdirOutput> {
   // propagate rather than being masked by an mkdir attempt.
   let existing: StatOutput | undefined;
   try {
-    existing = await stat(input);
+    existing = await statOf(path);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
@@ -38,6 +40,14 @@ export async function mkdir(input: MkdirInput): Promise<MkdirOutput> {
     throw conflict;
   }
 
+  throwIfStopped(signal, MKDIR);
   await fsMkdir(path, { recursive });
   return { path, created: true };
+}
+
+/**
+ * Create directory
+ */
+export function mkdir(input: MkdirInput, ctx?: StopContext): Promise<MkdirOutput> {
+  return endAtStop(ctx?.signal, MKDIR, () => makeFolder(input, ctx?.signal));
 }

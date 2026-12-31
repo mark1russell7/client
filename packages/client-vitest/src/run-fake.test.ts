@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseCLI } from "vitest/node";
 import { createRegistry, headroomLease, invokePath, jobLeaseInterceptor } from "@procedures/client";
 
 const runCommand = vi.hoisted(() => vi.fn());
@@ -16,6 +17,7 @@ vi.mock("@procedures/shell/command", () => ({ runCommand }));
 const { vitestCoverage, vitestRun } = await import("./procedures/vitest/run.js");
 const { resolveVitestCli } = await import("./vitest-cli.js");
 const { vitestModule } = await import("./module.js");
+const { VitestRunInputSchema } = await import("./types.js");
 
 const cwd = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ctx = { metadata: {} };
@@ -56,6 +58,34 @@ describe("vitest.run with a fake runCommand", () => {
     const args = runCommand.mock.calls[0]![1].args as string[];
     expect(args.slice(1, 4)).toEqual(["run", "--reporter", "default"]);
     expect(args.slice(-4)).toEqual(["sum", "--exclude", "slow", "--passWithNoTests"]);
+  });
+
+  it("gives each option of a run to vitest as one word", async () => {
+    fake({ report: { success: true } });
+    const options = { maxWorkers: "50%", config: "unit.config.ts", root: "packages/a", dir: "src", projects: ["unit", "-e2e"], testNamePattern: "-adds two", bail: 1 };
+    await vitestRun({ cwd, include: ["sum"], ...options }, ctx);
+    const args = runCommand.mock.calls[0]![1].args as string[];
+    expect(args.slice(args.indexOf("sum") + 1)).toEqual([
+      "--maxWorkers=50%",
+      "--config=unit.config.ts",
+      "--root=packages/a",
+      "--dir=src",
+      "--testNamePattern=-adds two",
+      "--bail=1",
+      "--project=unit",
+      "--project=-e2e",
+    ]);
+    // Vitest itself reads the words, so a wrong option name fails here
+    expect(parseCLI(["vitest", ...args.slice(1)])).toMatchObject({
+      filter: ["sum"],
+      options: { maxWorkers: "50%", config: "unit.config.ts", root: "packages/a", dir: "src", testNamePattern: "-adds two", bail: 1, project: ["unit", "-e2e"] },
+    });
+  });
+
+  it("refuses a count of workers that is not a count, and an empty path", () => {
+    for (const input of [{ maxWorkers: "0" }, { maxWorkers: "many" }, { config: "" }, { root: "" }, { bail: 0 }]) {
+      expect(VitestRunInputSchema.safeParse(input).success, JSON.stringify(input)).toBe(false);
+    }
   });
 
   it("refuses watch mode and an exclude that is an option", async () => {
@@ -122,5 +152,12 @@ describe("vitest.run with the lease of a job", () => {
     expect(command).toBe("headroom");
     expect(options.args.slice(0, 7)).toEqual(["run", "--mem", "auto", "--key", '{"procedure":"vitest.run","kind":"test","input":{"include":["sum"]}}', "--", process.execPath]);
     expect(options.args[8]).toBe("run");
+  });
+
+  it("puts each input of a run that changes its memory in the typed call", () => {
+    const run = createRegistry(vitestModule).get(["vitest", "run"])!;
+    // These inputs name a folder, a report or a mode that the procedure refuses
+    const noChange = ["cwd", "reporter", "watch"];
+    expect([...run.metadata.job!.inputs!, ...noChange].sort()).toEqual(Object.keys(VitestRunInputSchema.shape).sort());
   });
 });

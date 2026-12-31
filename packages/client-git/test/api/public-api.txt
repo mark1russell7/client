@@ -6,708 +6,277 @@
 
 ## . (dist/index.d.ts): names
 
-type GitContext: dist/procedures/git/run.d.ts#GitContext
-type GitCredential: dist/procedures/git/credential.d.ts#GitCredential
-GitCredentialError: dist/procedures/git/credential.d.ts#GitCredentialError
-type GitDirs: dist/procedures/git/files.d.ts#GitDirs
-GitError: dist/procedures/git/run.d.ts#GitError
-type GitHeadInfo: dist/procedures/git/files.d.ts#GitHeadInfo
-type GitPorcelainEntry: dist/procedures/git/porcelain.d.ts#GitPorcelainEntry
-type GitRunOptions: dist/procedures/git/run.d.ts#GitRunOptions
-type GitTryResult: dist/procedures/git/run.d.ts#GitTryResult
-classifyStatus: dist/procedures/git/porcelain.d.ts#classifyStatus
-formatCredential: dist/procedures/git/credential.d.ts#formatCredential
-git: dist/procedures/git/run.d.ts#git
-gitAdd: dist/procedures/git/add.d.ts#gitAdd
-gitBlame: dist/procedures/git/blame.d.ts#gitBlame
-gitBranch: dist/procedures/git/branch.d.ts#gitBranch
-gitBranchAdd: dist/procedures/git/branch/add.d.ts#gitBranchAdd
-gitBranchDelete: dist/procedures/git/branch/delete.d.ts#gitBranchDelete
-gitBranchList: dist/procedures/git/branch/list.d.ts#gitBranchList
-gitCheckout: dist/procedures/git/checkout.d.ts#gitCheckout
-gitClone: dist/procedures/git/clone.d.ts#gitClone
-gitCommit: dist/procedures/git/commit.d.ts#gitCommit
-gitDiff: dist/procedures/git/diff.d.ts#gitDiff
-gitDirsOf: dist/procedures/git/files.d.ts#gitDirsOf
-gitFetch: dist/procedures/git/fetch.d.ts#gitFetch
-gitInit: dist/procedures/git/init.d.ts#gitInit
-gitJoinCheck: dist/procedures/git/join/check.d.ts#gitJoinCheck
-gitJoinMake: dist/procedures/git/join/make.d.ts#gitJoinMake
-gitLog: dist/procedures/git/log.d.ts#gitLog
-gitMerge: dist/procedures/git/merge.d.ts#gitMerge
-gitMergeAbort: dist/procedures/git/merge/abort.d.ts#gitMergeAbort
-gitMergeFile: dist/procedures/git/mergeFile.d.ts#gitMergeFile
-gitMergeProbe: dist/procedures/git/merge/probe.d.ts#gitMergeProbe
-gitModule: dist/module.d.ts#gitModule
-gitNameStatus: dist/procedures/git/nameStatus.d.ts#gitNameStatus
-gitObjectsRead: dist/procedures/git/objects/read.d.ts#gitObjectsRead
-gitPull: dist/procedures/git/pull.d.ts#gitPull
-gitPush: dist/procedures/git/push.d.ts#gitPush
-gitRebase: dist/procedures/git/rebase.d.ts#gitRebase
-gitRebaseAbort: dist/procedures/git/rebase/abort.d.ts#gitRebaseAbort
-gitRebaseContinue: dist/procedures/git/rebase/continue.d.ts#gitRebaseContinue
-gitRefUpdate: dist/procedures/git/ref/update.d.ts#gitRefUpdate
-gitRemote: dist/procedures/git/remote.d.ts#gitRemote
-gitRemoteSet: dist/procedures/git/remote.d.ts#gitRemoteSet
-gitReset: dist/procedures/git/reset.d.ts#gitReset
-gitRestore: dist/procedures/git/restore.d.ts#gitRestore
-gitRevParse: dist/procedures/git/revParse.d.ts#gitRevParse
-gitSharedTreeCheck: dist/procedures/git/sharedTree/check.d.ts#gitSharedTreeCheck
-gitShow: dist/procedures/git/show.d.ts#gitShow
-gitStashApply: dist/procedures/git/stash.d.ts#gitStashApply
-gitStashDrop: dist/procedures/git/stash.d.ts#gitStashDrop
-gitStashExport: dist/procedures/git/stash.d.ts#gitStashExport
-gitStashImport: dist/procedures/git/stash.d.ts#gitStashImport
-gitStashList: dist/procedures/git/stash.d.ts#gitStashList
-gitStashPop: dist/procedures/git/stash.d.ts#gitStashPop
-gitStashPush: dist/procedures/git/stash.d.ts#gitStashPush
-gitStatus: dist/procedures/git/status.d.ts#gitStatus
-gitTagAdd: dist/procedures/git/tag/add.d.ts#gitTagAdd
-gitTagDelete: dist/procedures/git/tag/delete.d.ts#gitTagDelete
-gitTagList: dist/procedures/git/tag/list.d.ts#gitTagList
-gitTreeCommit: dist/procedures/git/tree/commit.d.ts#gitTreeCommit
-gitTreeWrite: dist/procedures/git/tree/write.d.ts#gitTreeWrite
-gitTry: dist/procedures/git/run.d.ts#gitTry
-gitWorktreeAdd: dist/procedures/git/worktree/add.d.ts#gitWorktreeAdd
-gitWorktreeList: dist/procedures/git/worktree/list.d.ts#gitWorktreeList
-gitWorktreeRemove: dist/procedures/git/worktree/remove.d.ts#gitWorktreeRemove
-nameStatusArgs: dist/procedures/git/nameStatus.d.ts#nameStatusArgs
-onRemote: dist/procedures/git/files.d.ts#onRemote
-parseCredentialRequest: dist/procedures/git/credential.d.ts#parseCredentialRequest
-parseNameStatus: dist/procedures/git/nameStatus.d.ts#parseNameStatus
-parseNumstat: dist/procedures/git/diff.d.ts#parseNumstat
-parsePorcelainV1: dist/procedures/git/porcelain.d.ts#parsePorcelainV1
-readHead: dist/procedures/git/files.d.ts#readHead
-readRefs: dist/procedures/git/files.d.ts#readRefs
-readWorktrees: dist/procedures/git/files.d.ts#readWorktrees
-registerGitProcedures: dist/module.d.ts#registerGitProcedures
+type GitContext: .#GitContext
+type GitCredential: .#GitCredential
+GitCredentialError: .#GitCredentialError
+type GitDirs: .#GitDirs
+GitError: .#GitError
+type GitHeadInfo: .#GitHeadInfo
+type GitPorcelainEntry: .#GitPorcelainEntry
+type GitRunOptions: .#GitRunOptions
+type GitTryResult: .#GitTryResult
+classifyStatus: .#classifyStatus
+formatCredential: .#formatCredential
+git: .#git
+gitAdd: .#gitAdd
+gitBlame: .#gitBlame
+gitBranch: .#gitBranch
+gitBranchAdd: .#gitBranchAdd
+gitBranchDelete: .#gitBranchDelete
+gitBranchList: .#gitBranchList
+gitChangeNotes: .#gitChangeNotes
+gitCheckout: .#gitCheckout
+gitClone: .#gitClone
+gitCommit: .#gitCommit
+gitDiff: .#gitDiff
+gitDirsOf: .#gitDirsOf
+gitFetch: .#gitFetch
+gitInit: .#gitInit
+gitJoinCheck: .#gitJoinCheck
+gitJoinMake: .#gitJoinMake
+gitLog: .#gitLog
+gitMerge: .#gitMerge
+gitMergeAbort: .#gitMergeAbort
+gitMergeFile: .#gitMergeFile
+gitMergeProbe: .#gitMergeProbe
+gitModule: .#gitModule
+gitNameStatus: .#gitNameStatus
+gitObjectsRead: .#gitObjectsRead
+gitPull: .#gitPull
+gitPush: .#gitPush
+gitRebase: .#gitRebase
+gitRebaseAbort: .#gitRebaseAbort
+gitRebaseContinue: .#gitRebaseContinue
+gitRefUpdate: .#gitRefUpdate
+gitRemote: .#gitRemote
+gitRemoteSet: .#gitRemoteSet
+gitReset: .#gitReset
+gitRestore: .#gitRestore
+gitRevParse: .#gitRevParse
+gitSharedTreeCheck: .#gitSharedTreeCheck
+gitShow: .#gitShow
+gitStashApply: .#gitStashApply
+gitStashDrop: .#gitStashDrop
+gitStashExport: .#gitStashExport
+gitStashImport: .#gitStashImport
+gitStashList: .#gitStashList
+gitStashPop: .#gitStashPop
+gitStashPush: .#gitStashPush
+gitStatus: .#gitStatus
+gitTagAdd: .#gitTagAdd
+gitTagDelete: .#gitTagDelete
+gitTagList: .#gitTagList
+gitTreeCommit: .#gitTreeCommit
+gitTreeWrite: .#gitTreeWrite
+gitTry: .#gitTry
+gitWorktreeAdd: .#gitWorktreeAdd
+gitWorktreeList: .#gitWorktreeList
+gitWorktreeRemove: .#gitWorktreeRemove
+nameStatusArgs: .#nameStatusArgs
+onRemote: .#onRemote
+parseCredentialRequest: .#parseCredentialRequest
+parseNameStatus: .#parseNameStatus
+parseNumstat: .#parseNumstat
+parsePorcelainV1: .#parsePorcelainV1
+readHead: .#readHead
+readRefs: .#readRefs
+readWorktrees: .#readWorktrees
+registerGitProcedures: .#registerGitProcedures
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#gitModule
-gitModule: dist/module.d.ts#gitModule
-registerGitProcedures: dist/module.d.ts#registerGitProcedures
+default: .#gitModule
+gitModule: .#gitModule
+registerGitProcedures: .#registerGitProcedures
 
 ## ./repo-files (dist/repo-files.d.ts): names
 
-GitFileAccess: dist/repo-files.d.ts#GitFileAccess
-GitFileStat: dist/repo-files.d.ts#GitFileStat
-GitIndex: dist/repo-files.d.ts#GitIndex
-GitObject: dist/repo-files.d.ts#GitObject
-GitRepoFiles: dist/repo-files.d.ts#GitRepoFiles
-GitWorktreeEntry: dist/repo-files.d.ts#GitWorktreeEntry
-IndexEntry: dist/repo-files.d.ts#IndexEntry
-REMOTE_WALK_MAX: dist/repo-files.d.ts#REMOTE_WALK_MAX
-applyDelta: dist/repo-files.d.ts#applyDelta
-cleanFromFiles: dist/repo-files.d.ts#cleanFromFiles
-nodeGitFileAccess: dist/repo-files.d.ts#nodeGitFileAccess
-parseIndex: dist/repo-files.d.ts#parseIndex
-worktreesFromFiles: dist/repo-files.d.ts#worktreesFromFiles
+GitFileAccess: ./repo-files#GitFileAccess
+GitFileStat: ./repo-files#GitFileStat
+GitIndex: ./repo-files#GitIndex
+GitObject: ./repo-files#GitObject
+GitRepoFiles: ./repo-files#GitRepoFiles
+GitWorktreeEntry: ./repo-files#GitWorktreeEntry
+IndexEntry: ./repo-files#IndexEntry
+REMOTE_WALK_MAX: ./repo-files#REMOTE_WALK_MAX
+applyDelta: ./repo-files#applyDelta
+cleanFromFiles: ./repo-files#cleanFromFiles
+nodeGitFileAccess: ./repo-files#nodeGitFileAccess
+parseIndex: ./repo-files#parseIndex
+worktreesFromFiles: ./repo-files#worktreesFromFiles
+
+## ./change-notes (dist/change-notes.d.ts): names
+
+CHANGE_NOTE_FOLDER: ./change-notes#CHANGE_NOTE_FOLDER
+ChangeNote: ./change-notes#ChangeNote
+WaitingChangeNote: ./change-notes#WaitingChangeNote
+changeNotePackages: ./change-notes#changeNotePackages
+isChangeNote: ./change-notes#isChangeNote
+oldestChangeNote: ./change-notes#oldestChangeNote
+readChangeNotes: ./change-notes#readChangeNotes
 
 ## ./merge-probe (dist/merge-probe.d.ts): names
 
-CacheFetch: dist/merge-probe.d.ts#CacheFetch
-MERGE_PROBE_ATTRIBUTES: dist/merge-probe.d.ts#MERGE_PROBE_ATTRIBUTES
-MERGE_PROBE_FETCH_MS: dist/merge-probe.d.ts#MERGE_PROBE_FETCH_MS
-MERGE_PROBE_GIT_MS: dist/merge-probe.d.ts#MERGE_PROBE_GIT_MS
-MERGE_PROBE_SCOPE: dist/merge-probe.d.ts#MERGE_PROBE_SCOPE
-MergeProbe: dist/merge-probe.d.ts#MergeProbe
-MergeProbeOptions: dist/merge-probe.d.ts#MergeProbeOptions
-MergeProbeTarget: dist/merge-probe.d.ts#MergeProbeTarget
-NO_PROMPT_ENV: dist/merge-probe.d.ts#NO_PROMPT_ENV
-ProbeRun: dist/merge-probe.d.ts#ProbeRun
-ProbeRunOptions: dist/merge-probe.d.ts#ProbeRunOptions
-ProbeRunResult: dist/merge-probe.d.ts#ProbeRunResult
-TakeBaseRule: dist/merge-probe.d.ts#TakeBaseRule
-badTarget: dist/merge-probe.d.ts#badTarget
-cacheDir: dist/merge-probe.d.ts#cacheDir
-conflictNext: dist/merge-probe.d.ts#conflictNext
-conflictedPaths: dist/merge-probe.d.ts#conflictedPaths
-fetchCache: dist/merge-probe.d.ts#fetchCache
-pathsText: dist/merge-probe.d.ts#pathsText
-probeMerge: dist/merge-probe.d.ts#probeMerge
-pullRef: dist/merge-probe.d.ts#pullRef
-reasonOf: dist/merge-probe.d.ts#reasonOf
+CacheFetch: ./merge-probe#CacheFetch
+MERGE_PROBE_ATTRIBUTES: ./merge-probe#MERGE_PROBE_ATTRIBUTES
+MERGE_PROBE_FETCH_MS: ./merge-probe#MERGE_PROBE_FETCH_MS
+MERGE_PROBE_GIT_MS: ./merge-probe#MERGE_PROBE_GIT_MS
+MERGE_PROBE_SCOPE: ./merge-probe#MERGE_PROBE_SCOPE
+MergeProbe: ./merge-probe#MergeProbe
+MergeProbeOptions: ./merge-probe#MergeProbeOptions
+MergeProbeTarget: ./merge-probe#MergeProbeTarget
+NO_PROMPT_ENV: ./merge-probe#NO_PROMPT_ENV
+ProbeRun: ./merge-probe#ProbeRun
+ProbeRunOptions: ./merge-probe#ProbeRunOptions
+ProbeRunResult: ./merge-probe#ProbeRunResult
+TakeBaseRule: ./merge-probe#TakeBaseRule
+badTarget: ./merge-probe#badTarget
+cacheDir: ./merge-probe#cacheDir
+conflictNext: ./merge-probe#conflictNext
+conflictedPaths: ./merge-probe#conflictedPaths
+fetchCache: ./merge-probe#fetchCache
+pathsText: ./merge-probe#pathsText
+probeMerge: ./merge-probe#probeMerge
+pullRef: ./merge-probe#pullRef
+reasonOf: ./merge-probe#reasonOf
 
 ## ./join-branches (dist/join-branches.d.ts): names
 
-BranchJoin: dist/join-branches.d.ts#BranchJoin
-BranchJoinResult: dist/join-branches.d.ts#BranchJoinResult
-BranchToJoin: dist/join-branches.d.ts#BranchToJoin
-JOIN_BRANCHES_ATTRIBUTES: dist/join-branches.d.ts#JOIN_BRANCHES_ATTRIBUTES
-JOIN_BRANCHES_COUNTER: dist/join-branches.d.ts#JOIN_BRANCHES_COUNTER
-JOIN_BRANCHES_SCOPE: dist/join-branches.d.ts#JOIN_BRANCHES_SCOPE
-JoinedBranch: dist/join-branches.d.ts#JoinedBranch
-joinBranches: dist/join-branches.d.ts#joinBranches
+BranchJoin: ./join-branches#BranchJoin
+BranchJoinResult: ./join-branches#BranchJoinResult
+BranchToJoin: ./join-branches#BranchToJoin
+JOIN_BRANCHES_ATTRIBUTES: ./join-branches#JOIN_BRANCHES_ATTRIBUTES
+JOIN_BRANCHES_COUNTER: ./join-branches#JOIN_BRANCHES_COUNTER
+JOIN_BRANCHES_SCOPE: ./join-branches#JOIN_BRANCHES_SCOPE
+JoinedBranch: ./join-branches#JoinedBranch
+joinBranches: ./join-branches#joinBranches
 
 ## ./join-check (dist/join-check.d.ts): names
 
-COMMIT_MARK: dist/join-check.d.ts#COMMIT_MARK
-JOIN_CHECK_ATTRIBUTES: dist/join-check.d.ts#JOIN_CHECK_ATTRIBUTES
-JOIN_CHECK_COUNTER: dist/join-check.d.ts#JOIN_CHECK_COUNTER
-JOIN_CHECK_LIMITS: dist/join-check.d.ts#JOIN_CHECK_LIMITS
-JOIN_CHECK_SCOPE: dist/join-check.d.ts#JOIN_CHECK_SCOPE
-JoinCheck: dist/join-check.d.ts#JoinCheck
-JoinCheckLimits: dist/join-check.d.ts#JoinCheckLimits
-JoinCheckResult: dist/join-check.d.ts#JoinCheckResult
-JoinComparison: dist/join-check.d.ts#JoinComparison
-JoinContent: dist/join-check.d.ts#JoinContent
-JoinFile: dist/join-check.d.ts#JoinFile
-JoinMember: dist/join-check.d.ts#JoinMember
-JoinMemberCheck: dist/join-check.d.ts#JoinMemberCheck
-JoinRemoval: dist/join-check.d.ts#JoinRemoval
-LINE_CHARS: dist/join-check.d.ts#LINE_CHARS
-PatchLines: dist/join-check.d.ts#PatchLines
-addedLines: dist/join-check.d.ts#addedLines
-checkJoin: dist/join-check.d.ts#checkJoin
-compareLines: dist/join-check.d.ts#compareLines
-contentHolds: dist/join-check.d.ts#contentHolds
-lineCounts: dist/join-check.d.ts#lineCounts
-lineKey: dist/join-check.d.ts#lineKey
-lineKeys: dist/join-check.d.ts#lineKeys
-lineRemovals: dist/join-check.d.ts#lineRemovals
-patchLines: dist/join-check.d.ts#patchLines
+COMMIT_MARK: ./join-check#COMMIT_MARK
+JOIN_CHECK_ATTRIBUTES: ./join-check#JOIN_CHECK_ATTRIBUTES
+JOIN_CHECK_COUNTER: ./join-check#JOIN_CHECK_COUNTER
+JOIN_CHECK_LIMITS: ./join-check#JOIN_CHECK_LIMITS
+JOIN_CHECK_SCOPE: ./join-check#JOIN_CHECK_SCOPE
+JoinCheck: ./join-check#JoinCheck
+JoinCheckLimits: ./join-check#JoinCheckLimits
+JoinCheckResult: ./join-check#JoinCheckResult
+JoinComparison: ./join-check#JoinComparison
+JoinContent: ./join-check#JoinContent
+JoinFile: ./join-check#JoinFile
+JoinMember: ./join-check#JoinMember
+JoinMemberCheck: ./join-check#JoinMemberCheck
+JoinRemoval: ./join-check#JoinRemoval
+LINE_CHARS: ./join-check#LINE_CHARS
+PatchLines: ./join-check#PatchLines
+addedLines: ./join-check#addedLines
+checkJoin: ./join-check#checkJoin
+compareLines: ./join-check#compareLines
+contentHolds: ./join-check#contentHolds
+lineCounts: ./join-check#lineCounts
+lineKey: ./join-check#lineKey
+lineKeys: ./join-check#lineKeys
+lineRemovals: ./join-check#lineRemovals
+patchLines: ./join-check#patchLines
 
 ## ./ask (dist/ask.d.ts): names
 
-ASK_ENV: dist/ask.d.ts#ASK_ENV
-ASK_SCOPE: dist/ask.d.ts#ASK_SCOPE
-AskGitOptions: dist/ask.d.ts#AskGitOptions
-GIT_ANSWERS: dist/ask.d.ts#GIT_ANSWERS
-GitAnswer: dist/ask.d.ts#GitAnswer
-GitFault: dist/ask.d.ts#GitFault
-askGit: dist/ask.d.ts#askGit
-isGitAnswer: dist/ask.d.ts#isGitAnswer
+ASK_ENV: ./ask#ASK_ENV
+ASK_SCOPE: ./ask#ASK_SCOPE
+AskGitOptions: ./ask#AskGitOptions
+GIT_ANSWERS: ./ask#GIT_ANSWERS
+GitAnswer: ./ask#GitAnswer
+GitFault: ./ask#GitFault
+askGit: ./ask#askGit
+isGitAnswer: ./ask#isGitAnswer
 
 ## ./network (dist/network.d.ts): names
 
-GH_CREDENTIAL_ARGS: dist/network.d.ts#GH_CREDENTIAL_ARGS
-GIT_NETWORK_MS: dist/network.d.ts#GIT_NETWORK_MS
-NetworkGitCall: dist/network.d.ts#NetworkGitCall
-NetworkGitCommand: dist/network.d.ts#NetworkGitCommand
-NetworkGitOutcome: dist/network.d.ts#NetworkGitOutcome
-NetworkGitWorkerData: dist/network.d.ts#NetworkGitWorkerData
-WORKER_MARGIN_MS: dist/network.d.ts#WORKER_MARGIN_MS
-gitSubcommand: dist/shared-tree.d.ts#gitSubcommand
-gitTimeoutOf: dist/network.d.ts#gitTimeoutOf
-isNetworkGit: dist/network.d.ts#isNetworkGit
-networkArgs: dist/network.d.ts#networkArgs
-outcomeOf: dist/network.d.ts#outcomeOf
-runNetworkGit: dist/network.d.ts#runNetworkGit
-runNetworkGitSync: dist/network.d.ts#runNetworkGitSync
+GH_CREDENTIAL_ARGS: ./network#GH_CREDENTIAL_ARGS
+GIT_NETWORK_MS: ./network#GIT_NETWORK_MS
+NetworkGitCall: ./network#NetworkGitCall
+NetworkGitCommand: ./network#NetworkGitCommand
+NetworkGitOutcome: ./network#NetworkGitOutcome
+NetworkGitWorkerData: ./network#NetworkGitWorkerData
+WORKER_MARGIN_MS: ./network#WORKER_MARGIN_MS
+gitSubcommand: ./network#gitSubcommand
+gitTimeoutOf: ./network#gitTimeoutOf
+isNetworkGit: ./network#isNetworkGit
+networkArgs: ./network#networkArgs
+outcomeOf: ./network#outcomeOf
+runNetworkGit: ./network#runNetworkGit
+runNetworkGitSync: ./network#runNetworkGitSync
 
 ## ./objects (dist/objects.d.ts): names
 
-CatFileReader: dist/objects.d.ts#CatFileReader
-GitObject: dist/objects.d.ts#GitObject
-type GitSyncResult: dist/sync.d.ts#GitSyncResult
-type GitSyncRunner: dist/sync.d.ts#GitSyncRunner
-catFileReader: dist/objects.d.ts#catFileReader
-objectNames: dist/objects.d.ts#objectNames
-parseObjects: dist/objects.d.ts#parseObjects
-readObjects: dist/objects.d.ts#readObjects
-readObjectsSync: dist/objects.d.ts#readObjectsSync
-runGitSync: dist/sync.d.ts#runGitSync
+CatFileReader: ./objects#CatFileReader
+GitObject: ./objects#GitObject
+type GitSyncResult: ./objects#GitSyncResult
+type GitSyncRunner: ./objects#GitSyncRunner
+catFileReader: ./objects#catFileReader
+objectNames: ./objects#objectNames
+parseObjects: ./objects#parseObjects
+readObjects: ./objects#readObjects
+readObjectsSync: ./objects#readObjectsSync
+runGitSync: ./objects#runGitSync
 
 ## ./push-remote (dist/push-remote.d.ts): names
 
-PUSH_REMOTE_MS: dist/push-remote.d.ts#PUSH_REMOTE_MS
-PushRepoOptions: dist/push-remote.d.ts#PushRepoOptions
-gitHubRepoOf: dist/push-remote.d.ts#gitHubRepoOf
-ownerRepoOf: dist/push-remote.d.ts#ownerRepoOf
-pushRepo: dist/push-remote.d.ts#pushRepo
+PUSH_REMOTE_MS: ./push-remote#PUSH_REMOTE_MS
+PushRepoOptions: ./push-remote#PushRepoOptions
+gitHubRepoOf: ./push-remote#gitHubRepoOf
+ownerRepoOf: ./push-remote#ownerRepoOf
+pushRepo: ./push-remote#pushRepo
 
 ## ./shared-tree (dist/shared-tree.d.ts): names
 
-REFUSED_COMMANDS: dist/shared-tree.d.ts#REFUSED_COMMANDS
-gitSubcommand: dist/shared-tree.d.ts#gitSubcommand
-sharedTreeRefusal: dist/shared-tree.d.ts#sharedTreeRefusal
+REFUSED_COMMANDS: ./shared-tree#REFUSED_COMMANDS
+gitSubcommand: ./network#gitSubcommand
+sharedTreeRefusal: ./shared-tree#sharedTreeRefusal
 
 ## ./work-files (dist/work-files.d.ts): names
 
-GitError: dist/procedures/git/run.d.ts#GitError
-type GitSyncResult: dist/sync.d.ts#GitSyncResult
-type GitSyncRunner: dist/sync.d.ts#GitSyncRunner
-OntoHead: dist/work-files.d.ts#OntoHead
-SetAside: dist/work-files.d.ts#SetAside
-WORK_FILES_ATTRIBUTES: dist/work-files.d.ts#WORK_FILES_ATTRIBUTES
-WORK_FILES_SCOPE: dist/work-files.d.ts#WORK_FILES_SCOPE
-WorkBases: dist/work-files.d.ts#WorkBases
-WorkMergeRules: dist/work-files.d.ts#WorkMergeRules
-headBlobs: dist/work-files.d.ts#headBlobs
-mergeTextsSync: dist/work-files.d.ts#mergeTextsSync
-runGitSync: dist/sync.d.ts#runGitSync
-setAside: dist/work-files.d.ts#setAside
-workOntoHead: dist/work-files.d.ts#workOntoHead
+GitError: .#GitError
+type GitSyncResult: ./objects#GitSyncResult
+type GitSyncRunner: ./objects#GitSyncRunner
+OntoHead: ./work-files#OntoHead
+SetAside: ./work-files#SetAside
+WORK_FILES_ATTRIBUTES: ./work-files#WORK_FILES_ATTRIBUTES
+WORK_FILES_SCOPE: ./work-files#WORK_FILES_SCOPE
+WorkBases: ./work-files#WorkBases
+WorkMergeRules: ./work-files#WorkMergeRules
+headBlobs: ./work-files#headBlobs
+mergeTextsSync: ./work-files#mergeTextsSync
+runGitSync: ./objects#runGitSync
+setAside: ./work-files#setAside
+workOntoHead: ./work-files#workOntoHead
 
 ## ./worktree-links (dist/worktree-links.d.ts): names
 
-OutsideLink: dist/worktree-links.d.ts#OutsideLink
-UNLINK_SPAN_ATTRIBUTES: dist/worktree-links.d.ts#UNLINK_SPAN_ATTRIBUTES
-UnlinkOutsideOptions: dist/worktree-links.d.ts#UnlinkOutsideOptions
-UnlinkOutsideResult: dist/worktree-links.d.ts#UnlinkOutsideResult
-WorktreePlace: dist/worktree-links.d.ts#WorktreePlace
-gitDirOf: dist/worktree-links.d.ts#gitDirOf
-outsideLinks: dist/worktree-links.d.ts#outsideLinks
-removeLink: dist/worktree-links.d.ts#removeLink
-unlinkOutside: dist/worktree-links.d.ts#unlinkOutside
-unlinkRefusal: dist/worktree-links.d.ts#unlinkRefusal
+OutsideLink: ./worktree-links#OutsideLink
+UNLINK_SPAN_ATTRIBUTES: ./worktree-links#UNLINK_SPAN_ATTRIBUTES
+UnlinkOutsideOptions: ./worktree-links#UnlinkOutsideOptions
+UnlinkOutsideResult: ./worktree-links#UnlinkOutsideResult
+WorktreePlace: ./worktree-links#WorktreePlace
+gitDirOf: ./worktree-links#gitDirOf
+outsideLinks: ./worktree-links#outsideLinks
+removeLink: ./worktree-links#removeLink
+unlinkOutside: ./worktree-links#unlinkOutside
+unlinkRefusal: ./worktree-links#unlinkRefusal
 
 ## ./register (dist/register.d.ts): names
 
-gitModule: dist/module.d.ts#gitModule
-registerGitProcedures: dist/module.d.ts#registerGitProcedures
+gitModule: .#gitModule
+registerGitProcedures: .#registerGitProcedures
 
 ## Declarations
 
-### dist/ask.d.ts#ASK_ENV
-export declare const ASK_ENV: Readonly<Record<string, string>>;
-
-### dist/ask.d.ts#ASK_SCOPE
-export declare const ASK_SCOPE = "@procedures/git";
-
-### dist/ask.d.ts#AskGitOptions
-export interface AskGitOptions {
-    readonly cwd?: string | undefined;
-    readonly timeout?: number | undefined;
-    readonly signal?: AbortSignal | undefined;
+### .#GitContext
+export interface GitContext {
+    signal?: AbortSignal | undefined;
 }
 
-### dist/ask.d.ts#GIT_ANSWERS
-export declare const GIT_ANSWERS: RegExp;
-
-### dist/ask.d.ts#GitAnswer
-export type GitAnswer = {
-    readonly kind: "yes";
-    readonly text: string;
-} | {
-    readonly kind: "no";
-} | {
-    readonly kind: "fault";
-    readonly fault: GitFault;
-};
-
-### dist/ask.d.ts#GitFault
-export interface GitFault {
-    readonly command: string;
-    readonly end: string;
-    readonly words: string;
-}
-
-### dist/ask.d.ts#askGit
-export declare function askGit(args: readonly string[], options?: AskGitOptions): Promise<GitAnswer>;
-
-### dist/ask.d.ts#isGitAnswer
-export declare function isGitAnswer(result: {
-    readonly exitCode: number;
-    readonly stderr: string;
-}): boolean;
-
-### dist/join-branches.d.ts#BranchJoin
-export interface BranchJoin {
-    readonly base: string;
-    readonly members: readonly BranchToJoin[];
-    readonly branch?: string | undefined;
-}
-
-### dist/join-branches.d.ts#BranchJoinResult
-export interface BranchJoinResult {
-    base: string;
-    head: string;
-    branch: string | null;
-    members: JoinedBranch[];
-    left: number;
-}
-
-### dist/join-branches.d.ts#BranchToJoin
-export interface BranchToJoin {
-    readonly head: string;
-    readonly name?: string | undefined;
-}
-
-### dist/join-branches.d.ts#JOIN_BRANCHES_ATTRIBUTES
-export declare const JOIN_BRANCHES_ATTRIBUTES: {
-    readonly outcome: "procedure.git.join_branches.outcome";
-    readonly members: "procedure.git.join_branches.members";
-    readonly left: "procedure.git.join_branches.left";
-    readonly conflicts: "procedure.git.join_branches.conflicts";
-    readonly errorType: "error.type";
-};
-
-### dist/join-branches.d.ts#JOIN_BRANCHES_COUNTER
-export declare const JOIN_BRANCHES_COUNTER = "procedure.git.join_branches.merged";
-
-### dist/join-branches.d.ts#JOIN_BRANCHES_SCOPE
-export declare const JOIN_BRANCHES_SCOPE = "@procedures/git/join-branches";
-
-### dist/join-branches.d.ts#JoinedBranch
-export type JoinedBranch = {
-    name: string;
-    head: string;
-} & ({
-    outcome: "joined";
-    commit: string;
-} | {
-    outcome: "present";
-} | {
-    outcome: "conflict";
-    conflicts: string[];
-});
-
-### dist/join-branches.d.ts#joinBranches
-export declare function joinBranches(input: BranchJoin, run?: GitRunOptions): Promise<BranchJoinResult>;
-
-### dist/join-check.d.ts#COMMIT_MARK
-export declare const COMMIT_MARK = "\u0001commit ";
-
-### dist/join-check.d.ts#JOIN_CHECK_ATTRIBUTES
-export declare const JOIN_CHECK_ATTRIBUTES: {
-    readonly outcome: "procedure.git.join_check.outcome";
-    readonly members: "procedure.git.join_check.members";
-    readonly held: "procedure.git.join_check.held";
-    readonly added: "procedure.git.join_check.added";
-    readonly missing: "procedure.git.join_check.missing";
-    readonly errorType: "error.type";
-};
-
-### dist/join-check.d.ts#JOIN_CHECK_COUNTER
-export declare const JOIN_CHECK_COUNTER = "procedure.git.join_check.examined";
-
-### dist/join-check.d.ts#JOIN_CHECK_LIMITS
-export declare const JOIN_CHECK_LIMITS: JoinCheckLimits;
-
-### dist/join-check.d.ts#JOIN_CHECK_SCOPE
-export declare const JOIN_CHECK_SCOPE = "@procedures/git/join-check";
-
-### dist/join-check.d.ts#JoinCheck
-export interface JoinCheck {
-    readonly target: string;
-    readonly join?: string | undefined;
-    readonly members: readonly JoinMember[];
-    readonly exclude?: readonly string[] | undefined;
-    readonly limits?: {
-        readonly [Name in keyof JoinCheckLimits]?: JoinCheckLimits[Name] | undefined;
-    } | undefined;
-}
-
-### dist/join-check.d.ts#JoinCheckLimits
-export interface JoinCheckLimits {
-    readonly share: number;
-    readonly fileLines: number;
-    readonly fileShare: number;
-    readonly historyFiles: number;
-    readonly removals: number;
-}
-
-### dist/join-check.d.ts#JoinCheckResult
-export interface JoinCheckResult {
-    target: string;
-    join: string;
-    members: JoinMemberCheck[];
-    held: number;
-}
-
-### dist/join-check.d.ts#JoinComparison
-export interface JoinComparison extends JoinContent {
-    readonly missingLines: Map<string, Set<string>>;
-}
-
-### dist/join-check.d.ts#JoinContent
-export interface JoinContent {
-    added: number;
-    missing: number;
-    share: number;
-    files: JoinFile[];
-}
-
-### dist/join-check.d.ts#JoinFile
-export interface JoinFile {
-    path: string;
-    added: number;
-    missing: number;
-    onTarget: boolean;
-}
-
-### dist/join-check.d.ts#JoinMember
-export interface JoinMember {
-    readonly head: string;
-    readonly base?: string | undefined;
-    readonly name?: string | undefined;
-}
-
-### dist/join-check.d.ts#JoinMemberCheck
-export interface JoinMemberCheck extends JoinContent {
-    name: string;
-    head: string;
-    removals: JoinRemoval[];
-    holds: string[];
-}
-
-### dist/join-check.d.ts#JoinRemoval
-export interface JoinRemoval {
-    commit: string;
-    subject: string;
-    lines: number;
-}
-
-### dist/join-check.d.ts#LINE_CHARS
-export declare const LINE_CHARS = 6;
-
-### dist/join-check.d.ts#PatchLines
-export interface PatchLines {
-    readonly added: string[];
-    readonly removed: string[];
-}
-
-### dist/join-check.d.ts#addedLines
-export declare function addedLines(patch: string): Map<string, string[]>;
-
-### dist/join-check.d.ts#checkJoin
-export declare function checkJoin(check: JoinCheck, run?: GitRunOptions): Promise<JoinCheckResult>;
-
-### dist/join-check.d.ts#compareLines
-export declare function compareLines(lines: ReadonlyMap<string, readonly string[]>, targetFile: (path: string) => ReadonlySet<string> | null, elsewhere?: ReadonlySet<string>): JoinComparison;
-
-### dist/join-check.d.ts#contentHolds
-export declare function contentHolds(content: JoinContent, removals?: readonly JoinRemoval[], limits?: JoinCheckLimits): string[];
-
-### dist/join-check.d.ts#lineCounts
-export declare const lineCounts: (key: string) => boolean;
-
-### dist/join-check.d.ts#lineKey
-export declare const lineKey: (line: string) => string;
-
-### dist/join-check.d.ts#lineKeys
-export declare const lineKeys: (text: string) => Set<string>;
-
-### dist/join-check.d.ts#lineRemovals
-export declare function lineRemovals(log: string, missingLines: ReadonlyMap<string, ReadonlySet<string>>, most?: number): JoinRemoval[];
-
-### dist/join-check.d.ts#patchLines
-export declare function patchLines(patch: string): Map<string, PatchLines>;
-
-### dist/merge-probe.d.ts#CacheFetch
-export type CacheFetch = {
-    readonly dir: string;
-    readonly env: Readonly<Record<string, string>>;
-    readonly base: string;
-} | {
-    readonly why: string;
-};
-
-### dist/merge-probe.d.ts#MERGE_PROBE_ATTRIBUTES
-export declare const MERGE_PROBE_ATTRIBUTES: {
-    readonly outcome: "procedure.git.merge_probe.outcome";
-    readonly conflicts: "procedure.git.merge_probe.conflicts";
-    readonly errorType: "error.type";
-};
-
-### dist/merge-probe.d.ts#MERGE_PROBE_FETCH_MS
-export declare const MERGE_PROBE_FETCH_MS = 120000;
-
-### dist/merge-probe.d.ts#MERGE_PROBE_GIT_MS
-export declare const MERGE_PROBE_GIT_MS = 30000;
-
-### dist/merge-probe.d.ts#MERGE_PROBE_SCOPE
-export declare const MERGE_PROBE_SCOPE = "@procedures/git/merge-probe";
-
-### dist/merge-probe.d.ts#MergeProbe
-export type MergeProbe = {
-    readonly outcome: "conflict";
-    readonly paths: readonly string[];
-} | {
-    readonly outcome: "clean";
-} | {
-    readonly outcome: "failed";
-    readonly why: string;
-};
-
-### dist/merge-probe.d.ts#MergeProbeOptions
-export interface MergeProbeOptions {
-    readonly cache: string;
-    readonly objects?: string | undefined;
-    readonly exists?: ((path: string) => boolean) | undefined;
-    readonly url?: string | undefined;
-}
-
-### dist/merge-probe.d.ts#MergeProbeTarget
-export interface MergeProbeTarget {
-    readonly owner: string;
-    readonly repo: string;
-    readonly n: string | number;
-    readonly base: string;
-    readonly head: string;
-}
-
-### dist/merge-probe.d.ts#NO_PROMPT_ENV
-export declare const NO_PROMPT_ENV: Readonly<Record<string, string>>;
-
-### dist/merge-probe.d.ts#ProbeRun
-export type ProbeRun = (cmd: "git", args: readonly string[], options?: ProbeRunOptions) => Promise<ProbeRunResult>;
-
-### dist/merge-probe.d.ts#ProbeRunOptions
-export interface ProbeRunOptions {
-    readonly cwd?: string;
-    readonly timeoutMs?: number;
-    readonly env?: Readonly<Record<string, string>>;
-}
-
-### dist/merge-probe.d.ts#ProbeRunResult
-export interface ProbeRunResult {
-    readonly code: number | null;
-    readonly stdout: string;
-    readonly stderr: string;
-}
-
-### dist/merge-probe.d.ts#TakeBaseRule
-export interface TakeBaseRule {
-    readonly test: (path: string) => boolean;
-    readonly label: string;
-}
-
-### dist/merge-probe.d.ts#badTarget
-export declare function badTarget(t: MergeProbeTarget): string | undefined;
-
-### dist/merge-probe.d.ts#cacheDir
-export declare const cacheDir: (cache: string, t: Pick<MergeProbeTarget, "owner" | "repo">) => string;
-
-### dist/merge-probe.d.ts#conflictNext
-export declare function conflictNext(t: Pick<MergeProbeTarget, "base">, paths?: readonly string[], takeBase?: TakeBaseRule): string;
-
-### dist/merge-probe.d.ts#conflictedPaths
-export declare function conflictedPaths(out: string): string[];
-
-### dist/merge-probe.d.ts#fetchCache
-export declare function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run?: ProbeRun): Promise<CacheFetch>;
-
-### dist/merge-probe.d.ts#pathsText
-export declare function pathsText(paths: readonly string[], limit?: number): string;
-
-### dist/merge-probe.d.ts#probeMerge
-export declare function probeMerge(t: MergeProbeTarget, options: MergeProbeOptions, run?: ProbeRun): Promise<MergeProbe>;
-
-### dist/merge-probe.d.ts#pullRef
-export declare const pullRef: (n: string | number) => string;
-
-### dist/merge-probe.d.ts#reasonOf
-export declare function reasonOf(what: string, r: ProbeRunResult): string;
-
-### dist/module.d.ts#gitModule
-export declare const gitModule: ProcedureModule;
-
-### dist/module.d.ts#registerGitProcedures
-export declare const registerGitProcedures: PackageDefinition["register"];
-
-### dist/network.d.ts#GH_CREDENTIAL_ARGS
-export declare const GH_CREDENTIAL_ARGS: readonly string[];
-
-### dist/network.d.ts#GIT_NETWORK_MS
-export declare const GIT_NETWORK_MS: number;
-
-### dist/network.d.ts#NetworkGitCall
-export interface NetworkGitCall {
-    readonly root: string;
-    readonly args: readonly string[];
-    readonly env?: Readonly<Record<string, string>> | undefined;
-    readonly input?: string | undefined;
-}
-
-### dist/network.d.ts#NetworkGitCommand
-export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOutputBytes"> & {
-    env: Record<string, string>;
-    input?: string;
-};
-
-### dist/network.d.ts#NetworkGitOutcome
-export interface NetworkGitOutcome {
-    readonly started: boolean;
-    readonly ok: boolean;
-    readonly out: string;
-}
-
-### dist/network.d.ts#NetworkGitWorkerData
-export interface NetworkGitWorkerData {
-    readonly command: NetworkGitCommand;
-    readonly done: SharedArrayBuffer;
-}
-
-### dist/network.d.ts#WORKER_MARGIN_MS
-export declare const WORKER_MARGIN_MS: number;
-
-### dist/network.d.ts#gitTimeoutOf
-export declare const gitTimeoutOf: (args: readonly string[]) => number | undefined;
-
-### dist/network.d.ts#isNetworkGit
-export declare const isNetworkGit: (args: readonly string[]) => boolean;
-
-### dist/network.d.ts#networkArgs
-export declare const networkArgs: (args: readonly string[]) => readonly string[];
-
-### dist/network.d.ts#outcomeOf
-export declare function outcomeOf(args: readonly string[], result: CommandResult, limitMs?: number): NetworkGitOutcome;
-
-### dist/network.d.ts#runNetworkGit
-export declare function runNetworkGit(call: NetworkGitCall, limitMs?: number): Promise<NetworkGitOutcome>;
-
-### dist/network.d.ts#runNetworkGitSync
-export declare function runNetworkGitSync(call: NetworkGitCall, limitMs?: number): NetworkGitOutcome;
-
-### dist/objects.d.ts#CatFileReader
-export interface CatFileReader {
-    push(chunk: Buffer): (string | null)[];
-    atEnd(): boolean;
-}
-
-### dist/objects.d.ts#GitObject
-export interface GitObject {
-    readonly type: string;
-    readonly oid: string | null;
-    readonly body: Buffer | null;
-}
-
-### dist/objects.d.ts#catFileReader
-export declare function catFileReader(): CatFileReader;
-
-### dist/objects.d.ts#objectNames
-export declare const objectNames: (names: readonly string[]) => string[];
-
-### dist/objects.d.ts#parseObjects
-export declare function parseObjects(bytes: Buffer, names: readonly string[]): Map<string, GitObject> | null;
-
-### dist/objects.d.ts#readObjects
-export declare function readObjects(names: readonly string[], options?: Omit<GitRunOptions, "input" | "encoding">): Promise<Map<string, GitObject> | null>;
-
-### dist/objects.d.ts#readObjectsSync
-export declare function readObjectsSync(root: string, names: readonly string[], run?: GitSyncRunner): Map<string, GitObject> | null;
-
-### dist/procedures/git/add.d.ts#gitAdd
-export declare function gitAdd(input: GitAddInput, ctx?: GitContext): Promise<GitAddOutput>;
-
-### dist/procedures/git/blame.d.ts#gitBlame
-export declare function gitBlame(input: GitBlameInput, ctx?: GitContext): Promise<GitBlameOutput>;
-
-### dist/procedures/git/branch.d.ts#gitBranch
-export declare function gitBranch(input: GitBranchInput, ctx?: GitContext): Promise<GitBranchOutput>;
-
-### dist/procedures/git/branch/add.d.ts#gitBranchAdd
-export declare function gitBranchAdd(input: GitBranchAddInput, ctx?: GitContext): Promise<GitBranchAddOutput>;
-
-### dist/procedures/git/branch/delete.d.ts#gitBranchDelete
-export declare function gitBranchDelete(input: GitBranchDeleteInput, ctx?: GitContext): Promise<GitBranchDeleteOutput>;
-
-### dist/procedures/git/branch/list.d.ts#gitBranchList
-export declare function gitBranchList(input: GitBranchListInput, ctx?: GitContext): Promise<GitBranchListOutput>;
-
-### dist/procedures/git/checkout.d.ts#gitCheckout
-export declare function gitCheckout(input: GitCheckoutInput, ctx?: GitContext): Promise<GitCheckoutOutput>;
-
-### dist/procedures/git/clone.d.ts#gitClone
-export declare function gitClone(input: GitCloneInput, ctx?: GitContext): Promise<GitCloneOutput>;
-
-### dist/procedures/git/commit.d.ts#gitCommit
-export declare function gitCommit(input: GitCommitInput, ctx?: GitContext): Promise<GitCommitOutput>;
-
-### dist/procedures/git/credential.d.ts#GitCredential
+### .#GitCredential
 export interface GitCredential {
     readonly protocol?: string;
     readonly host?: string;
@@ -726,140 +295,18 @@ export interface GitCredential {
     readonly state?: readonly string[];
 }
 
-### dist/procedures/git/credential.d.ts#GitCredentialError
+### .#GitCredentialError
 export declare class GitCredentialError extends Error {
     constructor(message: string);
 }
 
-### dist/procedures/git/credential.d.ts#formatCredential
-export declare function formatCredential(credential: GitCredential): string;
-
-### dist/procedures/git/credential.d.ts#parseCredentialRequest
-export declare function parseCredentialRequest(text: string): GitCredential;
-
-### dist/procedures/git/diff.d.ts#gitDiff
-export declare function gitDiff(input: GitDiffInput, ctx?: GitContext): Promise<GitDiffOutput>;
-
-### dist/procedures/git/diff.d.ts#parseNumstat
-export declare function parseNumstat(output: string): GitDiffFile[];
-
-### dist/procedures/git/fetch.d.ts#gitFetch
-export declare function gitFetch(input: GitFetchInput, ctx?: GitContext): Promise<GitFetchOutput>;
-
-### dist/procedures/git/files.d.ts#GitDirs
+### .#GitDirs
 export interface GitDirs {
     gitDir: string;
     commonDir: string;
 }
 
-### dist/procedures/git/files.d.ts#GitHeadInfo
-export interface GitHeadInfo {
-    head?: string | undefined;
-    branch?: string | undefined;
-    detached: boolean;
-}
-
-### dist/procedures/git/files.d.ts#gitDirsOf
-export declare function gitDirsOf(tree: string): Promise<GitDirs>;
-
-### dist/procedures/git/files.d.ts#onRemote
-export declare function onRemote(repo: string, sha: string): Promise<true | "unknown">;
-
-### dist/procedures/git/files.d.ts#readHead
-export declare function readHead(tree: string): Promise<GitHeadInfo>;
-
-### dist/procedures/git/files.d.ts#readRefs
-export declare function readRefs(repo: string): Promise<Map<string, string>>;
-
-### dist/procedures/git/files.d.ts#readWorktrees
-export declare function readWorktrees(main: string): Promise<GitWorktreeInfo[]>;
-
-### dist/procedures/git/init.d.ts#gitInit
-export declare function gitInit(input: GitInitInput, ctx?: GitContext): Promise<GitInitOutput>;
-
-### dist/procedures/git/join/check.d.ts#gitJoinCheck
-export declare function gitJoinCheck(input: GitJoinCheckInput, ctx?: GitContext): Promise<GitJoinCheckOutput>;
-
-### dist/procedures/git/join/make.d.ts#gitJoinMake
-export declare function gitJoinMake(input: GitJoinMakeInput, ctx?: GitContext): Promise<GitJoinMakeOutput>;
-
-### dist/procedures/git/log.d.ts#gitLog
-export declare function gitLog(input: GitLogInput, ctx?: GitContext): Promise<GitLogOutput>;
-
-### dist/procedures/git/merge.d.ts#gitMerge
-export declare function gitMerge(input: GitMergeInput, ctx?: GitContext): Promise<GitMergeOutput>;
-
-### dist/procedures/git/merge/abort.d.ts#gitMergeAbort
-export declare function gitMergeAbort(input: GitMergeAbortInput, ctx?: GitContext): Promise<GitMergeAbortOutput>;
-
-### dist/procedures/git/merge/probe.d.ts#gitMergeProbe
-export declare function gitMergeProbe(input: GitMergeProbeInput, ctx?: GitContext): Promise<GitMergeProbeOutput>;
-
-### dist/procedures/git/mergeFile.d.ts#gitMergeFile
-export declare function gitMergeFile(input: GitMergeFileInput, ctx?: GitContext): Promise<GitMergeFileOutput>;
-
-### dist/procedures/git/nameStatus.d.ts#gitNameStatus
-export declare function gitNameStatus(input: GitNameStatusInput, ctx?: GitContext): Promise<GitNameStatusOutput>;
-
-### dist/procedures/git/nameStatus.d.ts#nameStatusArgs
-export declare function nameStatusArgs(input: GitNameStatusInput): string[];
-
-### dist/procedures/git/nameStatus.d.ts#parseNameStatus
-export declare function parseNameStatus(output: string): GitNameStatusEntry[];
-
-### dist/procedures/git/objects/read.d.ts#gitObjectsRead
-export declare function gitObjectsRead(input: GitObjectsReadInput, ctx?: GitContext): Promise<GitObjectsReadOutput>;
-
-### dist/procedures/git/porcelain.d.ts#GitPorcelainEntry
-export interface GitPorcelainEntry extends GitStatusFile {
-    xy: string;
-}
-
-### dist/procedures/git/porcelain.d.ts#classifyStatus
-export declare function classifyStatus(xy: string): Pick<GitStatusFile, "status" | "staged">;
-
-### dist/procedures/git/porcelain.d.ts#parsePorcelainV1
-export declare function parsePorcelainV1(output: string): GitPorcelainEntry[];
-
-### dist/procedures/git/pull.d.ts#gitPull
-export declare function gitPull(input: GitPullInput, ctx?: GitContext): Promise<GitPullOutput>;
-
-### dist/procedures/git/push.d.ts#gitPush
-export declare function gitPush(input: GitPushInput, ctx?: GitContext): Promise<GitPushOutput>;
-
-### dist/procedures/git/rebase.d.ts#gitRebase
-export declare function gitRebase(input: GitRebaseInput, ctx?: GitContext): Promise<GitRebaseOutput>;
-
-### dist/procedures/git/rebase/abort.d.ts#gitRebaseAbort
-export declare function gitRebaseAbort(input: GitRebaseAbortInput, ctx?: GitContext): Promise<GitRebaseAbortOutput>;
-
-### dist/procedures/git/rebase/continue.d.ts#gitRebaseContinue
-export declare function gitRebaseContinue(input: GitRebaseContinueInput, ctx?: GitContext): Promise<GitRebaseContinueOutput>;
-
-### dist/procedures/git/ref/update.d.ts#gitRefUpdate
-export declare function gitRefUpdate(input: GitRefUpdateInput, ctx?: GitContext): Promise<GitRefUpdateOutput>;
-
-### dist/procedures/git/remote.d.ts#gitRemote
-export declare function gitRemote(input: GitRemoteInput, ctx?: GitContext): Promise<GitRemoteOutput>;
-
-### dist/procedures/git/remote.d.ts#gitRemoteSet
-export declare function gitRemoteSet(input: GitRemoteSetInput, ctx?: GitContext): Promise<GitRemoteOutput>;
-
-### dist/procedures/git/reset.d.ts#gitReset
-export declare function gitReset(input: GitResetInput, ctx?: GitContext): Promise<GitResetOutput>;
-
-### dist/procedures/git/restore.d.ts#gitRestore
-export declare function gitRestore(input: GitRestoreInput, ctx?: GitContext): Promise<GitRestoreOutput>;
-
-### dist/procedures/git/revParse.d.ts#gitRevParse
-export declare function gitRevParse(input: GitRevParseInput, ctx?: GitContext): Promise<GitRevParseOutput>;
-
-### dist/procedures/git/run.d.ts#GitContext
-export interface GitContext {
-    signal?: AbortSignal | undefined;
-}
-
-### dist/procedures/git/run.d.ts#GitError
+### .#GitError
 export declare class GitError extends Error {
     readonly args: readonly string[];
     readonly exitCode: number;
@@ -868,7 +315,19 @@ export declare class GitError extends Error {
     constructor(args: readonly string[], exitCode: number, stdout: string, stderr: string);
 }
 
-### dist/procedures/git/run.d.ts#GitRunOptions
+### .#GitHeadInfo
+export interface GitHeadInfo {
+    head?: string | undefined;
+    branch?: string | undefined;
+    detached: boolean;
+}
+
+### .#GitPorcelainEntry
+export interface GitPorcelainEntry extends GitStatusFile {
+    xy: string;
+}
+
+### .#GitRunOptions
 export interface GitRunOptions extends GitContext {
     cwd?: string | undefined;
     input?: string | undefined;
@@ -881,7 +340,7 @@ export interface GitRunOptions extends GitContext {
     }) => boolean) | undefined;
 }
 
-### dist/procedures/git/run.d.ts#GitTryResult
+### .#GitTryResult
 export interface GitTryResult {
     readonly exitCode: number;
     readonly stdout: string;
@@ -891,88 +350,689 @@ export interface GitTryResult {
     readonly timedOut: boolean;
     readonly truncated: boolean;
     readonly error?: string | undefined;
+    readonly signal?: string | undefined;
 }
 
-### dist/procedures/git/run.d.ts#git
+### .#classifyStatus
+export declare function classifyStatus(xy: string): Pick<GitStatusFile, "status" | "staged">;
+
+### .#formatCredential
+export declare function formatCredential(credential: GitCredential): string;
+
+### .#git
 export declare function git(args: string[], options?: GitRunOptions): Promise<string>;
 
-### dist/procedures/git/run.d.ts#gitTry
-export declare function gitTry(args: string[], options?: GitRunOptions): Promise<GitTryResult>;
+### .#gitAdd
+export declare function gitAdd(input: GitAddInput, ctx?: GitContext): Promise<GitAddOutput>;
 
-### dist/procedures/git/sharedTree/check.d.ts#gitSharedTreeCheck
+### .#gitBlame
+export declare function gitBlame(input: GitBlameInput, ctx?: GitContext): Promise<GitBlameOutput>;
+
+### .#gitBranch
+export declare function gitBranch(input: GitBranchInput, ctx?: GitContext): Promise<GitBranchOutput>;
+
+### .#gitBranchAdd
+export declare function gitBranchAdd(input: GitBranchAddInput, ctx?: GitContext): Promise<GitBranchAddOutput>;
+
+### .#gitBranchDelete
+export declare function gitBranchDelete(input: GitBranchDeleteInput, ctx?: GitContext): Promise<GitBranchDeleteOutput>;
+
+### .#gitBranchList
+export declare function gitBranchList(input: GitBranchListInput, ctx?: GitContext): Promise<GitBranchListOutput>;
+
+### .#gitChangeNotes
+export declare function gitChangeNotes(input: GitChangeNotesInput, ctx?: GitContext): Promise<GitChangeNotesOutput>;
+
+### .#gitCheckout
+export declare function gitCheckout(input: GitCheckoutInput, ctx?: GitContext): Promise<GitCheckoutOutput>;
+
+### .#gitClone
+export declare function gitClone(input: GitCloneInput, ctx?: GitContext): Promise<GitCloneOutput>;
+
+### .#gitCommit
+export declare function gitCommit(input: GitCommitInput, ctx?: GitContext): Promise<GitCommitOutput>;
+
+### .#gitDiff
+export declare function gitDiff(input: GitDiffInput, ctx?: GitContext): Promise<GitDiffOutput>;
+
+### .#gitDirsOf
+export declare function gitDirsOf(tree: string): Promise<GitDirs>;
+
+### .#gitFetch
+export declare function gitFetch(input: GitFetchInput, ctx?: GitContext): Promise<GitFetchOutput>;
+
+### .#gitInit
+export declare function gitInit(input: GitInitInput, ctx?: GitContext): Promise<GitInitOutput>;
+
+### .#gitJoinCheck
+export declare function gitJoinCheck(input: GitJoinCheckInput, ctx?: GitContext): Promise<GitJoinCheckOutput>;
+
+### .#gitJoinMake
+export declare function gitJoinMake(input: GitJoinMakeInput, ctx?: GitContext): Promise<GitJoinMakeOutput>;
+
+### .#gitLog
+export declare function gitLog(input: GitLogInput, ctx?: GitContext): Promise<GitLogOutput>;
+
+### .#gitMerge
+export declare function gitMerge(input: GitMergeInput, ctx?: GitContext): Promise<GitMergeOutput>;
+
+### .#gitMergeAbort
+export declare function gitMergeAbort(input: GitMergeAbortInput, ctx?: GitContext): Promise<GitMergeAbortOutput>;
+
+### .#gitMergeFile
+export declare function gitMergeFile(input: GitMergeFileInput, ctx?: GitContext): Promise<GitMergeFileOutput>;
+
+### .#gitMergeProbe
+export declare function gitMergeProbe(input: GitMergeProbeInput, ctx?: GitContext): Promise<GitMergeProbeOutput>;
+
+### .#gitModule
+export declare const gitModule: ProcedureModule;
+
+### .#gitNameStatus
+export declare function gitNameStatus(input: GitNameStatusInput, ctx?: GitContext): Promise<GitNameStatusOutput>;
+
+### .#gitObjectsRead
+export declare function gitObjectsRead(input: GitObjectsReadInput, ctx?: GitContext): Promise<GitObjectsReadOutput>;
+
+### .#gitPull
+export declare function gitPull(input: GitPullInput, ctx?: GitContext): Promise<GitPullOutput>;
+
+### .#gitPush
+export declare function gitPush(input: GitPushInput, ctx?: GitContext): Promise<GitPushOutput>;
+
+### .#gitRebase
+export declare function gitRebase(input: GitRebaseInput, ctx?: GitContext): Promise<GitRebaseOutput>;
+
+### .#gitRebaseAbort
+export declare function gitRebaseAbort(input: GitRebaseAbortInput, ctx?: GitContext): Promise<GitRebaseAbortOutput>;
+
+### .#gitRebaseContinue
+export declare function gitRebaseContinue(input: GitRebaseContinueInput, ctx?: GitContext): Promise<GitRebaseContinueOutput>;
+
+### .#gitRefUpdate
+export declare function gitRefUpdate(input: GitRefUpdateInput, ctx?: GitContext): Promise<GitRefUpdateOutput>;
+
+### .#gitRemote
+export declare function gitRemote(input: GitRemoteInput, ctx?: GitContext): Promise<GitRemoteOutput>;
+
+### .#gitRemoteSet
+export declare function gitRemoteSet(input: GitRemoteSetInput, ctx?: GitContext): Promise<GitRemoteOutput>;
+
+### .#gitReset
+export declare function gitReset(input: GitResetInput, ctx?: GitContext): Promise<GitResetOutput>;
+
+### .#gitRestore
+export declare function gitRestore(input: GitRestoreInput, ctx?: GitContext): Promise<GitRestoreOutput>;
+
+### .#gitRevParse
+export declare function gitRevParse(input: GitRevParseInput, ctx?: GitContext): Promise<GitRevParseOutput>;
+
+### .#gitSharedTreeCheck
 export declare function gitSharedTreeCheck(input: GitSharedTreeCheckInput): GitSharedTreeCheckOutput;
 
-### dist/procedures/git/show.d.ts#gitShow
+### .#gitShow
 export declare function gitShow(input: GitShowInput, ctx?: GitContext): Promise<GitShowOutput>;
 
-### dist/procedures/git/stash.d.ts#gitStashApply
+### .#gitStashApply
 export declare function gitStashApply(input: GitStashApplyInput, ctx?: GitContext): Promise<GitStashApplyOutput>;
 
-### dist/procedures/git/stash.d.ts#gitStashDrop
+### .#gitStashDrop
 export declare function gitStashDrop(input: GitStashDropInput, ctx?: GitContext): Promise<GitStashDropOutput>;
 
-### dist/procedures/git/stash.d.ts#gitStashExport
+### .#gitStashExport
 export declare function gitStashExport(input: GitStashExportInput, ctx?: GitContext): Promise<GitStashExportOutput>;
 
-### dist/procedures/git/stash.d.ts#gitStashImport
+### .#gitStashImport
 export declare function gitStashImport(input: GitStashImportInput, ctx?: GitContext): Promise<GitStashImportOutput>;
 
-### dist/procedures/git/stash.d.ts#gitStashList
+### .#gitStashList
 export declare function gitStashList(input: GitStashListInput, ctx?: GitContext): Promise<GitStashListOutput>;
 
-### dist/procedures/git/stash.d.ts#gitStashPop
+### .#gitStashPop
 export declare function gitStashPop(input: GitStashPopInput, ctx?: GitContext): Promise<GitStashPopOutput>;
 
-### dist/procedures/git/stash.d.ts#gitStashPush
+### .#gitStashPush
 export declare function gitStashPush(input: GitStashPushInput, ctx?: GitContext): Promise<GitStashPushOutput>;
 
-### dist/procedures/git/status.d.ts#gitStatus
+### .#gitStatus
 export declare function gitStatus(input: GitStatusInput, ctx?: GitContext): Promise<GitStatusOutput>;
 
-### dist/procedures/git/tag/add.d.ts#gitTagAdd
+### .#gitTagAdd
 export declare function gitTagAdd(input: GitTagAddInput, ctx?: GitContext): Promise<GitTagAddOutput>;
 
-### dist/procedures/git/tag/delete.d.ts#gitTagDelete
+### .#gitTagDelete
 export declare function gitTagDelete(input: GitTagDeleteInput, ctx?: GitContext): Promise<GitTagDeleteOutput>;
 
-### dist/procedures/git/tag/list.d.ts#gitTagList
+### .#gitTagList
 export declare function gitTagList(input: GitTagListInput, ctx?: GitContext): Promise<GitTagListOutput>;
 
-### dist/procedures/git/tree/commit.d.ts#gitTreeCommit
+### .#gitTreeCommit
 export declare function gitTreeCommit(input: GitTreeCommitInput, ctx?: GitContext): Promise<GitTreeCommitOutput>;
 
-### dist/procedures/git/tree/write.d.ts#gitTreeWrite
+### .#gitTreeWrite
 export declare function gitTreeWrite(input: GitTreeWriteInput, ctx?: GitContext): Promise<GitTreeWriteOutput>;
 
-### dist/procedures/git/worktree/add.d.ts#gitWorktreeAdd
+### .#gitTry
+export declare function gitTry(args: string[], options?: GitRunOptions): Promise<GitTryResult>;
+
+### .#gitWorktreeAdd
 export declare function gitWorktreeAdd(input: GitWorktreeAddInput, ctx?: GitContext): Promise<GitWorktreeAddOutput>;
 
-### dist/procedures/git/worktree/list.d.ts#gitWorktreeList
+### .#gitWorktreeList
 export declare function gitWorktreeList(input: GitWorktreeListInput, ctx?: GitContext): Promise<GitWorktreeListOutput>;
 
-### dist/procedures/git/worktree/remove.d.ts#gitWorktreeRemove
+### .#gitWorktreeRemove
 export declare function gitWorktreeRemove(input: GitWorktreeRemoveInput, ctx?: GitContext): Promise<GitWorktreeRemoveOutput>;
 
-### dist/push-remote.d.ts#PUSH_REMOTE_MS
+### .#nameStatusArgs
+export declare function nameStatusArgs(input: GitNameStatusInput): string[];
+
+### .#onRemote
+export declare function onRemote(repo: string, sha: string): Promise<true | "unknown">;
+
+### .#parseCredentialRequest
+export declare function parseCredentialRequest(text: string): GitCredential;
+
+### .#parseNameStatus
+export declare function parseNameStatus(output: string): GitNameStatusEntry[];
+
+### .#parseNumstat
+export declare function parseNumstat(output: string): GitDiffFile[];
+
+### .#parsePorcelainV1
+export declare function parsePorcelainV1(output: string): GitPorcelainEntry[];
+
+### .#readHead
+export declare function readHead(tree: string): Promise<GitHeadInfo>;
+
+### .#readRefs
+export declare function readRefs(repo: string): Promise<Map<string, string>>;
+
+### .#readWorktrees
+export declare function readWorktrees(main: string): Promise<GitWorktreeInfo[]>;
+
+### .#registerGitProcedures
+export declare const registerGitProcedures: PackageDefinition["register"];
+
+### ./ask#ASK_ENV
+export declare const ASK_ENV: Readonly<Record<string, string>>;
+
+### ./ask#ASK_SCOPE
+export declare const ASK_SCOPE = "@procedures/git";
+
+### ./ask#AskGitOptions
+export interface AskGitOptions {
+    readonly cwd?: string | undefined;
+    readonly timeout?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### ./ask#GIT_ANSWERS
+export declare const GIT_ANSWERS: RegExp;
+
+### ./ask#GitAnswer
+export type GitAnswer = {
+    readonly kind: "yes";
+    readonly text: string;
+} | {
+    readonly kind: "no";
+} | {
+    readonly kind: "fault";
+    readonly fault: GitFault;
+};
+
+### ./ask#GitFault
+export interface GitFault {
+    readonly command: string;
+    readonly end: string;
+    readonly words: string;
+}
+
+### ./ask#askGit
+export declare function askGit(args: readonly string[], options?: AskGitOptions): Promise<GitAnswer>;
+
+### ./ask#isGitAnswer
+export declare function isGitAnswer(result: {
+    readonly exitCode: number;
+    readonly stderr: string;
+}): boolean;
+
+### ./change-notes#CHANGE_NOTE_FOLDER
+export declare const CHANGE_NOTE_FOLDER = ".changeset";
+
+### ./change-notes#ChangeNote
+export interface ChangeNote {
+    readonly path: string;
+    readonly addedAt: string;
+    readonly packages: readonly string[];
+}
+
+### ./change-notes#WaitingChangeNote
+export interface WaitingChangeNote extends ChangeNote {
+    readonly ageMs: number;
+}
+
+### ./change-notes#changeNotePackages
+export declare function changeNotePackages(text: string): string[];
+
+### ./change-notes#isChangeNote
+export declare function isChangeNote(path: string): boolean;
+
+### ./change-notes#oldestChangeNote
+export declare function oldestChangeNote(notes: readonly ChangeNote[], now: number): WaitingChangeNote | undefined;
+
+### ./change-notes#readChangeNotes
+export declare function readChangeNotes(ref: string, options?: {
+    readonly cwd?: string | undefined;
+}, ctx?: GitContext): Promise<ChangeNote[]>;
+
+### ./join-branches#BranchJoin
+export interface BranchJoin {
+    readonly base: string;
+    readonly members: readonly BranchToJoin[];
+    readonly branch?: string | undefined;
+}
+
+### ./join-branches#BranchJoinResult
+export interface BranchJoinResult {
+    base: string;
+    head: string;
+    branch: string | null;
+    members: JoinedBranch[];
+    left: number;
+}
+
+### ./join-branches#BranchToJoin
+export interface BranchToJoin {
+    readonly head: string;
+    readonly name?: string | undefined;
+}
+
+### ./join-branches#JOIN_BRANCHES_ATTRIBUTES
+export declare const JOIN_BRANCHES_ATTRIBUTES: {
+    readonly outcome: "procedure.git.join_branches.outcome";
+    readonly members: "procedure.git.join_branches.members";
+    readonly left: "procedure.git.join_branches.left";
+    readonly conflicts: "procedure.git.join_branches.conflicts";
+    readonly errorType: "error.type";
+};
+
+### ./join-branches#JOIN_BRANCHES_COUNTER
+export declare const JOIN_BRANCHES_COUNTER = "procedure.git.join_branches.merged";
+
+### ./join-branches#JOIN_BRANCHES_SCOPE
+export declare const JOIN_BRANCHES_SCOPE = "@procedures/git/join-branches";
+
+### ./join-branches#JoinedBranch
+export type JoinedBranch = {
+    name: string;
+    head: string;
+} & ({
+    outcome: "joined";
+    commit: string;
+} | {
+    outcome: "present";
+} | {
+    outcome: "conflict";
+    conflicts: string[];
+});
+
+### ./join-branches#joinBranches
+export declare function joinBranches(input: BranchJoin, run?: GitRunOptions): Promise<BranchJoinResult>;
+
+### ./join-check#COMMIT_MARK
+export declare const COMMIT_MARK = "\u0001commit ";
+
+### ./join-check#JOIN_CHECK_ATTRIBUTES
+export declare const JOIN_CHECK_ATTRIBUTES: {
+    readonly outcome: "procedure.git.join_check.outcome";
+    readonly members: "procedure.git.join_check.members";
+    readonly held: "procedure.git.join_check.held";
+    readonly added: "procedure.git.join_check.added";
+    readonly missing: "procedure.git.join_check.missing";
+    readonly errorType: "error.type";
+};
+
+### ./join-check#JOIN_CHECK_COUNTER
+export declare const JOIN_CHECK_COUNTER = "procedure.git.join_check.examined";
+
+### ./join-check#JOIN_CHECK_LIMITS
+export declare const JOIN_CHECK_LIMITS: JoinCheckLimits;
+
+### ./join-check#JOIN_CHECK_SCOPE
+export declare const JOIN_CHECK_SCOPE = "@procedures/git/join-check";
+
+### ./join-check#JoinCheck
+export interface JoinCheck {
+    readonly target: string;
+    readonly join?: string | undefined;
+    readonly members: readonly JoinMember[];
+    readonly exclude?: readonly string[] | undefined;
+    readonly limits?: {
+        readonly [Name in keyof JoinCheckLimits]?: JoinCheckLimits[Name] | undefined;
+    } | undefined;
+}
+
+### ./join-check#JoinCheckLimits
+export interface JoinCheckLimits {
+    readonly share: number;
+    readonly fileLines: number;
+    readonly fileShare: number;
+    readonly historyFiles: number;
+    readonly removals: number;
+}
+
+### ./join-check#JoinCheckResult
+export interface JoinCheckResult {
+    target: string;
+    join: string;
+    members: JoinMemberCheck[];
+    held: number;
+}
+
+### ./join-check#JoinComparison
+export interface JoinComparison extends JoinContent {
+    readonly missingLines: Map<string, Set<string>>;
+}
+
+### ./join-check#JoinContent
+export interface JoinContent {
+    added: number;
+    missing: number;
+    share: number;
+    files: JoinFile[];
+}
+
+### ./join-check#JoinFile
+export interface JoinFile {
+    path: string;
+    added: number;
+    missing: number;
+    onTarget: boolean;
+}
+
+### ./join-check#JoinMember
+export interface JoinMember {
+    readonly head: string;
+    readonly base?: string | undefined;
+    readonly name?: string | undefined;
+}
+
+### ./join-check#JoinMemberCheck
+export interface JoinMemberCheck extends JoinContent {
+    name: string;
+    head: string;
+    removals: JoinRemoval[];
+    holds: string[];
+}
+
+### ./join-check#JoinRemoval
+export interface JoinRemoval {
+    commit: string;
+    subject: string;
+    lines: number;
+}
+
+### ./join-check#LINE_CHARS
+export declare const LINE_CHARS = 6;
+
+### ./join-check#PatchLines
+export interface PatchLines {
+    readonly added: string[];
+    readonly removed: string[];
+}
+
+### ./join-check#addedLines
+export declare function addedLines(patch: string): Map<string, string[]>;
+
+### ./join-check#checkJoin
+export declare function checkJoin(check: JoinCheck, run?: GitRunOptions): Promise<JoinCheckResult>;
+
+### ./join-check#compareLines
+export declare function compareLines(lines: ReadonlyMap<string, readonly string[]>, targetFile: (path: string) => ReadonlySet<string> | null, elsewhere?: ReadonlySet<string>): JoinComparison;
+
+### ./join-check#contentHolds
+export declare function contentHolds(content: JoinContent, removals?: readonly JoinRemoval[], limits?: JoinCheckLimits): string[];
+
+### ./join-check#lineCounts
+export declare const lineCounts: (key: string) => boolean;
+
+### ./join-check#lineKey
+export declare const lineKey: (line: string) => string;
+
+### ./join-check#lineKeys
+export declare const lineKeys: (text: string) => Set<string>;
+
+### ./join-check#lineRemovals
+export declare function lineRemovals(log: string, missingLines: ReadonlyMap<string, ReadonlySet<string>>, most?: number): JoinRemoval[];
+
+### ./join-check#patchLines
+export declare function patchLines(patch: string): Map<string, PatchLines>;
+
+### ./merge-probe#CacheFetch
+export type CacheFetch = {
+    readonly dir: string;
+    readonly env: Readonly<Record<string, string>>;
+    readonly base: string;
+} | {
+    readonly why: string;
+};
+
+### ./merge-probe#MERGE_PROBE_ATTRIBUTES
+export declare const MERGE_PROBE_ATTRIBUTES: {
+    readonly outcome: "procedure.git.merge_probe.outcome";
+    readonly conflicts: "procedure.git.merge_probe.conflicts";
+    readonly errorType: "error.type";
+};
+
+### ./merge-probe#MERGE_PROBE_FETCH_MS
+export declare const MERGE_PROBE_FETCH_MS = 120000;
+
+### ./merge-probe#MERGE_PROBE_GIT_MS
+export declare const MERGE_PROBE_GIT_MS = 30000;
+
+### ./merge-probe#MERGE_PROBE_SCOPE
+export declare const MERGE_PROBE_SCOPE = "@procedures/git/merge-probe";
+
+### ./merge-probe#MergeProbe
+export type MergeProbe = {
+    readonly outcome: "conflict";
+    readonly paths: readonly string[];
+} | {
+    readonly outcome: "clean";
+} | {
+    readonly outcome: "failed";
+    readonly why: string;
+};
+
+### ./merge-probe#MergeProbeOptions
+export interface MergeProbeOptions {
+    readonly cache: string;
+    readonly objects?: string | undefined;
+    readonly exists?: ((path: string) => boolean) | undefined;
+    readonly url?: string | undefined;
+}
+
+### ./merge-probe#MergeProbeTarget
+export interface MergeProbeTarget {
+    readonly owner: string;
+    readonly repo: string;
+    readonly n: string | number;
+    readonly base: string;
+    readonly head: string;
+}
+
+### ./merge-probe#NO_PROMPT_ENV
+export declare const NO_PROMPT_ENV: Readonly<Record<string, string>>;
+
+### ./merge-probe#ProbeRun
+export type ProbeRun = (cmd: "git", args: readonly string[], options?: ProbeRunOptions) => Promise<ProbeRunResult>;
+
+### ./merge-probe#ProbeRunOptions
+export interface ProbeRunOptions {
+    readonly cwd?: string;
+    readonly timeoutMs?: number;
+    readonly env?: Readonly<Record<string, string>>;
+}
+
+### ./merge-probe#ProbeRunResult
+export interface ProbeRunResult {
+    readonly code: number | null;
+    readonly stdout: string;
+    readonly stderr: string;
+}
+
+### ./merge-probe#TakeBaseRule
+export interface TakeBaseRule {
+    readonly test: (path: string) => boolean;
+    readonly label: string;
+}
+
+### ./merge-probe#badTarget
+export declare function badTarget(t: MergeProbeTarget): string | undefined;
+
+### ./merge-probe#cacheDir
+export declare const cacheDir: (cache: string, t: Pick<MergeProbeTarget, "owner" | "repo">) => string;
+
+### ./merge-probe#conflictNext
+export declare function conflictNext(t: Pick<MergeProbeTarget, "base">, paths?: readonly string[], takeBase?: TakeBaseRule): string;
+
+### ./merge-probe#conflictedPaths
+export declare function conflictedPaths(out: string): string[];
+
+### ./merge-probe#fetchCache
+export declare function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run?: ProbeRun): Promise<CacheFetch>;
+
+### ./merge-probe#pathsText
+export declare function pathsText(paths: readonly string[], limit?: number): string;
+
+### ./merge-probe#probeMerge
+export declare function probeMerge(t: MergeProbeTarget, options: MergeProbeOptions, run?: ProbeRun): Promise<MergeProbe>;
+
+### ./merge-probe#pullRef
+export declare const pullRef: (n: string | number) => string;
+
+### ./merge-probe#reasonOf
+export declare function reasonOf(what: string, r: ProbeRunResult): string;
+
+### ./network#GH_CREDENTIAL_ARGS
+export declare const GH_CREDENTIAL_ARGS: readonly string[];
+
+### ./network#GIT_NETWORK_MS
+export declare const GIT_NETWORK_MS: number;
+
+### ./network#NetworkGitCall
+export interface NetworkGitCall {
+    readonly root: string;
+    readonly args: readonly string[];
+    readonly env?: Readonly<Record<string, string>> | undefined;
+    readonly input?: string | undefined;
+}
+
+### ./network#NetworkGitCommand
+export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOutputBytes"> & {
+    env: Record<string, string>;
+    input?: string;
+};
+
+### ./network#NetworkGitOutcome
+export interface NetworkGitOutcome {
+    readonly started: boolean;
+    readonly ok: boolean;
+    readonly out: string;
+}
+
+### ./network#NetworkGitWorkerData
+export interface NetworkGitWorkerData {
+    readonly command: NetworkGitCommand;
+    readonly done: SharedArrayBuffer;
+}
+
+### ./network#WORKER_MARGIN_MS
+export declare const WORKER_MARGIN_MS: number;
+
+### ./network#gitSubcommand
+export declare function gitSubcommand(args: readonly string[]): string;
+
+### ./network#gitTimeoutOf
+export declare const gitTimeoutOf: (args: readonly string[]) => number | undefined;
+
+### ./network#isNetworkGit
+export declare const isNetworkGit: (args: readonly string[]) => boolean;
+
+### ./network#networkArgs
+export declare const networkArgs: (args: readonly string[]) => readonly string[];
+
+### ./network#outcomeOf
+export declare function outcomeOf(args: readonly string[], result: CommandResult, limitMs?: number): NetworkGitOutcome;
+
+### ./network#runNetworkGit
+export declare function runNetworkGit(call: NetworkGitCall, limitMs?: number): Promise<NetworkGitOutcome>;
+
+### ./network#runNetworkGitSync
+export declare function runNetworkGitSync(call: NetworkGitCall, limitMs?: number): NetworkGitOutcome;
+
+### ./objects#CatFileReader
+export interface CatFileReader {
+    push(chunk: Buffer): (string | null)[];
+    atEnd(): boolean;
+}
+
+### ./objects#GitObject
+export interface GitObject {
+    readonly type: string;
+    readonly oid: string | null;
+    readonly body: Buffer | null;
+}
+
+### ./objects#GitSyncResult
+export interface GitSyncResult {
+    readonly exitCode: number | null;
+    readonly stdout: Buffer;
+    readonly stderr: string;
+}
+
+### ./objects#GitSyncRunner
+export type GitSyncRunner = (root: string, args: readonly string[], input?: string, isAnswer?: (exitCode: number) => boolean) => GitSyncResult;
+
+### ./objects#catFileReader
+export declare function catFileReader(): CatFileReader;
+
+### ./objects#objectNames
+export declare const objectNames: (names: readonly string[]) => string[];
+
+### ./objects#parseObjects
+export declare function parseObjects(bytes: Buffer, names: readonly string[]): Map<string, GitObject> | null;
+
+### ./objects#readObjects
+export declare function readObjects(names: readonly string[], options?: Omit<GitRunOptions, "input" | "encoding">): Promise<Map<string, GitObject> | null>;
+
+### ./objects#readObjectsSync
+export declare function readObjectsSync(root: string, names: readonly string[], run?: GitSyncRunner): Map<string, GitObject> | null;
+
+### ./objects#runGitSync
+export declare const runGitSync: GitSyncRunner;
+
+### ./push-remote#PUSH_REMOTE_MS
 export declare const PUSH_REMOTE_MS: number;
 
-### dist/push-remote.d.ts#PushRepoOptions
+### ./push-remote#PushRepoOptions
 export interface PushRepoOptions {
     readonly remote?: string | undefined;
     readonly timeoutMs?: number | undefined;
     readonly signal?: AbortSignal | undefined;
 }
 
-### dist/push-remote.d.ts#gitHubRepoOf
+### ./push-remote#gitHubRepoOf
 export declare function gitHubRepoOf(url: string): string | undefined;
 
-### dist/push-remote.d.ts#ownerRepoOf
+### ./push-remote#ownerRepoOf
 export declare function ownerRepoOf(value: string): string | undefined;
 
-### dist/push-remote.d.ts#pushRepo
+### ./push-remote#pushRepo
 export declare function pushRepo(folder: string, options?: PushRepoOptions): Promise<string | undefined>;
 
-### dist/repo-files.d.ts#GitFileAccess
+### ./repo-files#GitFileAccess
 export interface GitFileAccess {
     entries(path: string): readonly {
         readonly name: string;
@@ -983,7 +1043,7 @@ export interface GitFileAccess {
     fileStat(path: string): GitFileStat | null;
 }
 
-### dist/repo-files.d.ts#GitFileStat
+### ./repo-files#GitFileStat
 export interface GitFileStat {
     readonly kind: "dir" | "file" | "link";
     readonly size: number;
@@ -991,20 +1051,20 @@ export interface GitFileStat {
     readonly ctimeNs: bigint;
 }
 
-### dist/repo-files.d.ts#GitIndex
+### ./repo-files#GitIndex
 export interface GitIndex {
     readonly entries: readonly IndexEntry[];
     readonly rootTree: string | null;
     readonly unsure: boolean;
 }
 
-### dist/repo-files.d.ts#GitObject
+### ./repo-files#GitObject
 export interface GitObject {
     readonly type: "commit" | "tree" | "blob" | "tag";
     readonly body: Buffer;
 }
 
-### dist/repo-files.d.ts#GitRepoFiles
+### ./repo-files#GitRepoFiles
 export declare class GitRepoFiles {
     readonly common: string;
     constructor(common: string, files: GitFileAccess);
@@ -1023,7 +1083,7 @@ export declare class GitRepoFiles {
     unpushed(head: string): number | null;
 }
 
-### dist/repo-files.d.ts#GitWorktreeEntry
+### ./repo-files#GitWorktreeEntry
 export interface GitWorktreeEntry {
     readonly path: string;
     readonly head: string | null;
@@ -1033,7 +1093,7 @@ export interface GitWorktreeEntry {
     readonly prunable: boolean;
 }
 
-### dist/repo-files.d.ts#IndexEntry
+### ./repo-files#IndexEntry
 export interface IndexEntry {
     readonly path: string;
     readonly ctimeS: number;
@@ -1047,104 +1107,88 @@ export interface IndexEntry {
     readonly intentToAdd: boolean;
 }
 
-### dist/repo-files.d.ts#REMOTE_WALK_MAX
+### ./repo-files#REMOTE_WALK_MAX
 export declare const REMOTE_WALK_MAX = 5000;
 
-### dist/repo-files.d.ts#applyDelta
+### ./repo-files#applyDelta
 export declare function applyDelta(base: Buffer, delta: Buffer): Buffer | null;
 
-### dist/repo-files.d.ts#cleanFromFiles
+### ./repo-files#cleanFromFiles
 export declare function cleanFromFiles(tree: string, repo: GitRepoFiles, files: GitFileAccess): boolean | null;
 
-### dist/repo-files.d.ts#nodeGitFileAccess
+### ./repo-files#nodeGitFileAccess
 export declare function nodeGitFileAccess(platform?: NodeJS.Platform): GitFileAccess;
 
-### dist/repo-files.d.ts#parseIndex
+### ./repo-files#parseIndex
 export declare function parseIndex(data: Buffer, hashLength?: number): GitIndex | null;
 
-### dist/repo-files.d.ts#worktreesFromFiles
+### ./repo-files#worktreesFromFiles
 export declare function worktreesFromFiles(main: string, repo: GitRepoFiles, files: GitFileAccess): GitWorktreeEntry[] | null;
 
-### dist/shared-tree.d.ts#REFUSED_COMMANDS
+### ./shared-tree#REFUSED_COMMANDS
 export declare const REFUSED_COMMANDS: readonly string[];
 
-### dist/shared-tree.d.ts#gitSubcommand
-export declare function gitSubcommand(args: readonly string[]): string;
-
-### dist/shared-tree.d.ts#sharedTreeRefusal
+### ./shared-tree#sharedTreeRefusal
 export declare function sharedTreeRefusal(args: readonly string[]): string | null;
 
-### dist/sync.d.ts#GitSyncResult
-export interface GitSyncResult {
-    readonly exitCode: number | null;
-    readonly stdout: Buffer;
-    readonly stderr: string;
-}
-
-### dist/sync.d.ts#GitSyncRunner
-export type GitSyncRunner = (root: string, args: readonly string[], input?: string, isAnswer?: (exitCode: number) => boolean) => GitSyncResult;
-
-### dist/sync.d.ts#runGitSync
-export declare const runGitSync: GitSyncRunner;
-
-### dist/work-files.d.ts#OntoHead
+### ./work-files#OntoHead
 export interface OntoHead {
     readonly merged: readonly string[];
     readonly conflicts: readonly string[];
 }
 
-### dist/work-files.d.ts#SetAside
+### ./work-files#SetAside
 export interface SetAside {
     readonly path: string;
     readonly copy: string;
 }
 
-### dist/work-files.d.ts#WORK_FILES_ATTRIBUTES
+### ./work-files#WORK_FILES_ATTRIBUTES
 export declare const WORK_FILES_ATTRIBUTES: {
     readonly merged: "procedure.git.work_files.merged";
     readonly conflicts: "procedure.git.work_files.conflicts";
     readonly errorType: "error.type";
 };
 
-### dist/work-files.d.ts#WORK_FILES_SCOPE
+### ./work-files#WORK_FILES_SCOPE
 export declare const WORK_FILES_SCOPE = "@procedures/git/work-files";
 
-### dist/work-files.d.ts#WorkBases
+### ./work-files#WorkBases
 export type WorkBases = Map<string, string | null>;
 
-### dist/work-files.d.ts#WorkMergeRules
+### ./work-files#WorkMergeRules
 export interface WorkMergeRules {
     readonly choose?: ((path: string, work: string, head: string) => "work" | "head" | undefined) | undefined;
     readonly union?: ((path: string) => boolean) | undefined;
 }
 
-### dist/work-files.d.ts#headBlobs
+### ./work-files#headBlobs
 export declare function headBlobs(root: string, paths: readonly string[], run?: GitSyncRunner): WorkBases | null;
 
-### dist/work-files.d.ts#mergeTextsSync
+### ./work-files#mergeTextsSync
 export declare function mergeTextsSync(folder: string, work: Buffer, base: Buffer, head: Buffer, union?: boolean, run?: GitSyncRunner): Buffer | undefined;
 
-### dist/work-files.d.ts#setAside
+### ./work-files#setAside
 export declare function setAside(root: string, paths: readonly string[], archive: string, now?: Date, run?: GitSyncRunner): SetAside[];
 
-### dist/work-files.d.ts#workOntoHead
+### ./work-files#workOntoHead
 export declare function workOntoHead(root: string, gitDir: string, paths: readonly string[], bases: WorkBases, rules?: WorkMergeRules, run?: GitSyncRunner): OntoHead;
 
-### dist/worktree-links.d.ts#OutsideLink
+### ./worktree-links#OutsideLink
 export interface OutsideLink {
     readonly path: string;
     readonly target: string;
 }
 
-### dist/worktree-links.d.ts#UNLINK_SPAN_ATTRIBUTES
+### ./worktree-links#UNLINK_SPAN_ATTRIBUTES
 export declare const UNLINK_SPAN_ATTRIBUTES: Readonly<Record<"outcome" | "links", string>>;
 
-### dist/worktree-links.d.ts#UnlinkOutsideOptions
+### ./worktree-links#UnlinkOutsideOptions
 export interface UnlinkOutsideOptions extends WorktreePlace {
     readonly dryRun?: boolean | undefined;
 }
 
-### dist/worktree-links.d.ts#UnlinkOutsideResult
+### ./worktree-links#UnlinkOutsideResult
 export type UnlinkOutsideResult = {
     readonly ok: true;
     readonly removed: readonly OutsideLink[];
@@ -1153,22 +1197,22 @@ export type UnlinkOutsideResult = {
     readonly refusal: string;
 };
 
-### dist/worktree-links.d.ts#WorktreePlace
+### ./worktree-links#WorktreePlace
 export interface WorktreePlace {
     readonly container?: ((main: string) => string) | undefined;
 }
 
-### dist/worktree-links.d.ts#gitDirOf
+### ./worktree-links#gitDirOf
 export declare function gitDirOf(root: string): string | undefined;
 
-### dist/worktree-links.d.ts#outsideLinks
+### ./worktree-links#outsideLinks
 export declare function outsideLinks(tree: string): OutsideLink[];
 
-### dist/worktree-links.d.ts#removeLink
+### ./worktree-links#removeLink
 export declare function removeLink(path: string): boolean;
 
-### dist/worktree-links.d.ts#unlinkOutside
+### ./worktree-links#unlinkOutside
 export declare function unlinkOutside(tree: string, options?: UnlinkOutsideOptions): UnlinkOutsideResult;
 
-### dist/worktree-links.d.ts#unlinkRefusal
+### ./worktree-links#unlinkRefusal
 export declare function unlinkRefusal(tree: string, place?: WorktreePlace): string | undefined;

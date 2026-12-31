@@ -1,25 +1,46 @@
 /**
  * fs.hash procedure (roadmap R44)
  *
- * The hash of a file. The procedure reads the file as a stream, so a large file does not fill
- * the memory.
+ * The hash of a file. The procedure reads the file in parts, so a large file does not fill the
+ * memory, and an abort stops the read between two parts.
  */
 
+import type { ProcedurePath } from "@procedures/client";
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
 import type { FsHashInput, FsHashOutput } from "../../types.js";
+import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { openRegularFile } from "./open-file.js";
+
+/** The path of the procedure, for its errors. */
+export const HASH: ProcedurePath = ["fs", "hash"];
+
+/** The size in bytes of one part of the file. */
+const PART_BYTES = 256 * 1024;
+
+/** This function gives the hash of an open file, and closes the file. */
+export async function hashOpenFile(handle: FileHandle, input: FsHashInput, signal?: AbortSignal): Promise<FsHashOutput> {
+  try {
+    const algorithm = input.algorithm ?? "sha256";
+    const hash = createHash(algorithm);
+    const part = Buffer.allocUnsafe(PART_BYTES);
+    let size = 0;
+    for (;;) {
+      throwIfStopped(signal, HASH);
+      const { bytesRead } = await handle.read(part, 0, PART_BYTES, null);
+      if (bytesRead === 0) break;
+      size += bytesRead;
+      hash.update(part.subarray(0, bytesRead));
+    }
+    return { path: input.path, algorithm, hash: hash.digest("hex"), size };
+  } finally {
+    await handle.close();
+  }
+}
 
 /**
  * The hash of a file
  */
-export async function fsHash(input: FsHashInput): Promise<FsHashOutput> {
-  const algorithm = input.algorithm ?? "sha256";
-  const hash = createHash(algorithm);
-  let size = 0;
-  for await (const chunk of createReadStream(input.path)) {
-    const bytes = chunk as Buffer;
-    size += bytes.length;
-    hash.update(bytes);
-  }
-  return { path: input.path, algorithm, hash: hash.digest("hex"), size };
+export function fsHash(input: FsHashInput, ctx?: StopContext): Promise<FsHashOutput> {
+  return endAtStop(ctx?.signal, HASH, async () => hashOpenFile(await openRegularFile(input.path, HASH), input, ctx?.signal));
 }

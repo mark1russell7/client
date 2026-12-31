@@ -6,48 +6,48 @@
 
 ## . (dist/index.d.ts): names
 
-ImapClientFactory: dist/imap.d.ts#ImapClientFactory
-ImapClientLike: dist/imap.d.ts#ImapClientLike
-ImapConnection: dist/imap.d.ts#ImapConnection
-MAIL_PASSWORD_ENV: dist/procedures.d.ts#MAIL_PASSWORD_ENV
-MailAddress: dist/mime.d.ts#MailAddress
-MailHeader: dist/imap.d.ts#MailHeader
-MailMessage: dist/imap.d.ts#MailMessage
-MailMessages: dist/imap.d.ts#MailMessages
-ReadHeadersOptions: dist/imap.d.ts#ReadHeadersOptions
-ReadMessagesOptions: dist/imap.d.ts#ReadMessagesOptions
-decodeWords: dist/mime.d.ts#decodeWords
-htmlText: dist/mime.d.ts#htmlText
-mailHeadersProcedure: dist/procedures.d.ts#mailHeadersProcedure
-mailModule: dist/module.d.ts#mailModule
-mailParseProcedure: dist/procedures.d.ts#mailParseProcedure
-mailProcedures: dist/procedures.d.ts#mailProcedures
-messageHeaders: dist/mime.d.ts#messageHeaders
-messageText: dist/mime.d.ts#messageText
-parseAddresses: dist/mime.d.ts#parseAddresses
-parseMessage: dist/procedures.d.ts#parseMessage
-readHeaders: dist/imap.d.ts#readHeaders
-readMessages: dist/imap.d.ts#readMessages
-registerMailProcedures: dist/module.d.ts#registerMailProcedures
-setImapClientFactory: dist/procedures.d.ts#setImapClientFactory
+ImapClientFactory: .#ImapClientFactory
+ImapClientLike: .#ImapClientLike
+ImapConnection: .#ImapConnection
+MAIL_PASSWORD_ENV: .#MAIL_PASSWORD_ENV
+MailAddress: .#MailAddress
+MailHeader: .#MailHeader
+MailMessage: .#MailMessage
+MailMessages: .#MailMessages
+ReadHeadersOptions: .#ReadHeadersOptions
+ReadMessagesOptions: .#ReadMessagesOptions
+decodeWords: .#decodeWords
+htmlText: .#htmlText
+mailHeadersProcedure: .#mailHeadersProcedure
+mailModule: .#mailModule
+mailParseProcedure: .#mailParseProcedure
+mailProcedures: .#mailProcedures
+messageHeaders: .#messageHeaders
+messageText: .#messageText
+parseAddresses: .#parseAddresses
+parseMessage: .#parseMessage
+readHeaders: .#readHeaders
+readMessages: .#readMessages
+registerMailProcedures: .#registerMailProcedures
+setImapClientFactory: .#setImapClientFactory
 
 ## ./module (dist/module.d.ts): names
 
-default: dist/module.d.ts#mailModule
-mailModule: dist/module.d.ts#mailModule
-registerMailProcedures: dist/module.d.ts#registerMailProcedures
+default: .#mailModule
+mailModule: .#mailModule
+registerMailProcedures: .#registerMailProcedures
 
 ## ./register (dist/register.d.ts): names
 
-mailModule: dist/module.d.ts#mailModule
-registerMailProcedures: dist/module.d.ts#registerMailProcedures
+mailModule: .#mailModule
+registerMailProcedures: .#registerMailProcedures
 
 ## Declarations
 
-### dist/imap.d.ts#ImapClientFactory
+### .#ImapClientFactory
 export type ImapClientFactory = (connection: ImapConnection) => Promise<ImapClientLike>;
 
-### dist/imap.d.ts#ImapClientLike
+### .#ImapClientLike
 export interface ImapClientLike {
     connect(): Promise<void>;
     logout(): Promise<void>;
@@ -90,7 +90,7 @@ export interface ImapClientLike {
     }>;
 }
 
-### dist/imap.d.ts#ImapConnection
+### .#ImapConnection
 export interface ImapConnection {
     readonly host: string;
     readonly port: number;
@@ -99,7 +99,16 @@ export interface ImapConnection {
     readonly password: string;
 }
 
-### dist/imap.d.ts#MailHeader
+### .#MAIL_PASSWORD_ENV
+export declare const MAIL_PASSWORD_ENV: RegExp;
+
+### .#MailAddress
+export interface MailAddress {
+    readonly name?: string | undefined;
+    readonly address: string;
+}
+
+### .#MailHeader
 export interface MailHeader {
     readonly uid: number;
     readonly subject: string;
@@ -109,19 +118,19 @@ export interface MailHeader {
     readonly seen: boolean;
 }
 
-### dist/imap.d.ts#MailMessage
+### .#MailMessage
 export interface MailMessage extends MailHeader {
     readonly size: number;
     readonly source?: Uint8Array | undefined;
 }
 
-### dist/imap.d.ts#MailMessages
+### .#MailMessages
 export interface MailMessages {
     readonly uidValidity?: string | undefined;
     readonly messages: MailMessage[];
 }
 
-### dist/imap.d.ts#ReadHeadersOptions
+### .#ReadHeadersOptions
 export interface ReadHeadersOptions {
     readonly mailbox: string;
     readonly since: Date;
@@ -131,59 +140,50 @@ export interface ReadHeadersOptions {
     readonly clientFactory?: ImapClientFactory | undefined;
 }
 
-### dist/imap.d.ts#ReadMessagesOptions
+### .#ReadMessagesOptions
 export interface ReadMessagesOptions extends ReadHeadersOptions {
     readonly maxBytes: number;
     readonly afterUid?: number | undefined;
 }
 
-### dist/imap.d.ts#readHeaders
-export declare function readHeaders(connection: ImapConnection, options: ReadHeadersOptions): Promise<MailHeader[]>;
-
-### dist/imap.d.ts#readMessages
-export declare function readMessages(connection: ImapConnection, options: ReadMessagesOptions): Promise<MailMessages>;
-
-### dist/mime.d.ts#MailAddress
-export interface MailAddress {
-    readonly name?: string | undefined;
-    readonly address: string;
-}
-
-### dist/mime.d.ts#decodeWords
+### .#decodeWords
 export declare const decodeWords: (value: string) => string;
 
-### dist/mime.d.ts#htmlText
+### .#htmlText
 export declare const htmlText: (html: string) => string;
 
-### dist/mime.d.ts#messageHeaders
-export declare const messageHeaders: (raw: Uint8Array | string) => ReadonlyMap<string, string>;
-
-### dist/mime.d.ts#messageText
-export declare const messageText: (raw: Uint8Array | string) => string;
-
-### dist/mime.d.ts#parseAddresses
-export declare const parseAddresses: (value: string) => MailAddress[];
-
-### dist/module.d.ts#mailModule
-export declare const mailModule: ProcedureModule;
-
-### dist/module.d.ts#registerMailProcedures
-export declare const registerMailProcedures: PackageDefinition["register"];
-
-### dist/procedures.d.ts#MAIL_PASSWORD_ENV
-export declare const MAIL_PASSWORD_ENV: RegExp;
-
-### dist/procedures.d.ts#mailHeadersProcedure
+### .#mailHeadersProcedure
 export declare const mailHeadersProcedure: AnyProcedure;
 
-### dist/procedures.d.ts#mailParseProcedure
+### .#mailModule
+export declare const mailModule: ProcedureModule;
+
+### .#mailParseProcedure
 export declare const mailParseProcedure: AnyProcedure;
 
-### dist/procedures.d.ts#mailProcedures
+### .#mailProcedures
 export declare const mailProcedures: AnyProcedure[];
 
-### dist/procedures.d.ts#parseMessage
+### .#messageHeaders
+export declare const messageHeaders: (raw: Uint8Array | string) => ReadonlyMap<string, string>;
+
+### .#messageText
+export declare const messageText: (raw: Uint8Array | string) => string;
+
+### .#parseAddresses
+export declare const parseAddresses: (value: string) => MailAddress[];
+
+### .#parseMessage
 export declare function parseMessage(raw: string): ParseOutput;
 
-### dist/procedures.d.ts#setImapClientFactory
+### .#readHeaders
+export declare function readHeaders(connection: ImapConnection, options: ReadHeadersOptions): Promise<MailHeader[]>;
+
+### .#readMessages
+export declare function readMessages(connection: ImapConnection, options: ReadMessagesOptions): Promise<MailMessages>;
+
+### .#registerMailProcedures
+export declare const registerMailProcedures: PackageDefinition["register"];
+
+### .#setImapClientFactory
 export declare function setImapClientFactory(factory: ImapClientFactory | undefined): void;
