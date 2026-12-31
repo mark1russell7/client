@@ -81,8 +81,10 @@ export interface ObservedPass {
   placed(kind: PlaceKind, waitedMs: number): void;
   /** This method records a run that the limit of a normal place stopped. */
   stopped(): void;
-  /** This method records the time from the first change of the pass to its end, and the class of the failure of a view. */
-  ended(delayMs: number, errorType: string | undefined): void;
+  /** This method records the class of the failure of a view. The first failure of a pass counts, also when the pass gives no delay. */
+  failed(errorType: string): void;
+  /** This method records the time from the first change of the pass to its end, with the class of its first failure. */
+  ended(delayMs: number): void;
 }
 
 /** This function gives a span the status of an error, with the class of the failure. */
@@ -99,6 +101,7 @@ export function observePass<R>(partition: string, pass: (observed: ObservedPass)
     let place: PlaceKind = "normal";
     let waitedMs = 0;
     let stopped = 0;
+    let failure: string | undefined;
     try {
       return await pass({
         placed: (kind, ms) => {
@@ -110,9 +113,13 @@ export function observePass<R>(partition: string, pass: (observed: ObservedPass)
           stopped++;
           stops.add(1, {}, own);
         },
-        ended: (ms, errorType) => {
-          if (errorType !== undefined) failed(span, errorType);
-          delay.record(ms / 1000, { [PASS_ATTRIBUTES.place]: place, ...(errorType === undefined ? {} : { [PASS_ATTRIBUTES.errorType]: errorType }) }, own);
+        failed: (errorType) => {
+          if (failure !== undefined) return;
+          failure = errorType;
+          failed(span, errorType);
+        },
+        ended: (ms) => {
+          delay.record(ms / 1000, { [PASS_ATTRIBUTES.place]: place, ...(failure === undefined ? {} : { [PASS_ATTRIBUTES.errorType]: failure }) }, own);
         },
       });
     } catch (error) {

@@ -262,6 +262,33 @@ describe("the telemetry of a pass", () => {
     expect(point.max).toBeCloseTo(1.24, 6);
   });
 
+  it("gives the span the failure of a view also when a later view of the pass gives way, and records no delay", async () => {
+    const views = await fakeViews({ views: new Map([["a", ["v0", "v1"]]]), runMs: () => 20, outcome: (_partition, view) => {
+      if (view === "v0") throw new RangeError("the view fails");
+      throw new PassSuperseded("a pass of another process holds the view");
+    } });
+    views.change("a");
+    await settle(views);
+    await views.end();
+    const [span] = (await capture.spans()).filter((each) => each.name === PASS_SPAN);
+    expect([span?.attributes["error.type"], span?.status.code]).toEqual(["RangeError", SpanStatusCode.ERROR]);
+    expect((await capture.metricPoints()).filter((point) => point.name === CHANGE_DELAY)).toEqual([]);
+  });
+
+  it("gives the span the failure of a view also when the intake ends before the next view", async () => {
+    const views = await fakeViews({ views: new Map([["a", ["v0", "v1"]]]), runMs: () => 20, outcome: () => {
+      throw new RangeError("the view fails");
+    } });
+    views.change("a");
+    await views.clock.advance(DEBOUNCE_MS + 10);
+    views.materializer.stopIntake();
+    await views.clock.advance(1_000);
+    await views.end();
+    expect(views.runs).toHaveLength(1);
+    const [span] = (await capture.spans()).filter((each) => each.name === PASS_SPAN);
+    expect([span?.attributes["error.type"], span?.status.code]).toEqual(["RangeError", SpanStatusCode.ERROR]);
+  });
+
   it("counts the runs that the limit of a normal place stopped, with no partition in the attributes", async () => {
     await passes();
     const own = (await capture.metricPoints()).filter((point) => point.name === RUN_STOPS);

@@ -1313,7 +1313,6 @@ export class ViewMaterializer {
       const running = this.running.get(this.keyOf(partition, view._id));
       return running?.view === view && running.state === "active" && view.collections.some((collection) => dirty.has(collection));
     };
-    let failure: string | undefined;
     let gaveWay = false;
     for (const view of this.order(partition).sorted) {
       if (!isDue(view)) continue;
@@ -1331,13 +1330,13 @@ export class ViewMaterializer {
         if (!isDue(view)) continue;
         result = await this.runAndWriteStatus(view, partition, since);
       }
-      failure ??= result.failed;
+      if (result.failed !== undefined) observed.failed(result.failed);
       gaveWay ||= result.gaveWay === true;
       // A view whose result changed makes its target dirty: the views after it run in this pass
       if (result.changed) dirty.add(view.targetCollection);
     }
     // The change is not in a view that gave way: the pass of its retry measures the delay from the same time
-    if (!gaveWay) observed.ended(this.clock.now() - since, failure);
+    if (!gaveWay) observed.ended(this.clock.now() - since);
   }
 
   /**
