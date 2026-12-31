@@ -1,5 +1,16 @@
 # @procedures/bundle-dev
 
+## 0.77.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+  - @procedures/git@0.78.3
+  - @procedures/lib@0.77.4
+
 ## 0.77.2
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @procedures/vex-compiler
 
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.5
+  - @procedures/vex@0.77.5
+
 ## 0.77.4
 
 ### Patch Changes
