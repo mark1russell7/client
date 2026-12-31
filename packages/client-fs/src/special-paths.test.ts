@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { closeSync, constants, lstatSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, lstatSync, mkdtempSync, openSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,7 +76,10 @@ describe.skipIf(WINDOWS)("a pipe, a socket and a device", () => {
       await expect(readOneJson({ path })).rejects.toMatchObject(refused);
       await expect(hash({ path })).rejects.toMatchObject(refused);
       for (const recursive of [false, true]) {
-        await expect(copyOne({ src: path, dest: join(folder, "copy"), recursive, overwrite: true })).rejects.toMatchObject(refused);
+        const end = copyOne({ src: path, dest: join(folder, "copy"), recursive, overwrite: true });
+        // The copy of a link opens nothing: it makes the same link
+        if (name === "link") expect(await end.then(() => readlinkSync(join(folder, "copy")))).toBe("pipe");
+        else await expect(end).rejects.toMatchObject(refused);
       }
     });
 
@@ -85,7 +88,10 @@ describe.skipIf(WINDOWS)("a pipe, a socket and a device", () => {
       for (const mode of ["write", "append"] as const) {
         await expect(handlers().write({ path, content: "x", encoding: "utf8", mode })).rejects.toMatchObject({ code: NOT_A_FILE });
       }
-      await expect(handlers().copy({ src: join(folder, "file.txt"), dest: path, recursive: false, overwrite: true })).rejects.toMatchObject({ code: NOT_A_FILE });
+      const end = handlers().copy({ src: join(folder, "file.txt"), dest: path, recursive: false, overwrite: true });
+      // The file replaces the link, and the pipe stays
+      if (name === "link") expect(await end.then(() => lstatSync(path).isFile())).toBe(true);
+      else await expect(end).rejects.toMatchObject({ code: NOT_A_FILE });
       expect(lstatSync(join(folder, "pipe")).isFIFO()).toBe(true);
     });
   });

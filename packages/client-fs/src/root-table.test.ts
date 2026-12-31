@@ -105,10 +105,10 @@ const ROWS: Record<string, Row> = {
   "fs.mkdir path":      { start: (path) => handlers.mkdir({ path, recursive: true }),        answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok error error" },
   "fs.rm path":         { start: (path) => handlers.rm({ path, recursive: true, force: true }), answers: "ok ok     ok      ok     refused refused refused refused refused refused refused refused refused refused ok error" },
   "fs.copy src":        { start: (src) => handlers.copy({ src, dest: "copied", recursive: true, overwrite: false }), answers: "ok ok error ok refused refused ok refused refused refused error error error error ok error" },
-  // A copy into the root itself adds entries and removes nothing
-  "fs.copy dest":       { start: (dest) => handlers.copy({ src: "other", dest, recursive: true, overwrite: true }), answers: "error ok ok error refused refused refused refused refused refused ok ok ok ok error error" },
+  // A copy with overwrite replaces its destination, so the root itself is refused
+  "fs.copy dest":       { start: (dest) => handlers.copy({ src: "other", dest, recursive: true, overwrite: true }), answers: "error ok ok error refused refused refused refused refused refused refused refused refused refused error error" },
   "fs.move src":        { start: (src) => handlers.move({ src, dest: "moved", overwrite: false }), answers: "ok ok error ok refused refused refused refused refused refused refused refused refused refused ok error" },
-  "fs.move dest":       { start: (dest) => handlers.move({ src: "other", dest, overwrite: true }), answers: "error error ok error refused refused refused refused refused refused refused refused refused refused error error" },
+  "fs.move dest":       { start: (dest) => handlers.move({ src: "other", dest, overwrite: true }), answers: "error ok ok error refused refused refused refused refused refused refused refused refused refused error error" },
   // fs.temp takes no path: its folder is .tmp of the root, and the path is the target of a link there
   "fs.temp .tmp":       { start: (path) => tempThrough(path),                                answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok error error" },
 };
@@ -208,10 +208,8 @@ describe("the table of the root", () => {
   );
   // Windows has its own rules for a rename or a copy over a junction
   const linkOperation = (cell: { name: string; kind: Kind }): boolean => WINDOWS && cell.kind === "selfLink" && /write\.json|copy|move/.test(cell.name);
-  // The rename of Windows puts a folder in the place of a file
-  const folderOnFile = (cell: { name: string; kind: Kind }): boolean => WINDOWS && cell.name === "fs.move dest" && (cell.kind === "file" || cell.kind === "upAfterLink");
 
-  it.each(cells.filter((cell) => !linkOperation(cell) && !folderOnFile(cell)))("$name, $kind: $answer", async ({ row, kind, answer }) => {
+  it.each(cells.filter((cell) => !linkOperation(cell)))("$name, $kind: $answer", async ({ row, kind, answer }) => {
     const path = KINDS[kind]();
     const before = { outside: treeOf(outside), sibling: treeOf(join(base, "root2")), root: treeOf(root) };
     expect(await answerOf(row, path)).toBe(answer);

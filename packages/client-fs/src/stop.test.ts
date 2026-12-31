@@ -176,7 +176,7 @@ describe("a call that is slow in one root", () => {
 
   it("does not stop the calls of another root", async () => {
     // The copy has the exclusive hold of its root, and it never ends
-    gate.before = (name) => (name === "cp" ? never() : undefined);
+    gate.before = (name) => (name === "mkdir" ? never() : undefined);
     void handlers.copy({ src: "sub", dest: "new", recursive: true, overwrite: false });
     await turns();
     const second = rootedHandlers(join(base, "second"), { waitMs: 0 });
@@ -187,7 +187,7 @@ describe("a call that is slow in one root", () => {
 
   it("keeps its hold after an abort until its operation ends", async () => {
     const copying = latch();
-    gate.before = (name) => (name === "cp" ? copying.wait : undefined);
+    gate.before = (name) => (name === "mkdir" ? copying.wait : undefined);
     const control = new AbortController();
     const end = handlers.copy({ src: "sub", dest: "new", recursive: true, overwrite: false }, { signal: control.signal });
     await turns();
@@ -252,10 +252,12 @@ describe("the work of a stopped call", () => {
     expect(readdirSync(root).sort()).toEqual(["b.json", "sub"]);
   });
 
-  it("does not copy the entries of a folder", async () => {
-    writeFileSync(join(root, "sub", "in.txt"), "x");
-    await stopIn("cp", (signal) => rootedHandlers(root).copy({ src: "sub", dest: "new", recursive: true, overwrite: false }, { signal }));
-    expect(existsSync(join(root, "new", "in.txt"))).toBe(false);
+  it("does not copy the other entries of a folder, and leaves no part", async () => {
+    for (const name of ["a.txt", "b.txt"]) writeFileSync(join(root, "sub", name), "x");
+    await stopIn("copyFile", (signal) => rootedHandlers(root).copy({ src: "sub", dest: "new", recursive: true, overwrite: false }, { signal }));
+    expect(gate.calls.filter((name) => name === "copyFile")).toHaveLength(1);
+    // The part of the copy goes away too
+    expect(readdirSync(root).sort()).toEqual(["b.json", "sub"]);
   });
 
   it("leaves no temporary folder that has no owner", async () => {
