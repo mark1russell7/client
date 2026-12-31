@@ -1,5 +1,13 @@
 # @procedures/ffmpeg
 
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.4
+  - @procedures/shell@0.78.1
+
 ## 0.77.3
 
 ### Patch Changes

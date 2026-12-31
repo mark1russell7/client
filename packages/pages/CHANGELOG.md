@@ -1,5 +1,15 @@
 # @procedures/pages
 
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies [7506b23]
+- Updated dependencies
+  - @procedures/datastore@0.79.0
+  - @procedures/client@0.77.4
+  - @procedures/media@0.77.2
+
 ## 0.77.1
 
 ### Patch Changes
