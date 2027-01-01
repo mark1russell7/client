@@ -5,49 +5,69 @@
  */
 
 import { mkdir as fsMkdir } from "node:fs/promises";
-import { FileType, type MkdirInput, type MkdirOutput, type StatOutput } from "../../types.js";
+import { basename, dirname } from "node:path";
+import type * as z from "zod";
+import { MKDIR_DEFAULTS, withDefaults } from "../../defaults.js";
+import { FileType, type MkdirInput, type MkdirInputSchema, type MkdirOutput, type StatOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { isNoEntry } from "../../path-error.js";
 import { statOf } from "./stat.js";
 
 /** The path of the procedure, for its errors. */
 const MKDIR = ["fs", "mkdir"];
 
-/** This function makes a folder. It makes nothing after the abort of the signal. */
-export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promise<MkdirOutput> {
-  const { path, recursive } = input;
-
-  // Probe the existing path. Only a genuine "not found" (ENOENT) means we
-  // should proceed to create it; any other stat error (e.g. EACCES) must
-  // propagate rather than being masked by an mkdir attempt.
-  let existing: StatOutput | undefined;
+/** This function tells if a folder is at the path. An entry that is not a folder is an error with the code `EEXIST`. */
+async function isFolderThere(path: string): Promise<boolean> {
+  let existing: StatOutput;
   try {
     existing = await statOf(path);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  } catch (error) {
+    // Only a missing path permits the new folder. Each other error, for example EACCES, is the error of the call.
+    if (isNoEntry(error)) return false;
+    throw error;
   }
+  if (existing.type === FileType.Directory) return true;
+  const message = `Cannot create directory: path already exists and is not a directory: ${path}`;
+  throw Object.assign(new Error(message), { code: "EEXIST", path });
+}
 
-  if (existing) {
-    // The path already exists. It's only a no-op success if it's a directory;
-    // an existing file (or other non-directory) is a real conflict, not a
-    // silently-"already created" directory.
-    if (existing.type === FileType.Directory) {
-      return { path, created: false };
-    }
-    const conflict = new Error(
-      `Cannot create directory: path already exists and is not a directory: ${path}`,
-    ) as NodeJS.ErrnoException;
-    conflict.code = "EEXIST";
-    throw conflict;
-  }
+/** This function removes each last name `.` of a path. The path `a/b/.` is the folder `a/b`. */
+function withoutEndDot(path: string): string {
+  let folder = path;
+  while (basename(folder) === "." && dirname(folder) !== folder) folder = dirname(folder);
+  return folder;
+}
 
+/**
+ * This function makes a folder. It makes nothing after the abort of the signal. One of the calls that run
+ * together for a path gives `created: true`: the system makes the last folder for one caller only. For a path that ends with `..`, `created` tells if
+ * the call made a folder of the path.
+ */
+export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promise<MkdirOutput> {
+  const { path, recursive } = input;
+  if (await isFolderThere(path)) return { path, created: false };
   throwIfStopped(signal, MKDIR);
-  await fsMkdir(path, { recursive });
-  return { path, created: true };
+  const folder = recursive ? withoutEndDot(path) : path;
+  // The last name `..` is no new folder, so one call makes the folders before it
+  if (recursive && basename(folder) === "..") return { path, created: (await fsMkdir(folder, { recursive })) !== undefined };
+  try {
+    await fsMkdir(folder).catch(async (error: unknown) => {
+      if (!recursive || !isNoEntry(error)) throw error;
+      // Only a missing parent needs this call: Windows refuses it for the root of a drive
+      await fsMkdir(dirname(folder), { recursive });
+      await fsMkdir(folder);
+    });
+    return { path, created: true };
+  } catch (error) {
+    // Another call made the entry after the first look
+    if ((error as NodeJS.ErrnoException).code === "EEXIST" && (await isFolderThere(path))) return { path, created: false };
+    throw error;
+  }
 }
 
 /**
  * Create directory
  */
-export function mkdir(input: MkdirInput, ctx?: StopContext): Promise<MkdirOutput> {
-  return endAtStop(ctx?.signal, MKDIR, () => makeFolder(input, ctx?.signal));
+export function mkdir(input: z.input<typeof MkdirInputSchema>, ctx?: StopContext): Promise<MkdirOutput> {
+  return endAtStop(ctx?.signal, MKDIR, () => makeFolder(withDefaults<MkdirInput, keyof typeof MKDIR_DEFAULTS>(MKDIR_DEFAULTS, input), ctx?.signal));
 }

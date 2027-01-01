@@ -5,7 +5,9 @@
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { pathKey } from "@mark1russell7/files";
 import { writeFileAtomic, type WriteFileAtomicOptions } from "@mark1russell7/files/atomic";
+import { isNoEntry } from "../path-error.js";
 import { realPathOf } from "../root.js";
 import { sharedState } from "../shared-state.js";
 import { KeyedLock } from "./lock.js";
@@ -34,7 +36,8 @@ export const NOT_UTF8 = "ERR_FS_NOT_UTF8";
 
 /**
  * The key of the lock of a path: the real path of the file that a write changes. So a symlink and its file have one key, also
- * when the file does not exist. On Windows, the case of the letters is not significant.
+ * when the file does not exist. On Windows and macOS, the case of the letters is not significant. On macOS, an accented letter
+ * can also be one character or two.
  */
 async function lockKeyOf(absolute: string): Promise<string> {
   let key = absolute;
@@ -43,7 +46,9 @@ async function lockKeyOf(absolute: string): Promise<string> {
   } catch {
     // For example a symlink that leads to itself. The read then gives the error of the path.
   }
-  return process.platform === "win32" ? key.toLowerCase() : key;
+  const { platform } = process;
+  if (platform !== "win32" && platform !== "darwin") return key;
+  return pathKey(platform === "darwin" ? key.normalize() : key, platform);
 }
 
 /**
@@ -67,7 +72,7 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
   try {
     bytes = await readFile(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (isNoEntry(error)) return undefined;
     throw error;
   }
   return decodedText(bytes, encoding, path);
@@ -78,8 +83,10 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
  *
  * - The function reads the file. A missing file gives `options.initial`, or `undefined`.
  * - Then it waits for `transform` and writes its text with `writeFileAtomic()`.
- * - A transform that gives the same text, or `undefined`, writes nothing.
- * - Two paths of the same file share the lock: a symlink and its file, and two spellings of the letters on Windows.
+ * - A transform that gives the same text, or `undefined`, writes nothing. For a missing file, the text `initial` is new, so the function makes the file.
+ * - Do not wait for an edit of the same path in `transform`. Each of the two edits then waits for the other.
+ *   An edit that `transform` does not wait for is deprecated: a later release gives an error for it.
+ * - Two paths of the same file share the lock: a symlink and its file, and two spellings of the letters on Windows or macOS.
  * - A file that is not correct UTF-8 is an error, and the file does not change. `options.encoding` gives another encoding.
  *
  * The lock is in the process. It does not stop another process. The options of `writeFileAtomic()` apply to the write,

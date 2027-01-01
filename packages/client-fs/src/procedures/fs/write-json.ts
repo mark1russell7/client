@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import { realPathOf } from "../../root.js";
 import type { FsWriteJsonInput, FsWriteJsonOutput } from "../../types.js";
+import { withCallPath } from "../../path-error.js";
 import { endAtStop, type StopContext } from "../../stop.js";
 import { createFile } from "./write.js";
 
@@ -21,10 +22,14 @@ export async function writeJsonFile(input: FsWriteJsonInput, signal?: AbortSigna
   const text = JSON.stringify(input.value ?? null, null, input.indent ?? 2);
   if (text === undefined) throw new Error("fs.write.json: the value has no JSON form");
   const bytes = Buffer.from(`${text}\n`, "utf8");
-  if (input.mode === "create") await createFile(input.path, bytes, WRITE_JSON, signal);
-  // writeFileAtomic flushes the file, tries the rename again on Windows and removes the temporary file after a failure
-  // A link to a file that does not exist stays a link, and the file is made where it leads
-  else await writeFileAtomic(await realPathOf(resolve(input.path)), bytes);
+  try {
+    if (input.mode === "create") await createFile(input.path, bytes, WRITE_JSON, signal);
+    // writeFileAtomic flushes the file, tries the rename again on Windows and removes the temporary file after a failure
+    // A link to a file that does not exist stays a link, and the file is made where it leads
+    else await writeFileAtomic(await realPathOf(resolve(input.path)), bytes);
+  } catch (error) {
+    throw withCallPath(error, input.path);
+  }
   return { path: input.path, bytesWritten: bytes.length };
 }
 
