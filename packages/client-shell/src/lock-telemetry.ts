@@ -3,9 +3,9 @@
  *
  * - Each wait is one point of the histogram `procedure.file_lock.wait.duration`, in seconds. The attribute
  *   `procedure.file_lock.outcome` has the end of the wait: `held`, `timeout`, `abandoned` or `error`.
+ * - A lock that its holder lost while its work ran is a log record of severity WARN.
  * - A wait with a pause is one span. A lock that is free gives no span, because its wait is a few file calls.
  * - The removal of the lock of another holder is a log record of severity WARN. The record has the reason and the age.
- * - A lock that its holder lost while its work ran is a log record of severity WARN.
  * - The span and the record have the base name of the lock file. Nothing has its folder or the owner record.
  * - The names `procedure.file_lock.*` are names of this package: the semantic conventions have no name for a lock file.
  * - With no SDK, the API does nothing.

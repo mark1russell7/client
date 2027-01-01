@@ -23,17 +23,17 @@
 import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { execProgram, type ExecProgramError } from "./command/exec.js";
+import { resolve } from "node:path";
+import { setTimeout as pauseFor } from "node:timers/promises";
+import { utimesSync } from "node:fs";
+import { lockLost } from "./lock-telemetry.js";
+import { lstartArgs, lstartEnv, parseLstart, procEnded, readProcStat } from "./process-facts.js";
+import { MAX_DELAY_MS } from "./command/time-limit.js";
+export { FILE_LOCK_LOST_EVENT } from "./lock-telemetry.js";
 import { spawnProgramSync } from "./command/spawn.js";
 import { startLockWait, type LockWaitEnd } from "./lock-telemetry.js";
 
-import { utimesSync } from "node:fs";
-import { resolve } from "node:path";
-import { setTimeout as pauseFor } from "node:timers/promises";
-import { MAX_DELAY_MS } from "./command/time-limit.js";
-import { lockLost } from "./lock-telemetry.js";
-import { lstartArgs, lstartEnv, parseLstart, procEnded, readProcStat } from "./process-facts.js";
-
-export { FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_LOST_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, type LockWaitEnd } from "./lock-telemetry.js";
+export { FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, type LockWaitEnd } from "./lock-telemetry.js";
 
 /** The owner record of a lock file. */
 export interface LockOwner {

@@ -4,10 +4,11 @@ import { hostname, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import fc from "fast-check";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SOURCE_HOST, until } from "../test/support.js";
+import { FILE_LOCK_LOST_EVENT } from "./lock.js";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { spawnProgram, spawnProgramSync } from "./command/spawn.js";
-import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_LOST_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, holds, judgeLock, lockText, parseOwner, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
-import { SOURCE_HOST, until } from "../test/support.js";
+import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, holds, judgeLock, lockText, parseOwner, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
 import { shellLockRead } from "./procedures/shell/lock/read.js";
 
 // readFileSync is a spy that calls the real function. A test of a race sets a step of another process into one read.
@@ -139,16 +140,6 @@ describe("judgeLock", () => {
   it("knows its own process: its own lock waits, and a lock of its process ID from another start goes", () => {
     expect(judgeLock(found(selfOwner(), 60_000), POLICY, () => true)).toEqual({ kind: "wait" });
     expect(judgeLock(found(owner({ pid: process.pid, start: SELF_START - 5_000 }), 0), POLICY, () => true).kind).toBe("free");
-  });
-});
-
-describe("the reason of a stale lock", () => {
-  it.each([
-    [500, "0.5 s"],
-    [20_000, "20 s"],
-    [120_000, "2 min"],
-  ])("names the stale time %d as %s", (staleMs, text) => {
-    expect(judgeLock(found("old", staleMs + 1), { ...POLICY, staleMs })).toMatchObject({ kind: "free", why: `it is older than ${text}` });
   });
 });
 
@@ -431,6 +422,16 @@ describe("the end of a wait", () => {
     };
     await expect(acquireLockUnless(file, policy, fail, () => true)).rejects.toThrow("a broken question");
     expect(await ends()).toEqual(["error"]);
+  });
+});
+
+describe("the reason of a stale lock", () => {
+  it.each([
+    [500, "0.5 s"],
+    [20_000, "20 s"],
+    [120_000, "2 min"],
+  ])("names the stale time %d as %s", (staleMs, text) => {
+    expect(judgeLock(found("old", staleMs + 1), { ...POLICY, staleMs })).toMatchObject({ kind: "free", why: `it is older than ${text}` });
   });
 });
 

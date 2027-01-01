@@ -17,10 +17,11 @@ import type { ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { stripVTControlCharacters } from "node:util";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
+import { MAX_DELAY_MS } from "./time-limit.js";
 import { lastWords, type CommandSecrets } from "./failure-words.js";
 import { OutputCollector } from "./output.js";
 import { startChild, startError, type SpawnOptions } from "./spawn.js";
-import { MAX_DELAY_MS, startTimeLimit, timeLimitFault } from "./time-limit.js";
+import { startTimeLimit, timeLimitFault } from "./time-limit.js";
 import { END_GRACE_MS, endCommand } from "./tree-kill.js";
 
 export interface ManagedProcessInfo {
