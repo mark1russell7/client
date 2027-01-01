@@ -1,26 +1,22 @@
 /**
  * exists procedure
  *
- * Check if file or directory exists. A path that the system cannot examine is an error, and not a missing path.
+ * Check if file or directory exists
+ *
+ * The answer `false` for a path that the system cannot examine is deprecated. A later version gives the error of the
+ * system for such a path, for example `EACCES` or `ELOOP`.
  */
 
 import { type ExistsInput, type ExistsOutput } from "../../types.js";
-import { isMissing } from "../../link-target.js";
 import { endAtStop, type StopContext } from "../../stop.js";
 import { statOf } from "./stat.js";
 
-/**
- * This function tells if something exists at a path, with its stats. It gives `false` only when the system tells that
- * nothing is there (`ENOENT` or `ENOTDIR`). Each other error, for example `EACCES`, is the error of the call.
- *
- * The function follows a symlink, as `fs.stat` does. So a symlink whose target does not exist gives `false`.
- */
+/** This function tells if something exists at a path, with its stats. */
 export async function existsAt(path: string): Promise<ExistsOutput> {
   try {
     return { exists: true, stats: await statOf(path) };
-  } catch (error) {
-    if (isMissing(error)) return { exists: false };
-    throw error;
+  } catch {
+    return { exists: false };
   }
 }
 

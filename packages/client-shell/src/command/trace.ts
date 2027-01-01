@@ -28,7 +28,6 @@ import { context, isSpanContextValid, SpanKind, SpanStatusCode, trace, type Span
 import { diagnostics } from "@mark1russell7/otel-ts/log";
 import { createDurationHistograms, errorTypeOf } from "@procedures/client/observed";
 import { FAILURE_BYTES_MAX, failureWords, type CommandSecrets } from "./failure-words.js";
-import { NO_FOLDER_CODE } from "./outcome.js";
 import { OutputCollector } from "./output.js";
 import { subcommandOf } from "./subcommand.js";
 
@@ -73,9 +72,6 @@ const log = diagnostics(SHELL_TRACER_NAME);
 /** The names of the environment variables of the trace context of a child */
 export const TRACE_ENV = { traceparent: "TRACEPARENT", tracestate: "TRACESTATE" } as const;
 
-/** The variables of the trace context for a child. An undefined value removes the variable of the host. */
-export type TraceVariables = Readonly<Record<string, string | undefined>>;
-
 /** The end of a command, for its span */
 export interface CommandEnd {
   /** The exit code of the program, or null when it ended on a signal or did not start */
@@ -101,7 +97,7 @@ export interface CommandEnd {
 /** The span of one command */
 export interface CommandSpan {
   /** The variables `TRACEPARENT` and `TRACESTATE` for the environment of the child. It is empty when no span is active. */
-  readonly env: TraceVariables;
+  readonly env: Readonly<Record<string, string>>;
   /** This method records the process id of the child. */
   started(pid: number | undefined): void;
   /** This method takes the next part of the error output. A failure writes its first line to the span, with no known secret. */
@@ -123,23 +119,23 @@ export function executableName(command: string): string {
 
 /**
  * This function gives the variables `TRACEPARENT` and `TRACESTATE` of a span context (W3C Trace Context). A span with no
- * trace state gives an undefined `TRACESTATE`, so the child does not get the state of another trace from the host.
+ * trace state gives no `TRACESTATE`.
  */
-export function traceEnv(span: SpanContext): TraceVariables {
+export function traceEnv(span: SpanContext): Record<string, string> {
   const flags = (span.traceFlags & 0xff).toString(16).padStart(2, "0");
   const state = span.traceState?.serialize();
-  return { [TRACE_ENV.traceparent]: `00-${span.traceId}-${span.spanId}-${flags}`, [TRACE_ENV.tracestate]: state === "" ? undefined : state };
+  return { [TRACE_ENV.traceparent]: `00-${span.traceId}-${span.spanId}-${flags}`, ...(state === undefined || state === "" ? {} : { [TRACE_ENV.tracestate]: state }) };
 }
 
 /**
  * This function gives the environment of a child from its whole environment `env` (default: the environment of the host) and
  * the trace variables of its span. A `TRACEPARENT` that the caller chose wins. The `TRACEPARENT` of the host is no choice: the
- * host got it at its own start, so it is of another trace.
+ * host got it at its own start, so it is of another trace. The child does not get the `TRACESTATE` of the host.
  */
-export function tracedEnv(env: NodeJS.ProcessEnv | undefined, trace: TraceVariables): NodeJS.ProcessEnv | undefined {
+export function tracedEnv(env: NodeJS.ProcessEnv | undefined, trace: Readonly<Record<string, string>>): NodeJS.ProcessEnv | undefined {
   const chosen = env?.[TRACE_ENV.traceparent];
   if (Object.keys(trace).length === 0 || (chosen !== undefined && chosen !== process.env[TRACE_ENV.traceparent])) return env;
-  return { ...(env ?? process.env), ...trace };
+  return { ...(env ?? process.env), [TRACE_ENV.tracestate]: undefined, ...trace };
 }
 
 /** This function gives the value of `error.type` of the end of a command, or undefined for a success or an answer. */
@@ -202,8 +198,7 @@ export function startCommandSpan(command: string, secrets: CommandSecrets & { re
     if (typeof fact.signal === "string") span.setAttribute(COMMAND_SPAN_ATTRIBUTES.signal, fact.signal);
     if (errorType !== undefined) {
       span.setAttribute(COMMAND_SPAN_ATTRIBUTES.errorType, errorType);
-      // The error of a missing working folder has the path of the folder
-      const message = errorType === NO_FOLDER_CODE ? "The working folder does not exist" : failureWords(fact.startError instanceof Error ? fact.startError.message : errors.text(), run);
+      const message = failureWords(fact.startError instanceof Error ? fact.startError.message : errors.text(), run);
       span.setStatus({ code: SpanStatusCode.ERROR, ...(message === undefined ? {} : { message }) });
     }
     span.end();

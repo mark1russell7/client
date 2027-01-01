@@ -8,9 +8,7 @@ import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { NO_FOLDER_CODE } from "./outcome.js";
 import {
   nameStartErrors,
   programPath,
@@ -148,22 +146,9 @@ describe("nameStartErrors", () => {
 
   it("adds no listener of error, so a child with no listener still throws", () => {
     const child = new EventEmitter();
-    nameStartErrors(child, "git", "git", process.cwd());
+    nameStartErrors(child, "git", "git");
     expect(child.listenerCount("error")).toBe(0);
     expect(() => child.emit("error", startError("git"))).toThrow("spawn git ENOENT");
-  });
-
-  it("names the working folder that does not exist, and not the program", () => {
-    const folder = join(tmpdir(), "no-such-folder-of-the-shell-tests");
-    for (const cwd of [folder, pathToFileURL(folder)]) {
-      const child = new EventEmitter();
-      nameStartErrors(child, "git", "git", cwd);
-      const seen: unknown[] = [];
-      child.on("error", (error) => seen.push(error));
-      child.emit("error", startError("git"));
-      expect(seen[0]).toMatchObject({ code: NO_FOLDER_CODE, message: `The working folder ${folder} does not exist, or it is no folder` });
-      expect((seen[0] as Error).stack).toContain("The working folder");
-    }
   });
 });
 

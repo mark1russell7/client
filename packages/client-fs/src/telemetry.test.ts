@@ -37,7 +37,6 @@ describeCallTelemetry(runner, {
     fails("fs.write", { path: at("text.txt"), content: SECRET, mode: "create" }, "EEXIST"),
     fails("fs.write.json", { path: at("text.txt"), value: SECRET, mode: "create" }, "EEXIST"),
     fails("fs.stat", { path: at("missing") }, "ENOENT"),
-    fails("fs.exists", { path: at("text.txt", "below", "\0") }, "ERR_INVALID_ARG_VALUE"),
     fails("fs.mkdir", { path: at("text.txt", "below"), recursive: true }, "ENOTDIR"),
     fails("fs.rm", { path: at("missing") }, "ENOENT"),
     fails("fs.temp", { prefix: `${SECRET}/` }, "VALIDATION_ERROR"),
@@ -45,7 +44,6 @@ describeCallTelemetry(runner, {
     fails("fs.hash", { path: at("missing") }, "ENOENT"),
     fails("fs.copy", { src: at("missing"), dest: at("copy") }, "ENOENT"),
     fails("fs.move", { src: at("missing"), dest: at("moved") }, "ENOENT"),
-    fails("fs.glob", { pattern: `+(${SECRET})`, cwd: folder }, "ERR_FS_BAD_PATTERN"),
     // The error of a stream
     fails("fs.watch", { path: at("missing") }, "ENOENT"),
   ],

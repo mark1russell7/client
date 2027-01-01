@@ -1,10 +1,9 @@
 ---
-"@procedures/shell": minor
+"@procedures/shell": patch
 ---
 
 Each form of a command has the same start, the same telemetry and the same end, and a lock file tells more about its owner.
 
-- A working folder that does not exist gives the error code `ERR_NO_WORKING_FOLDER`. Before, the error was ENOENT of the program.
 - An error that `spawn` throws is the result of the command, for example for a NUL character, an argument that is too long or no free file descriptor. Before, `streamCommand`, `execProgram` and `processes` threw it, or the process ended.
 - An `input` stream that fails stops the program. The result has the new field `inputError`. Before, the call did not end.
 - `streamCommand` has the option `highWaterLength`: the limit of the lines that wait for the reader, in characters.
@@ -16,6 +15,12 @@ Each form of a command has the same start, the same telemetry and the same end, 
 - A removal of a lock that fails is tried again, and `releaseLock` tells it. A lock path that is a folder, a pipe or a long file gives an error with a code. Before, a pipe stopped the process.
 - A lock path that is a link to no file gives the error `ERR_LOCK_NO_FILE` at once. A removal lock that is such a link goes after 10 seconds, as each old removal lock does. Before, each of them blocked the process for ever.
 - New functions: `didNotStart`, `whichProgram`, `pathFolders` and `isProgram`.
-- `programNotFound` reads the field `errorCode` of a result, and no text. A result with only a text is no longer a program that is not there.
+- `programNotFound` reads the field `errorCode` of a result first.
 
-MINOR: `programNotFound` and the error code of a missing working folder change, before 1.0.0.
+These points are deprecated, and a later version changes each of them:
+
+- A working folder that does not exist gives ENOENT, as a program that is not there. A later version gives the code `ERR_NO_WORKING_FOLDER`.
+- `programNotFound` reads the text of a result that has no `errorCode`. A later version reads only the code.
+- The second argument of `shellWhich` has no effect. A later version does not have it.
+
+PATCH: repairs and new optional exports, before 1.0.0.

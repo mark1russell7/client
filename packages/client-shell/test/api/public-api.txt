@@ -55,7 +55,6 @@ type LineSplitterOptions: .#LineSplitterOptions
 MAX_COMMAND_TEXT: .#MAX_COMMAND_TEXT
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
-NO_FOLDER_CODE: .#NO_FOLDER_CODE
 type NdjsonRead: .#NdjsonRead
 type OtherProgram: .#OtherProgram
 OutputLimitError: .#OutputLimitError
@@ -112,7 +111,6 @@ type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 type StreamingCliTool: .#StreamingCliTool
 TRACE_ENV: .#TRACE_ENV
-type TraceVariables: .#TraceVariables
 type WhichOptions: .#WhichOptions
 answerCode: .#answerCode
 buildArgv: .#buildArgv
@@ -207,7 +205,6 @@ type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
-NO_FOLDER_CODE: .#NO_FOLDER_CODE
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
 type ProcessOutputChunk: .#ProcessOutputChunk
@@ -225,7 +222,6 @@ type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 TRACE_ENV: .#TRACE_ENV
-type TraceVariables: .#TraceVariables
 type WhichOptions: .#WhichOptions
 answerCode: .#answerCode
 createLineSplitter: .#createLineSplitter
@@ -617,7 +613,7 @@ export interface CommandSecrets {
 
 ### .#CommandSpan
 export interface CommandSpan {
-    readonly env: TraceVariables;
+    readonly env: Readonly<Record<string, string>>;
     started(pid: number | undefined): void;
     stderr(part: Buffer | string): void;
     end(end: CommandEnd): void;
@@ -732,9 +728,6 @@ export interface ManagedProcessInfo {
 
 ### .#NO_END_CODE
 export declare const NO_END_CODE = "ERR_NO_END";
-
-### .#NO_FOLDER_CODE
-export declare const NO_FOLDER_CODE = "ERR_NO_WORKING_FOLDER";
 
 ### .#NdjsonRead
 export interface NdjsonRead {
@@ -1084,9 +1077,6 @@ export declare const TRACE_ENV: {
     readonly tracestate: "TRACESTATE";
 };
 
-### .#TraceVariables
-export type TraceVariables = Readonly<Record<string, string | undefined>>;
-
 ### .#WhichOptions
 export interface WhichOptions {
     env?: Readonly<Record<string, string | undefined>> | undefined;
@@ -1210,7 +1200,7 @@ export declare function programError(result: SpawnSyncReturns<string | Buffer>, 
 export declare function programFilesFolders(env: ProgramEnv): string[];
 
 ### .#programNotFound
-export declare function programNotFound(result: Pick<CommandOutcome, "errorCode">): boolean;
+export declare function programNotFound(result: StartFields): boolean;
 
 ### .#programResultFields
 export declare function programResultFields(program: string): ProgramResultFields;
@@ -1251,7 +1241,9 @@ export declare function shellStream(input: ShellStreamInput, ctx?: {
 }): AsyncGenerator<ShellStreamItem, void, undefined>;
 
 ### .#shellWhich
-export declare function shellWhich(input: ShellWhichInput): Promise<ShellWhichOutput>;
+export declare function shellWhich(input: ShellWhichInput, _ctx?: {
+    signal?: AbortSignal | undefined;
+}): Promise<ShellWhichOutput>;
 
 ### .#spawnProgram
 export declare function spawnProgram(command: string, args: readonly string[], options?: ProgramSpawnOptions): ChildProcess;

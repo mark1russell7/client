@@ -90,7 +90,7 @@ The output also has `procedureIssues`. It has one issue of the kind `missing-eff
 
 ## `lib.rename`
 
-Input: `oldName`, `newName`, `rootPath` and `dryRun`. The procedure changes the package name, the dependencies, the imports and the dynamic imports in the workspace. The output lists each change and gives a summary. When the procedure cannot read a folder, it changes nothing, and `errors` names the folder.
+Input: `oldName`, `newName`, `rootPath` and `dryRun`. The procedure changes the package name, the dependencies, the imports and the dynamic imports in the workspace. The output lists each change and gives a summary.
 
 ## `lib.graph`
 

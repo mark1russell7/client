@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { didNotStart, execProgram, NO_FOLDER_CODE, runCommand, streamCommand, type CommandOutcome, type CommandStreamItem, type ExecProgramError } from "./index.js";
+import { didNotStart, execProgram, runCommand, streamCommand, type CommandOutcome, type CommandStreamItem, type ExecProgramError } from "./index.js";
 
 const POSIX = process.platform !== "win32";
 
@@ -67,10 +67,10 @@ describe.skipIf(!POSIX).each(forms)("the start and the input of $form", ({ start
     expect(end).toMatchObject({ error: "spawn no-such-program-of-the-tests ENOENT", errorCode: "ENOENT", success: false });
   });
 
-  it("tells a working folder that is not there, and does not blame the program", async () => {
+  it("tells a working folder that is not there", async () => {
     const cwd = join(folder, "gone");
     const end = await start("sh", ["-c", "exit 0"], { cwd });
-    expect(end).toMatchObject({ error: `The working folder ${cwd} does not exist, or it is no folder`, errorCode: NO_FOLDER_CODE, success: false });
+    expect(end).toMatchObject({ error: "spawn sh ENOENT", errorCode: "ENOENT", success: false });
   });
 
   it("gives an error that spawn throws as a failed start", async () => {

@@ -216,7 +216,7 @@ export async function libImportCycles(input: LibImportCyclesInput, ctx: Procedur
     maxFiles: Math.min(input.limits?.maxFiles ?? Infinity, DEFAULT_IMPORT_CYCLE_LIMITS.maxFiles),
     maxFileBytes: Math.min(input.limits?.maxFileBytes ?? Infinity, DEFAULT_IMPORT_CYCLE_LIMITS.maxFileBytes),
   };
-  const { matches, skipped: unreadFolders } = await filesOf(ctx).call(["fs", "glob"], {
+  const { matches } = await filesOf(ctx).call(["fs", "glob"], {
     pattern: "**/*.{ts,tsx}",
     cwd: input.path,
     ignore: exclude,
@@ -239,5 +239,5 @@ export async function libImportCycles(input: LibImportCyclesInput, ctx: Procedur
   }
   const mode = input.mode ?? "runtime";
   const result = importCycles(sources, { mode, diDecorators: input.diDecorators, signal: ctx.signal });
-  return { path: input.path, mode, ...result, acyclic: result.components.length === 0, skipped, ...(unreadFolders === undefined ? {} : { unreadFolders }) };
+  return { path: input.path, mode, ...result, acyclic: result.components.length === 0, skipped };
 }

@@ -13,7 +13,7 @@ File system operations as RPC procedures. Read, write, copy, move, glob files an
 `client-fs` provides comprehensive file system access through the client procedure ecosystem with:
 - **File operations**: Read, write, stat, exists, remove
 - **Directory operations**: Create, list, copy, move
-- **Pattern matching**: Glob file search with one match rule for each option
+- **Pattern matching**: Glob file search via the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22)
 - **JSON utilities**: Read and parse JSON files
 - **Zod validation**: Runtime type safety on all inputs
 
@@ -43,7 +43,7 @@ graph TB
     subgraph "Node.js Modules"
         NodeFs["node:fs/promises"]
         NodePath["node:path"]
-        NodeGlob["@mark1russell7/files<br/>(the match of a pattern)"]
+        NodeGlob["node:fs/promises glob<br/>(Node >= 22)"]
     end
 
     subgraph "File System"
@@ -77,7 +77,7 @@ graph LR
     ClientFs["@procedures/fs"]
     Client["@procedures/client"]
     Zod["zod"]
-    NodeModules["node:fs/promises"]
+    NodeModules["node:fs/promises<br/>(glob: Node >= 22)"]
 
     App --> ClientFs
     ClientFs --> Client
@@ -219,7 +219,7 @@ const result = confineToRoot(registry, "/work/project", { limits });
 
 ## The inputs and the types
 
-An input takes only its own fields. A call with an unknown field, for example `recursiv`, gives the code `VALIDATION_ERROR`, and the error names the field.
+An input drops a field that it does not know, for example `recursiv`. **Deprecated:** a later version refuses such a field with the code `VALIDATION_ERROR`. Give each call only the fields of its input.
 
 The entry `@procedures/fs/types` has the input type, the output type and the schema of each procedure, with the prefix `Fs`. It registers nothing. A handler of another package gives its client the type `FsClient`:
 
@@ -247,7 +247,7 @@ Each file procedure ends at the abort of the signal of its call. The error has t
 - The call keeps the hold of its root until that operation ends.
 - A long work stops between two parts: a read, a hash, a walk, a copy or a delete of a folder. A stopped delete leaves the other entries. A stopped copy or move removes its part, and the destination stays as it was.
 - A stopped `fs.write` can leave a part of the content. `fs.write.json` leaves the old file or the new file.
-- A search of `fs.glob` stops between two entries. It lets the other work of the process run each 10 milliseconds, so the abort arrives.
+- `fs.glob` with `dot: true` and without a root stops only after its walk. The caller still gets the answer at the abort.
 
 ## A pipe, a socket and a device
 
@@ -436,7 +436,7 @@ interface WriteOutput {
 
 #### `fs.exists`
 
-Check if a path exists and get its type. The answer `false` tells that nothing is at the path, or that the path is a symlink that leads nowhere. When the system does not let the procedure examine the path, the call gives the error of the system, for example `EACCES` or `ELOOP`.
+Check if a path exists and get its type. The answer `false` tells that nothing is at the path, or that the path is a symlink that leads nowhere. **Deprecated:** the answer is also `false` when the system does not let the procedure examine the path. A later version gives the error of the system for it, for example `EACCES` or `ELOOP`. To read a file that can be missing, use `fs.read` with `allowMissing: true`.
 
 ```typescript
 const result = await client.exec(
@@ -741,36 +741,19 @@ When the process itself stops at once, an entry with such a name can stay. **Exa
 
 #### `fs.glob`
 
-Find files matching a glob pattern. One search gives the matches for each combination of the options, with and without a root. Its match rule is that of `@mark1russell7/files`.
+Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22). With a root, the procedure uses its own walk with the same matches, because the walk of Node.js enters symlinks.
 
-**The language of a pattern:**
+With `dot: true`, the walk uses the glob matcher of `@mark1russell7/files`. Each wildcard matches a name that starts with `.`, and a brace group can hold a dot name, for example `{.github,docs}/**`. The matcher knows `*`, `**`, `?`, sets and brace groups.
 
-| Part | Matches |
-| --- | --- |
-| `*`, `?` | Characters, or one character, of one name |
-| `**` | Zero or more names, when it is a whole name of the pattern |
-| `[abc]`, `[!abc]` | One character of the set, or one character that is not in the set |
-| `{a,b}` | Each of the alternatives |
-| `/` at the end | Only folders |
+A pattern `x/**` also gives the folder `x`, as without `dot`. An ignore pattern keeps the walk out of a folder only when it matches the folder or each entry in it. A pattern can start with `./`.
 
-- `\\` and `/` are the same. Thus a pattern cannot escape a character.
-- Without `dot`, a wildcard does not match a name that starts with a dot. A name of the pattern that starts with a dot matches it, also in braces: `{.github,docs}/**`.
-- A wildcard of an `ignore` pattern matches each name, for both values of `dot`.
-- A pattern `x/**` also gives the folder `x`. An ignore pattern keeps the search out of a folder when it matches the folder or each entry in it.
-- On Windows and macOS, the case of the letters is not significant.
-- A group such as `+(a|b)`, a range such as `{1..9}`, a class such as `[[:alpha:]]` and a `..` after a wildcard are not in the language. They give the code `ERR_FS_BAD_PATTERN`.
-- To find a name with such characters, write one of them in a set: `a+[(]1).txt`.
-- A wildcard does not go through a symlink. A name of the pattern does. Under a root, only the names before the first wildcard do.
+With `maxEntries`, a search with more matches gives the code `ERR_FS_TOO_MANY_ENTRIES`. With `dot: true` and no root, the check comes after the walk.
 
-**The limits of a search.** They hold for the pattern and for each `ignore` pattern.
+**Deprecated:** a later version has one search for each combination of the options. It changes these points:
 
-| Limit | Code |
-| --- | --- |
-| 4,096 letters, 64 stars and 1,024 alternatives of the braces in a pattern, and 256 patterns in `ignore` | `ERR_FS_PATTERN_TOO_LARGE` |
-| 100 milliseconds for one match, and 2 seconds for all the slow matches of a search | `ERR_FS_PATTERN_TOO_SLOW` |
-| `maxEntries` of the caller, or `entries` of the host | `ERR_FS_TOO_MANY_ENTRIES` |
-
-**The folders that the search cannot read.** A `cwd` that does not exist gives the error `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`. Another folder that the system does not let the search read is in `skipped`. Thus an empty list of matches with no `skipped` is the whole answer.
+- A group such as `@(a|b)`, a range such as `{1..3}`, a class such as `[[:lower:]]` and a `..` after a wildcard give the code `ERR_FS_BAD_PATTERN`. Write `{a,b}`, `{1,2,3}` and `[a-z]`.
+- A backslash is a separator, and it does not escape a character. Write the character in a set, for example `[(]`.
+- A `cwd` that does not exist gives `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`.
 
 ```typescript
 const result = await client.exec(
@@ -804,7 +787,6 @@ interface GlobInput {
 interface GlobOutput {
   pattern: string;
   matches: string[];         // Matching file paths, sorted
-  skipped?: string[];        // The folders that the system did not let the search read
 }
 ```
 
@@ -819,8 +801,8 @@ interface GlobOutput {
 // TypeScript and JavaScript files
 "**/*.{ts,js}"
 
-// The search also enters node_modules. Give `ignore: ["**/node_modules/**"]`,
-// or a pattern that starts in a folder
+// Note: node:fs/promises glob does NOT exclude node_modules by default;
+// pass an `exclude` pattern or scope the pattern (e.g. "src/**/*.ts")
 "src/**/*.ts"
 
 // Include test files
@@ -1199,6 +1181,7 @@ import "@procedures/cli-run/register"; // registers its procedures
 
 - **node:fs/promises** - Node.js file system promises API
 - **node:path** - Node.js path utilities
+- **node:fs/promises `glob`** - Glob pattern matching (used by the `fs.glob` procedure; requires Node >= 22)
 
 ### Development Dependencies
 
@@ -1238,10 +1221,7 @@ client-fs/
 │   │       ├── copy.ts           # fs.copy
 │   │       ├── move.ts           # fs.move
 │   │       ├── glob.ts           # fs.glob
-│   │       ├── search.ts         # The search of fs.glob, with and without a root
-│   │       ├── pattern.ts        # The parts and the match of a pattern
-│   │       ├── pattern-limits.ts # The check of a pattern before its search
-│   │       ├── match-time.ts     # The time limit of a match
+│   │       ├── search.ts         # The search of fs.glob with a root
 │   │       └── json.ts           # fs.read.json
 ├── dist/                         # Compiled output
 ├── package.json

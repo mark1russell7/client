@@ -295,17 +295,6 @@ describe("workspace lib procedures", () => {
       expect(pkg["dependencies"]).toEqual({ tslib: "^2.8.1", "@procedures/client": "workspace:^", zod: "^4.6.5" });
     });
 
-    it("gives an error for a folder of the workspace that it cannot read", async () => {
-      const context = writingContext([]);
-      const client = context.client as unknown as { call: (path: string[], input: Record<string, unknown>) => Promise<object> };
-      const call = client.call.bind(client);
-      client.call = async (path, input) => ({ ...(await call(path, input)), ...(path.join(".") === "fs.glob" ? { skipped: ["packages/closed"] } : {}) });
-      const result = await libNew({ name: "demo", preset: "lib", rootPath: root, dryRun: false }, context);
-
-      expect(result.success).toBe(false);
-      expect(result.errors).toEqual(["The system did not let the search read the folder packages/closed"]);
-    });
-
     it("gives the error of a cue-config run that fails", async () => {
       const runs: Array<{ command: string; args: string[]; cwd: string }> = [];
       const result = await libNew({ name: "demo", preset: "lib", rootPath: root, dryRun: false }, writingContext(runs, true));

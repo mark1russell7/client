@@ -10,7 +10,7 @@
  * This entry point has no side effects: unlike the package root, it registers no procedures.
  */
 
-export { answerCode, didNotStart, endWords, NO_END_CODE, NO_FOLDER_CODE, outcomeOf, stopWords, type CommandOutcome, type ProgramResult } from "./outcome.js";
+export { answerCode, didNotStart, endWords, NO_END_CODE, outcomeOf, stopWords, type CommandOutcome, type ProgramResult } from "./outcome.js";
 export { runCommand, type CommandOptions, type CommandResult } from "./run.js";
 export { streamCommand, type StreamCommandOptions, type CommandExitItem, type CommandStreamItem } from "./stream.js";
 export { createLineSplitter, DEFAULT_MAX_LINE_LENGTH, type LineSplitter, type LineSplitterOptions } from "./lines.js";
@@ -35,7 +35,7 @@ export { spawnProgram, spawnProgramSync, type ProgramSpanOption, type ProgramSpa
 export { isProgram, pathFolders, whichProgram, type WhichOptions } from "./program.js";
 export { DEFAULT_MAX_OUTPUT_BYTES } from "./output.js";
 export type { CommandSecrets } from "./failure-words.js";
-export { SHELL_TRACER_NAME, COMMAND_DURATION, COMMAND_SPAN_ATTRIBUTES, TRACE_ENV, startCommandSpan, type CommandEnd, type CommandSpan, type TraceVariables } from "./trace.js";
+export { SHELL_TRACER_NAME, COMMAND_DURATION, COMMAND_SPAN_ATTRIBUTES, TRACE_ENV, startCommandSpan, type CommandEnd, type CommandSpan } from "./trace.js";
 export {
   execProgram,
   execProgramSync,

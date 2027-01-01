@@ -16,7 +16,7 @@ import { openRegularFile } from "./procedures/fs/open-file.js";
 import { readOpenFile } from "./procedures/fs/read.js";
 import { openWatch, WATCH_GONE } from "./procedures/fs/watch.js";
 import { BAD_CONTENT } from "./procedures/fs/write.js";
-import type { FsWatchOutput, GlobOutput, ReadOutput, ReaddirOutput, WriteOutput } from "./types.js";
+import type { FsWatchOutput, ReadOutput, ReaddirOutput, WriteOutput } from "./types.js";
 
 const WINDOWS = process.platform === "win32";
 /** The user root reads and writes each file, so a refusal of the system needs another user. */
@@ -48,18 +48,6 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       for (const path of [at("missing"), at("file", "below"), at("link")]) expect(await call("fs.exists", { path })).toEqual({ exists: false });
       expect(await call("fs.exists", { path: at("file") })).toMatchObject({ exists: true });
     });
-
-    it.skipIf(WINDOWS || IS_ROOT)("gives the error of the system for a path that it does not let it examine", async () => {
-      mkdirSync(at("closed"));
-      writeFileSync(at("closed", "file"), "");
-      chmodSync(at("closed"), 0o000);
-      await expect(call("fs.exists", { path: at("closed", "file") })).rejects.toMatchObject({ code: "EACCES" });
-    });
-
-    it.skipIf(WINDOWS)("gives an error for a link that leads to itself", async () => {
-      symlinkSync("loop", at("loop"));
-      await expect(call("fs.exists", { path: at("loop") })).rejects.toMatchObject({ code: "ELOOP" });
-    });
   });
 
   describe("fs.readdir", () => {
@@ -69,62 +57,6 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       symlinkSync("loop", at("loop"));
       const { entries } = await call<ReaddirOutput>("fs.readdir", { path: root, includeStats: true });
       expect(entries.map(({ name, stats }) => [name, stats?.size]).sort()).toEqual([["dead", undefined], ["file", 3], ["loop", undefined]]);
-    });
-  });
-
-  describe("fs.glob", () => {
-    it("gives the error of a working folder that does not exist or that is a file", async () => {
-      writeFileSync(at("file"), "");
-      await expect(call("fs.glob", { pattern: "*", cwd: at("missing") })).rejects.toMatchObject({ code: "ENOENT" });
-      await expect(call("fs.glob", { pattern: "*", cwd: at("file") })).rejects.toMatchObject({ code: "ENOTDIR" });
-    });
-
-    it.skipIf(WINDOWS || IS_ROOT)("names the folders that the system does not let it read, for both values of dot", async () => {
-      for (const folder of ["open", "closed"]) mkdirSync(at(folder));
-      writeFileSync(at("open", "a.ts"), "");
-      chmodSync(at("closed"), 0o000);
-      for (const dot of [false, true]) {
-        expect(await call<GlobOutput>("fs.glob", { pattern: "**/*.ts", cwd: root, dot })).toEqual({ pattern: "**/*.ts", matches: ["open/a.ts"], skipped: ["closed"] });
-        expect(await call<GlobOutput>("fs.glob", { pattern: "closed/*", cwd: root, dot, absolute: true })).toEqual({ pattern: "closed/*", matches: [], skipped: [at("closed")] });
-        expect(await call<GlobOutput>("fs.glob", { pattern: "closed/a.ts", cwd: root, dot })).toEqual({ pattern: "closed/a.ts", matches: [], skipped: ["closed"] });
-      }
-      // A folder that an ignore pattern names is not read, so it is not skipped
-      expect(await call<GlobOutput>("fs.glob", { pattern: "**/*.ts", cwd: root, ignore: ["closed"] })).toEqual({ pattern: "**/*.ts", matches: ["open/a.ts"] });
-      await expect(call("fs.glob", { pattern: "*", cwd: at("closed") })).rejects.toMatchObject({ code: "EACCES" });
-    });
-
-    it.skipIf(WINDOWS || IS_ROOT)("names a folder that is below a closed folder, also through a link", async () => {
-      mkdirSync(at("closed", "sub"), { recursive: true });
-      symlinkSync(at("closed", "sub"), at("link"));
-      chmodSync(at("closed"), 0o000);
-      for (const folder of ["closed/sub", "closed/missing/sub", "link", "link/deep"]) {
-        for (const name of ["*", "a.ts"]) {
-          const pattern = `${folder}/${name}`;
-          expect(await call<GlobOutput>("fs.glob", { pattern, cwd: root })).toEqual({ pattern, matches: [], skipped: [folder] });
-        }
-      }
-    });
-
-    it.skipIf(WINDOWS || IS_ROOT)("does not tell of a closed folder outside the root", async () => {
-      const outside = realpathSync.native(mkdtempSync(join(tmpdir(), "fs-true-outside-")));
-      try {
-        mkdirSync(join(outside, "closed", "sub"), { recursive: true });
-        symlinkSync(join(outside, "closed", "sub"), at("link"));
-        symlinkSync(join(outside, "closed"), at("folder"));
-        chmodSync(join(outside, "closed"), 0o000);
-        for (const folder of ["link", "link/deep", "folder", "folder/sub"]) {
-          const pattern = `${folder}/*`;
-          const expected = kind === "with a root" ? { pattern, matches: [] } : { pattern, matches: [], skipped: [folder] };
-          expect(await call<GlobOutput>("fs.glob", { pattern, cwd: root })).toEqual(expected);
-        }
-      } finally {
-        chmodSync(join(outside, "closed"), 0o700);
-        rmSync(outside, { recursive: true, force: true });
-      }
-    });
-
-    it("gives no field skipped when it read each folder", async () => {
-      expect(await call<GlobOutput>("fs.glob", { pattern: "*", cwd: root })).toEqual({ pattern: "*", matches: [] });
     });
   });
 

@@ -1,5 +1,5 @@
 /**
- * The public types of the calls, and the strict inputs. The type check of the tests examines this file too:
+ * The public types of the calls. The type check of the tests examines this file too:
  * each `@ts-expect-error` line must have an error.
  */
 
@@ -31,17 +31,6 @@ const INPUTS: { readonly [Key in keyof FsCalls]: FsCalls[Key]["input"] } = {
   "fs.temp": {},
   "fs.watch": { path: "a" },
 };
-
-describe("the strict inputs", () => {
-  it.each(Object.entries(INPUTS))("%s refuses an unknown field, and names it", async (key, input) => {
-    const procedure = fsModule.procedures.find((one) => pathToKey(one.path) === key)!;
-    const schema = procedure.input as unknown as { safeParse(value: unknown): { success: boolean } };
-    expect(schema.safeParse(input).success).toBe(true);
-    // The handler of the package does not run here, so the call touches no file
-    const call = async (): Promise<unknown> => invokeProcedure({ ...procedure, handler: () => "the handler ran" } as never, { ...input, overwite: true });
-    await expect(call()).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining('"overwite"') });
-  });
-});
 
 describe("the entry of types", () => {
   it("has each procedure of the module, and the schemas of its input and its output", () => {
@@ -89,8 +78,8 @@ describe("the entry of types", () => {
       expectTypeOf(matches).toEqualTypeOf<string[]>();
       expect(matches).toEqual(["a.txt"]);
 
-      // @ts-expect-error: an unknown field does not compile, and the call refuses it
-      await expect(files.call(["fs", "stat"], { path, overwite: true })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+      // @ts-expect-error: an unknown field does not compile. The call itself drops the field until the inputs are strict
+      await expect(files.call(["fs", "stat"], { path, overwite: true })).resolves.toMatchObject({ size: 3 });
       // @ts-expect-error: a path that is no file procedure does not compile
       await expect(files.call(["fs", "reed"], { path })).rejects.toMatchObject({ code: "NOT_FOUND" });
     } finally {

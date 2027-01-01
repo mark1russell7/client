@@ -14,7 +14,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   COMMAND_DURATION,
   COMMAND_SPAN_ATTRIBUTES,
-  NO_FOLDER_CODE,
   ProcessRegistry,
   SHELL_TRACER_NAME,
   spawnProgram,
@@ -118,10 +117,10 @@ describe("a program that the caller keeps", () => {
     const child = spawnProgram(process.execPath, ["-e", ""], { cwd: folder, stdio: "ignore" });
     const error = await new Promise<NodeJS.ErrnoException>((resolve) => child.once("error", resolve));
     rmSync(dirname(folder), { recursive: true, force: true });
-    expect(error.code).toBe(NO_FOLDER_CODE);
+    expect(error.code).toBe("ENOENT");
     const [span] = await commandSpans();
-    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR, message: "The working folder does not exist" });
-    expect(await points()).toMatchObject([{ [COMMAND_SPAN_ATTRIBUTES.errorType]: NO_FOLDER_CODE }]);
+    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR, message: expect.stringContaining("ENOENT") });
+    expect(await points()).toMatchObject([{ [COMMAND_SPAN_ATTRIBUTES.errorType]: "ENOENT" }]);
     const written = await records();
     expect(written).toHaveLength(1);
     expect(JSON.stringify([span?.attributes, span?.status, written[0]?.body, written[0]?.attributes])).not.toContain("secret-folder");
@@ -130,10 +129,10 @@ describe("a program that the caller keeps", () => {
   it("gives the sync form the cause of a failed start and of a time limit", async () => {
     expect(spawnProgramSync("no-such-program-of-the-tests", []).error).toMatchObject({ code: "ENOENT" });
     const cwd = join(tmpdir(), "no-such-folder-of-the-shell-tests");
-    expect(spawnProgramSync(process.execPath, ["-e", ""], { cwd }).error).toMatchObject({ code: NO_FOLDER_CODE });
+    expect(spawnProgramSync(process.execPath, ["-e", ""], { cwd }).error).toMatchObject({ code: "ENOENT" });
     spawnProgramSync(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { timeout: 200 });
     const types = (await points()).map((point) => point[COMMAND_SPAN_ATTRIBUTES.errorType]);
-    expect(types).toEqual(["ENOENT", NO_FOLDER_CODE, "timeout"]);
+    expect(types).toEqual(["ENOENT", "ENOENT", "timeout"]);
   }, 20_000);
 
   it("makes no second span when the caller has one", async () => {
@@ -148,10 +147,10 @@ describe("a program that the caller keeps", () => {
 
 describe("tracedEnv", () => {
   it("replaces the trace of the host, and keeps a parent that the caller chose", () => {
-    const own = { TRACEPARENT: "00-33333333333333333333333333333333-4444444444444444-01", TRACESTATE: undefined };
+    const own = { TRACEPARENT: "00-33333333333333333333333333333333-4444444444444444-01" };
     process.env["TRACEPARENT"] = PARENT_OF_HOST;
     process.env["TRACESTATE"] = STATE_OF_HOST;
-    expect(tracedEnv({ ...process.env }, own)).toMatchObject(own);
+    expect(tracedEnv({ ...process.env }, own)).toMatchObject({ ...own, TRACESTATE: undefined });
     const chosen = { TRACEPARENT: "00-55555555555555555555555555555555-6666666666666666-01", TRACESTATE: "a=1" };
     expect(tracedEnv(chosen, own)).toBe(chosen);
     expect(tracedEnv(undefined, {})).toBeUndefined();

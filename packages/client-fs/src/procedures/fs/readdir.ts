@@ -40,7 +40,7 @@ function typeOf(entry: Dirent): FileType {
 export async function listFolder(input: ReaddirInput, signal?: AbortSignal, readsStats: (path: string) => Promise<boolean> = async () => true): Promise<ReaddirOutput> {
   const { path: folder, recursive, includeStats } = input;
   const entries: ReaddirEntry[] = [];
-  for await (const { path, entry } of entriesUnder(folder, { enter: (_relative, _path, entry) => recursive === true && entry.isDirectory() })) {
+  for await (const { path, entry } of entriesUnder(folder, { enter: () => recursive === true })) {
     throwIfStopped(signal, READDIR);
     checkEntries(entries.length + 1, input.maxEntries, READDIR);
     const item: ReaddirEntry = { name: entry.name, path, type: typeOf(entry) };

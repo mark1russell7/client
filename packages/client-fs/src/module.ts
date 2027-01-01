@@ -113,7 +113,7 @@ const fsExistsProcedure = createProcedure()
   .input(ExistsInputSchema)
   .output(ExistsOutputSchema)
   .meta({
-    description: "Check if a file or directory exists. A path that the system does not let it examine is an error, and not false.",
+    description: "Check if file or directory exists",
     args: ["path"],
     shorts: {},
     output: "json",
@@ -214,7 +214,7 @@ const fsGlobProcedure = createProcedure()
   .input(GlobInputSchema)
   .output(GlobOutputSchema)
   .meta({
-    description: "Find files matching a glob pattern. The output names the folders that it could not read in skipped.",
+    description: "Find files matching glob pattern",
     args: ["pattern"],
     shorts: { cwd: "c", absolute: "a", dot: "d" },
     output: "json",
