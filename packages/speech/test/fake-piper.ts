@@ -36,6 +36,12 @@ export interface FakePiper {
   readonly waitMs?: number;
   /** The engine fails at the line with this number. */
   readonly failAt?: number;
+  /** The engine ends with no error at the line with this number. */
+  readonly endAt?: number;
+  /** The engine writes this number of warnings before its first sound. */
+  readonly warnings?: number;
+  /** The engine writes only a part of each file. */
+  readonly partOnly?: boolean;
 }
 
 /**
@@ -62,13 +68,16 @@ writeFileSync(${JSON.stringify(join(folder, "seen.json"))}, JSON.stringify({ arg
 const wav = Buffer.from(${JSON.stringify(silence(0.1).toString("base64"))}, "base64");
 (async () => {
   console.error("INFO:piper:Loaded the voice");
+  for (let at = 1; at <= (options.warnings ?? 0); at += 1) console.error("WARNING:piper:" + at);
   for (const [at, line] of input.split("\\n").filter((text) => text !== "").entries()) {
     if (at > 0) await sleep(options.waitMs ?? 0);
     if (options.failAt === at) { console.error("RuntimeError: no phonemes"); process.exit(1); }
+    if (options.endAt === at) return;
     const file = join(folder, 1000 + at + ".wav");
     if (options.version === "python") { writeFileSync(file, wav); console.error("INFO:__main__:Wrote " + file); continue; }
     writeFileSync(file, wav.subarray(0, 1000));
     console.log(file);
+    if (options.partOnly) continue;
     await sleep(60);
     appendFileSync(file, wav.subarray(1000));
   }

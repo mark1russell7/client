@@ -11,7 +11,7 @@ import { createRegistry, invokePath } from "@procedures/client";
 import { fakePiper, silence, type FakePiper } from "../test/fake-piper.js";
 import { createSpeechModule, type SpeechSayItem, type VoiceHostOptions } from "./index.js";
 import { piperArgs, sentencesOf } from "./say.js";
-import { findVoiceEngine, requireVoiceEngine } from "./voices.js";
+import { findVoiceEngine, requireVoiceEngine, voiceCandidates } from "./voices.js";
 import { readWav } from "./wav.js";
 
 const temp = mkdtempSync(join(tmpdir(), "speech-say-test-"));
@@ -93,6 +93,25 @@ describe.skipIf(process.platform === "win32")("speech.say", () => {
     expect(readdirSync(runs)).toEqual([]);
   });
 
+  it("tells how many sounds came, when the engine ends before the last sentence with no error", async () => {
+    const { settings, runs } = host({ version: "python", endAt: 1 });
+    await expect(all(await say(settings, { text: "One. Two. Three." }))).rejects.toThrow(/piper failed \(it made 1 of 3 sounds\)/);
+    expect(readdirSync(runs)).toEqual([]);
+  });
+
+  it("gives only the last 20 lines of the engine in its error", async () => {
+    const { settings } = host({ version: "python", warnings: 30, failAt: 0 });
+    const error = await all(await say(settings, { text: "One." })).catch((thrown: unknown) => thrown as Error);
+    expect(String(error)).toMatch(/WARNING:piper:12\n.*WARNING:piper:30\nRuntimeError: no phonemes/s);
+    expect(String(error)).not.toMatch(/WARNING:piper:11\n/);
+  });
+
+  it("gives an error for a WAV file that stays a part of a file", async () => {
+    const { settings, runs } = host({ version: "cpp", partOnly: true });
+    await expect(all(await say(settings, { text: "One." }))).rejects.toThrow("piper wrote a WAV file that is not whole.");
+    expect(readdirSync(runs)).toEqual([]);
+  });
+
   it("refuses a text with no word, two voices in one call, and a voice name with a path", async () => {
     const { settings } = host({ version: "python" });
     await expect(say(settings, { text: "..." })).rejects.toThrow(/a letter or a digit/);
@@ -149,6 +168,23 @@ describe("the search of the voice engine", () => {
     expect(findVoiceEngine("x", files("/bin/piper"))).toBeUndefined();
     expect(findVoiceEngine("x", { ...files("/a/x.onnx", "/a/x.onnx.json"), executable: "/no/piper" })).toBeUndefined();
     expect(() => requireVoiceEngine({ file: "/v/y.onnx" }, files("/bin/piper", "/v/y.onnx"))).toThrow(expect.objectContaining({ voice: "/v/y.onnx", searched: ["/v/y.onnx"] }));
+  });
+
+  it("finds the engine in the folders of Homebrew on macOS", () => {
+    const mac = { ...files("/opt/homebrew/bin/piper", "/a/x.onnx", "/a/x.onnx.json"), platform: "darwin" as const };
+    expect(findVoiceEngine("x", mac)).toEqual({ program: "/opt/homebrew/bin/piper", voice: "/a/x.onnx" });
+  });
+
+  it("uses the path rules of Windows for the folders of Windows, and leaves out an empty variable", () => {
+    expect(voiceCandidates({ name: "x" }, { platform: "win32", env: { PIPER_VOICE_DIR: "" }, voiceFolders: ["C:\\voices"] })).toEqual(["C:\\voices\\x.onnx"]);
+  });
+
+  it("passes on an error of the host that is not a missing file", () => {
+    const broken = { ...files("/bin/piper"), exists: (path: string) => {
+      if (path.endsWith(".onnx")) throw new Error("the disk does not answer");
+      return path === "/bin/piper";
+    } };
+    expect(() => findVoiceEngine("x", broken)).toThrow("the disk does not answer");
   });
 });
 
