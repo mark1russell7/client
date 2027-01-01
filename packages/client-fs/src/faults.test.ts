@@ -127,7 +127,7 @@ describe("fs.rm of a path with a slash at its end", () => {
     const registry = kind === "plain" ? plain : rooted;
     const file = join(root, "notes");
     writeFileSync(file, "kept");
-    for (const end of ["/", "//", "/.", "/./"]) {
+    for (const end of ["/", "//", "/.", "/./", "/x/.."]) {
       await expect(call<RmOutput>("fs.rm", { path: `${file}${end}`, recursive: true, force: true }, registry), end).rejects.toThrow("ENOTDIR");
     }
     expect(readFileSync(file, "utf8")).toBe("kept");

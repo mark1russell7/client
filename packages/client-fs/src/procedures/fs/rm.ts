@@ -56,9 +56,9 @@ function hasEndSlash(path: string): boolean {
   return path.endsWith("/") || path.endsWith(sep);
 }
 
-/** This function tells if the end of a path names a folder: a slash, or the last name `.`. */
+/** This function tells if the end of a path names a folder: a slash, or the last name `.` or `..`. */
 export function namesFolder(path: string): boolean {
-  return hasEndSlash(path) || basename(path) === ".";
+  return hasEndSlash(path) || [".", ".."].includes(basename(path));
 }
 
 /**
