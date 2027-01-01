@@ -26,7 +26,8 @@ function fakeContext(calls: string[] = [], extra: Record<string, Handler> = {}):
         type: entry.isDirectory() ? "directory" : "file",
       })),
     }),
-    "fs.read.json": ({ path, allowMissing }) => ({ path, data: allowMissing === true && !existsSync(path as string) ? null : JSON.parse(readFileSync(path as string, "utf8")) }),
+    "fs.read.json": ({ path, allowMissing }) =>
+      allowMissing === true && !existsSync(path as string) ? { path, data: null, stats: null } : { path, data: JSON.parse(readFileSync(path as string, "utf8")), stats: {} },
     "fs.read": ({ path, allowMissing }) => ({ path, content: allowMissing === true && !existsSync(path as string) ? null : readFileSync(path as string, "utf8") }),
     "fs.exists": ({ path }) => ({ path, exists: existsSync(path as string) }),
     // The one pattern of these procedures: packages/*/package.json
@@ -118,6 +119,15 @@ describe("workspace lib procedures", () => {
         "Failed to read package.json",
         "package.json has no name",
       ]);
+    });
+
+    it.each(["null", "[]", "5"])("gives an error for a package.json that exists and holds %s", async (text) => {
+      mkdirSync(join(root, "packages", "odd"));
+      writeFileSync(join(root, "packages", "odd", "package.json"), text);
+
+      const result = await libScan({ rootPath: root }, fakeContext());
+
+      expect(result.warnings).toEqual([{ path: join(root, "packages", "odd"), issue: "Failed to read package.json", error: "package.json does not hold a JSON object" }]);
     });
 
     it("warns when the root is not a workspace", async () => {

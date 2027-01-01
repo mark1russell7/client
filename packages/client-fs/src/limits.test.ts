@@ -94,6 +94,15 @@ describe.each(HOSTS)("the limits of a host, by %s", (_name, registryOf) => {
     await expect(write("fs.write.json", { path: at("new.json"), value: 1234 })).rejects.toThrow("5 bytes");
     expect(await write("fs.write.json", { path: at("new.json"), value: 123 })).toMatchObject({ bytesWritten: 4 });
   });
+
+  it("gives the same error with and without a limit for a value with no JSON form", async () => {
+    for (const value of [() => 1, Symbol("x"), { toJSON: () => undefined }]) {
+      const errorOf = (limits: FsLimits): Promise<unknown> => caller(limits)("fs.write.json", { path: at("none.json"), value }).then(() => "no error", (error: Error) => error.message);
+      expect(await errorOf({ writeBytes: 4 })).toBe(await errorOf({}));
+      expect(await errorOf({ writeBytes: 4 })).not.toContain("argument must be of type string");
+    }
+    expect(existsSync(at("none.json"))).toBe(false);
+  });
 });
 
 describe("the limits that a host gives", () => {

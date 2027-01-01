@@ -13,13 +13,16 @@
  * - From that folder, it enters real folders only. The symlink itself can be a match.
  * - A symlink is a match only when its real path is in the root. A symlink with no real path, for example one that leads to
  *   itself, is not a match.
+ * - A first folder that the system does not let it reach is in `skipped` when the closed folder is in the root. For a closed
+ *   folder outside the root, the output says nothing.
  */
 
 import type { Dirent, Stats } from "node:fs";
-import { lstat, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { lstat, readlink, stat } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import type { ProcedurePath } from "@procedures/client";
 import type { GlobInput, GlobOutput } from "../../types.js";
+import { linkDestination } from "../../link-target.js";
 import { realPathIsInside, type ResolvedRoot } from "../../root.js";
 import { throwIfStopped } from "../../stop.js";
 import { checkEntries, entriesUnder } from "./entries.js";
@@ -43,6 +46,45 @@ async function leadsInside(root: ResolvedRoot | undefined, path: string): Promis
     // For example ELOOP: one bad link does not end the search
     return false;
   }
+}
+
+/** The errors of a folder that the system does not let the search go through. */
+const CLOSED: ReadonlySet<string | undefined> = new Set(["EACCES", "EPERM"]);
+
+/** The maximum number of symlinks that the look for a closed folder follows. */
+const MAX_LINKS = 40;
+
+/**
+ * This function gives the error of a path that the system does not let the search reach, when the folder that stops it is in
+ * the root. It goes up from the path to the first place that it can read: a symlink leads on to its target, and another
+ * entry has its real path. For each other path it gives undefined.
+ */
+async function closedInside(root: ResolvedRoot, path: string): Promise<unknown> {
+  let closed: unknown;
+  let current = path;
+  for (let links = 0; links <= MAX_LINKS; ) {
+    try {
+      return (await realPathIsInside(root, current)) ? closed : undefined;
+    } catch (error) {
+      if (!CLOSED.has(codeOf(error))) return undefined;
+      closed = error;
+    }
+    const target = await readlink(current).catch(() => undefined);
+    if (target === undefined) {
+      const parent = dirname(current);
+      if (parent === current) return undefined;
+      current = parent;
+      continue;
+    }
+    links++;
+    try {
+      current = await linkDestination(current, target);
+    } catch {
+      // A closed folder in the middle of a target: its place is not known, so the output does not name it
+      return undefined;
+    }
+  }
+  return undefined;
 }
 
 /** This function gives the error of a `cwd` that is not a folder. A missing folder gives the error of the system. */
@@ -78,7 +120,14 @@ export async function search(input: GlobInput, cwd: string, root?: ResolvedRoot,
   // An ignored folder above the first folder excludes each match
   if (folder.some((_, index) => isIgnored(folder.slice(0, index + 1).join("/"), false))) return output();
   const start = resolve(cwd, folder.join("/"));
-  if (!(await leadsInside(root, start))) return output();
+  const skip = (path: string, error: unknown): void => {
+    if (!NO_ENTRY.has(codeOf(error))) skipped.push(path);
+  };
+  if (root !== undefined && !(await leadsInside(root, start))) {
+    const closed = await closedInside(root, start);
+    if (closed !== undefined) skip(folder.join("/") || ".", closed);
+    return output();
+  }
 
   const under = (relative: string): string => [...folder, relative].join("/");
   const addMatch = async (relative: string, path: string, entry: Dirent | Stats): Promise<void> => {
@@ -87,9 +136,6 @@ export async function search(input: GlobInput, cwd: string, root?: ResolvedRoot,
     if (entry.isSymbolicLink() && !(await leadsInside(root, path))) return;
     const isMatch = literal !== undefined || pattern.matches(relative, true) || (pattern.matches(relative, false) && (await isFolder(path, entry)));
     if (isMatch && (!onlyFolders || (await isFolder(path, entry)))) matches.push(under(relative));
-  };
-  const skip = (path: string, error: unknown): void => {
-    if (!NO_ENTRY.has(codeOf(error))) skipped.push(path);
   };
 
   if (literal !== undefined) {

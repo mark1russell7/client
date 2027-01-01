@@ -51,7 +51,10 @@ const LIMITED: Readonly<Record<string, (input: never, limits: FsLimits) => unkno
   },
   "fs.write.json": (input: FsWriteJsonInput, { writeBytes }) => {
     // The text is made one more time for the write. Only a host with this limit has that cost.
-    if (writeBytes !== undefined) checkContent(Buffer.byteLength(JSON.stringify(input.value ?? null, null, input.indent ?? 2)) + 1, writeBytes);
+    if (writeBytes === undefined) return input;
+    // A value with no JSON form, for example a function, has no size. The write gives its error.
+    const text = JSON.stringify(input.value ?? null, null, input.indent ?? 2) as string | undefined;
+    if (text !== undefined) checkContent(Buffer.byteLength(text) + 1, writeBytes);
     return input;
   },
 };

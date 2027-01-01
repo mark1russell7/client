@@ -32,8 +32,10 @@ interface PackageJson {
 /** This function reads the package.json of a folder. `error` tells why a file that exists gives no data. */
 async function readPackageJson(dirPath: string, ctx: ProcedureContext): Promise<{ pkg?: PackageJson; error?: string }> {
   try {
-    const { data } = await filesOf(ctx).call(["fs", "read", "json"], { path: join(dirPath, "package.json"), allowMissing: true });
-    return data === null || data === undefined ? {} : { pkg: data as PackageJson };
+    const { data, stats } = await filesOf(ctx).call(["fs", "read", "json"], { path: join(dirPath, "package.json"), allowMissing: true });
+    // Only a missing file has no stats. A file can hold the JSON null.
+    if (stats === null) return {};
+    return typeof data === "object" && data !== null && !Array.isArray(data) ? { pkg: data } : { error: "package.json does not hold a JSON object" };
   } catch (error) {
     ctx.signal?.throwIfAborted();
     return { error: error instanceof Error ? error.message : String(error) };
