@@ -19,7 +19,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { writeHeapSnapshot } from "node:v8";
+import { setFlagsFromString, writeHeapSnapshot } from "node:v8";
 import express from "express";
 import * as z from "zod";
 import { HttpTransport } from "../src/adapters/http/client/transport.js";
@@ -44,6 +44,10 @@ if (gc === undefined) throw new Error("this process needs --expose-gc");
 // `tsx` turns the source maps on. Node.js then parses the map of each file of an error stack at the first read of the
 // stack, and keeps it: one map had 13 bytes for each call of 24,000. It is not an object of a call.
 process.setSourceMapsEnabled(false);
+
+// V8 drops the bytecode of a function that did not run for some collections, with the constants of its module. On Node.js 26
+// that took 57 kB in one window of approximately a half of the runs. A leak in the same window then looks smaller than it is.
+setFlagsFromString("--no-flush-bytecode");
 
 const CLIENTS = 4;
 const kept: object[] = [];

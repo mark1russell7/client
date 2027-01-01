@@ -6,13 +6,15 @@ import { describe, expect, it } from "vitest";
 import { heapGrowth, heapSizes, type HeapSnapshot } from "./heap-growth.js";
 import { HEAP_WINDOW_CALLS, HEAP_WINDOWS, heapFailures, leakPerCall, middleWindow, OBJECT_BYTES_PER_CALL, TAIL_BYTES_PER_CALL, tailPerCall } from "./http-heap-limit.js";
 
-/** This function gives a snapshot with these nodes: the type, the name and the size of each one. */
-function snapshotOf(nodes: ReadonlyArray<readonly [type: string, name: string, size: number]>): HeapSnapshot {
-  const types = ["hidden", "code", "object", "object shape", "string", "array"];
+/** This function gives a snapshot with these nodes: the type, the name and the size of each one, and the indexes of the nodes that it holds. */
+function snapshotOf(nodes: ReadonlyArray<readonly [type: string, name: string, size: number, holds?: readonly number[]]>): HeapSnapshot {
+  const types = ["hidden", "code", "object", "object shape", "string", "array", "synthetic"];
   const strings = [...new Set(nodes.map(([, name]) => name))];
+  const fields = ["type", "name", "id", "self_size", "edge_count"];
   return {
-    snapshot: { meta: { node_fields: ["type", "name", "id", "self_size", "edge_count"], node_types: [types, "string", "number", "number", "number"] } },
-    nodes: nodes.flatMap(([type, name, size], index) => [types.indexOf(type), strings.indexOf(name), index * 2 + 1, size, 0]),
+    snapshot: { meta: { node_fields: fields, node_types: [types, "string", "number", "number", "number"], edge_fields: ["type", "name_or_index", "to_node"] } },
+    nodes: nodes.flatMap(([type, name, size, holds = []], index) => [types.indexOf(type), strings.indexOf(name), index * 2 + 1, size, holds.length]),
+    edges: nodes.flatMap(([, , , holds = []]) => holds.flatMap((node) => [3, 0, node * fields.length])),
     strings,
   };
 }
@@ -33,8 +35,23 @@ describe("heapGrowth", () => {
     ]);
   });
 
+  it.each([
+    ["synthetic", "(Strong root list)", true],
+    ["object", "FinalizationRegistry", true],
+    ["object", "WeakMap", true],
+    ["object", "WeakSet", true],
+    ["object", "Map", false],
+    ["object", "Set", false],
+    ["string", "WeakMap", false],
+  ])("counts the table of the %s %s apart from the objects: %s", (type, name, engine) => {
+    // The nodes before and after the holder have edges too, so a wrong place in the list of the edges gives a wrong table
+    const snapshot = (size: number) => heapSizes(snapshotOf([["object", "First", 8, [1, 2]], [type, name, 16, [0, 3, 4]], ["array", "", 8], ["array", "", size], ["array", "(object elements)", 24], ["object", "Last", 8, [2]]]));
+    const growth = heapGrowth(snapshot(1000), snapshot(66_536));
+    expect([growth.objects, growth.engine]).toEqual(engine ? [0, 65_536] : [65_536, 0]);
+  });
+
   it("gives an error for a snapshot with other fields", () => {
-    expect(() => heapSizes({ snapshot: { meta: { node_fields: ["type"], node_types: [["object"]] } }, nodes: [], strings: [] })).toThrow("self_size");
+    expect(() => heapSizes({ snapshot: { meta: { node_fields: ["type"], node_types: [["object"]], edge_fields: [] } }, nodes: [], edges: [], strings: [] })).toThrow("self_size");
   });
 });
 
@@ -119,6 +136,13 @@ describe("the end of the growth", () => {
     expect(tailPerCall(nightly)).toBeCloseTo((0.37 + 0.81 + 1.58) / 3, 10);
     expect(TAIL_BYTES_PER_CALL).toBe(2.1);
     expect(heapFailures(nightly)).toEqual([]);
+  });
+
+  it("does not read the window after the middle snapshot in the nightly run", () => {
+    // Two such runs gave 4.1 and 4.2 bytes for that window, and 1.1 or less for each window of the end
+    const perWindow = nightly.perWindow.map((_, index) => (index === middleWindow(nightly.perWindow.length) ? 1 : 0));
+    expect(perWindow).toContain(1);
+    expect(tailPerCall({ calls: nightly.calls, perWindow })).toBe(0);
   });
 
   it("fails for a list of the engine that grows at each call, which the gate of the objects does not see", () => {

@@ -13,9 +13,10 @@ export const HEAP_WINDOW_CALLS = 8000;
 export const HEAP_WINDOWS = 4;
 
 /**
- * This function gives the number of windows before the middle snapshot. There, a run has half of its calls or a little less, with the
- * warm-up, so the number of calls becomes two times as large or more in each of the two parts. A list or a table that leaks takes
- * more room than it needs, a `Map` up to two times. Thus a shorter part can pass with no growth of a structure that leaks.
+ * This function gives the number of windows before the middle snapshot. There, a run has half of its calls or a little
+ * less, with the warm-up. So the number of calls becomes two times as large or more in each of the two parts. A list or a
+ * table that leaks takes more room than it needs, a `Map` up to two times. Thus a shorter part can pass with no growth of
+ * a structure that leaks.
  */
 export function middleWindow(windows: number): number {
   return Math.floor((windows + 1) / 2) - 1;
