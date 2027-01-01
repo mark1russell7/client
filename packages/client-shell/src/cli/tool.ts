@@ -120,7 +120,7 @@ export interface CliToolOptions {
   readonly attributes?: Readonly<Record<string, CliToolAttributeValue>> | undefined;
 }
 
-/** The runner of a CLI tool that `defineCliTool()` gives. */
+/** The runner of a CLI tool: the members that read a command after its end. */
 export interface CliTool {
   /** The name of the program */
   readonly name: string;
@@ -136,14 +136,18 @@ export interface CliTool {
   runJson(args: readonly string[], options: CliRunOptions, ctx: CliToolContext, parse?: (stdout: string) => unknown): Promise<CliToolJsonOutput>;
   /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0, for a stopped command and for a cut output. */
   output(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<string>;
+  /** This function runs a command that writes JSON and gives the parsed value. It throws the tool error for a failure or for output that is not JSON. */
+  json<T>(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<T>;
+}
+
+/** The runner that `defineCliTool()` gives. It also reads a command while it runs. */
+export interface StreamingCliTool extends CliTool {
   /**
    * This function runs a command and gives each output line while the command runs, then one `exit` item. It uses
    * `shell.stream`, so the host of the context must stream. The command ends when the reader stops. It throws when the
    * program is not found. A failure of the command is in the `exit` item.
    */
   stream(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): AsyncGenerator<ShellStreamItem, void, undefined>;
-  /** This function runs a command that writes JSON and gives the parsed value. It throws the tool error for a failure or for output that is not JSON. */
-  json<T>(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<T>;
 }
 
 /** The first two words of a command, for an error message. */
@@ -156,7 +160,7 @@ function commandWords(name: string, args: readonly string[]): string {
  * schemas and its own argument rules. The runner gives the run, the JSON, the argument guard
  * and the shared result.
  */
-export function defineCliTool(options: CliToolOptions): CliTool {
+export function defineCliTool(options: CliToolOptions): StreamingCliTool {
   const { name } = options;
   const makeError = options.error ?? ((message: string, exitCode: number, stderr: string, end: CommandOutcome) => new CliToolError(message, exitCode, stderr, end));
 

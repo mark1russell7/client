@@ -1,15 +1,18 @@
 /**
  * The tests of the generated procedures of the entry `/select` of `@mark1russell7/conventions`: the choice of the jobs,
- * the scripts and the test files of a change. Each procedure gives the value of its function, through JSON.
+ * the scripts and the test files of a change. The cases have the main procedures and each procedure with an effect. Each of them
+ * gives the value of its function, through JSON. All procedures come from the one generator.
  */
 
 import { seedOf } from "@mark1russell7/rigor-generators";
+import { gitFixtures } from "@mark1russell7/rigor-testkit/git-fixture";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import * as home from "@mark1russell7/conventions/select";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { describeCallTelemetry } from "@procedures/client/testing";
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import unwrapped from "../wraps.unwrapped.json" with { type: "json" };
 import { conventionsModule, conventionsSelectManifest } from "./module.js";
 
@@ -44,6 +47,8 @@ const work = (paths: readonly string[]) => ({
 });
 const asHome = (input: ReturnType<typeof work>): home.WorkInput => ({ ...input, tests: { reach: { tests: TESTS.map((test) => ({ ...test, loads: new Set(test.loads) })) } } });
 
+/** The record of the files that one test read. */
+const TRACED = { format: "test-inputs/1", test: "packages/a/src/a.test.ts", files: ["docs/guide.md"], folders: ["docs"] };
 const CHANGES = [{ path: "packages/b/src/b.ts" }, { path: "docs/guide.md" }];
 const TABLE = home.reachTable(TESTS.map((test) => ({ ...test, loads: new Set(test.loads) })));
 const CONFIG = { path: "package.json", before: '{"scripts":{"lint":"a"}}', after: '{"scripts":{"lint":"b"}}' };
@@ -121,3 +126,43 @@ describeCallTelemetry(
     ],
   },
 );
+
+describe("the procedures that read files or git", () => {
+  const fixtures = gitFixtures("procedures-conventions-select-");
+  let root = "";
+  let base = "";
+  beforeAll(() => {
+    const manifest = (name: string) => ({ name, version: "1.0.0" });
+    root = fixtures.fixture({ "package.json": { name: "root", private: true }, "pnpm-workspace.yaml": "packages:\n  - packages/*\n", "packages/a/package.json": manifest("@s/a"), "packages/b/package.json": manifest("@s/b"), "packages/a/src/a.ts": "export const a = 1;\n" });
+    fixtures.commitAll(root);
+    base = fixtures.commitOf(root);
+    fixtures.write(root, { "packages/a/src/a.ts": "export const a = 2;\n" });
+    fixtures.git(root, "commit", "-qam", "a change");
+  });
+  afterEach(() => void (vi.unstubAllEnvs(), vi.restoreAllMocks()));
+  afterAll(() => fixtures.remove());
+
+  it("selectFromGit gives the packages of the change between two commits", async () => {
+    const input: home.GitSelectInput = { cwd: root, base, head: "HEAD", root: "" };
+    const value = await call("selectFromGit", { input });
+    expect(value).toEqual(asJson(home.selectFromGit(input)));
+    expect(JSON.stringify(value)).toContain("packages/a/src/a.ts");
+  });
+
+  it("pullRequestChange gives the paths and the added lines of a pull request, and nothing for a push", async () => {
+    const event = join(fixtures.fixture({ "event.json": { pull_request: { number: 1 } } }), "event.json");
+    vi.spyOn(process, "cwd").mockReturnValue(root);
+    vi.stubEnv("GITHUB_EVENT_PATH", event);
+    vi.stubEnv("GITHUB_EVENT_NAME", "pull_request");
+    expect(await call("pullRequestChange", {})).toEqual({ paths: ["packages/a/src/a.ts"], added: ["export const a = 2;"] });
+    vi.stubEnv("GITHUB_EVENT_NAME", "push");
+    expect(await call("pullRequestChange", {})).toBeNull();
+  });
+
+  it("readTraced gives the files and the folders that each test read, as pairs in JSON", async () => {
+    const folder = fixtures.fixture({ "0.json": TRACED });
+    const value = await call<[string, { files: string[]; folders: string[] }][]>("readTraced", { folder });
+    expect(value).toEqual([...home.readTraced(folder)].map(([test, { files, folders }]) => [test, { files: [...files], folders: [...folders] }]));
+    expect(value).toEqual([["packages/a/src/a.test.ts", { files: ["docs/guide.md"], folders: ["docs"] }]]);
+  });
+});

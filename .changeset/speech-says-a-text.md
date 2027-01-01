@@ -12,4 +12,4 @@
 - **`shell.stream`** takes `stdin`, as `shell.run` does.
 - **`defineCliTool()`** has `stream()`: the lines of a command while it runs, with the span, the metric and the log record of each other command.
 
-PATCH: new exports and optional inputs, before 1.0.0. Each call of today operates as before. The type `CliTool` has the new member `stream`, so a hand-written object of this type needs it too.
+PATCH: new exports and optional inputs, before 1.0.0. Each call of today operates as before. The type `CliTool` is the same: `defineCliTool()` gives the new type `StreamingCliTool`, which extends it.
