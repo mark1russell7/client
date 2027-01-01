@@ -1,7 +1,7 @@
 {
   "@mark1russell7/coeval": {
-    "procedures": 110,
-    "functions": 156,
+    "procedures": 124,
+    "functions": 173,
     "undescribed": 30
   },
   "@mark1russell7/coeval/layers": {
@@ -10,13 +10,13 @@
     "undescribed": 0
   },
   "@mark1russell7/coeval/query": {
-    "procedures": 23,
-    "functions": 26,
-    "undescribed": 1
+    "procedures": 35,
+    "functions": 40,
+    "undescribed": 3
   },
   "@mark1russell7/coeval/versions": {
-    "procedures": 21,
-    "functions": 21,
+    "procedures": 30,
+    "functions": 30,
     "undescribed": 0
   }
 }
