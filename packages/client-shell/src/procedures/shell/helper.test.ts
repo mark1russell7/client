@@ -5,29 +5,18 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client, LocalTransport, PROCEDURE_REGISTRY } from "@procedures/client";
 import "../../register.js";
 import type { ShellRunOutput, ShellExecOutput, ShellStreamItem } from "../../types.js";
+import { alive, settled, tempFolder, until } from "../../../test/support.js";
 
 const client = new Client(new LocalTransport({ registry: PROCEDURE_REGISTRY }));
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function gone(pid: number): Promise<boolean> {
   expect(pid).toBeGreaterThan(0);
-  const end = Date.now() + 5000;
-  while (alive(pid) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50));
-  return !alive(pid);
+  return until(() => !alive(pid));
 }
 
 /**
@@ -56,15 +45,18 @@ describe("shell.run", () => {
 
   it("ends the command when the signal of the call aborts", async () => {
     const controller = new AbortController();
-    setTimeout(() => controller.abort(), 1500);
-    const started = Date.now();
-    const result = await client.call<unknown, ShellRunOutput>(
+    const ready = join(tempFolder("shell-run-"), "ready");
+    const call = client.call<unknown, ShellRunOutput>(
       { service: "shell", operation: "run" },
-      { command: process.execPath, args: ["-e", "setInterval(() => {}, 1000)"] },
+      { command: process.execPath, args: ["-e", `require('node:fs').writeFileSync(${JSON.stringify(ready)}, String(process.pid)); setInterval(() => {}, 1000)`] },
       { signal: controller.signal },
-    ).catch((error: unknown) => error);
-    expect(Date.now() - started).toBeLessThan(10_000);
-    expect(result).toBeDefined();
+    );
+    const pidOf = (): number => (existsSync(ready) ? Number(readFileSync(ready, "utf8")) : 0);
+    expect(await until(() => pidOf() > 0, 10_000)).toBe(true);
+    const pid = pidOf();
+    controller.abort();
+    await expect(call).rejects.toMatchObject({ code: "ABORTED" });
+    expect(await gone(pid)).toBe(true);
   }, 20_000);
 });
 
@@ -102,13 +94,15 @@ describe("shell.exec", () => {
 
 describe("shell.stream", () => {
   it("holds back a program that writes faster than the reader reads", async () => {
-    const marker = join(mkdtempSync(join(tmpdir(), "shell-stream-")), "done");
+    const folder = tempFolder("shell-stream-");
+    const marker = join(folder, "done");
+    const progress = join(folder, "progress");
     const script = [
       "let i = 0;",
       "function go() {",
       "  while (i < 200000) {",
       "    const ok = process.stdout.write('x'.repeat(40) + ' ' + i + '\\n'); i++;",
-      "    if (!ok) { process.stdout.once('drain', go); return; }",
+      `    if (!ok) { require('node:fs').writeFileSync(${JSON.stringify(progress)}, String(i)); process.stdout.once('drain', go); return; }`,
       "  }",
       `  require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'done');`,
       "}",
@@ -120,7 +114,8 @@ describe("shell.stream", () => {
       { command: process.execPath, args: ["-e", script] },
     )) {
       if (item.type === "stdout" && ++read === 5) break;
-      if (read === 1) await new Promise((resolve) => setTimeout(resolve, 1500));
+      // The program writes its progress at each full pipe: it stops when the pipe stays full
+      if (read === 1) await settled(() => (existsSync(progress) ? Number(readFileSync(progress, "utf8")) : 0));
     }
     expect(existsSync(marker)).toBe(false);
   }, 20_000);

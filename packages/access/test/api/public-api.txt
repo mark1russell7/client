@@ -14,7 +14,9 @@ AccessContext: .#AccessContext
 AccessEntry: .#AccessEntry
 AccessList: .#AccessList
 AccessLists: .#AccessLists
+AccessPartitionOptions: .#AccessPartitionOptions
 AccessPolicy: .#AccessPolicy
+AccessReadOptions: .#AccessReadOptions
 AccessSubject: .#AccessSubject
 AccessWriteGuardOptions: .#AccessWriteGuardOptions
 CHANGE_COUNT: .#CHANGE_COUNT
@@ -37,7 +39,9 @@ Right: .#Right
 RightsModel: .#RightsModel
 SubjectOfOptions: .#SubjectOfOptions
 accessAdmitItem: .#accessAdmitItem
+accessAdmitsAll: .#accessAdmitsAll
 accessModule: .#accessModule
+accessRightsKey: .#accessRightsKey
 accessWriteGuard: .#accessWriteGuard
 asAccessList: .#asAccessList
 createPeopleModule: .#createPeopleModule
@@ -260,16 +264,13 @@ export declare class Access {
     rightsOn(scope: string, subject: AccessSubject, lists: AccessLists, context?: AccessContext): Set<Right>;
     can(right: Right, scope: string, subject: AccessSubject, lists: AccessLists, context?: AccessContext): boolean;
     conditionalOn(right: Right, scope: string, subject: AccessSubject, lists: AccessLists): boolean;
+    conditionsOn(right: Right, scope: string, subject: AccessSubject, lists: AccessLists): unknown[];
     readable(scopes: readonly string[], subject: AccessSubject, lists: AccessLists): string[];
 }
 
 ### .#AccessAdmitOptions
-export interface AccessAdmitOptions {
-    readonly access: Access;
-    readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
+export interface AccessAdmitOptions extends AccessReadOptions {
     readonly scopeOf: (item: unknown) => string | undefined;
-    readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
-    readonly right?: Right | undefined;
     readonly docOf?: ((item: unknown) => unknown) | undefined;
 }
 
@@ -296,6 +297,11 @@ export interface AccessList {
 ### .#AccessLists
 export type AccessLists = ReadonlyMap<string, AccessList>;
 
+### .#AccessPartitionOptions
+export interface AccessPartitionOptions extends AccessReadOptions {
+    readonly scopesOf: (partition: string | undefined, invocation: Invocation) => readonly string[] | undefined | Promise<readonly string[] | undefined>;
+}
+
 ### .#AccessPolicy
 export interface AccessPolicy {
     readonly rights?: RightsModel | undefined;
@@ -305,6 +311,14 @@ export interface AccessPolicy {
     readonly fallback?: ((scope: string, subject: AccessSubject) => Iterable<Right> | undefined) | undefined;
     readonly names?: ((principal: string, subject: AccessSubject) => boolean | undefined) | undefined;
     readonly superuser?: ((subject: AccessSubject) => boolean) | undefined;
+}
+
+### .#AccessReadOptions
+export interface AccessReadOptions {
+    readonly access: Access;
+    readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
+    readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
+    readonly right?: Right | undefined;
 }
 
 ### .#AccessSubject
@@ -435,8 +449,14 @@ export interface SubjectOfOptions {
 ### .#accessAdmitItem
 export declare function accessAdmitItem(options: AccessAdmitOptions): AdmitItem;
 
+### .#accessAdmitsAll
+export declare function accessAdmitsAll(options: AccessPartitionOptions): (invocation: Invocation, partition: string | undefined) => Promise<boolean>;
+
 ### .#accessModule
 export declare const accessModule: ProcedureModule;
+
+### .#accessRightsKey
+export declare function accessRightsKey(options: AccessPartitionOptions): (invocation: Invocation, partition: string | undefined) => Promise<string | undefined>;
 
 ### .#accessWriteGuard
 export declare function accessWriteGuard(options: AccessWriteGuardOptions): CollectionWriteGuard;

@@ -9,6 +9,7 @@
 filesArchiveManifest: .:filesArchiveManifest#manifest
 filesManifest: .:filesManifest#manifest
 filesModule: .#filesModule
+filesPathManifest: .:filesPathManifest#manifest
 registerFilesProcedures: .#registerFilesProcedures
 
 ## ./module (dist/module.d.ts): names
@@ -17,6 +18,7 @@ default: .#filesModule
 filesArchiveManifest: .:filesArchiveManifest#manifest
 filesManifest: .:filesManifest#manifest
 filesModule: .#filesModule
+filesPathManifest: .:filesPathManifest#manifest
 registerFilesProcedures: .#registerFilesProcedures
 
 ## ./register (dist/register.d.ts): names
@@ -24,6 +26,7 @@ registerFilesProcedures: .#registerFilesProcedures
 filesArchiveManifest: .:filesArchiveManifest#manifest
 filesManifest: .:filesManifest#manifest
 filesModule: .#filesModule
+filesPathManifest: .:filesPathManifest#manifest
 registerFilesProcedures: .#registerFilesProcedures
 
 ## Declarations
@@ -38,4 +41,7 @@ export declare function registerFilesProcedures(registry?: ProcedureRegistry): v
 export declare const manifest: ExportsManifest;
 
 ### .:filesManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:filesPathManifest#manifest
 export declare const manifest: ExportsManifest;

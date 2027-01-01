@@ -4,10 +4,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
+import { tempFolder } from "../../test/support.js";
 import { fakeShell } from "../testing.js";
 import {
   answerCode,
@@ -23,9 +23,17 @@ import {
   nodeScript,
   parseJsonDocument,
   parseJsonOutput,
+  parseNdjson,
 } from "./index.js";
 
 describe("the argument helpers", () => {
+  it("read NDJSON as a list for each count of lines, and count the lines that are no JSON", () => {
+    expect(parseNdjson('{"a":1}\n')).toEqual({ items: [{ a: 1 }], bad: 0 });
+    expect(parseNdjson('{"a":1}\r\n\n{"a":2}\n{"a":')).toEqual({ items: [{ a: 1 }, { a: 2 }], bad: 1 });
+    expect(parseNdjson("[1]\n")).toEqual({ items: [[1]], bad: 0 });
+    expect(parseNdjson("")).toEqual({ items: [], bad: 0 });
+  });
+
   it("refuse a value that starts with -", () => {
     expect(cliArg("package", "zod")).toBe("zod");
     expect(() => cliArg("package", "--global")).toThrow('Invalid package (starts with "-"): --global');
@@ -64,7 +72,7 @@ describe("the output schemas", () => {
 describe("the program lookup", () => {
   it("runs a script with this Node, and reads npm_execpath and PATH", () => {
     expect(nodeScript("/x/cli.js")).toEqual({ command: process.execPath, prefix: ["/x/cli.js"] });
-    const folder = mkdtempSync(join(tmpdir(), "cli-tool-"));
+    const folder = tempFolder("cli-tool-");
     const script = join(folder, "tool.cjs");
     writeFileSync(script, "");
     const saved = process.env["npm_execpath"];
@@ -110,6 +118,14 @@ describe("defineCliTool", () => {
     const tool = defineCliTool({ name: "tool" });
     expect((await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "[1]" }).client })).data).toEqual([1]);
     expect((await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "text" }).client })).data).toBeUndefined();
+    const broken = await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "text" }).client }, () => {
+      throw new Error("the parser of the caller");
+    });
+    expect(broken).toMatchObject({ success: true, stdout: "text" });
+    expect(broken).not.toHaveProperty("data");
+    // The fault of the function is visible. An output that is not JSON is no fault
+    expect(broken.dataError).toBe("the parser of the caller");
+    expect(await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "text" }).client }, (text) => JSON.parse(text) as unknown)).not.toHaveProperty("dataError");
   });
 
   it("throws the error of the tool for a failed command and for output that is not JSON", async () => {

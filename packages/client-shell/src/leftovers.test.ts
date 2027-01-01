@@ -94,8 +94,11 @@ describe("the processes of a run", () => {
     }
   });
 
-  it("have a mark with the start time", () => {
-    expect(runMark(VARIABLE, "s-1", 5)).toEqual(mark("s-1:5"));
+  it("have a mark with the start time, and two runs of one millisecond have two marks", () => {
+    const [first, second] = [runMark(VARIABLE, "s-1", 5), runMark(VARIABLE, "s-1", 5)];
+    expect(first).toEqual(mark(expect.stringMatching(/^s-1:5:[0-9a-f-]{36}$/) as unknown as string));
+    const reads = table({ 10: { mark: first.value }, 20: { mark: second.value } });
+    expect(processesOfRun(first, { reads, self: 0 })).toEqual([10]);
   });
 });
 
@@ -129,6 +132,42 @@ describe("a sweep", () => {
     const [span] = await capture.spans();
     expect(span).toMatchObject({ name: "processes sweep", attributes: { [SWEEP_ATTRIBUTES.left]: 2, [SWEEP_ATTRIBUTES.killed]: 1, [SWEEP_ATTRIBUTES.alive]: 0 } });
     expect(span?.status.code).toBe(SpanStatusCode.UNSET);
+  });
+
+  it.each([
+    { graceMs: 5000, limitMs: 1000 },
+    { graceMs: 1000, limitMs: 1000 },
+    { graceMs: 5000, limitMs: 100 },
+  ])("sends SIGKILL before its limit, also with a longer grace: %j", async (times) => {
+    const c = computer({ 1: "ignores" });
+    expect(await sweepProcesses(c.list, { io: c.io, ...times })).toEqual({ left: 1, killed: 1, alive: [] });
+    expect(c.sent.at(-1)).toBe("SIGKILL 1");
+    expect(c.now).toBeLessThanOrEqual(times.limitMs);
+  });
+
+  it("sends SIGKILL also when a slow step passes the window before the limit", async () => {
+    const c = computer({ 1: "ignores" });
+    // Each pause takes 7 ms more, so the steps are at 0, 207, 414, 621 and 828 ms, and no step is in the last 200 ms before the limit
+    const io: SweepIo = { ...c.io, pause: (ms) => c.io.pause(ms + 7) };
+    expect(await sweepProcesses(c.list, { io, graceMs: 5000, limitMs: 1030 })).toEqual({ left: 1, killed: 1, alive: [] });
+    expect(c.sent).toEqual(["SIGTERM 1", "SIGKILL 1"]);
+    expect(c.now).toBe(1242);
+  });
+
+  it("gives a process that starts late its own grace", async () => {
+    const c = computer({ 1: "ignores", 2: "ends" });
+    const times: string[] = [];
+    const io: SweepIo = { ...c.io, signal: (pid, signal) => (times.push(`${signal} ${pid} at ${c.now}`), c.io.signal(pid, signal)) };
+    // The process 2 is not there in the first two seconds
+    const end = await sweepProcesses(() => c.list().filter((pid) => pid !== 2 || c.now >= 2800), { io, graceMs: 3000, limitMs: 10_000 });
+    expect(end).toEqual({ left: 2, killed: 1, alive: [] });
+    expect(times).toEqual(["SIGTERM 1 at 0", "SIGTERM 2 at 2800", "SIGKILL 1 at 3000"]);
+    const late = computer({ 3: "ignores" });
+    const sent: string[] = [];
+    const lateIo: SweepIo = { ...late.io, signal: (pid, signal) => (sent.push(`${signal} at ${late.now}`), late.io.signal(pid, signal)) };
+    let first = true;
+    await sweepProcesses(() => (first && late.now === 0 ? ((first = false), [99]) : late.list()), { io: { ...lateIo, now: () => late.now }, graceMs: 400, limitMs: 10_000 });
+    expect(sent).toEqual(["SIGTERM at 0", "SIGTERM at 200", "SIGKILL at 600"]);
   });
 
   it("of a run that left no process sends no signal and gives no text", async () => {

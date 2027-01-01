@@ -8,15 +8,18 @@
  * - The host gives each job a mark: one environment variable with a value that no other job has. Each process of the job
  *   inherits it, also in a new group.
  * - At the end of the job, the sweep reads the variables of each process in `/proc`, and it ends the processes with the mark.
- * - Each process first gets SIGTERM. After the grace, the processes that are still alive get SIGKILL.
+ * - Each process first gets SIGTERM. After its grace, a process that is still alive gets SIGKILL. A process that starts late
+ *   has its own grace. Before the limit of the sweep, each process that is still alive gets SIGKILL, also in its grace.
  * - A process with no mark, or with the mark of another job, gets no signal.
  *
  * Only Linux has `/proc`. On each other system the sweep finds no process.
  */
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { SpanStatusCode, trace, type Tracer } from "@opentelemetry/api";
 import { SHELL_TRACER_NAME } from "./command/trace.js";
+import { parseProcStat, procEnded } from "./process-facts.js";
 
 /** The time from SIGTERM to SIGKILL, in milliseconds. */
 export const SWEEP_GRACE_MS = 3000;
@@ -45,10 +48,11 @@ export interface RunMark {
 
 /**
  * This function gives the mark of one run of a job. A job with the same name that starts later is a new run, so the value
- * has the start time.
+ * has the start time. Two runs can start in one millisecond, so the value also has a random part. Thus each call gives
+ * another mark: keep the mark of a run for its sweep.
  */
 export function runMark(variable: string, name: string, startedAt: number): RunMark {
-  return { variable, value: `${name}:${startedAt}` };
+  return { variable, value: `${name}:${startedAt}:${randomUUID()}` };
 }
 
 /** The reads of the process table. */
@@ -92,11 +96,6 @@ export interface ProcessesOfRunOptions {
   readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>, own: string) => boolean;
 }
 
-/** This function gives the id of the parent from the text of `/proc/<pid>/stat`. The name in parentheses can hold spaces. */
-function parentOf(stat: string | null): number {
-  return stat === null ? 0 : Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
-}
-
 /**
  * This function gives the processes of the run `mark`: each process with the mark, and each descendant of such a process.
  * A browser can write its title over its variables, so the descendants count too.
@@ -112,7 +111,7 @@ export function processesOfRun(mark: RunMark, options: ProcessesOfRunOptions = {
   const line = `${mark.variable}=${mark.value}`;
   const found = new Set(pids.filter((pid) => pid !== self && (reads.read(pid, "environ") ?? "").split("\0").includes(line)));
   if (found.size === 0) return [];
-  const parents = new Map(pids.map((pid) => [pid, parentOf(reads.read(pid, "stat"))]));
+  const parents = new Map(pids.map((pid) => [pid, parseProcStat(reads.read(pid, "stat"))?.parent ?? 0]));
   for (let size = 0; size !== found.size; ) {
     size = found.size;
     for (const [pid, parent] of parents) if (pid !== self && found.has(parent)) found.add(pid);
@@ -150,7 +149,7 @@ export interface SweepIo {
 
 /** The options of a sweep. */
 export interface SweepOptions {
-  /** The time from SIGTERM to SIGKILL, in milliseconds. The default is `SWEEP_GRACE_MS`. */
+  /** The time from SIGTERM to SIGKILL of each process, in milliseconds. The default is `SWEEP_GRACE_MS`. The limit can make it shorter. */
   readonly graceMs?: number;
   /** The longest time of the sweep, in milliseconds. The default is `SWEEP_LIMIT_MS`. */
   readonly limitMs?: number;
@@ -164,11 +163,9 @@ export interface SweepOptions {
  * This function gives the start time from the text of `/proc/<pid>/stat`, in clock ticks after the boot. It gives null for a
  * process that ended, also for one that its parent did not read yet (a zombie). The id and the start time name one process.
  */
-function startTimeOf(stat: string | null): number | null {
-  if (stat === null) return null;
-  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-  const time = Number(fields[19]);
-  return fields[0] === "Z" || fields[0] === "X" || !Number.isFinite(time) ? null : time;
+function startTimeOf(text: string | null): number | null {
+  const stat = parseProcStat(text);
+  return stat === null || procEnded(stat) || !Number.isFinite(stat.startTicks) ? null : stat.startTicks;
 }
 
 const realSweep: SweepIo = {
@@ -187,24 +184,26 @@ const realSweep: SweepIo = {
 /**
  * This function ends each process of `list`, and it waits for their ends. It reads the list again at each step, because a
  * process can start another one while it ends. A process that got a signal counts until it ends, also when the list does not
- * have it any more. It gives its result after `limitMs` at the latest.
+ * have it any more. The last step before `limitMs` sends SIGKILL, and the
+ * sweep ends. When a slow step passes the limit first, SIGKILL goes out then, and the result comes one step later.
  *
  * The span `processes sweep` has the counts. Its status is an error when a process did not end.
  */
 export async function sweepProcesses(list: () => readonly number[], options: SweepOptions = {}): Promise<SweepEnd> {
   const { graceMs = SWEEP_GRACE_MS, limitMs = SWEEP_LIMIT_MS, io = realSweep, tracer = trace.getTracer(SHELL_TRACER_NAME) } = options;
   const span = tracer.startSpan("processes sweep");
-  // The processes that got SIGTERM, with their start times
-  const asked = new Map<number, number | null>();
+  // The processes that got SIGTERM, with their start times and the times of the signal
+  const asked = new Map<number, { readonly start: number | null; readonly ms: number }>();
   const killed = new Set<number>();
   try {
     const started = io.now();
+    let over = false;
     for (;;) {
       const listed = list();
-      const lost = [...asked].filter(([pid, time]) => time !== null && !listed.includes(pid) && io.startTime?.(pid) === time);
+      const lost = [...asked].filter(([pid, { start }]) => start !== null && !listed.includes(pid) && io.startTime?.(pid) === start);
       const alive = [...listed, ...lost.map(([pid]) => pid)];
       const ms = io.now() - started;
-      if (alive.length === 0 || ms >= limitMs) {
+      if (alive.length === 0 || over || (ms >= limitMs && alive.every((pid) => killed.has(pid)))) {
         const end: SweepEnd = { left: new Set([...asked.keys(), ...killed]).size, killed: killed.size, alive };
         span.setAttributes({ [SWEEP_ATTRIBUTES.left]: end.left, [SWEEP_ATTRIBUTES.killed]: end.killed, [SWEEP_ATTRIBUTES.alive]: alive.length });
         if (alive.length > 0) {
@@ -213,16 +212,19 @@ export async function sweepProcesses(list: () => readonly number[], options: Swe
         }
         return end;
       }
+      over = ms >= limitMs;
+      const last = ms + SWEEP_STEP_MS >= limitMs;
       for (const pid of alive) {
-        if (ms >= graceMs) {
+        const term = asked.get(pid);
+        if (last || (term !== undefined && ms - term.ms >= graceMs)) {
           killed.add(pid);
           io.signal(pid, "SIGKILL");
-        } else if (!asked.has(pid)) {
-          asked.set(pid, io.startTime?.(pid) ?? null);
+        } else if (term === undefined) {
+          asked.set(pid, { start: io.startTime?.(pid) ?? null, ms });
           io.signal(pid, "SIGTERM");
         }
       }
-      await io.pause(SWEEP_STEP_MS);
+      await io.pause(over ? SWEEP_STEP_MS : Math.min(SWEEP_STEP_MS, limitMs - ms));
     }
   } catch (error) {
     span.setAttribute("error.type", error instanceof Error ? error.name : "_OTHER");

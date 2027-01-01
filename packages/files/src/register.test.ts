@@ -6,6 +6,9 @@ const PATHS = [
   ["files", "expandHome"],
   ["files", "findEntries"],
   ["files", "findEntriesAsync"],
+  ["files", "findEntriesReport"],
+  ["files", "archive", "findEscapes"],
+  ["files", "path", "readPath"],
 ];
 
 describe("registration", () => {

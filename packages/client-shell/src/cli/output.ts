@@ -28,6 +28,8 @@ export interface CliToolOutput extends CommandOutcome {
 export interface CliToolJsonOutput extends CliToolOutput {
   /** The parsed JSON of the standard output. It is absent when the output is not JSON. */
   data?: unknown;
+  /** The error text of a `parse` function of the caller that failed by itself. An output that is not JSON (a `SyntaxError`) has no such text. */
+  dataError?: string;
 }
 
 /** The fields of the output schema of a tool, as a shape for `z.looseObject()`. */

@@ -111,6 +111,25 @@ const procedures = createCollectionProcedures("notes", {
 - A `when` condition of the guard gets `op`: `write` for a `set` and a `patch`, and `delete` for a `delete`.
 - A write that moves a document to another scope needs the right on the two scopes. A write with no document is refused.
 
+Two more functions are for the subscribers of the change events. They read the same rules as `accessAdmitItem`:
+
+```ts
+const rules = { access, lists, scopesOf: (partition: string | undefined) => (partition === undefined ? undefined : [partition]) };
+const admission = {
+  admit: accessAdmitItem({ access, lists, scopeOf: (row) => row.value._scope, docOf: (row) => row.value }),
+  // True: the caller reads each row of the partition, so its events pass with no filter
+  admitsAll: accessAdmitsAll(rules),
+  // Another key at a re-check: the subscriber gets a reset hint
+  rightsKey: accessRightsKey(rules),
+};
+```
+
+- `scopesOf` names each scope that an item of the partition can have. Give undefined when the app cannot name them all.
+- `accessAdmitsAll` is true when the caller has the right on each of these scopes with no condition. A scope that only a `when` condition opens gives false. Scopes that are not known give false.
+- `accessRightsKey` gives a text with the subject, its open scopes and their conditions. It changes when the lists admit other rows for the caller. A change for another caller keeps it.
+- With `recheck.maxAge` of the publisher, a caller whose rows became fewer gets a `reset` hint at the next re-check, with no rights signal.
+- Scopes that are not known give no key. Each re-check then gives a `reset` hint.
+
 ## Workspaces
 
 The entry `@procedures/access/workspaces` is an add-on. A workspace is a scope of records with members. A grant lets one workspace read or write another workspace. Label rules give each record its workspace.

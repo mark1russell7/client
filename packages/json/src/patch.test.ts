@@ -1,5 +1,5 @@
 /**
- * JSON Patch (RFC 6902), the diff and the merge patch (RFC 7386): the examples of the RFCs, the
+ * JSON Patch (RFC 6902), the diff and the merge patch (RFC 7396): the examples of the RFCs, the
  * refusal of the prototype keys (roadmap R6), and property tests of the diff with fast-check.
  */
 
@@ -106,7 +106,7 @@ describe("applyPatch: the examples of RFC 6902, appendix A", () => {
   });
 });
 
-describe("mergePatch: the examples of RFC 7386, appendix A", () => {
+describe("mergePatch: the examples of RFC 7396, appendix A", () => {
   it.each<[string, string, string]>([
     ['{"a":"b"}', '{"a":"c"}', '{"a":"c"}'],
     ['{"a":"b"}', '{"b":"c"}', '{"a":"b","b":"c"}'],

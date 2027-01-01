@@ -23,6 +23,8 @@ The package has 35 procedures in the namespace `quantity`, one for each function
 - A `Quantity` is `{ value, unit }`, for example `{ "value": 1500, "unit": "ms" }`.
 - An exact factor is a `bigint` in the library. A procedure gives it as a decimal string.
 - `quantity.multiplyUnits` and `quantity.divideUnits` cancel the units that two amounts share: `USD/wk` times `wk` is `USD`.
+- A count of decimal places (`decimals` or `digits`) is a whole number, and 100 at most. Another count gives `VALIDATION_ERROR` before the function starts.
+- A negative `decimals` of `quantity.round` rounds to tens or hundreds. The least is -100.
 - A conversion between two units of different kinds throws an error. The procedure `whyNotConvertible` gives the reason as text.
 
 `quantityManifest` gives the names, the schemas and the effects of each procedure.

@@ -123,6 +123,14 @@ describe("the telemetry of a command, with an SDK", () => {
     expect(await toolRecords()).toEqual([]);
   });
 
+  it("gives its operation to the span of the program", async () => {
+    const { tool, ctx, shell } = setup();
+    await tool.run(["build"], {}, ctx);
+    await tool.run(["other"], {}, ctx);
+    expect(shell.calls.map((call) => call["operation"])).toEqual(["build", undefined]);
+    expect("operation" in shell.calls[1]!).toBe(false);
+  });
+
   it("names the span after the tool alone when the command has no operation", async () => {
     const { tool, ctx } = setup();
     await tool.run(["other"], {}, ctx);

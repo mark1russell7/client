@@ -14,11 +14,48 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanKind } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod, tracingInterceptor } from "@procedures/client";
+import { exportsModule, type ExportsManifest } from "@procedures/compiler";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { coevalManifest, coevalLayersManifest, coevalQueryManifest, coevalVersionsManifest, coevalModule } from "./module.js";
 
-const registry = createRegistry(coevalModule);
+/** A document of the tests of `decide`: a list of words. A change adds one word at the end. */
+const WORDS: versions.ChangeAlgebra<readonly string[], string, string> = {
+  empty: () => [],
+  diff: (before, after) => after.slice(before.length),
+  apply: (doc, changes) => (changes.includes("") ? { tag: "err", error: ["an empty word"] } : { tag: "ok", value: [...doc, ...changes] }),
+  read: (data) => ({ tag: "ok", value: data as readonly string[] }),
+  changeText: (change) => `add ${change}`,
+  problemText: (problem) => problem,
+};
+
+/** The functions of `WORDS` with the parameters of each one. */
+const WORD_PARAMS = { empty: [], diff: ["before", "after"], apply: ["doc", "changes"], read: ["data"], changeText: ["change", "before"], problemText: ["problem"] } as const;
+
+/** The functions of `WORDS` as pure procedures, because a sub-program calls only the pure procedures of a manifest. */
+const WORDS_MANIFEST: ExportsManifest = {
+  format: "procedures-exports/1",
+  package: "fixture",
+  entry: ".",
+  namespace: ["fixture"],
+  $defs: {},
+  procedures: Object.entries(WORD_PARAMS).map(([name, names]) => ({
+    name,
+    path: ["fixture", name],
+    params: [...names],
+    input: { type: "object", properties: Object.fromEntries(names.map((one) => [one, {}])), required: [...names], additionalProperties: false },
+    output: {},
+    effects: { reads: [], writes: [] },
+  })),
+  exempt: [],
+  others: { classes: [], values: 0, types: 0 },
+};
+/** `WORDS` as data: one sub-program for each function. */
+const WORDS_DATA = Object.fromEntries(
+  Object.entries(WORD_PARAMS).map(([name, names]) => [name, { $proc: ["fixture", name], input: Object.fromEntries(names.map((one) => [one, { $ref: one }])), $when: "$never" }]),
+);
+
+const registry = createRegistry(coevalModule, exportsModule(WORDS_MANIFEST, { ...WORDS }, { name: "fixture" }));
 const call = async <T>(name: string, input: unknown): Promise<T> => {
   const path = ["coeval", ...name.split(".")];
   return (await outputValue(await invokePath(path, input, { registry }), path)) as T;
@@ -95,6 +132,25 @@ describe("the generated procedures of coeval", () => {
     expect(await call("versions.canUndo", { history: edited })).toBe(true);
     expect(await call("versions.undo", { history: edited })).toMatchObject({ present: { a: 1 }, future: [{ a: 2 }] });
     expect(await call("versions.versionId", { subject: "doc", version: 3 })).toBe(versions.versionId("doc", 3));
+  });
+
+  it("decides a proposal from the head with its version and the base of the proposal", async () => {
+    const head = { version: 2, doc: ["a", "b"] };
+    const proposal = { base: 1, changes: ["c", "d"] };
+    const decided = await call("versions.decide", { algebra: WORDS_DATA, head, proposal, keep: [1] });
+    expect(decided).toEqual(json(versions.decide(WORDS, head, proposal, [1])));
+    expect(decided).toMatchObject({ tag: "ok", value: { doc: ["a", "b", "d"], kept: ["d"], decisions: ["dropped", "kept"], changes: ["d"] } });
+    for (const other of [{ ...proposal, base: 3 }, { ...proposal, changes: ["c", ""] }]) {
+      const refused = versions.decide(WORDS, head, other, [1]);
+      expect(refused.tag).toBe("err");
+      expect(await call("versions.decide", { algebra: WORDS_DATA, head, proposal: other, keep: [1] })).toEqual(json(refused));
+    }
+  });
+
+  it("refuses the input of `decide` before the change: the field now, and a proposal with no base", async () => {
+    const head = { version: 1, doc: ["a"] };
+    const old = [{ algebra: WORDS_DATA, now: ["a"], proposal: { base: 1, changes: ["b"] }, keep: [0] }, { algebra: WORDS_DATA, head, proposal: { changes: ["b"] }, keep: [0] }];
+    for (const input of old) await expect(call("versions.decide", input)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("tells the name of a layer", async () => {

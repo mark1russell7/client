@@ -19,7 +19,7 @@ A host registers the procedures with `createRegistry(optionalSchemaModule)`, or 
 The package has 3 procedures in the namespace `optional.schema`. Each procedure has no effects: it reads nothing and writes nothing.
 
 - `optional.schema.pointerText` gives the JSON Pointer of a path, for example the path of an error of `optional.read`.
-- `optional.schema.checkSchema` checks one value against a schema in one call. It gives the value, the problems of the schema or the errors of the value.
+- `optional.schema.checkSchema` checks one value against a schema in one call. It gives the value, the problems of the schema or the errors of the value. For a schema or a value of a different person, set `patterns` to `linear`. Set the limits `maxDepth`, `maxSteps` and `maxErrors` too. With `errors: "first"`, the check stops at the first bad field.
 - `optional.schema.schemaDecoder` is one procedure with the inputs of two calls. It makes a decoder from a checker, and it decodes the input `value`. The checker is a sub-program: one call of a pure procedure, as data. It reads the value as `{ "$ref": "value" }`.
 - The JSON Schemas of the input and the output come from the types. A named type has one definition in `$defs`.
 
