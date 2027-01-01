@@ -13,7 +13,7 @@ import { parseArgs } from "node:util";
 import { MongoClient } from "mongodb";
 import type { MongoDocumentStorage } from "../src/storage/document-storage.js";
 import { SEPARATOR } from "../src/storage/document-storage.js";
-import { BURST_AT_MS, BURST_MS, CONTROL_COLLECTIONS, COPY_ARMS, FIRST_LOAD_SPLIT, GRACE_MS, TENANT_ARMS, TENANT_BYTES, WARM_GROUP, WINDOW_MS, WRITE_CONFLICT, firstLoadCollection, writesInFlightOf, firstLoadOf, parseTenantCase, tenantOf, type FirstLoadWrite, type TenantArm } from "./tenant-cases.js";
+import { BURST_AT_MS, BURST_MS, CONTROL_COLLECTIONS, COPY_ARMS, FIRST_LOAD_SPLIT, GRACE_MS, PARTITION_ARMS, PARTITION_BASE_ARM, TENANT_ARMS, TENANT_BYTES, WARM_GROUP, WINDOW_MS, WRITE_CONFLICT, firstLoadCollection, writesInFlightOf, firstLoadOf, parseTenantCase, tenantOf, type FirstLoadWrite, type TenantArm } from "./tenant-cases.js";
 import { planOf } from "./tenant-plan.js";
 
 const { values } = parseArgs({
@@ -30,7 +30,9 @@ const url = process.env["MONGO_TEST_URL"];
 if (!TENANT_ARMS.includes(arm as TenantArm) || !caseName || !seed || !meText || !database || !url) throw new RangeError("this writer needs --arm, --case, --seed, --me, --database and MONGO_TEST_URL");
 const me = Number(meText);
 // An arm of the suite `tenant-separate` or `tenant-forms` uses a copy of the store, which its run writes next to the source
-const source = COPY_ARMS.includes(arm as string) ? `../src/storage/document-storage.${arm}.ts` : "../src/storage/document-storage.ts";
+// The base arm of the gate row uses the source of the base commit, in the folder `base`
+const source = arm === PARTITION_BASE_ARM ? "../base/src/storage/document-storage.ts" : COPY_ARMS.includes(arm as string) ? `../src/storage/document-storage.${arm}.ts` : "../src/storage/document-storage.ts";
+const partitioned = PARTITION_ARMS.includes(arm as string);
 const { MongoDocumentStorage: Storage } = (await import(source)) as typeof import("../src/storage/document-storage.js");
 const kase = parseTenantCase(caseName);
 const WARM_LIMIT_MS = 30_000;
@@ -82,7 +84,7 @@ type Store = MongoDocumentStorage<{ text: string }>;
 const stores: Store[] = Array.from({ length: kase.active }, (_, tenant) => {
   const collection = arm === "control" ? `docs${tenant % CONTROL_COLLECTIONS}` : "docs";
   // The arm `partition` gives each partition its own counter and its own write queue (roadmap CLI-96)
-  return new Storage<{ text: string }>({ collection, partition: `t${tenant}`, db: () => db, client: () => client, ...bound, ...(arm === "partition" ? { sequence: "partition" as const } : {}) });
+  return new Storage<{ text: string }>({ collection, partition: `t${tenant}`, db: () => db, client: () => client, ...bound, ...(partitioned ? { sequence: "partition" as const } : {}) });
 });
 const text = "x".repeat(TENANT_BYTES);
 
@@ -92,7 +94,7 @@ const warmFrom = performance.now();
 // One collection takes them one at a time, because an arm with no queue has nothing else that holds them back.
 // The arm `partition` has a queue and a counter for each store, so it takes them in groups of `WARM_GROUP`.
 if (arm === "control") await Promise.all(stores.map((store) => store.set(`first${me}`, { text })));
-else if (arm === "partition") for (let at = 0; at < stores.length; at += WARM_GROUP) await Promise.all(stores.slice(at, at + WARM_GROUP).map((store) => store.set(`first${me}`, { text })));
+else if (partitioned) for (let at = 0; at < stores.length; at += WARM_GROUP) await Promise.all(stores.slice(at, at + WARM_GROUP).map((store) => store.set(`first${me}`, { text })));
 else for (const store of stores) await store.set(`first${me}`, { text });
 
 // A first load is the first write of its stores in this process, so its stores start in the load. Its collections exist, as they do in a live app.
@@ -104,7 +106,7 @@ if (kase.firstLoads > 0) {
 }
 // The arm `partition` measures the counter of each partition (roadmap CLI-96). A store without the option `sequence` ignores
 // the option and writes the counter of the collection, so the arm stops here and does not give the numbers of the wrong store.
-if (arm === "partition" && !(await db.collection("__storage_counters").findOne({ _id: `seq${SEPARATOR}docs${SEPARATOR}t0` as never }))) {
+if (partitioned && !(await db.collection("__storage_counters").findOne({ _id: `seq${SEPARATOR}docs${SEPARATOR}t0` as never }))) {
   throw new Error("the arm partition found no counter for the partition t0: the store of this tree has no option sequence (CLI-96)");
 }
 const warmMs = performance.now() - warmFrom;

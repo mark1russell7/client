@@ -147,6 +147,8 @@ export const mcpNamespaces: readonly string[] = [
  *   They stay out of the tools for the same reason. `sink.logsPage` and `sink.tracesPage` do too: a model reads `sink.logs` and `sink.traces`.
  * - `sink.addNote`, `sink.changeNote` and `sink.deleteNote` write the notes of the sink, and `sink.retireService` writes a
  *   retire record. `sink.addSilence` and `sink.endSilence` write the silences of its alerts. The `sink` tools only read.
+ * - `json.mergeThreeWay` joins two changes of one value for a program that has the three values. An agent seldom has them, and
+ *   each tool has a cost in the list that the model reads.
  * - The generated procedures of `@mark1russell7/cue` (`cueManifest`) with a field that has no
  *   description (`proceduresWithoutText` of `@procedures/compiler`). A tool shows the description of
  *   each field to the model, and the home gives these descriptions in its doc comments. When the
@@ -154,6 +156,7 @@ export const mcpNamespaces: readonly string[] = [
  *   impl-mcp-dev take it. At this time, 14 of them are tools next to the five hand-written ones.
  */
 export const mcpExclude: readonly string[] = [
+  "json.mergeThreeWay",
   "docker.prune",
   "docker.push",
   "docker.volume.remove",

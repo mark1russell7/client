@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/optional 1.10.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/optional 1.12.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/optional",
-  "version": "1.10.1",
+  "version": "1.12.0",
   "entry": "./schema",
   "namespace": [
     "optional",
@@ -151,7 +151,7 @@ export const manifest: ExportsManifest = {
         },
         "keyword": {
           "type": "string",
-          "description": "The keyword that refuses the field, for example `type` or `required`. A schema `false` at the root gives `false`."
+          "description": "The keyword that refuses the field, for example `type` or `required`. A schema `false` at the root gives `false`. A check that stops at a limit gives the name of the limit: `maxDepth`, `maxSteps` or `maxErrors`. A value that JSON does not have gives `values`, the name of the option that refuses it."
         },
         "schemaPointer": {
           "type": "string",
@@ -197,6 +197,39 @@ export const manifest: ExportsManifest = {
           "properties": {},
           "additionalProperties": {},
           "description": "More schema documents, each at its address. A `$ref` of the schema can refer to them. The checker does not fetch a document. An address is the base URI of its document, and an `$id` of the document adds a second address."
+        },
+        "patterns": {
+          "enum": [
+            "any",
+            "linear"
+          ],
+          "description": "The rule for the regular expressions of `pattern` and `patternProperties`."
+        },
+        "values": {
+          "enum": [
+            "any",
+            "json"
+          ],
+          "description": "The rule for a value that JSON does not have, for example a `Date`, `NaN` or a field with the value `undefined`."
+        },
+        "errors": {
+          "enum": [
+            "all",
+            "first"
+          ],
+          "description": "The errors of a bad value: `all`, the default, or `first`. With `first`, the check stops at the first bad field."
+        },
+        "maxDepth": {
+          "type": "number",
+          "description": "The most levels of schemas in schemas, in the schema and in a check. In a check, each step into a field or an item is one level. Each step through a `$ref`, an `allOf` or another keyword that holds a schema is one level too."
+        },
+        "maxSteps": {
+          "type": "number",
+          "description": "The most steps of one check. One schema on one place of the value is one step. The checker also counts the compared records and lists, and one step for 16 fields, names or characters that it reads. With the rule `linear` for patterns, it counts the upper bound of the steps of each pattern in the same way."
+        },
+        "maxErrors": {
+          "type": "number",
+          "description": "The most errors of one check, and the most problems of one schema. A check with more errors gives one more error, which names the limit."
         }
       }
     },
@@ -213,7 +246,7 @@ export const manifest: ExportsManifest = {
         },
         "keyword": {
           "type": "string",
-          "description": "The keyword of the problem. A value that is not a schema gives an empty text."
+          "description": "The keyword of the problem, or the name of the option. A value that is not a schema gives an empty text."
         },
         "problem": {
           "type": "string",
@@ -307,7 +340,7 @@ export const manifest: ExportsManifest = {
           },
           "options": {
             "$ref": "#/$defs/SchemaOptions",
-            "description": "The documents that a `$ref` refers to."
+            "description": "The same options as for `schemaChecker`. They are data too, but do not take them from a remote caller:\nthe options select the limits and the rule for patterns."
           }
         },
         "required": [
@@ -372,7 +405,7 @@ export const manifest: ExportsManifest = {
         "schema",
         "schemaDecoder"
       ],
-      "description": "This function makes a decoder of the entry `/read` from a checker. The decoder gives the first error of the checker as a `DecodeError`. Thus the checker goes where a decoder goes, for example in the shape of `decodeFields`. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "description": "This function makes a decoder of the entry `/read` from a checker. The decoder gives the first error of the checker as a `DecodeError`. It stops at the first bad field, also with a checker that gives all errors. Thus the checker goes where a decoder goes, for example in the shape of `decodeFields`. The procedure calls the function that it gives with the inputs value, and gives the result.",
       "params": [
         "checker"
       ],
@@ -442,7 +475,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 3,
-    "types": 6
+    "values": 4,
+    "types": 7
   }
 };

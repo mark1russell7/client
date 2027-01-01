@@ -193,17 +193,16 @@ export async function inRoot(root: ResolvedRoot, path: string, procedure: Proced
  * It does the check of `inRoot()`, and it also examines the entry itself, because these operations
  * do not follow the last link of the path:
  * - The entry must be in the root. A link outside the root that leads into the root is refused.
- * - The entry must not be the root. With `allowRoot`, the root is a correct entry: a copy into the
- *   root adds entries and removes nothing.
+ * - The entry must not be the root.
  */
-export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options: { allowRoot?: boolean } = {}): Promise<string> {
+export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string> {
   const absolute = await inRoot(root, path, procedure);
   const isFolder = isSamePath(absolute, root.folder);
   const entry = isFolder ? root.real : join(await realPathOf(dirname(absolute)), basename(absolute));
   if (!isInside(root.real, entry)) {
     throw outsideRoot(procedure, `the entry ${JSON.stringify(path)} is a symlink outside the root ${root.folder}`);
   }
-  if (options.allowRoot !== true && isSamePath(entry, root.real)) {
+  if (isSamePath(entry, root.real)) {
     throw outsideRoot(procedure, `the path ${JSON.stringify(path)} is the root ${root.folder} itself, and this procedure cannot remove, move or replace it`);
   }
   return absolute;

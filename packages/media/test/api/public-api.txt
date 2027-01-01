@@ -7,6 +7,7 @@
 ## . (dist/index.d.ts): names
 
 type ByteRange: .#ByteRange
+type CheckedMediaStore: .#CheckedMediaStore
 DEFAULT_MAX_EMBEDDED_BYTES: .#DEFAULT_MAX_EMBEDDED_BYTES
 type EmbedOptions: .#EmbedOptions
 type FileText: .#FileText
@@ -26,9 +27,11 @@ MEDIA_JOURNAL_EVENT: .#MEDIA_JOURNAL_EVENT
 MEDIA_REF_KEY: .#MEDIA_REF_KEY
 MEDIA_SCOPE: .#MEDIA_SCOPE
 MEDIA_STATES: .#MEDIA_STATES
+MEDIA_TIMEOUT_EVENT: .#MEDIA_TIMEOUT_EVENT
 MEDIA_UPLOAD_BUCKETS: .#MEDIA_UPLOAD_BUCKETS
 MEDIA_UPLOAD_BYTES: .#MEDIA_UPLOAD_BYTES
 MEDIA_UPLOAD_DURATION: .#MEDIA_UPLOAD_DURATION
+MEDIA_UPLOAD_TIMEOUTS: .#MEDIA_UPLOAD_TIMEOUTS
 type ManagedMediaStore: .#ManagedMediaStore
 MediaCall: .#MediaCall
 MediaChunkInput: .#MediaChunkInput
@@ -195,13 +198,19 @@ verifyMedia: ./copy#verifyMedia
 
 ## ./upload (dist/upload.d.ts): names
 
+CALL_LIMIT_MAX_MS: ./upload#CALL_LIMIT_MAX_MS
+CALL_LIMIT_MS: ./upload#CALL_LIMIT_MS
+CALL_LIMIT_OTHER_MS: ./upload#CALL_LIMIT_OTHER_MS
+type CallLimitOptions: ./upload#CallLimitOptions
 DEFAULT_HASH_CHUNK_BYTES: ./upload#DEFAULT_HASH_CHUNK_BYTES
 DEFAULT_UPLOAD_BACKOFF: ./upload#DEFAULT_UPLOAD_BACKOFF
 DEFAULT_UPLOAD_CHUNK_BYTES: ./upload#DEFAULT_UPLOAD_CHUNK_BYTES
 MediaBytesOf: ./upload#MediaBytesOf
 MediaCall: ./upload#MediaCall
+MediaCallTimeout: ./upload#MediaCallTimeout
 type MediaIdOptions: ./upload#MediaIdOptions
 type MediaNetwork: ./upload#MediaNetwork
+type MediaSend: ./upload#MediaSend
 MediaUploadError: ./upload#MediaUploadError
 MediaUploadErrorCode: ./upload#MediaUploadErrorCode
 MediaUploadProgress: ./upload#MediaUploadProgress
@@ -212,6 +221,7 @@ UploadMediaOptions: ./upload#UploadMediaOptions
 browserNetwork: ./upload#browserNetwork
 createOwnerToken: .#createOwnerToken
 isRetryableUploadError: ./upload#isRetryableUploadError
+limitCalls: ./upload#limitCalls
 mediaIdOf: ./upload#mediaIdOf
 uploadMedia: ./upload#uploadMedia
 
@@ -269,6 +279,11 @@ export interface ByteRange {
     readonly end: number;
 }
 
+### .#CheckedMediaStore
+export interface CheckedMediaStore extends HostMediaStore {
+    has(id: string): Promise<boolean>;
+}
+
 ### .#DEFAULT_MAX_EMBEDDED_BYTES
 export declare const DEFAULT_MAX_EMBEDDED_BYTES = 65536;
 
@@ -321,6 +336,7 @@ export declare const MEDIA_ATTRIBUTES: {
     readonly bytes: "procedures.media.bytes";
     readonly uploadStart: "procedures.media.upload.start";
     readonly uploadRetries: "procedures.media.upload.retries";
+    readonly limitMs: "procedures.media.upload.limit_ms";
     readonly copy: "procedures.media.copy";
     readonly files: "procedures.media.files";
     readonly chunks: "procedures.media.chunks";
@@ -352,6 +368,9 @@ export declare const MEDIA_SCOPE = "@procedures/media";
 ### .#MEDIA_STATES
 export declare const MEDIA_STATES: readonly ["pending", "partial", "complete", "embedded", "linked"];
 
+### .#MEDIA_TIMEOUT_EVENT
+export declare const MEDIA_TIMEOUT_EVENT = "procedures.media.upload.timeout";
+
 ### .#MEDIA_UPLOAD_BUCKETS
 export declare const MEDIA_UPLOAD_BUCKETS: readonly number[];
 
@@ -360,6 +379,9 @@ export declare const MEDIA_UPLOAD_BYTES = "procedures.media.upload.bytes";
 
 ### .#MEDIA_UPLOAD_DURATION
 export declare const MEDIA_UPLOAD_DURATION = "procedures.media.upload.duration";
+
+### .#MEDIA_UPLOAD_TIMEOUTS
+export declare const MEDIA_UPLOAD_TIMEOUTS = "procedures.media.upload.timeouts";
 
 ### .#ManagedMediaStore
 export interface ManagedMediaStore extends ReadableMediaStore {
@@ -1309,7 +1331,7 @@ export interface MediaStoreOptions {
 }
 
 ### ./store#mediaStore
-export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): HostMediaStore;
+export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): CheckedMediaStore;
 
 ### ./text#FileTextOptions
 export interface FileTextOptions {
@@ -1335,6 +1357,23 @@ export declare function fileTextReader(options?: FileTextReaderOptions): FileTex
 ### ./text#officeXmlText
 export declare function officeXmlText(xml: string): string;
 
+### ./upload#CALL_LIMIT_MAX_MS
+export declare const CALL_LIMIT_MAX_MS = 240000;
+
+### ./upload#CALL_LIMIT_MS
+export declare const CALL_LIMIT_MS = 60000;
+
+### ./upload#CALL_LIMIT_OTHER_MS
+export declare const CALL_LIMIT_OTHER_MS = 150000;
+
+### ./upload#CallLimitOptions
+export interface CallLimitOptions {
+    readonly firstMs?: number | undefined;
+    readonly maxMs?: number | undefined;
+    readonly otherMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
 ### ./upload#DEFAULT_HASH_CHUNK_BYTES
 export declare const DEFAULT_HASH_CHUNK_BYTES: number;
 
@@ -1349,6 +1388,16 @@ export type MediaBytesOf = (id: string, range: ByteRange) => Uint8Array | Promis
 
 ### ./upload#MediaCall
 export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
+
+### ./upload#MediaCallTimeout
+export declare class MediaCallTimeout extends Error {
+    readonly name = "MediaCallTimeout";
+    readonly code = "unavailable";
+    readonly retryable = true;
+    readonly network = true;
+    readonly limitMs: number;
+    constructor(limitMs: number);
+}
 
 ### ./upload#MediaIdOptions
 export interface MediaIdOptions {
@@ -1366,6 +1415,9 @@ export interface MediaNetwork {
     online(): boolean;
     onOnline(listener: () => void): () => void;
 }
+
+### ./upload#MediaSend
+export type MediaSend<S extends MediaUploadSignal = MediaUploadSignal> = (path: readonly string[], input: unknown, signal: S) => Promise<unknown>;
 
 ### ./upload#MediaUploadError
 export declare class MediaUploadError extends Error {
@@ -1445,6 +1497,9 @@ export declare function browserNetwork(): MediaNetwork | undefined;
 
 ### ./upload#isRetryableUploadError
 export declare function isRetryableUploadError(error: unknown): boolean;
+
+### ./upload#limitCalls
+export declare function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send: MediaSend<S>, options?: CallLimitOptions): MediaCall;
 
 ### ./upload#mediaIdOf
 export declare function mediaIdOf(read: (range: ByteRange) => Uint8Array | Promise<Uint8Array>, options: MediaIdOptions): Promise<string>;

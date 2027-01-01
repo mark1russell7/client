@@ -62,9 +62,11 @@ export {
   MEDIA_FAILURE_EVENT,
   MEDIA_JOURNAL_EVENT,
   MEDIA_SCOPE,
+  MEDIA_TIMEOUT_EVENT,
   MEDIA_UPLOAD_BUCKETS,
   MEDIA_UPLOAD_BYTES,
   MEDIA_UPLOAD_DURATION,
+  MEDIA_UPLOAD_TIMEOUTS,
   type MediaOutcome,
 } from "./telemetry.js";
 
@@ -75,6 +77,7 @@ export {
   isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
+  type CheckedMediaStore,
   type HostMediaStore,
   type ManagedMediaStore,
   type MediaChunkResult,

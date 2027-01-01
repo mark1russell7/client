@@ -11,6 +11,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exposePatterns, peerModule, type PeerAddress, type ProcedureModule } from "@procedures/client";
+import { longFetch } from "@procedures/http";
 import { errorMessage } from "@mark1russell7/text";
 import type { PeerConfig } from "./config.js";
 
@@ -35,7 +36,7 @@ export interface LoadedPeers {
 export interface LoadPeersOptions {
   /** The time limit of the read of each manifest, in milliseconds. The default is `DEFAULT_PEER_TIMEOUT_MS`. */
   readonly timeoutMs?: number | undefined;
-  /** The fetch function of the requests. The default is the global `fetch`. */
+  /** The fetch function of the requests. The default is `longFetch` of `@procedures/http`, which has no time limit for an answer. */
   readonly fetch?: typeof fetch | undefined;
   /** The folder of a relative path of a discovery file. The default is the folder of the process. */
   readonly cwd?: string | undefined;
@@ -110,7 +111,7 @@ export async function loadPeers(peers: readonly PeerConfig[], options: LoadPeers
           name: `peer:${peer.name}`,
           address: peerAddress(peer.source, options.cwd),
           signal: AbortSignal.timeout(timeoutMs),
-          ...(options.fetch !== undefined ? { fetch: options.fetch } : {}),
+          fetch: options.fetch ?? longFetch,
         });
         const kept = filterPeerModule(module, peer.tools);
         return { peer, module: kept.module, hidden: kept.hidden };

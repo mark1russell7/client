@@ -69,7 +69,44 @@ describe("@procedures/conventions", () => {
 
   it("refuses, under a file root, each procedure whose input can name a file outside the root", () => {
     const refused = conventionsModule.procedures.filter((procedure) => (procedure.metadata as { fsRoot?: { refuse?: string } }).fsRoot?.refuse !== undefined);
-    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["globFolders", "isServerPackage", "packageFolders", "reportFolders", "repositoryIsPublic", "runChecks", "runFix"]);
+    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual([
+      "fixRepository",
+      "globFolders",
+      "isServerPackage",
+      "mergeViews",
+      "packageFolders",
+      "publishedPackages",
+      "pullRequestChange",
+      "reportFolders",
+      "repositoryIsPublic",
+      "runChecks",
+      "runFix",
+      "selectFromGit",
+      "templateTexts",
+    ]);
+  });
+
+  it("names the effects of each procedure that reads files, writes files or starts a program", () => {
+    const effects = Object.fromEntries(conventionsManifest.procedures.flatMap(({ name, effects: { reads = [], writes = [] } = {} }) => (reads.length + writes.length === 0 ? [] : [[name, [reads.join(" "), writes.join(" ")]]])));
+    const all = "fs process network clock env";
+    expect(effects).toEqual({
+      fixRepository: [all, "fs"],
+      globFolders: ["fs", ""],
+      hasFile: ["fs", ""],
+      isServerPackage: ["fs", ""],
+      licenseFileOf: ["fs", ""],
+      mergeViews: ["fs process env", "fs"],
+      packageFolders: ["fs", ""],
+      publishedPackages: ["fs", ""],
+      readConfig: ["fs", ""],
+      readJsonc: ["fs", ""],
+      readOverlay: ["fs", ""],
+      repositoryIsPublic: ["fs", ""],
+      runChecks: [all, ""],
+      runFix: [all, "fs"],
+      templateTexts: ["fs", ""],
+      workspaceGlobs: ["fs", ""],
+    });
   });
 
   it("refuses an input that does not match the schema", async () => {
@@ -98,8 +135,8 @@ describe("@procedures/conventions", () => {
     expect(home.maskText(text)).toHaveLength(text.length);
   });
 
-  it("keeps each procedure of the root entry: 145 procedures, 19 exemptions", () => {
-    expect(conventionsManifest.procedures).toHaveLength(145);
+  it("keeps each procedure of the root entry: 175 procedures, 22 exemptions", () => {
+    expect(conventionsManifest.procedures).toHaveLength(175);
     expect(conventionsManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "callPermissionsRule",
       "createContext",
@@ -108,6 +145,7 @@ describe("@procedures/conventions", () => {
       "globToRegExp",
       "installHook",
       "npmLookup",
+      "npmManifests",
       "parseConfig",
       "parseRuleConfig",
       "prePush",
@@ -116,9 +154,11 @@ describe("@procedures/conventions", () => {
       "runGit",
       "runGitShow",
       "runPrePushArgs",
+      "securityBumpsRule",
       "sharedDocsRule",
       "showFiles",
       "signaturesOf",
+      "steLint",
       "unreleasedChangeRule",
     ]);
     for (const procedure of conventionsManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["conventions"]);

@@ -18,7 +18,7 @@
 import { BackupError, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { createSha256 } from "@mark1russell7/rigor-generators";
 import { isMediaId } from "./document.js";
-import { DOC_PREFIX, FILE_PREFIX, fileRef, lockOf, parseJson, storedBytesOf, writeStoredBytes } from "./records.js";
+import { DOC_PREFIX, FILE_PREFIX, lockOf, readStoredBytes, writeStoredBytes } from "./records.js";
 import { MEDIA_ATTRIBUTES, observedMediaCall, type MediaCallReport, type MediaObserveOptions } from "./telemetry.js";
 
 /** The code of a copy that lost a file or a chunk, or that has a bad one. It is also the `error.type` of the telemetry. */
@@ -138,18 +138,6 @@ async function namesOf(blobs: BlobStore, prefix: string): Promise<string[]> {
 }
 
 const fileIds = async (blobs: BlobStore): Promise<string[]> => (await namesOf(blobs, FILE_PREFIX)).filter(isMediaId);
-
-/** This function gives the record of a file, or the state of a record that is not there or not correct. */
-async function readStoredBytes(blobs: BlobStore, id: string): Promise<StoredBytes | Found["state"]> {
-  const bytes = await blobs.refs.get(fileRef(id));
-  if (bytes === undefined) return "missing";
-  try {
-    return storedBytesOf(parseJson(bytes), id) ?? "bad";
-  } catch {
-    // The bytes are not UTF-8 or not JSON. An error of the store itself came from the read above.
-    return "bad";
-  }
-}
 
 /** This function gives the bytes of a chunk, or the state of a chunk that is not there or not correct. */
 async function chunkOf(blobs: BlobStore, chunk: StoredBytes["chunks"][number]): Promise<Uint8Array | Found["state"]> {

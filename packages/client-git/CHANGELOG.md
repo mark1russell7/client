@@ -1,5 +1,24 @@
 # @procedures/git
 
+## 0.78.3
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+
+## 0.78.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+
 ## 0.78.1
 
 ### Patch Changes

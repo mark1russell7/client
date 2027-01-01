@@ -84,6 +84,18 @@ Each call of a hand-written procedure gives an internal span, one point of the h
 
 No signal holds an id of the graph. The library itself has no telemetry.
 
+## The speed of a call
+
+The command `bench/route-gate.ts` times `highways.route` against the router of the library. It uses a graph with 10 boxes and one with 40 boxes. A call can take at most 1.5 times the time of the library. `@mark1russell7/rigor-bench` gives the verdict, with a second run of the library as the noise.
+
+The command reads a clock, so start it on a computer with no other work. Build the package and its dependencies first. Then use this command in `packages/highways`:
+
+```bash
+node --import tsx bench/route-gate.ts
+```
+
+With `--times 2`, each call routes the graph two times, and the command must fail. The tests of the package give the gate made-up times. In CI, one test also reads the clock, and it fails only when a call is too slow. A read with too much noise writes a warning into the summary of the job. No workflow starts the command yet.
+
 ## The functions with no procedure
 
 142 functions have no generated procedure. JSON cannot carry a function, a class instance or an object with methods. The file `wraps.unwrapped.json` gives the reason for each one.

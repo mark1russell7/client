@@ -1,0 +1,42 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 7aacc4266..5d0a9f757 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -82,7 +82,7 @@ jobs:
+       - run: pnpm typecheck
+       - run: pnpm lint:ste
+       # PROCEDURES.md and PACKAGES.md come from the built registry (roadmap R47). They are views of
+-      # the build, so git does not keep them (scripts/generated-files.ts), and a merge of main cannot
++      # the build, so git does not keep them (generated-files.json), and a merge of main cannot
+       # make them stale. The step writes them and fails when a package does not load. The two files
+       # are the artifact generated-catalogs of each run.
+       - name: The catalogs list each package
+@@ -101,14 +101,13 @@ jobs:
+             packages/documentation/PROCEDURES.md
+             packages/documentation/PACKAGES.md
+           retention-days: 7
+-      # One rule for each file that a script writes (scripts/generated-files.ts): git does not keep a
+-      # view, and a record has one file for each package. The gate merges two branches that each add
+-      # a procedure in a fixture repository, and fails on a conflict or a stale file.
++      # One rule for each file that a script writes (generated-files.json): git does not keep a view,
++      # and a record has one file for each package. The gate calls the shared procedures of the
++      # conventions package. It merges two branches that each add a procedure in a fixture repository,
++      # and fails on a conflict or a stale file.
+       - name: The generated files merge with no conflict
+         if: ${{ !cancelled() }}
+-        run: |
+-          node --test scripts/check-generated-merge.test.ts
+-          node scripts/check-generated-merge.ts
++        run: node --test scripts/check-generated-merge.test.ts
+       # Each public package has a report of its public API in test/api/public-api.txt (roadmap R30,
+       # CLI-86). The reports come from the built .d.ts files. A changed or new report fails the run, and
+       # the reports are an artifact: review the diff, then commit them. The tool is the package
+diff --git a/scripts/check-generated-merge.ts b/scripts/check-generated-merge.ts
+deleted file mode 100644
+index a135c6226..000000000
+--- a/scripts/check-generated-merge.ts
++++ /dev/null
+@@ -1,3 +0,0 @@
+-// The workflow ci.yml still starts this path, so it starts the gate. notes/generated-files-ci.patch
+-// removes the line of the workflow and this file.
+-import "./check-generated-merge.test.ts";

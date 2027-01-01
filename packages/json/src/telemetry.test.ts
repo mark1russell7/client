@@ -17,6 +17,7 @@ describeCallTelemetry(
     capture: captureTelemetry(),
     cases: [
       { path: ["json", "query"], input: { value: { a: SECRET }, path: "a" }, secret: SECRET },
+      { path: ["json", "mergeThreeWay"], input: { base: { [SECRET]: 1 }, ours: { [SECRET]: SECRET }, theirs: {} }, secret: SECRET },
       { path: ["yaml", "parse"], input: { text: `${SECRET}: [1` }, error: "INVALID_YAML", secret: SECRET },
       { path: ["csv", "parse"], input: { text: `"${SECRET}` }, error: "INVALID_CSV", secret: SECRET },
     ],

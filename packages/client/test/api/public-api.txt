@@ -449,6 +449,7 @@ type TimeUnit: .#TimeUnit
 type TimeoutInterceptorOptions: .#TimeoutInterceptorOptions
 type TimeoutOverride: .#TimeoutOverride
 type TimerDefaults: .#TimerDefaults
+type ToolDescription: .#ToolDescription
 type ToolHintOverride: .#ToolHintOverride
 type ToolHints: .#ToolHints
 type ToolSurface: .#ToolSurface
@@ -1233,6 +1234,7 @@ type TimeUnit: .#TimeUnit
 type TimeoutInterceptorOptions: .#TimeoutInterceptorOptions
 type TimeoutOverride: .#TimeoutOverride
 type TimerDefaults: .#TimerDefaults
+type ToolDescription: .#ToolDescription
 type ToolHintOverride: .#ToolHintOverride
 type ToolHints: .#ToolHints
 type ToolSurface: .#ToolSurface
@@ -2053,6 +2055,7 @@ type StorageSetChange: .#StorageSetChange
 type StorageSort: .#StorageSort
 type StorageSortDirection: .#StorageSortDirection
 type StorageWriteOptions: .#StorageWriteOptions
+type ToolDescription: .#ToolDescription
 type ToolHintOverride: .#ToolHintOverride
 type ToolHints: .#ToolHints
 type TraceReason: .#TraceReason
@@ -2791,6 +2794,7 @@ export type ClientRunner<TReq = unknown, TRes = unknown> = (context: ClientConte
 export interface CollectionAdmission {
     admit?: AdmitItem | undefined;
     admitsAll?: ((invocation: Invocation, partition: string | undefined) => boolean | Promise<boolean>) | undefined;
+    rightsKey?: ((invocation: Invocation, partition: string | undefined) => string | undefined | Promise<string | undefined>) | undefined;
     guard?: CollectionWriteGuard | undefined;
     versionOf?: VersionOf<unknown> | undefined;
     maxScanned?: number | undefined;
@@ -3518,6 +3522,7 @@ export interface HiddenCall {
 export interface HintImages {
     readonly after?: ReadonlyMap<string, HintRowState> | undefined;
     readonly before?: ReadonlyMap<string, HintRowState> | undefined;
+    readonly between?: readonly ReadonlyMap<string, HintRowState>[] | undefined;
     readonly admission?: CollectionAdmission | undefined;
 }
 
@@ -4494,6 +4499,7 @@ export interface ProcedureEntry {
     readonly hasHandler: boolean;
     readonly deprecated?: boolean | undefined;
     readonly cli?: CliDescription | undefined;
+    readonly tool?: ToolDescription | undefined;
 }
 
 ### .#ProcedureError
@@ -5600,6 +5606,14 @@ export interface TimerDefaults {
         readonly stopGraceMs: number;
         readonly storageGraceMs: number;
     };
+}
+
+### .#ToolDescription
+export interface ToolDescription {
+    readonly title?: string | undefined;
+    readonly taskSupport?: "optional" | "required" | undefined;
+    readonly untrusted?: readonly string[] | undefined;
+    readonly toolHints?: ToolHintOverride | undefined;
 }
 
 ### .#ToolHintOverride

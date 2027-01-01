@@ -63,6 +63,7 @@
     "@procedures/ps": "workspace:*",
     "@procedures/room-view": "workspace:*",
     "@procedures/electrical": "workspace:*",
+    "@procedures/structures": "workspace:*",
     "@procedures/speech": "workspace:*",
     "@procedures/pdf": "workspace:*",
     "@procedures/peer": "workspace:*",

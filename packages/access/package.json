@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/access",
-  "version": "0.77.1",
+  "version": "0.77.2",
   "description": "The rights of a principal on a scope: access lists, owners, implied rights and conditions over a document, with the rules of the app as a policy, and the output filter of a host.",
   "keywords": [
     "procedures",
@@ -42,6 +42,11 @@
       "types": "./dist/app-rights.d.ts",
       "import": "./dist/app-rights.js",
       "default": "./dist/app-rights.js"
+    },
+    "./rights": {
+      "types": "./dist/rights.d.ts",
+      "import": "./dist/rights.js",
+      "default": "./dist/rights.js"
     },
     "./module": {
       "types": "./dist/module.d.ts",
@@ -89,7 +94,8 @@
   "client": {
     "procedures": "./dist/register.js",
     "browser": [
-      "./app-rights"
+      "./app-rights",
+      "./rights"
     ]
   },
   "dependencies": {

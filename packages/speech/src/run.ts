@@ -22,6 +22,7 @@ import {
 import { whisperArgs } from "./engine.js";
 import { parseWhisperJson } from "./parse.js";
 import { requireModel, WHISPER_CLI, type FindSpeechEngineOptions } from "./programs.js";
+import type { VoiceHostOptions } from "./say.js";
 import { isSilentRecording } from "./silence.js";
 import { segmentsRemoved, silenceChecked } from "./telemetry.js";
 import type { Transcript } from "./transcript.js";
@@ -33,6 +34,8 @@ export const DEFAULT_TIMEOUT_MS = 600_000;
 export interface SpeechHostOptions extends FindSpeechEngineOptions {
   /** The folder of the temporary folders (default: the temporary folder of the system). */
   readonly tempFolder?: string | undefined;
+  /** The settings of the voice (`speech.say`). Each setting that it does not name has its default, and not the setting of the transcription. */
+  readonly say?: VoiceHostOptions | undefined;
 }
 
 /** One transcription for the runner. */

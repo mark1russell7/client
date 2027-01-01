@@ -108,7 +108,9 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 - A chunk has 1 byte to 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so send chunks of 512 KiB or fewer.
 - `media.read` gives the bytes of a complete file. Without `length`, it gives the bytes to the end, at most 4 MiB.
 - The method `read` of a `MediaStore` is optional. A store without it gets no `media.read`. The store of `./store` has it.
-- The store of `./store` is a `HostMediaStore`. Its method `open(name)` gives the answer of `status` with no token. It is for a host that did its own check of the access, and no procedure uses it.
+- The store of `./store` is a `CheckedMediaStore`. Its method `open(name)` gives the answer of `status` with no token. It is for a host that did its own check of the access, and no procedure uses it.
+- Its method `has(id)` tells if the store has the record and each chunk of a complete file. It reads no chunk. It also operates over a byte store that only reads, for example a snapshot of a backup. No procedure uses it.
+- Each call of `has` gives a span `media.has` and a point of the histogram `procedures.media.duration`. A file that is not complete has the code `NO_FILE` or `NOT_COMPLETE`. An error of the store gives a log record with the trace context. No signal holds an id.
 - Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
 - The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
 
@@ -196,6 +198,26 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 - The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
 - While the browser has no network, a failed step waits for the network and does not count as a try. The option `network` replaces the network state of the browser.
 - Each upload gives a span `media.upload`, a point of the histogram `procedures.media.upload.duration` and a count of `procedures.media.upload.bytes`. A failure gives a log record with the trace context. No signal holds a name, an id or a token.
+
+### A time limit for each call
+
+A browser puts no time limit on a call. On a phone that changes its network, a call can get no answer and no error. `limitCalls()` ends such a call, and `uploadMedia()` then sends the same bytes again.
+
+```ts
+import { limitCalls, uploadMedia } from "@procedures/media/upload";
+
+const call = limitCalls((path, input, signal: AbortSignal) => send(path, input, signal));
+await uploadMedia(call, { name: "shelf-3", document, bytesOf });
+```
+
+- `send` is a function of the host. It gives the signal to `fetch`. Use one `call` for all the uploads of a page.
+- The limit of a chunk and of a status starts at 60 seconds (`firstMs`). Each lost call doubles it. Thus a slow network sends its chunk at a later try.
+- The longest limit is 240 seconds (`maxMs`) for each open chunk, because these chunks share the network. Three files at the same time have at most 720 seconds.
+- A chunk that ends in less than `firstMs` puts the first limit back, when it is as large as the largest lost chunk.
+- The first limit is for chunks of 512 KiB. For larger chunks (`chunkBytes`), give a longer `firstMs` and `maxMs`.
+- Each other call has at least 150 seconds (`otherMs`).
+- A call at its limit fails with a `MediaCallTimeout`, and `isRetryableUploadError` gives true for it.
+- Each such call is a point of the counter `procedures.media.upload.timeouts`, with its procedure in `rpc.method`. It also gives a WARN log record in the trace of the upload.
 
 ### An upload that goes on after a reload
 

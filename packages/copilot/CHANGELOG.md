@@ -1,5 +1,31 @@
 # @procedures/copilot
 
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies [e1c092a]
+  - @procedures/client@0.77.6
+  - @procedures/mcp-server@0.77.2
+
+## 0.77.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.5
+  - @procedures/mcp-server@0.77.1
+  - @procedures/shell@0.78.1
+
+## 0.77.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @procedures/client@0.77.4
+  - @procedures/mcp-server@0.77.1
+  - @procedures/shell@0.78.1
+
 ## 0.77.3
 
 ### Patch Changes

@@ -1,5 +1,53 @@
 # @procedures/datastore
 
+## 0.79.2
+
+### Patch Changes
+
+- 66351ec: Add the access rules of a store.
+  
+  - `@procedures/datastore/access` has the rules as data: the rights of holders on the store, on a container or on a field. `storeReach` gives the rights of one person. A rule narrows the rights that the host gives, and it does not widen them.
+  - `keyedRules` and `namedRules` change between the names of a person and the ids that a host keeps. So a rename opens nothing.
+  - `reachInCatalog` also closes a formula that reads a hidden field. `readsOfReach` gives the test of `readablePart`, and `draftReachOf` gives the rights of `checkDraft`.
+  - The procedures `datastore.access.check`, `datastore.access.name` and `datastore.access.reach` do the same for a caller with no import. The rights of an app have them in `tables.read`.
+  - `@procedures/access/rights` gives the class `Access` with no procedure and no schema, so a browser can use it.
+- Updated dependencies [66351ec]
+- Updated dependencies [66272ef]
+- Updated dependencies [e1c092a]
+  - @procedures/access@0.77.2
+  - @procedures/media@0.77.4
+  - @procedures/client@0.77.6
+
+## 0.79.1
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [1f7cb44]
+  - @procedures/client@0.77.5
+  - @procedures/fs@0.79.0
+  - @procedures/media@0.77.3
+
+## 0.79.0
+
+### Minor Changes
+
+- 7506b23: A call holds only its own root folder. Calls of two different roots do not wait for each other.
+  
+  - **Breaking:** the wait of a call for its root has a limit of 60,000 milliseconds. At the limit, the call gives `TIMEOUT`. Before, it waited with no limit.
+  - The wait of an archive procedure also ends at the abort of the signal of its call.
+  
+  Migration: an archive call waits before its work, so a client can start it again after `TIMEOUT`. A call of a store in a folder can wait for each of its steps. Read the state of the store before you start such a write again.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies [7506b23]
+- Updated dependencies [7506b23]
+  - @procedures/client@0.77.4
+  - @procedures/fs@0.78.0
+  - @procedures/media@0.77.2
+
 ## 0.78.2
 
 ### Patch Changes

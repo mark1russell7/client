@@ -33,7 +33,7 @@ jobs:
   # Its job changesets is the check of decision D13: a change of a published package needs a changeset.
   ci:
     name: CI
-    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
     secrets:
       CONVENTIONS_PRIVATE_NAMES: ${{ secrets.CONVENTIONS_PRIVATE_NAMES }}
     with:
@@ -70,12 +70,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       # The pnpm version comes from "packageManager" in package.json
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm build
       # One time for all Node versions: the types, and the writing rules (ASD-STE100) of the README
       # files and the doc comments.
@@ -319,12 +319,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm build
       # The storage and view tests of @procedures/mongo run against this MongoDB, so their coverage
       # counts. A single-node replica set: the materialized views need change streams.
@@ -345,7 +345,7 @@ jobs:
       # The scaffold test of mark runs cue-config, which needs the CUE binary
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
       - name: Install CUE
-        uses: mark1russell7/template/.github/actions/setup-cue@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+        uses: mark1russell7/template/.github/actions/setup-cue@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
@@ -442,12 +442,12 @@ jobs:
           test-commands: "1"
           name: mongo-replica
           port: "27018"
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm --filter "@procedures/mongo..." --filter "@procedures/datastore^..." build
       - name: The storage tests on MongoDB 7 (single-server)
         env:
@@ -533,12 +533,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm --filter "@procedures/datastore^..." build
       - name: The contract tests on Postgres 14
         env:
@@ -626,12 +626,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm --filter "@procedures/datastore^..." build
       - name: The contract tests on Redis 7
         env:
@@ -716,13 +716,13 @@ jobs:
           # The cases of PARTITION_GATE_CASES. The verdict reads that list, so a case with no job here reads "no read".
           echo 'cases=["200-p2","200-p4"]' >> "$GITHUB_OUTPUT"
           if ! git diff --quiet HEAD^1 HEAD -- packages/client-mongo/bench/partition-limits.json; then echo "limits=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
       # Only the root package: the script reads the lock file, the manifests and the workflow
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           args: --frozen-lockfile --filter mark1russell7-monorepo
       - name: Find the jobs whose inputs change
@@ -736,7 +736,7 @@ jobs:
         run: pnpm --filter @procedures/mongo exec vitest run bench/gate-verdict.test.ts
       - name: Test the verdict of the partitions
         if: steps.partition.outputs.changed == 'true' || steps.partition.outputs.limits == 'true'
-        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-limits.test.ts bench/partition-pairs.test.ts
+        run: pnpm --filter @procedures/mongo exec vitest run bench/partition-
       # A tighter limit and a new model are free. A looser limit needs a new reason in the file.
       - name: Check the file of limits against its base
         if: steps.partition.outputs.limits == 'true'
@@ -847,7 +847,7 @@ jobs:
           pattern: store-gate-more-*
           merge-multiple: true
           path: packages/client-mongo/bench-out
-      - uses: mark1russell7/template/.github/actions/gate-record@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           mode: start
       # A rerun is a further look that the level does not count. So the text states the attempt, and the
@@ -865,7 +865,7 @@ jobs:
           if [ "$status" = 1 ]; then echo "::error title=The speed gate blocks this change::$(jq -r .text gate-report.json)"; fi
           exit "$status"
       # A gate that blocks also keeps its record.
-      - uses: mark1russell7/template/.github/actions/gate-record@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         if: always()
         with:
           mode: upload
@@ -889,7 +889,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           needs: ${{ toJSON(needs) }}
           changes: none
@@ -898,10 +898,11 @@ jobs:
           gate: speed
 
   # The gate row of the partition store (roadmap CLI-96). A pull request that changes the source of the
-  # storage starts one job of 3 rounds for each case at 200 writes a second, with 2 and 4 processes. Each
-  # job reads against the frozen limit of its CPU model in bench/partition-limits.json, and the rung keeps
-  # its absolute reading. A case with no read on a model with a limit gets one more job. "No read" is red
-  # with its own text: it is not a block and not a pass.
+  # storage starts one job for each case at 200 writes a second, with 2 and 4 processes. Each job starts the
+  # store of the head and the store of its base commit in turn, for 12 rounds with a steady disk, and at most
+  # 24 rounds. The limit of the ratio is in bench/partition-limits.json. A case with no read gets one more
+  # runner. After that, "no read" is a warning and not red, because the runner makes the disk and the noise. The
+  # nightly partition-baseline.yml is red when 7 days gave no read.
   mongo-partition:
     name: MongoDB (the partition gate row, ${{ matrix.case }})
     needs: plan
@@ -917,15 +918,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/partition-gate-job
         with:
+          base: HEAD^1
           job: "1"
           case: ${{ matrix.case }}
           artifact: partition-gate-job-${{ matrix.case }}
 
   # The two ends of the bounds of the writes in flight that the gate row holds, PARTITION_BOUNDS in
   # bench/partition-limits.ts. The middle, the default bound of 8, is in the jobs before. These jobs have no
-  # limit of the p99: they read the aborts and the share of the plan against the control of the same job.
+  # limit of the p99: they read the aborts and the share of the plan against the base in the same job.
   mongo-partition-bounds:
     name: MongoDB (the partition gate row, ${{ matrix.bound }} writes in flight)
     needs: [plan, mongo-partition]
@@ -941,8 +944,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/partition-gate-job
         with:
+          base: HEAD^1
           job: ${{ matrix.bound }}
           case: 200-p2
           artifact: partition-gate-bound-${{ matrix.bound }}
@@ -971,8 +976,7 @@ jobs:
         id: look
         working-directory: packages/client-mongo
         run: |
-          node --import tsx bench/tenant-partition-report.ts --jobs bench-out --out look-report.json
-          node --import tsx bench/partition-gate.ts --jobs bench-out --report look-report.json --out look-gate.json --rerun "$GITHUB_OUTPUT" || true
+          node --import tsx bench/partition-gate.ts --jobs bench-out --out look-gate.json --rerun "$GITHUB_OUTPUT" || true
 
   mongo-partition-more:
     name: MongoDB (the second look of the partition gate row, ${{ matrix.case }})
@@ -989,8 +993,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/partition-gate-job
         with:
+          base: HEAD^1
           job: "2"
           case: ${{ matrix.case }}
           artifact: partition-gate-more-${{ matrix.case }}
@@ -1026,10 +1032,9 @@ jobs:
         working-directory: packages/client-mongo
         run: |
           status=0
-          node --import tsx bench/tenant-partition-report.ts --jobs bench-out --out partition-report.json
-          node --import tsx bench/partition-gate.ts --jobs bench-out --report partition-report.json --bounds bench-bounds --out partition-gate.json || status=$?
-          { echo '```json'; cat partition-gate.json || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$status" = 2 ]; then echo "::error title=The partition gate row has no read::$(jq -r .text partition-gate.json)"; fi
+          node --import tsx bench/partition-gate.ts --jobs bench-out --bounds bench-bounds --out partition-gate.json || status=$?
+          { jq -r .text partition-gate.json || true; echo; echo '```json'; cat partition-gate.json || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" = 2 ]; then echo "::error title=The partition gate row has a fault::$(jq -r .text partition-gate.json)"; fi
           if [ "$status" = 1 ]; then echo "::error title=The partition gate row blocks this change::$(jq -r .text partition-gate.json)"; fi
           exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1039,7 +1044,6 @@ jobs:
           path: |
             packages/client-mongo/bench-out/
             packages/client-mongo/bench-bounds/
-            packages/client-mongo/partition-report.json
             packages/client-mongo/partition-gate.json
           if-no-files-found: warn
 
@@ -1053,7 +1057,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           needs: ${{ toJSON(needs) }}
           changes: none
@@ -1073,9 +1077,11 @@ jobs:
     # The check deploys nothing. On a public repository, each read of the build works with read access.
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
     with:
-      timeout-minutes: 25
+      # The build draws 4,573 pages and one image for each page, 14 minutes of a check of 21 to 25 minutes
+      # (2026-12-30). GitHub cancelled a run of main at a limit of 25 minutes, and a release cannot start from it.
+      timeout-minutes: 45
 
   # The Windows code of the shell and file packages, on Node 26: the start of a program by its
   # name, the kill of a process tree, and the links and drives of a root. The shared CI runs on
@@ -1090,12 +1096,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       # Only the three packages and the packages that they need, not the whole workspace
       - run: pnpm --filter "@procedures/shell..." --filter "@procedures/fs..." --filter "@procedures/powershell..." run build
       # One step for each package: a failure of one step does not stop the tests of the next one
@@ -1122,7 +1128,7 @@ jobs:
     if: ${{ !cancelled() }}
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
     with:
       # The runs whose entry, packages or caller changed. Each run of the lane starts in the nightly
       selections: ${{ needs.plan.outputs.lane }}

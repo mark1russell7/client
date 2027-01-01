@@ -447,7 +447,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     const db = client!.db(`client_mongo_views_${process.pid}_${Date.now()}_${++next}`);
     dbs.push(db);
     const logs: string[] = [];
-    const views = new ViewMaterializer({ db: () => db, debounce: ms(20), rewatch: ms(100), maxTransactionRows: 1, generationGrace: ms(2000), log: (level, message) => void logs.push(`${level}: ${message}`) });
+    const views = new ViewMaterializer({ db: () => db, debounce: ms(20), rewatch: ms(100), maxTransactionRows: 0, generationGrace: ms(2000), log: (level, message) => void logs.push(`${level}: ${message}`) });
     await db.collection("items").insertMany(["a", "b", "c"].map((kind, index) => ({ _id: String(index) as never, _part: "t1", kind, n: 1 })));
     await db.collection("_aggregations").insertMany([
       sumsView() as never,
@@ -464,7 +464,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     // The first generation gets older than the grace time (and than the second of its ObjectId)
     await new Promise((resolve) => setTimeout(resolve, 3200));
 
-    // 3 rows is more than 1: the next pass writes a new generation in groups, and the readers move to it at once
+    // One change is more than 0: the next pass writes a new generation in groups, and the readers move to it at once
     await db.collection("items").insertOne({ _id: "3" as never, _part: "t1", kind: "d", n: 1 });
     await eventually(async () => expect(await current("sums", "sums")).toHaveLength(4));
     const status = await statusOf("sums");
@@ -489,7 +489,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     if (!replicaSet) return context.skip?.("change streams need a replica set");
     const db = client!.db(`client_mongo_views_${process.pid}_${Date.now()}_${++next}`);
     dbs.push(db);
-    const views = new ViewMaterializer({ db: () => db, debounce: ms(20), rewatch: ms(100), maxTransactionRows: 1, targetId: (id, partition) => `${partition}:${String(id)}`, log: () => undefined });
+    const views = new ViewMaterializer({ db: () => db, debounce: ms(20), rewatch: ms(100), maxTransactionRows: 0, targetId: (id, partition) => `${partition}:${String(id)}`, log: () => undefined });
     await db.collection("items").insertMany(["a", "b"].map((kind, index) => ({ _id: String(index) as never, _part: "t1", kind, n: 1 })));
     await db.collection("_aggregations").insertOne(sumsView() as never);
     await views.start();
@@ -591,7 +591,7 @@ withMongo("ViewMaterializer on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     await Promise.all([clientA.connect(), clientB.connect()]);
     dbs.push(client!.db(name));
     const logs: string[] = [];
-    const options = { debounce: ms(20), rewatch: ms(100), maxTransactionRows: 1, log: (level: string, message: string) => void logs.push(`${level}: ${message}`) };
+    const options = { debounce: ms(20), rewatch: ms(100), maxTransactionRows: 0, log: (level: string, message: string) => void logs.push(`${level}: ${message}`) };
     const a = new ViewMaterializer({ db: () => clientA.db(name), ...options });
     const b = new ViewMaterializer({ db: () => clientB.db(name), ...options });
     const db = client!.db(name);

@@ -7,33 +7,49 @@
 ## . (dist/index.d.ts): names
 
 DEFAULT_MODEL: .#DEFAULT_MODEL
+DEFAULT_SAY_TIMEOUT_MS: .#DEFAULT_SAY_TIMEOUT_MS
 DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
 type FindModelOptions: .#FindModelOptions
 type FindSpeechEngineOptions: .#FindSpeechEngineOptions
+type FindVoiceEngineOptions: .#FindVoiceEngineOptions
 LANGUAGE_PATTERN: .#LANGUAGE_PATTERN
 MODEL_FOLDER_ENV: .#MODEL_FOLDER_ENV
 MODEL_NAME_PATTERN: .#MODEL_NAME_PATTERN
 ParseWhisperOptions: .#ParseWhisperOptions
+SAY_DELAY: .#SAY_DELAY
+SAY_TEXT_MAX: .#SAY_TEXT_MAX
+type SayRun: .#SayRun
 type SpeechEngineFiles: .#SpeechEngineFiles
 type SpeechHostOptions: .#SpeechHostOptions
 SpeechModelMissingError: .#SpeechModelMissingError
 type SpeechRunner: .#SpeechRunner
+SpeechSayInput: .#SpeechSayInput
+SpeechSayInputSchema: .#SpeechSayInputSchema
+SpeechSayItem: .#SpeechSayItem
+SpeechSayItemSchema: .#SpeechSayItemSchema
 SpeechTranscribeInput: .#SpeechTranscribeInput
 SpeechTranscribeInputSchema: .#SpeechTranscribeInputSchema
 SpeechTranscribeOutput: .#SpeechTranscribeOutput
 SpeechTranscribeOutputSchema: .#SpeechTranscribeOutputSchema
+type SpeechVoice: .#SpeechVoice
 type TranscribeResult: .#TranscribeResult
 type TranscribeRun: .#TranscribeRun
 type Transcript: .#Transcript
 type TranscriptSegment: .#TranscriptSegment
+VOICE_FOLDER_ENV: .#VOICE_FOLDER_ENV
+type VoiceEngineFiles: .#VoiceEngineFiles
+type VoiceHostOptions: .#VoiceHostOptions
+VoiceMissingError: .#VoiceMissingError
 WHISPER_CLI: .#WHISPER_CLI
 WhisperOutputError: .#WhisperOutputError
 type WhisperRun: .#WhisperRun
 createSpeechModule: .#createSpeechModule
 createSpeechProcedures: .#createSpeechProcedures
 createSpeechRunner: .#createSpeechRunner
+createSpeechVoice: .#createSpeechVoice
 findModel: .#findModel
 findSpeechEngine: .#findSpeechEngine
+findVoiceEngine: .#findVoiceEngine
 isSpecialToken: .#isSpecialToken
 mergeTracks: .#mergeTracks
 modelCandidates: .#modelCandidates
@@ -80,6 +96,9 @@ transcriptText: .#transcriptText
 ### .#DEFAULT_MODEL
 export declare const DEFAULT_MODEL = "base";
 
+### .#DEFAULT_SAY_TIMEOUT_MS
+export declare const DEFAULT_SAY_TIMEOUT_MS = 120000;
+
 ### .#DEFAULT_TIMEOUT_MS
 export declare const DEFAULT_TIMEOUT_MS = 600000;
 
@@ -93,6 +112,12 @@ export interface FindModelOptions extends Pick<FindProgramOptions, "env" | "plat
 export interface FindSpeechEngineOptions extends FindProgramOptions {
     readonly executable?: string | undefined;
     readonly modelFolders?: readonly string[] | undefined;
+}
+
+### .#FindVoiceEngineOptions
+export interface FindVoiceEngineOptions extends FindProgramOptions {
+    readonly executable?: string | undefined;
+    readonly voiceFolders?: readonly string[] | undefined;
 }
 
 ### .#LANGUAGE_PATTERN
@@ -109,6 +134,21 @@ export interface ParseWhisperOptions {
     readonly speaker?: string | undefined;
 }
 
+### .#SAY_DELAY
+export declare const SAY_DELAY = "procedures.speech.say.delay";
+
+### .#SAY_TEXT_MAX
+export declare const SAY_TEXT_MAX = 10000;
+
+### .#SayRun
+export interface SayRun {
+    readonly text: string;
+    readonly voice: VoiceChoice;
+    readonly speakerId?: number | undefined;
+    readonly speed?: number | undefined;
+    readonly timeout: number;
+}
+
 ### .#SpeechEngineFiles
 export interface SpeechEngineFiles {
     readonly program: string;
@@ -118,6 +158,7 @@ export interface SpeechEngineFiles {
 ### .#SpeechHostOptions
 export interface SpeechHostOptions extends FindSpeechEngineOptions {
     readonly tempFolder?: string | undefined;
+    readonly say?: VoiceHostOptions | undefined;
 }
 
 ### .#SpeechModelMissingError
@@ -133,6 +174,31 @@ export declare class SpeechModelMissingError extends Error {
 export interface SpeechRunner {
     transcribe(run: TranscribeRun, ctx: Pick<ProcedureContext, "client">): Promise<TranscribeResult>;
 }
+
+### .#SpeechSayInput
+export interface SpeechSayInput {
+    text: string;
+    voice?: string | undefined;
+    voiceFile?: string | undefined;
+    speakerId?: number | undefined;
+    speed?: number | undefined;
+    timeout?: number | undefined;
+}
+
+### .#SpeechSayInputSchema
+export declare const SpeechSayInputSchema: z.ZodType<SpeechSayInput>;
+
+### .#SpeechSayItem
+export interface SpeechSayItem {
+    index: number;
+    text: string;
+    audio: string;
+    sampleRate: number;
+    seconds: number;
+}
+
+### .#SpeechSayItemSchema
+export declare const SpeechSayItemSchema: z.ZodType<SpeechSayItem>;
 
 ### .#SpeechTranscribeInput
 export interface SpeechTranscribeInput {
@@ -161,6 +227,11 @@ export interface SpeechTranscribeOutput {
 
 ### .#SpeechTranscribeOutputSchema
 export declare const SpeechTranscribeOutputSchema: z.ZodType<SpeechTranscribeOutput>;
+
+### .#SpeechVoice
+export interface SpeechVoice {
+    say(run: SayRun, ctx: Pick<ProcedureContext, "client">): AsyncGenerator<SpeechSayItem, void, undefined>;
+}
 
 ### .#TranscribeResult
 export interface TranscribeResult extends Transcript {
@@ -198,6 +269,30 @@ export interface TranscriptSegment {
     readonly confidence: number;
 }
 
+### .#VOICE_FOLDER_ENV
+export declare const VOICE_FOLDER_ENV = "PIPER_VOICE_DIR";
+
+### .#VoiceEngineFiles
+export interface VoiceEngineFiles {
+    readonly program: string;
+    readonly voice: string;
+}
+
+### .#VoiceHostOptions
+export interface VoiceHostOptions extends FindVoiceEngineOptions {
+    readonly voice?: string | undefined;
+    readonly tempFolder?: string | undefined;
+}
+
+### .#VoiceMissingError
+export declare class VoiceMissingError extends Error {
+    readonly code: "SPEECH_VOICE_MISSING";
+    readonly voice: string;
+    readonly searched: readonly string[];
+    readonly name: string;
+    constructor(voice: string, searched: readonly string[]);
+}
+
 ### .#WHISPER_CLI
 export declare const WHISPER_CLI: ProgramSpec;
 
@@ -226,11 +321,17 @@ export declare function createSpeechProcedures(options?: SpeechHostOptions): Any
 ### .#createSpeechRunner
 export declare function createSpeechRunner(options?: SpeechHostOptions): SpeechRunner;
 
+### .#createSpeechVoice
+export declare function createSpeechVoice(options?: VoiceHostOptions): SpeechVoice;
+
 ### .#findModel
 export declare function findModel(model: string, options?: FindModelOptions): string | undefined;
 
 ### .#findSpeechEngine
 export declare function findSpeechEngine(model: string, options?: FindSpeechEngineOptions): SpeechEngineFiles | undefined;
+
+### .#findVoiceEngine
+export declare function findVoiceEngine(voice: string, options?: FindVoiceEngineOptions): VoiceEngineFiles | undefined;
 
 ### .#isSpecialToken
 export declare function isSpecialToken(text: string): boolean;

@@ -70,6 +70,9 @@ const HIT_DESCRIPTION_LENGTH = 200;
 const STOP_WORDS = new Set([
   "a", "an", "and", "are", "as", "at", "be", "by", "each", "for", "from", "in", "into", "is", "it",
   "its", "of", "on", "or", "that", "the", "this", "to", "with",
+  // The words of a question: "how much memory does this job need" is a query for memory and job.
+  // "which" is not here: it is the name of a tool (`shell.which`).
+  "do", "does", "how", "many", "much", "what",
 ]);
 
 // The weight of each field in the term frequency of a document. The index counts words, so each

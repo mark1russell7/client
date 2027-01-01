@@ -1,12 +1,12 @@
 // The root registers nothing: import "<package>/register", or give the module to createRegistry()
 export * from "./module.js";
 export * from "./types.js";
-export { jsonQuery, jsonPatch, jsonDiff, jsonMerge, jsonValidate } from "./procedures/json/index.js";
+export { jsonQuery, jsonPatch, jsonDiff, jsonMerge, jsonMergeThreeWay, jsonValidate } from "./procedures/json/index.js";
 export { yamlParse, yamlStringify } from "./procedures/yaml/index.js";
 export { csvParse, csvStringify } from "./procedures/csv/index.js";
 // The functions behind the procedures, for a program in the same process
 export { assertJson, cloneJson, jsonEqual, JsonError, PROTOTYPE_KEYS, formatPointer, escapeToken, isPlainObject, parseJsonOrUndefined, type JsonErrorCode } from "./value.js";
-export { parsePointer, lookup, arrayIndex, type Lookup } from "./pointer.js";
+export { parsePointer, lookup, arrayIndex, type Lookup, type PrototypeKeyOptions } from "./pointer.js";
 export { parsePath, queryPath, type PathMatch, type PathStep } from "./path.js";
 export { applyPatch } from "./patch.js";
 export { diffJson } from "./diff.js";

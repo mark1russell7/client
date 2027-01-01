@@ -42,7 +42,7 @@ import {
   isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
-  type HostMediaStore,
+  type CheckedMediaStore,
   type MediaChunkResult,
   type MediaDropResult,
   type MediaFileStatus,
@@ -52,7 +52,8 @@ import {
   type MediaSweepResult,
 } from "./media-store.js";
 import { isByteRange, normalizeRanges, rangeBytes, type ByteRange } from "./ranges.js";
-import { docRef, fileRef, jsonBytes, lockOf, parseJson, storedBytesOf, writeStoredBytes } from "./records.js";
+import { docRef, fileRef, jsonBytes, lockOf, parseJson, readStoredBytes, storedBytesOf, writeStoredBytes } from "./records.js";
+import { MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
 import { isStored, mediaIds, withReceived } from "./transfer.js";
 
 /** The options of `mediaStore()`. */
@@ -136,7 +137,7 @@ function byStart(a: ByteRange, b: ByteRange): number {
  * This function makes the media store over a blob store. A test gives a blob store over a temporary folder
  * (`blobStore(folderBytes(folder))`) or over the memory (`blobStore(memoryBytes())`).
  */
-export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): HostMediaStore {
+export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): CheckedMediaStore {
   const chunkBytes = options.chunkBytes ?? DEFAULT_CHUNK_BYTES;
   if (!Number.isSafeInteger(chunkBytes) || chunkBytes < 1) throw new RangeError(`mediaStore: chunkBytes is a safe integer of 1 or more, not ${String(chunkBytes)}`);
   const clock = options.clock ?? wallClock();
@@ -238,6 +239,21 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): H
     await dropAll(ownedPrefix(id));
     await dropParts(legacy);
     await refs.delete(legacy.upload);
+  };
+
+  /**
+   * This function asks for the record of a file and for each of its chunks. It gives the count of the chunks that the
+   * blob store has, and a code for a file that is not complete. It stops at the first chunk that is not there.
+   */
+  const findFile = async (id: string): Promise<{ readonly code?: "NO_FILE" | "NOT_COMPLETE"; readonly chunks: number }> => {
+    const record = await readStoredBytes(blobs, id);
+    if (typeof record === "string") return { code: record === "missing" ? "NO_FILE" : "NOT_COMPLETE", chunks: 0 };
+    let chunks = 0;
+    for (const chunk of record.chunks) {
+      if (!(await blobs.has(chunk.id))) return { code: "NOT_COMPLETE", chunks };
+      chunks += 1;
+    }
+    return { chunks };
   };
 
   const partial = (id: string, upload: UploadRecord): MediaChunkResult => {
@@ -491,6 +507,21 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): H
       requireName(name);
       const stored = await readDocument(name);
       return stored === undefined ? undefined : statusOf(name, stored);
+    },
+
+    async has(id) {
+      if (!isMediaId(id)) throw new RangeError(`The id ${JSON.stringify(id)} is not a SHA-256 in 64 lowercase hex characters`);
+      const { code } = await observedMediaCall(
+        "media.has",
+        {},
+        () => findFile(id),
+        ({ code, chunks }) => ({
+          outcome: code === undefined ? "ok" : "refused",
+          attributes: code === undefined ? {} : { [MEDIA_ATTRIBUTES.code]: code },
+          spanAttributes: { [MEDIA_ATTRIBUTES.chunks]: chunks },
+        }),
+      );
+      return code === undefined;
     },
 
     async read(id, offset = 0, length) {

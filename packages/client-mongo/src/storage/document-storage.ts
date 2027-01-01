@@ -131,7 +131,7 @@ import {
   type VersionConflict,
 } from "@procedures/collections";
 import { semaphore, type Semaphore } from "@mark1russell7/collections";
-import { optionalMs, toMs, type Duration } from "@procedures/client";
+import { optionalMs, toMs, type Duration, type HintRowState } from "@procedures/client";
 import { isPlainObject } from "@mark1russell7/optional/read";
 import { ensureConnection } from "../connection.js";
 import { noteOwnNumbers, notePrunedIds, ownerOf } from "./own-writes.js";
@@ -655,6 +655,8 @@ export interface StorageChangeSource {
   rawDocuments(after: { readonly id: unknown } | undefined, limit: number): Promise<Document[]>;
   /** The stored documents of these stored `_id`s: the watcher adopts a raw write again after a full queue or a failure. */
   storedDocuments(ids: readonly unknown[]): Promise<Document[]>;
+  /** The item of a stored document of a partition, as the reads of the storage give it. A tombstone gives `{ found: false }`. */
+  rowOf(doc: Document, id: string, partition: string | undefined): HintRowState;
   /**
    * The partitions that the storage knows: each partition with a floor document in the counters
    * (the first write of a storage and each prune write one), and each partition of
@@ -968,6 +970,11 @@ export class MongoDocumentStorage<T> implements CollectionStorage<T> {
       adoptAll: (raws) => storage.adoptRawAll(raws),
       rawDocuments: (after, limit) => storage.rawDocuments(after, limit),
       storedDocuments: (ids) => storage.storedDocuments(ids),
+      rowOf: (doc, id, partition) => {
+        if (doc[TOMB] === true) return { found: false };
+        const entries = partition === storage.partition ? storage.partitionEntries : Object.entries(storage.form.partitionFields(partition));
+        return { found: true, value: storage.withVersion(itemOf(doc, id, entries, false), seqVersion(doc)) };
+      },
       partitions: () => storage.knownPartitions(),
     });
     writeTargetOfStorage = <S>(storage: MongoDocumentStorage<S>): StorageWriteTarget => ({

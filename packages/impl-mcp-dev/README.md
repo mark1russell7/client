@@ -141,10 +141,20 @@ A process with a state, for example a daemon, keeps its procedures in its own pr
 - The name of a peer has lowercase letters, digits and hyphens, and it starts with a letter.
 - A source is the base URL of the procedures of the peer, or its discovery file. A URL sends no token.
 - A discovery file is a JSON object with the URL in `url` or `endpoint`, and a bearer token in `token`. A peer that starts again writes a new port and token in the file. The server reads the file at each call, so the calls follow the peer.
-- At the start, the server reads the manifest of each peer through `procedure.manifest`, with a time limit of 5 seconds. Each procedure of the manifest becomes a tool, with its description, its JSON Schemas and its effects. `client.*` and `procedure.*` stay out.
+- At the start, the server reads the manifest of each peer through `procedure.manifest`, with a time limit of 5 seconds. Each procedure of the manifest becomes a tool, with its description, its JSON Schemas and its effects. Its title, task support, hints and untrusted fields come with it. `client.*` and `procedure.*` stay out.
 - The peer examines each input with its own schemas, and applies its own policy. `MCP_READ_ONLY` keeps only the procedures that declare no writes.
+- When a tool has a list of untrusted fields that the server cannot read, each call of this tool is an error. Without the list, text from outside has no envelope.
+- A mark that a peer puts on an object at run time (`markUntrusted()`) does not go over the wire. Each procedure of a peer that gives text from outside must declare `metadata.untrusted`.
+- A peer with an older version of `@procedures/client` does not send the untrusted fields. Update the package of each peer that gives text from outside.
 - A peer that does not answer at the start gives no tools until the next start. The server writes the reason to stderr, and `host.peers` gives the state of each peer.
 - When a path of a peer is also a path of the server or of another peer, the server does not start. The message names the path.
+- A call to a peer has no time limit of its own. The global `fetch` of Node.js ends a request after 300 seconds without an answer, so the server uses `longFetch` of `@procedures/http`. The time limit of the call is `MCP_TOOL_TIMEOUT_MS`. For a tool that waits longer, make this limit larger.
+
+### The long tools
+
+A tool with `taskSupport` in its metadata can run as an MCP task. This is true for a tool of a bundle, of a module file and of a peer. The client gets the task at once, reads its status, and can cancel it. A cancel also stops the call on the peer. Refer to "Tasks" in the README of `@procedures/mcp-server`.
+
+With `MCP_LISTING=search`, the tool list has only `call_tool`, and `call_tool` shows no task support. Thus a client that reads the list makes a normal call. The server takes a normal call of each tool, also of a tool with `taskSupport: "required"`.
 
 ### The tools of a peer
 
@@ -160,7 +170,7 @@ A peer can serve more procedures than its own MCP face shows, for example the st
 - `host.peers` gives the count of the hidden procedures of each peer in `hidden`.
 - When the patterns match no procedure of the manifest, the peer gives no tools, and its state tells why. Thus a wrong pattern is not silent.
 
-`src/peers.test.ts` starts peers on free ports of `127.0.0.1`, with and without a token, and calls their tools through the server.
+`src/peers.test.ts` starts peers on free ports of `127.0.0.1`, with and without a token, and calls their tools through the server. `src/tool-surface.test.ts` does it on stdio, with a module file and two peers at one time. It finds a tool of each with `search_tools`, calls it, and runs a long tool of a peer as a task.
 
 ## The lease of the pnpm tools
 
@@ -226,7 +236,7 @@ Each operation of the workflow builder on a document is a tool. The list of the 
 
 A session reads the list of the tools before it uses a tool. With `MCP_LISTING=search`, the list has three tools in place of each tool. Two tests hold the gains of this listing:
 
-- `src/search-quality.test.ts` holds the quality of `search_tools` on the task queries of `search.golden.json`.
+- `src/search-quality.test.ts` holds the quality of `search_tools` on the task queries of `search.golden.json`. It also holds the quality with the tools of other servers. `search.joined.json` has these tools, the queries for them and the floors. Its field `bundleLost` names each query of the bundle that loses its place in the first 5 hits, with its new rank. To accept a change, start the test with `UPDATE_SEARCH_FLOORS=1` and examine the diff.
 - `src/listing-cost.test.ts` holds its cost. The test starts the server two times and measures the UTF-8 bytes of the JSON that the model reads.
 
 The bytes are a measure of the tokens. A task is the search listing, one result of `search_tools` and one result of `describe_tool`, for one golden query. A call costs the same in the two listings, so a task has no call.

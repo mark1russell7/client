@@ -11,6 +11,7 @@
 
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { pathToKey, type AnyProcedure, type Effects, type ProcedurePath } from "./types.js";
+import { toolHintOverrideOf, type ToolHintOverride } from "./hints.js";
 import { jsonSchemaOf, type JsonSchema } from "./schema.js";
 import { MANIFEST_FORMAT } from "./meta-constants.js";
 import { isDataDriven } from "./ref.js";
@@ -28,6 +29,21 @@ export interface CliDescription {
   readonly separators?: Readonly<Record<string, string>> | undefined;
   readonly output?: string | undefined;
   readonly interactive?: boolean | undefined;
+}
+
+/**
+ * The metadata that a face for a model reads next to the description and the effects. A host that forwards the
+ * calls of a peer needs it: without `untrusted`, text from outside the peer has no envelope in the answer.
+ */
+export interface ToolDescription {
+  /** The short name of the procedure for people. */
+  readonly title?: string | undefined;
+  /** How a call can run as an MCP task: `metadata.taskSupport`. Absent: each call is a normal request. */
+  readonly taskSupport?: "optional" | "required" | undefined;
+  /** The output fields that hold text from outside the host. */
+  readonly untrusted?: readonly string[] | undefined;
+  /** The override of the tool hints of the effects. */
+  readonly toolHints?: ToolHintOverride | undefined;
 }
 
 /** The description of one procedure. */
@@ -54,6 +70,8 @@ export interface ProcedureEntry {
   readonly hasHandler: boolean;
   readonly deprecated?: boolean | undefined;
   readonly cli?: CliDescription | undefined;
+  /** The metadata for a face that gives the procedure to a model as a tool. Absent: the procedure declares none. */
+  readonly tool?: ToolDescription | undefined;
 }
 
 /** The description of the procedures of a registry. */
@@ -94,6 +112,13 @@ export function describeProcedure(procedure: AnyProcedure, options: DescribeOpti
     ...(typeof meta["output"] === "string" ? { output: meta["output"] } : {}),
     ...(typeof meta["interactive"] === "boolean" ? { interactive: meta["interactive"] } : {}),
   };
+  const toolHints = toolHintOverrideOf(procedure);
+  const tool: ToolDescription = {
+    ...(typeof meta["title"] === "string" ? { title: meta["title"] } : {}),
+    ...(meta["taskSupport"] === "optional" || meta["taskSupport"] === "required" ? { taskSupport: meta["taskSupport"] } : {}),
+    ...(Array.isArray(meta["untrusted"]) ? { untrusted: meta["untrusted"] as string[] } : {}),
+    ...(toolHints !== undefined ? { toolHints } : {}),
+  };
   const input = schemas ? jsonSchemaOf(procedure.input, { io: "input" }) : undefined;
   const output = schemas ? jsonSchemaOf(procedure.output, { io: "output" }) : undefined;
   return {
@@ -111,6 +136,7 @@ export function describeProcedure(procedure: AnyProcedure, options: DescribeOpti
     hasHandler: typeof procedure.handler === "function",
     ...(meta["deprecated"] === true ? { deprecated: true } : {}),
     ...(Object.keys(cli).length > 0 ? { cli } : {}),
+    ...(Object.keys(tool).length > 0 ? { tool } : {}),
   };
 }
 

@@ -9,6 +9,7 @@
 conventionsManifest: .:conventionsManifest#manifest
 conventionsModule: .#conventionsModule
 conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsSelectManifest: .:conventionsSelectManifest#manifest
 conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
 registerConventionsProcedures: .#registerConventionsProcedures
 
@@ -17,6 +18,7 @@ registerConventionsProcedures: .#registerConventionsProcedures
 conventionsManifest: .:conventionsManifest#manifest
 conventionsModule: .#conventionsModule
 conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsSelectManifest: .:conventionsSelectManifest#manifest
 conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
 default: .#conventionsModule
 registerConventionsProcedures: .#registerConventionsProcedures
@@ -26,6 +28,7 @@ registerConventionsProcedures: .#registerConventionsProcedures
 conventionsManifest: .:conventionsManifest#manifest
 conventionsModule: .#conventionsModule
 conventionsPermissionsManifest: .:conventionsPermissionsManifest#manifest
+conventionsSelectManifest: .:conventionsSelectManifest#manifest
 conventionsWorkspaceManifest: .:conventionsWorkspaceManifest#manifest
 registerConventionsProcedures: .#registerConventionsProcedures
 
@@ -41,6 +44,9 @@ export declare function registerConventionsProcedures(registry?: ProcedureRegist
 export declare const manifest: ExportsManifest;
 
 ### .:conventionsPermissionsManifest#manifest
+export declare const manifest: ExportsManifest;
+
+### .:conventionsSelectManifest#manifest
 export declare const manifest: ExportsManifest;
 
 ### .:conventionsWorkspaceManifest#manifest

@@ -6,7 +6,7 @@
 
 import { createProcedure, pathToKey, PURE_EFFECTS, type AnyProcedure } from "@procedures/client";
 import * as z from "zod";
-import { readCatalog } from "../catalog/algebra.js";
+import { catalogProblems, type Problems } from "../catalog/problems.js";
 import type { Catalog } from "../catalog/records.js";
 import { CatalogSchema } from "../catalog/schema.js";
 import { recordsIn } from "../catalog/shapes.js";
@@ -19,12 +19,6 @@ import { readablePart } from "./part.js";
 export interface CatalogPartInput {
   readonly catalog: Catalog;
   readonly hidden: readonly string[];
-}
-
-/** A refused call: the reasons for a person. */
-interface Problems {
-  readonly ok: false;
-  readonly problems: readonly { readonly problem: string; readonly path?: string | undefined }[];
 }
 
 /** The output of `datastore.catalog.part`. */
@@ -67,12 +61,6 @@ const ToStoredInputSchema = z.strictObject({
   current: document.optional().describe("The document that the store has now. Its dropped and hidden values stay"),
 }) as unknown as z.ZodType<DocumentNamesInput>;
 const DocumentOutputSchema = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), document }), problems]) as unknown as z.ZodType<DocumentNamesOutput>;
-
-/** This function gives the problems of a catalog that does not follow its rules, or nothing. */
-function catalogProblems(one: Catalog): Problems | undefined {
-  const read = readCatalog(one.workspace, one);
-  return read.tag === "ok" ? undefined : { ok: false, problems: read.error.map(({ message }) => ({ problem: message })) };
-}
 
 const partOf = ({ catalog: whole, hidden: ids }: CatalogPartInput): Catalog => {
   const away = new Set(ids);

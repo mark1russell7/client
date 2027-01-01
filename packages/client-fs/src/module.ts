@@ -182,11 +182,11 @@ const fsCopyProcedure = createProcedure()
   .input(CopyInputSchema)
   .output(CopyOutputSchema)
   .meta({
-    description: "Copy file or directory. Without overwrite, it refuses an existing destination (EEXIST).",
+    description: "Copy file or directory. The links, the times and the modes stay the same. Without overwrite, it refuses an existing destination (EEXIST). With overwrite, it replaces the destination as a whole.",
     args: ["src", "dest"],
     shorts: { recursive: "r", overwrite: "o" },
     output: "json",
-    // With `overwrite`, it replaces the files at the destination
+    // With `overwrite`, it replaces the destination as a whole
     effects: { reads: ["fs"], writes: ["fs"], idempotent: true },
   })
   .handler(copy)
@@ -197,7 +197,7 @@ const fsMoveProcedure = createProcedure()
   .input(MoveInputSchema)
   .output(MoveOutputSchema)
   .meta({
-    description: "Move or rename file/directory",
+    description: "Move or rename file/directory. Without overwrite, it refuses an existing destination (EEXIST). With overwrite, it replaces the destination as a whole.",
     args: ["src", "dest"],
     shorts: { overwrite: "o" },
     output: "json",

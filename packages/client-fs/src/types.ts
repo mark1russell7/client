@@ -241,12 +241,14 @@ export const CopyInputSchema: z.ZodObject<{
   dest: z.string().describe("Destination path"),
   /** Copy directories recursively (default: true) */
   recursive: z.boolean().optional().default(true).describe("Copy directories recursively (default: true)"),
-  /** Replace an existing destination (default: false). Without it, an existing destination is an error. */
+  /** Replace an existing destination as a whole (default: false). Without it, an existing destination is an error. */
   overwrite: z
     .boolean()
     .optional()
     .default(false)
-    .describe("Replace an existing destination (default: false). Without it, an existing destination is an error (EEXIST), and the copy changes nothing."),
+    .describe(
+      "Replace an existing destination as a whole (default: false). A folder replaces a folder: the files that are only in the old folder are removed. Without it, an existing destination is an error (EEXIST), and the copy changes nothing.",
+    ),
 });
 
 export type CopyInput = z.infer<typeof CopyInputSchema>;
@@ -271,8 +273,14 @@ export const MoveInputSchema: z.ZodObject<{
   src: z.string().describe("Source path"),
   /** Destination path */
   dest: z.string().describe("Destination path"),
-  /** Overwrite existing files (default: false) */
-  overwrite: z.boolean().optional().default(false).describe("Overwrite existing files (default: false)"),
+  /** Replace an existing destination as a whole (default: false). Without it, an existing destination is an error. */
+  overwrite: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      "Replace an existing destination as a whole (default: false). A folder replaces a folder: the files that are only in the old folder are removed. Without it, an existing destination is an error (EEXIST), and the move changes nothing.",
+    ),
 });
 
 export type MoveInput = z.infer<typeof MoveInputSchema>;

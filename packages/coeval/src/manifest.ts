@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/coeval 0.39.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/coeval 0.43.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/coeval",
-  "version": "0.39.9",
+  "version": "0.43.1",
   "entry": ".",
   "namespace": [
     "coeval"
@@ -667,6 +667,23 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "CommuteRule": {
+      "type": "object",
+      "properties": {
+        "with": {
+          "$ref": "#/$defs/Cap"
+        },
+        "apart": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          }
+        }
+      },
+      "required": [
+        "with"
+      ]
+    },
     "Configuration": {
       "anyOf": [
         {
@@ -706,7 +723,7 @@ export const manifest: ExportsManifest = {
               "const": "done"
             },
             "result": {
-              "$ref": "#/$defs/Result_V"
+              "$ref": "#/$defs/Result"
             }
           },
           "required": [
@@ -814,7 +831,7 @@ export const manifest: ExportsManifest = {
               "const": "resume"
             },
             "result": {
-              "$ref": "#/$defs/Result_V"
+              "$ref": "#/$defs/Result"
             }
           },
           "required": [
@@ -883,9 +900,9 @@ export const manifest: ExportsManifest = {
         "effects": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Cap"
           },
-          "description": "The kinds of the effects that the contracts declare for the verb of the facts, as texts with dots, each one time (FACTS.EFFECTS, FACTS.VERB-EFFECTS)."
+          "description": "The kinds of the effects that the contracts declare for the verb of the facts, each one time (FACTS.EFFECTS, FACTS.VERB-EFFECTS). A kind is a text with dots, or the list of its keys when a key holds a dot (CAP.KEYS)."
         },
         "pure": {
           "type": "boolean",
@@ -1082,6 +1099,10 @@ export const manifest: ExportsManifest = {
             }
           },
           "description": "The covers of the domain (TYPE.FITS-COVER, D85). A cover is a list of domains under this domain, and its domains together hold each member of this domain. An example is a domain of negative numbers and a domain of the other numbers as a cover of `number`. `fits` reads it: a base type fits a union when each domain of a cover fits it."
+        },
+        "id": {
+          "type": "string",
+          "description": "The content id of the definition, for example a hash of its generated source (TYPE.CONTENT-ID, D346). Two copies of one module give two function objects with one id, thus their domains merge. The kernel compares the text and does not read its format. The language gives a new id for each change of the test, the codec, the summary, the values or the samples. An empty text is no id. `domainModule` writes a module that has the id, and `domainContentId` gives the id alone (D401)."
         }
       },
       "required": [
@@ -1157,6 +1178,82 @@ export const manifest: ExportsManifest = {
       "required": [
         "encode",
         "decode"
+      ]
+    },
+    "DomainDefinition": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the domain in the table `domains` of a machine."
+        },
+        "summary": {
+          "type": "string",
+          "description": "One sentence that tells what the domain holds, as in `Domain`."
+        },
+        "is": {
+          "type": "string",
+          "description": "The source of the test `is` of the domain."
+        },
+        "codec": {
+          "type": "object",
+          "properties": {
+            "encode": {
+              "type": "string"
+            },
+            "decode": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "encode",
+            "decode"
+          ],
+          "description": "The sources of the codec of the domain."
+        },
+        "under": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of the parents, as in `Domain`."
+        },
+        "steps": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/ValueType"
+          },
+          "description": "The types of the steps, as in `Domain`."
+        },
+        "covers": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "The covers, as in `Domain`."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Json"
+          },
+          "description": "The full list of the members as JSON. With a codec, each item is the JSON that `encode` gives."
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Json"
+          },
+          "description": "Some members as JSON. With a codec, each item is the JSON that `encode` gives."
+        }
+      },
+      "required": [
+        "name",
+        "is"
       ]
     },
     "Domains": {
@@ -1249,6 +1346,25 @@ export const manifest: ExportsManifest = {
         "at",
         "place",
         "context"
+      ]
+    },
+    "EffectUse": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "description": "The keys of the kind of the effect."
+        },
+        "value": {
+          "$ref": "#/$defs/Json",
+          "description": "The value of the document of the effect, when the type of the document is the kind of the effect."
+        }
+      },
+      "required": [
+        "kind"
       ]
     },
     "Envelope": {
@@ -1389,6 +1505,39 @@ export const manifest: ExportsManifest = {
           ]
         }
       ]
+    },
+    "GenerateAlphabet": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names that a scope rule binds, and the headers of parts."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The keys of maps and of JSON records."
+        },
+        "texts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The texts of labels and of JSON values."
+        },
+        "numbers": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The numbers of JSON values."
+        }
+      }
     },
     "GraphCycle_Id": {
       "type": "object",
@@ -1642,15 +1791,33 @@ export const manifest: ExportsManifest = {
             {
               "type": "array",
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/Cap"
               }
             }
           ],
-          "description": "The effects that the verb `eval` of a document of this kind can cause. It is a list of the kinds of the effects. The text `\"type\"` means that the kind of the effect is the type of the document itself, as for a call. For a procedure entry, the list holds the latent effects of the procedure, and `checkLatent` compares them with its body (CAP.LATENT)."
+          "description": "The effects that the verb `eval` of a document of this kind can cause. It is a list of the kinds of the effects, each a text with dots or a list of keys (CAP.KEYS). The text `\"type\"` means that the kind of the effect is the type of the document itself, as for a call. For a procedure entry, the list holds the latent effects of the procedure, and `checkLatent` compares them with its body (CAP.LATENT)."
         },
         "verbEffects": {
           "$ref": "#/$defs/VerbEffects",
           "description": "The effects that the other verbs of a document of this kind can cause, by verb, in the form of `effects` (VERB.EFFECTS, D49). An entry `view: []` declares no effect for `view`. A verb without an entry has no declaration, thus `check` does not test its effects. The field `effects` declares `eval`, thus this field has no entry `eval`."
+        },
+        "input": {
+          "$ref": "#/$defs/ValueType",
+          "description": "The value type of the value of a document for the verb `eval` (TYPE.INPUT). The result of each part is in the place of the part. A check of types gives each part its need from this type, and it examines the full value. For a procedure entry, this is the type of the input of the procedure."
+        },
+        "commutes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommuteRule"
+          },
+          "description": "The effects that commute with the effect of this kind (EFFECT.COMMUTE, D298). `stepsCommute` reads it, thus a schedule can change the order of two such steps. Without this field, each effect keeps its written order. The kernel does not test the declaration: a wrong one gives a wrong order."
+        },
+        "parallel": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LazyRule"
+          },
+          "description": "The parts that the code of a runner runs at the same time, with `all`, in the form of the lazy rules (EFFECT.CONFLICT, D298). `effectConflicts` reports the effects of such parts that do not commute."
         },
         "result": {
           "$ref": "#/$defs/ValueType",
@@ -1734,7 +1901,7 @@ export const manifest: ExportsManifest = {
             {
               "type": "array",
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/Cap"
               }
             }
           ]
@@ -2018,7 +2185,11 @@ export const manifest: ExportsManifest = {
         },
         "read": {
           "$ref": "#/$defs/StaticRead",
-          "description": "The static read of `factsOf`, with its path, its place and its mark `exact`."
+          "description": "The static read of `factsOf`, with its path, its place and its mark `exact`. On an edge through data, it is the read of the document that reaches the data. For a reference inside a value, it is the read of that reference, with the place of the document that reaches the value."
+        },
+        "data": {
+          "const": true,
+          "description": "`true` when a reference in data gives the edge (SCHED.DATA-EDGES). Only a schedule with the option `dataEdges` has such an edge."
         }
       },
       "required": [
@@ -2034,14 +2205,16 @@ export const manifest: ExportsManifest = {
           "type": "string"
         },
         "reads": {
-          "type": "string"
+          "type": "string",
+          "description": "The name that the step reads. For `duplicate-id`, it is the ID that an earlier step has also."
         },
         "problem": {
           "enum": [
+            "duplicate-id",
             "read-before-defined",
             "unknown-name"
           ],
-          "description": "`unknown-name`: no step has this name. `read-before-defined`: the step with this name comes later."
+          "description": "`unknown-name`: no step has this name. `read-before-defined`: the step with this name comes later. `duplicate-id`: an earlier step has the same ID, and each read of the ID reaches the earlier step."
         }
       },
       "required": [
@@ -2129,6 +2302,13 @@ export const manifest: ExportsManifest = {
         "free": {
           "type": "boolean",
           "description": "`false` when a kind around the reference binds its first name. A reference to another root is free."
+        },
+        "binding": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "description": "The place of the document that binds the first name (STATIC.BINDING). A free reference has none. For a sequence, it is the nearest earlier step that gives the name. For a name with a part of its own, for example a binding of `let`, it is that part. For each other name, for example `payload` in a clause of `handle`, it is the document of the kind with the scope rule."
         },
         "address": {
           "type": "boolean",
@@ -2642,6 +2822,37 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "Result": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/EvalError"
+            }
+          },
+          "required": [
+            "ok",
+            "error"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "value": {}
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      ]
+    },
     "Result_ReplayLog": {
       "anyOf": [
         {
@@ -2672,37 +2883,6 @@ export const manifest: ExportsManifest = {
           "required": [
             "ok",
             "value"
-          ]
-        }
-      ]
-    },
-    "Result_V": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "ok": {
-              "const": false
-            },
-            "error": {
-              "$ref": "#/$defs/EvalError"
-            }
-          },
-          "required": [
-            "ok",
-            "error"
-          ]
-        },
-        {
-          "type": "object",
-          "properties": {
-            "ok": {
-              "const": true
-            },
-            "value": {}
-          },
-          "required": [
-            "ok"
           ]
         }
       ]
@@ -3007,6 +3187,13 @@ export const manifest: ExportsManifest = {
     "Signature": {
       "type": "object",
       "properties": {
+        "vars": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of the type variables, for example `[\"A\", \"B\"]` (TYPE.GENERIC). A text of this list in `params`, `rest` or `to` is the variable, not a base type. The operation keeps the signature for each type in the place of each variable. The check finds the types from the arguments. Thus it knows the parameter types of a function argument: `map` has the parameters `{ list: \"A\" }` and `{ fn: [\"A\"], to: \"B\" }`, and the result `{ list: \"B\" }`."
+        },
         "params": {
           "type": "array",
           "items": {
@@ -3088,6 +3275,47 @@ export const manifest: ExportsManifest = {
         "path",
         "key",
         "item"
+      ]
+    },
+    "SpannedResult": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "issues": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SyntaxIssue"
+              }
+            }
+          },
+          "required": [
+            "ok",
+            "issues"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "doc": {
+              "$ref": "#/$defs/Json"
+            },
+            "spans": {
+              "$ref": "#/$defs/SyntaxSpan"
+            }
+          },
+          "required": [
+            "ok",
+            "doc",
+            "spans"
+          ]
+        }
       ]
     },
     "StaticRead": {
@@ -3294,6 +3522,13 @@ export const manifest: ExportsManifest = {
         },
         "effect": {
           "type": "boolean"
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EffectUse"
+          },
+          "description": "Each effect that the step can cause, when all of them are known. `stepsCommute` reads the list."
         }
       },
       "required": [
@@ -3437,6 +3672,10 @@ export const manifest: ExportsManifest = {
         "caseless": {
           "type": "boolean",
           "description": "`true` reads the name of a call without case, for example `fromjson(x)` as `fromJSON(x)`. The document has the name of the form or of the list `ops`. The field needs a list in `ops`. The default is `false`."
+        },
+        "quoted": {
+          "type": "boolean",
+          "description": "`true` reads the name of a call as one name (D291). A name in backticks is then always an operation, thus `` `+`(1, 2, 3) `` applies `ops.+` to three terms, and `` `math.sum`(1) `` applies `ops.math.sum`. A name with dots and without backticks is an issue. A call form has a plain name. The default is `false`."
         }
       }
     },
@@ -3552,7 +3791,8 @@ export const manifest: ExportsManifest = {
             "fields",
             "list",
             "literal",
-            "named"
+            "named",
+            "pairs"
           ],
           "description": "The way that the arguments make the value (D63). The default is `fields` with fields, or `list`."
         },
@@ -3622,12 +3862,26 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "numbers": {
-          "type": "boolean",
-          "description": "`false` removes the decimal numbers. The default is `true`."
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "loose"
+            }
+          ],
+          "description": "`false` removes the decimal numbers. The default is `true`. With `\"loose\"`, a number can also start with its point or with a zero, for example `.5` and `007`, as in a spreadsheet (D382)."
         },
         "signed": {
-          "type": "boolean",
-          "description": "`true` puts a minus sign right before a digit into the number, where a term starts. The default is `true`."
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "words"
+            }
+          ],
+          "description": "`true` puts a minus sign right before a digit into the number, where a term starts. The default is `true`. With `\"words\"`, the sign can also stand before a space and before the word of a number, for example `-Infinity` (D291). Such a syntax has no prefix operator `-`."
         },
         "hex": {
           "type": "boolean",
@@ -3667,6 +3921,14 @@ export const manifest: ExportsManifest = {
         "envelopes": {
           "$ref": "#/$defs/SyntaxEnvelopes",
           "description": "The kinds of the data envelopes of a text, a number and a truth value, with dots between the keys (K159, D65). A literal in a place that takes a document gets its envelope. Such a place is the whole text, the document after a header name, or an argument that its form names in `wrap`. Thus `list(1)` gives `list(number(1))`, and `print` writes the envelope as the bare literal there. Without this field, a literal stays bare in each place."
+        },
+        "data": {
+          "type": "boolean",
+          "description": "`true` adds the literals of data (D291): a list `[1, \"a\"]` and a record `{\"k\": [true]}`, as JSON writes them. Each key is a text, and each item is a literal that JSON writes or a literal of data. The field needs the texts, and the form `{a: 1}` of `constructs.record` takes the same text. The default is `false`."
+        },
+        "decimal": {
+          "type": "string",
+          "description": "The kind of a number as its exact text, with dots between the keys (D292). With `dec`, the text `0.10` gives the document `{ type: \"dec\", value: \"0.10\" }`. The code of the kind reads the text, for example as a rational number, thus no digit is lost. A bare number has no text in such a syntax. The field takes no `data` and no `envelopes.number`. Without this field, a number is a float."
         }
       }
     },
@@ -3704,6 +3966,31 @@ export const manifest: ExportsManifest = {
         "fixity",
         "prec",
         "kind"
+      ]
+    },
+    "SyntaxSpan": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number",
+          "description": "The 0-based character offset of the part."
+        },
+        "length": {
+          "type": "number",
+          "description": "The number of characters of the part, with the parentheses around it."
+        },
+        "parts": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/SyntaxSpan"
+          },
+          "description": "The place of each part of the value, by its key. A document without parts has no such field."
+        }
+      },
+      "required": [
+        "offset",
+        "length"
       ]
     },
     "TraceNode": {
@@ -3767,7 +4054,7 @@ export const manifest: ExportsManifest = {
           "description": "The time of the end."
         },
         "result": {
-          "$ref": "#/$defs/Result_V"
+          "$ref": "#/$defs/Result"
         },
         "children": {
           "type": "array",
@@ -3938,7 +4225,7 @@ export const manifest: ExportsManifest = {
         },
         "read": {
           "const": true,
-          "description": "`true` when the rule of the document tells a read of a value that comes from outside the document."
+          "description": "`true` when the rule of the document tells a read of a value that comes from outside the document. Also `true` for a kind with an effect and a `result`, because the host gives that value (TYPE.INPUT)."
         }
       },
       "required": [
@@ -4117,7 +4404,7 @@ export const manifest: ExportsManifest = {
           {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/$defs/Cap"
             }
           }
         ]
@@ -4560,6 +4847,40 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "capOf",
+      "path": [
+        "coeval",
+        "capOf"
+      ],
+      "description": "This function gives the capability with the given keys: the inverse of `capKeys` (CAP.KEYS). The result is a text with dots when the text gives the keys back. Else a key holds a dot, or there is no key, and the result is the list of the keys. Thus two kinds of effects give two capabilities.",
+      "params": [
+        "keys"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Key"
+            },
+            "description": "The keys of the kind."
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Cap"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "checkStep",
       "path": [
         "coeval",
@@ -4619,7 +4940,7 @@ export const manifest: ExportsManifest = {
         "coeval",
         "checkSteps"
       ],
-      "description": "This function finds the references that a sequence cannot resolve. A step can read only the steps before it.",
+      "description": "This function finds the problems of a sequence. A step can read only the steps before it, and each step has its own ID. The time is linear in the count of the steps and their reads (ORDER.LINEAR). With the relation `commutes`, each step with an effect also examines the earlier steps with an effect.",
       "params": [
         "steps"
       ],
@@ -4689,9 +5010,13 @@ export const manifest: ExportsManifest = {
                 "$ref": "#/$defs/SyntaxConstructs",
                 "description": "The text forms of the constructs. Without a field, the construct has no text."
               },
+              "caseless": {
+                "type": "boolean",
+                "description": "`true` reads each word operator, each literal word and each root without case, for example `TRUE` as `true` (D382). The document has the word of the profile. `calls.caseless` is the same rule for the names of the calls."
+              },
               "maxDepth": {
                 "type": "number",
-                "description": "The deepest nesting that `parse` accepts. The default is `256`."
+                "description": "The deepest nesting that `parse` accepts. The default is `256`. The count is the depth of the document, plus one level for each pair of parentheses. Thus each step of a chain counts one level: `a - b - c` nests `a` two times. A chain of a `flat` operator is one level for all its terms. The parser gives an issue at the operator, or at the term, that goes past the limit (SYNTAX.DEPTH). The limit of the kernel is `maxDepth` of the machine."
               }
             },
             "additionalProperties": false,
@@ -5127,7 +5452,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_V"
+        "$ref": "#/$defs/Result"
       },
       "effects": {
         "reads": [],
@@ -5140,7 +5465,7 @@ export const manifest: ExportsManifest = {
         "coeval",
         "decodeLog"
       ],
-      "description": "This function reads the JSON form of a log again (RUN.REPLAY-JSON). It reads each term document with the formula kit and the domains of the machine. A cause in the field `exception` becomes an exception with that name and message. The exception gets its fields and the chain of its causes again, also a cycle (RUN.REPLAY-CAUSES). A list gets a hole at the place of the mark `dropped`, thus each later item keeps its index (D78). Each share of a list or a record gives the same object (RUN.REPLAY-SHARED).",
+      "description": "This function reads the JSON form of a log again (RUN.REPLAY-JSON). It reads each term document with `decodeValue` and the domains of the machine, thus a log of another program causes no evaluation (EXT.DECODE). A cause in the field `exception` becomes an exception with that name and message. The exception gets its fields and the chain of its causes again, also a cycle (RUN.REPLAY-CAUSES). A list gets a hole at the place of the mark `dropped`, thus each later item keeps its index (D78). Each share of a list or a record gives the same object (RUN.REPLAY-SHARED).",
       "params": [
         "machine",
         "data"
@@ -5174,6 +5499,52 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Result_ReplayLog"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decodeValue",
+      "path": [
+        "coeval",
+        "decodeValue"
+      ],
+      "description": "This function reads a document of `encodeValue` again (EXT.DECODE). It reads only the forms that `encodeValue` writes: JSON, `lit`, `list`, `record`, `ext.undefined`, `ext.number` and `ext.domain`. Each other document gives `#VALUE!`. Thus the document of another program causes no evaluation: no call, no effect and no closure.",
+      "params": [
+        "machine",
+        "doc"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "machine": {
+            "type": "object",
+            "properties": {
+              "domains": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {
+                  "$ref": "#/$defs/Domain"
+                },
+                "description": "The value domains of the language, by the name of their base type, for example a color or a unit of length. A check reads them through `fits` and `member`. A domain of the kernel that the table does not name comes from `STD_DOMAINS`."
+              }
+            },
+            "description": "The machine, or only its domains."
+          },
+          "doc": {
+            "description": "The document."
+          }
+        },
+        "required": [
+          "machine",
+          "doc"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result"
       },
       "effects": {
         "reads": [],
@@ -5398,6 +5769,68 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "domainContentId",
+      "path": [
+        "coeval",
+        "domainContentId"
+      ],
+      "description": "This function gives the content id of a definition: a format name and the SHA-256 hash of the canonical JSON of the definition (TYPE.CONTENT-ID). The order of the fields does not change the id. Each change of a source, a parent or a sample gives a new id.",
+      "params": [
+        "definition"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "$ref": "#/$defs/DomainDefinition",
+            "description": "The definition of the domain."
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "domainModule",
+      "path": [
+        "coeval",
+        "domainModule"
+      ],
+      "description": "This function writes the source of the module of a domain (TYPE.CONTENT-ID). The module is an ES module with no import. It exports `name` and `domain`, and `domain.id` is the content id of the definition. Thus two installed copies of the module merge, and two versions of the module are a conflict that names both ids.",
+      "params": [
+        "definition"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "$ref": "#/$defs/DomainDefinition",
+            "description": "The definition of the domain."
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "edgesOf",
       "path": [
         "coeval",
@@ -5439,7 +5872,8 @@ export const manifest: ExportsManifest = {
       ],
       "description": "This function gives the effect edges: each step with an effect comes after the previous step with an effect. Effects keep their written order. Steps without an effect get no effect edge.",
       "params": [
-        "steps"
+        "steps",
+        "commutes"
       ],
       "input": {
         "type": "object",
@@ -5450,6 +5884,43 @@ export const manifest: ExportsManifest = {
               "$ref": "#/$defs/StepSpec"
             },
             "description": "The steps, in the written order."
+          },
+          "commutes": {
+            "type": "object",
+            "description": "The relation of the steps that commute. Without it, no two effect steps commute.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "a",
+                "b"
+              ],
+              "inputs": [
+                {
+                  "$ref": "#/$defs/StepSpec"
+                },
+                {
+                  "$ref": "#/$defs/StepSpec"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
           }
         },
         "required": [
@@ -5472,6 +5943,49 @@ export const manifest: ExportsManifest = {
           "minItems": 2,
           "maxItems": 2
         }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "effectsCommute",
+      "path": [
+        "coeval",
+        "effectsCommute"
+      ],
+      "description": "This function tells if two effects commute (EFFECT.COMMUTE, S4, D298). They commute when the contract of one of the two kinds declares it in the field `commutes`. A rule with `apart` needs plain data at its path in both documents, and the two values must be different.",
+      "params": [
+        "world",
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "world": {
+            "$ref": "#/$defs/World",
+            "description": "The world of the effect kinds."
+          },
+          "a": {
+            "$ref": "#/$defs/EffectUse",
+            "description": "The first effect."
+          },
+          "b": {
+            "$ref": "#/$defs/EffectUse",
+            "description": "The second effect."
+          }
+        },
+        "required": [
+          "world",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
       },
       "effects": {
         "reads": [],
@@ -5515,7 +6029,7 @@ export const manifest: ExportsManifest = {
           {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/$defs/Cap"
             }
           },
           {
@@ -5854,6 +6368,58 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "fieldTypeOf",
+      "path": [
+        "coeval",
+        "fieldTypeOf"
+      ],
+      "description": "This function gives the type of a field of a record type (TYPE.READERS).",
+      "params": [
+        "type",
+        "key",
+        "domains"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "The value type."
+          },
+          "key": {
+            "type": "string",
+            "description": "The name of the field."
+          },
+          "domains": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "$ref": "#/$defs/Domain"
+            },
+            "description": "The domains of the machine: `input.machine.domains` in a type rule."
+          }
+        },
+        "required": [
+          "type",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ValueType"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "fits",
       "path": [
         "coeval",
@@ -5934,6 +6500,67 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "fnOf",
+      "path": [
+        "coeval",
+        "fnOf"
+      ],
+      "description": "This function gives the parameters and the result of a function type (TYPE.READERS).",
+      "params": [
+        "type",
+        "domains"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "The value type."
+          },
+          "domains": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "$ref": "#/$defs/Domain"
+            },
+            "description": "The domains of the machine: `input.machine.domains` in a type rule."
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "params": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ValueType"
+                }
+              },
+              "to": {
+                "$ref": "#/$defs/ValueType"
+              }
+            },
+            "required": [
+              "params",
+              "to"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "formulaFacts",
       "path": [
         "coeval",
@@ -6004,7 +6631,7 @@ export const manifest: ExportsManifest = {
                       }
                     ],
                     "output": {
-                      "$ref": "#/$defs/Result_V"
+                      "$ref": "#/$defs/Result"
                     }
                   }
                 }
@@ -6124,7 +6751,7 @@ export const manifest: ExportsManifest = {
               },
               "check": {
                 "type": "object",
-                "description": "One call of a pure procedure, as data, for the function (value: unknown, op: string) => Result<unknown> | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: value, op.",
+                "description": "One call of a pure procedure, as data, for the function (value: unknown, op: string) => Result | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: value, op.",
                 "required": [
                   "$proc"
                 ],
@@ -6463,7 +7090,7 @@ export const manifest: ExportsManifest = {
                       }
                     ],
                     "output": {
-                      "$ref": "#/$defs/Result_V"
+                      "$ref": "#/$defs/Result"
                     }
                   }
                 }
@@ -6583,7 +7210,7 @@ export const manifest: ExportsManifest = {
               },
               "check": {
                 "type": "object",
-                "description": "One call of a pure procedure, as data, for the function (value: unknown, op: string) => Result<unknown> | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: value, op.",
+                "description": "One call of a pure procedure, as data, for the function (value: unknown, op: string) => Result | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: value, op.",
                 "required": [
                   "$proc"
                 ],
@@ -6917,6 +7544,14 @@ export const manifest: ExportsManifest = {
                 "type": "number",
                 "description": "The most documents in one document. The default is 24."
               },
+              "maxWidth": {
+                "type": "number",
+                "description": "The most parts of a list or a map: a whole number, 0 or more. The default is 3."
+              },
+              "alphabet": {
+                "$ref": "#/$defs/GenerateAlphabet",
+                "description": "The texts and numbers of the document."
+              },
               "malformed": {
                 "type": "number",
                 "description": "The chance of a malformed choice at each document. The default is 0.05."
@@ -7001,6 +7636,56 @@ export const manifest: ExportsManifest = {
               "steps": {
                 "type": "number",
                 "description": "The most steps of a path after its root and its name. The default is 2."
+              },
+              "paths": {
+                "type": "object",
+                "description": "This function gives the full paths that a reference in a part prefers, for example `[\"self\", \"parent\", \"width\"]` (GEN.TREES). A reference takes one of them with a chance of 0.9. The paths also hold for the documents in the part, until a part in it gives its own paths.",
+                "required": [
+                  "$proc"
+                ],
+                "properties": {
+                  "$proc": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  },
+                  "input": {},
+                  "$when": {
+                    "const": "$never"
+                  }
+                },
+                "x-procedures-program": {
+                  "params": [
+                    "type",
+                    "path"
+                  ],
+                  "inputs": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/Key"
+                      }
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/Key"
+                      }
+                    }
+                  ],
+                  "output": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/Json"
+                      }
+                    }
+                  },
+                  "undefinedForNull": true
+                }
               }
             },
             "required": [
@@ -7094,7 +7779,7 @@ export const manifest: ExportsManifest = {
         "coeval",
         "intersectCaps"
       ],
-      "description": "This function gives the capabilities that two lists both permit. An effect is permitted by the result when each list permits it. When the list `b` permits each capability of `a`, the result is the list `a` itself.",
+      "description": "This function gives the capabilities that two lists both permit: the meet (CAP.MEET). An effect is permitted by the result when each list permits it. Each tier uses this one function, thus a read of the root `caps` gives one list.",
       "params": [
         "a",
         "b"
@@ -7181,10 +7866,11 @@ export const manifest: ExportsManifest = {
         "coeval",
         "isAllowedOrder"
       ],
-      "description": "This function tells if an order of the steps gives the same meaning as the written order. The order must contain each step one time, and it must obey the data edges and the effect edges.",
+      "description": "This function tells if an order of the steps gives the same meaning as the written order. The order must contain each step one time, and it must obey the data edges and the effect edges. When no step fails, a permitted order gives each step the same result.",
       "params": [
         "steps",
-        "order"
+        "order",
+        "commutes"
       ],
       "input": {
         "type": "object",
@@ -7202,6 +7888,43 @@ export const manifest: ExportsManifest = {
               "type": "string"
             },
             "description": "The names of the steps in the order to examine."
+          },
+          "commutes": {
+            "type": "object",
+            "description": "The relation of the steps that commute, as for `effectEdges`.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "a",
+                "b"
+              ],
+              "inputs": [
+                {
+                  "$ref": "#/$defs/StepSpec"
+                },
+                {
+                  "$ref": "#/$defs/StepSpec"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
           }
         },
         "required": [
@@ -7263,6 +7986,36 @@ export const manifest: ExportsManifest = {
         "properties": {
           "value": {
             "description": "The value to examine."
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "isHeld",
+      "path": [
+        "coeval",
+        "isHeld"
+      ],
+      "description": "This function tells if a value is a `Held` of this copy or of another copy of the kernel (HELD.SYMBOL). Each reference calls it. Thus it reads the brand and nothing else, as `isHostThing` does: one read of a field. A call of `Object.getPrototypeOf` at this place made a reference 10 % slower. A proxy can throw at the read, and such a value is not a held error.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "description": "The value."
           }
         },
         "required": [
@@ -7486,7 +8239,7 @@ export const manifest: ExportsManifest = {
         "coeval",
         "isStackOverflow"
       ],
-      "description": "This function tells if an exception is the overflow of the stack of the host.",
+      "description": "This function tells if an exception is the overflow of the stack of the host. V8 and JavaScriptCore throw a `RangeError` whose message has \"call stack\". SpiderMonkey throws an `InternalError` with \"too much recursion\" (VALUE.DEPTH-HOSTS). A host has no global `InternalError` in another engine, thus the test reads the name.",
       "params": [
         "error"
       ],
@@ -7573,6 +8326,91 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "isUnknown",
+      "path": [
+        "coeval",
+        "isUnknown"
+      ],
+      "description": "This function tells if a type reads as `unknown` (TYPE.READERS). Such a type is the top, a term that is not a value type, or a base type without a domain.",
+      "params": [
+        "type",
+        "domains"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "The value type."
+          },
+          "domains": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "$ref": "#/$defs/Domain"
+            },
+            "description": "The domains of the machine: `input.machine.domains` in a type rule."
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "itemOf",
+      "path": [
+        "coeval",
+        "itemOf"
+      ],
+      "description": "This function gives the type of the items of a list type (TYPE.READERS).",
+      "params": [
+        "type",
+        "domains"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "The value type."
+          },
+          "domains": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "$ref": "#/$defs/Domain"
+            },
+            "description": "The domains of the machine: `input.machine.domains` in a type rule."
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ValueType"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -7784,9 +8622,10 @@ export const manifest: ExportsManifest = {
         "coeval",
         "layers"
       ],
-      "description": "This function puts the steps in layers. Each step goes one layer after the last step that it must follow. The steps of one layer do not depend on each other, thus they can run at the same time.",
+      "description": "This function puts the steps in layers. Each step goes one layer after the last step that it must follow. The steps of one layer do not depend on each other, thus they can run at the same time. The time is linear in the count of the steps and their reads (ORDER.LINEAR).",
       "params": [
-        "steps"
+        "steps",
+        "commutes"
       ],
       "input": {
         "type": "object",
@@ -7797,6 +8636,43 @@ export const manifest: ExportsManifest = {
               "$ref": "#/$defs/StepSpec"
             },
             "description": "The steps, in the written order."
+          },
+          "commutes": {
+            "type": "object",
+            "description": "The relation of the steps that commute, as for `effectEdges`.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "a",
+                "b"
+              ],
+              "inputs": [
+                {
+                  "$ref": "#/$defs/StepSpec"
+                },
+                {
+                  "$ref": "#/$defs/StepSpec"
+                }
+              ],
+              "output": {
+                "type": "boolean"
+              }
+            }
           }
         },
         "required": [
@@ -8435,6 +9311,77 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "normalForm",
+      "path": [
+        "coeval",
+        "normalForm"
+      ],
+      "description": "This function gives the normal form of a document for its text (SYNTAX.NORMAL-FORM, D279). Some documents have the same meaning and the same text, and `parse` gives only one of them. The normal form is that one:",
+      "params": [
+        "profile",
+        "doc"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": {
+              "operators": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/SyntaxOperator"
+                },
+                "description": "The operators."
+              },
+              "literals": {
+                "$ref": "#/$defs/SyntaxLiterals",
+                "description": "The literal rules."
+              },
+              "calls": {
+                "$ref": "#/$defs/SyntaxCalls",
+                "description": "The call syntax."
+              },
+              "header": {
+                "$ref": "#/$defs/SyntaxHeader",
+                "description": "The text of the header of a document."
+              },
+              "constructs": {
+                "$ref": "#/$defs/SyntaxConstructs",
+                "description": "The text forms of the constructs. Without a field, the construct has no text."
+              },
+              "caseless": {
+                "type": "boolean",
+                "description": "`true` reads each word operator, each literal word and each root without case, for example `TRUE` as `true` (D382). The document has the word of the profile. `calls.caseless` is the same rule for the names of the calls."
+              },
+              "maxDepth": {
+                "type": "number",
+                "description": "The deepest nesting that `parse` accepts. The default is `256`. The count is the depth of the document, plus one level for each pair of parentheses. Thus each step of a chain counts one level: `a - b - c` nests `a` two times. A chain of a `flat` operator is one level for all its terms. The parser gives an issue at the operator, or at the term, that goes past the limit (SYNTAX.DEPTH). The limit of the kernel is `maxDepth` of the machine."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The syntax profile. The procedure does not take profile.refs: it is not JSON."
+          },
+          "doc": {
+            "description": "The document."
+          }
+        },
+        "required": [
+          "profile",
+          "doc"
+        ],
+        "additionalProperties": false
+      },
+      "output": {},
+      "omitted": [
+        "profile.refs"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "ok",
       "path": [
         "coeval",
@@ -8457,7 +9404,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_V"
+        "$ref": "#/$defs/Result"
       },
       "generics": [
         "V"
@@ -8507,9 +9454,13 @@ export const manifest: ExportsManifest = {
                 "$ref": "#/$defs/SyntaxConstructs",
                 "description": "The text forms of the constructs. Without a field, the construct has no text."
               },
+              "caseless": {
+                "type": "boolean",
+                "description": "`true` reads each word operator, each literal word and each root without case, for example `TRUE` as `true` (D382). The document has the word of the profile. `calls.caseless` is the same rule for the names of the calls."
+              },
               "maxDepth": {
                 "type": "number",
-                "description": "The deepest nesting that `parse` accepts. The default is `256`."
+                "description": "The deepest nesting that `parse` accepts. The default is `256`. The count is the depth of the document, plus one level for each pair of parentheses. Thus each step of a chain counts one level: `a - b - c` nests `a` two times. A chain of a `flat` operator is one level for all its terms. The parser gives an issue at the operator, or at the term, that goes past the limit (SYNTAX.DEPTH). The limit of the kernel is `maxDepth` of the machine."
               }
             },
             "additionalProperties": false,
@@ -8528,6 +9479,80 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/ParseResult"
+      },
+      "omitted": [
+        "profile.refs"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "parseSpans",
+      "path": [
+        "coeval",
+        "parseSpans"
+      ],
+      "description": "This function reads a text as `parse` reads it, and it also gives the place of each part of the document (SYNTAX.SPANS, D382). A host uses it to mark the part of a formula that failed at evaluation. It costs more than `parse`, thus a host that needs only the document calls `parse`.",
+      "params": [
+        "profile",
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": {
+              "operators": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/SyntaxOperator"
+                },
+                "description": "The operators."
+              },
+              "literals": {
+                "$ref": "#/$defs/SyntaxLiterals",
+                "description": "The literal rules."
+              },
+              "calls": {
+                "$ref": "#/$defs/SyntaxCalls",
+                "description": "The call syntax."
+              },
+              "header": {
+                "$ref": "#/$defs/SyntaxHeader",
+                "description": "The text of the header of a document."
+              },
+              "constructs": {
+                "$ref": "#/$defs/SyntaxConstructs",
+                "description": "The text forms of the constructs. Without a field, the construct has no text."
+              },
+              "caseless": {
+                "type": "boolean",
+                "description": "`true` reads each word operator, each literal word and each root without case, for example `TRUE` as `true` (D382). The document has the word of the profile. `calls.caseless` is the same rule for the names of the calls."
+              },
+              "maxDepth": {
+                "type": "number",
+                "description": "The deepest nesting that `parse` accepts. The default is `256`. The count is the depth of the document, plus one level for each pair of parentheses. Thus each step of a chain counts one level: `a - b - c` nests `a` two times. A chain of a `flat` operator is one level for all its terms. The parser gives an issue at the operator, or at the term, that goes past the limit (SYNTAX.DEPTH). The limit of the kernel is `maxDepth` of the machine."
+              }
+            },
+            "additionalProperties": false,
+            "description": "The syntax profile. The procedure does not take profile.refs: it is not JSON."
+          },
+          "text": {
+            "type": "string",
+            "description": "The text."
+          }
+        },
+        "required": [
+          "profile",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SpannedResult"
       },
       "omitted": [
         "profile.refs"
@@ -8781,7 +9806,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "result": {
-            "$ref": "#/$defs/Result_V",
+            "$ref": "#/$defs/Result",
             "description": "The result."
           },
           "place": {
@@ -8799,7 +9824,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_V"
+        "$ref": "#/$defs/Result"
       },
       "generics": [
         "V"
@@ -8815,7 +9840,7 @@ export const manifest: ExportsManifest = {
         "coeval",
         "print"
       ],
-      "description": "This function writes a document as text with the rules of a profile (SYNTAX.PRINT). It writes the fewest parentheses that keep the tree. `parse` reads the text back to the same document (SYNTAX.ROUNDTRIP).",
+      "description": "This function writes a document as text with the rules of a profile (SYNTAX.PRINT). It writes the fewest parentheses that keep the tree. `parse` reads the text back to the normal form of the document (SYNTAX.ROUNDTRIP), which `normalForm` gives.",
       "params": [
         "profile",
         "doc"
@@ -8849,9 +9874,13 @@ export const manifest: ExportsManifest = {
                 "$ref": "#/$defs/SyntaxConstructs",
                 "description": "The text forms of the constructs. Without a field, the construct has no text."
               },
+              "caseless": {
+                "type": "boolean",
+                "description": "`true` reads each word operator, each literal word and each root without case, for example `TRUE` as `true` (D382). The document has the word of the profile. `calls.caseless` is the same rule for the names of the calls."
+              },
               "maxDepth": {
                 "type": "number",
-                "description": "The deepest nesting that `parse` accepts. The default is `256`."
+                "description": "The deepest nesting that `parse` accepts. The default is `256`. The count is the depth of the document, plus one level for each pair of parentheses. Thus each step of a chain counts one level: `a - b - c` nests `a` two times. A chain of a `flat` operator is one level for all its terms. The parser gives an issue at the operator, or at the term, that goes past the limit (SYNTAX.DEPTH). The limit of the kernel is `maxDepth` of the machine."
               }
             },
             "additionalProperties": false,
@@ -9182,11 +10211,11 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "$ref": "#/$defs/Result_V",
+            "$ref": "#/$defs/Result",
             "description": "The earlier result."
           },
           "b": {
-            "$ref": "#/$defs/Result_V",
+            "$ref": "#/$defs/Result",
             "description": "The new result."
           },
           "equal": {
@@ -9302,6 +10331,46 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "spanAt",
+      "path": [
+        "coeval",
+        "spanAt"
+      ],
+      "description": "This function gives the span of the part at a place, for example at the place of an `EvalError` (SYNTAX.SPANS). A key without a span ends the walk, thus the answer is then the nearest part around the place.",
+      "params": [
+        "spans",
+        "place"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "spans": {
+            "$ref": "#/$defs/SyntaxSpan",
+            "description": "The places that `parseSpans` gives."
+          },
+          "place": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Key"
+            },
+            "description": "The keys from the root document to the part."
+          }
+        },
+        "required": [
+          "spans",
+          "place"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SyntaxSpan"
       },
       "effects": {
         "reads": [],
@@ -9436,6 +10505,49 @@ export const manifest: ExportsManifest = {
       "generics": [
         "S"
       ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "stepsCommute",
+      "path": [
+        "coeval",
+        "stepsCommute"
+      ],
+      "description": "This function makes the relation of the steps that commute, for `effectEdges`, `isAllowedOrder` and `layers` (ORDER.COMMUTE). Two steps commute when each effect of one commutes with each effect of the other. A step without the field `effects` commutes with no step that has an effect. The procedure calls the function that it gives with the inputs a, b, and gives the result.",
+      "params": [
+        "world"
+      ],
+      "secondCall": [
+        "a",
+        "b"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "world": {
+            "$ref": "#/$defs/World",
+            "description": "The world of the effect kinds."
+          },
+          "a": {
+            "$ref": "#/$defs/StepSpec"
+          },
+          "b": {
+            "$ref": "#/$defs/StepSpec"
+          }
+        },
+        "required": [
+          "world",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
       "effects": {
         "reads": [],
         "writes": []
@@ -10102,6 +11214,11 @@ export const manifest: ExportsManifest = {
       "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
     },
     {
+      "name": "checkProcedure",
+      "reason": "function-parameter",
+      "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
+    },
+    {
       "name": "checkWorld",
       "reason": "function-parameter",
       "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
@@ -10122,17 +11239,17 @@ export const manifest: ExportsManifest = {
       "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
     },
     {
-      "name": "decodeValue",
-      "reason": "function-parameter",
-      "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
-    },
-    {
       "name": "defineLanguage",
       "reason": "output-not-json",
       "detail": "code: (prev: Machine) => LanguageCode"
     },
     {
       "name": "durable",
+      "reason": "function-parameter",
+      "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
+    },
+    {
+      "name": "effectConflicts",
       "reason": "function-parameter",
       "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
     },
@@ -10170,6 +11287,11 @@ export const manifest: ExportsManifest = {
       "name": "formulaMachine",
       "reason": "output-not-json",
       "detail": "evaluators.compile: (input: CompileInput) => Code"
+    },
+    {
+      "name": "generateTreeKinds",
+      "reason": "output-not-json",
+      "detail": "options.data: (type: readonly Key[], random: Random) => Json | undefined"
     },
     {
       "name": "ifRunner",
@@ -10267,6 +11389,11 @@ export const manifest: ExportsManifest = {
       "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
     },
     {
+      "name": "stepsOf",
+      "reason": "function-parameter",
+      "detail": "machine.evaluators.compile: (input: CompileInput) => Code"
+    },
+    {
       "name": "syntaxFormat",
       "reason": "output-not-json",
       "detail": "evaluators.compile: (input: CompileInput) => Code"
@@ -10293,7 +11420,7 @@ export const manifest: ExportsManifest = {
       "Held",
       "MergeError"
     ],
-    "values": 26,
-    "types": 247
+    "values": 27,
+    "types": 264
   }
 };

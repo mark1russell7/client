@@ -9,3 +9,6 @@ npm-debug.log*
 package-lock.json.bak
 *.tsbuildinfo
 cue.mod/pkg/
+# The records of the bench, and the store of the base commit that a job of the partition gate row writes
+bench-out/
+/base/

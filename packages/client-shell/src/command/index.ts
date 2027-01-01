@@ -19,6 +19,7 @@ export {
   processes,
   FOLLOW_BUFFER_BYTES,
   type ManagedProcessInfo,
+  type ProcessRegistryOptions,
   type StartProcessOptions,
   type StopResult,
   type ProcessOutputChunk,
@@ -26,7 +27,8 @@ export {
   type ProcessFollowItem,
   type FollowOptions,
 } from "./processes.js";
-export { readCommandLine, type CommandLineRead, type CommandLineReason } from "./parse.js";
+export { stripAnsi } from "./ansi.js";
+export { COMMAND_LINE_REASONS, readCommandLine, type CommandLineRead, type CommandLineReason } from "./parse.js";
 export { endCommand, END_GRACE_MS, killTree, type EndCommandOptions } from "./tree-kill.js";
 export type { SpawnOptions } from "./spawn.js";
 export { spawnProgram, spawnProgramSync, type ProgramSpawnOptions } from "./spawn.js";

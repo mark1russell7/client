@@ -2,14 +2,17 @@
 
 [![npm](https://img.shields.io/npm/v/@procedures/speech?color=2346c4&label=npm)](https://www.npmjs.com/package/@procedures/speech)
 
-The text of a recording, as a transcript. Each segment has its speaker, its start and end in seconds, its text and a confidence from 0 to 1.
+The text of a recording, as a transcript. Each segment has its speaker, its start and end in seconds, its text and a confidence from 0 to 1. The package also says a text aloud, with a voice engine of the host.
 
-The package uses the speech engine of the host. It does not download a program or a model:
+The package uses the speech engines of the host. It does not download a program, a model or a voice:
 
 - `whisper-cli` of [whisper.cpp](https://github.com/ggml-org/whisper.cpp), the first engine.
 - A model file of whisper.cpp, for example `ggml-base.en.bin`.
+- `piper` of [Piper](https://github.com/OHF-Voice/piper1-gpl), the first voice engine, with a voice file. Only `speech.say` uses it.
 
-The engine starts as argv through the procedure `shell.run` of `@procedures/shell`. No shell starts.
+Each engine starts as argv through the procedures `shell.run` and `shell.stream` of `@procedures/shell`. No shell starts.
+
+The license of Piper is the GPL, and each voice has a license of its own. The package starts the engine as a separate program and holds no part of it.
 
 ## Install
 
@@ -34,6 +37,7 @@ A build of whisper.cpp without ffmpeg reads only WAV files at 16 kHz. Convert ot
 | Procedure | What it does | Effects |
 |---|---|---|
 | `speech.transcribe` | It gives the transcript of an audio file. The input `speaker` gives the label of each segment. | It reads the audio file and the model. It writes the output of the engine to a temporary folder, and removes the folder. |
+| `speech.say` | It says a text, and streams the sound of each sentence as a WAV file. | It reads the voice file. It writes the sounds to a temporary folder, and removes the folder. |
 
 ```ts
 import { createRegistry, invokePath } from "@procedures/client";
@@ -71,12 +75,35 @@ transcriptText(call); // "Ana: Hello, can you hear me?\nBo: Yes."
 
 Each track must start at the same time. The entry `@procedures/speech/parse` starts no process, so a browser can use it.
 
+## A text aloud
+
+Install Piper with `pip install piper-tts`. Put the two files of a voice in the folder of `PIPER_VOICE_DIR`: `<name>.onnx` and `<name>.onnx.json`.
+
+```ts
+const registry = createRegistry(createSpeechModule({ say: { voice: "en_US-lessac-medium" } }));
+const answer = await invokePath(["speech", "say"], { text: "The build is green. Two checks are open." }, { registry });
+
+if (answer.kind === "stream") {
+  for await (const { text, audio, seconds } of answer.items) play(Buffer.from(audio, "base64")); // one WAV file for each sentence
+}
+```
+
+- One run of the engine says the full text. The sound of the first sentence comes while the engine makes the next one.
+- The engine stops when the reader stops or the call aborts. Use this to mute the voice.
+- The text goes to the standard input of the engine, so no list of processes shows it.
+- The histogram `procedures.speech.say.delay` has the wait from the call to the first sound.
+- `findVoiceEngine` tells if the host has the engine and a voice. It starts no program.
+
 ## The search
 
 | What | The order of the search |
 |---|---|
 | The engine | The host option `executable`, `WHISPER_CLI_EXE`, the folder of `WHISPER_CPP_DIR`, the install paths, the `PATH` |
 | The model | The input `modelFile`, else the name of `model` (default `base`) in the folder of `WHISPER_MODEL_DIR`, the host option `modelFolders`, then `models` next to the engine and one folder up |
+| The voice engine | The host option `say.executable`, `PIPER_EXE`, the folder of `PIPER_DIR`, the install paths, the `PATH` |
+| The voice | The input `voiceFile`, else the name of `voice` (default: the host option `say.voice`) in the folder of `PIPER_VOICE_DIR`, then the host option `say.voiceFolders` |
+
+A program of Linux for the settings of a mouse is also named `piper`. Set `PIPER_EXE` on a host that has it.
 
 A host can do the search with no run. `findSpeechEngine` starts no program:
 

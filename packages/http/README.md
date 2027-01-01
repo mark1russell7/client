@@ -112,7 +112,7 @@ The API of OpenTelemetry gets each lookup of such a name. The scope is `@procedu
 | Signal | Name | Content |
 |---|---|---|
 | Counter | `http.host.lookups` | The lookups by `http.host.lookup.outcome`: `again`, `recovered`, `refused` or `failed` |
-| Event of the active span | `http.host.lookup` | The host (`server.address`), the outcome, the number of the lookup, the addresses and the time from the first answer |
+| Event of the active span | `http.host.lookup` | The host (`server.address`), the outcome, the number of the lookup, the addresses, the time from the first answer and the fault (`loopback`) |
 | WARN log record | none | The same attributes, for each loopback answer |
 
 ### The host policy in other packages
@@ -140,6 +140,12 @@ The response has `headers`, with names in lowercase. The option `method: "HEAD"`
 const response = await hostFetch(url, { method: "HEAD", signal: AbortSignal.timeout(5_000) });
 const decision = frameRefusal(response.headers, { ancestor: "http://127.0.0.1:3000", page: response.url });
 ```
+
+### A long call to a known address
+
+The global `fetch` of Node.js ends a request when its answer does not start in 300 seconds. `longFetch(url, init)` has the arguments, the answers and the errors of `fetch`, and it has no such limit. The signal ends the wait. A connection that does not open in 10 seconds is an error. TCP keep-alive finds a host that goes away during the wait.
+
+`longFetch` has no host policy. Use it only for an address in the configuration of the host, for example the address of a peer. For a URL of a caller, use `createHostFetch()`.
 
 ### The addresses and the local names
 
