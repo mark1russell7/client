@@ -103,7 +103,7 @@
         "shapes": ["src/testing/[e-z]*.ts"],
         "sql": ["src/sql/[a-q]*.ts"],
         "tables": ["src/sql/[r-z]*.ts"],
-        "pages": ["src/define/**/*.ts", "src/entries/**/*.ts", "src/faults/**/*.ts", "src/frames/**/*.ts", "src/query-text/**/*.ts", "src/time/**/*.ts"],
+        "pages": ["src/access/**/*.ts", "src/define/**/*.ts", "src/entries/**/*.ts", "src/faults/**/*.ts", "src/frames/**/*.ts", "src/query-text/**/*.ts", "src/time/**/*.ts"],
         "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"]
       }
     },
@@ -120,6 +120,7 @@
         "src/collection.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/people.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/procedures.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/rights.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/changes.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/joins.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/pipeline.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
