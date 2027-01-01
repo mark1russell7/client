@@ -214,6 +214,20 @@ describe("speech.live", () => {
     await expect(all(follow({ id }))).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("keeps a sound open while its caller sends a refused chunk again", async () => {
+    const { clock, start, push, stop, follow } = host(LENGTHS, { maxWaitingSeconds: 1 });
+    const id = await start();
+    await push(id, 0, TWO);
+    for (let turn = 0; turn < 4; turn++) {
+      await clock.advance(30_000);
+      await expect(push(id, 1, TWO)).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    }
+    const events = all(follow({ id }));
+    await until(() => readdirSync(tempFolder).length === 0 && clock.pending === 1);
+    await stop(id);
+    expect((await events).at(-1)).toMatchObject({ type: "end", reason: "stopped" });
+  });
+
   it("ends a sound that nobody follows, so its place is free again", async () => {
     const { clock, start } = host(LENGTHS, { maxSounds: 1 });
     await start();

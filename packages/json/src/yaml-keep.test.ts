@@ -67,6 +67,13 @@ describe("a key that is not a string", () => {
     expect(read("12345678901234567890: a\n3.10: b\n").warnings).toEqual([]);
   });
 
+  it("gives a warning for an alias in the place of a value, when the number of the key loses digits", () => {
+    expect(read("&k 12345678901234567890: a\nb: *k\nc: {*k : d}\n").warnings).toEqual([
+      { code: "NUMBER_CHANGED", message: "JSON has the number 12345678901234567890 as 12345678901234567000", line: 2, column: 4 },
+    ]);
+    expect(() => read("&k .inf: a\nb: *k\n")).toThrow("yaml.parse: A value is Infinity, which JSON does not have at line 2, column 4");
+  });
+
   it("stays a key for the merge key", () => {
     expect(parseYaml("a: &x {b: 1}\nc:\n  <<: *x\n")).toEqual({ a: { b: 1 }, c: { "<<": { b: 1 } } });
   });
@@ -212,6 +219,21 @@ describe("the round trip", () => {
         expect(jsonEqual(parse(stringifyYaml(whole, chosen), { version: "1.1", schema: "yaml-1.1" }) as JsonValue, whole)).toBe(true);
       }),
       { numRuns: 500 },
+    );
+  });
+
+  it("writes each number in a form that PyYAML reads as a number", () => {
+    // The rules of PyYAML for a decimal integer and for a float: a float has a point, and its exponent has a sign
+    const number = /^[-+]?(?:0|[1-9][0-9_]*|[0-9][0-9_]*\.[0-9_]*(?:[eE][-+][0-9]+)?)$/;
+    expect(stringifyYaml({ a: 1e21, b: 1e-7, c: [-5e-324, 1.5e300] })).toBe("a: 1.0e+21\nb: 1.0e-7\nc:\n  - -5.0e-324\n  - 1.5e+300\n");
+    fc.assert(
+      fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (value) => {
+        const text = stringifyYaml(value).trimEnd();
+        expect(text).toMatch(number);
+        expect(Number(text)).toBe(value);
+        expect(jsonEqual(parseYaml(text), value)).toBe(true);
+      }),
+      { numRuns: 1000 },
     );
   });
 

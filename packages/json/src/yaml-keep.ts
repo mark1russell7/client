@@ -134,12 +134,22 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
     }
   };
 
+  /** This function refuses a number that JSON does not have, and it tells of a number that loses digits. */
+  const checkNumber = ({ value, source }: Scalar, offset: number): void => {
+    if (typeof value !== "number") return;
+    if (!Number.isFinite(value)) refuse(`A value is ${String(value)}, which JSON does not have`, offset);
+    if (source !== undefined && !keepsNumber(value, source)) tell("NUMBER_CHANGED", `JSON has the number ${short(source)} as ${String(value)}`, offset);
+  };
+
   const keep = (node: Node | null): Node | null => {
     if (node === null) return null;
     if (isAlias(node)) {
       if (open.has(anchorOf(node))) refuse("An alias is inside the value that it names", node.range?.[0] ?? 0, node.source);
       const key = keyAnchors.get(node.source);
-      return key === undefined || typeof key.value === "string" ? node : (new Scalar(key.value) as Scalar.Parsed);
+      if (key === undefined || typeof key.value === "string") return node;
+      // The key gave no warning: it has its text. This place has its number
+      checkNumber(key, node.range?.[0] ?? 0);
+      return new Scalar(key.value) as Scalar.Parsed;
     }
     const { anchor } = node as { anchor?: string | undefined };
     if (anchor !== undefined) {
@@ -151,10 +161,8 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
       if (isMap<Node | null, Node | null>(node)) keepMap(node);
       else node.items.forEach((item, index) => void (node.items[index] = keep(item)));
       open.delete(node);
-    } else if (isScalar(node) && typeof node.value === "number" && !Number.isFinite(node.value)) {
-      refuse(`A value is ${String(node.value)}, which JSON does not have`, node.range?.[0] ?? 0);
-    } else if (isScalar(node) && typeof node.value === "number" && node.source !== undefined && !keepsNumber(node.value, node.source)) {
-      tell("NUMBER_CHANGED", `JSON has the number ${short(node.source)} as ${String(node.value)}`, node.range?.[0] ?? 0);
+    } else if (isScalar(node)) {
+      checkNumber(node, node.range?.[0] ?? 0);
     }
     return node;
   };

@@ -34,32 +34,50 @@ function notJson(value: unknown): string | undefined {
   }
 }
 
+/** The most values that the shared parts of a value can add to its copy. */
+const MAX_SHARED_VALUES = 1_000_000;
+
 /**
  * This function throws `NOT_JSON` when a part of the value is not JSON. The `details` of the error have
  * the JSON Pointer of the part. `label` starts the message: the procedure and the field.
+ *
+ * One object can be at more than one place of the value. JSON has no such part, so a copy has the object
+ * at each place. A small value can thus have a very large copy, and this function refuses more than
+ * 1,000,000 such values.
  */
 export function assertJson(value: unknown, label: string): asserts value is JsonValue {
   // An entry with `leave` comes after the parts of its object. Only an object that is still open is a cycle.
-  const stack: Array<{ value: unknown; tokens: (string | number)[]; leave?: boolean }> = [{ value, tokens: [] }];
+  const stack: Array<{ value: unknown; tokens: (string | number)[]; leave?: number }> = [{ value, tokens: [] }];
   const open = new Set<object>();
-  const done = new Set<object>();
+  /** The objects with a full check, and the count of the values in a copy of each one. */
+  const done = new Map<object, number>();
+  /** The count of the values in a copy of the parts before this one, and the count of the values from shared parts in it. */
+  let count = 0;
+  let shared = 0;
   while (stack.length > 0) {
     const { value: current, tokens, leave } = stack.pop()!;
-    if (leave === true) {
+    if (leave !== undefined) {
       open.delete(current as object);
-      done.add(current as object);
+      done.set(current as object, count - leave);
       continue;
     }
     const problem = notJson(current);
     if (problem !== undefined) {
       throw new JsonError("NOT_JSON", `${label}: a value is ${problem}, which JSON does not have`, { pointer: formatPointer(tokens) });
     }
+    count += 1;
     if (current === null || typeof current !== "object") continue;
     // One object can be at more than one place. Its parts are JSON already.
-    if (done.has(current)) continue;
+    const size = done.get(current);
+    if (size !== undefined) {
+      count += size - 1;
+      shared += size;
+      if (shared <= MAX_SHARED_VALUES) continue;
+      throw new JsonError("NOT_JSON", `${label}: the shared parts of the value have more than ${MAX_SHARED_VALUES} values`, { pointer: formatPointer(tokens) });
+    }
     if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: a value refers to itself`, { pointer: formatPointer(tokens) });
     open.add(current);
-    stack.push({ value: current, tokens, leave: true });
+    stack.push({ value: current, tokens, leave: count - 1 });
     if (Array.isArray(current)) {
       for (let index = current.length - 1; index >= 0; index--) stack.push({ value: current[index], tokens: [...tokens, index] });
     } else {

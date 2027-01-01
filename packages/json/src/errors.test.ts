@@ -41,6 +41,7 @@ const CASES: readonly Case[] = [
   ["a cycle", () => assertJson(cycle(), "value"), "NOT_JSON", "value: a value refers to itself", { pointer: `/${SECRET}` }],
   ["a pointer with no slash", () => parsePointer(SECRET), "INVALID_POINTER", 'The pointer is not a JSON Pointer: it must be "" or start with "/"', { pointer: SECRET }],
   ["a pointer with a bad tilde", () => parsePointer(`/a/${SECRET}~`), "INVALID_POINTER", 'The pointer has a "~" that is not "~0" or "~1" in token 1', { pointer: `/a/${SECRET}~`, text: `${SECRET}~` }],
+  ["a pointer with a bad escape at its start", () => parsePointer(`#%${SECRET}/a`), "INVALID_POINTER", "The pointer has a bad percent escape in token 0", { pointer: `#%${SECRET}/a`, text: `%${SECRET}` }],
   ["a pointer with a bad escape", () => parsePointer(`#/${SECRET}%`), "INVALID_POINTER", "The pointer has a bad percent escape in token 0", { pointer: `#/${SECRET}%`, text: `${SECRET}%` }],
   ["a pointer to a prototype", () => parsePointer(`/${SECRET}/__proto__`), "PROTOTYPE_KEY", "The pointer reaches a prototype with token 1", { pointer: `/${SECRET}/__proto__`, key: "__proto__" }],
   ["a bad path", () => parsePath(`${SECRET}.`), "INVALID_POINTER", "The path is not valid at character 12: the path ends after a dot", { path: `${SECRET}.` }],

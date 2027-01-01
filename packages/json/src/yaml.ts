@@ -11,7 +11,7 @@
  * - The text of a value is YAML 1.2 that a YAML 1.1 reader reads as the same value.
  */
 
-import { Document, LineCounter, parseAllDocuments, parseDocument, Scalar, Schema, visit, type ErrorCode, type YAMLError } from "yaml";
+import { Document, LineCounter, parseAllDocuments, parseDocument, Scalar, Schema, visit, type ErrorCode, type ScalarTag, type YAMLError } from "yaml";
 import { keepValues, type YamlPlace, type YamlWarning } from "./yaml-keep.js";
 import { formatPointer, JsonError, put, type JsonValue } from "./value.js";
 
@@ -148,15 +148,26 @@ const ESCAPED = /[\u007f-\u009f\u2028\u2029\ufeff\ufffe\uffff]|[\ud800-\udbff](?
 /** The escape of a character in double quotes. */
 const escapeOf = (character: string): string => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0").toUpperCase()}`;
 
+/** A number that JavaScript writes with an exponent and no point, for example `1e+21`. For PyYAML it is a string, and `1.0e+21` is a number. */
+const EXPONENT_NUMBER: ScalarTag = {
+  identify: (value) => typeof value === "number" && /^-?[0-9]e/.test(String(value)),
+  default: true,
+  tag: "tag:yaml.org,2002:float",
+  test: /^-?[0-9]\.0e[-+][0-9]+$/,
+  resolve: Number,
+  stringify: ({ value }) => String(value).replace("e", ".0e"),
+};
+
 /**
  * This function writes a JSON value as YAML text. The text is YAML 1.2, and a YAML 1.1 reader
  * reads the same value: a string that YAML 1.1 takes as another type (`yes`, `no`, `on`, a
- * date, `0777`, `1_000`) is in double quotes.
+ * date, `0777`, `1_000`) is in double quotes, and a number with an exponent has a point.
  */
 export function stringifyYaml(value: JsonValue, options: YamlStringifyOptions = {}): string {
   const document = new Document(value, {
     version: "1.2",
     schema: "core",
+    customTags: (tags) => [EXPONENT_NUMBER, ...tags],
     sortMapEntries: options.sortKeys ?? false,
     aliasDuplicateObjects: false,
   });

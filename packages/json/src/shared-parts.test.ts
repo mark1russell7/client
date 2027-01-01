@@ -38,10 +38,24 @@ describe("a shared part", () => {
     );
   });
 
-  it("takes linear time: 60 levels where each level has the level below two times", () => {
+  /** A value where each level has the level below two times: a copy of it has about 2 to the power of `levels` parts. */
+  const doubled = (levels: number): JsonValue => {
     let value: JsonValue = 1;
-    for (let level = 0; level < 60; level += 1) value = { a: value, b: value };
-    expect(() => assertJson(value, "value")).not.toThrow();
+    for (let level = 0; level < levels; level += 1) value = { a: value, b: value };
+    return value;
+  };
+
+  it.each(INPUTS)("%s refuses a value in %s whose copy has too many parts, before the copy", async (path, _place, input) => {
+    await expect(exec(path, input(doubled(60)))).rejects.toMatchObject({ code: "NOT_JSON", message: expect.stringContaining("the shared parts of the value have more than 1000000 values") });
+  });
+
+  it("counts each value of a shared part at each place after the first one", () => {
+    const shared = Array.from({ length: 999 }, () => 1);
+    const places = (count: number): JsonValue => Array.from({ length: count }, () => shared);
+    expect(() => assertJson(places(1001), "value")).not.toThrow();
+    expect(() => assertJson(places(1002), "value")).toThrow(expect.objectContaining({ code: "NOT_JSON", details: { pointer: "/1001" } }));
+    // A large value with no shared part has no such limit
+    expect(() => assertJson(Array.from({ length: 1_100_000 }, () => 1), "value")).not.toThrow();
   });
 });
 

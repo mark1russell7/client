@@ -197,12 +197,13 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
       const sound = soundOf(id);
       if (sound.closed !== undefined) throw new ServerError("The live sound ended: start a new one.", "NOT_FOUND");
       if (audio.length % 2 !== 0) throw new ServerError("The chunk ends in the middle of a 16-bit sample.", "VALIDATION_ERROR");
+      // The caller is there, also when this chunk is not kept: it can send the chunk again
+      sound.heard = clock.now();
       if (chunk !== sound.next) return { next: sound.next };
       const waiting = sound.waiting.reduce((sum, { sentence }) => sum + sentence.samples.length, 0);
       if (waiting > maxWaiting) throw new ServerError("The engine is too slow for this sound: send the chunk again later.", "RATE_LIMITED", true);
       const view = new DataView(audio.buffer, audio.byteOffset, audio.byteLength);
       sound.next += 1;
-      sound.heard = clock.now();
       take(sound, sound.cutter.push(Int16Array.from({ length: audio.length / 2 }, (_, index) => view.getInt16(index * 2, true))));
       return { next: sound.next };
     },

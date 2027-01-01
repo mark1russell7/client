@@ -208,7 +208,7 @@ The field `code` tells the kind:
 
 | Code | Cause |
 |---|---|
-| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. `details.pointer` has the pointer of the value. |
+| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. A value whose shared parts have more than 1,000,000 values is not JSON too. `details.pointer` has the pointer of the value. |
 | `INVALID_POINTER` | A pointer or a path is not correct. |
 | `PROTOTYPE_KEY` | A pointer, a path or a patch names a prototype key. |
 | `INVALID_PATCH` | An operation is not correct, or its location does not exist. |

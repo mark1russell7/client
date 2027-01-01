@@ -30,7 +30,7 @@ function decodeFragment(text: string, label: string, pointer: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
-    const raw = text.slice(1).split("/");
+    const raw = text.replace(/^\//, "").split("/");
     const index = raw.findIndex((token) => {
       try {
         return decodeURIComponent(token) === undefined;
