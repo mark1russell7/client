@@ -94,6 +94,8 @@ export async function createLeanHost(config: LeanServerConfig, faces: McpHostFac
     ...(instructions !== undefined ? { instructions } : {}),
     ...(content !== undefined ? { content } : {}),
     ...(config.listing ? { listing: config.listing } : {}),
+    // A long tool of a module file runs as an MCP task, as on its own server
+    tasks: { normalCalls: true },
     debug: config.debug,
     faces,
   });

@@ -249,6 +249,10 @@ Each procedure is pure: the caller gives the model, and the procedure reads and 
 
 The entry `@procedures/access/register` registers these procedures. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
 
+## The engine in a browser
+
+The entry `@procedures/access/rights` has the class `Access` and its types, with no procedure and no schema. A browser can use it. For example, the entry `@procedures/datastore/access` gives the rights of a person in a store with it.
+
 ## The rights of an app
 
 The entry `@procedures/access/app-rights` has the procedures that an app can call, the right of each one, and the check of a call. It has no I/O, so a browser can use it. `@procedures/apps` exports the same names.

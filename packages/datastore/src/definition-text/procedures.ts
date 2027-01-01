@@ -4,8 +4,7 @@
  */
 
 import { createProcedure, pathToKey, PURE_EFFECTS, type AnyProcedure } from "@procedures/client";
-import { readCatalog } from "../catalog/algebra.js";
-import type { Catalog } from "../catalog/records.js";
+import { catalogProblems } from "../catalog/problems.js";
 import { changeNeeds } from "../contract/definitions.js";
 import { DATASTORE_ATTRIBUTES, observed, type CallReport } from "../telemetry.js";
 import type { DefinitionLanguage } from "./languages.js";
@@ -22,12 +21,6 @@ import {
 
 const FROM_TEXT_PATH = ["datastore", "catalog", "fromText"];
 const TO_TEXT_PATH = ["datastore", "catalog", "toText"];
-
-/** This function gives the problems of a catalog that does not follow its rules, or nothing. */
-function catalogProblems(catalog: Catalog): Extract<CatalogToTextOutput, { ok: false }> | undefined {
-  const read = readCatalog(catalog.workspace, catalog);
-  return read.tag === "ok" ? undefined : { ok: false, problems: read.error.map(({ message }) => ({ problem: message })) };
-}
 
 async function fromText({ language, text, catalog }: CatalogFromTextInput): Promise<CatalogFromTextOutput> {
   const bad = catalogProblems(catalog);

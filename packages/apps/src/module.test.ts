@@ -195,6 +195,9 @@ describe("apps.families and apps.rightsOfCall", () => {
         "datastore.rows",
         "datastore.query",
         "datastore.capabilities",
+        "datastore.access.check",
+        "datastore.access.name",
+        "datastore.access.reach",
         "datastore.catalog.check",
         "datastore.catalog.change",
         "datastore.catalog.fromGraphql",
@@ -429,7 +432,7 @@ describe("telemetry", () => {
     const own = spans.filter((span) => span.instrumentationScope.name === APPS_SCOPE);
     expect(own.map((span) => span.name)).toEqual(["apps.families", "apps.rightsOfCall"]);
     expect(own[0]!.attributes).toMatchObject({ "apps.family.count": APP_FAMILIES.length, "apps.procedure.served": 10 });
-    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 44 });
+    expect(own[1]!.attributes).toMatchObject({ "apps.need.count": 2, "apps.right.count": 1, "apps.procedure.count": 47 });
     for (const span of own) {
       const parent = spans.find((other) => other.name === span.name && other.kind === SpanKind.CLIENT);
       expect(span.parentSpanContext?.spanId).toBe(parent!.spanContext().spanId);

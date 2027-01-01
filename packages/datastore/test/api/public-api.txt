@@ -247,6 +247,31 @@ createDatastoreModule: .#createDatastoreModule
 datastoreModule: .#datastoreModule
 registerDatastoreProcedures: .#registerDatastoreProcedures
 
+## ./access (dist/access/index.d.ts): names
+
+type KeyedRules: ./access#KeyedRules
+MAX_STORE_RULES: ./access#MAX_STORE_RULES
+type NamedRule: ./access#NamedRule
+type RuleContainer: ./access#RuleContainer
+type RulePart: ./access#RulePart
+STORE_RIGHTS: ./access#STORE_RIGHTS
+type StoreGrant: ./access#StoreGrant
+type StorePerson: ./access#StorePerson
+type StoreReach: ./access#StoreReach
+type StoreRight: ./access#StoreRight
+type StoreRule: ./access#StoreRule
+type StoreRuleProblem: ./access#StoreRuleProblem
+type StoreRules: ./access#StoreRules
+draftReachOf: ./access#draftReachOf
+keyedRules: ./access#keyedRules
+namedRules: ./access#namedRules
+reachInCatalog: ./access#reachInCatalog
+readStoreRules: ./access#readStoreRules
+readsOfReach: ./access#readsOfReach
+ruleContainers: ./access#ruleContainers
+storeReach: ./access#storeReach
+storeRuleProblems: ./access#storeRuleProblems
+
 ## ./blob (dist/blob/index.d.ts): names
 
 BlobFileBytesOptions: ./blob#BlobFileBytesOptions
@@ -2470,6 +2495,102 @@ export declare const datastoreModule: ProcedureModule;
 
 ### .#registerDatastoreProcedures
 export declare function registerDatastoreProcedures(registry?: ProcedureRegistry): void;
+
+### ./access#KeyedRules
+export type KeyedRules = {
+    readonly ok: true;
+    readonly rules: readonly StoreRule[];
+} | {
+    readonly ok: false;
+    readonly problems: readonly StoreRuleProblem[];
+};
+
+### ./access#MAX_STORE_RULES
+export declare const MAX_STORE_RULES = 200;
+
+### ./access#NamedRule
+export interface NamedRule extends StoreRule {
+    readonly gone?: true;
+}
+
+### ./access#RuleContainer
+export interface RuleContainer extends RulePart {
+    readonly fields: readonly RulePart[];
+}
+
+### ./access#RulePart
+export interface RulePart {
+    readonly key: string;
+    readonly name: string;
+}
+
+### ./access#STORE_RIGHTS
+export declare const STORE_RIGHTS: readonly ["read", "write", "define", "connect"];
+
+### ./access#StoreGrant
+export interface StoreGrant {
+    readonly who: string;
+    readonly rights: readonly StoreRight[];
+}
+
+### ./access#StorePerson
+export interface StorePerson {
+    readonly holders: readonly string[];
+    readonly most: readonly StoreRight[];
+    readonly owner?: boolean | undefined;
+}
+
+### ./access#StoreReach
+export interface StoreReach {
+    readonly bound: boolean;
+    readonly can: (right: StoreRight, container?: string, field?: string) => boolean;
+}
+
+### ./access#StoreRight
+export type StoreRight = (typeof STORE_RIGHTS)[number];
+
+### ./access#StoreRule
+export interface StoreRule {
+    readonly container?: string | undefined;
+    readonly field?: string | undefined;
+    readonly access: readonly StoreGrant[];
+}
+
+### ./access#StoreRuleProblem
+export interface StoreRuleProblem {
+    readonly path: string;
+    readonly problem: string;
+}
+
+### ./access#StoreRules
+export type StoreRules = readonly StoreRule[] | "broken";
+
+### ./access#draftReachOf
+export declare const draftReachOf: (reach: StoreReach) => DraftReach;
+
+### ./access#keyedRules
+export declare function keyedRules(containers: readonly RuleContainer[], rules: unknown, holders?: readonly string[]): KeyedRules;
+
+### ./access#namedRules
+export declare const namedRules: (containers: readonly RuleContainer[], rules: readonly StoreRule[]) => readonly NamedRule[];
+
+### ./access#reachInCatalog
+export declare function reachInCatalog(catalog: Catalog, reach: StoreReach): StoreReach;
+
+### ./access#readStoreRules
+export declare const readStoreRules: (rules: unknown) => StoreRules;
+
+### ./access#readsOfReach
+export declare const readsOfReach: ({ can }: StoreReach) => CatalogReads;
+
+### ./access#ruleContainers
+export declare const ruleContainers: (catalog: Catalog) => readonly RuleContainer[];
+
+### ./access#storeReach
+export declare function storeReach(rules: StoreRules, person: StorePerson): StoreReach;
+
+### ./access#storeRuleProblems
+export declare function storeRuleProblems(rules: unknown): readonly StoreRuleProblem[];
 
 ### ./blob#BlobFileBytesOptions
 export interface BlobFileBytesOptions {

@@ -224,7 +224,8 @@
         "src/workspaces/pipeline.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/records.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/roles.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
-        "src/workspaces/workspaces.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests"
+        "src/workspaces/workspaces.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/rights.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests"
       },
       "gate": 94.8
     },
