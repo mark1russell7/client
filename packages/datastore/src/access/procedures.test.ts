@@ -69,6 +69,16 @@ describe("the procedures of the access rules", () => {
     expect(await reach({ rules: [{ access: [] }], person: { holders: [], most: [], owner: true } })).toMatchObject({ bound: false, rights: ["read", "write", "define", "connect"], hidden: [] });
   });
 
+  it("gives no right in a formula that reads a hidden column", async () => {
+    const TABLE = "tbl-pay0000000";
+    const column = (id: string, order: number, more: object) => ({ id, table: TABLE, name: id.slice(4, 7), stored: id.slice(4, 7), order, ...more });
+    const catalog = { workspace: "one", tables: [{ id: TABLE, kind: "table", name: "pay", title: "Pay", stored: "pay" }], columns: [column("col-sum0000000", 1, { type: "number" }), column("col-two0000000", 2, { type: "formula", result: "number", program: { tag: "ref", path: ["col-sum0000000"] } })], links: [] };
+    expect(await reach({ catalog, rules: [{ container: TABLE, field: "col-sum0000000", access: [] }] })).toMatchObject({
+      containers: [{ id: TABLE, rights: ["read", "write"], fields: [{ id: "col-sum0000000", rights: [] }, { id: "col-two0000000", rights: [] }] }],
+      hidden: ["col-sum0000000", "col-two0000000"],
+    });
+  });
+
   it("refuses rules with a problem, and a catalog that breaks its rules", async () => {
     const rules = [{ container: "no", access: [{ who: "no", rights: [] }] }];
     expect(await check({ rules, holders: ["secret member"] })).toMatchObject({ ok: false, problems: [{ path: "rules/0/access/0/who" }, { path: "rules/0/container" }] });

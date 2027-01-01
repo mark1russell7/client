@@ -3,6 +3,7 @@
  * A name that two parts have is not clear, so the rule then has the key.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import { isLive, type Catalog } from "../catalog/records.js";
 import { fieldsUnder, liveContainers } from "../define/part.js";
 import { scopeOf, STORE_RIGHTS, storeRuleProblems, type StoreRule, type StoreRuleProblem } from "./rules.js";
@@ -49,28 +50,46 @@ const wordOf = (parts: readonly RulePart[], part: RulePart): string => (partName
 const missing = (parts: readonly RulePart[], kind: string, word: string): string =>
   parts.some(({ name }) => name === word) ? `Two parts have the name "${word}". Give the key of the ${kind}.` : `There is no ${kind} "${word}".`;
 
+/** This function gives a rule with no `gone`, for the check of its form. */
+function withoutGone(rule: unknown): unknown {
+  if (!isRecord(rule) || rule["gone"] !== true) return rule;
+  const { gone: _gone, ...rest } = rule;
+  return rest;
+}
+
 /**
- * This function gives the rules of a person with the keys of their parts, ready for a store. The list `holders` has each holder
+ * This function gives the rules of a person with the keys of their parts, ready for a store. A rule with `gone` keeps its keys,
+ * so the part is not open when it comes back. The list `holders` has each holder
  * that the host knows, and a rule for an other holder is a problem. With no list, each holder is correct.
  */
 export function keyedRules(containers: readonly RuleContainer[], rules: unknown, holders?: readonly string[]): KeyedRules {
-  const form = storeRuleProblems(rules);
+  const form = storeRuleProblems(Array.isArray(rules) ? rules.map(withoutGone) : rules);
   if (form.length > 0) return { ok: false, problems: form };
   const known = holders === undefined ? undefined : new Set(holders);
   const problems: StoreRuleProblem[] = [];
   const scopes = new Set<string>();
-  const keyed = (rules as readonly StoreRule[]).map((rule, index): StoreRule => {
+  const keyed = (rules as readonly NamedRule[]).map((rule, index): StoreRule => {
     const path = `rules/${index}`;
     rule.access.forEach(({ who }, place) => {
       if (known?.has(who) === false) problems.push({ path: `${path}/access/${place}/who`, problem: `There is no holder "${who}".` });
     });
     const access = rule.access.map(({ who, rights }) => ({ who, rights: STORE_RIGHTS.filter((right) => rights.includes(right)) }));
     const container = rule.container === undefined ? undefined : partNamed(containers, rule.container);
-    const field = rule.field === undefined || container === undefined ? undefined : partNamed(container.fields, rule.field);
-    if (rule.container !== undefined && container === undefined) problems.push({ path: `${path}/container`, problem: missing(containers, "container", rule.container) });
-    else if (rule.field !== undefined && field === undefined) problems.push({ path: `${path}/field`, problem: missing(container!.fields, "field", rule.field) });
-    else if (scopes.size === scopes.add(scopeOf(container?.key, field?.key)).size) problems.push({ path, problem: "Two rules are for the same part. Join them into one rule." });
-    return { ...(container !== undefined && { container: container.key }), ...(field !== undefined && { field: field.key }), access };
+    const fields = container?.fields ?? [];
+    const keyOf = (parts: readonly RulePart[], kind: "container" | "field"): string | undefined => {
+      const word = rule[kind];
+      if (word === undefined) return undefined;
+      const key = partNamed(parts, word)?.key;
+      if (key !== undefined) return key;
+      if (rule.gone !== true || parts.some(({ name }) => name === word)) problems.push({ path: `${path}/${kind}`, problem: missing(parts, kind, word) });
+      return word;
+    };
+    const before = problems.length;
+    const key = keyOf(containers, "container");
+    // A container with a problem has no fields to look in
+    const field = problems.length > before ? undefined : keyOf(fields, "field");
+    if (problems.length === before && scopes.size === scopes.add(scopeOf(key, field)).size) problems.push({ path, problem: "Two rules are for the same part. Join them into one rule." });
+    return { ...(key !== undefined && { container: key }), ...(field !== undefined && { field }), access };
   });
   return problems.length > 0 ? { ok: false, problems } : { ok: true, rules: keyed };
 }

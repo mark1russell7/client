@@ -17,8 +17,8 @@ export type StoreRight = (typeof STORE_RIGHTS)[number];
 /** The most rules of one store. */
 export const MAX_STORE_RULES = 200;
 
-/** The most characters of a key, a name or a holder. */
-const MAX_WORD = 128;
+/** The most characters of a holder. */
+const MAX_HOLDER = 128;
 
 /** The rights of one holder. An empty list gives no right. */
 export interface StoreGrant {
@@ -46,7 +46,8 @@ const RIGHTS: ReadonlySet<unknown> = new Set(STORE_RIGHTS);
 const RULE_FIELDS: ReadonlySet<string> = new Set(["container", "field", "access"]);
 const GRANT_FIELDS: ReadonlySet<string> = new Set(["who", "rights"]);
 
-const isWord = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= MAX_WORD;
+/** A catalog has no limit for a name, so a rule has none. */
+const isWord = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const one = (path: string, problem: string): StoreRuleProblem[] => [{ path, problem }];
 
 /** This function gives the problem of a field that is not known. For example, the wrong name `contaner` makes a rule for the full store. */
@@ -63,7 +64,7 @@ export const scopeOf = (container?: string, field?: string): string => ["store",
 
 /** This function gives the problems of one grant. */
 function grantProblems(grant: unknown, path: string, isWhole: boolean, holders: Set<string>): StoreRuleProblem[] {
-  if (!isRecord(grant) || !isWord(grant["who"])) return one(`${path}/who`, `Give a holder of 1 to ${MAX_WORD} characters.`);
+  if (!isRecord(grant) || !isWord(grant["who"]) || grant["who"].length > MAX_HOLDER) return one(`${path}/who`, `Give a holder of 1 to ${MAX_HOLDER} characters.`);
   const { who, rights } = grant;
   const isTwice = holders.has(who);
   holders.add(who);
@@ -79,8 +80,8 @@ function grantProblems(grant: unknown, path: string, isWhole: boolean, holders: 
 function ruleProblems(rule: unknown, path: string, scopes: Set<string>): StoreRuleProblem[] {
   if (!isRecord(rule) || !Array.isArray(rule["access"])) return one(path, "Give a rule with the list of its access.");
   const { container, field } = rule;
-  if (container !== undefined && !isWord(container)) return one(`${path}/container`, `Give a container with 1 to ${MAX_WORD} characters.`);
-  if (field !== undefined && (!isWord(field) || container === undefined)) return one(`${path}/field`, `Give a field with 1 to ${MAX_WORD} characters, and its container.`);
+  if (container !== undefined && !isWord(container)) return one(`${path}/container`, "Give the container as a text that is not empty.");
+  if (field !== undefined && (!isWord(field) || container === undefined)) return one(`${path}/field`, "Give the field as a text that is not empty, and its container.");
   const scope = scopeOf(container, field);
   const isTwice = scopes.has(scope);
   scopes.add(scope);

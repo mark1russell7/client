@@ -1506,9 +1506,10 @@ const draft = checkDraft(catalog, changes, { reach: draftReachOf(reach) });
 
 - A part with a rule takes only its rule. A part with no rule takes the rule of its parent. With no rule at all, the rights of the host decide.
 - A rule narrows, and it does not widen. A right in a field also needs the same right in its container.
+- The right `connect` is for a full store. A direct connection does not see the rules of a part. So a person has the right only when no such rule takes a right of the store from the person.
 - An owner has each right. Rules with a problem are `broken`, and they close the store to each other person.
 - A formula that reads a hidden field is hidden too, because `readablePart` removes it.
-- The host keeps the ids, so a rename opens nothing. `namedRules` gives the names of today, and `gone` marks a rule of a dropped part.
+- The host keeps the ids, so a rename opens nothing. `namedRules` gives the names of today, and `gone` marks a rule of a dropped part. `keyedRules` keeps the ids of such a rule.
 - `keyedRules` gives each problem with its place, for example `rules/0/access/1/who`. A name that two parts have is a problem.
 
 These functions open no store, and they do not know who the person is. The host decides that, and it lets only an owner save the rules. The procedures `datastore.access.check`, `datastore.access.name` and `datastore.access.reach` do the same for a caller with no import.

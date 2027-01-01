@@ -9,13 +9,15 @@ import { draftReachOf, keyedRules, MAX_STORE_RULES, namedRules, readsOfReach, re
 
 const member: StorePerson = { holders: ["member", "person:ada"], most: STORE_RIGHTS };
 const reader: StorePerson = { holders: ["reader", "person:eva"], most: ["read"] };
+const PART_RIGHTS = ["read", "write", "define"];
 const give = (who: string, ...rights: StoreRight[]): StoreRule["access"][number] => ({ who, rights });
 const rightsOf = (rules: readonly StoreRule[], person: StorePerson, ...part: string[]): StoreRight[] => STORE_RIGHTS.filter((right) => storeReach(rules, person).can(right, ...part));
 
 describe("storeReach", () => {
   it("gives the rights of the host when the store has no rule", () => {
     expect(storeReach([], member).bound).toBe(false);
-    expect(rightsOf([], member, "pay", "sum")).toEqual(STORE_RIGHTS);
+    expect(rightsOf([], member)).toEqual(STORE_RIGHTS);
+    expect(rightsOf([], member, "pay", "sum")).toEqual(PART_RIGHTS);
     expect(rightsOf([], reader)).toEqual(["read"]);
     expect(rightsOf([], { holders: [], most: ["write"] })).toEqual(["read", "write"]);
   });
@@ -33,8 +35,18 @@ describe("storeReach", () => {
   it("gives the rights of the host in a part with no rule on it and on no parent", () => {
     const rules = [{ container: "pay", access: [] }];
     expect(rightsOf(rules, member, "pay")).toEqual([]);
-    expect(rightsOf(rules, member, "other")).toEqual(STORE_RIGHTS);
-    expect(rightsOf(rules, member)).toEqual(STORE_RIGHTS);
+    expect(rightsOf(rules, member, "other")).toEqual(PART_RIGHTS);
+  });
+
+  it("gives connect only for the full store, and only when no rule of a part takes a right from the person", () => {
+    const connects = (rules: readonly StoreRule[], ...part: string[]): boolean => storeReach(rules, member).can("connect", ...part);
+    expect(connects([])).toBe(true);
+    expect(connects([], "pay")).toBe(false);
+    expect(connects([{ container: "pay", access: [] }])).toBe(false);
+    expect(connects([{ container: "pay", field: "sum", access: [give("member", "read")] }])).toBe(false);
+    expect(connects([{ container: "pay", access: [give("member", "write", "define")] }])).toBe(true);
+    expect(connects([{ access: [give("member", "connect")] }, { container: "pay", access: [give("member", "read")] }])).toBe(true);
+    expect(connects([{ access: [give("member", "read")] }])).toBe(false);
   });
 
   it("gives no right in a field of a closed container", () => {
@@ -56,8 +68,8 @@ describe("storeReach", () => {
   it("does not give a rule of a field to a container with a / in its key", () => {
     const rules = [{ container: "a", field: "b", access: [] }, { container: "a%2Fc", access: [] }];
     expect(rightsOf(rules, member, "a", "b")).toEqual([]);
-    expect(rightsOf(rules, member, "a/b")).toEqual(STORE_RIGHTS);
-    expect(rightsOf(rules, member, "a/c")).toEqual(STORE_RIGHTS);
+    expect(rightsOf(rules, member, "a/b")).toEqual(PART_RIGHTS);
+    expect(rightsOf(rules, member, "a/c")).toEqual(PART_RIGHTS);
     expect(rightsOf([{ container: "a/b", access: [] }], member, "a/b")).toEqual([]);
   });
 
@@ -101,7 +113,8 @@ describe("the form of the rules", () => {
     ["a container that is not a text", [{ container: 1, access: [] }], "rules/0/container"],
     ["an empty container", [{ container: "", access: [] }], "rules/0/container"],
     ["a field with no container", [{ field: "sum", access: [] }], "rules/0/field"],
-    ["a field that is too long", [{ container: "pay", field: "f".repeat(129), access: [] }], "rules/0/field"],
+    ["a holder that is too long", [{ access: [{ who: "w".repeat(129), rights: [] }] }], "rules/0/access/0/who"],
+    ["a kept rule with gone", [{ container: "pay", access: [], gone: true }], "rules/0"],
     ["two rules for one part", [{ container: "pay", access: [] }, { container: "pay", access: [] }], "rules/1"],
     ["a grant that is not a record", [{ access: ["member"] }], "rules/0/access/0/who"],
     ["a grant with a wrong name", [{ access: [{ who: "member", rights: [], until: 1 }] }], "rules/0/access/0"],
@@ -114,9 +127,9 @@ describe("the form of the rules", () => {
     expect(readStoreRules(rules)).toBe("broken");
   });
 
-  it("permits the most rules and the longest word", () => {
+  it("permits the most rules, the longest holder and a long name", () => {
     expect(storeRuleProblems(Array.from({ length: MAX_STORE_RULES }, (_, index) => ({ container: `c${index}`, access: [] })))).toEqual([]);
-    expect(storeRuleProblems([{ container: "c".repeat(128), access: [] }])).toEqual([]);
+    expect(storeRuleProblems([{ container: "c".repeat(500), access: [give("w".repeat(128))] }])).toEqual([]);
   });
 });
 
@@ -181,6 +194,15 @@ describe("the names in the rules", () => {
   it("marks a rule of a dropped part, and keeps its keys", () => {
     const rules = [{ container: "tbl-gone", access: [] }, { container: PAY, field: "col-old0000000", access: [] }];
     expect(namedRules(parts, rules)).toEqual(rules.map((rule) => ({ ...rule, gone: true })));
+  });
+
+  it("gives the kept rules again after a change of names, also the rules of dropped parts", () => {
+    const rules = [{ container: "tbl-gone", field: "col-gone", access: [] }, { container: PAY, field: "col-old0000000", access: [] }, { container: PAY, access: [] }];
+    expect(keyedRules(parts, namedRules(parts, rules))).toEqual({ ok: true, rules });
+    expect(keyedRules(parts, [rules[0]])).toMatchObject({ ok: false, problems: [{ path: "rules/0/container" }] });
+    // The word gone does not hide a name that is not clear
+    const two = [{ key: "one", name: "pay", fields: [] }, { key: "two", name: "pay", fields: [] }];
+    expect(keyedRules(two, [{ container: "pay", access: [], gone: true }])).toMatchObject({ ok: false, problems: [{ path: "rules/0/container" }] });
   });
 });
 

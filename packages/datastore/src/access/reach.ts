@@ -5,6 +5,8 @@
  *   container of the store. With no rule at all, the rights of the host decide.
  * - A rule narrows, and it does not widen: the person has no right that the host does not give.
  * - A right in a field also needs the same right in its container.
+ * - The right `connect` is for the full store. A direct connection does not see the rules of a part. So a person has it only when
+ *   no rule of a container or a field takes a right of the store from the person.
  * - An owner has each right, also when the rules are broken. Thus an owner can correct them.
  */
 
@@ -35,6 +37,13 @@ const RIGHTS = { all: STORE_RIGHTS, implies: { write: ["read"], define: ["read"]
 
 /** This function gives the reach of a person in a store. */
 export function storeReach(rules: StoreRules, person: StorePerson): StoreReach {
+  const { bound, can } = partReach(rules, person);
+  // A container and a field have no right to connect
+  return { bound, can: (right, container, field) => (right !== "connect" || container === undefined) && can(right, container, field) };
+}
+
+/** This function gives the reach of a person. It does not look at the place of the right `connect`. */
+function partReach(rules: StoreRules, person: StorePerson): StoreReach {
   if (person.owner === true) return { bound: false, can: () => true };
   if (rules === "broken") return { bound: true, can: () => false };
   const holders = new Set(person.holders);
@@ -49,10 +58,10 @@ export function storeReach(rules: StoreRules, person: StorePerson): StoreReach {
   if (rules.length === 0) return { bound: false, can: (right) => most.has(right) };
   const lists = new Map(rules.map(({ container, field, access }) => [scopeOf(container, field), { access: access.map(({ who, rights }) => ({ principal: who, rights })) }] as const));
   const has = (right: StoreRight, scope: string): boolean => engine.can(right, scope, {}, lists);
-  return {
-    bound: true,
-    can: (right, container, field) => most.has(right) && has(right, scopeOf(container)) && (field === undefined || has(right, scopeOf(container, field))),
-  };
+  const can = (right: StoreRight, container?: string, field?: string): boolean => most.has(right) && has(right, scopeOf(container)) && (field === undefined || has(right, scopeOf(container, field)));
+  const inStore = STORE_RIGHTS.filter((right) => right !== "connect" && can(right));
+  const isWhole = rules.every(({ container, field }) => container === undefined || inStore.every((right) => can(right, container, field)));
+  return { bound: true, can: (right, container, field) => (right !== "connect" || isWhole) && can(right, container, field) };
 }
 
 /** This function gives the test of `readablePart` for a person. The part of the catalog also has no formula that reads a hidden field. */

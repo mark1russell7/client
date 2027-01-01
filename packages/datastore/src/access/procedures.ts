@@ -6,18 +6,12 @@
 
 import { createProcedure, pathToKey, PURE_EFFECTS, type AnyProcedure } from "@procedures/client";
 import * as z from "zod";
-import { readCatalog } from "../catalog/algebra.js";
+import { catalogProblems, type Problems } from "../catalog/problems.js";
 import type { Catalog } from "../catalog/records.js";
 import { CatalogSchema } from "../catalog/schema.js";
 import { readablePart } from "../define/part.js";
 import { DATASTORE_ATTRIBUTES, observed, type CallReport } from "../telemetry.js";
 import { keyedRules, MAX_STORE_RULES, namedRules, readsOfReach, ruleContainers, STORE_RIGHTS, storeReach, storeRuleProblems, type NamedRule, type StorePerson, type StoreRight, type StoreRule } from "./index.js";
-
-/** A refused call: the reasons for a person. */
-interface Problems {
-  readonly ok: false;
-  readonly problems: readonly { readonly problem: string; readonly path?: string | undefined }[];
-}
 
 /** The input of `datastore.access.check`. The rules are a value of any form, because the check finds their problems. */
 export interface AccessCheckInput {
@@ -75,7 +69,7 @@ const part = { id: z.string(), rights };
 
 const CheckInputSchema = z.strictObject({
   catalog,
-  rules: z.unknown().describe(`${RULE_FORM}. The parts have their names of today or their ids`),
+  rules: z.unknown().describe(`${RULE_FORM}. The parts have their names of today or their ids. A rule of datastore.access.name with gone keeps its ids`),
   holders: z.array(word).optional().describe("Each holder that the host knows. With no list, each holder is correct"),
 }) as unknown as z.ZodType<AccessCheckInput>;
 const CheckOutputSchema = z.discriminatedUnion("ok", [z.object({ ok: z.literal(true), rules: z.array(rule).describe("The rules with the ids of their parts, ready for a store") }), problems]) as unknown as z.ZodType<AccessCheckOutput>;
@@ -98,17 +92,11 @@ const ReachOutputSchema = z.discriminatedUnion("ok", [
     ok: z.literal(true),
     bound: z.boolean().describe("False when no rule can bind the person"),
     rights: rights.describe("The rights in the store"),
-    containers: z.array(z.object({ ...part, fields: z.array(z.object(part)) })),
+    containers: z.array(z.object({ ...part, fields: z.array(z.object(part)) })).describe("The rights in each container and field. A hidden part has no right"),
     hidden: z.array(z.string()).describe("The ids that the person does not see, ready for datastore.catalog.part. A field that reads a hidden field is in the list"),
   }),
   problems,
 ]) as unknown as z.ZodType<AccessReachOutput>;
-
-/** This function gives the problems of a catalog that does not follow its rules, or nothing. */
-function catalogProblems(one: Catalog): Problems | undefined {
-  const read = readCatalog(one.workspace, one);
-  return read.tag === "ok" ? undefined : { ok: false, problems: read.error.map(({ message }) => ({ problem: message })) };
-}
 
 /** This function gives the problems of a catalog or of the form of the kept rules, or nothing. */
 function keptProblems({ catalog: whole, rules: kept }: AccessNameInput): Problems | undefined {
@@ -124,14 +112,16 @@ function accessReach(input: AccessReachInput): AccessReachOutput {
   const bad = keptProblems(input);
   if (bad !== undefined) return bad;
   const reach = storeReach(input.rules as readonly StoreRule[], input.person);
-  const rightsIn = (container?: string, field?: string): StoreRight[] => STORE_RIGHTS.filter((right) => reach.can(right, container, field));
   const idsOf = (one: Catalog): string[] => ruleContainers(one).flatMap(({ key, fields }) => [key, ...fields.map((field) => field.key)]);
   const seen = new Set(idsOf(readablePart(input.catalog, readsOfReach(reach))));
+  const rightsIn = (container?: string, field?: string): StoreRight[] => STORE_RIGHTS.filter((right) => reach.can(right, container, field));
+  // A formula or a view that reads a hidden part is hidden too, although no rule names it
+  const rightsOf = (container: string, field?: string): StoreRight[] => (seen.has(container) && seen.has(field ?? container) ? rightsIn(container, field) : []);
   return {
     ok: true,
     bound: reach.bound,
     rights: rightsIn(),
-    containers: ruleContainers(input.catalog).map(({ key, fields }) => ({ id: key, rights: rightsIn(key), fields: fields.map((field) => ({ id: field.key, rights: rightsIn(key, field.key) })) })),
+    containers: ruleContainers(input.catalog).map(({ key, fields }) => ({ id: key, rights: rightsOf(key), fields: fields.map((field) => ({ id: field.key, rights: rightsOf(key, field.key) })) })),
     hidden: idsOf(input.catalog).filter((id) => !seen.has(id)),
   };
 }
