@@ -66,6 +66,7 @@
     "@procedures/client": "workspace:^",
     "@procedures/compiler": "workspace:^",
     "@procedures/fs": "workspace:^",
+    "@procedures/http": "workspace:^",
     "@procedures/mcp-server": "workspace:^",
     "@procedures/pnpm": "workspace:^"
   },

@@ -445,6 +445,7 @@ export interface McpTaskStoreOptions {
 ### .#McpTasksOptions
 export interface McpTasksOptions extends McpTaskStoreOptions {
     readonly store?: McpTaskStore | undefined;
+    readonly normalCalls?: boolean | undefined;
 }
 
 ### .#McpTextBlock

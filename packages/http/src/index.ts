@@ -6,6 +6,8 @@ export { httpRequest, httpJson, httpNdjson, httpSse } from "./procedures/http/in
 export { HOST_NOT_ALLOWED, DEFAULT_HOST_POLICY, createHostPolicy, checkHost, isHostNotAllowed, MAX_LOOPBACK_WAIT_MS, systemResolver } from "./policy.js";
 // A fetch for GET requests, and for a POST that only reads, through the host policy, for the procedures of other packages (O55)
 export { createHostFetch, type HostFetch, type HostFetchCheck, type HostFetchInit, type HostFetchOptions, type HostFetchResponse } from "./host-fetch.js";
+// A fetch with no time limit for the answer, for the address of a peer in the configuration of a host
+export { longFetch } from "./long-fetch.js";
 export type { AllowedTarget, HostCheckOptions, HostPolicy, HostPolicyOptions, HostResolver, ResolvedAddress } from "./policy.js";
 // A local forward proxy that applies the host policy to each request of another program, for example a headless browser
 export { MAX_PROXY_REFUSALS, PROXY_HOST, startPolicyProxy, type PolicyProxy, type PolicyProxyOptions, type ProxyRefusal } from "./proxy.js";

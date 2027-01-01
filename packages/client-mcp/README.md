@@ -132,6 +132,7 @@ The bin `procedures-mcp` serves the procedures of your bundles over stdio. It ha
 - A bundle that imports `@procedures/client` declares it as a dependency or as a peer dependency, so npx installs it next to the server. Then the server uses the same copy.
 - Without that package in the install, the server uses the copy in its own file. The first start is then the fastest: a module file with no import, or a bundle with all its code in its files.
 - A bundle with its own copy of the client in its files gives the names of its untrusted fields in `metadata.untrusted`. A mark of `markUntrusted()` stays in one copy, so it does not reach the server.
+- A tool with `taskSupport` in its metadata can run as a task. The server has a task store with the default limits and `normalCalls: true`. Refer to [Tasks](#tasks).
 - The default export of a bundle is its `ProcedureModule`. Its `mcpNamespaces` give its tools. Without them, its own namespaces are its tools.
 - Node.js 22 or later loads a module file. A module file in TypeScript needs a version of Node.js that removes the types.
 - The settings of `@procedures/mcp-dev-tools` that need more packages, for example `MCP_FS_ROOT` and `MCP_PEERS`, stop the start. Start that server for them.
@@ -314,6 +315,7 @@ host.tasks?.running(); // the tasks that did not end, for a status page
 - The timers of the store use its `clock`. A test gives a fake clock.
 - The call of a task cannot ask the person: the procedure gets no `ctx.elicit`.
 - A normal call of an optional tool runs in the request, with the progress and the cancel of the request. A normal call of a tool with `taskSupport: "required"`, or a task for a tool without task support, gets the error `-32601`.
+- With `tasks: { normalCalls: true }`, a tool with `taskSupport: "required"` also runs as a normal call. The list gives `"optional"` for it. Use it for a host that loads the tools of others: its client possibly has no tasks.
 - To share one store with other parts, give `tasks: { store: new McpTaskStore({ maxRunning: 4 }) }`. The host closes only a store that it made.
 
 The fair share applies these rules to a new task of a client:
