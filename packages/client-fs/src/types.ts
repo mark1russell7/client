@@ -112,7 +112,12 @@ export const FileType = {
 export type FileType = (typeof FileType)[keyof typeof FileType];
 
 /** The types of an entry in the list of `fs.readdir`. Only a list has the type `symlink`: `fs.stat` gives the type of the target. */
-export const EntryType = { ...FileType, Symlink: "symlink" } as const;
+export const EntryType = {
+  File: "file",
+  Directory: "directory",
+  Symlink: "symlink",
+  Other: "other",
+} as const;
 
 /** This type is the union of the values of `EntryType`. */
 export type EntryType = (typeof EntryType)[keyof typeof EntryType];
