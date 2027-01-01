@@ -112,6 +112,7 @@ type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 type StreamingCliTool: .#StreamingCliTool
 TRACE_ENV: .#TRACE_ENV
+type TraceVariables: .#TraceVariables
 type WhichOptions: .#WhichOptions
 answerCode: .#answerCode
 buildArgv: .#buildArgv
@@ -224,6 +225,7 @@ type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 TRACE_ENV: .#TRACE_ENV
+type TraceVariables: .#TraceVariables
 type WhichOptions: .#WhichOptions
 answerCode: .#answerCode
 createLineSplitter: .#createLineSplitter
@@ -615,7 +617,7 @@ export interface CommandSecrets {
 
 ### .#CommandSpan
 export interface CommandSpan {
-    readonly env: Readonly<Record<string, string>>;
+    readonly env: TraceVariables;
     started(pid: number | undefined): void;
     stderr(part: Buffer | string): void;
     end(end: CommandEnd): void;
@@ -1081,6 +1083,9 @@ export declare const TRACE_ENV: {
     readonly traceparent: "TRACEPARENT";
     readonly tracestate: "TRACESTATE";
 };
+
+### .#TraceVariables
+export type TraceVariables = Readonly<Record<string, string | undefined>>;
 
 ### .#WhichOptions
 export interface WhichOptions {

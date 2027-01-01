@@ -931,7 +931,7 @@ export interface NetworkGitCall {
 
 ### ./network#NetworkGitCommand
 export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOutputBytes"> & {
-    env: Record<string, string>;
+    env: Record<string, string | undefined>;
     input?: string;
 };
 

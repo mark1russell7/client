@@ -72,6 +72,9 @@ const log = diagnostics(SHELL_TRACER_NAME);
 /** The names of the environment variables of the trace context of a child */
 export const TRACE_ENV = { traceparent: "TRACEPARENT", tracestate: "TRACESTATE" } as const;
 
+/** The variables of the trace context for a child. An undefined value removes the variable of the host. */
+export type TraceVariables = Readonly<Record<string, string | undefined>>;
+
 /** The end of a command, for its span */
 export interface CommandEnd {
   /** The exit code of the program, or null when it ended on a signal or did not start */
@@ -96,12 +99,8 @@ export interface CommandEnd {
 
 /** The span of one command */
 export interface CommandSpan {
-  /**
-   * The variables `TRACEPARENT` and `TRACESTATE` for the environment of the child. It is empty when no span is active.
-   *
-   * Deprecated: each value is a text. In a later version, a value can be undefined, which removes the variable of the host.
-   */
-  readonly env: Readonly<Record<string, string>>;
+  /** The variables `TRACEPARENT` and `TRACESTATE` for the environment of the child. It is empty when no span is active. */
+  readonly env: TraceVariables;
   /** This method records the process id of the child. */
   started(pid: number | undefined): void;
   /** This method takes the next part of the error output. A failure writes its first line to the span, with no known secret. */
@@ -123,12 +122,12 @@ export function executableName(command: string): string {
 
 /**
  * This function gives the variables `TRACEPARENT` and `TRACESTATE` of a span context (W3C Trace Context). A span with no
- * trace state gives no `TRACESTATE`.
+ * trace state gives an undefined `TRACESTATE`, so the child does not get the state of another trace from the host.
  */
-export function traceEnv(span: SpanContext): Record<string, string> {
+export function traceEnv(span: SpanContext): TraceVariables {
   const flags = (span.traceFlags & 0xff).toString(16).padStart(2, "0");
   const state = span.traceState?.serialize();
-  return { [TRACE_ENV.traceparent]: `00-${span.traceId}-${span.spanId}-${flags}`, ...(state === undefined || state === "" ? {} : { [TRACE_ENV.tracestate]: state }) };
+  return { [TRACE_ENV.traceparent]: `00-${span.traceId}-${span.spanId}-${flags}`, [TRACE_ENV.tracestate]: state === "" ? undefined : state };
 }
 
 /** This function gives the id of the trace of a `TRACEPARENT`: the second of its four parts. */
@@ -141,7 +140,7 @@ const traceIdOf = (parent: string | undefined): string | undefined => parent?.sp
  * caller chose a `TRACEPARENT` with no `TRACESTATE` of its own. A copy of the state of the host counts as its own only in the trace
  * of the host.
  */
-export function tracedEnv(env: NodeJS.ProcessEnv | undefined, trace: Readonly<Record<string, string>>): NodeJS.ProcessEnv | undefined {
+export function tracedEnv(env: NodeJS.ProcessEnv | undefined, trace: TraceVariables): NodeJS.ProcessEnv | undefined {
   const chosen = env?.[TRACE_ENV.traceparent];
   const parent = process.env[TRACE_ENV.traceparent];
   if (chosen !== undefined && chosen !== parent) {

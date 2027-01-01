@@ -345,7 +345,7 @@ describe("the parts of the span", () => {
 
   it("gives the W3C variables of a span context", () => {
     const span = { traceId: "0af7651916cd43dd8448eb211c80319c", spanId: "b7ad6b7169203331", traceFlags: TraceFlags.NONE };
-    expect(traceEnv(span)).toEqual({ TRACEPARENT: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00" });
+    expect(traceEnv(span)).toStrictEqual({ TRACEPARENT: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00", TRACESTATE: undefined });
     expect(traceEnv({ ...span, traceState: createTraceState("a=1,b=2") })).toEqual({
       TRACEPARENT: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-00",
       TRACESTATE: "a=1,b=2",

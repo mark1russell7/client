@@ -163,10 +163,10 @@ describe("a program that the caller keeps", () => {
 
 describe("tracedEnv", () => {
   it("replaces the trace of the host, and keeps a parent that the caller chose", () => {
-    const own = { TRACEPARENT: "00-33333333333333333333333333333333-4444444444444444-01" };
+    const own = { TRACEPARENT: "00-33333333333333333333333333333333-4444444444444444-01", TRACESTATE: undefined };
     process.env["TRACEPARENT"] = PARENT_OF_HOST;
     process.env["TRACESTATE"] = STATE_OF_HOST;
-    expect(tracedEnv({ ...process.env }, own)).toMatchObject({ ...own, TRACESTATE: undefined });
+    expect(tracedEnv({ ...process.env }, own)).toMatchObject(own);
     const chosen = { TRACEPARENT: "00-55555555555555555555555555555555-6666666666666666-01", TRACESTATE: "a=1" };
     expect(tracedEnv(chosen, own)).toBe(chosen);
     expect(tracedEnv(undefined, {})).toBeUndefined();
