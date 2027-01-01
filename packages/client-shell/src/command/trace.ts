@@ -112,14 +112,21 @@ export function commandErrorType(end: CommandEnd): string | undefined {
   return end.code === 0 || end.answer === true ? undefined : String(end.code);
 }
 
+/** The form of an operation: one to three names, for example `install` or `compose up`, with at most 64 characters. */
+const OPERATION = /^(?=.{1,64}$)[\w.:/-]+(?: [\w.:/-]+){0,2}$/;
+
 /**
  * This function starts the span of the command `command` in the active context. The caller gives
  * `env` to the child, calls `started()` after the spawn, `stderr()` for the error output and `end()` at
- * the end of the child. The arguments of `run` give the subcommand. The span has none of the secrets of `run`.
+ * the end of the child. The `operation` of the caller, or
+ * the arguments, give the subcommand. The span has none of the secrets.
+ * An operation that is no short name, for example a free text, is not used: each text would make a new name of a span.
  */
-export function startCommandSpan(command: string, run: CommandSecrets = {}): CommandSpan {
+export function startCommandSpan(command: string, secrets: CommandSecrets & { readonly operation?: string | undefined } = {}): CommandSpan {
+  const run: CommandSecrets = { command, ...secrets };
   const name = executableName(command);
-  const operation = subcommandOf(name, run.args ?? []);
+  const given = secrets.operation;
+  const operation = given !== undefined && OPERATION.test(given) ? given : subcommandOf(name, run.args ?? []);
   const attributes = { [COMMAND_SPAN_ATTRIBUTES.executableName]: name, ...(operation === undefined ? {} : { [COMMAND_SPAN_ATTRIBUTES.operation]: operation }) };
   const parent = context.active();
   const parentSpan = trace.getSpanContext(parent);

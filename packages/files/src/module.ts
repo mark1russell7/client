@@ -2,28 +2,35 @@
  * The procedures of `@mark1russell7/files` as data. An import of this file registers nothing.
  *
  * The manifests come from the types of the home: `node scripts/wraps.ts generate` writes them, one
- * file for each entry. No procedure is written by hand, so no procedure can drift from its function.
+ * file for each entry. Thus a procedure cannot drift from its function. One procedure is written by hand, in
+ * `procedures.ts`: `files.findEntriesReport`.
  */
 
 import * as home from "@mark1russell7/files";
 import * as archive from "@mark1russell7/files/archive";
+import * as path from "@mark1russell7/files/path";
 import { defineModule, registerModules, PROCEDURE_REGISTRY, type ProcedureModule, type ProcedureRegistry } from "@procedures/client";
 import { exportsModule } from "@procedures/compiler";
 import { manifest } from "./manifest.js";
 import { manifest as archiveManifest } from "./manifests/archive.js";
+import { manifest as pathManifest } from "./manifests/path.js";
+import { handWrittenProcedures } from "./procedures.js";
 
 /** The manifests of the procedures, one for each entry: the names, the schemas, the effects and each exemption with its reason. */
 export {
   manifest as filesManifest,
   archiveManifest as filesArchiveManifest,
+  pathManifest as filesPathManifest,
 };
 
 const NAME = "@procedures/files";
 
-/** The procedures `files.*`: one for each function of the home with JSON inputs and a JSON output. */
+/** The procedures `files.*`: one for each function of the home with JSON inputs and a JSON output, and `files.findEntriesReport`. */
 export const filesModule: ProcedureModule = defineModule(NAME, [
   ...exportsModule(manifest, home, { name: NAME }).procedures,
   ...exportsModule(archiveManifest, archive, { name: NAME }).procedures,
+  ...exportsModule(pathManifest, path, { name: NAME }).procedures,
+  ...handWrittenProcedures,
 ]);
 
 export default filesModule;

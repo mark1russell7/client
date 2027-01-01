@@ -19,13 +19,29 @@
       },
       "walk": {
         "kind": "object-output",
-        "reason": "Each entry of the walk holds a Stats object with methods. The procedure files.findEntries gives the entries as data."
+        "reason": "Each entry of the walk holds a Stats object with methods. The procedure files.findEntries gives the entries as data, and files.findEntriesReport also gives the paths that the walk left out."
       }
     },
     "@mark1russell7/files/archive": {
+      "listZipEntriesFrom": {
+        "kind": "object-input",
+        "reason": "Its source is an object with a function that reads bytes. The procedure files.archive.listZipEntries takes the bytes of the archive."
+      },
       "streamZipEntry": {
         "kind": "iterator-output",
         "reason": "The result streams the bytes of one entry as an AsyncIterable of chunks. The procedure files.archive.readZipEntries gives the bytes of each entry."
+      },
+      "streamZipEntryFrom": {
+        "kind": "iterator-output",
+        "reason": "The result streams the bytes of one entry as an AsyncIterable of chunks. The procedure files.archive.readZipEntries gives the bytes of each entry."
+      },
+      "writeZipChunks": {
+        "kind": "iterator-output",
+        "reason": "The result streams the archive as an AsyncIterable of chunks. The procedure files.archive.writeZipEntries gives the bytes of the archive."
+      },
+      "zipFileSource": {
+        "kind": "object-input",
+        "reason": "It takes the open handle of a file, an object with methods."
       }
     }
   }

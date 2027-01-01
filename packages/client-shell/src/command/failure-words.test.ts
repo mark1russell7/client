@@ -4,7 +4,7 @@
 
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FAILURE_WORDS_MAX, failureWords, knownSecrets } from "./failure-words.js";
+import { FAILURE_WORDS_MAX, failureWords, knownSecrets, lastWords } from "./failure-words.js";
 
 const SECRET = "s3cr3t-fixture";
 
@@ -28,6 +28,14 @@ describe("the words of an error output", () => {
 
   it("have no name of a home folder", () => {
     expect(failureWords("fatal: cannot change to '/home/" + "someone/work'")).toBe("fatal: cannot change to '/home/<user>/work'");
+  });
+});
+
+describe("the last words of an output", () => {
+  it("are its last lines that are not empty, with no colour code and no secret", () => {
+    expect(lastWords("one\n\u001b[31mtwo\u001b[0m\n\n  three hunter2-hunter2 \n\n", { args: ["--token=hunter2-hunter2"] }, 2)).toBe("two\n  three [secret]");
+    expect(lastWords(" \n\n")).toBeUndefined();
+    expect(lastWords("x".repeat(2 * FAILURE_WORDS_MAX))?.length).toBeLessThanOrEqual(FAILURE_WORDS_MAX);
   });
 });
 
@@ -68,6 +76,23 @@ describe("the known secrets", () => {
     expect(failureWords("bad token: " + "ghp_" + "a1B2".repeat(10))).not.toContain("a1B2");
     expect(failureWords(`unknown option --token=${SECRET}`)).toBe("unknown option --token=[secret]");
     expect(failureWords("got " + "aB3d".repeat(10))).toBe("got [secret]");
+  });
+
+  it("do not have the password that a database client has in one word with -p", () => {
+    const text = `Access denied, the arguments were -p${SECRET}`;
+    for (const command of ["mysql", "/usr/bin/mysqldump", "C:\\db\\mysql.exe", "mariadb-dump"]) {
+      expect(failureWords(text, { command, args: [`-p${SECRET}`, "app"] }), command).not.toContain(SECRET);
+    }
+    expect(failureWords(text, { command: "docker", args: ["exec", "db", "mysql", `-p${SECRET}`] })).not.toContain(SECRET);
+    // The command of `shell.exec` is one text
+    for (const word of [`-p${SECRET}`, `-p'${SECRET}'`, `"-p${SECRET}"`, `-p=${SECRET};`]) {
+      expect(failureWords(text, { command: "/bin/sh", args: ["-c", `cd db && mysql -u app ${word} app`] }), word).not.toContain(SECRET);
+    }
+    expect(failureWords("no folder docs", { command: "/bin/sh", args: ["-c", "mkdir -pdocs docs"] })).toBe("no folder docs");
+    expect(knownSecrets({ command: "mongodump", args: [`-p=${SECRET}`] })).toContain(SECRET);
+    // The same option of other programs is a port or a path
+    expect(knownSecrets({ command: "psql", args: ["-p54321"] })).not.toContain("54321");
+    expect(knownSecrets({ command: "mkdir", args: ["-parents"] })).not.toContain("arents");
   });
 
   it("do not have a value of a few letters, but have each secret of the caller", () => {

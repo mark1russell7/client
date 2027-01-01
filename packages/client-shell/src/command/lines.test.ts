@@ -2,7 +2,7 @@
  * createLineSplitter: the split of a stream of output into lines, the helper of streamCommand.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createLineSplitter } from "./index.js";
 
 /** This function gives all the lines of the chunks, with the flush at the end. */
@@ -67,5 +67,31 @@ describe("createLineSplitter", () => {
 
   it("refuses an encoding that Buffer does not know", () => {
     expect(() => createLineSplitter({ encoding: "nope" as BufferEncoding })).toThrow(TypeError);
+  });
+
+  it("does not cut a character of two units at the longest line", () => {
+    const parts = linesOf(["ab😀cd😀\n"], 3);
+    expect(parts.join("")).toBe("ab😀cd😀");
+    for (const part of parts) expect(part.isWellFormed(), part).toBe(true);
+    expect(linesOf(["😀a"], 1)).toEqual(["😀", "a"]);
+  });
+
+  it.each([0, -1, Number.NaN])("refuses the longest line %s", (maxLineLength) => {
+    expect(() => createLineSplitter({ maxLineLength })).toThrow(RangeError);
+  });
+
+  it("joins an open line one time, not at each chunk", () => {
+    const splitter = createLineSplitter({ maxLineLength: Number.POSITIVE_INFINITY });
+    const chunk = "x".repeat(100);
+    const searched = vi.spyOn(String.prototype, "indexOf");
+    try {
+      for (let i = 0; i < 2000; i++) splitter.push(chunk);
+      // Each search for a line end reads the new text only
+      const longest = Math.max(...searched.mock.contexts.map((text) => String(text).length));
+      expect(longest).toBe(100);
+    } finally {
+      searched.mockRestore();
+    }
+    expect(splitter.push("\n")[0]).toHaveLength(200_000);
   });
 });

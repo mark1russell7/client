@@ -3,20 +3,12 @@
  * starts and leaves running has a record, a stop and an end when the host ends.
  */
 
-import { afterAll, describe, it, expect } from "vitest";
+import { afterAll, describe, it, expect, vi } from "vitest";
 import { spawn } from "node:child_process";
 import { SeverityNumber } from "@opentelemetry/api";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { ProcessRegistry, type ManagedProcessInfo, type ProcessFollowItem } from "./index.js";
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { alive, SOURCE_HOST, until } from "../../test/support.js";
 
 describe("ProcessRegistry", () => {
   it("lists a running process, stops its tree and keeps the exit", async () => {
@@ -39,9 +31,7 @@ describe("ProcessRegistry", () => {
     const stopped = await registry.stop(started.id);
     expect(stopped.stopped).toBe(true);
     expect(registry.get(started.id)?.status).toBe("exited");
-    const end = Date.now() + 5000;
-    while (alive(grandchild) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(alive(grandchild)).toBe(false);
+    expect(await until(() => !alive(grandchild))).toBe(true);
   }, 20_000);
 
   it("keeps the end of the output of a process", async () => {
@@ -100,14 +90,14 @@ describe("ProcessRegistry", () => {
 
   it("stops every process of the registry when the host ends", async () => {
     // A host process that starts a sleeper through the registry, prints its pid, then exits.
-    // The host imports the build output, so this test needs `pnpm build` first.
+    // The host loads the source of the package, so the test needs no build.
     const host = [
-      `import { processes } from ${JSON.stringify(new URL("../../dist/command/index.js", import.meta.url).href)};`,
+      `import { processes } from ${JSON.stringify(new URL("./index.ts", import.meta.url).href)};`,
       "const started = processes.start(process.execPath, { args: ['-e', 'setInterval(() => {}, 1000)'] });",
       "console.log(started.pid);",
       "setTimeout(() => process.exit(0), 300);",
     ].join("\n");
-    const child = spawn(process.execPath, ["--input-type=module", "-e", host], {
+    const child = spawn(process.execPath, [...SOURCE_HOST, host], {
       stdio: ["ignore", "pipe", "inherit"],
     });
     let text = "";
@@ -115,9 +105,83 @@ describe("ProcessRegistry", () => {
     await new Promise((resolve) => child.on("close", resolve));
     const sleeper = Number(text.trim());
     expect(sleeper).toBeGreaterThan(0);
-    const end = Date.now() + 5000;
-    while (alive(sleeper) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(alive(sleeper)).toBe(false);
+    expect(await until(() => !alive(sleeper))).toBe(true);
+  }, 20_000);
+});
+
+/** The private entry of a process: a test sends bytes as its program does, and reads the holds of the host. */
+function entryOf(registry: ProcessRegistry, id: string): { child: { stdout: { emit(event: "data", data: Buffer): void } }; waits: number } {
+  return (registry as unknown as { entries: Map<string, ReturnType<typeof entryOf>> }).entries.get(id)!;
+}
+
+const WAITS = "setInterval(() => {}, 1000)";
+
+describe("the rules of the registry", () => {
+  it("a change of a record that the registry gave does not change the registry", async () => {
+    const registry = new ProcessRegistry();
+    const started = registry.start(process.execPath, { args: ["-e", ""] });
+    const copies = [started, registry.get(started.id)!, registry.list()[0]!, (await registry.exited(started.id))!];
+    for (const copy of copies) copy.args.push("changed");
+    expect(registry.get(started.id)?.args).toEqual(["-e", ""]);
+  }, 20_000);
+
+  it("the clock and the grace come from the options, and a bad time is an error", async () => {
+    expect(() => new ProcessRegistry({ graceMs: -1 })).toThrow("The option graceMs is -1");
+    expect(() => new ProcessRegistry({ drainMs: Number.NaN })).toThrow("The option drainMs is NaN");
+    for (const keepExited of [-1, Number.NaN]) expect(() => new ProcessRegistry({ keepExited })).toThrow(`The option keepExited is ${keepExited}`);
+    const registry = new ProcessRegistry({ now: () => 0, graceMs: 50, drainMs: 50 });
+    const started = registry.start(process.execPath, { args: ["-e", `process.on('SIGTERM', () => {}); console.log('ready'); ${WAITS}`] });
+    expect(started.startedAt).toBe("1970-01-01T00:00:00.000Z");
+    await registry.waitFor(started.id, /ready/, 10_000);
+    const begin = performance.now();
+    expect((await registry.stop(started.id)).stopped).toBe(true);
+    // The default grace is 5000 ms
+    expect(performance.now() - begin).toBeLessThan(4000);
+  }, 20_000);
+
+  it("a wait that fails gives the last lines of the output, with no secret of the command", async () => {
+    const registry = new ProcessRegistry();
+    const script = "console.log('first'); for (let i = 0; i < 9; i++) console.log('row ' + i); console.error('bad key ' + process.argv[1].slice(8))";
+    const started = registry.start(process.execPath, { args: ["-e", script, "--", "--token=hunter2-hunter2"] });
+    const error = await registry.waitFor(started.id, /never/, 10_000).catch((fault: unknown) => fault as Error);
+    expect((error as Error).message).toMatch(/exited \(0\)[\s\S]*The last lines of the output:[\s\S]*row 8/);
+    expect((error as Error).message).toContain("bad key");
+    expect((error as Error).message).not.toMatch(/hunter2|first/);
+    const silent = registry.start(process.execPath, { args: ["-e", WAITS] });
+    await expect(registry.waitFor(silent.id, /never/, 20)).rejects.toThrow(/Timeout after 20 ms.*The process wrote no output/);
+    await registry.stop(silent.id);
+  }, 20_000);
+
+  it("follow gives a character that the end of the backlog divides one time and whole", async () => {
+    const registry = new ProcessRegistry();
+    const started = registry.start(process.execPath, { args: ["-e", WAITS] });
+    const { stdout } = entryOf(registry, started.id).child;
+    const euro = Buffer.from("€");
+    stdout.emit("data", Buffer.concat([Buffer.from("a"), euro.subarray(0, 1)]));
+    const reader = registry.follow(started.id, { backlog: true });
+    expect((await reader.next()).value).toEqual({ type: "backlog", text: "a" });
+    stdout.emit("data", euro.subarray(1));
+    expect((await reader.next()).value).toEqual({ type: "output", stream: "stdout", text: "€" });
+    await reader.return();
+    await registry.stop(started.id);
+  }, 20_000);
+
+  it("a caller that waits holds the host, and the host ends with its code 0", async () => {
+    const host = [
+      `import { processes } from ${JSON.stringify(new URL("./index.ts", import.meta.url).href)};`,
+      "const start = (script) => processes.start(process.execPath, { args: ['-e', script] }).id;",
+      "const id = start(\"setTimeout(() => console.log('ready'), 300)\");",
+      "await processes.waitFor(id, /ready/, 0);",
+      "await processes.exited(id);",
+      "for await (const item of processes.follow(start(\"setTimeout(() => console.log('two'), 300)\"))) console.log(item.type);",
+      // No caller waits for this one: it does not hold the host
+      "start('setInterval(() => {}, 1000)');",
+    ].join("\n");
+    const child = spawn(process.execPath, [...SOURCE_HOST, host], { stdio: ["ignore", "pipe", "inherit"] });
+    let text = "";
+    child.stdout.on("data", (chunk: Buffer) => (text += chunk.toString()));
+    const code = await new Promise((resolve) => child.on("close", resolve));
+    expect({ code, text }).toEqual({ code: 0, text: "output\nend\n" });
   }, 20_000);
 });
 
@@ -161,6 +225,18 @@ describe("the subscribers of the output", () => {
       body: "A subscriber of the process registry failed",
       attributes: { "exception.type": "TypeError", "exception.message": "a broken end" },
     });
+  }, 20_000);
+
+  it("stopAll counts the processes that ended, and a log record has the others", async () => {
+    const registry = new ProcessRegistry();
+    const ids = [0, 1].map(() => registry.start(process.execPath, { args: ["-e", WAITS] }).id);
+    const stop = registry.stop.bind(registry);
+    // No signal ends the first process: the record of its end does not come
+    vi.spyOn(registry, "stop").mockImplementation(async (id) => (id === ids[0] ? { stopped: false } : stop(id)));
+    expect(await registry.stopAll()).toBe(1);
+    const warnings = (await capture.logRecords()).filter((record) => record.severityNumber === SeverityNumber.WARN);
+    expect(warnings.map((record) => record.attributes["shell.processes.alive"])).toEqual([ids[0]]);
+    await stop(ids[0]!);
   }, 20_000);
 
   it("subscribe gives each piece with its stream, then the end, and the end removes the subscriber", async () => {

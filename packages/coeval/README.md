@@ -18,10 +18,10 @@ A host registers the procedures with `createRegistry(coevalModule)`, or with `im
 
 | Entry of the library | Namespace | Generated procedures |
 | --- | --- | --- |
-| `.` | `coeval` | 110 |
+| `.` | `coeval` | 124 |
 | `./layers` | `coeval.layers` | 3 |
-| `./query` | `coeval.query` | 23 |
-| `./versions` | `coeval.versions` | 21 |
+| `./query` | `coeval.query` | 35 |
+| `./versions` | `coeval.versions` | 30 |
 
 Each procedure has no effects: it reads nothing and writes nothing.
 
@@ -31,6 +31,7 @@ Each procedure has no effects: it reads nothing and writes nothing.
 | `coeval.formula.check` | The problems of a formula and the names that it reads. |
 | `coeval.parse, .print` | The document of a text, and the text of a document, for the syntax that you give. |
 | `coeval.typeFromSamples, .typeText` | The type of sample values, and the text of a type. |
+| `coeval.domainModule, .domainContentId` | The source of the module of a domain from its definition as data, and the content id of the definition. No procedure starts the source. |
 | `coeval.query.parseSql, .printSql, .printPipeline` | A query as data, from and to its text forms. No procedure starts a query. |
 | `coeval.query.parseCypher, .checkCypher, .printCypher` | A query as data, from and to Cypher, and the problems of its names against a catalog. |
 | `coeval.versions.decide, .replayAt, .undo` | The versions, the proposals and the edit history of a document. |
@@ -55,7 +56,7 @@ const answer = await outputValue(await invokePath(["coeval", "formula", "evaluat
 
 ## The functions with no procedure
 
-52 functions have no generated procedure. JSON cannot carry a function, a class instance or an object with methods. The file `wraps.unwrapped.json` gives the reason for each one.
+57 functions have no generated procedure. JSON cannot carry a function, a class instance or an object with methods. The file `wraps.unwrapped.json` gives the reason for each one.
 
 ## Update the manifests
 

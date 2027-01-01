@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/optional": {
+      "./structure": {
+        "kind": "object-output",
+        "reason": "The entry exports only objects: the optional, the result and the validation as types with laws. Each one holds functions."
+      }
+    }
+  }
+}

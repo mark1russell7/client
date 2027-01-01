@@ -339,7 +339,7 @@ describe("a form that hides no call", () => {
         expect([raw.length, masked.length]).toEqual([cmd.length, cmd.length]);
         if (exact) expect(maskQuotes(raw)).toBe(masked);
       }),
-      { numRuns: 2000 },
+      { seed: 1227, numRuns: 2000 },
     );
   });
 
@@ -354,4 +354,115 @@ describe("a form that hides no call", () => {
       maskQuotes(maskHeredocs(text));
     }
   }, 60_000);
+});
+
+describe("a program that a wrapper starts", () => {
+  // Each read of a nested command costs its characters, so the count of the characters is the work. A clock would depend on the load of the computer
+  it.each([["sudo", "sudo a $(", ")"], ["sh -c", 'sh -c "$(', ')"']])("has a limit for the work of many %s in substitutions", (_name, open, close) => {
+    for (const depth of [18, 60, 2_000]) {
+      const text = `${open.repeat(depth)}git a${close.repeat(depth)}`;
+      const calls = readProgramCalls(text, "git").calls;
+      expect(calls.length, String(depth)).toBeLessThanOrEqual(15_000);
+      expect(readProgramCalls(`git b; ${text}`, "git").calls[0]).toEqual(["b"]);
+    }
+  });
+
+  it("gives a program in a substitution of a wrapper one time", () => {
+    expect(readProgramCalls("sudo a $(sudo b $(sudo git x))", "git")).toEqual({ calls: [["x"]], exact: true });
+  });
+
+  it.each<[string, string[][]]>([
+    ["env git a; exec git b; nohup git c; command git d", [["a"], ["b"], ["c"], ["d"]]],
+    // The options of the wrapper, their values, an assignment and a redirection come before the program.
+    ["sudo -nu me -g x git a", [["a"]]],
+    ["sudo --user=me -- git a", [["a"]]],
+    ["env -i -u HOME X=1 git a", [["a"]]],
+    ["timeout -k 5 --signal KILL 10 git a", [["a"]]],
+    ["nice -n 5 2>f git a; ionice -c3 git b; stdbuf -oL git c; setsid > f git d", [["a"], ["b"], ["c"], ["d"]]],
+    ["flock -w 3 x.lock git a; flock x.lock -c 'git b'", [["a"], ["b"]]],
+    ["ls | xargs -n 1 -I {} git add {}", [["add", "{}"]]],
+    // An option with an optional value takes no word, and the long names have the rule of the short ones.
+    ["ls | xargs --max-lines git a; ls | xargs --max-lines=2 git b", [["a"], ["b"]]],
+    ["env -a x git a; env --argv0 x git b; flock --wait 3 x.lock git c; chrt -d --sched-runtime 5 --sched-period 9 0 git d", [["a"], ["b"], ["c"], ["d"]]],
+    ["chrt --pid 10 git; chrt --max git", []],
+    // A sign of a redirection in quotes is a part of an argument.
+    ["sh -c '>log git a'; bash -c '2>/dev/null git b --force'; eval '>f git c'", [["a"], ["b", "--force"], ["c"]]],
+    ['sh -c ">log git a" 2>f; sh > f -c "git b"; sudo >"a b" git c; sudo > "a b" git d', [["a"], ["b"], ["c"], ["d"]]],
+    // A shell takes the value of `-o` from the next word.
+    ["bash -oe pipefail -c 'git a'; bash -oec pipefail 'git b'; bash -eo pipefail -c 'git c'", [["a"], ["b"], ["c"]]],
+    ["su me -c 'git a'; su -c 'git b' me; su - me --command='git c'; su -s /bin/sh me -c 'git d' x", [["a"], ["b"], ["c"], ["d"]]],
+    ["su git; su me git", []],
+    // A wrapper in a wrapper.
+    ["sudo env X=1 timeout 5 git a 'b c'", [["a", "b c"]]],
+    // The text of a shell and of `eval` is a command.
+    ["bash -c 'git a; ls | git b'", [["a"], ["b"]]],
+    ['sh -ec "git commit -m \\"a b\\"" name git', [["commit", "-m", "a b"]]],
+    ["bash -O extglob -lc $'git a\\ngit b'", [["a"], ["b"]]],
+    ["eval git a; eval 'git b' -f", [["a"], ["b", "-f"]]],
+    ["env -S 'git a' b; env -S'git c'", [["a", "b"], ["c"]]],
+    ["sudo sh -c \"env git a\" && git b", [["a"], ["b"]]],
+    // A substitution in the words of a wrapper is one call.
+    ["sudo ls $(git a)", [["a"]]],
+  ])("gives the calls of git in %j", (text, calls) => {
+    expect(readProgramCalls(text, "git")).toEqual({ calls, exact: true });
+  });
+
+  it.each([
+    "command -v git",
+    "command -V git",
+    "sudo -l git",
+    "ionice -p 12 git",
+    "sudo -u git ls",
+    "timeout git ls",
+    "flock git ls",
+    "env git=1 ls",
+    "bash x.sh git",
+    "bash -c 'ls' git",
+    "echo sudo git",
+    "exec > git",
+    "sudo",
+    "eval",
+    "sh -c",
+  ])("gives no call for %j", (text) => {
+    expect(readProgramCalls(text, "git")).toEqual({ calls: [], exact: true });
+  });
+
+  it("gives the call of the wrapper too, when a guard looks for the wrapper", () => {
+    expect(programCalls("sudo env git a", "env")).toEqual([["git", "a"]]);
+  });
+
+  it.each(["env $TOOL a", 'sh -c "$TOOL a"', "sudo 'git' \"$X\"; eval \"git a 'b\""])("is not sure of a run-time name or a text with no end in %j", (text) => {
+    const { calls, exact } = readProgramCalls(text, "git");
+    expect(calls.length).toBeGreaterThan(0);
+    expect(exact).toBe(false);
+  });
+
+  it.each<[string, string[]]>([
+    ["timeout $OPTS 5 git a", ["a"]],
+    ["flock $(opts) x.lock git a", ["a"]],
+    ["bash $FLAGS -c 'git a'", ["a"]],
+    ["sudo $OPTS git a", ["a"]],
+  ])("finds the call after an expansion that can have no words or many words in %j, and it is not sure", (text, call) => {
+    const { calls, exact } = readProgramCalls(text, "git");
+    expect(calls).toContainEqual(call);
+    expect(exact).toBe(false);
+  });
+
+  it.each(['eval "$COMMAND"', 'eval "$(ssh-agent -s)"', 'sh -c "$COMMAND"'])("reads %j as a possible call of each program, and it is not sure", (text) => {
+    expect(readProgramCalls(text, "git")).toEqual({ calls: [[]], exact: false });
+  });
+
+  it("is sure of a wrapper whose expansion is the value that it needs", () => {
+    expect(readProgramCalls('timeout $TIME git a; timeout "$TIME" git b; env X=1 git $ARGS', "git")).toEqual({ calls: [["a"], ["b"], ["$ARGS"]], exact: true });
+  });
+
+  it("tells that it stops after 8 wrappers", () => {
+    expect(readProgramCalls(`${"sudo ".repeat(8)}git a`, "git")).toEqual({ calls: [["a"]], exact: true });
+    expect(readProgramCalls(`${"sudo ".repeat(9)}git a`, "git")).toEqual({ calls: [], exact: false });
+  });
+
+  it("gives each call of a long text with many wrappers one time", () => {
+    const text = "sudo -u me env X=1 git push a; sh -c 'git log'\n".repeat(2000);
+    expect(readProgramCalls(text, "git").calls).toHaveLength(4000);
+  });
 });

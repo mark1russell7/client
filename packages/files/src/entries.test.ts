@@ -3,7 +3,8 @@
  *
  * - The root exports each function of `/glob`, `/ignore`, `/mode` and `/url-path`, so the root wrap covers them.
  * - The generated procedures `files.archive.*` give the values of the functions of `/archive`, through JSON. The bytes
- *   are lists of integers. `streamZipEntry` streams its result, so it has a decision in `wraps.unwrapped.json`.
+ *   are lists of integers. A function that reads a source or gives a stream has a decision in `wraps.unwrapped.json`.
+ * - The generated procedures `files.path.*` give the values of the functions of `/path`.
  */
 
 import { createRequire } from "node:module";
@@ -15,24 +16,29 @@ import * as archive from "@mark1russell7/files/archive";
 import * as glob from "@mark1russell7/files/glob";
 import * as ignore from "@mark1russell7/files/ignore";
 import * as mode from "@mark1russell7/files/mode";
+import * as path from "@mark1russell7/files/path";
 import * as urlPath from "@mark1russell7/files/url-path";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { describeCallTelemetry } from "@procedures/client/testing";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import unwrapped from "../wraps.unwrapped.json" with { type: "json" };
-import { filesArchiveManifest, filesManifest, filesModule } from "./module.js";
+import { filesArchiveManifest, filesManifest, filesModule, filesPathManifest } from "./module.js";
 
 /** The entries of the home whose functions the root also exports. */
 const IN_ROOT: Readonly<Record<string, object>> = { "./glob": glob, "./ignore": ignore, "./mode": mode, "./url-path": urlPath };
 
+/** The entries of the home that have no procedure, each with its reason in `wraps.entries.json`. */
+const DECIDED = ["./atomic", "./structure", "./text-cache"];
+
 const functionsOf = (entry: object): [string, unknown][] => Object.entries(entry).filter(([, value]) => typeof value === "function");
 
 const registry = createRegistry(filesModule);
-const call = async <T>(name: string, input: unknown): Promise<T> => {
-  const path = ["files", "archive", name];
-  return (await outputValue(await invokePath(path, input, { registry }), path)) as T;
+const callIn = async <T>(space: string, name: string, input: unknown): Promise<T> => {
+  const at = ["files", space, name];
+  return (await outputValue(await invokePath(at, input, { registry }), at)) as T;
 };
+const call = <T>(name: string, input: unknown): Promise<T> => callIn<T>("archive", name, input);
 
 /** The value of a function of the home, as a call over HTTP gives it: through JSON, with a list of integers for bytes. */
 const asJson = (value: unknown): unknown =>
@@ -46,9 +52,47 @@ const ZIP = archive.writeZipEntries([
 ]);
 const bytes = [...ZIP];
 
-/** One call of each procedure: the input, and the value of the function of the home. */
+/** A ZIP archive with a program, a link that leaves the folder, and a name that leaves it. */
+const ESCAPING = archive.writeZipEntries([
+  { name: "bin/run", bytes: TEXT, mode: 0o755 },
+  { name: "out", kind: "symlink", bytes: new TextEncoder().encode("../outside") },
+  { name: "../up.txt", bytes: TEXT },
+]);
+
+/** This function gives the bytes of a tar archive with empty entries: one header for each, and the two blocks of its end. */
+function tarOf(entries: readonly { readonly name: string; readonly type: string; readonly link?: string }[]): Uint8Array {
+  const out = new Uint8Array(512 * (entries.length + 2));
+  for (const [index, { name, type, link = "" }] of entries.entries()) {
+    const header = out.subarray(index * 512, (index + 1) * 512);
+    const put = (text: string, offset: number): void => header.set(new TextEncoder().encode(text), offset);
+    put(name, 0);
+    put("0000644\0", 100);
+    put("0000000\0", 108);
+    put("0000000\0", 116);
+    put("00000000000\0", 124);
+    put("00000000000\0", 136);
+    put("        ", 148);
+    put(type, 156);
+    put(link, 157);
+    put("ustar\0" + "00", 257);
+    put(`${header.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, "0")}\0 `, 148);
+  }
+  return out;
+}
+const TAR = tarOf([
+  { name: "a.txt", type: "0" },
+  { name: "out", type: "2", link: "../outside" },
+]);
+const ESCAPE_ENTRIES = [
+  { name: "a.txt", kind: "file" },
+  { name: "out", kind: "symlink", linkTarget: "../outside" },
+] as const;
+
+/** One call of each procedure of `/archive`: the input, and the value of the function of the home. */
 const CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>> = {
   crc32: [{ bytes: [...new TextEncoder().encode("123456789")] }, 0xcbf43926],
+  findEscapes: [{ entries: ESCAPE_ENTRIES }, archive.findEscapes(ESCAPE_ENTRIES)],
+  listTarEntries: [{ source: [[...TAR]] }, await archive.listTarEntries([TAR])],
   listZipEntries: [{ bytes }, archive.listZipEntries(ZIP)],
   readZipEntries: [{ bytes }, archive.readZipEntries(ZIP)],
   writeZipEntries: [
@@ -67,7 +111,7 @@ describe("the entries of @mark1russell7/files that the root covers", () => {
     const home = createRequire(import.meta.url).resolve("@mark1russell7/files/package.json");
     const { exports } = JSON.parse(readFileSync(home, "utf8")) as { exports: object };
     const entries = Object.keys(exports).filter((entry) => entry !== "./package.json");
-    expect(entries.sort()).toEqual([".", "./archive", ...Object.keys(IN_ROOT)].sort());
+    expect(entries.sort()).toEqual([".", "./archive", "./path", ...DECIDED, ...Object.keys(IN_ROOT)].sort());
   });
 
   it("covers each function of the entries in the root with the root wrap", () => {
@@ -121,6 +165,59 @@ describe("the generated procedures files.archive.*", () => {
   });
 });
 
+describe("the kinds, the modes and the escapes of an archive", () => {
+  it("come with each entry of a ZIP archive", async () => {
+    const { entries } = await call<{ entries: { name: string; kind: string; mode: number | null }[] }>("listZipEntries", { bytes: [...ESCAPING] });
+    expect(entries.map(({ name, kind, mode }) => [name, kind, mode === null ? null : mode & 0o777])).toEqual([
+      ["bin/run", "file", 0o755],
+      ["out", "symlink", 0o777],
+      ["../up.txt", "file", null],
+    ]);
+  });
+
+  it("come with each entry of a tar archive", async () => {
+    const { entries } = await call<{ entries: { name: string; kind: string; mode: number }[] }>("listTarEntries", { source: [[...TAR]] });
+    expect(entries.map(({ name, kind, mode }) => [name, kind, mode])).toEqual([
+      ["a.txt", "file", 0o644],
+      ["out", "symlink", 0o644],
+    ]);
+  });
+
+  it("let a caller find each entry that leaves the folder, with only calls", async () => {
+    const { entries } = await call<{ entries: unknown[] }>("readZipEntries", { bytes: [...ESCAPING] });
+    const inputs = (entries as { name: string; kind: string; linkTarget: string | null }[]).map(({ name, kind, linkTarget }) => ({ name, kind, linkTarget }));
+    const escapes = await call<{ entry: { name: string }; reason: string; message: string }[]>("findEscapes", { entries: inputs });
+    expect(escapes.map(({ entry }) => entry.name)).toEqual(["out", "../up.txt"]);
+    for (const { reason, message } of escapes) {
+      expect(archive.ESCAPE_REASONS).toContain(reason);
+      expect(message).not.toBe("");
+    }
+  });
+});
+
+/** The bytes of the text `secret-name` in the JSON of an input. */
+const SECRET_BYTES = [...new TextEncoder().encode("secret-name")].join(",");
+
+/** One call of each procedure of `/path`: the input, and the value of the function of the home. */
+const PATH_CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>> = {
+  isPrefixPath: [{ prefix: ["doc"], path: ["docs"] }, path.isPrefixPath(["doc"], ["docs"])],
+  joinPaths: [{ paths: [["users"], ["0", "name"]] }, path.joinPaths(["users"], ["0", "name"])],
+  parentPath: [{ path: [] }, path.parentPath([])],
+  readPath: [{ document: { users: [{ name: "a" }] }, path: ["users", "0", "name"] }, "a"],
+};
+
+describe("the generated procedures files.path.*", () => {
+  it.each(Object.entries(PATH_CASES))("files.path.%s gives the value of its function", async (name, [input, value]) => {
+    expect(await callIn("path", name, input)).toEqual(asJson(value));
+  });
+
+  it("have a case for each procedure and a procedure for each function, with no effect", () => {
+    expect(filesPathManifest.procedures.map(({ name }) => name).sort()).toEqual(Object.keys(PATH_CASES).sort());
+    expect(functionsOf(path).map(([name]) => name).sort()).toEqual(Object.keys(PATH_CASES).sort());
+    for (const { effects } of filesPathManifest.procedures) expect(effects).toEqual({ reads: [], writes: [] });
+  });
+});
+
 describeCallTelemetry(
   { describe, it, beforeAll, afterAll, expect },
   {
@@ -130,6 +227,25 @@ describeCallTelemetry(
     cases: [
       { path: ["files", "archive", "writeZipEntries"], input: { entries: [{ name: "secret-name", bytes: [1] }] }, secret: "secret-name" },
       { path: ["files", "archive", "crc32"], input: { bytes: [7654321] }, error: "VALIDATION_ERROR", secret: "7654321" },
+      { path: ["files", "archive", "listZipEntries"], input: { bytes: [...archive.writeZipEntries([{ name: "secret-name", bytes: TEXT }])] }, secret: SECRET_BYTES },
+      { path: ["files", "archive", "listTarEntries"], input: { source: [[...tarOf([{ name: "secret-name", type: "0" }])]] }, secret: SECRET_BYTES },
+      { path: ["files", "archive", "findEscapes"], input: { entries: [{ name: "../secret-name", kind: "file" }] }, secret: "secret-name" },
+    ],
+  },
+);
+
+describeCallTelemetry(
+  { describe, it, beforeAll, afterAll, expect },
+  {
+    name: "@procedures/files, the entry /path",
+    registry,
+    capture: captureTelemetry(),
+    cases: [
+      { path: ["files", "path", "joinPaths"], input: { paths: [["secret-name"], ["a"]] }, secret: "secret-name" },
+      { path: ["files", "path", "parentPath"], input: { path: ["secret-name"] }, secret: "secret-name" },
+      { path: ["files", "path", "isPrefixPath"], input: { prefix: ["secret-name"], path: [] }, secret: "secret-name" },
+      { path: ["files", "path", "readPath"], input: { document: { a: "secret-name" }, path: ["a"] }, secret: "secret-name" },
+      { path: ["files", "path", "readPath"], input: { document: {}, path: "secret-name" }, error: "VALIDATION_ERROR", secret: "secret-name" },
     ],
   },
 );
