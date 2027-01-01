@@ -38,7 +38,7 @@ describe("node.logs (R44)", () => {
       [
         // Only stdout: stdout and stderr are two pipes, and the order between them is not fixed
         "for (let i = 1; i <= 5; i++) console.log('line ' + i);",
-        "console.log('\\x1b[31mred line\\x1b[0m');",
+        "console.log('\\x1b(B\\x1b[31mred line\\x1b[0m');",
         "console.log('ready');",
         "setInterval(() => {}, 1000);",
       ].join("\n"),
@@ -48,7 +48,7 @@ describe("node.logs (R44)", () => {
     const all = await call<NodeLogsOutput>("node.logs", { processId: spawned.processId });
     expect(all).toMatchObject({ processId: spawned.processId, status: "running" });
     expect(all.output).toContain("line 1");
-    expect(all.output).toContain("\x1b[31mred line");
+    expect(all.output).toContain("\x1b(B\x1b[31mred line");
 
     const tail = await call<NodeLogsOutput>("node.logs", { processId: spawned.processId, lines: 2, stripAnsi: true });
     expect(tail.output.trimEnd().split("\n")).toEqual(["red line", "ready"]);

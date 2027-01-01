@@ -448,6 +448,10 @@ describe("a program that a wrapper starts", () => {
     expect(exact).toBe(false);
   });
 
+  it.each(['eval "$COMMAND"', 'eval "$(ssh-agent -s)"', 'sh -c "$COMMAND"'])("reads %j as a possible call of each program, and it is not sure", (text) => {
+    expect(readProgramCalls(text, "git")).toEqual({ calls: [[]], exact: false });
+  });
+
   it("is sure of a wrapper whose expansion is the value that it needs", () => {
     expect(readProgramCalls('timeout $TIME git a; timeout "$TIME" git b; env X=1 git $ARGS', "git")).toEqual({ calls: [["a"], ["b"], ["$ARGS"]], exact: true });
   });

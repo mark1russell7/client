@@ -7,7 +7,7 @@ Correct many small rules of the shell package. This is a MINOR step: some calls 
 
 These changes can need a change of a caller:
 
-- `programCalls` and `readProgramCalls` also give a program that a wrapper starts: `sudo git`, `env git`, `xargs git`, `eval "git a"`, `sh -c 'git a'`. A guard sees more calls than before. To keep a rule for the direct calls only, compare the first word of the command.
+- `programCalls` and `readProgramCalls` also give a program that a wrapper starts: `sudo git`, `env git`, `xargs git`, `eval "git a"`, `sh -c 'git a'`. A guard sees more calls than before. To keep a rule for the direct calls only, compare the first word of the command. `eval "$COMMAND"` is a possible call of each program, with `exact: false`.
 - An output limit that is `NaN` or negative is refused. The numbers of a lock policy have the same rule. Use `Infinity` for no limit.
 - `runMark` gives another mark at each call. A host that needs the mark two times keeps the first one.
 - `createLineSplitter` and `streamCommand` refuse a `maxLineLength` that is less than 1 or `NaN`.

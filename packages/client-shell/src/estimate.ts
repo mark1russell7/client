@@ -210,12 +210,12 @@ function isWordsEnd(raw: string, i: number): boolean {
  * - A name that bash makes at run time (`$TOOL a`, `gi? a`) reads as a call when it can be the program. A guard then sees too many calls, not too few.
  * - An expansion with no quotes can make many words, so `$DIR/run.sh` can start each program. With quotes, `"$DIR"/run.sh` starts only `run.sh`.
  * - A program that a wrapper starts is a call: `env git`, `exec git`, `sudo -u me git`, `timeout 5 git`, `xargs git`, `su me -c git`. The table is in `wrapper-words.ts`.
- * - The text of `eval` and of `sh -c` is a command too. A substitution in such a text can come two times.
+ * - The text of `eval` and of `sh -c` is a command too. `eval "$COMMAND"` can start each program, so it reads as a call that is not sure. A substitution in such a text can come two times.
  *
  * These forms stay hidden, so a guard does not rely on this function alone:
  * - a program that a script, an alias, a function, a hook or a tool starts: `./push.sh`, `npm run push`, `git -c alias.x='!git push' x`,
  * - a program in the arguments of a tool with its own rule: `find . -exec git`, `parallel git`, `watch git`, `npx`, `ssh host git`, `runuser`, `script -c`,
- * - a text that comes from a file, a pipe or a variable: `echo git push | sh`, `bash <<< "git push"`, `eval "$COMMAND"`,
+ * - a text that comes from a file or a pipe: `echo git push | sh`, `bash <<< "git push"`,
  * - a wrapper with more than 8 wrappers around it, or after 1,000,000 characters of nested commands. The result is then not exact.
  */
 export function programCalls(cmd: string, program: string): string[][] {
