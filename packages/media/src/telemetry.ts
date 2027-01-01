@@ -23,6 +23,7 @@
  */
 
 import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Context, type Counter, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { pathToKey } from "@procedures/client";
 
 /** The name of the tracer, the meter and the logger of the procedures `media.*`. */
 export const MEDIA_SCOPE = "@procedures/media";
@@ -148,7 +149,7 @@ const UPLOAD_METHODS: ReadonlySet<string> = new Set(["media.put", "media.status"
  * The caller gives the context of the start of the call, because a timer can lose it.
  */
 export function noteCallTimeout(path: readonly string[], limitMs: number, started: Context): void {
-  const name = path.join(".");
+  const name = pathToKey(path);
   const method = UPLOAD_METHODS.has(name) ? name : "_OTHER";
   instrumentsOf().uploadTimeouts.add(1, { [MEDIA_ATTRIBUTES.method]: method }, started);
   logs.getLogger(MEDIA_SCOPE).emit({
