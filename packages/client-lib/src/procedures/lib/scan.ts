@@ -29,18 +29,14 @@ interface PackageJson {
   peerDependencies?: Record<string, string>;
 }
 
-/**
- * Read and parse package.json from a directory using fs.read.json
- */
-async function readPackageJson(dirPath: string, ctx: ProcedureContext): Promise<PackageJson | null> {
+/** This function reads the package.json of a folder. `error` tells why a file that exists gives no data. */
+async function readPackageJson(dirPath: string, ctx: ProcedureContext): Promise<{ pkg?: PackageJson; error?: string }> {
   try {
-    const result = await filesOf(ctx).call(
-      ["fs", "read", "json"],
-      { path: join(dirPath, "package.json") }
-    );
-    return result.data as PackageJson;
-  } catch {
-    return null;
+    const { data } = await filesOf(ctx).call(["fs", "read", "json"], { path: join(dirPath, "package.json"), allowMissing: true });
+    return data === null || data === undefined ? {} : { pkg: data as PackageJson };
+  } catch (error) {
+    ctx.signal?.throwIfAborted();
+    return { error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -74,7 +70,7 @@ async function readRepositoryInfo(
  */
 export async function libScan(input: LibScanInput, ctx: ProcedureContext): Promise<LibScanOutput> {
   const packages: Record<string, PackageInfo> = {};
-  const warnings: Array<{ path: string; issue: string }> = [];
+  const warnings: LibScanOutput["warnings"] = [];
 
   let rootPath: string;
   try {
@@ -107,9 +103,9 @@ export async function libScan(input: LibScanInput, ctx: ProcedureContext): Promi
 
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const pkgPath = join(dir, entry.name);
-    const pkg = await readPackageJson(pkgPath, ctx);
+    const { pkg, error } = await readPackageJson(pkgPath, ctx);
     if (!pkg) {
-      warnings.push({ path: pkgPath, issue: "Failed to read package.json" });
+      warnings.push({ path: pkgPath, issue: "Failed to read package.json", ...(error === undefined ? {} : { error }) });
       continue;
     }
     if (!pkg.name) {

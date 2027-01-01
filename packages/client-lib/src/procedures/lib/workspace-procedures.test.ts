@@ -214,6 +214,18 @@ describe("workspace lib procedures", () => {
       expect(calls.filter((call) => call === "fs.write" || call === "fs.mkdir")).toEqual([]);
     });
 
+    it("gives the error of a package.json that it cannot read, and no result for a folder with no package.json", async () => {
+      makePackage(root, "b", { name: "@mark1russell7/b" });
+      const broken = makePackage(root, "broken", {});
+      writeFileSync(join(broken, "package.json"), "{");
+      mkdirSync(join(root, "packages", "empty"));
+      const result = await libAudit({ rootPath: root, fix: false }, fakeContext());
+
+      expect(result.success).toBe(false);
+      expect(result.results.map(({ name, valid }) => [name, valid])).toEqual([["@mark1russell7/b", true], ["broken", false]]);
+      expect(result.results[1]?.error).toMatch(/JSON/);
+    });
+
     it("skips packages/cli, the repository tool of the template", async () => {
       mkdirSync(join(root, "packages", "cli", "src"), { recursive: true });
       writeJson(join(root, "packages", "cli", "package.json"), { name: "@procedures/repo-cli" });

@@ -390,6 +390,7 @@ export interface LibScanOutput {
     warnings: Array<{
         path: string;
         issue: string;
+        error?: string | undefined;
     }>;
 }
 

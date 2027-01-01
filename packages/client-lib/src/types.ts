@@ -41,7 +41,7 @@ export interface LibScanOutput {
   /** Map of package name to package info */
   packages: Record<string, PackageInfo>;
   /** Warnings for any issues found */
-  warnings: Array<{ path: string; issue: string }>;
+  warnings: Array<{ path: string; issue: string; /** The error of a package.json that exists and that the scan cannot read */ error?: string | undefined }>;
 }
 
 // =============================================================================
@@ -308,7 +308,7 @@ export const LibScanOutputSchema: z.ZodType<LibScanOutput> = z.looseObject({
     )
     .describe("The workspace packages, by name"),
   warnings: z
-    .array(z.looseObject({ path: z.string().describe("The folder"), issue: z.string().describe("The problem") }))
+    .array(z.looseObject({ path: z.string().describe("The folder"), issue: z.string().describe("The problem"), error: z.string().optional().describe("The error of a package.json that exists and that the scan cannot read") }))
     .describe("The problems that the scan found"),
 });
 

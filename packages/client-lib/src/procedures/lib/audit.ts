@@ -320,6 +320,12 @@ export async function libAudit(input: LibAuditInput, ctx: ProcedureContext): Pro
     results.push(await auditPackage(info.repoPath, info.name, template, workspacePackages, input.fix, ctx));
   }
 
+  // The scan has no name for a package whose package.json it cannot read. A folder with no package.json is not a package.
+  for (const { path, error } of scan.warnings) {
+    if (error === undefined || NOT_CLIENT_PACKAGES.has(basename(path))) continue;
+    results.push({ name: basename(path), path, valid: false, missingFiles: [], missingDirs: [], pnpmIssues: [], error });
+  }
+
   const validCount = results.filter((r) => r.valid).length;
   const invalidCount = results.filter((r) => !r.valid).length;
 

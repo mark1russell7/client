@@ -401,7 +401,7 @@ An error response without a string code in its body gets a code from its HTTP st
 The message of an error can hold data of the caller, for example the path of a file. Such an error has the metadata key `private-message` with the value `true`.
 
 - The message goes to the caller as for each other error. The mark is only for the telemetry. A client writes the code of the error to its spans and its log records, and not the message.
-- The HTTP body has the field `privateMessage: true`. The `error` line of a stream and the `error` frame of a batch have it too. The WebSocket `error` frame and the local face keep the key in the metadata.
+- The HTTP body has the field `privateMessage: true`. The `error` line of a stream and the `error` frame of a batch have it too. The MCP result has it in `_meta`. The WebSocket `error` frame and the local face keep the key in the metadata.
 - A client that does not know the mark ignores it. A server without the mark sends no key.
 - `withPrivateMessage(error)` of `@procedures/client` sets the mark in a procedure. `hasPrivateMessage(error)` reads it.
 

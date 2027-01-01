@@ -78,7 +78,7 @@ The output gives `success`, `packageName`, `packagePath`, `created`, `operations
 
 ## `lib.audit`
 
-Input: `rootPath` and `fix`. For each package, the output gives the files and the folders of the template that are missing, and the problems of its pnpm configuration. With `fix: true`, the procedure makes the missing folders, and the missing files that have a default content.
+Input: `rootPath` and `fix`. For each package, the output gives the files and the folders of the template that are missing, and the problems of its pnpm configuration. With `fix: true`, the procedure makes the missing folders, and the missing files that have a default content. A package that the procedure cannot examine is not valid, and its field `error` tells why.
 
 The output also has `flagNotices`: the procedure flags whose short form is also a global flag of `mark`. After the command path, the flag of the procedure wins (deep dive CLI-7).
 
@@ -90,7 +90,7 @@ The output also has `procedureIssues`. It has one issue of the kind `missing-eff
 
 ## `lib.rename`
 
-Input: `oldName`, `newName`, `rootPath` and `dryRun`. The procedure changes the package name, the dependencies, the imports and the dynamic imports in the workspace. The output lists each change and gives a summary.
+Input: `oldName`, `newName`, `rootPath` and `dryRun`. The procedure changes the package name, the dependencies, the imports and the dynamic imports in the workspace. The output lists each change and gives a summary. When the procedure cannot read a folder, it changes nothing, and `errors` names the folder.
 
 ## `lib.graph`
 

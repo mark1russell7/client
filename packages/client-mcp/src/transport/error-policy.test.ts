@@ -11,7 +11,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { ProcedureRegistry, ProcedureServer, ServerError, createProcedure, type ErrorCall, type ServerErrorPolicy } from "@procedures/client";
+import { ProcedureRegistry, ProcedureServer, ServerError, createProcedure, withPrivateMessage, type ErrorCall, type ServerErrorPolicy } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
 
 const READS = { reads: [], writes: [] };
@@ -19,7 +19,10 @@ const READS = { reads: [], writes: [] };
 /** The raw message of a duplicate key of MongoDB. */
 const MONGO_MESSAGE = 'E11000 duplicate key error collection: app.users index: email_1 dup key: { email: "a@example.com" }';
 
-const KINDS = ["raw", "coded", "conflict", "econnrefused", "mongo"] as const;
+/** A message that holds data of the caller. */
+const PRIVATE_TEXT = "ENOENT: no such file, open '/home/user/private'";
+
+const KINDS = ["raw", "coded", "conflict", "econnrefused", "mongo", "private"] as const;
 type Kind = (typeof KINDS)[number];
 
 function errorOf(kind: Kind): Error {
@@ -32,6 +35,8 @@ function errorOf(kind: Kind): Error {
       return Object.assign(new Error("The row changed"), { code: "CONFLICT", retryable: true });
     case "econnrefused":
       return Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:19100"), { code: "ECONNREFUSED", errno: -111 });
+    case "private":
+      return withPrivateMessage(Object.assign(new Error(PRIVATE_TEXT), { code: "ENOENT" }));
     case "mongo":
       return Object.assign(new Error(MONGO_MESSAGE), { code: 11000, codeName: "DuplicateKey" });
   }
@@ -83,10 +88,10 @@ async function start(errors: ServerErrorPolicy | undefined, onRequest?: () => vo
     const result = (await client.callTool({ name, arguments: { kind, at } })) as {
       content: Array<{ text: string }>;
       isError?: boolean;
-      _meta?: { code?: string; retryable?: boolean; retryAfterMs?: number };
+      _meta?: { code?: string; retryable?: boolean; retryAfterMs?: number; privateMessage?: boolean };
     };
     expect(result.isError).toBe(true);
-    return { text: result.content.map((block) => block.text).join("\n"), code: result._meta?.code, retryable: result._meta?.retryable, retryAfterMs: result._meta?.retryAfterMs };
+    return { text: result.content.map((block) => block.text).join("\n"), code: result._meta?.code, retryable: result._meta?.retryable, retryAfterMs: result._meta?.retryAfterMs, privateMessage: result._meta?.privateMessage };
   };
   /** The `_meta` of the result of a call of a tool that the server does not have. */
   const unknownTool = async () => {
@@ -156,6 +161,18 @@ describe("the error policy on the MCP face (CLI-80)", () => {
       },
     );
     expect(await call("coded")).toMatchObject({ code: "TOO_MANY_REQUESTS", text: "Try again soon", retryable: true, retryAfterMs: 1500 });
+  });
+
+  it("marks an error with a private message in _meta: of a value, of a stream and of the last-resort catch", async () => {
+    const { call } = await start(undefined);
+    expect(await call("private")).toMatchObject({ code: "ENOENT", text: PRIVATE_TEXT, privateMessage: true });
+    expect(await call("private", "stream")).toMatchObject({ code: "ENOENT", privateMessage: true });
+    expect((await call("coded")).privateMessage).toBeUndefined();
+    expect((await call("coded", "stream")).privateMessage).toBeUndefined();
+    const last = await start(undefined, () => {
+      throw errorOf("private");
+    });
+    expect((await last.call("coded")).privateMessage).toBe(true);
   });
 
   it("map runs first, and its result goes out as it is", async () => {
