@@ -1,139 +1,162 @@
-import { describe, expect, it } from "vitest";
-import { MODEL_LIMIT_RULE, candidateLimits, freezeLimits, type ModelLimitsFile, type ModelRead } from "@mark1russell7/rigor-bench";
-import { PARTITION_CASES, type TenantCount } from "./tenant-cases.js";
-import { PARTITION_BOUNDS, PARTITION_BOUND_CASE, PARTITION_GATE_CASES, PARTITION_MEASURE, partitionGate, partitionReads, type LadderRung, type PartitionGateInput } from "./partition-limits.js";
-import { DEFAULT_BOUND, type PairRead } from "./partition-pairs.js";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SLOW_CPU, realJob, slower } from "./partition-fixture.js";
+import { LIMITS_FORM, PARTITION_BOUNDS, PARTITION_FORM, PARTITION_MEASURE, limitFaults, limitMoves, loadPartitionJobs, partitionGate, type PartitionGateInput, type PartitionLimitsFile } from "./partition-limits.js";
+import { HEAD_ARM, PARTITION_GATE_CASES, type PairJob } from "./partition-pairs.js";
 
-const row = (arm: string, name: string, p99Ms: number): TenantCount => ({ job: "1", arm, case: name, p99Ms }) as unknown as TenantCount;
-
-const model = "AMD EPYC 7763 64-Core Processor";
-const frozen: ModelLimitsFile = freezeLimits(
-  PARTITION_MEASURE,
-  candidateLimits(PARTITION_GATE_CASES.flatMap((name) => [10, 11, 12, 13, 14].map((value): ModelRead => ({ case: name, model, value })))),
-  { commit: "0123456789abcdef0123456789abcdef01234567", date: "2026-11-15" },
-  MODEL_LIMIT_RULE,
-);
-const limitOf = (name: string): number => frozen.limits[name]![model]!.limit;
-const passing: LadderRung[] = PARTITION_GATE_CASES.map((name) => ({ case: name, outcome: "provisional pass" }));
-const readsAt = (value: number, cpu = model): ModelRead[] => PARTITION_GATE_CASES.map((name) => ({ case: name, model: cpu, value }));
-
-const pairAt = (name: string, bound: number, outcome: PairRead["outcome"]): PairRead => ({
-  file: "job.json",
-  case: name,
-  bound,
-  aborts: outcome === "block" ? 1 : 0,
-  partitionShare: 1,
-  controlShare: 1,
-  floor: 0.01,
-  outcome,
-  note: `${name} at ${bound}: ${outcome}`,
-});
-const pairsAt = (outcome: PairRead["outcome"]): PairRead[] => PARTITION_GATE_CASES.map((name) => pairAt(name, DEFAULT_BOUND, outcome));
-const boundsAt = (outcome: PairRead["outcome"]): PairRead[] => PARTITION_BOUNDS.map((bound) => pairAt(PARTITION_BOUND_CASE, bound, outcome));
-/** This function gives the verdict of records that pass, with the changes of one test. */
-const gateOf = (change: Partial<PartitionGateInput>): ReturnType<typeof partitionGate> => partitionGate({ limits: frozen, reads: readsAt(12), ladder: passing, pairs: pairsAt("pass"), ...change });
-
-describe("partitionReads", () => {
-  it("gives no read for the children at another bound, because their p99 is another measure", () => {
-    const counts = [9, 10, 11].map((value) => ({ ...row("partition", "200-p2", value), writesInFlight: 16 }));
-    expect(partitionReads([{ file: "a.json", cpu: model, counts }])).toEqual({ reads: [], faults: ["a.json: 3 children do not have the default bound of 8 writes in flight"] });
-  });
-
-  it("gives the median of the p99 of the children of the arm partition, for each job and case", () => {
-    const counts = [row("partition", "200-p2", 9), row("partition", "200-p2", 30), row("partition", "200-p2", 12), row("control", "200-p2", 500)];
-    expect(partitionReads([{ file: "job-1-200-p2.json", cpu: ` ${model} `, counts }])).toEqual({ reads: [{ case: "200-p2", model, value: 12 }], faults: [] });
-  });
-
-  it("gives the model unknown to a job with no CPU model", () => {
-    const counts = [9, 10, 11].map((value) => row("partition", "200-p4", value));
-    expect(partitionReads([{ file: "a.json", cpu: "", counts }]).reads).toEqual([{ case: "200-p4", model: "unknown", value: 10 }]);
-  });
-
-  it("gives no read for a job with another count of children, because its statistic has another spread", () => {
-    const counts = [row("partition", "200-p2", 9), row("partition", "200-p2", 10)];
-    const read = partitionReads([{ file: "job-2-200-p2.json", cpu: model, counts }]);
-    expect(read.reads).toEqual([]);
-    expect(read.faults).toEqual(["job-2-200-p2.json: the case 200-p2 has 2 children of the arm partition, not 3"]);
-  });
-});
+const entry = { limit: 1.25, finds: 1.35, falseBlocks: 0.0001, children: 65 };
+const limits: PartitionLimitsFile = {
+  form: LIMITS_FORM,
+  measure: PARTITION_MEASURE,
+  rule: "a rule",
+  commit: "0123456789abcdef0123456789abcdef01234567",
+  date: "2026-12-28",
+  runs: ["52369971436"],
+  reason: "the first limits",
+  cases: { "200-p2": entry, "200-p4": entry },
+};
+const jobsOf = (change: Parameters<typeof realJob>[0] = {}): PairJob[] => PARTITION_GATE_CASES.map((name) => realJob({ case: name, ...change }));
+const slowRunner = realJob({ cpu: SLOW_CPU, job: { file: "slow.json" } });
+const boundsOf = (aborts = 0): PairJob[] =>
+  PARTITION_BOUNDS.map((writesInFlight) => realJob({ rounds: 3, change: (id) => ({ writesInFlight, transactionsAborted: id === HEAD_ARM ? aborts : 0 }), job: { file: `bound-${writesInFlight}.json` } }));
+const gateOf = (change: Partial<PartitionGateInput> = {}) => partitionGate({ limits, jobs: jobsOf(), ...change });
 
 describe("partitionGate", () => {
-  it("has its cases in the suite tenant-partition", () => {
-    for (const name of PARTITION_GATE_CASES) expect(PARTITION_CASES).toContain(name);
+  it("passes when each case passes", () => {
+    expect(gateOf()).toMatchObject({ outcome: "pass", exitCode: 0, faults: [], warnings: [], rerun: [] });
+    expect(gateOf({ bounds: boundsOf() })).toMatchObject({ outcome: "pass", exitCode: 0 });
   });
 
-  it("passes when each case reads within the limit of its CPU model", () => {
-    const gate = gateOf({ reads: readsAt(limitOf("200-p2") - 0.01) });
-    expect([gate.outcome, gate.exitCode, gate.rerun]).toEqual(["pass", 0, []]);
+  it("is red for a slower store", () => {
+    const gate = gateOf({ jobs: jobsOf({ change: slower(1.4) }) });
+    expect(gate).toMatchObject({ outcome: "block", exitCode: 1 });
   });
 
-  it("blocks a read beyond the limit of its CPU model", () => {
-    const reads = [...readsAt(12), { case: "200-p4", model, value: limitOf("200-p4") + 0.01 }];
-    const gate = gateOf({ reads });
-    expect([gate.outcome, gate.exitCode]).toEqual(["block", 1]);
-    expect(gate.cases.map((entry) => entry.outcome)).toEqual(["pass", "block"]);
+  it("is not red for the disk of the runner, warns, counts it and names the case for one more runner", () => {
+    const gate = gateOf({ jobs: [slowRunner, jobsOf()[1]!] });
+    expect(gate).toMatchObject({ outcome: "no read", exitCode: 0, faults: [], rerun: ["200-p2"] });
+    expect(gate.warnings).toEqual([expect.stringContaining("no read: the disk of this runner")]);
+    expect(gate.text).toContain("1 of 2 jobs gave no read because of their runner.");
   });
 
-  it("gives no read on a CPU model with no limit, and names each case for one more job", () => {
-    const gate = gateOf({ reads: readsAt(12, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz") });
-    expect([gate.outcome, gate.exitCode, gate.rerun]).toEqual(["no read", 2, ["200-p2", "200-p4"]]);
+  it("takes the read of the second runner, for a pass and for a block", () => {
+    expect(gateOf({ jobs: [slowRunner, ...jobsOf()] })).toMatchObject({ outcome: "pass", exitCode: 0, rerun: [], warnings: [expect.any(String)] });
+    expect(gateOf({ jobs: [slowRunner, ...jobsOf({ change: slower(1.4) })] })).toMatchObject({ outcome: "block", exitCode: 1 });
   });
 
-  it("passes a case of the second look when one read is within and the other model has no limit", () => {
-    const gate = gateOf({ reads: [...readsAt(12, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"), ...readsAt(12)] });
-    expect(gate.outcome).toBe("pass");
-  });
-
-  it("keeps the absolute reading: a failed rung blocks, and a rung with no reading or no rung gives no read", () => {
-    const failed = gateOf({ ladder: [{ case: "200-p2", outcome: "fail" }, passing[1]!] });
-    expect(failed.outcome).toBe("block");
-    const noReading = gateOf({ ladder: [{ case: "200-p2", outcome: "no reading" }] });
-    expect(noReading.cases.map((entry) => [entry.absolute, entry.outcome])).toEqual([
-      ["no reading", "no read"],
-      ["missing", "no read"],
-    ]);
-  });
-
-  it("gives no read for a case with no job", () => {
-    const gate = gateOf({ reads: readsAt(12).slice(0, 1) });
-    expect(gate.cases[1]).toMatchObject({ case: "200-p4", outcome: "no read", note: "200-p4: no read on a CPU model with a limit (no job). 200-p4 at 8: pass." });
-  });
-
-  it("refuses a file of limits with a fault", () => {
-    const broken = { ...frozen, limits: { "200-p2": { [model]: { ...frozen.limits["200-p2"]![model]!, limit: 1 } } } };
-    expect(() => gateOf({ limits: broken })).toThrow(/faults/);
-  });
-
-  it("gives no read, and not a block, when the tree has no file of limits", () => {
+  it("is red with one sentence and the command when the file of the limits is absent", () => {
     const gate = gateOf({ limits: null });
-    // One more job cannot give a read, so the gate names no case for it
-    expect([gate.outcome, gate.exitCode, gate.rerun]).toEqual(["no read", 2, []]);
-    expect(gate.text).toContain("200-p2: the gate has no file of limits.");
-    expect(gateOf({ limits: null, pairs: pairsAt("block") }).outcome).toBe("block");
+    expect(gate).toMatchObject({ outcome: "no read", exitCode: 2, rerun: [] });
+    expect(gate.faults).toHaveLength(1);
+    expect(gate.faults[0]).toMatch(/^The file bench\/partition-limits\.json is not there.* node --import tsx bench\/partition-candidates\.ts .*--freeze.*\.$/);
+    expect(gateOf({ limits: null, jobs: jobsOf({ change: () => ({ transactionsAborted: 1 }) }) }).exitCode).toBe(1);
   });
 
-  it("blocks when a pair blocks, also when another look of the case passes", () => {
-    const gate = gateOf({ pairs: [...pairsAt("pass"), pairAt("200-p4", DEFAULT_BOUND, "block")] });
-    expect(gate.cases.map((entry) => entry.outcome)).toEqual(["pass", "block"]);
-    expect([gate.exitCode, gate.text]).toEqual([1, expect.stringContaining("200-p4 at 8: block")]);
+  it("is red for a fault of the gate: a missing job, a missing bound and a job with no base commit", () => {
+    expect(gateOf({ jobs: jobsOf().slice(0, 1) })).toMatchObject({ exitCode: 2, faults: ["The gate has no job of 200-p4 at 8 writes in flight."] });
+    expect(gateOf({ bounds: boundsOf().slice(0, 1) })).toMatchObject({ exitCode: 2, faults: ["The gate has no job of 200-p2 at 16 writes in flight."] });
+    const same = jobsOf({ job: { source: "same source" } });
+    expect(gateOf({ jobs: same })).toMatchObject({ exitCode: 2, outcome: "no read" });
   });
 
-  it("gives no read with no pair, and passes when one of two looks passes", () => {
-    expect(gateOf({ pairs: [] })).toMatchObject({ outcome: "no read", rerun: ["200-p2", "200-p4"] });
-    expect(gateOf({ pairs: pairsAt("no read") }).outcome).toBe("no read");
-    expect(gateOf({ pairs: [...pairsAt("no read"), ...pairsAt("pass")] }).outcome).toBe("pass");
+  it("blocks an abort at another bound", () => {
+    expect(gateOf({ bounds: boundsOf(1) })).toMatchObject({ outcome: "block", exitCode: 1 });
+  });
+});
+
+describe("the file of the limits", () => {
+  it("has a fault for another measure, for a case with no limit and for a limit that cannot decide", () => {
+    expect(limitFaults(limits)).toEqual([]);
+    expect(limitFaults({ ...limits, measure: "another" })).toHaveLength(1);
+    expect(limitFaults({ ...limits, cases: { "200-p2": entry } })).toEqual(["the case 200-p4 has no limit"]);
+    expect(limitFaults({ ...limits, cases: { ...limits.cases, "200-p2": { ...entry, limit: 1 } } })).toHaveLength(1);
+    expect(limitFaults({ ...limits, reason: " ", runs: [] })).toHaveLength(2);
+    expect(gateOf({ limits: { ...limits, measure: "another" } }).exitCode).toBe(2);
   });
 
-  it("does not take the pair of another bound for the default bound", () => {
-    expect(gateOf({ pairs: PARTITION_GATE_CASES.map((name) => pairAt(name, 16, "pass")) }).outcome).toBe("no read");
+  it("goes down for free, and needs a new reason to go up", () => {
+    const at = (limit: number, reason = limits.reason): PartitionLimitsFile => ({ ...limits, reason, cases: { ...limits.cases, "200-p2": { ...entry, limit } } });
+    expect(limitMoves(limits, at(1.2))).toEqual({ changes: ["200-p2: from 1.25 to 1.2"], refused: [] });
+    expect(limitMoves(limits, at(1.3)).refused).toHaveLength(1);
+    expect(limitMoves(limits, at(1.3, "a wider noise in 60 jobs")).refused).toEqual([]);
   });
 
-  it("needs a pair that passes at each other bound, when the gate gets the jobs of these bounds", () => {
-    expect(gateOf({ bounds: boundsAt("pass") }).outcome).toBe("pass");
-    expect(gateOf({ bounds: boundsAt("block") })).toMatchObject({ outcome: "block", exitCode: 1 });
-    const missing = gateOf({ bounds: boundsAt("pass").slice(0, 1) });
-    // The second look has only the default bound, so a missing bound does not start a job
-    expect(missing).toMatchObject({ outcome: "no read", exitCode: 2, rerun: [] });
-    expect(missing.text).toContain("200-p2 at 16 writes in flight: no job.");
+  it("needs a new reason for a larger slowdown that the gate finds, also with the same limit", () => {
+    const at = (finds: number, reason = limits.reason): PartitionLimitsFile => ({ ...limits, reason, cases: { ...limits.cases, "200-p2": { ...entry, finds } } });
+    expect(limitMoves(limits, at(1.3))).toEqual({ changes: ["200-p2: the smallest slowdown that the gate finds from 1.35 to 1.3"], refused: [] });
+    expect(limitMoves(limits, at(3)).refused).toEqual(["200-p2: the smallest slowdown that the gate finds goes up from 1.35 to 3 with no new reason"]);
+    expect(limitMoves(limits, at(3, "a wider noise in 60 jobs")).refused).toEqual([]);
+  });
+});
+
+// Each test starts up to three programs in sequence, and a loaded computer starts them slowly
+describe("the programs of the gate", { timeout: 60_000 }, () => {
+  let folder: string;
+  beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), "partition-gate-"))));
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+  const bench = fileURLToPath(new URL(".", import.meta.url));
+  const write = (name: string, jobs: readonly PairJob[]): string => {
+    mkdirSync(join(folder, name));
+    jobs.forEach((job, index) => writeFileSync(join(folder, name, `job-${index}.json`), JSON.stringify({ form: PARTITION_FORM, case: job.case, at: job.at, source: job.source, env: { cpu: job.cpu }, rounds: job.rounds })));
+    return join(folder, name);
+  };
+  const start = (script: string, args: readonly string[]) => spawnSync(process.execPath, ["--import", "tsx", join(bench, script), ...args], { cwd: join(bench, ".."), encoding: "utf8" });
+
+  it("reads the jobs of a folder, and keeps a job of the old form apart", () => {
+    const jobs = write("run", jobsOf());
+    writeFileSync(join(jobs, "report.json"), "{}");
+    writeFileSync(join(jobs, "old.json"), JSON.stringify({ env: { cpu: "x" } }));
+    writeFileSync(join(jobs, "old.json.counts.jsonl"), "");
+    const { jobs: read, old } = loadPartitionJobs([jobs]);
+    expect(read.map((job) => [job.case, job.rounds.length])).toEqual([["200-p2", 12], ["200-p4", 12]]);
+    expect(old).toEqual([join(jobs, "old.json")]);
+  });
+
+  it("refuses a folder with no job, also beside a folder that has one, and an absent folder", () => {
+    const full = write("full", jobsOf());
+    const empty = write("empty", []);
+    expect(() => loadPartitionJobs([full, empty])).toThrow(`the folder ${empty} has no job of the gate row`);
+    expect(() => loadPartitionJobs([join(folder, "absent")])).toThrow(/has no job of the gate row/);
+    const report = start("partition-candidates.ts", ["--jobs", empty, "--out", join(folder, "candidates.json")]);
+    expect(report.status).not.toBe(0);
+    expect(report.stderr).toContain("has no job of the gate row");
+  });
+
+  it("gives the exit code, the warning and the cases for one more runner", () => {
+    writeFileSync(join(folder, "limits.json"), JSON.stringify(limits));
+    const args = (jobs: string, file = "limits.json"): string[] => ["--jobs", jobs, "--out", join(folder, "gate.json"), "--limits", join(folder, file), "--rerun", join(folder, "output")];
+    const slow = start("partition-gate.ts", args(write("slow", [slowRunner, jobsOf()[1]!])));
+    expect([slow.status, slow.stdout.match(/^::warning title=.*the disk of this runner/m) !== null]).toEqual([0, true]);
+    expect(readFileSync(join(folder, "output"), "utf8")).toBe('rerun=["200-p2"]\n');
+    expect(start("partition-gate.ts", args(write("slower", jobsOf({ change: slower(1.4) })))).status).toBe(1);
+    const absent = start("partition-gate.ts", args(join(folder, "slow"), "absent.json"));
+    expect([absent.status, absent.stdout.includes("The file bench/partition-limits.json is not there")]).toEqual([2, true]);
+  });
+
+  it("gives the exit code of a fault, and not of a block, for a folder with no job", () => {
+    writeFileSync(join(folder, "limits.json"), JSON.stringify(limits));
+    const gate = start("partition-gate.ts", ["--jobs", write("empty", []), "--out", join(folder, "gate.json"), "--limits", join(folder, "limits.json")]);
+    expect([gate.status, gate.stdout.includes("has no job of the gate row")]).toEqual([2, true]);
+    expect(JSON.parse(readFileSync(join(folder, "gate.json"), "utf8"))).toMatchObject({ outcome: "no read", exitCode: 2 });
+  });
+
+  it("fails the watch for a block of the newest job", () => {
+    const at = new Date().toISOString();
+    const watch = (name: string, change: Parameters<typeof jobsOf>[0]) => start("partition-awake.ts", ["--jobs", write(name, jobsOf({ ...change, job: { at, source: "same source" } }))]);
+    expect(watch("good", {}).status).toBe(0);
+    const blocked = watch("abort", { change: (id) => (id === HEAD_ARM ? { transactionsAborted: 1 } : {}) });
+    expect([blocked.status, blocked.stdout.includes("::error title=The store of main blocks::200-p2")]).toEqual([1, true]);
+  });
+
+  it("checks a file of limits against the file before it", () => {
+    const save = (name: string, file: PartitionLimitsFile): string => (writeFileSync(join(folder, name), JSON.stringify(file)), join(folder, name));
+    const before = save("before.json", limits);
+    const looser = save("looser.json", { ...limits, cases: { ...limits.cases, "200-p4": { ...entry, limit: 1.3 } } });
+    expect(start("partition-limits-check.ts", ["--before", before, "--limits", before]).status).toBe(0);
+    expect(start("partition-limits-check.ts", ["--before", before, "--limits", looser]).status).toBe(1);
   });
 });

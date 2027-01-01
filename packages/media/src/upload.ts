@@ -28,6 +28,15 @@ import { planChunks, type ByteRange } from "./ranges.js";
 import { countUploadBytes, MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
 import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput } from "./types.js";
 
+export {
+  CALL_LIMIT_MAX_MS,
+  CALL_LIMIT_MS,
+  CALL_LIMIT_OTHER_MS,
+  limitCalls,
+  MediaCallTimeout,
+  type CallLimitOptions,
+  type MediaSend,
+} from "./call-limit.js";
 export { DEFAULT_HASH_CHUNK_BYTES, mediaIdOf, type MediaIdOptions } from "./media-id.js";
 export { createOwnerToken } from "./media-store.js";
 export { browserNetwork, type MediaNetwork } from "./network.js";

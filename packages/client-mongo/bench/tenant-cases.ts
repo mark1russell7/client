@@ -42,9 +42,9 @@ export const FIRST_LOAD_CASES = ["20-p2-first1", "20-p2-first10", "200-p2-first1
 /**
  * The cases of the suite `tenant-partition`: the rungs of 1,000, 2,000, 4,000, 10,000, 20,000 and 40,000 active tenants, with two
  * processes and more. The case `400-p2` is the case of the sweep of the bound of the writes in flight (CLI-96).
- * The cases `200-p2` and `200-p4` are the gate row at the stated limit of a partition, 200 writes a second (CLI-96).
+ * The gate row holds the stated limit of a partition, 200 writes a second, with its own cases and its own job: `partition-job.ts`.
  */
-export const PARTITION_CASES = ["200-p2", "200-p4", "400-p2", "800-p1", "800-p2", "2000-p2", "4000-p2", "8000-p2", "8000-p4"] as const;
+export const PARTITION_CASES = ["400-p2", "800-p1", "800-p2", "2000-p2", "4000-p2", "8000-p2", "8000-p4"] as const;
 
 /** The processors of MongoDB in a case with `-apart`. */
 export const MONGO_CORES = "0,1";
@@ -148,11 +148,17 @@ export const SUITE_CASES: Readonly<Record<string, readonly string[]>> = {
 /** The arms that use a copy of the store. */
 export const COPY_ARMS: readonly string[] = [...SEPARATE_ARMS, ...FORM_ARMS, ...BOUND_ARMS];
 
+/** The arm of the gate row that is the arm `partition` with the store of the base commit, from the folder `base`. */
+export const PARTITION_BASE_ARM = "partition-base";
+
+/** The arms with a counter and a write queue for each partition. */
+export const PARTITION_ARMS: readonly string[] = ["partition", PARTITION_BASE_ARM];
+
 /** The arms of the bench. */
-export type TenantArm = "store" | "control" | "partition" | (typeof SEPARATE_ARMS)[number] | (typeof FORM_ARMS)[number] | (typeof BOUND_ARMS)[number];
+export type TenantArm = "store" | "control" | "partition" | typeof PARTITION_BASE_ARM | (typeof SEPARATE_ARMS)[number] | (typeof FORM_ARMS)[number] | (typeof BOUND_ARMS)[number];
 
 /** The arms of the bench, in the order of a report. */
-export const TENANT_ARMS: readonly TenantArm[] = ["store", "control", "partition", ...SEPARATE_ARMS, ...FORM_ARMS, ...BOUND_ARMS];
+export const TENANT_ARMS: readonly TenantArm[] = ["store", "control", "partition", ...SEPARATE_ARMS, ...FORM_ARMS, ...BOUND_ARMS, PARTITION_BASE_ARM];
 
 /** The writes of an active tenant in one second: the first guess of the scale ladder. */
 export const WRITES_PER_TENANT = 0.2;

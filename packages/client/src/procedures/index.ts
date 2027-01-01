@@ -67,7 +67,7 @@ export type { HeadroomLeaseOptions, JobCall, JobCallValue, JobCommand, JobLeaseO
 export type { JobKind, JobModel } from "./types.js";
 // One manifest type (roadmap R17)
 export { MANIFEST_FORMAT, describeProcedure as describeProcedureEntry, describeRegistry, exposedProcedures, hashOf } from "./manifest.js";
-export type { ProcedureEntry, ProcedureManifest, CliDescription, DescribeOptions, DescribeRegistryOptions } from "./manifest.js";
+export type { ProcedureEntry, ProcedureManifest, CliDescription, ToolDescription, DescribeOptions, DescribeRegistryOptions } from "./manifest.js";
 // The procedures of a running peer, forwarded
 export { HOST_NAMESPACES, forwardedModule } from "./forward.js";
 export type { ForwardCall, ForwardOptions } from "./forward.js";

@@ -1,0 +1,27 @@
+{
+  "form": "partition-limits/1",
+  "measure": "the median p99 of the head over the median p99 of the base in one job, over 12 rounds or more with a sync of the journal of at most 0.37 ms in each child of the base",
+  "rule": "The limit is a multiple of 0.05 over 1 that blocks at most 0.0002 of 50000 simulated jobs with two equal stores. Of these limits, it is the one that finds the smallest slowdown. The gate finds a slowdown when at least 0.95 of the simulated jobs block. A block also needs a p of at most 0.001 in the rank test of the job. A job whose noise gives no read in 12 rounds reads 24 rounds. The noise is the p99 of each child of a round that counts, over the median of the other children of its job.",
+  "commit": "d92a8d47dfcf8b8804a74893b6eef027c59456f4",
+  "date": "2026-12-29",
+  "runs": [
+    "52369971436",
+    "52365637575",
+    "52399595357"
+  ],
+  "reason": "The first limits. The noise is from 62 jobs before the pair of head and base, and from 12 jobs of the pair with one store in both arms.",
+  "cases": {
+    "200-p2": {
+      "limit": 1.15,
+      "finds": 1.25,
+      "falseBlocks": 0.00004,
+      "children": 293
+    },
+    "200-p4": {
+      "limit": 1.2,
+      "finds": 1.3,
+      "falseBlocks": 0.00018,
+      "children": 213
+    }
+  }
+}

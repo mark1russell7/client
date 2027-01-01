@@ -20,7 +20,7 @@ import { parseArgs } from "node:util";
 import { latencyQuantile, measureLoad, scheduleHeld, type Completion } from "@mark1russell7/rigor-chaos";
 import { median, quantile } from "@mark1russell7/rigor-statistics";
 import { MongoClient } from "mongodb";
-import { ALL_CORES, BURST_AT_MS, BURST_TENANT, DRIVER_LIMIT_MS, GRACE_MS, MONGO_CORES, TENANT_ARMS, WINDOW_MS, WRITER_CORES, firstLoadOf, parseTenantCase, tenantOf, writesInFlightOf, type CoreShare, type DiskRead, type JournalRead, type SecondRead, type TenantArm, type TenantCount } from "./tenant-cases.js";
+import { ALL_CORES, BURST_AT_MS, BURST_TENANT, DRIVER_LIMIT_MS, GRACE_MS, MONGO_CORES, PARTITION_ARMS, TENANT_ARMS, WINDOW_MS, WRITER_CORES, firstLoadOf, parseTenantCase, tenantOf, writesInFlightOf, type CoreShare, type DiskRead, type JournalRead, type SecondRead, type TenantArm, type TenantCount } from "./tenant-cases.js";
 import { planOf } from "./tenant-plan.js";
 import { sampleOf, serverRead, totalsOf, type ServerRead, type ServerSample } from "./tenant-server.js";
 import { spreadOf } from "./tenant-spread.js";
@@ -219,7 +219,7 @@ let pendingPeak = 0;
 let counterBytesPeak = 0;
 const sampler = setInterval(() => {
   // The arm `partition` has a counter document for each partition and no such list, so this read of all of them adds only load to its gate.
-  if (arm === "partition") return;
+  if (PARTITION_ARMS.includes(arm)) return;
   admin
     .db(database)
     .collection("__storage_counters")

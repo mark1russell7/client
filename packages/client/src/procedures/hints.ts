@@ -75,6 +75,17 @@ export function toolHintOverrideRefusal(procedure: AnyProcedure): string | undef
 }
 
 /**
+ * The correct part of the hints of another process, for example of the manifest of a peer: the known
+ * hints with their cautious value. The registry refuses a procedure with another hint. Thus one entry
+ * of a newer peer does not stop the host. The function gives undefined when no hint stays.
+ */
+export function cautiousHintsOf(value: unknown): ToolHintOverride | undefined {
+  if (value === null || typeof value !== "object") return undefined;
+  const names = HINT_NAMES.filter((name) => (value as Record<string, unknown>)[name] === CAUTIOUS[name]);
+  return names.length === 0 ? undefined : (Object.fromEntries(names.map((name) => [name, CAUTIOUS[name]])) as ToolHintOverride);
+}
+
+/**
  * The hints of the tool of a procedure: the hints of its effects, with the cautious values of
  * its override. A value of the override that is not cautious has no effect (the registry refuses
  * it at registration).

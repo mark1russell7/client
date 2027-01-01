@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { CallToolResultSchema, CreateTaskResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { fakeProcess } from "@mark1russell7/service/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LEAN_SERVER_HELP } from "./lean-help.js";
@@ -114,6 +115,39 @@ describe("runLeanServer", () => {
     proc.signal("SIGTERM");
     await life.done;
     expect(host.state().running).toBe(false);
+  });
+});
+
+describe("a long tool of a module file", () => {
+  it("can run as a task on the lean server, as on its own server", async () => {
+    const file = join(folder, "long.mjs");
+    writeFileSync(file, module("long", "fs").replace('description: "Gives its input."', 'taskSupport: "optional", description: "Gives its input."'));
+    const [near, far] = InMemoryTransport.createLinkedPair();
+    const proc = fakeProcess();
+    const { life } = await runLeanServer({ ...config, bundles: [file] }, { process: proc }, { sdk: far });
+    const client = new Client({ name: "lean-test", version: "0" });
+    await client.connect(near);
+    expect((await client.listTools()).tools.map((tool) => [tool.name, tool.execution?.taskSupport]).sort()).toEqual([["long.echo", "optional"], ["long.save", undefined]]);
+    const { task } = await client.request({ method: "tools/call", params: { name: "long.echo", arguments: { a: 1 }, task: {} } }, CreateTaskResultSchema);
+    const result = await client.request({ method: "tasks/result", params: { taskId: task.taskId } }, CallToolResultSchema);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual({ a: 1 });
+    proc.signal("SIGTERM");
+    await life.done;
+  });
+
+  it.each([undefined, "search"] as const)("runs a tool that requires a task also as a normal call (listing: %s)", async (listing) => {
+    const file = join(folder, `required-${listing}.mjs`);
+    writeFileSync(file, module("long", "fs").replace('description: "Gives its input."', 'taskSupport: "required", description: "Gives its input."'));
+    const [near, far] = InMemoryTransport.createLinkedPair();
+    const proc = fakeProcess();
+    const { life } = await runLeanServer({ ...config, bundles: [file], ...(listing !== undefined ? { listing } : {}) }, { process: proc }, { sdk: far });
+    const client = new Client({ name: "lean-test", version: "0" });
+    await client.connect(near);
+    const params = listing === "search" ? { name: "call_tool", arguments: { name: "long.echo", input: { a: 1 } } } : { name: "long.echo", arguments: { a: 1 } };
+    const result = await client.request({ method: "tools/call", params }, CallToolResultSchema);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual({ a: 1 });
+    proc.signal("SIGTERM");
+    await life.done;
   });
 });
 
