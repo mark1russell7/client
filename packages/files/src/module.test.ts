@@ -49,13 +49,14 @@ describe("@procedures/files", () => {
   });
 
   it("declares each walk of the disk as a read of files, which a host root refuses", () => {
-    const walks = ["findEntries", "findEntriesAsync", "findFiles", "findFilesAsync", "findUp"];
+    const generated = ["findEntries", "findEntriesAsync", "findFiles", "findFilesAsync", "findUp"];
+    const walks = [...generated, "findEntriesReport"];
     for (const procedure of filesModule.procedures) {
       const name = procedure.path[1] ?? "";
       expect(rootDecisionOf(procedure).kind, name).toBe(walks.includes(name) ? "refused" : "unchanged");
     }
     const reads = Object.fromEntries(filesManifest.procedures.map(({ name, effects }) => [name, effects?.reads ?? []]));
-    for (const name of walks) expect(reads[name], name).toEqual(["fs"]);
+    for (const name of generated) expect(reads[name], name).toEqual(["fs"]);
     expect([reads["expandHome"], reads["resolvePath"]]).toEqual([["env"], ["env"]]);
   });
 
@@ -85,8 +86,8 @@ describe("@procedures/files", () => {
     expect(named).toEqual(functions);
   });
 
-  it("keeps each procedure of the root entry: 20 procedures, 5 exemptions", () => {
-    expect(filesManifest.procedures).toHaveLength(20);
+  it("keeps each procedure of the root entry: 24 procedures, 5 exemptions", () => {
+    expect(filesManifest.procedures).toHaveLength(24);
     expect(filesManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "compileIgnore",
       "globToRegExp",

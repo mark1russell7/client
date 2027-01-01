@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/coeval 0.39.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/coeval 0.43.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/coeval",
-  "version": "0.39.9",
+  "version": "0.43.1",
   "entry": "./versions",
   "namespace": [
     "coeval",
@@ -142,7 +142,7 @@ export const manifest: ExportsManifest = {
         },
         "changeText": {
           "type": "object",
-          "description": "This function gives the words of one change for a person. `before` is the document that the change applies to.",
+          "description": "This function gives the words of one change for a person. `before` is the document that the change applies to. The words read the target of the change from `before`. Thus a change by position names the item that it changes in `before`.",
           "required": [
             "$proc"
           ],
@@ -245,8 +245,49 @@ export const manifest: ExportsManifest = {
         "problemText"
       ]
     },
+    "CheckpointFields_D": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "`<subject>-c<version>`."
+        },
+        "at": {
+          "type": "string",
+          "description": "The time when the host made the checkpoint."
+        },
+        "version": {
+          "type": "number"
+        },
+        "doc": {}
+      },
+      "required": [
+        "id",
+        "at",
+        "version"
+      ]
+    },
     "DecideProblem_P": {
       "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "base"
+            },
+            "base": {
+              "type": "number"
+            },
+            "head": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "base",
+            "head"
+          ]
+        },
         {
           "type": "object",
           "properties": {
@@ -301,6 +342,10 @@ export const manifest: ExportsManifest = {
     "DecideProposal_C": {
       "type": "object",
       "properties": {
+        "base": {
+          "type": "number",
+          "description": "The version that the changes apply to."
+        },
         "changes": {
           "type": "array",
           "items": {}
@@ -310,6 +355,7 @@ export const manifest: ExportsManifest = {
         }
       },
       "required": [
+        "base",
         "changes"
       ]
     },
@@ -335,12 +381,28 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "items": {},
           "description": "The changes of the new version: the diff from the head document. An empty list makes no version."
+        },
+        "rebased": {
+          "$ref": "#/$defs/Rebase",
+          "description": "The mark of a proposal on an old base. A proposal on the head version has no mark."
         }
       },
       "required": [
         "kept",
         "decisions",
         "changes"
+      ]
+    },
+    "DocAt_D": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number"
+        },
+        "doc": {}
+      },
+      "required": [
+        "version"
       ]
     },
     "DocCheckOptions_K": {
@@ -525,6 +587,23 @@ export const manifest: ExportsManifest = {
         "text"
       ]
     },
+    "Ok_CheckpointDoc_D_K": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok",
+          "description": "The mark of a result with a value."
+        },
+        "value": {
+          "$ref": "#/$defs/CheckpointFields_D",
+          "description": "The value."
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
     "Ok_D": {
       "type": "object",
       "properties": {
@@ -583,6 +662,24 @@ export const manifest: ExportsManifest = {
         },
         "value": {
           "$ref": "#/$defs/VersionFields_C",
+          "description": "The value."
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_readonly_C": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok",
+          "description": "The mark of a result with a value."
+        },
+        "value": {
+          "type": "array",
+          "items": {},
           "description": "The value."
         }
       },
@@ -677,6 +774,38 @@ export const manifest: ExportsManifest = {
         "decisions"
       ]
     },
+    "Rebase": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "number",
+          "description": "The version that the changes were made against."
+        },
+        "head": {
+          "type": "number",
+          "description": "The head version, which the kept changes apply to."
+        },
+        "words": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The words of each change of the proposal, against the head document."
+        },
+        "meets": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The positions of the changes that meet a later edit of the same part of the document, in order. The mark has this list only when the host gives the document of the base version."
+        }
+      },
+      "required": [
+        "base",
+        "head",
+        "words"
+      ]
+    },
     "ReplayProblem_P": {
       "anyOf": [
         {
@@ -692,6 +821,26 @@ export const manifest: ExportsManifest = {
           },
           "required": [
             "kind",
+            "problems"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "checkpoint"
+            },
+            "version": {
+              "type": "number"
+            },
+            "problems": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "required": [
+            "kind",
+            "version",
             "problems"
           ]
         },
@@ -762,6 +911,16 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "Result_CheckpointDoc_D_K_readonly_FieldProblem": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_readonly_FieldProblem"
+        },
+        {
+          "$ref": "#/$defs/Ok_CheckpointDoc_D_K"
+        }
+      ]
+    },
     "Result_D_ReplayProblem_P": {
       "anyOf": [
         {
@@ -809,6 +968,16 @@ export const manifest: ExportsManifest = {
         },
         {
           "$ref": "#/$defs/Ok_VersionDoc_C_K"
+        }
+      ]
+    },
+    "Result_readonly_C_ReplayProblem_P": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_ReplayProblem_P"
+        },
+        {
+          "$ref": "#/$defs/Ok_readonly_C"
         }
       ]
     },
@@ -954,7 +1123,7 @@ export const manifest: ExportsManifest = {
         "versions",
         "changeWords"
       ],
-      "description": "This function gives the words of each change of a list, for a person. Each change gets the document before it: `before`, then each change before it. A change that does not fit leaves the document as it is.",
+      "description": "This function gives the words of each change of a list, for a person. Each change gets the document before it: `before`, then each change before it. A change that does not fit leaves the document as it is. A list comes from a store or from a program, thus a value that is not a change also gets words. The algebra does not read that value.",
       "params": [
         "algebra",
         "before",
@@ -989,6 +1158,202 @@ export const manifest: ExportsManifest = {
         "D",
         "C",
         "P"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "changesThatMeet",
+      "path": [
+        "coeval",
+        "versions",
+        "changesThatMeet"
+      ],
+      "description": "This function gives the positions of the changes that meet a later edit. `base` is the document that the changes were made against, and `head` is the document with the later edits.",
+      "params": [
+        "algebra",
+        "base",
+        "head",
+        "changes"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "algebra": {
+            "$ref": "#/$defs/ChangeAlgebra_D_C_P"
+          },
+          "base": {},
+          "head": {},
+          "changes": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "algebra",
+          "base",
+          "head",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "generics": [
+        "D",
+        "C",
+        "P"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkpointDrift",
+      "path": [
+        "coeval",
+        "versions",
+        "checkpointDrift"
+      ],
+      "description": "This function checks a checkpoint against the versions. It gives the changes from the replay to the document of the checkpoint, and an empty list for a good checkpoint. The replay starts at an earlier checkpoint, or from the empty document. The reader of the algebra reads the document of the checkpoint first, and a bad document gives the problem `checkpoint`.",
+      "params": [
+        "algebra",
+        "versions",
+        "checkpoint",
+        "checkpoints"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "algebra": {
+            "$ref": "#/$defs/ChangeAlgebra_D_C_P"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/VersionStep_C"
+            }
+          },
+          "checkpoint": {
+            "$ref": "#/$defs/DocAt_D"
+          },
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/DocAt_D"
+            }
+          }
+        },
+        "required": [
+          "algebra",
+          "versions",
+          "checkpoint"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_readonly_C_ReplayProblem_P"
+      },
+      "generics": [
+        "D",
+        "C",
+        "P"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkpointId",
+      "path": [
+        "coeval",
+        "versions",
+        "checkpointId"
+      ],
+      "description": "This function gives the id of the document of a checkpoint.",
+      "params": [
+        "subject",
+        "version"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "subject",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "checkpointProblems",
+      "path": [
+        "coeval",
+        "versions",
+        "checkpointProblems"
+      ],
+      "description": "This function gives the problems of a checkpoint document, one for each bad field. The algebra reads the document in the field `doc`.",
+      "params": [
+        "algebra",
+        "data",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "algebra": {
+            "$ref": "#/$defs/ChangeAlgebra_D_C_P"
+          },
+          "data": {},
+          "options": {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "description": "The name of the field of the subject. The default is `subject`."
+              }
+            }
+          }
+        },
+        "required": [
+          "algebra",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/FieldProblem"
+        }
+      },
+      "generics": [
+        "D",
+        "C",
+        "P",
+        "K"
       ],
       "effects": {
         "reads": [],
@@ -1045,12 +1410,13 @@ export const manifest: ExportsManifest = {
         "versions",
         "decide"
       ],
-      "description": "This function keeps the changes at the positions `keep` and drops the others. The kept changes apply to the head document, not to the base version of the proposal. A decide that keeps no change, or whose changes change nothing, makes no version.",
+      "description": "This function keeps the changes at the positions `keep` and drops the others. The kept changes apply to the head document, not to the base version of the proposal. When the head moved after the base, the result has the mark `rebased`. The new document can then differ from the document that the proposal showed. A decide that keeps no change, or whose changes change nothing, makes no version.",
       "params": [
         "algebra",
-        "now",
+        "head",
         "proposal",
-        "keep"
+        "keep",
+        "baseDoc"
       ],
       "input": {
         "type": "object",
@@ -1058,7 +1424,9 @@ export const manifest: ExportsManifest = {
           "algebra": {
             "$ref": "#/$defs/ChangeAlgebra_D_C_P"
           },
-          "now": {},
+          "head": {
+            "$ref": "#/$defs/DocAt_D"
+          },
           "proposal": {
             "$ref": "#/$defs/DecideProposal_C"
           },
@@ -1068,11 +1436,12 @@ export const manifest: ExportsManifest = {
               "type": "number"
             },
             "x-procedures-codec": "iterable"
-          }
+          },
+          "baseDoc": {}
         },
         "required": [
           "algebra",
-          "now",
+          "head",
           "proposal",
           "keep"
         ],
@@ -1209,6 +1578,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "isCheckpointVersion",
+      "path": [
+        "coeval",
+        "versions",
+        "isCheckpointVersion"
+      ],
+      "description": "This function tells if a host makes a checkpoint after this version: one after each `every` versions.",
+      "params": [
+        "version",
+        "every"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "every": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "isDirty",
       "path": [
         "coeval",
@@ -1233,6 +1637,71 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "type": "boolean"
+      },
+      "generics": [
+        "D"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "mapHistory",
+      "path": [
+        "coeval",
+        "versions",
+        "mapHistory"
+      ],
+      "description": "This function changes each document of the history, for example for a move of the open document to another place. The change is not an edit: it adds no step of undo, and a clean document stays clean. Each document changes one time only.",
+      "params": [
+        "history",
+        "change"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "history": {
+            "$ref": "#/$defs/EditHistory_D"
+          },
+          "change": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (doc: D) => D. It reads each parameter as {\"$ref\": \"<name>\"}: doc.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "doc"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "history",
+          "change"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/EditHistory_D"
       },
       "generics": [
         "D"
@@ -1272,6 +1741,71 @@ export const manifest: ExportsManifest = {
       },
       "generics": [
         "D"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "nearestCheckpoint",
+      "path": [
+        "coeval",
+        "versions",
+        "nearestCheckpoint"
+      ],
+      "description": "This function gives the latest checkpoint at or before a version, or `undefined`. A replay to that version needs only the version documents after this checkpoint, thus a host loads only these.",
+      "params": [
+        "checkpoints",
+        "version"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "version"
+              ]
+            }
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "checkpoints",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "version"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "generics": [
+        "T"
       ],
       "effects": {
         "reads": [],
@@ -1354,6 +1888,56 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "readCheckpoint",
+      "path": [
+        "coeval",
+        "versions",
+        "readCheckpoint"
+      ],
+      "description": "This function gives the checkpoint document of the data, or the problems of each bad field.",
+      "params": [
+        "algebra",
+        "data",
+        "options"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "algebra": {
+            "$ref": "#/$defs/ChangeAlgebra_D_C_P"
+          },
+          "data": {},
+          "options": {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "description": "The name of the field of the subject. The default is `subject`."
+              }
+            }
+          }
+        },
+        "required": [
+          "algebra",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_CheckpointDoc_D_K_readonly_FieldProblem"
+      },
+      "generics": [
+        "D",
+        "C",
+        "P",
+        "K"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "readProposal",
       "path": [
         "coeval",
@@ -1421,6 +2005,75 @@ export const manifest: ExportsManifest = {
       "generics": [
         "C",
         "K"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "rebaseOf",
+      "path": [
+        "coeval",
+        "versions",
+        "rebaseOf"
+      ],
+      "description": "This function tells if the head moved after the base of a proposal. It gives the words of each change against the head document, or `undefined` when the base is the head version. A host shows these words before the person decides.",
+      "params": [
+        "algebra",
+        "head",
+        "proposal",
+        "baseDoc"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "algebra": {
+            "$ref": "#/$defs/ChangeAlgebra_D_C_P"
+          },
+          "head": {
+            "$ref": "#/$defs/DocAt_D"
+          },
+          "proposal": {
+            "type": "object",
+            "properties": {
+              "base": {
+                "type": "number",
+                "description": "The version that the changes apply to."
+              },
+              "changes": {
+                "type": "array",
+                "items": {}
+              }
+            },
+            "required": [
+              "base",
+              "changes"
+            ]
+          },
+          "baseDoc": {}
+        },
+        "required": [
+          "algebra",
+          "head",
+          "proposal"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Rebase"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "generics": [
+        "D",
+        "C",
+        "P"
       ],
       "effects": {
         "reads": [],
@@ -1509,11 +2162,12 @@ export const manifest: ExportsManifest = {
         "versions",
         "replayAt"
       ],
-      "description": "This function gives the document at a version from the version documents of the subject, in any order. It starts from the empty document, and applies the changes of versions 1 to `version` in order. The result goes through the reader of the algebra, because the changes come from a store.",
+      "description": "This function gives the document at a version from the version documents of the subject, in any order. It starts from the nearest checkpoint at or before `version`, or from the empty document when there is none. Then it applies the changes of each later version up to `version` in order. It does not read the versions before the start. The checkpoint and the result go through the reader of the algebra, because they come from a store.",
       "params": [
         "algebra",
         "versions",
-        "version"
+        "version",
+        "checkpoints"
       ],
       "input": {
         "type": "object",
@@ -1529,6 +2183,12 @@ export const manifest: ExportsManifest = {
           },
           "version": {
             "type": "number"
+          },
+          "checkpoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/DocAt_D"
+            }
           }
         },
         "required": [
@@ -1705,7 +2365,7 @@ export const manifest: ExportsManifest = {
   "exempt": [],
   "others": {
     "classes": [],
-    "values": 2,
-    "types": 17
+    "values": 3,
+    "types": 21
   }
 };

@@ -1,0 +1,140 @@
+diff --git a/.github/workflows/gates.yml b/.github/workflows/gates.yml
+index 7106fbf..484b16b 100644
+--- a/.github/workflows/gates.yml
++++ b/.github/workflows/gates.yml
+@@ -86,6 +86,13 @@ jobs:
+       contents: read
+     uses: ./.github/workflows/page-speed.yml
+ 
++  route-speed:
++    needs: changes
++    if: contains(needs.changes.outputs.gates, 'route-speed')
++    permissions:
++      contents: read
++    uses: ./.github/workflows/route-speed.yml
++
+   schema-change-speed:
+     needs: changes
+     if: contains(needs.changes.outputs.gates, 'schema-change-speed')
+@@ -186,6 +193,19 @@ jobs:
+           needs: '{"page-speed": ${{ toJSON(needs.page-speed) }}}'
+           gate: speed
+ 
++  route-speed-ok:
++    name: Route speed OK
++    if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'route-speed') }}
++    needs: [changes, route-speed]
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions: {}
++    steps:
++      - uses: mark1russell7/template/.github/actions/gate-summary@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
++        with:
++          needs: '{"route-speed": ${{ toJSON(needs.route-speed) }}}'
++          gate: speed
++
+   schema-change-speed-ok:
+     name: Schema change speed OK
+     if: ${{ !cancelled() && contains(needs.changes.outputs.gates, 'schema-change-speed') }}
+@@ -282,7 +302,7 @@ jobs:
+   harness-ok:
+     name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Harness OK' }}
+     if: ${{ !cancelled() && !github.event.pull_request.draft }}
+-    needs: [changes, harness, store-gate-spread, event-fan-out, workflow-speed, page-speed, schema-change-speed, driver-speed, mongo-contract-repeat, eventlog-gates, mcp-cold-start, live-query-delay, event-brokers]
++    needs: [changes, harness, store-gate-spread, event-fan-out, workflow-speed, page-speed, route-speed, schema-change-speed, driver-speed, mongo-contract-repeat, eventlog-gates, mcp-cold-start, live-query-delay, event-brokers]
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions: {}
+diff --git a/.github/workflows/route-speed.yml b/.github/workflows/route-speed.yml
+new file mode 100644
+index 0000000..e1f20cf
+--- /dev/null
++++ b/.github/workflows/route-speed.yml
+@@ -0,0 +1,54 @@
++name: Route speed
++
++# The speed gate of highways.route against the router of the library (packages/highways/bench/route-gate.ts).
++# The two arms share one process, and the order of the arms turns each round. Thus one job is sufficient.
++# A dispatch with times: 2 is the flip test: each call routes two times, and the gate must fail.
++
++on:
++  # A pull request starts this gate from gates.yml, when it changes an input of the gate
++  workflow_call:
++  schedule:
++    - cron: "34 4 * * *"
++  workflow_dispatch:
++    inputs:
++      times:
++        description: The routes of each call. 1 is a usual run, and 2 is the flip test.
++        type: string
++        default: "1"
++
++permissions:
++  contents: read
++
++concurrency:
++  group: route-speed-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
++
++jobs:
++  gate:
++    name: route speed
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          cache: pnpm
++      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
++      - run: pnpm --filter "@procedures/highways..." build
++      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
++        with:
++          mode: start
++      - name: The ratio of each board
++        working-directory: packages/highways
++        env:
++          TIMES: ${{ inputs.times || '1' }}
++        run: node --import tsx bench/route-gate.ts --times "$TIMES"
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
++        if: always()
++        with:
++          mode: upload
+diff --git a/scripts/gate-plan.test.ts b/scripts/gate-plan.test.ts
+index c928156..fc408fc 100644
+--- a/scripts/gate-plan.test.ts
++++ b/scripts/gate-plan.test.ts
+@@ -24,6 +24,7 @@ describe("the gates that a change starts", () => {
+     harness: ["harness/procedures-subject/Dockerfile", "harness/procedures-subject/server-ws.ts", "packages/client/src/adapters/websocket/client/transport.ts", ".github/scripts/harness-verdicts.ts"],
+     "workflow-speed": ["packages/workflow/bench/speed-arm.ts", "packages/workflow/src/module.ts", "packages/client/src/procedures/invoke.ts"],
+     "page-speed": ["packages/pages/bench/page-arm.ts", "packages/pages/test/pages.ts", "packages/pages/src/draw.ts", "packages/client/src/procedures/invoke.ts"],
++    "route-speed": ["packages/highways/bench/route-gate.ts", "packages/highways/bench/route-cases.ts", "packages/highways/src/module.ts", "packages/client/src/procedures/invoke.ts"],
+     "schema-change-speed": ["packages/datastore/bench/change-arm.ts", "packages/datastore/src/catalog/index.ts", "packages/datastore/bench/store-arm.ts", "packages/datastore/src/sqlite/index.ts"],
+     "driver-speed": ["packages/datastore/bench/driver-arm.ts", "packages/datastore/bench/driver-cases.ts", "packages/datastore/src/mongo/index.ts", ".github/actions/start-mongo/action.yml"],
+     "mongo-contract-repeat": ["packages/client-mongo/src/storage/document-storage.ts", "packages/client-mongo/test/contract-it.ts", "packages/client-collections/src/testing/storage-contract.ts"],
+@@ -46,7 +47,7 @@ describe("the gates that a change starts", () => {
+   it("starts only the gates that load a file", async () => {
+     assert.deepEqual(await started(["packages/workflow/src/module.ts"]), ["workflow-speed"]);
+     // The bench of the datastore opens a store, and the bench of the event log opens a log in a thread. The two load the client
+-    assert.deepEqual(await started(["packages/client/src/procedures/invoke.ts"]), ["event-fan-out", "workflow-speed", "page-speed", "schema-change-speed", "driver-speed", "eventlog-gates", "live-query-delay"]);
++    assert.deepEqual(await started(["packages/client/src/procedures/invoke.ts"]), ["event-fan-out", "workflow-speed", "page-speed", "route-speed", "schema-change-speed", "driver-speed", "eventlog-gates", "live-query-delay"]);
+     // The bench of the backends and the bench of the live queries each start an HTTP server, thus only their gates start
+     assert.deepEqual(await started(["packages/client/src/adapters/http/server/handler.ts"]), ["eventlog-gates", "live-query-delay"]);
+   });
+diff --git a/scripts/gate-plan.ts b/scripts/gate-plan.ts
+index 56d7d45..8b044bd 100644
+--- a/scripts/gate-plan.ts
++++ b/scripts/gate-plan.ts
+@@ -61,6 +61,7 @@ export const GATES: readonly Gate[] = [
+   },
+   { id: "workflow-speed", folder: "packages/workflow" },
+   { id: "page-speed", folder: "packages/pages" },
++  { id: "route-speed", folder: "packages/highways" },
+   { id: "schema-change-speed", folder: "packages/datastore" },
+   { id: "driver-speed", folder: "packages/datastore" },
+   // The gate holds one fix in the storage and its contract. The other cases of the contract run in CI

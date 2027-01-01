@@ -101,6 +101,25 @@
         "effects": {
           "reads": [],
           "writes": []
+        },
+        "functions": {
+          "listZipEntriesFrom": {
+            "exempt": "Its source is an object with a function that reads bytes, and no procedure opens one. The procedure files.archive.listZipEntries takes the bytes of the archive."
+          }
+        }
+      }
+    },
+    {
+      "entry": "./path",
+      "namespace": [
+        "files",
+        "path"
+      ],
+      "manifest": "src/manifests/path.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
         }
       }
     }
