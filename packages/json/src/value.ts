@@ -24,6 +24,8 @@ export type JsonErrorCode =
   | "INVALID_PATCH"
   /** A `test` operation of a patch found another value. */
   | "TEST_FAILED"
+  /** An edit of a JSON text is not possible: the text is not a JSON object, or the path goes through another value. */
+  | "INVALID_EDIT"
   /** The YAML text is not valid, or it has a value that JSON does not have. */
   | "INVALID_YAML"
   /** The JSON Schema is not a schema. */

@@ -13,6 +13,7 @@ import { jsonQuery } from "./procedures/json/query.js";
 import { jsonPatch } from "./procedures/json/patch.js";
 import { jsonDiff } from "./procedures/json/diff.js";
 import { jsonMerge } from "./procedures/json/merge.js";
+import { jsonEdit } from "./procedures/json/edit.js";
 import { jsonValidate } from "./procedures/json/validate.js";
 import { yamlParse } from "./procedures/yaml/parse.js";
 import { yamlStringify } from "./procedures/yaml/stringify.js";
@@ -25,6 +26,8 @@ import type {
   CsvStringifyOutput,
   JsonDiffInput,
   JsonDiffOutput,
+  JsonEditInput,
+  JsonEditOutput,
   JsonMergeInput,
   JsonMergeOutput,
   JsonPatchInput,
@@ -87,6 +90,14 @@ const JsonMergeInputSchema = z.object({
 });
 
 const JsonMergeOutputSchema: z.ZodType<JsonMergeOutput> = z.object({ value: json("The value after the merge") });
+
+const JsonEditInputSchema = z.object({
+  text: z.string().describe("The JSON text of an object, for example the text of a package.json file"),
+  path: z.array(z.string()).min(1).describe('The keys from the outer object to the value, for example ["scripts", "test"]. An index of an array is not possible'),
+  value: json("The new value. It replaces the value at the path, or it is a new member at the end of the object"),
+});
+
+const JsonEditOutputSchema: z.ZodType<JsonEditOutput> = z.object({ text: z.string().describe("The text after the edit. The other bytes are the same") });
 
 const JsonValidateInputSchema = z.object({
   value: json("The JSON value to examine"),
@@ -205,6 +216,20 @@ const jsonMergeProcedure = createProcedure()
   .handler(async (input: JsonMergeInput): Promise<JsonMergeOutput> => jsonMerge(input))
   .build();
 
+const jsonEditProcedure = createProcedure()
+  .path(["json", "edit"])
+  .input(JsonEditInputSchema)
+  .output(JsonEditOutputSchema)
+  .meta({
+    description: "Set one value in a JSON text and keep the spaces, the order and the line ends of the rest",
+    args: [],
+    shorts: {},
+    output: "json",
+    effects: PURE_EFFECTS,
+  })
+  .handler(async (input: JsonEditInput): Promise<JsonEditOutput> => jsonEdit(input))
+  .build();
+
 const jsonValidateProcedure = createProcedure()
   .path(["json", "validate"])
   .input(JsonValidateInputSchema)
@@ -280,6 +305,7 @@ const jsonPackage: PackageDefinition = definePackage("@procedures/json", [
   jsonPatchProcedure,
   jsonDiffProcedure,
   jsonMergeProcedure,
+  jsonEditProcedure,
   jsonValidateProcedure,
   yamlParseProcedure,
   yamlStringifyProcedure,

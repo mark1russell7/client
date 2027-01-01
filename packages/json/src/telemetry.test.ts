@@ -17,6 +17,13 @@ describeCallTelemetry(
     capture: captureTelemetry(),
     cases: [
       { path: ["json", "query"], input: { value: { a: SECRET }, path: "a" }, secret: SECRET },
+      {
+        path: ["json", "edit"],
+        input: { text: `{ "${SECRET}": 1 }`, path: [SECRET], value: SECRET },
+        secret: SECRET,
+        output: (output) => expect(output).toEqual({ text: `{ "${SECRET}": "${SECRET}" }` }),
+      },
+      { path: ["json", "edit"], input: { text: `["${SECRET}"]`, path: [SECRET], value: 1 }, error: "INVALID_EDIT", secret: SECRET },
       { path: ["yaml", "parse"], input: { text: `${SECRET}: [1` }, error: "INVALID_YAML", secret: SECRET },
       { path: ["csv", "parse"], input: { text: `"${SECRET}` }, error: "INVALID_CSV", secret: SECRET },
     ],

@@ -3,7 +3,7 @@
  *
  * Scaffold a procedure with: mark procedure new <name> --path packages/npm
  *
- * The procedures run the npm CLI through `shell.run`, with an argument list and no shell (roadmap
+ * The procedures, but not `npm.lag` and `npm.advisories`, run the npm CLI through `shell.run`, with an argument list and no shell (roadmap
  * R43). The writes to the registry (dist-tags and deprecate) need `confirm: true`.
  */
 
@@ -15,6 +15,7 @@ import {
   createProcedure,
   type PackageDefinition,
 } from "@procedures/client";
+import httpModule from "@procedures/http/module";
 import shellModule from "@procedures/shell/module";
 import { npmView } from "./procedures/npm/view.js";
 import { npmDistTagsList } from "./procedures/npm/distTags/list.js";
@@ -23,6 +24,7 @@ import { npmDistTagsRemove } from "./procedures/npm/distTags/remove.js";
 import { npmWhoami } from "./procedures/npm/whoami.js";
 import { npmPack } from "./procedures/npm/pack.js";
 import { npmDeprecate } from "./procedures/npm/deprecate.js";
+import { npmAdvisories } from "./procedures/npm/advisories.js";
 import { npmLag } from "./procedures/npm/lag.js";
 import {
   NpmViewInputSchema,
@@ -53,6 +55,10 @@ import {
   NpmDeprecateOutputSchema,
   type NpmDeprecateInput,
   type NpmDeprecateOutput,
+  NpmAdvisoriesInputSchema,
+  NpmAdvisoriesOutputSchema,
+  type NpmAdvisoriesInput,
+  type NpmAdvisoriesOutput,
   NpmLagInputSchema,
   NpmLagOutputSchema,
   type NpmLagInput,
@@ -171,6 +177,22 @@ const npmDeprecateProcedure = createProcedure()
   .handler(async (input: NpmDeprecateInput, ctx: ProcedureContext): Promise<NpmDeprecateOutput> => npmDeprecate(input, ctx))
   .build();
 
+const npmAdvisoriesProcedure = createProcedure()
+  .path(["npm", "advisories"])
+  .input(NpmAdvisoriesInputSchema)
+  .output(NpmAdvisoriesOutputSchema)
+  .meta({
+    description: "Read the ids of the security advisories of npm packages from OSV (api.osv.dev), for all versions of each package",
+    calls: ["http.request"],
+    // The POST of the query changes nothing in OSV
+    effects: { reads: ["network"], writes: [] },
+    args: ["packages"],
+    shorts: {},
+    output: "json",
+  })
+  .handler(async (input: NpmAdvisoriesInput, ctx: ProcedureContext): Promise<NpmAdvisoriesOutput> => npmAdvisories(input, ctx))
+  .build();
+
 const npmLagProcedure = createProcedure()
   .path(["npm", "lag"])
   .input(NpmLagInputSchema)
@@ -197,8 +219,9 @@ const npmPackage: PackageDefinition = definePackage(
     npmPackProcedure,
     npmDeprecateProcedure,
     npmLagProcedure,
+    npmAdvisoriesProcedure,
   ],
-  [shellModule]
+  [shellModule, httpModule]
 );
 
 export const npmModule: ProcedureModule = npmPackage.module;

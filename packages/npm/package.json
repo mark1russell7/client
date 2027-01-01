@@ -51,6 +51,11 @@
       "import": "./dist/lag.js",
       "default": "./dist/lag.js"
     },
+    "./osv": {
+      "types": "./dist/osv.d.ts",
+      "import": "./dist/osv.js",
+      "default": "./dist/osv.js"
+    },
     "./install": {
       "types": "./dist/install.d.ts",
       "import": "./dist/install.js",
@@ -100,6 +105,7 @@
     "browser": [
       "./measures",
       "./lag",
+      "./osv",
       "./install"
     ],
     "procedures": "./dist/register.js"
@@ -108,6 +114,7 @@
     "@mark1russell7/optional": "^1.10.1",
     "@mark1russell7/rigor-statistics": "^0.2.48",
     "@procedures/client": "workspace:^",
+    "@procedures/http": "workspace:^",
     "@procedures/json": "workspace:^",
     "@procedures/shell": "workspace:^",
     "zod": "^4.6.5"

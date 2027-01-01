@@ -6,7 +6,7 @@
 npm install @procedures/json
 ```
 
-Transforms of JSON values as procedures: a query, a patch, a diff, a merge and a schema check. Other procedures change YAML and CSV to JSON and back. Each procedure is pure. Its output comes only from its input, and it changes nothing.
+Transforms of JSON values as procedures: a query, a patch, a diff, a merge and a schema check. One procedure edits a JSON text and keeps its layout. Other procedures change YAML and CSV to JSON and back. Each procedure is pure. Its output comes only from its input, and it changes nothing.
 
 ## The procedures
 
@@ -16,13 +16,14 @@ Transforms of JSON values as procedures: a query, a patch, a diff, a merge and a
 | `json.patch` | It applies a JSON Patch (RFC 6902). |
 | `json.diff` | It gives the JSON Patch that changes one value into another value. |
 | `json.merge` | It applies a JSON merge patch (RFC 7386). |
+| `json.edit` | It sets one value in a JSON text, and keeps the other bytes of the text. |
 | `json.validate` | It examines a value against a JSON Schema. |
 | `yaml.parse` | It parses YAML text into a JSON value. |
 | `yaml.stringify` | It writes a JSON value as YAML text. |
 | `csv.parse` | It parses CSV text into rows: arrays of fields, or objects with a header. |
 | `csv.stringify` | It writes rows as CSV text. |
 
-Each procedure declares `PURE_EFFECTS`, so a read-only host can start it. The MCP server of `@procedures/bundle-mcp` does not show the `csv` procedures as tools.
+Each procedure declares `PURE_EFFECTS`, so a read-only host can start it. The MCP server of `@procedures/bundle-mcp` does not show the `csv` procedures and `json.edit` as tools.
 
 ```ts
 import "@procedures/json/register";
@@ -60,6 +61,24 @@ A pointer, a path, a JSON Patch and a merge patch cannot name `__proto__`, `cons
 - `json.diff` keeps the shared start and end of an array, so an insert at the start is one `add`.
 - `json.patch` of the output of `json.diff` on the first value gives the second value. A property test with random JSON values examines this rule.
 - `json.merge` removes a key whose patch value is null. A patch that is not an object replaces the value.
+
+## The edit of a text
+
+`withJsonValue(text, path, value)` sets one value in the text of a JSON file. The other bytes stay: the spaces, the order of the keys, the form of the numbers, the line ends and a byte order mark. The procedure `json.edit` uses it.
+
+```ts
+import { withJsonValue } from "@procedures/json/edit";
+
+withJsonValue('{\n  "a": 1.0,\n  "b": { "c": 2 }\n}\n', ["b", "c"], 3);
+// '{\n  "a": 1.0,\n  "b": { "c": 3 }\n}\n'
+```
+
+- `path` is a list of keys. An index of an array is not possible.
+- A key that is not there becomes a new member at the end of its object. It gets the indent and the line ends of the text.
+- When an object has a key two times, the edit changes the last one, because `JSON.parse` reads that one.
+- The function gives `undefined` for a text that is not a JSON object, and for a path through another value.
+- In these two cases, the procedure fails with the code `INVALID_EDIT`.
+- The entry `@procedures/json/edit` reaches no other package, so a command-line tool starts faster.
 
 ## The three-way merge
 

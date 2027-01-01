@@ -40,6 +40,11 @@ describe("bundle-mcp", () => {
     expect(mcpExclude).toContain("vitest.watch");
   });
 
+  it("registers json.edit, and does not give it as a tool", () => {
+    expect(PROCEDURE_REGISTRY.get(["json", "edit"])?.handler).toBeDefined();
+    expect(mcpExclude).toContain("json.edit");
+  });
+
   it("exposes the sink namespace: reads of the OTLP sink that change nothing", () => {
     expect(mcpNamespaces).toContain("sink");
     for (const key of ["sink.slowest", "sink.errors", "sink.services", "sink.trace", "sink.stats", "sink.logql", "sink.promql"]) {

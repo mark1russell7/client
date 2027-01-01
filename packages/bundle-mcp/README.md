@@ -16,6 +16,7 @@ npm install @procedures/bundle-mcp
 - `mcpExclude`: procedures of those namespaces that are not tools.
   - `vitest.watch`, `vitest.stop` and `vitest.list` manage processes that live longer than a tool call.
   - `docker.prune` deletes in bulk, and `docker.volume.remove` deletes the data of a volume. `docker.push` can carry an image out to any registry.
+  - `json.edit` takes the full text of a file, and an agent has its own tool for an edit of a file.
   - `mongo.watch` is a stream without an end. `mongo.documents.bulk` and `sqlite.transaction` change data in bulk. `mongo.collections.moveSequence` is a step of an operator with all processes stopped. `sqlite.migrate` and `sqlite.backup` change or copy the database file.
   - `sqlite.clearDatabase` drops each table of a database. `sqlite.snapshot` replaces the file at its path. `sqlite.ensureProjection` drops the tables of a projection with an old version.
   - `sqlite.listRecoveries`, `sqlite.sqliteFault`, `sqlite.checkDatabases`, `sqlite.databaseFacts` and `sqlite.databaseNames` only read, and `sqlite.copyDatabases` writes copies of databases. They stay out until a separate change adds them to the pins of the tool list.

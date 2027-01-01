@@ -6,6 +6,7 @@
 
 import * as z from "zod";
 import type { NpmFacts, RepoLag } from "./lag.js";
+import type { OsvRow } from "./osv.js";
 import { cliToolJsonOutputSchema, cliToolOutputFields, cliToolOutputSchema, type CliToolOutput } from "@procedures/shell/cli";
 
 // =============================================================================
@@ -266,4 +267,34 @@ export const NpmLagOutputSchema: z.ZodType<NpmLagOutput> = z.looseObject({
       }),
     )
     .describe("The dependencies that are behind, the most days first"),
+});
+
+// =============================================================================
+// npm.advisories Types - The security advisories of packages from OSV
+// =============================================================================
+
+export const NpmAdvisoriesInputSchema: z.ZodObject<{
+  packages: z.ZodArray<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
+}> = z.object({
+  packages: z.array(z.string()).min(1).describe("The names of the packages, for example minimist or @scope/name. A name has no version"),
+  timeout: z.number().int().positive().optional().describe("The time limit of each request in milliseconds (default: 30000)"),
+});
+
+export type NpmAdvisoriesInput = z.infer<typeof NpmAdvisoriesInputSchema>;
+
+export interface NpmAdvisoriesOutput {
+  /** One row for each package. An empty list of ids: OSV knows no advisory. */
+  advisories: OsvRow[];
+}
+
+export const NpmAdvisoriesOutputSchema: z.ZodType<NpmAdvisoriesOutput> = z.object({
+  advisories: z
+    .array(
+      z.object({
+        package: z.string().describe("The name of the package"),
+        ids: z.array(z.string()).describe("The ids of the advisories of all versions, for example GHSA-... An empty list: OSV knows no advisory"),
+      }),
+    )
+    .describe("One row for each package, in the order of the input"),
 });
