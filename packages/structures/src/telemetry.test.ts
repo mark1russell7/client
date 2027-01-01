@@ -12,7 +12,7 @@ import { structuresModule } from "./module.js";
 /** A name of the caller that no telemetry can hold. */
 const SECRET = "zq-private";
 const names = ["small", SECRET, "large"];
-const at = (name: string): readonly [string, string, string] => ["structures", "choice", name];
+const at = (name: string): string[] => ["structures", "choice", name];
 
 const cases: readonly CallTelemetryCase[] = [
   { path: at("describe"), input: { names }, secret: SECRET },

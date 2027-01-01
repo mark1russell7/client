@@ -6,6 +6,7 @@
  * with the limit.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { ExportsJsonSchema, ExportsManifest } from "@procedures/compiler";
 
 /** The most decimal places of an amount. It is the limit of `Intl.NumberFormat` too. */
@@ -16,8 +17,6 @@ export const MAX_PLACES = 100;
  * hundreds, so -2 rounds 1234 to 1200. The library has no such meaning for `digits`.
  */
 const LEAST: Readonly<Record<string, number>> = { decimals: -MAX_PLACES, digits: 0 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** This function gives the copy of the properties of an object, where each count of places has its limit. */
 const limitedFields = (fields: Record<string, unknown>): Record<string, unknown> =>
