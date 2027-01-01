@@ -82,46 +82,36 @@ function read(position: number, length: number): Steps<Buffer> {
 }
 
 /**
- * The `RangeError` of a last line that is longer than `maxLineBytes`. It tells the length, the
- * limit and the option. It has the fields `code`, `path`, `lineBytes` and `maxLineBytes`.
+ * The `RangeError` of a last line that is longer than `maxLineBytes`. It tells the limit and the
+ * option. It has the fields `code`, `path`, `lineBytes` and `maxLineBytes`. `lineBytes` is the count
+ * of bytes that the function read, and the line has that count or more.
  */
 function lineTooLong(path: string, lineBytes: number, maxLineBytes: number): RangeError {
   const error = new RangeError(
-    `A line at the end of ${path} has ${lineBytes} bytes, more than the limit maxLineBytes (${maxLineBytes} bytes). ` +
-      `Set the option maxLineBytes to ${lineBytes} or more, or to Infinity for no limit. The file did not change.`,
+    `A line at the end of ${path} has at least ${lineBytes} bytes, more than the limit maxLineBytes (${maxLineBytes} bytes). ` +
+      `Set the option maxLineBytes to a larger number, or to Infinity for no limit. The file did not change.`,
   );
   return Object.assign(error, { code: NDJSON_LINE_TOO_LONG, path, lineBytes, maxLineBytes });
 }
 
 /**
- * The position after the last newline of the bytes from `lowest` to `end`, or -1 without a newline.
- * The function reads back from `end`, one chunk at a time. It adds each chunk after the newline to
- * the start of `keep`, when `keep` is set.
- */
-function* lineStartBack(end: number, lowest: number, keep: Buffer[] | undefined): Steps<number> {
-  for (let to = end; to > lowest; ) {
-    const from = Math.max(lowest, to - CHUNK_BYTES);
-    const chunk = yield* read(from, to - from);
-    const at = chunk.lastIndexOf(NEWLINE);
-    keep?.unshift(at === -1 ? chunk : chunk.subarray(at + 1));
-    if (at !== -1) return from + at + 1;
-    to = from;
-  }
-  return -1;
-}
-
-/**
- * The line that ends at `end`, from the newline before it. The function reads no more than
- * `maxLineBytes` and one byte back from `end`. A longer line is an error.
+ * The line that ends at `end`, from the newline before it. The function reads back from `end`, one
+ * chunk at a time, and no more than `maxLineBytes` and one byte. A longer line is an error.
  */
 function* lineBefore(path: string, end: number, maxLineBytes: number): Steps<Line> {
   const lowest = Math.max(0, end - maxLineBytes - 1);
   const parts: Buffer[] = [];
-  const start = yield* lineStartBack(end, lowest, parts);
-  if (start !== -1 || lowest === 0) return { start: Math.max(start, 0), bytes: Buffer.concat(parts) };
-  // Only to give the length in the error: the bytes before the window, without a copy in memory
-  const found = yield* lineStartBack(lowest, 0, undefined);
-  throw lineTooLong(path, end - Math.max(found, 0), maxLineBytes);
+  for (let to = end; to > lowest; ) {
+    const from = Math.max(lowest, to - CHUNK_BYTES);
+    const chunk = yield* read(from, to - from);
+    const at = chunk.lastIndexOf(NEWLINE);
+    parts.unshift(chunk.subarray(at + 1));
+    if (at !== -1) return { start: from + at + 1, bytes: Buffer.concat(parts) };
+    to = from;
+  }
+  // Without a newline in these bytes, the line starts at the start of the file, or before these bytes
+  if (end - lowest > maxLineBytes) throw lineTooLong(path, end - lowest, maxLineBytes);
+  return { start: 0, bytes: Buffer.concat(parts) };
 }
 
 /** The bytes of a line without the byte order mark at the start of the file. */

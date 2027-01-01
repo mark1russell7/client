@@ -279,10 +279,10 @@ const nextSeq = lastLine === undefined ? 0 : JSON.parse(lastLine).seq + 1;
 - Without `lastLine`, the function reads one byte of a file that ends in a newline. With `lastLine`, it also reads the last line.
 - `healNdjsonTailSync()` makes the same repairs, with the same options, the same result and the same errors.
 
-A last line that is longer than `maxLineBytes` stops the function, and the file does not change. The error is a `RangeError` with the code `ERR_NDJSON_LINE_TOO_LONG`, also the export `NDJSON_LINE_TOO_LONG`. Its fields `lineBytes`, `maxLineBytes` and `path` give the length, the limit and the file.
+A last line that is longer than `maxLineBytes` stops the function, and the file does not change. The error is a `RangeError` with the code `ERR_NDJSON_LINE_TOO_LONG`, also the export `NDJSON_LINE_TOO_LONG`. Its fields `maxLineBytes` and `path` give the limit and the file. The function stops at the limit, so the field `lineBytes` is only a lower bound of the length.
 
 ```text
-A line at the end of ./ledger.ndjson has 15728640 bytes, more than the limit maxLineBytes (1048576 bytes). Set the option maxLineBytes to 15728640 or more, or to Infinity for no limit. The file did not change.
+A line at the end of ./ledger.ndjson has at least 1048577 bytes, more than the limit maxLineBytes (1048576 bytes). Set the option maxLineBytes to a larger number, or to Infinity for no limit. The file did not change.
 ```
 
 The function does not cut or skip a long line, because that removes data from the file. For records of more than 16 MiB, set a larger `maxLineBytes`. The value `Infinity` turns the limit off. Then the function keeps all of the last line in memory.
