@@ -10,10 +10,10 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import fc from "fast-check";
-import { WINDOWS_RENAME_RETRY_MS } from "@mark1russell7/files/atomic";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue, pathToKey } from "@procedures/client";
 import { createFsModule, fsModule } from "./module.js";
+import { limitOf } from "../test/support.js";
 
 const base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-properties-")));
 const root = join(base, "root");
@@ -95,12 +95,6 @@ describe("the root", () => {
 
 /** The count of the cases of each property of a write. */
 const WRITE_RUNS = 60;
-
-/**
- * The limit of a test of writes in a row. On Windows, each rename can wait `WINDOWS_RENAME_RETRY_MS` for a scan of the file
- * that another program does.
- */
-const limitOf = (writes: number): number => (process.platform === "win32" ? writes * WINDOWS_RENAME_RETRY_MS : 0) + 5000;
 
 describe("a write then a read", () => {
   const registry = createRegistry(fsModule);
