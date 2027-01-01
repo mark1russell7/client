@@ -33,11 +33,11 @@ const NAME_CHAR = /[A-Za-z0-9_$\-\u0080-￿]/;
 export function parsePath(path: string): PathStep[] {
   const steps: PathStep[] = [];
   const fail = (at: number, message: string): never => {
-    throw new JsonError("INVALID_POINTER", `The path ${JSON.stringify(path)} is not valid at character ${at + 1}: ${message}`);
+    throw new JsonError("INVALID_POINTER", `The path is not valid at character ${at + 1}: ${message}`, { path });
   };
   const key = (name: string, deep: boolean, at: number): PathStep => {
     if (PROTOTYPE_KEYS.has(name)) {
-      throw new JsonError("PROTOTYPE_KEY", `The path ${JSON.stringify(path)} has the key "${name}" at character ${at + 1}, which reaches a prototype`);
+      throw new JsonError("PROTOTYPE_KEY", `The path reaches a prototype with the key at character ${at + 1}`, { path, key: name });
     }
     return { kind: "key", key: name, deep };
   };

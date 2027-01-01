@@ -38,8 +38,8 @@ describe("parseYaml", () => {
   it.each([
     ["a: [1, 2\n", /yaml\.parse: .*line/s],
     ["a: 1\na: 2\n", /unique/i],
-    ["a: .inf\n", /"\/a" is Infinity/],
-    ["- .nan\n", /"\/0" is NaN/],
+    ["a: .inf\n", /A value is Infinity, .* at line 1, column 4/],
+    ["- .nan\n", /A value is NaN, .* at line 1, column 3/],
     ["? [a, b]\n: c\n", /a map or a list/],
     ["a: 1\n---\nb: 2\n", /more than one document|multiple documents|Source contains/i],
   ])("refuses %j", (text, message) => {

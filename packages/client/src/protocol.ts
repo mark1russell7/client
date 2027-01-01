@@ -157,6 +157,26 @@ export function foldedErrorCode(code: string): { readonly code: string; readonly
   return FOLDED_ERROR_CODES.get(code) ?? { code };
 }
 
+/** The metadata key of an error response with the HTTP status that the error of a handler asks for (`callerStatusOf`). */
+export const CALLER_STATUS_METADATA_KEY = "caller-status";
+
+/** This function gives a status of the HTTP class 4xx, or undefined for each other value. */
+export function callerStatusIn(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 400 && value <= 499 ? value : undefined;
+}
+
+/**
+ * The HTTP status that an error of a handler asks for with its field `callerStatus`, or undefined.
+ *
+ * An error with a code of the application sets the field when the cause is a mistake of the caller, for
+ * example `400`. Without the field, such an error is a failure of the server: HTTP 500. The field must be a
+ * status from 400 to 499. A code of `ERROR_CODES` keeps the status of the list, so the function gives undefined.
+ */
+export function callerStatusOf(error: unknown): number | undefined {
+  if (isProtocolErrorCode(errorCodeOf(error))) return undefined;
+  return callerStatusIn((error as { callerStatus?: unknown } | null | undefined)?.callerStatus);
+}
+
 /** The HTTP status of an error code, or undefined for a code that is not in the list. */
 export function httpStatusOf(code: unknown): number | undefined {
   return isProtocolErrorCode(code) ? ERROR_CODES[code].http : undefined;

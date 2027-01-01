@@ -112,7 +112,7 @@ import { Client } from "@procedures/client";
 const client = new Client();
 
 // Run all tests
-const result = await client.call(["vitest", "run"], {
+const result = await client.exec(["vitest", "run"], {
   cwd: "/path/to/package"
 });
 
@@ -126,7 +126,7 @@ console.log(`Duration: ${result.duration}ms`);
 
 ```typescript
 // Run with coverage
-const result = await client.call(["vitest", "run"], {
+const result = await client.exec(["vitest", "run"], {
   cwd: "/path/to/package",
   coverage: true
 });
@@ -143,7 +143,7 @@ if (result.coverage) {
 
 ```typescript
 // Run specific test files
-await client.call(["vitest", "run"], {
+await client.exec(["vitest", "run"], {
   include: ["src/**/*.unit.test.ts", "src/**/*.spec.ts"],
   exclude: ["**/*.e2e.test.ts", "**/*.integration.test.ts"]
 });
@@ -153,7 +153,7 @@ await client.call(["vitest", "run"], {
 
 ```typescript
 // Start watch mode (detached process)
-const watchResult = await client.call(["vitest", "watch"], {
+const watchResult = await client.exec(["vitest", "watch"], {
   cwd: "/path/to/package",
   include: ["src/**/*.test.ts"]
 });
@@ -168,12 +168,12 @@ console.log(`Status: ${watchResult.status}`); // "started"
 
 ```typescript
 // Use verbose reporter
-await client.call(["vitest", "run"], {
+await client.exec(["vitest", "run"], {
   reporter: "verbose"
 });
 
 // Use JUnit for CI
-await client.call(["vitest", "run"], {
+await client.exec(["vitest", "run"], {
   reporter: "junit"
 });
 ```
@@ -278,7 +278,7 @@ const validated = VitestRunInputSchema.parse({
 ### Example 1: CI/CD with Coverage Thresholds
 
 ```typescript
-const result = await client.call(["vitest", "run"], {
+const result = await client.exec(["vitest", "run"], {
   cwd: "/path/to/package",
   coverage: true
 });
@@ -300,13 +300,13 @@ console.log("Tests passed with adequate coverage!");
 
 ```typescript
 // Run unit tests
-const unitResult = await client.call(["vitest", "run"], {
+const unitResult = await client.exec(["vitest", "run"], {
   include: ["**/*.unit.test.ts"],
   reporter: "verbose"
 });
 
 // Run integration tests separately
-const integrationResult = await client.call(["vitest", "run"], {
+const integrationResult = await client.exec(["vitest", "run"], {
   include: ["**/*.integration.test.ts"],
   exclude: ["**/*.unit.test.ts"]
 });
@@ -319,7 +319,7 @@ console.log(`Integration: ${integrationResult.passed} passed`);
 
 ```typescript
 // Start watch mode for active development
-const { pid } = await client.call(["vitest", "watch"], {
+const { pid } = await client.exec(["vitest", "watch"], {
   cwd: process.cwd(),
   include: ["src/**/*.test.ts"]
 });
@@ -335,7 +335,7 @@ console.log("Make changes to trigger re-runs...");
 const reporters = ["default", "json", "junit"] as const;
 
 for (const reporter of reporters) {
-  await client.call(["vitest", "run"], {
+  await client.exec(["vitest", "run"], {
     reporter,
     coverage: reporter === "default"
   });
@@ -348,7 +348,7 @@ for (const reporter of reporters) {
 // Only collect coverage on CI
 const isCI = process.env.CI === "true";
 
-const result = await client.call(["vitest", "run"], {
+const result = await client.exec(["vitest", "run"], {
   cwd: "/path/to/package",
   coverage: isCI,
   reporter: isCI ? "json" : "default"

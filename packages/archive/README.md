@@ -23,8 +23,8 @@ Archives as procedures: make, list and extract tar.gz, tar and zip. The extract 
 ```ts
 import "@procedures/archive/register";
 
-await client.call(["archive", "create"], { output: "dist.tgz", source: "dist" });
-await client.call(["archive", "extract"], { archive: "download.zip", target: "unpacked" });
+await client.exec(["archive", "create"], { output: "dist.tgz", source: "dist" });
+await client.exec(["archive", "extract"], { archive: "download.zip", target: "unpacked" });
 ```
 
 ## The check of the extract ("zip slip")

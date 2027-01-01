@@ -18,6 +18,7 @@ JsonDiffInput: .#JsonDiffInput
 JsonDiffOutput: .#JsonDiffOutput
 JsonError: .#JsonError
 type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
 JsonMergeInput: .#JsonMergeInput
 JsonMergeOutput: .#JsonMergeOutput
 JsonPatchInput: .#JsonPatchInput
@@ -179,8 +180,10 @@ export interface JsonDiffOutput {
 ### .#JsonError
 export declare class JsonError extends Error {
     readonly code: JsonErrorCode;
+    readonly callerStatus: number;
     readonly name = "JsonError";
-    constructor(code: JsonErrorCode, message: string);
+    constructor(code: JsonErrorCode, message: string, details?: JsonErrorDetails);
+    get details(): JsonErrorDetails;
 }
 
 ### .#JsonErrorCode
@@ -193,6 +196,15 @@ export type JsonErrorCode =
  | "INVALID_YAML"
  | "INVALID_SCHEMA"
  | "INVALID_CSV";
+
+### .#JsonErrorDetails
+export interface JsonErrorDetails {
+    readonly pointer?: string | undefined;
+    readonly path?: string | undefined;
+    readonly key?: string | undefined;
+    readonly text?: string | undefined;
+    readonly expected?: JsonValue | undefined;
+}
 
 ### .#JsonMergeInput
 export interface JsonMergeInput {

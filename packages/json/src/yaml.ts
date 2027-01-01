@@ -11,7 +11,7 @@
  * - The text of a value is YAML 1.2 that a YAML 1.1 reader reads as the same value.
  */
 
-import { Document, LineCounter, parseAllDocuments, parseDocument, Scalar, Schema, visit } from "yaml";
+import { Document, LineCounter, parseAllDocuments, parseDocument, Scalar, Schema, visit, type ErrorCode, type YAMLError } from "yaml";
 import { keepValues, type YamlPlace, type YamlWarning } from "./yaml-keep.js";
 import { formatPointer, JsonError, put, type JsonValue } from "./value.js";
 
@@ -42,7 +42,7 @@ function toJson(value: unknown, tokens: (string | number)[]): JsonValue {
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) {
-      throw new JsonError("INVALID_YAML", `yaml.parse: the value at "${formatPointer(tokens)}" is ${String(value)}, which JSON does not have`);
+      throw new JsonError("INVALID_YAML", `yaml.parse: a value is ${String(value)}, which JSON does not have`, { pointer: formatPointer(tokens) });
     }
     return value;
   }
@@ -51,39 +51,63 @@ function toJson(value: unknown, tokens: (string | number)[]): JsonValue {
     const out: Record<string, JsonValue> = {};
     for (const [key, item] of value) {
       if (key !== null && typeof key === "object") {
-        throw new JsonError("INVALID_YAML", `yaml.parse: a key at "${formatPointer(tokens)}" is a map or a list, which JSON does not have`);
+        throw new JsonError("INVALID_YAML", "yaml.parse: a key is a map or a list, which JSON does not have", { pointer: formatPointer(tokens) });
       }
       const name = key === null ? "null" : String(key);
       put(out, name, toJson(item, [...tokens, name]));
     }
     return out;
   }
-  throw new JsonError("INVALID_YAML", `yaml.parse: the value at "${formatPointer(tokens)}" is not a JSON value`);
+  throw new JsonError("INVALID_YAML", "yaml.parse: a value is not a JSON value", { pointer: formatPointer(tokens) });
 }
 
+/** The problems whose message from the parser has only words of the parser. */
+const PLAIN_PROBLEMS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+  "ALIAS_PROPS", "BAD_INDENT", "BAD_PROP_ORDER", "BLOCK_AS_IMPLICIT_KEY", "BLOCK_IN_FLOW", "KEY_OVER_1024_CHARS", "MISSING_CHAR",
+  "MULTILINE_IMPLICIT_KEY", "MULTIPLE_ANCHORS", "MULTIPLE_DOCS", "MULTIPLE_TAGS", "TAB_AS_INDENT",
+]);
+
+/** The messages of the problems whose message from the parser repeats a part of the text. */
+const PROBLEM_MESSAGES: Partial<Record<ErrorCode, string>> = {
+  BAD_ALIAS: "An alias is not valid",
+  BAD_DIRECTIVE: "A directive is not valid",
+  BAD_DQ_ESCAPE: "An escape sequence in double quotes is not valid",
+  BAD_SCALAR_START: "A plain text starts with a character that YAML reserves",
+  RESOURCE_EXHAUSTION: "The text has too many levels",
+  TAG_RESOLVE_FAILED: "A tag does not agree with its value",
+  UNEXPECTED_TOKEN: "Unexpected text",
+};
+
 /**
- * The message of a problem without its code frame. The first line of the parser names the problem
- * and its place. The frame below it repeats the text of the caller, and an error message goes into
- * the span of the call.
+ * The message of a problem, with its place. An error message goes into the span of the call, so it
+ * has no part of the text. The message of the parser can have one: it goes into `details`.
  */
-function problemMessage(message: string): string {
-  return message.split("\n", 1)[0]!.replace(/:$/, "");
+function problemMessage(problem: YAMLError): string {
+  const first = problem.message.split("\n", 1)[0]!.replace(/ at line [0-9]+, column [0-9]+:?$/, "");
+  const [place] = problem.linePos ?? [];
+  const text = PLAIN_PROBLEMS.has(problem.code) ? first : (PROBLEM_MESSAGES[problem.code] ?? "The text is not YAML");
+  return place === undefined ? text : `${text} at line ${place.line}, column ${place.col}`;
+}
+
+/** The message of an error of the conversion. Only the message of the alias limit is known to have no part of the text. */
+function conversionMessage(error: unknown): string {
+  if (error instanceof ReferenceError && error.message.startsWith("Excessive alias count")) return "The text has too many aliases, which is a resource attack";
+  return "JSON cannot have this document";
 }
 
 /** The JSON value of one document, or the error of its first problem. */
 function documentValue(document: Document.Parsed, place: YamlPlace, options: YamlParseOptions): JsonValue {
   const { label } = place;
   const problem = document.errors[0];
-  if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problemMessage(problem.message)}`);
-  let value: unknown;
+  if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problemMessage(problem)}`, { text: problem.message });
   try {
     keepValues(document, place, options.onWarning);
-    value = document.toJS({ mapAsMap: true, maxAliasCount: 100 });
+    const value: unknown = document.toJS({ mapAsMap: true, maxAliasCount: 100 });
+    return toJson(value === undefined ? null : value, []);
   } catch (error) {
     if (error instanceof JsonError) throw error;
-    throw new JsonError("INVALID_YAML", `${label}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new JsonError("INVALID_YAML", `${label}: ${conversionMessage(error)}`, { text: error instanceof Error ? error.message : String(error) });
   }
-  return toJson(value === undefined ? null : value, []);
 }
 
 /** This function parses YAML text into a JSON value. Bad YAML throws `INVALID_YAML`. */

@@ -31,18 +31,46 @@ export type JsonErrorCode =
   /** The CSV text is not valid, or a row or an option of the CSV writer is not valid. */
   | "INVALID_CSV";
 
-/** An error of a procedure of this package. A server sends it with its own code, for example `NOT_JSON`. */
+/** The text of the caller that an error is about. Only a program in the same process gets it: no message, trace or reply has it. */
+export interface JsonErrorDetails {
+  /** The JSON Pointer of the location, or the pointer that is not valid. */
+  readonly pointer?: string | undefined;
+  /** The path query. */
+  readonly path?: string | undefined;
+  /** The key, the name of the column or the token. */
+  readonly key?: string | undefined;
+  /** The part of the text or of the options that is not valid, or the message of the YAML parser. */
+  readonly text?: string | undefined;
+  /** The value that a `test` operation expects. */
+  readonly expected?: JsonValue | undefined;
+}
+
+/**
+ * An error of a procedure of this package. A server sends it with its own code, for example `NOT_JSON`.
+ *
+ * - `message` has no text of the caller, because a trace records it. It names an index, a line or an operation.
+ * - `details` has the text of the caller. A copy of the error, and JSON text of it, do not have `details`.
+ * - `callerStatus` is the HTTP status: each error is a mistake of the caller. It is 409 for `TEST_FAILED`, and 400 for each other code.
+ */
 export class JsonError extends Error {
   readonly code: JsonErrorCode;
 
+  readonly callerStatus: number;
+
   override readonly name = "JsonError";
 
-  constructor(
-    code: JsonErrorCode,
-    message: string,
-  ) {
+  readonly #details: JsonErrorDetails;
+
+  constructor(code: JsonErrorCode, message: string, details: JsonErrorDetails = {}) {
     super(message);
     this.code = code;
+    this.callerStatus = code === "TEST_FAILED" ? 409 : 400;
+    this.#details = details;
+  }
+
+  /** The text of the caller that the error is about. */
+  get details(): JsonErrorDetails {
+    return this.#details;
   }
 }
 
@@ -102,8 +130,8 @@ function notJson(value: unknown): string | undefined {
 }
 
 /**
- * This function throws `NOT_JSON` when a part of the value is not JSON. The message has the JSON
- * Pointer of the part. `label` starts the message: the procedure and the field.
+ * This function throws `NOT_JSON` when a part of the value is not JSON. The `details` of the error have
+ * the JSON Pointer of the part. `label` starts the message: the procedure and the field.
  */
 export function assertJson(value: unknown, label: string): asserts value is JsonValue {
   // An entry with `leave` comes after the parts of its object. Only an object that is still open is a cycle.
@@ -119,12 +147,12 @@ export function assertJson(value: unknown, label: string): asserts value is Json
     }
     const problem = notJson(current);
     if (problem !== undefined) {
-      throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" is ${problem}, which JSON does not have`);
+      throw new JsonError("NOT_JSON", `${label}: a value is ${problem}, which JSON does not have`, { pointer: formatPointer(tokens) });
     }
     if (current === null || typeof current !== "object") continue;
     // One object can be at more than one place. Its parts are JSON already.
     if (done.has(current)) continue;
-    if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
+    if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: a value refers to itself`, { pointer: formatPointer(tokens) });
     open.add(current);
     stack.push({ value: current, tokens, leave: true });
     if (Array.isArray(current)) {

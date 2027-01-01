@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { jsonModule } from "./module.js";
-import { assertJson, type JsonValue } from "./value.js";
+import { assertJson, cloneJson, type JsonValue } from "./value.js";
 
 const registry = createRegistry(jsonModule);
 const exec = async (path: string, input: unknown): Promise<unknown> => outputValue(await invokePath<unknown>(path.split("."), input, { registry }), path.split("."));
@@ -23,15 +23,18 @@ const INPUTS: readonly (readonly [string, string, (value: unknown) => unknown])[
   ["yaml.stringify", "value", (value) => ({ value })],
 ];
 
+/** A JSON value with no prototype key: `json.merge` refuses such a key in a patch. */
+const PART = fc.jsonValue({ maxDepth: 2 }).filter((part) => !/"(?:__proto__|constructor|prototype)":/.test(JSON.stringify(part)));
+
 describe("a shared part", () => {
   it.each(INPUTS)("%s takes it in %s, with the result of a copy", async (path, _place, input) => {
     await fc.assert(
-      fc.asyncProperty(fc.jsonValue({ maxDepth: 2 }), async (part) => {
+      fc.asyncProperty(PART, async (part) => {
         const shared = { part };
         const value = { a: shared, b: [shared, { c: shared }] };
-        expect(await exec(path, input(value))).toEqual(await exec(path, input(JSON.parse(JSON.stringify(value)))));
+        expect(await exec(path, input(value))).toEqual(await exec(path, input(cloneJson(value as JsonValue))));
       }),
-      { numRuns: 30 },
+      { numRuns: 100 },
     );
   });
 

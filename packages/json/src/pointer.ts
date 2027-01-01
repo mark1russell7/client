@@ -18,26 +18,26 @@ export function parsePointer(pointer: string, label = "pointer"): string[] {
   }
   if (text === "") return [];
   if (!text.startsWith("/")) {
-    throw new JsonError("INVALID_POINTER", `The ${label} ${JSON.stringify(pointer)} is not a JSON Pointer: it must be "" or start with "/"`);
+    throw new JsonError("INVALID_POINTER", `The ${label} is not a JSON Pointer: it must be "" or start with "/"`, { pointer });
   }
   return text
     .slice(1)
     .split("/")
-    .map((raw) => {
+    .map((raw, index) => {
       let token = raw;
       if (fragment) {
         try {
           token = decodeURIComponent(raw);
         } catch {
-          throw new JsonError("INVALID_POINTER", `The ${label} ${JSON.stringify(pointer)} has a bad percent escape`);
+          throw new JsonError("INVALID_POINTER", `The ${label} has a bad percent escape in token ${index}`, { pointer, text: raw });
         }
       }
       if (/~[^01]|~$/.test(token)) {
-        throw new JsonError("INVALID_POINTER", `The ${label} ${JSON.stringify(pointer)} has a "~" that is not "~0" or "~1"`);
+        throw new JsonError("INVALID_POINTER", `The ${label} has a "~" that is not "~0" or "~1" in token ${index}`, { pointer, text: raw });
       }
       token = token.replace(/~1/g, "/").replace(/~0/g, "~");
       if (PROTOTYPE_KEYS.has(token)) {
-        throw new JsonError("PROTOTYPE_KEY", `The ${label} ${JSON.stringify(pointer)} has the token "${token}", which reaches a prototype`);
+        throw new JsonError("PROTOTYPE_KEY", `The ${label} reaches a prototype with token ${index}`, { pointer, key: token });
       }
       return token;
     });

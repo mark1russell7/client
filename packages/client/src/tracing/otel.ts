@@ -16,6 +16,7 @@ import type { Attributes, Context, Span, SpanOptions, TextMapSetter } from "@ope
 import { errorMessage } from "@mark1russell7/text";
 import type { ServerAddress } from "../client/types.js";
 import { isCallerErrorCode } from "../client/errors/known-codes.js";
+import { callerStatusOf } from "../protocol.js";
 import { newIdempotencyKey } from "../procedures/idempotency.js";
 import { decodeW3cBaggage, extractW3cTraceContext, injectW3cBaggage, injectW3cTraceContext, registeredFields, W3C_FIELDS } from "./w3c-fallback.js";
 
@@ -151,7 +152,7 @@ export function startApiSpan(name: string, kind: SpanKind, parent: Context, attr
  * attributes of `error`, and the status of an error.
  *
  * The rule of OpenTelemetry for a server span: a caller error leaves the status unset. Thus a span
- * of the kind `SERVER` with a caller error (`isCallerErrorCode`) gets the event and the attributes,
+ * of the kind `SERVER` with a caller error (`isCallerErrorCode`, `callerStatusOf`) gets the event and the attributes,
  * and no status. `kind` is the kind of `span`. Without `kind`, each error gives the status of an error.
  */
 export function endApiSpan(span: Span, error?: unknown, kind?: SpanKind): void {
@@ -159,7 +160,7 @@ export function endApiSpan(span: Span, error?: unknown, kind?: SpanKind): void {
     span.recordException(error instanceof Error ? error : String(error));
     const own = (error as { code?: unknown } | null)?.code;
     const code = typeof own === "string" ? own : undefined;
-    if (kind === SpanKind.SERVER && code !== undefined && isCallerErrorCode(code)) setErrorAttributes(span, errorTypeOf(error), code);
+    if (kind === SpanKind.SERVER && code !== undefined && (isCallerErrorCode(code) || callerStatusOf(error) !== undefined)) setErrorAttributes(span, errorTypeOf(error), code);
     else failApiSpan(span, errorTypeOf(error), errorMessage(error), code);
   }
   span.end();

@@ -1243,10 +1243,10 @@ Use with `@mark1russell7/client-connection` for bidirectional RPC:
 import "@mark1russell7/client-connection/register";
 
 // List connected clients
-const { connections } = await client.call(["connection", "list"], {});
+const { connections } = await client.exec(["connection", "list"], {});
 
 // Call procedure on specific client
-const result = await client.call(["connection", "call"], {
+const result = await client.exec(["connection", "call"], {
   clientId: "abc123",
   path: ["render"],
   input: { template: "home" },
@@ -1258,7 +1258,7 @@ Use with `@procedures/shell`:
 ```typescript
 import "@procedures/shell/register";
 
-const result = await client.call(["shell", "run"], {
+const result = await client.exec(["shell", "run"], {
   command: "git",
   args: ["status"],
   cwd: "/path/to/repo",
@@ -1271,7 +1271,7 @@ Use with `@procedures/procedure`:
 ```typescript
 import "@procedures/procedure/register";
 
-const result = await client.call(["procedure", "new"], {
+const result = await client.exec(["procedure", "new"], {
   name: "user.create",
   description: "Create a new user",
 });

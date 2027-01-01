@@ -372,7 +372,7 @@ console.log(connection.remote);
 // }
 
 // Call procedures on the remote peer
-const gitStatus = await connection.client.call(["git", "status"], { cwd: "/path" });
+const gitStatus = await connection.client.exec(["git", "status"], { cwd: "/path" });
 
 // Disconnect
 await connection.disconnect();

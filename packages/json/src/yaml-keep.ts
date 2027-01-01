@@ -3,11 +3,12 @@
  *
  * - A key that is not a string takes its own text in the document: `3.10` stays `3.10`, and `0777` stays `0777`. An empty key is `null`.
  * - Two keys with the same text in one map are an error. Without it, the second value takes the place of the first value.
+ * - A key that is a map or a list, an alias with no anchor, and a number that is not finite are errors with their place.
  * - A value that JSON cannot keep is a warning: a number that loses digits, a tag that has no meaning in JSON, and a directive that the parse
  *   does not know.
  */
 
-import { isAlias, isCollection, isMap, isScalar, isSeq, Scalar, type Document, type LineCounter, type Node, type YAMLMap } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, Scalar, type Alias, type Document, type LineCounter, type Node, type YAMLMap } from "yaml";
 import { JsonError } from "./value.js";
 
 /** The kinds of a warning of the parse. */
@@ -89,14 +90,26 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
     found.push({ code, message, line, column: col, ...(place.document === undefined ? {} : { document: place.document }) });
   };
 
+  /** This function refuses a part of the document, with its place. The message has no part of the text. */
+  const refuse = (message: string, offset: number, key?: string): never => {
+    const { line, col } = place.lines.linePos(offset);
+    throw new JsonError("INVALID_YAML", `${place.label}: ${message} at line ${line}, column ${col}`, { key });
+  };
+
   /** The last node with each anchor, in the order of the text. */
   const anchors = new Map<string, Node>();
   /** The anchors of the keys that have their text now. An alias in the place of a value still has the first value of the key. */
   const keyAnchors = new Map<string, Scalar>();
 
-  /** This function gives the key of a pair its text. A key that is a map or a list stays: the conversion refuses it. */
+  /** The node that an alias names. */
+  const anchorOf = (alias: Alias): Node => anchors.get(alias.source) ?? refuse("An alias has no anchor before it", alias.range?.[0] ?? 0, alias.source);
+
+  /** The maps and the lists that have the current node in them. */
+  const open = new Set<Node>();
+
+  /** This function gives the key of a pair its text. A key that is a map or a list has no text. */
   const keepKey = (key: Node | null): { readonly key: Node | null; readonly name: string | undefined } => {
-    const source = isAlias(key) ? anchors.get(key.source) : key;
+    const source = isAlias(key) ? anchorOf(key) : key;
     const name = source === undefined ? undefined : nameOf(source);
     if (isScalar(key) && key.anchor !== undefined) {
       anchors.set(key.anchor, key);
@@ -114,12 +127,9 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
       const offset = pair.key?.range?.[0] ?? pair.value?.range?.[0] ?? map.range?.[0] ?? 0;
       const { key, name } = keepKey(pair.key);
       pair.key = key;
-      if (name !== undefined && names.has(name)) {
-        const { line, col } = place.lines.linePos(offset);
-        throw new JsonError("INVALID_YAML", `${place.label}: Map keys must be unique at line ${line}, column ${col}`);
-      }
-      if (name !== undefined) names.add(name);
-      else if (isCollection(key)) keep(key);
+      if (name === undefined) refuse("A key is a map or a list, which JSON does not have", offset);
+      if (names.has(name!)) refuse("Map keys must be unique", offset, name);
+      names.add(name!);
       pair.value = keep(pair.value);
     }
   };
@@ -127,6 +137,7 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
   const keep = (node: Node | null): Node | null => {
     if (node === null) return null;
     if (isAlias(node)) {
+      if (open.has(anchorOf(node))) refuse("An alias is inside the value that it names", node.range?.[0] ?? 0, node.source);
       const key = keyAnchors.get(node.source);
       return key === undefined || typeof key.value === "string" ? node : (new Scalar(key.value) as Scalar.Parsed);
     }
@@ -135,9 +146,14 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
       anchors.set(anchor, node);
       keyAnchors.delete(anchor);
     }
-    if (isMap<Node | null, Node | null>(node)) keepMap(node);
-    else if (isSeq<Node | null>(node)) node.items.forEach((item, index) => void (node.items[index] = keep(item)));
-    else if (isScalar(node) && typeof node.value === "number" && Number.isFinite(node.value) && node.source !== undefined && !keepsNumber(node.value, node.source)) {
+    if (isMap<Node | null, Node | null>(node) || isSeq<Node | null>(node)) {
+      open.add(node);
+      if (isMap<Node | null, Node | null>(node)) keepMap(node);
+      else node.items.forEach((item, index) => void (node.items[index] = keep(item)));
+      open.delete(node);
+    } else if (isScalar(node) && typeof node.value === "number" && !Number.isFinite(node.value)) {
+      refuse(`A value is ${String(node.value)}, which JSON does not have`, node.range?.[0] ?? 0);
+    } else if (isScalar(node) && typeof node.value === "number" && node.source !== undefined && !keepsNumber(node.value, node.source)) {
       tell("NUMBER_CHANGED", `JSON has the number ${short(node.source)} as ${String(node.value)}`, node.range?.[0] ?? 0);
     }
     return node;

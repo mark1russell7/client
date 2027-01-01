@@ -122,6 +122,6 @@ Each problem of a parse is also a record: a `code`, the `flag`, the `field` and 
 ```ts
 import "@procedures/cli-kit/register";
 
-const { argv } = await client.call(["cli", "argv"], { command: { path: ["lib", "new"] }, input: { name: "x" } });
+const { argv } = await client.exec(["cli", "argv"], { command: { path: ["lib", "new"] }, input: { name: "x" } });
 // ["lib", "new", "--name=x"]
 ```

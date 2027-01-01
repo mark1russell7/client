@@ -486,6 +486,7 @@ new ProcedureServer({
 ```
 
 - `expose: "all"` is the default. Each error goes to the caller with its code and its message, as before.
+- An error with a code of the application gives HTTP 500. When the cause is a mistake of the caller, the error can have the field `callerStatus`, a number from 400 to 499. HTTP then sends this status, the server span has no error status, and the log gets no line. The other faces send the metadata key `caller-status`. A code of the table keeps its status.
 - `expose: "coded"` sends an error with a known code as it is: its code, its message, its retryable flag and its metadata. A known code is a code of the table or another code of `ERROR_REGISTRY`, for example `CONFLICT` or `BAD_REQUEST`. `isKnownErrorCode(code)` of `@procedures/client` does this check. The class of the error has no effect.
 - The option `codes` adds the codes of the application, for example `codes: ["QUOTA_EXCEEDED"]`. Under `"coded"`, an error with one of these codes goes to the caller as it is.
 - Under `"coded"`, each other error goes to the caller as `INTERNAL_ERROR` with the message `internal error`. It keeps its real retryable flag, because the flag tells nothing private: a transient `ECONNREFUSED` with `retryable: true` stays retryable.

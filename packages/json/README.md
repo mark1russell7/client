@@ -25,11 +25,20 @@ Transforms of JSON values as procedures: a query, a patch, a diff, a merge and a
 Each procedure declares `PURE_EFFECTS`, so a read-only host can start it. The MCP server of `@procedures/bundle-mcp` does not show the `csv` procedures as tools.
 
 ```ts
+import { Client, LocalTransport, PROCEDURE_REGISTRY } from "@procedures/client";
 import "@procedures/json/register";
 
-await client.call(["json", "query"], { value: config, path: "services[*].image" });
-await client.call(["json", "patch"], { value: config, patch: [{ op: "replace", path: "/version", value: 2 }] });
-await client.call(["yaml", "parse"], { text: "name: app\nports: [80, 443]" });
+const client = new Client(new LocalTransport({ registry: PROCEDURE_REGISTRY }));
+const config = { version: 1, services: [{ image: "web:1.0" }] };
+
+await client.exec(["json", "query"], { value: config, path: "services[*].image" });
+// { found: true, value: "web:1.0", matches: [{ pointer: "/services/0/image", value: "web:1.0" }] }
+
+await client.exec(["json", "patch"], { value: config, patch: [{ op: "replace", path: "/version", value: 2 }] });
+// { value: { version: 2, services: [{ image: "web:1.0" }] } }
+
+await client.exec(["yaml", "parse"], { text: "name: app\nports: [80, 443]" });
+// { value: { name: "app", ports: [80, 443] } }
 ```
 
 ## Pointers and paths
@@ -159,11 +168,33 @@ The function `formulaSafe(text)` gives the same guard for one text. Use it for t
 
 ## Errors
 
-Each error is a `JsonError`. A server sends it with its code and its message, and HTTP gives it the status 500. The field `code` tells the kind:
+Each error is a `JsonError`: a mistake of the caller, not a fault of the server. A server sends it with its code and its message.
+
+- Its field `callerStatus` is the HTTP status: 409 for `TEST_FAILED`, and 400 for each other code. The server writes no failure log for it.
+- The message has no text of the caller, because a message goes into the trace. It tells the place: a line, a row or the index of an operation.
+- The field `details` has the text of the caller, and stays in the process: `pointer`, `path`, `key`, `text` and `expected`.
+
+```ts
+import { JsonError, applyPatch } from "@procedures/json";
+
+const messageOf = (run: () => unknown) => {
+  try {
+    return run();
+  } catch (error) {
+    if (!(error instanceof JsonError)) throw error;
+    return [error.code, error.callerStatus, error.details];
+  }
+};
+
+messageOf(() => applyPatch({ stock: 3 }, [{ op: "test", path: "/stock", value: 4 }]));
+// ["TEST_FAILED", 409, { pointer: "/stock", expected: 4 }]
+```
+
+The field `code` tells the kind:
 
 | Code | Cause |
 |---|---|
-| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. The message has the pointer of the value. |
+| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. `details.pointer` has the pointer of the value. |
 | `INVALID_POINTER` | A pointer or a path is not correct. |
 | `PROTOTYPE_KEY` | A pointer, a path or a patch names a prototype key. |
 | `INVALID_PATCH` | An operation is not correct, or its location does not exist. |

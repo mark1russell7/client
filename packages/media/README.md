@@ -178,7 +178,7 @@ The entry `./upload` has `uploadMedia(call, options)`. It operates in a browser 
 ```ts
 import { uploadMedia } from "@procedures/media/upload";
 
-const call = (path: readonly string[], input: unknown) => client.call([...path], input);
+const call = (path: readonly string[], input: unknown) => client.exec([...path], input);
 const bytesOf = async (id: string, range: { start: number; end: number }) =>
   new Uint8Array(await fileOf(id).slice(range.start, range.end).arrayBuffer());
 const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, parallel: 3, signal });
