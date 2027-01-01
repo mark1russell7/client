@@ -22,7 +22,7 @@
  * the lock of another holder gives a log record. `lock-telemetry.ts` tells the names.
  */
 
-import { closeSync, constants, fstatSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { execProgram, type ExecProgramError } from "./command/exec.js";
 import { spawnProgramSync } from "./command/spawn.js";
@@ -57,7 +57,7 @@ export interface ProcessIdentity {
 /** The largest lock file that a waiter reads, in bytes. An owner record has about 200 bytes. */
 export const LOCK_BYTES_MAX: number = 64 * 1024;
 
-/** The code of the error of a lock path that is no regular file, for example a folder or a pipe. */
+/** The code of the error of a lock path that is no regular file, for example a folder, a pipe or a link that leads to no file. */
 export const LOCK_NO_FILE_CODE = "ERR_LOCK_NO_FILE";
 
 /** The code of the error of a lock path whose file is longer than `LOCK_BYTES_MAX`. Such a file is no lock. */
@@ -160,7 +160,8 @@ export function parseOwner(text: string): LockOwner | null {
 }
 
 /**
- * This function reads the place of a lock. A file that goes during the read gives `none`. A path that cannot be a lock gives
+ * This function reads the place of a lock. A file that goes during the read gives `none`. A link that leads to no file is no
+ * such file: a write never makes the lock there, so a new try cannot help. A path that cannot be a lock gives
  * an error with the code `LOCK_NO_FILE_CODE` or `LOCK_TOO_LARGE_CODE`.
  */
 export function readLock(file: string, now: number = Date.now()): LockFound {
@@ -169,8 +170,9 @@ export function readLock(file: string, now: number = Date.now()): LockFound {
   try {
     ({ text, mtimeMs } = readLockText(file));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { kind: "none" };
-    throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw Object.assign(new Error(`The lock path ${file} is a link that leads to no file`), { code: LOCK_NO_FILE_CODE });
+    return { kind: "none" };
   }
   // The time of a file has parts of a ms, and `now` has none. So the time of a new file can be after `now`.
   const ageMs = Math.max(0, now - mtimeMs);
@@ -324,13 +326,13 @@ function takeRemoval(file: string): boolean {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST" && !isLockContention(error)) throw error;
     }
     try {
-      if (Date.now() - statSync(rm).mtimeMs > REMOVE_STALE_MS) {
+      // The age of a link is its own age. So a link that leads to no file goes too.
+      if (Date.now() - lstatSync(rm).mtimeMs > REMOVE_STALE_MS) {
         rmSync(rm, { force: true });
         continue;
       }
     } catch (error) {
-      // The other removal ended between the write and the stat. A link that leads to no file gives this answer each time, so
-      // the time limit applies here too.
+      // The other removal ended between the write and the stat.
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     if (Date.now() >= until) return false;
@@ -440,12 +442,6 @@ function writeNew(file: string, text: string): boolean {
 }
 
 /**
- * The number of new tries at once when the lock file goes between the write and the read. After them, each try has a pause.
- * A link that leads to no file always gives this answer, so a wait with no pause blocks the process for ever.
- */
-const GONE_TRIES = 10;
-
-/**
  * The steps of a wait for a lock. The result is the text of the lock of this process, or null when the tries end.
  * A runner does each step: a pause, or the start time of a process (the runner gives the number or null back).
  */
@@ -456,7 +452,6 @@ export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: numbe
   // A runner that stops the steps before their end has no need for the lock.
   let end: LockWaitEnd = "abandoned";
   let fault: unknown;
-  let gone = 0;
   try {
     for (let attempt = 0; ; attempt++) {
       const text = lockText(selfOwner());
@@ -475,26 +470,19 @@ export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: numbe
         yield { kind: "pause", ms: policy.pauseMs };
         continue;
       }
-      if (found.kind === "none") {
-        if (++gone <= GONE_TRIES) {
-          // A new try at once is not one of the tries of the policy
-          attempt--;
-          continue;
-        }
-      } else {
-        let started = asked?.text === found.text ? asked.started : undefined;
-        let verdict = judgeLock(found, policy, runs, started);
-        if (verdict.kind === "start") {
-          const answer = yield { kind: "start", pid: verdict.pid };
-          started = typeof answer === "number" ? answer : null;
-          asked = { text: found.text, started };
-          verdict = judgeLock(found, policy, runs, started);
-        }
-        // A removal that fails waits as a live lock does, so the loop does not turn without a pause.
-        if (verdict.kind === "free" && removeIfSame(file, found.text)) {
-          wait.freed(verdict.reason, found.ageMs);
-          continue;
-        }
+      if (found.kind === "none") continue;
+      let started = asked?.text === found.text ? asked.started : undefined;
+      let verdict = judgeLock(found, policy, runs, started);
+      if (verdict.kind === "start") {
+        const answer = yield { kind: "start", pid: verdict.pid };
+        started = typeof answer === "number" ? answer : null;
+        asked = { text: found.text, started };
+        verdict = judgeLock(found, policy, runs, started);
+      }
+      // A removal that fails waits as a live lock does, so the loop does not turn without a pause.
+      if (verdict.kind === "free" && removeIfSame(file, found.text)) {
+        wait.freed(verdict.reason, found.ageMs);
+        continue;
       }
       if (attempt >= policy.tries) {
         end = "timeout";

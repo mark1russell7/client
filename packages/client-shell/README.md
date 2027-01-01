@@ -585,7 +585,7 @@ await withFileLock(".git/push.lock", policy, () => push(), () => new Error("Anot
 - A lock of another computer, or a file with another text, has only the rule of its age.
 - The end of the work and the exit of the process remove the lock. A holder removes only a file with its own record.
 - A removal that fails is tried again until the file goes.
-- A lock path that is a folder or a pipe gives the error `ERR_LOCK_NO_FILE`. A file that is too long for a lock gives `ERR_LOCK_TOO_LARGE`. The file stays.
+- A lock path that is a folder, a pipe or a link to no file gives the error `ERR_LOCK_NO_FILE`. A file that is too long for a lock gives `ERR_LOCK_TOO_LARGE`. The file stays.
 
 | Function | What it does |
 |---|---|

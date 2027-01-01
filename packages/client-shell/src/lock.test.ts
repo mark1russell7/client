@@ -1,5 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, lutimesSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -290,23 +290,20 @@ describe("acquireLock", () => {
     expect(readFileSync(file, "utf8")).toBe(other);
   });
 
-  // A write to such a link gives EEXIST, and a read gives ENOENT. Without a pause, the wait blocks its process for ever, so
-  // the wait runs in a child with a time limit.
-  it.skipIf(process.platform === "win32")("waits with pauses for a link that leads to no file, and then the tries end", () => {
+  // A write to such a link gives EEXIST, and a read gives ENOENT. A new try at once blocks the process for ever, so the wait
+  // runs in a child with a time limit.
+  it.skipIf(process.platform === "win32")("gives an error with a code for a link that leads to no file, and does not wait", () => {
     const dir = temp();
     const file = join(dir, "link.lock");
     symlinkSync(join(dir, "nothing"), file);
     const script = [
       `import { acquireLock } from ${JSON.stringify(new URL("../dist/lock.js", import.meta.url).href)};`,
-      `const wait = acquireLock(${JSON.stringify(file)}, ${JSON.stringify(policy)});`,
-      `const steps = [];`,
-      `let next = wait.next();`,
-      `while (!next.done) { steps.push(next.value.kind); next = wait.next(); }`,
-      `console.log(JSON.stringify({ text: next.value, steps }));`,
+      `try { console.log(JSON.stringify(acquireLock(${JSON.stringify(file)}, ${JSON.stringify(policy)}).next())); } catch (error) { console.log(error.code); }`,
     ].join("\n");
     const result = spawnProgramSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 5000 });
     expect(result.error).toBeUndefined();
-    expect(JSON.parse(result.stdout)).toEqual({ text: null, steps: ["pause", "pause", "pause"] });
+    expect(result.stdout).toBe(`${LOCK_NO_FILE_CODE}\n`);
+    expect(() => readLock(file)).toThrow(expect.objectContaining({ code: LOCK_NO_FILE_CODE }));
   });
 
   it.skipIf(process.platform === "win32")("does not block the process when the removal lock is a link that leads to no file", () => {
@@ -322,6 +319,19 @@ describe("acquireLock", () => {
     expect(result.error).toBeUndefined();
     expect(result.stdout).toBe("false\n");
     expect(existsSync(file)).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("removes an old removal lock that is a link to no file, by the age of the link", () => {
+    const dir = temp();
+    const file = join(dir, "x.lock");
+    const text = lockText(owner({}));
+    writeFileSync(file, text);
+    symlinkSync(join(dir, "nothing"), removalLock(file));
+    const old = (Date.now() - 2 * REMOVE_STALE_MS) / 1000;
+    lutimesSync(removalLock(file), old, old);
+    expect(removeIfSame(file, text)).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect(() => lstatSync(removalLock(file))).toThrow(expect.objectContaining({ code: "ENOENT" }));
   });
 
   it("asks one time for the start time of an old live owner, and removes the lock of a new process with its ID", () => {
