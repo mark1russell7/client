@@ -84,6 +84,18 @@ Each call of a hand-written procedure gives an internal span, one point of the h
 
 No signal holds an id of the graph. The library itself has no telemetry.
 
+## The speed of a call
+
+A test of the package times `highways.route` against the router of the library, on a graph with 10 boxes and on one with 40 boxes. A call can take at most 1.5 times the time of the library. `@mark1russell7/rigor-bench` gives the verdict, with a second run of the library as the noise.
+
+The test reads a clock, so only CI starts it. To start it on one computer, use this command in `packages/highways`:
+
+```bash
+CI=1 pnpm exec vitest run bench
+```
+
+A second test gives the gate a call that routes the graph two times. It passes only when the gate fails.
+
 ## The functions with no procedure
 
 142 functions have no generated procedure. JSON cannot carry a function, a class instance or an object with methods. The file `wraps.unwrapped.json` gives the reason for each one.
