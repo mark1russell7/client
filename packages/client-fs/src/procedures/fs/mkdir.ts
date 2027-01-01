@@ -42,9 +42,13 @@ export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promi
   // The last name `.` or `..` is no new folder, so one call makes the folders and tells if it made one
   const last = basename(path);
   if (recursive && (last === "." || last === "..")) return { path, created: (await fsMkdir(path, { recursive })) !== undefined };
-  if (recursive) await fsMkdir(dirname(path), { recursive });
   try {
-    await fsMkdir(path);
+    await fsMkdir(path).catch(async (error: unknown) => {
+      if (!recursive || !isNoEntry(error)) throw error;
+      // Only a missing parent needs this call: Windows refuses it for the root of a drive
+      await fsMkdir(dirname(path), { recursive });
+      await fsMkdir(path);
+    });
     return { path, created: true };
   } catch (error) {
     // Another call made the entry after the first look

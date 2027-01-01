@@ -42,13 +42,17 @@ export interface RunningEdit {
   active: boolean;
 }
 
-/** This function refuses an edit of a path in the transform of an edit of the same path. Each of the two waits for the other. */
-function refuseNested(key: string, path: string, outer: RunningEdit | undefined): void {
-  for (let edit = outer; edit !== undefined; edit = edit.outer) {
-    if (!edit.active || edit.key !== key) continue;
-    const message = `editFile: an edit of ${JSON.stringify(path)} runs in the transform of an edit of the same file. Return the new text from the transform.`;
-    throw Object.assign(new Error(message), { code: NESTED_EDIT, path });
-  }
+/** This function gives the keys of the active edits, from `edit` to the first one. */
+function activeKeys(edit: RunningEdit | undefined): string[] {
+  const keys: string[] = [];
+  for (let at = edit; at !== undefined; at = at.outer) if (at.active) keys.push(at.key);
+  return keys;
+}
+
+/** This function gives the error of an edit in the transform of an edit of the same path. Each of the two waits for the other. */
+function nestedEdit(path: string): Error {
+  const message = `editFile: an edit of ${JSON.stringify(path)} runs in the transform of an edit of the same file. Return the new text from the transform.`;
+  return Object.assign(new Error(message), { code: NESTED_EDIT, path });
 }
 
 /**
@@ -113,9 +117,12 @@ export async function editFile(
   const target = resolve(path);
   const pathLock = sharedState("paths", () => new KeyedLock());
   const running = sharedState("edits", () => new AsyncLocalStorage<RunningEdit>());
+  // The start of the call decides, because the outer edit can end while the key waits for the disk
+  const outer = running.getStore();
+  const outerKeys = activeKeys(outer);
   const key = await lockKeyOf(target);
-  const edit: RunningEdit = { key, outer: running.getStore(), active: true };
-  refuseNested(key, target, edit.outer);
+  if (outerKeys.includes(key)) throw nestedEdit(target);
+  const edit: RunningEdit = { key, outer, active: true };
   const release = await pathLock.acquire(key, { signal });
   try {
     const encoding = write.encoding ?? "utf8";

@@ -14,7 +14,7 @@ import { listFolder } from "./procedures/fs/readdir.js";
 import { ReaddirOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
-const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[] }));
+const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "" }));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -36,14 +36,19 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     const entries = await actual.readdir(...args);
     return calls.disorder ? [...entries].reverse() : entries;
   }) as unknown as typeof actual.readdir;
-  const mocked = { ...actual, realpath, stat, readdir: list };
+  const make = (async (...args: Parameters<typeof actual.mkdir>) => {
+    // Windows refuses a recursive mkdir of the root of a drive
+    if (args[0] === calls.drive) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+    return actual.mkdir(...args);
+  }) as typeof actual.mkdir;
+  const mocked = { ...actual, realpath, stat, readdir: list, mkdir: make };
   return { ...mocked, default: mocked };
 });
 
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "client-fs-functions-"));
-  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [] });
+  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [], drive: "" });
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -68,7 +73,30 @@ describe("a function of the package root", () => {
   });
 });
 
+describe("fs.mkdir", () => {
+  it("does not make a parent that exists, because Windows refuses it for the root of a drive", async () => {
+    calls.drive = root;
+    const path = join(root, "build");
+    expect(await mkdir({ path, recursive: true })).toEqual({ path, created: true });
+  });
+});
+
 describe("fs.readdir", () => {
+  it.skipIf(process.platform === "win32").each(["plain", "rooted"] as const)("gives the other entries when a link has no target: %s", async (kind) => {
+    writeFileSync(join(root, "file"), "12345");
+    symlinkSync("loop", join(root, "loop"));
+    symlinkSync("absent", join(root, "lost"));
+    symlinkSync("file/below", join(root, "through"));
+    const list = kind === "plain" ? readdir : rootedHandlers(root).readdir;
+    const { entries } = await list({ path: root, recursive: false, includeStats: true });
+    expect(entries.map((entry) => [entry.name, entry.type, entry.stats?.size])).toEqual([
+      ["file", "file", 5],
+      ["loop", "symlink", undefined],
+      ["lost", "symlink", undefined],
+      ["through", "symlink", undefined],
+    ]);
+  });
+
   it("sorts the entries of each folder by name, whatever the order of the disk", async () => {
     calls.disorder = true;
     for (const name of ["b", "a", "C"]) mkdirSync(join(root, name));
