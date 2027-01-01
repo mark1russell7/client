@@ -8,6 +8,7 @@
 
 import { closeSync, fstatSync, fsyncSync, ftruncateSync, openSync, readSync, writeSync } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
+import { isNoEntry } from "../path-error.js";
 import { perform, runAsync, runSync } from "./steps.js";
 
 /** What `healNdjsonTail()` did: nothing, a cut of a partial last line, or a newline after a complete last record. */
@@ -49,7 +50,10 @@ export interface HealNdjsonTailOptions {
   lastLine?: boolean | undefined;
 }
 
-/** The code of the error of a last line that is longer than `maxLineBytes`. */
+/**
+ * The code of the error of a last line that is longer than `maxLineBytes`. The exact length in the field
+ * `lineBytes` is deprecated: a later release gives a lower bound there.
+ */
 export const NDJSON_LINE_TOO_LONG = "ERR_NDJSON_LINE_TOO_LONG";
 
 const NEWLINE = 0x0a;
@@ -182,11 +186,6 @@ function missing(options: HealNdjsonTailOptions): NdjsonTailResult {
   return { action: "none", bytes: 0, size: 0, ...(options.lastLine === true ? { lastLine: undefined } : {}) };
 }
 
-/** True for the error of a file that does not exist. */
-function isMissing(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === "ENOENT";
-}
-
 const NEWLINE_BYTES = Uint8Array.of(NEWLINE);
 
 /** The async operations on the open file, with a `FileHandle`. */
@@ -250,7 +249,7 @@ export async function healNdjsonTail(path: string, options: HealNdjsonTailOption
   try {
     handle = await open(path, "r+");
   } catch (error) {
-    if (isMissing(error)) return missing(options);
+    if (isNoEntry(error)) return missing(options);
     throw error;
   }
   try {
@@ -269,7 +268,7 @@ export function healNdjsonTailSync(path: string, options: HealNdjsonTailOptions 
   try {
     fd = openSync(path, "r+");
   } catch (error) {
-    if (isMissing(error)) return missing(options);
+    if (isNoEntry(error)) return missing(options);
     throw error;
   }
   try {

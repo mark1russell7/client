@@ -160,7 +160,7 @@ describe("fs.rm", () => {
   });
 
   it("keeps a folder that is not empty without recursive", async () => {
-    await expect(call("fs.rm", { path: join(dir, "sub") })).rejects.toThrow();
+    await expect(call("fs.rm", { path: join(dir, "sub") })).rejects.toMatchObject({ code: "ERR_FS_EISDIR" });
     expect(readFileSync(join(dir, "sub", "b.txt"), "utf8")).toBe("beta");
   });
 });
