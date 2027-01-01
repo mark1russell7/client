@@ -219,7 +219,7 @@ const result = confineToRoot(registry, "/work/project", { limits });
 
 ## The inputs and the types
 
-An input drops a field that it does not know, for example `recursiv`. **Deprecated:** a later version refuses such a field with the code `VALIDATION_ERROR`. Give each call only the fields of its input.
+An input takes only its own fields. A call with an unknown field, for example `recursiv`, gives the code `VALIDATION_ERROR`, and the error names the field.
 
 The entry `@procedures/fs/types` has the input type, the output type and the schema of each procedure, with the prefix `Fs`. It registers nothing. A handler of another package gives its client the type `FsClient`:
 

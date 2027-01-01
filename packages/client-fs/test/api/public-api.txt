@@ -652,7 +652,7 @@ export declare const CopyInputSchema: z.ZodObject<{
     dest: z.ZodString;
     recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsCopyOutput#CopyOutput
 export interface CopyOutput {
@@ -666,7 +666,7 @@ export declare const CopyOutputSchema: z.ZodType<CopyOutput>;
 ### ./types:FsExistsInputSchema#ExistsInputSchema
 export declare const ExistsInputSchema: z.ZodObject<{
     path: z.ZodString;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsExistsOutput#ExistsOutput
 export type ExistsOutput = {
@@ -695,7 +695,7 @@ export declare const GlobInputSchema: z.ZodObject<{
     dot: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     ignore: z.ZodOptional<z.ZodArray<z.ZodString>>;
     maxEntries: z.ZodOptional<z.ZodNumber>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsGlobOutput#GlobOutput
 export interface GlobOutput {
@@ -728,7 +728,7 @@ export interface MissingJsonOutput {
 export declare const MkdirInputSchema: z.ZodObject<{
     path: z.ZodString;
     recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsMkdirOutput#MkdirOutput
 export interface MkdirOutput {
@@ -744,7 +744,7 @@ export declare const MoveInputSchema: z.ZodObject<{
     src: z.ZodString;
     dest: z.ZodString;
     overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsMoveOutput#MoveOutput
 export interface MoveOutput {
@@ -763,14 +763,14 @@ export declare const ReadInputSchema: z.ZodObject<{
     length: z.ZodOptional<z.ZodNumber>;
     maxBytes: z.ZodOptional<z.ZodNumber>;
     allowMissing: z.ZodOptional<z.ZodBoolean>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsReadJsonInputSchema#ReadJsonInputSchema
 export declare const ReadJsonInputSchema: z.ZodObject<{
     path: z.ZodString;
     maxBytes: z.ZodOptional<z.ZodNumber>;
     allowMissing: z.ZodOptional<z.ZodBoolean>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsReadJsonOutput#ReadJsonOutput
 export interface ReadJsonOutput {
@@ -806,7 +806,7 @@ export declare const ReaddirInputSchema: z.ZodObject<{
     recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     includeStats: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     maxEntries: z.ZodOptional<z.ZodNumber>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsReaddirOutput#ReaddirOutput
 export interface ReaddirOutput {
@@ -822,7 +822,7 @@ export declare const RmInputSchema: z.ZodObject<{
     path: z.ZodString;
     recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     force: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsRmOutput#RmOutput
 export interface RmOutput {
@@ -836,7 +836,7 @@ export declare const RmOutputSchema: z.ZodType<RmOutput>;
 ### ./types:FsStatInputSchema#StatInputSchema
 export declare const StatInputSchema: z.ZodObject<{
     path: z.ZodString;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsStatOutput#StatOutput
 export interface StatOutput {
@@ -862,7 +862,7 @@ export declare const WriteInputSchema: z.ZodObject<{
         append: "append";
         create: "create";
     }>>>;
-}>;
+}, z.core.$strict>;
 
 ### ./types:FsWriteOutput#WriteOutput
 export interface WriteOutput {
