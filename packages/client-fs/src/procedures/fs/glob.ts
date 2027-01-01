@@ -3,7 +3,8 @@
  *
  * Find files matching glob pattern
  *
- * The matches are relative to `cwd` (or absolute with `absolute: true`), with "/" separators.
+ * The matches are relative to `cwd`, with "/" separators. With `absolute: true`, they are absolute paths
+ * with the separator of the system, as the paths of the other procedures.
  * `ignore` removes the matches of its patterns and does not enter the folders that they match.
  * A `cwd` that does not exist gives `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`.
  *
@@ -11,13 +12,16 @@
  */
 
 import { resolve } from "node:path";
-import type { GlobInput, GlobOutput } from "../../types.js";
+import type * as z from "zod";
+import { GLOB_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { GlobInput, GlobInputSchema, GlobOutput } from "../../types.js";
 import { endAtStop, type StopContext } from "../../stop.js";
 import { GLOB, search } from "./search.js";
 
 /**
  * Find files matching glob pattern
  */
-export function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput> {
-  return endAtStop(ctx?.signal, GLOB, () => search(input, resolve(input.cwd ?? process.cwd()), undefined, ctx?.signal));
+export function glob(input: z.input<typeof GlobInputSchema>, ctx?: StopContext): Promise<GlobOutput> {
+  const full = withDefaults<GlobInput, keyof typeof GLOB_DEFAULTS>(GLOB_DEFAULTS, input);
+  return endAtStop(ctx?.signal, GLOB, () => search(full, resolve(full.cwd ?? process.cwd()), undefined, ctx?.signal));
 }
