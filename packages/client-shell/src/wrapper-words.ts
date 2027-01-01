@@ -33,6 +33,8 @@ const WRAPPERS: ReadonlyMap<string, Wrapper> = new Map([
   ["nohup", wrapper()],
   ["setsid", wrapper()],
   ["stdbuf", wrapper("-i --input -o --output -e --error")],
+  // The words after the options are the user and the parameters of the shell, so only the text of `-c` is a command
+  ["su", wrapper("-g --group -G --supp-group -s --shell -w --whitelist-environment", Number.POSITIVE_INFINITY, "", "-c --command --session-command")],
   ["sudo", wrapper("-a -C -D -g -h -p -R -r -T -t -U -u --auth-type --close-from --chdir --group --host --prompt --chroot --role --command-timeout --type --other-user --user", 0, "-e -l -v --edit --list --validate")],
   ["taskset", wrapper("", 1, "-p --pid")],
   ["time", wrapper("-f --format -o --output")],
@@ -87,8 +89,15 @@ export function wrappedBy(name: string, words: readonly string[], raws: readonly
       for (const [at, option] of names.entries()) {
         if (stops.has(option)) return undefined;
         if (shell && option === "-c") commands = true;
+        if (shell && !long) {
+          // A shell takes the value of `-o` from the next word, and the other letters of `-oe pipefail` are options
+          if (values.has(option)) i++;
+          continue;
+        }
         const joined = long ? (word.includes("=") ? word.slice(option.length + 1) : "") : word.slice(at + 2);
-        if (texts.has(option)) return joined === "" ? text(i + 1) : text(i, word.length - joined.length);
+        // `env -S` joins its text with the words after it. The text of `-c` is one word.
+        const to = (place: number): number => (name === "env" ? words.length : place + 1);
+        if (texts.has(option)) return joined === "" ? text(i + 1, 0, to(i + 1)) : text(i, word.length - joined.length, to(i));
         if (!values.has(option)) continue;
         if (joined === "") i++;
         break;

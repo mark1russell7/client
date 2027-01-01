@@ -68,6 +68,10 @@ describe("execProgram", () => {
     expect(error.code === null || typeof error.code === "number").toBe(true);
   });
 
+  it.each([-1, Number.NaN])("refuses the maxBuffer %s, and starts nothing", async (maxBuffer) => {
+    await expect(execProgram("no-such-program-of-this-test", [], { maxBuffer })).rejects.toMatchObject({ name: "RangeError", code: "ERR_OUT_OF_RANGE", message: `The option maxBuffer is ${maxBuffer}. Use a number of 0 or more.` });
+  });
+
   it("stops a program that writes more than maxBuffer", async () => {
     const error = (await execProgram(process.execPath, node("process.stdout.write('x'.repeat(5000)); setTimeout(() => {}, 20000)"), { maxBuffer: 1000 }).catch((e: unknown) => e)) as ExecProgramError;
     expect(error).toBeInstanceOf(RangeError);

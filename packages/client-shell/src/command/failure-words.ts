@@ -67,7 +67,13 @@ const JOINED_PASSWORD = /(?:^|[\\/\s])(?:mysql|mysql(?:admin|binlog|check|dump|i
 function joinedPasswords(command: string, args: readonly string[]): string[] {
   const line = [command, ...args];
   const client = line.findIndex((word) => JOINED_PASSWORD.test(word));
-  return client < 0 ? [] : line.slice(client + 1).flatMap((arg) => (/^-p./.test(arg) ? [arg.slice(2).replace(/^=/, "")] : []));
+  // A command in one text, for example of `sh -c`: the words of the text, with no quotes
+  const texts = line.filter((word) => /\s/.test(word)).flatMap((word) => {
+    const text = word.slice(0, SCAN_MAX);
+    if (!text.split(/[\s;&|()"'\x60]+/).some((each) => JOINED_PASSWORD.test(each))) return [];
+    return [...text.matchAll(/(?<=\s)["']?-p=?(?:'([^'\n]+)'|"([^"\n]+)"|([^\s;&|)"']+))/g)].map(([, single, double, plain]) => (single ?? double ?? plain)!);
+  });
+  return client < 0 ? texts : [...texts, ...line.slice(client + 1).flatMap((arg) => (/^-p./.test(arg) ? [arg.slice(2).replace(/^=/, "")] : []))];
 }
 
 /** This function gives the known secrets of a command: from its arguments, its environment, its input and its caller. */

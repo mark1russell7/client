@@ -388,6 +388,10 @@ describe("a program that a wrapper starts", () => {
     // A sign of a redirection in quotes is a part of an argument.
     ["sh -c '>log git a'; bash -c '2>/dev/null git b --force'; eval '>f git c'", [["a"], ["b", "--force"], ["c"]]],
     ['sh -c ">log git a" 2>f; sh > f -c "git b"; sudo >"a b" git c; sudo > "a b" git d', [["a"], ["b"], ["c"], ["d"]]],
+    // A shell takes the value of `-o` from the next word.
+    ["bash -oe pipefail -c 'git a'; bash -oec pipefail 'git b'; bash -eo pipefail -c 'git c'", [["a"], ["b"], ["c"]]],
+    ["su me -c 'git a'; su -c 'git b' me; su - me --command='git c'; su -s /bin/sh me -c 'git d' x", [["a"], ["b"], ["c"], ["d"]]],
+    ["su git; su me git", []],
     // A wrapper in a wrapper.
     ["sudo env X=1 timeout 5 git a 'b c'", [["a", "b c"]]],
     // The text of a shell and of `eval` is a command.

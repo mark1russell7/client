@@ -84,6 +84,11 @@ describe("the known secrets", () => {
       expect(failureWords(text, { command, args: [`-p${SECRET}`, "app"] }), command).not.toContain(SECRET);
     }
     expect(failureWords(text, { command: "docker", args: ["exec", "db", "mysql", `-p${SECRET}`] })).not.toContain(SECRET);
+    // The command of `shell.exec` is one text
+    for (const word of [`-p${SECRET}`, `-p'${SECRET}'`, `"-p${SECRET}"`, `-p=${SECRET};`]) {
+      expect(failureWords(text, { command: "/bin/sh", args: ["-c", `cd db && mysql -u app ${word} app`] }), word).not.toContain(SECRET);
+    }
+    expect(failureWords("no folder docs", { command: "/bin/sh", args: ["-c", "mkdir -pdocs docs"] })).toBe("no folder docs");
     expect(knownSecrets({ command: "mongodump", args: [`-p=${SECRET}`] })).toContain(SECRET);
     // The same option of other programs is a port or a path
     expect(knownSecrets({ command: "psql", args: ["-p54321"] })).not.toContain("54321");
