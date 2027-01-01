@@ -143,7 +143,7 @@ const decision = frameRefusal(response.headers, { ancestor: "http://127.0.0.1:30
 
 ### A long call to a known address
 
-The global `fetch` of Node.js ends a request when its answer does not start in 300 seconds. `longFetch(url, init)` has the arguments, the answers and the errors of `fetch`, and it has no such limit. Only the signal ends the wait.
+The global `fetch` of Node.js ends a request when its answer does not start in 300 seconds. `longFetch(url, init)` has the arguments, the answers and the errors of `fetch`, and it has no such limit. The signal ends the wait. A connection that does not open in 10 seconds is an error. TCP keep-alive finds a host that goes away during the wait.
 
 `longFetch` has no host policy. Use it only for an address in the configuration of the host, for example the address of a peer. For a URL of a caller, use `createHostFetch()`.
 

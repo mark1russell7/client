@@ -7,7 +7,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServer, type RequestListener } from "node:http";
 import { Socket, type AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
+import type { Fault, FaultAction, FaultPoint } from "@mark1russell7/rigor-chaos";
+import { startFaultProxy } from "@mark1russell7/rigor-proxy";
 import { longFetch } from "./long-fetch.js";
+
+// The look-up of a name has no network here: each name is unknown
+vi.mock("node:dns/promises", async (original) => ({
+  ...(await original<typeof import("node:dns/promises")>()),
+  lookup: (name: string) => Promise.reject(Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), { code: "ENOTFOUND" })),
+}));
 
 let cleanups: Array<() => unknown> = [];
 
@@ -87,11 +95,29 @@ describe("the fetch with no time limit for the answer", () => {
   });
 
   it("gives the code of a name that does not exist at the place where the global fetch gives it", async () => {
-    for (const send of [longFetch, fetch]) {
-      const error = (await errorOf(send("http://no-such-host.invalid/"))) as Error & { cause: { code: string } };
-      expect([error.name, error.message]).toEqual(["TypeError", "fetch failed"]);
-      // A computer with no name server gives EAI_AGAIN
-      expect(error.cause.code).toMatch(/^(ENOTFOUND|EAI_AGAIN)$/);
+    const error = (await errorOf(longFetch("http://no-such-host.invalid/"))) as Error & { cause: { code: string } };
+    expect([error.name, error.message, error.cause.code]).toEqual(["TypeError", "fetch failed", "ENOTFOUND"]);
+  });
+
+  it("fails when the connection does not open in 10 seconds, and starts the keep-alive of the socket", async () => {
+    const connect = vi.spyOn(Socket.prototype, "connect").mockImplementation(function (this: Socket) {
+      // The state of a socket whose host drops each packet
+      return Object.assign(this, { connecting: true });
+    });
+    const keepAlive = vi.spyOn(Socket.prototype, "setKeepAlive");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let ended = false;
+      const failed = errorOf(longFetch("http://192.0.2.1/")).finally(() => (ended = true));
+      await vi.waitFor(() => expect(keepAlive).toHaveBeenCalledWith(true, 30_000));
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(ended).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(((await failed) as Error & { cause: { code: string } }).cause.code).toBe("ETIMEDOUT");
+    } finally {
+      vi.useRealTimers();
+      connect.mockRestore();
+      keepAlive.mockRestore();
     }
   });
 
@@ -185,5 +211,42 @@ describe("the fetch with no time limit for the answer", () => {
     const error = await errorOf(longFetch(url));
     expect(error).toBeInstanceOf(TypeError);
     expect((error as Error).cause).toBeInstanceOf(RangeError);
+  });
+});
+
+describe("the fetch with no time limit on a faulty network", () => {
+  /** This function starts a server behind a proxy that puts one fault into the first connection. */
+  async function faulty(fault: Omit<FaultPoint, "connection"> & FaultAction): Promise<{ url: string; faults: () => string[] }> {
+    const target = new URL(await serve((_request, response) => response.end("x".repeat(1000))));
+    const plan = { format: "rigor-faults/1", seed: null, faults: [{ connection: 0, ...fault } as Fault] } as const;
+    const proxy = await startFaultProxy({ target: { port: Number(target.port) }, plan });
+    cleanups.push(() => proxy.close());
+    return { url: `http://127.0.0.1:${proxy.port}/`, faults: () => proxy.records.map((record) => JSON.stringify(record)) };
+  }
+
+  it.each([
+    ["a reset before the answer", { direction: "up", at: { byte: 0 }, kind: "reset" }, "ECONNRESET"],
+    ["a cut before the answer", { direction: "up", at: { byte: 0 }, kind: "cut" }, "ECONNRESET"],
+  ] as const)("gives the network error of %s, and the next call works", async (_name, fault, code) => {
+    const { url, faults } = await faulty(fault);
+    expect(await errorOf(longFetch(url))).toMatchObject({ name: "TypeError", message: "fetch failed", cause: { code } });
+    expect(faults()).toHaveLength(1);
+    expect(await (await longFetch(url)).text()).toBe("x".repeat(1000));
+  });
+
+  it("fails when a reset comes in the middle of the answer, and does not give a part of it", async () => {
+    const { url, faults } = await faulty({ direction: "down", at: { byte: 300 }, kind: "reset" });
+    expect(await errorOf(longFetch(url).then((response) => response.text()))).toBeInstanceOf(Error);
+    expect(faults()).toHaveLength(1);
+  });
+
+  it("ends a stalled call with the reason of the signal", async () => {
+    const { url, faults } = await faulty({ direction: "down", at: { byte: 0 }, kind: "stall", ms: 600_000 });
+    const stop = new AbortController();
+    const failed = errorOf(longFetch(url, { signal: stop.signal }).then((response) => response.text()));
+    await vi.waitFor(() => expect(faults()).toHaveLength(1));
+    const reason = new Error("the caller stopped");
+    stop.abort(reason);
+    expect(await failed).toBe(reason);
   });
 });

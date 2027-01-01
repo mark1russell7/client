@@ -22,6 +22,9 @@ const EACH_HOST = createHostPolicy({ allow: ["0.0.0.0/0", "::/0"], loopbackWaitM
 /** The most redirects that the global `fetch` follows. */
 const MAX_REDIRECTS = 20;
 
+/** A dead host: the limit of the connection is the one of the global `fetch`, and the keep-alive finds a host that goes away. */
+const CHECKS = { connectTimeoutMs: 10_000, keepAliveMs: 30_000 };
+
 /** The statuses whose response has no body. The `Response` constructor refuses a body for them. */
 const NO_BODY: ReadonlySet<number> = new Set([204, 205, 304]);
 
@@ -50,8 +53,9 @@ function webBody(body: Readable, signal: AbortSignal | undefined): ReadableStrea
 }
 
 /**
- * This function sends a request as the global `fetch` does, with no time limit for the answer. Only
- * the signal of the request ends the wait. It follows the redirects and decodes the body as `fetch`
+ * This function sends a request as the global `fetch` does, with no time limit for the answer. The
+ * signal of the request ends the wait. A connection that does not open in 10 seconds is an error, and TCP
+ * keep-alive finds a host that goes away during the wait. It follows the redirects and decodes the body as `fetch`
  * does. It fails with the reason of the signal, or with a `TypeError` whose cause is the error of the network.
  */
 export const longFetch: typeof fetch = async (input, init) => {
@@ -62,7 +66,7 @@ export const longFetch: typeof fetch = async (input, init) => {
   const scope = new CallScope(["fetch"], { signal }, {});
   const headers = { "accept-encoding": "gzip, deflate, br", ...Object.fromEntries(request.headers) };
   try {
-    const opened = await exchange({ url: new URL(request.url), method: request.method, headers, body, redirect: request.redirect, maxRedirects: MAX_REDIRECTS }, EACH_HOST, scope);
+    const opened = await exchange({ url: new URL(request.url), method: request.method, headers, body, redirect: request.redirect, maxRedirects: MAX_REDIRECTS, checks: CHECKS }, EACH_HOST, scope);
     const { response } = opened;
     response.once("close", () => scope.dispose());
     const status = response.statusCode ?? 0;
