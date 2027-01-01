@@ -74,7 +74,7 @@ describe("fs.read.json", () => {
     writeFileSync(path, "hunter2");
     const word = await failure("fs.read.json", { path });
     expect(word).toMatchObject({ code: "ERR_FS_INVALID_JSON", path });
-    writeFileSync(path, "x in JSON at position 4821");
+    writeFileSync(path, "x at position 4821");
     const quoted = await failure("fs.read.json", { path });
     expect(quoted).toMatchObject({ code: "ERR_FS_INVALID_JSON", path });
     expect(quoted).not.toHaveProperty("position");
