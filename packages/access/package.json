@@ -43,6 +43,11 @@
       "import": "./dist/app-rights.js",
       "default": "./dist/app-rights.js"
     },
+    "./rights": {
+      "types": "./dist/rights.d.ts",
+      "import": "./dist/rights.js",
+      "default": "./dist/rights.js"
+    },
     "./module": {
       "types": "./dist/module.d.ts",
       "import": "./dist/module.js",
@@ -89,7 +94,8 @@
   "client": {
     "procedures": "./dist/register.js",
     "browser": [
-      "./app-rights"
+      "./app-rights",
+      "./rights"
     ]
   },
   "dependencies": {

@@ -1,0 +1,65 @@
+/**
+ * What one person can do in a store: the join of the access rules with the rights that the host gives the person.
+ *
+ * - A part with a rule takes only its rule. A part with no rule takes the rule of its parent: a field of its container, and a
+ *   container of the store. With no rule at all, the rights of the host decide.
+ * - A rule narrows, and it does not widen: the person has no right that the host does not give.
+ * - A right in a field also needs the same right in its container.
+ * - An owner has each right, also when the rules are broken. Thus an owner can correct them.
+ */
+
+import { Access } from "@procedures/access/rights";
+import type { CatalogReads } from "../define/part.js";
+import type { DraftReach } from "../migrate/draft.js";
+import { scopeOf, STORE_RIGHTS, type StoreRight, type StoreRules } from "./rules.js";
+
+/** A person as the rules see one. */
+export interface StorePerson {
+  /** The holders that name the person in a rule, for example a role and `person:<id>`. */
+  readonly holders: readonly string[];
+  /** The most rights of the person. The host gives them, for example from a role. */
+  readonly most: readonly StoreRight[];
+  /** An owner has each right. */
+  readonly owner?: boolean | undefined;
+}
+
+/** What one person can do in one store. */
+export interface StoreReach {
+  /** False when no rule can bind the person. Then the rights of the host decide alone. */
+  readonly bound: boolean;
+  /** This function tells if the person has a right in the store, in a container, or in a field of a container. */
+  readonly can: (right: StoreRight, container?: string, field?: string) => boolean;
+}
+
+const RIGHTS = { all: STORE_RIGHTS, implies: { write: ["read"], define: ["read"], connect: ["read"] } };
+
+/** This function gives the reach of a person in a store. */
+export function storeReach(rules: StoreRules, person: StorePerson): StoreReach {
+  if (person.owner === true) return { bound: false, can: () => true };
+  if (rules === "broken") return { bound: true, can: () => false };
+  const holders = new Set(person.holders);
+  const engine = new Access({
+    rights: RIGHTS,
+    parent: (scope) => (scope.includes("/") ? scope.slice(0, scope.lastIndexOf("/")) : undefined),
+    fallback: () => person.most,
+    names: (holder) => holders.has(holder),
+    superuser: () => false,
+  });
+  const most = engine.implied(person.most);
+  if (rules.length === 0) return { bound: false, can: (right) => most.has(right) };
+  const lists = new Map(rules.map(({ container, field, access }) => [scopeOf(container, field), { access: access.map(({ who, rights }) => ({ principal: who, rights })) }] as const));
+  const has = (right: StoreRight, scope: string): boolean => engine.can(right, scope, {}, lists);
+  return {
+    bound: true,
+    can: (right, container, field) => most.has(right) && has(right, scopeOf(container)) && (field === undefined || has(right, scopeOf(container, field))),
+  };
+}
+
+/** This function gives the test of `readablePart` for a person. The part of the catalog also has no formula that reads a hidden field. */
+export const readsOfReach =
+  ({ can }: StoreReach): CatalogReads =>
+  (container, field) =>
+    can("read", container.id, field?.id);
+
+/** This function gives the rights of a person for `checkDraft`, the check of a change of the definitions. */
+export const draftReachOf = (reach: StoreReach): DraftReach => ({ reads: readsOfReach(reach), defines: (container) => reach.can("define", container?.id) });

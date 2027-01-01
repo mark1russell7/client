@@ -210,6 +210,20 @@ rightOfProcedure: ./app-rights#rightOfProcedure
 rightsOfCall: ./app-rights#rightsOfCall
 rightsOfProcedures: ./app-rights#rightsOfProcedures
 
+## ./rights (dist/rights.d.ts): names
+
+Access: .#Access
+AccessContext: .#AccessContext
+AccessEntry: .#AccessEntry
+AccessList: .#AccessList
+AccessLists: .#AccessLists
+AccessPolicy: .#AccessPolicy
+AccessSubject: .#AccessSubject
+DEFAULT_RIGHTS: .#DEFAULT_RIGHTS
+Right: .#Right
+RightsModel: .#RightsModel
+asAccessList: .#asAccessList
+
 ## ./module (dist/module.d.ts): names
 
 PEOPLE_MODULE_NAME: .#PEOPLE_MODULE_NAME
