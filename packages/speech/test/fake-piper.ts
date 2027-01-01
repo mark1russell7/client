@@ -5,24 +5,11 @@
 
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { wavOf } from "./recordings.js";
 
 /** This function gives a WAV file with silence (16-bit PCM, mono). */
 export function silence(seconds: number, sampleRate = 22_050): Buffer {
-  const data = Math.round(seconds * sampleRate) * 2;
-  const wav = Buffer.alloc(44 + data);
-  wav.write("RIFF", 0, "latin1");
-  wav.writeUInt32LE(36 + data, 4);
-  wav.write("WAVEfmt ", 8, "latin1");
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(sampleRate, 24);
-  wav.writeUInt32LE(sampleRate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36, "latin1");
-  wav.writeUInt32LE(data, 40);
-  return wav;
+  return wavOf(new Int16Array(Math.round(seconds * sampleRate)), sampleRate);
 }
 
 /** How the made-up engine behaves. */

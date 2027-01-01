@@ -9,6 +9,7 @@
  */
 
 import { open } from "node:fs/promises";
+import { readWavHeader } from "./wav.js";
 
 /**
  * The largest sample of a recording with no sound, in steps of a 16-bit sample. Full scale is
@@ -24,9 +25,8 @@ export interface WavSamples {
   readonly end: number;
 }
 
-/** The format code of PCM samples, and the code that puts the real code in the sub-format. */
+/** The format code of PCM samples. */
 const PCM = 1;
-const EXTENSIBLE = 0xfffe;
 
 /** The length that a program writes when it does not know the length of its stream. */
 const UNKNOWN_LENGTH = 0xffffffff;
@@ -36,25 +36,9 @@ const UNKNOWN_LENGTH = 0xffffffff;
  * `undefined` for each other format, and when the header does not end in these bytes.
  */
 export function wavSamples(head: Uint8Array): WavSamples | undefined {
-  const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
-  const tag = (at: number): string => String.fromCharCode(...head.subarray(at, at + 4));
-  if (head.length < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return undefined;
-  let pcm16 = false;
-  // Each chunk has a name of 4 bytes, a length of 4 bytes, and its bytes with an even count
-  for (let at = 12; at + 8 <= head.length; ) {
-    const name = tag(at);
-    const length = view.getUint32(at + 4, true);
-    const start = at + 8;
-    if (name === "data") return pcm16 ? { start, end: length === UNKNOWN_LENGTH ? Infinity : start + length } : undefined;
-    if (name === "fmt ") {
-      if (length < 16 || start + length > head.length) return undefined;
-      const code = view.getUint16(start, true);
-      const format = code === EXTENSIBLE && length >= 26 ? view.getUint16(start + 24, true) : code;
-      pcm16 = format === PCM && view.getUint16(start + 14, true) === 16;
-    }
-    at = start + length + (length % 2);
-  }
-  return undefined;
+  const header = readWavHeader(head);
+  if (header === undefined || header.format !== PCM || header.bitsPerSample !== 16) return undefined;
+  return { start: header.start, end: header.size === UNKNOWN_LENGTH ? Infinity : header.start + header.size };
 }
 
 /** The bytes of one read of the file. The header must end in the first read. */

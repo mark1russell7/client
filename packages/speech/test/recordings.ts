@@ -52,7 +52,7 @@ export const NOISE: readonly Recording[] = [
 ];
 
 /** This function gives the bytes of a WAV file with 16-bit PCM samples, mono. */
-export function wavOf(samples: Int16Array): Buffer {
+export function wavOf(samples: Int16Array, rate = RATE): Buffer {
   const head = Buffer.alloc(44);
   head.write("RIFF", 0, "latin1");
   head.writeUInt32LE(36 + samples.length * 2, 4);
@@ -60,8 +60,8 @@ export function wavOf(samples: Int16Array): Buffer {
   head.writeUInt32LE(16, 16);
   head.writeUInt16LE(1, 20);
   head.writeUInt16LE(1, 22);
-  head.writeUInt32LE(RATE, 24);
-  head.writeUInt32LE(RATE * 2, 28);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * 2, 28);
   head.writeUInt16LE(2, 32);
   head.writeUInt16LE(16, 34);
   head.write("data", 36, "latin1");
