@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, InvocationError, invokePath, outputItems, outputValue, type ProcedureRegistry } from "@procedures/client";
@@ -111,15 +111,6 @@ describe("fs.rm with no root", () => {
     expect(existsSync(join(root, "sub"))).toBe(true);
   });
 
-  it.skipIf(WINDOWS)("keeps a file whose path has a slash at its end, because that path names a folder", async () => {
-    const file = join(root, "notes");
-    writeFileSync(file, "kept");
-    await expect(call<RmOutput>("fs.rm", { path: `${file}/`, recursive: true, force: true })).rejects.toThrow("ENOTDIR");
-    expect(readFileSync(file, "utf8")).toBe("kept");
-    expect(await call<RmOutput>("fs.rm", { path: `${root}/absent/`, recursive: true, force: true })).toMatchObject({ removed: false });
-    expect(await call<RmOutput>("fs.rm", { path: `${root}/sub/`, recursive: true })).toMatchObject({ removed: true });
-  });
-
   it.skipIf(WINDOWS)("removes the entry that the system finds behind a link and two dots", async () => {
     mkdirSync(join(outside, "target"));
     mkdirSync(join(outside, "old"));
@@ -128,6 +119,26 @@ describe("fs.rm with no root", () => {
     await call<RmOutput>("fs.rm", { path: `${root}/link/../old`, recursive: true });
     expect(existsSync(join(outside, "old"))).toBe(false);
     expect(existsSync(join(root, "old"))).toBe(true);
+  });
+});
+
+describe("fs.rm of a path with a slash at its end", () => {
+  it.skipIf(WINDOWS).each(["plain", "rooted"] as const)("keeps a file, because the path names a folder: %s", async (kind) => {
+    const registry = kind === "plain" ? plain : rooted;
+    const file = join(root, "notes");
+    writeFileSync(file, "kept");
+    await expect(call<RmOutput>("fs.rm", { path: `${file}/`, recursive: true, force: true }, registry)).rejects.toThrow("ENOTDIR");
+    expect(readFileSync(file, "utf8")).toBe("kept");
+    expect(await call<RmOutput>("fs.rm", { path: `${root}/absent/`, recursive: true, force: true }, registry)).toMatchObject({ removed: false });
+    // With a root, the path of the output is the absolute path of the entry
+    const path = kind === "plain" ? `${root}/sub/` : join(realpathSync(root), "sub");
+    expect(await call<RmOutput>("fs.rm", { path: `${root}/sub/`, recursive: true }, registry)).toEqual({ path, removed: true });
+  });
+
+  it.skipIf(WINDOWS).each(["plain", "rooted"] as const)("removes a file whose name ends with a backslash: %s", async (kind) => {
+    const path = join(root, "odd\\");
+    writeFileSync(path, "");
+    expect(await call<RmOutput>("fs.rm", { path }, kind === "plain" ? plain : rooted)).toMatchObject({ removed: true });
   });
 });
 

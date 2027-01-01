@@ -6,7 +6,7 @@
 
 import type { Dirent } from "node:fs";
 import { lstat, readdir, rm as fsRm, rmdir } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { isNoEntry } from "../../path-error.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
@@ -51,13 +51,18 @@ async function removeFolder(folder: string, signal: AbortSignal): Promise<void> 
   await rmdir(folder);
 }
 
+/** This function tells if a path has a slash at its end. A backslash is a slash on Windows only. */
+export function hasEndSlash(path: string): boolean {
+  return path.endsWith("/") || path.endsWith(sep);
+}
+
 /**
  * This function gives the path of the entry itself. A slash at the end of the path of a symlink names its target,
  * so the function removes that slash. Each other path stays as it is: an empty path names no entry, and a slash
  * after the name of a file is an error of the system.
  */
 async function entryPath(path: string): Promise<string> {
-  if (!/[\\/]$/.test(path)) return path;
+  if (!hasEndSlash(path)) return path;
   const entry = process.platform === "win32" ? resolve(path) : withoutEndSlash(path);
   const isLink = await lstat(entry).then((stats) => stats.isSymbolicLink(), () => false);
   return isLink ? entry : path;
