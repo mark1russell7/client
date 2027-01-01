@@ -18,7 +18,7 @@ This folder holds the documents of the client monorepo. The table tells what eac
 | [WIRE-PROTOCOL.md](./WIRE-PROTOCOL.md) | Wire protocol v1: the HTTP and WebSocket formats, the metadata keys and the error codes |
 | [SERVER-LAYERS.md](./SERVER-LAYERS.md) | The contract of the server stack: the layers and their owners, what each layer must not do, and the decisions D1 to D18 |
 
-After a build, `node packages/documentation/scripts/generate-packages.ts` writes `PACKAGES.md`, and `node packages/documentation/scripts/generate-procedures.ts` writes `PROCEDURES.md`. They are views of the build, so git does not keep them. CI writes them in each run and gives them as the artifact `generated-catalogs`. The rule for each file that a script writes is in `scripts/generated-files.ts`.
+After a build, `node packages/documentation/scripts/generate-packages.ts` writes `PACKAGES.md`, and `node packages/documentation/scripts/generate-procedures.ts` writes `PROCEDURES.md`. They are views of the build, so git does not keep them. CI writes them in each run and gives them as the artifact `generated-catalogs`. The registry `generated-files.json` names each file that a script writes. The rule `generated-files` of `pnpm check:conventions` examines it.
 
 ## Status and decisions
 
