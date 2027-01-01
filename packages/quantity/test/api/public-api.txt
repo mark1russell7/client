@@ -6,7 +6,7 @@
 
 ## . (dist/index.d.ts): names
 
-quantityManifest: .:quantityManifest#manifest
+quantityManifest: .#quantityManifest
 quantityModule: .#quantityModule
 quantitySchemaManifest: .:quantitySchemaManifest#manifest
 registerQuantityProcedures: .#registerQuantityProcedures
@@ -14,28 +14,28 @@ registerQuantityProcedures: .#registerQuantityProcedures
 ## ./module (dist/module.d.ts): names
 
 default: .#quantityModule
-quantityManifest: .:quantityManifest#manifest
+quantityManifest: .#quantityManifest
 quantityModule: .#quantityModule
 quantitySchemaManifest: .:quantitySchemaManifest#manifest
 registerQuantityProcedures: .#registerQuantityProcedures
 
 ## ./register (dist/register.d.ts): names
 
-quantityManifest: .:quantityManifest#manifest
+quantityManifest: .#quantityManifest
 quantityModule: .#quantityModule
 quantitySchemaManifest: .:quantitySchemaManifest#manifest
 registerQuantityProcedures: .#registerQuantityProcedures
 
 ## Declarations
 
+### .#quantityManifest
+export declare const quantityManifest: ExportsManifest;
+
 ### .#quantityModule
 export declare const quantityModule: ProcedureModule;
 
 ### .#registerQuantityProcedures
 export declare function registerQuantityProcedures(registry?: ProcedureRegistry): void;
-
-### .:quantityManifest#manifest
-export declare const manifest: ExportsManifest;
 
 ### .:quantitySchemaManifest#manifest
 export declare const manifest: ExportsManifest;
