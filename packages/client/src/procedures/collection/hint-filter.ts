@@ -20,6 +20,8 @@
  *   then the `version` of the last event that it got. Thus it applies the next delta without a read.
  * - `admission.admitsAll` tells that a subscriber reads each row of its partition. Its events then
  *   pass as before CLI-78, with no cost.
+ * - `admission.rightsKey` names the rows that the rule admits for a subscriber. A re-check that gets
+ *   another key tells the publisher to send a `reset` hint.
  */
 import type { Invocation } from "../invoke.js";
 import type { AnyProcedure, ProcedureContext } from "../types.js";
@@ -163,6 +165,16 @@ export const DROPPED: unique symbol = Symbol("procedures.droppedHint");
  */
 export type HintFilterMode = "pass" | "filter" | "unknown";
 
+/** The result of a refresh of a filter: its new mode, and the change of its rows. */
+export interface HintFilterRefresh {
+  readonly mode: HintFilterMode;
+  /**
+   * True when the subscriber can have rows that it no longer reads, or can lack rows that it reads
+   * now: the mode changed, or `rightsKey` gave another key. An unknown key counts as another key.
+   */
+  readonly moved: boolean;
+}
+
 /** The fields of a change event that the filter reads. */
 interface ChangeEventShape {
   readonly since?: unknown;
@@ -212,6 +224,8 @@ export class RowHintFilter {
   private rules: CollectionAdmission | null | undefined;
   /** The result of `admitsAll` for one set of rules. */
   private all: { readonly admission: CollectionAdmission; readonly value: boolean } | undefined;
+  /** The key of the admitted rows at the last refresh (`rightsKey`), or undefined for no key. */
+  private key: string | undefined;
   /** The `version` of the last event of the chain, also of an event that the subscriber did not get. */
   private head: string | undefined;
   /** The `since` that the next event of the chain gets: the `version` of the last event that the subscriber got. */
@@ -239,14 +253,23 @@ export class RowHintFilter {
   }
 
   /**
-   * This function reads the rules again and asks `admitsAll` again: at the start of the
-   * subscription and at each re-check (roadmap CLI-44). It gives the new mode.
+   * This function reads the rules again, and asks `admitsAll` and `rightsKey` again: at the start of
+   * the subscription and at each re-check (roadmap CLI-44). It gives the new mode, and it tells if
+   * the rows of the subscriber can differ from the rows at the last refresh.
    */
-  async refresh(): Promise<HintFilterMode> {
+  async refresh(): Promise<HintFilterRefresh> {
+    const before = this.mode;
+    const keyBefore = this.key;
     this.rules = this.lookup();
     this.all = undefined;
-    if (this.rules?.admit) await this.admitsAll(this.rules);
-    return this.mode;
+    this.key = undefined;
+    const rules = this.rules;
+    if (rules?.admit) await this.admitsAll(rules);
+    const mode = this.mode;
+    // Only a filter has a key: a subscriber with full rights reads each row
+    const keyed = mode === "filter" && rules?.rightsKey !== undefined;
+    if (keyed) this.key = await this.rightsKey(rules);
+    return { mode, moved: mode !== before || (keyed && (this.key === undefined || this.key !== keyBefore)) };
   }
 
   /** This function forgets the chain: the next event keeps its own `since`. */
@@ -284,6 +307,18 @@ export class RowHintFilter {
     }
     this.all = { admission, value };
     return value;
+  }
+
+  /** The key of the admitted rows for a set of rules. An error, and a value that is not a text, give undefined: the key is unknown. */
+  private async rightsKey(admission: CollectionAdmission): Promise<string | undefined> {
+    const invocation = this.invocation;
+    if (!admission.rightsKey || !invocation) return undefined;
+    try {
+      const key: unknown = await admission.rightsKey(invocation, this.partition);
+      return typeof key === "string" ? key : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** The filter of one event with the rule of the rows. */

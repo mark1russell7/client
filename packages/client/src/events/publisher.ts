@@ -639,7 +639,7 @@ export class EventPublisher {
 
   /**
    * The row filters of the topics of the collections of a subscription (roadmap CLI-78). Each one
-   * gets the rules of its collection and the result of `admitsAll`.
+   * gets the rules of its collection, the result of `admitsAll` and the key of its rows (`rightsKey`).
    */
   private async filtersOf(routes: ReadonlyArray<Route>, ctx: ProcedureContext): Promise<Map<string, RowHintFilter>> {
     const filters = new Map<string, RowHintFilter>();
@@ -694,10 +694,10 @@ export class EventPublisher {
       for (const route of routes) {
         const filter = filters.get(route.topic);
         if (!filter || !inScope(route, scope)) continue;
-        const before = filter.mode;
         const after = await filter.refresh();
-        mark(route, after);
-        if (after !== before || (cause === "rights" && after === "filter")) subscription.reset(route.topic);
+        mark(route, after.mode);
+        // After the max age, no signal tells a change: the mode and the key of the rows (`rightsKey`) tell it
+        if (after.moved || (cause === "rights" && after.mode === "filter")) subscription.reset(route.topic);
       }
     });
     return subscription.closeIfAborted();

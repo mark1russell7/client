@@ -2794,6 +2794,7 @@ export type ClientRunner<TReq = unknown, TRes = unknown> = (context: ClientConte
 export interface CollectionAdmission {
     admit?: AdmitItem | undefined;
     admitsAll?: ((invocation: Invocation, partition: string | undefined) => boolean | Promise<boolean>) | undefined;
+    rightsKey?: ((invocation: Invocation, partition: string | undefined) => string | undefined | Promise<string | undefined>) | undefined;
     guard?: CollectionWriteGuard | undefined;
     versionOf?: VersionOf<unknown> | undefined;
     maxScanned?: number | undefined;

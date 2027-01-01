@@ -192,15 +192,23 @@ export class Access {
    * give the subject the right on some documents. Then check each document with its context.
    */
   conditionalOn(right: Right, scope: string, subject: AccessSubject, lists: AccessLists): boolean {
+    return this.conditionsOn(right, scope, subject, lists).length > 0;
+  }
+
+  /**
+   * The `when` conditions that can give the subject the right on some documents of the scope, in the
+   * order of the list. They come from the list of the scope, or from the first list of its parents.
+   */
+  conditionsOn(right: Right, scope: string, subject: AccessSubject, lists: AccessLists): unknown[] {
     const seen = new Set<string>();
     let list: AccessList | undefined;
     for (let current: string | undefined = scope; current !== undefined && !seen.has(current) && !list; current = this.#policy.parent?.(current)) {
       seen.add(current);
       list = lists.get(current);
     }
-    return !!list?.access?.some(
-      (entry) => entry?.when !== undefined && typeof entry.principal === "string" && this.names(entry.principal, subject) && this.implied(entry.rights ?? []).has(right)
-    );
+    return (list?.access ?? [])
+      .filter((entry) => entry?.when !== undefined && typeof entry.principal === "string" && this.names(entry.principal, subject) && this.implied(entry.rights ?? []).has(right))
+      .map((entry) => entry.when);
   }
 
   /** The scopes of a list that the subject can read. */
