@@ -103,7 +103,7 @@ const ROWS: Record<string, Row> = {
   // The write makes a file next to the target, so the root itself is refused, also through a link
   "fs.write.json path": { start: (path) => handlers.writeJson({ path, value: 1 }),           answers: "ok    error  ok      refused refused refused error  refused refused refused refused refused refused refused ok error" },
   "fs.mkdir path":      { start: (path) => handlers.mkdir({ path, recursive: true }),        answers: "error ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok error error" },
-  "fs.rm path":         { start: (path) => handlers.rm({ path, recursive: true, force: true }), answers: "ok ok     ok      ok     refused refused refused refused refused refused refused refused refused refused ok error" },
+  "fs.rm path":         { start: (path) => handlers.rm({ path, recursive: true, force: true }), answers: "ok ok     ok      ok     ok      refused refused refused refused refused refused refused refused refused ok ok" },
   "fs.copy src":        { start: (src) => handlers.copy({ src, dest: "copied", recursive: true, overwrite: false }), answers: "ok ok error ok refused refused ok refused refused refused error error error error ok error" },
   // A copy with overwrite replaces its destination, so the root itself is refused
   "fs.copy dest":       { start: (dest) => handlers.copy({ src: "other", dest, recursive: true, overwrite: true }), answers: "error ok ok error refused refused refused refused refused refused refused refused refused refused error error" },

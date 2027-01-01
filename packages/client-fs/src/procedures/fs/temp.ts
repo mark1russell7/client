@@ -4,6 +4,9 @@
  * Make a temporary folder with a name that no other folder has. Without a root, the folder is in
  * the temporary folder of the system. With the root of `createFsModule({ root })`, it is in the
  * folder `.tmp` of the root, so it stays inside the root.
+ *
+ * The caller removes the folder with `fs.rm`. The procedure does not remove old folders, because it cannot
+ * know that no process uses them.
  */
 
 import { mkdir, mkdtemp, rmdir } from "node:fs/promises";

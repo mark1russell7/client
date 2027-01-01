@@ -46,12 +46,13 @@ describe("fs.write.json (R44)", () => {
     await expect(call("fs.write.json", { path, value: () => 1 })).rejects.toThrow("no JSON form");
   });
 
-  it("replaces a file, and keeps the old file when the folder does not exist", async () => {
+  it("replaces a file, and fails when the folder does not exist", async () => {
     const path = join(folder, "data.json");
     writeFileSync(path, "old");
     await call("fs.write.json", { path, value: 1, indent: 0 });
     expect(readFileSync(path, "utf8")).toBe("1\n");
-    await expect(call("fs.write.json", { path: join(folder, "missing", "x.json"), value: 1 })).rejects.toThrow();
+    await expect(call("fs.write.json", { path: join(folder, "missing", "x.json"), value: 1 })).rejects.toMatchObject({ code: "ENOENT" });
+    expect(readdirSync(folder)).toEqual(["data.json"]);
   });
 });
 
@@ -73,7 +74,7 @@ describe("fs.temp (R44)", () => {
     made.push(one.path, two.path);
     expect(one.path).not.toBe(two.path);
     expect(existsSync(one.path) && existsSync(two.path)).toBe(true);
-    await expect(call("fs.temp", { prefix: "../escape" })).rejects.toThrow();
+    await expect(call("fs.temp", { prefix: "../escape" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     // The prefixes . and .. are only the start of a name in the same folder
     for (const prefix of [".", ".."]) {
       const dots = await call<FsTempOutput>("fs.temp", { prefix });
