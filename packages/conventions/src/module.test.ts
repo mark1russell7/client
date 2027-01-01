@@ -69,7 +69,7 @@ describe("@procedures/conventions", () => {
 
   it("refuses, under a file root, each procedure whose input can name a file outside the root", () => {
     const refused = conventionsModule.procedures.filter((procedure) => (procedure.metadata as { fsRoot?: { refuse?: string } }).fsRoot?.refuse !== undefined);
-    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["globFolders", "isServerPackage", "packageFolders", "reportFolders", "repositoryIsPublic", "runChecks", "runFix"]);
+    expect(refused.map(({ path }) => path.at(-1)).sort()).toEqual(["fixRepository", "globFolders", "isServerPackage", "packageFolders", "reportFolders", "repositoryIsPublic", "runChecks", "runFix", "selectFromGit"]);
   });
 
   it("refuses an input that does not match the schema", async () => {
@@ -98,8 +98,8 @@ describe("@procedures/conventions", () => {
     expect(home.maskText(text)).toHaveLength(text.length);
   });
 
-  it("keeps each procedure of the root entry: 145 procedures, 19 exemptions", () => {
-    expect(conventionsManifest.procedures).toHaveLength(145);
+  it("keeps each procedure of the root entry: 176 procedures, 21 exemptions", () => {
+    expect(conventionsManifest.procedures).toHaveLength(176);
     expect(conventionsManifest.exempt.map(({ name }) => name).sort()).toEqual([
       "callPermissionsRule",
       "createContext",
@@ -116,9 +116,11 @@ describe("@procedures/conventions", () => {
       "runGit",
       "runGitShow",
       "runPrePushArgs",
+      "securityBumpsRule",
       "sharedDocsRule",
       "showFiles",
       "signaturesOf",
+      "steLint",
       "unreleasedChangeRule",
     ]);
     for (const procedure of conventionsManifest.procedures) expect(procedure.path.slice(0, 1)).toEqual(["conventions"]);

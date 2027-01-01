@@ -16,15 +16,15 @@ A host registers the procedures with `createRegistry(conventionsModule)`, or wit
 
 ## Procedures
 
-The package has 145 procedures in the namespace `conventions`. It also has 7 procedures in `conventions.permissions` and one procedure in `conventions.workspace`. `conventions.runChecks` gives the result of each rule on a repository. `conventions.findHomes` gives the home of an area of code from words. `conventions.permissions.walkGaps` finds the permissions that a caller workflow does not grant to a called workflow.
+The package has 176 procedures in the namespace `conventions`. It also has 9 procedures in `conventions.permissions`, 57 in `conventions.select` and one in `conventions.workspace`. `conventions.select.selectWork` gives the jobs, the scripts and the test files of a change, each with its reason. `conventions.runChecks` gives the result of each rule on a repository. `conventions.findHomes` gives the home of an area of code from words. `conventions.permissions.walkGaps` finds the permissions that a caller workflow does not grant to a called workflow.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.
 - An output of `undefined` is `null`, as in JSON.
 
-The procedures that read files, start a program or use the network name these effects in the manifest. `conventions.runFix` also writes the files of a repository. The other procedures read nothing and write nothing.
+The procedures that read files, start a program or use the network name these effects in the manifest. `conventions.fixRepository` and `conventions.runFix` also write the files of a repository. `conventions.fixRepository` gives a report with no texts of the edits, and its option `dryRun` writes nothing. Each rule of a fix has a span in the trace of the call, and a rule that throws has an error record. The other procedures read nothing and write nothing.
 
-A host with a file root refuses `conventions.runChecks`, `conventions.runFix`, `conventions.globFolders`, `conventions.packageFolders`, `conventions.workspace.reportFolders`, `conventions.isServerPackage` and `conventions.repositoryIsPublic`. Their folders are fields of an input object or globs, so the root cannot examine them.
+A host with a file root refuses `conventions.fixRepository`, `conventions.runChecks`, `conventions.runFix`, `conventions.globFolders`, `conventions.packageFolders`, `conventions.workspace.reportFolders`, `conventions.isServerPackage` and `conventions.repositoryIsPublic`. Their folders are fields of an input object or globs, so the root cannot examine them.
 
 `conventionsManifest`, `conventionsPermissionsManifest` and `conventionsWorkspaceManifest` give the names, the schemas and the effects of each procedure.
 
@@ -57,6 +57,8 @@ A host with a file root refuses `conventions.runChecks`, `conventions.runFix`, `
 The functions `callGaps` and `workflowGaps` of `/permissions` need a function that reads a file of the template. `conventions.permissions.walkGaps` does the same walk on the files of its input, and `needs` names the files to read next.
 
 The root entry has each function of `/owners`, and each function of `/workspace` except `reportFolders`. Thus the procedures of the root cover them. The file `wraps.entries.json` and the file `wraps.unwrapped.json` hold these decisions.
+
+Five entries of the library have no procedure yet: `/commit-gate`, `/home-shape-measure`, `/hot-spots`, `/missing-package` and `/source-scan`. The entry `/import-closure` needs a reader with functions. The entry `/procedures` has procedures of its own.
 
 ## Update the manifest
 

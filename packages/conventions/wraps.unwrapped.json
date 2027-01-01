@@ -76,6 +76,14 @@
       "unreleasedChangeRule": {
         "kind": "object-output",
         "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
+      },
+      "securityBumpsRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
+      },
+      "steLint": {
+        "kind": "callback",
+        "reason": "It needs a function in the input io.stderr. It has an effect, so a call as data cannot give it."
       }
     },
     "@mark1russell7/conventions/permissions": {
@@ -117,6 +125,32 @@
         "kind": "other-entry",
         "procedure": "conventions.workspaceGlobs",
         "reason": "The root entry exports the same function, and the wrap of the root covers it."
+      }
+    },
+    "@mark1russell7/conventions/select": {
+      "changeCause": {
+        "kind": "object-input",
+        "reason": "It needs a RegExp in its input. JSON cannot carry it. The procedure conventions.select.selectTests has the same step."
+      },
+      "changeReads": {
+        "kind": "object-output",
+        "reason": "The result holds functions that read git. JSON cannot carry them."
+      },
+      "pageAddress": {
+        "kind": "object-input",
+        "reason": "It needs a RegExp in its input. JSON cannot carry it. The procedure conventions.select.selectTests has the same step."
+      },
+      "parseRoutes": {
+        "kind": "object-output",
+        "reason": "The result holds a RegExp. JSON cannot carry it. The procedure conventions.select.selectTests reads the routes as text."
+      },
+      "pullRequestSkip": {
+        "kind": "object-input",
+        "reason": "It needs a RegExp in its input. JSON cannot carry it. The procedure conventions.select.selectTests has the same step."
+      },
+      "runSelect": {
+        "kind": "callback",
+        "reason": "It is the entry of the GitHub action. It needs a clock in the input now, it reads the environment and it writes files. The procedure conventions.select.selectWork gives the choice."
       }
     }
   }

@@ -1,13 +1,18 @@
 {
   "@mark1russell7/conventions": {
-    "procedures": 145,
-    "functions": 164,
-    "undescribed": 15
+    "procedures": 176,
+    "functions": 197,
+    "undescribed": 19
   },
   "@mark1russell7/conventions/permissions": {
-    "procedures": 7,
-    "functions": 9,
+    "procedures": 9,
+    "functions": 11,
     "undescribed": 1
+  },
+  "@mark1russell7/conventions/select": {
+    "procedures": 57,
+    "functions": 63,
+    "undescribed": 39
   },
   "@mark1russell7/conventions/workspace": {
     "procedures": 1,

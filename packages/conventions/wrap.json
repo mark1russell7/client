@@ -178,6 +178,24 @@
           "refuse": "its folders are fields of the input options, so the root cannot examine them"
         }
       },
+      "fixRepository": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "network",
+            "clock",
+            "env"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "a variable of options.env can name a file outside the root"
+        }
+      },
       "runGitShow": {
         "exempt": "It gives a name of its input to git as an argument, and an option of git can write a file. A client of a host must not have it."
       },
@@ -246,6 +264,52 @@
             "fsRoot": {
               "refuse": "its globs can name a folder outside the root"
             }
+          }
+        }
+      }
+    },
+    {
+      "entry": "./select",
+      "namespace": [
+        "conventions",
+        "select"
+      ],
+      "manifest": "src/manifests/select.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "readTraced": {
+            "effects": {
+              "reads": [
+                "fs"
+              ],
+              "writes": [],
+              "idempotent": true
+            },
+            "fsRoot": {
+              "paths": [
+                "folder"
+              ]
+            }
+          },
+          "selectFromGit": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": [],
+              "idempotent": true
+            },
+            "fsRoot": {
+              "refuse": "it starts git, and git can read a repository outside the root"
+            }
+          },
+          "runSelect": {
+            "exempt": "It is the entry of the GitHub action: it reads its environment and writes files. The procedure conventions.select.selectWork gives the choice."
           }
         }
       }
