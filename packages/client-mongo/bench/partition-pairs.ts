@@ -11,7 +11,7 @@
  * - At the default bound, the median p99 of the head is at most the limit times the median p99 of the base.
  */
 
-import { mean, median, noiseFloor, ranks, twoSamplePermutation } from "@mark1russell7/rigor-statistics";
+import { median, noiseFloor, ranks, twoSamplePermutation } from "@mark1russell7/rigor-statistics";
 import { KEEP_UP_SHARE, PARTITION_BASE_ARM, WINDOW_MS, parseTenantCase, type TenantCount } from "./tenant-cases.js";
 import { readingOf } from "./tenant-reading.js";
 
@@ -194,9 +194,15 @@ const rankPs = new Map<string, number>();
 export function rankTest(a: readonly number[], b: readonly number[]): { p: number; slower: boolean } {
   const all = ranks([...a, ...b]);
   const [own, other] = [all.slice(0, a.length), all.slice(a.length)];
-  const statistic = (left: readonly number[], right: readonly number[]): number => mean(left) - mean(right);
+  // All splits have the same sum of ranks, so the sum of one side over its middle orders the splits as the difference of the means does
+  const middleSum = (a.length * (all.length + 1)) / 2;
+  const statistic = (left: readonly number[]): number => {
+    let sum = -middleSum;
+    for (const rank of left) sum += rank;
+    return sum;
+  };
   const test = (): number => twoSamplePermutation(own, other, { runs: RANK_RUNS, statistic }).p;
-  const slower = statistic(own, other) > 0;
+  const slower = statistic(own) > 0;
   // With no ties, the p depends only on the sizes and on the sum of the ranks. A simulation asks for the same sums many times
   if (new Set(all).size !== all.length) return { p: test(), slower };
   const key = `${a.length}/${b.length}/${own.reduce((sum, rank) => sum + rank, 0)}`;
