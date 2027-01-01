@@ -7,7 +7,7 @@ npm install @procedures/shell
 ```
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-blue.svg)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-green.svg)](https://nodejs.org/)
 
 > Generic shell command execution procedures - the foundation layer for all CLI wrapper packages in the Mark ecosystem.
@@ -22,6 +22,7 @@ npm install @procedures/shell
   - [shell.run](#shellrun)
   - [shell.exec](#shellexec)
   - [shell.which](#shellwhich)
+  - [shell.stream](#shellstream)
   - [shell.parse](#shellparse)
   - [shell.estimate](#shellestimate)
   - [shell.words](#shellwords)
@@ -214,6 +215,22 @@ With an SDK of OpenTelemetry, `runCommand`, `streamCommand` and `execProgram` ma
 - With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
 - `spawnProgram`, `spawnProgramSync` and `execProgramSync` make no span.
 
+#### The registry of the processes
+
+`processes` is one registry for the host process. A caller with its own rules makes a `new ProcessRegistry(options)`:
+
+| Option | What it sets |
+|---|---|
+| `keepExited` | The count of the records of ended processes that the registry keeps (50) |
+| `graceMs` | The time from the signal of `stop` to SIGKILL (5 seconds) |
+| `drainMs` | The time that the output pipes get after the end of a stopped process (250 ms) |
+| `now` | The clock of the records (`Date.now`) |
+
+- `list` and `get` give copies, so a change of a record does not change the registry.
+- A process does not hold the host open, except while a caller waits for it with `waitFor` or `exited`.
+- `waitFor` fails when the process ends before the output comes. The error has the last lines of the output, with no known secret.
+- `stopAll` gives the count of the processes that ended. A process that is still alive is a log record.
+
 #### The output of a recorded process
 
 `processes.output(id)` gives the end of the output that the registry keeps: the last 64 KiB. Two functions give the output that comes later:
@@ -271,7 +288,6 @@ graph TB
 
     subgraph "Node.js"
         Spawn[child_process.spawn]
-        ExecFn[child_process.exec]
         WhichFn[which / where]
     end
 
@@ -283,10 +299,9 @@ graph TB
     App --> Exec
     App --> Which
     Run --> Spawn
-    Exec --> ExecFn
+    Exec -->|the system shell| Spawn
     Which --> WhichFn
     Spawn --> Result
-    ExecFn --> Result
 ```
 
 ### Command Execution Flow
@@ -371,6 +386,7 @@ console.log(result.stdout);
 | `shell.run` | Spawn process with arguments (no shell) |
 | `shell.exec` | Execute command string through shell |
 | `shell.which` | Find full path to a command |
+| `shell.stream` | Run a command with arguments, and give each output line while it runs |
 | `shell.parse` | Read a command line into argument lists |
 | `shell.estimate` | Estimate the process starts of a command text |
 | `shell.words` | Read the words of each call of a program in a command text |
@@ -391,6 +407,8 @@ interface ShellRunInput {
   timeout?: number;             // Timeout in ms (0 is no limit)
   encoding?: string;            // Output encoding (default: "utf8")
   stdin?: string;               // Input to pipe to stdin
+  inheritEnv?: boolean;         // false: no variable of the host except the trace context (default: true)
+  operation?: string;           // The operation of the span, for example "install". Never a secret
   answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
 }
 
@@ -415,12 +433,14 @@ interface ShellRunOutput {
 **Example:**
 ```typescript
 await client.exec(["shell", "run"], {
-  command: "npm",
-  args: ["install", "--save-dev", "typescript"],
+  command: "git",
+  args: ["fetch", "--prune"],
   cwd: "/my/project",
   timeout: 60000,
 });
 ```
+
+On Windows, `npm` and `pnpm` are `.cmd` files, and only a shell starts such a file. Start `node` with the script of the tool, or use the package of the tool. `nodeScript()` of `@procedures/shell/cli` finds the script.
 
 ---
 
@@ -437,6 +457,7 @@ interface ShellExecInput {
   shell?: boolean | string;     // Shell to use (default: true)
   maxBuffer?: number;           // Max stdout/stderr buffer
   stdin?: string;               // Input to pipe to stdin
+  inheritEnv?: boolean;         // false: no variable of the host except the trace context (default: true)
   answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
 }
 
@@ -481,6 +502,40 @@ const { path, found } = await client.exec(["shell", "which"], {
   command: "node",
 });
 // { path: "/usr/local/bin/node", found: true }
+```
+
+---
+
+### shell.stream
+
+Run a program with its arguments and no shell, and read each output line while it runs. The procedure is a generator. A reader that stops, or an abort, ends the program and the programs that it started.
+
+```typescript
+interface ShellStreamInput {
+  command: string;              // The program to start
+  args?: string[];              // Arguments (default: [])
+  cwd?: string;                 // Working directory
+  env?: Record<string, string>; // Environment variables
+  timeout?: number;             // Timeout in ms (0 is no limit)
+  stdin?: string;               // Input to pipe to stdin
+  inheritEnv?: boolean;         // false: no variable of the host except the trace context (default: true)
+  operation?: string;           // The operation of the span, for example "install". Never a secret
+  answerExitCodes?: number[];   // Exit codes that are an answer: the telemetry has no error
+}
+
+type ShellStreamItem =
+  | { type: "stdout" | "stderr"; line: string }
+  | { type: "exit"; exitCode: number; duration: number }; // and the fields of "The end of a command"
+```
+
+**Example:**
+```typescript
+import { shellStream } from "@procedures/shell";
+
+for await (const item of shellStream({ command: "git", args: ["fetch", "--progress"] }, { signal })) {
+  if (item.type === "exit") console.log(`exit code ${item.exitCode}`);
+  else console.log(item.line);
+}
 ```
 
 ---
@@ -550,7 +605,7 @@ A name that is an argument, or that is in the text of a quote, is no call. The f
 
 ### shell.lock.read
 
-Read a lock file of `@procedures/shell/lock`. The procedure tells what a waiter does with the lock, and it changes nothing.
+Read a lock file of `@procedures/shell/lock`. The procedure tells what a waiter does with the lock, and it changes nothing. The input `staleMs` is the age after which a waiter removes the lock (2 minutes by default).
 
 ```typescript
 await client.exec(["shell", "lock", "read"], { path: ".git/push.lock" });
@@ -574,7 +629,10 @@ await withFileLock(".git/push.lock", policy, () => push(), () => new Error("Anot
 
 - The holder writes its owner record into the file: the process ID, its start time, the computer and the time.
 - A waiter removes the lock of a stopped process at once. It also removes the lock when a new process has the process ID of the owner.
-- A lock older than `staleMs` goes, also when its owner runs. Make the time longer than your longest work.
+- A lock older than `staleMs` goes, also when its owner runs. `withFileLock` renews the time of its lock while the work runs, so the work can take longer.
+- `acquireLock`, `acquireLockAsync` and `acquireLockUnless` do not renew. With them, make the time longer than your longest work.
+- The work gets an `AbortSignal`. It aborts when another process took the lock, for example after a sleep of the computer. Stop the work then.
+- The `signal` of the policy ends the wait for the lock. A caller in the line then leaves it.
 - A lock of another computer, or a file with another text, has only the rule of its age.
 - The end of the work and the exit of the process remove the lock. A holder removes only a file with its own record.
 
@@ -592,6 +650,7 @@ With an SDK of OpenTelemetry, the lock files give these signals in the scope `FI
 - Each wait is a point of the histogram `procedure.file_lock.wait.duration`. Its attribute `procedure.file_lock.outcome` is `held`, `timeout`, `abandoned` or `error`.
 - A wait with a pause is a span `file_lock.wait`. A free lock gives no span.
 - The removal of the lock of another holder is the log record `procedure.file_lock.freed`, with the reason and the age.
+- A lock that another process took while the work ran is the log record `procedure.file_lock.lost`.
 - The span and the record have the base name of the file, and no signal has its folder.
 
 ---
@@ -618,6 +677,7 @@ const result = await docker.run(["ps", "--filter", docker.arg("filter", input.fi
 - `answerCode(result)` gives the exit code only for a program that ended by itself. `commandFailure(what, result)` makes a `CliToolError` with the cause in its words.
 - `resolve` finds the program at each command. `nodeScript()`, `execPathProgram()` and `findInPath()` help to find a script of a `.cmd` file.
 - `buildArgv()`, `parseJsonDocument()` and `parseJsonOutput()` build an argv and read JSON output.
+- `parseNdjson()` reads a program that writes one JSON document on each line. It always gives a list, and the count of the bad lines.
 
 #### The telemetry of a CLI tool
 
@@ -654,6 +714,8 @@ const registry = createRegistry(shell.module, dockerModule); // the first module
 // or, for a handler that a test calls directly: { client: shell.client }
 expect(shell.args()).toEqual(["ps"]);
 ```
+
+The fake `shell.which` has no answer of the real host. Give the answers in the option `which`, for example `fakeShell([], { which: { docker: "/usr/bin/docker" } })`. Without them, it throws.
 
 ### Checking Command Availability
 
@@ -742,8 +804,8 @@ graph TB
 When using the MCP server with bundle-dev, Claude has access to shell.* procedures:
 
 ```
-User: "Run npm install in /my/project"
-Claude: [Uses shell.run with command: "npm", args: ["install"]]
+User: "Which files changed in /my/project?"
+Claude: [Uses shell.run with command: "git", args: ["status", "--short"]]
 ```
 
 ---
@@ -752,8 +814,8 @@ Claude: [Uses shell.run with command: "npm", args: ["install"]]
 
 - **Node.js** >= 22
 - **Dependencies:**
-  - `@procedures/client` (peer dependency)
-  - `zod` ^3.24.0
+  - `@procedures/client`
+  - `zod` ^4.6.5
 
 ---
 

@@ -19,6 +19,7 @@ export {
   processes,
   FOLLOW_BUFFER_BYTES,
   type ManagedProcessInfo,
+  type ProcessRegistryOptions,
   type StartProcessOptions,
   type StopResult,
   type ProcessOutputChunk,
