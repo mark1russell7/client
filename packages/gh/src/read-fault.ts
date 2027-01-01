@@ -53,8 +53,8 @@ const KIND_WORDS: readonly (readonly [ReadFaultKind, RegExp])[] = [
 ];
 /** The kinds of a fault that is a state of GitHub or of the link to it. */
 const AWAY_KINDS: ReadonlySet<ReadFaultKind> = new Set<ReadFaultKind>(["timeout", "rate-limit", "server-error", "no-link", "cut-answer"]);
-/** The words of a program that did not start. Such a fault is on this computer. */
-const NO_START = /\bE(?:NOENT|ACCES|PERM|AGAIN|MFILE)\b|spawn/;
+/** The words of a program that did not start, also for a missing working folder. Such a fault is on this computer. */
+const NO_START = /\bE(?:NOENT|ACCES|PERM|AGAIN|MFILE)\b|spawn|^The working folder does not exist/;
 
 /** This function gives the last line of the output of a failed command, cut to a short text. */
 function lastLine(r: ReadResult): string {

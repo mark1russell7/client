@@ -1205,7 +1205,7 @@ export declare function programError(result: SpawnSyncReturns<string | Buffer>, 
 export declare function programFilesFolders(env: ProgramEnv): string[];
 
 ### .#programNotFound
-export declare function programNotFound(result: Pick<CommandOutcome, "errorCode">): boolean;
+export declare function programNotFound(result: StartFields): boolean;
 
 ### .#programResultFields
 export declare function programResultFields(program: string): ProgramResultFields;

@@ -4,7 +4,7 @@
  */
 
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { context, SpanStatusCode } from "@opentelemetry/api";
@@ -136,6 +136,18 @@ describe("a program that the caller keeps", () => {
     const types = (await points()).map((point) => point[COMMAND_SPAN_ATTRIBUTES.errorType]);
     expect(types).toEqual(["ENOENT", NO_FOLDER_CODE, "timeout"]);
   }, 20_000);
+
+  it("names a working folder that is a file in each form of the start", () => {
+    const folder = mkdtempSync(join(tmpdir(), "shell-start-"));
+    const file = join(folder, "file");
+    writeFileSync(file, "");
+    try {
+      expect(() => spawnProgram(process.execPath, ["-e", ""], { cwd: file, stdio: "ignore" })).toThrow(expect.objectContaining({ code: NO_FOLDER_CODE, path: file }));
+      expect(spawnProgramSync(process.execPath, ["-e", ""], { cwd: file }).error).toMatchObject({ code: NO_FOLDER_CODE, path: file });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
 
   it("makes no second span when the caller has one", async () => {
     const span = startCommandSpan("tool");

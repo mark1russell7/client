@@ -71,7 +71,14 @@ export function startChild(command: string, options: SpawnOptions, stdin: "pipe"
     ...(options.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
   };
   const args = [...(options.args ?? [])];
-  const child = spawn(file, args, spawnOptions);
+  let child: ChildProcess;
+  try {
+    child = spawn(file, args, spawnOptions);
+  } catch (error) {
+    // Node throws a code such as ENOTDIR, and it emits only some codes, for example ENOENT
+    nameFolderError(error as NodeJS.ErrnoException, options.cwd);
+    throw error;
+  }
   nameStartErrors(child, command, file, options.cwd);
   track(child);
   return child;
@@ -122,6 +129,7 @@ export function spawnProgram(command: string, args: readonly string[], options: 
     file = startFile(command, env ?? process.env);
     child = spawn(file, [...args], { argv0: command, windowsHide: true, ...rest, ...(env === undefined ? {} : { env }), shell: false });
   } catch (error) {
+    nameFolderError(error as NodeJS.ErrnoException, rest.cwd);
     if (given === undefined) span.end({ code: null, startError: error });
     throw error;
   }
