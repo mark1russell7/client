@@ -440,6 +440,12 @@ function writeNew(file: string, text: string): boolean {
 }
 
 /**
+ * The number of new tries at once when the lock file goes between the write and the read. After them, each try has a pause.
+ * A link that leads to no file always gives this answer, so a wait with no pause blocks the process for ever.
+ */
+const GONE_TRIES = 10;
+
+/**
  * The steps of a wait for a lock. The result is the text of the lock of this process, or null when the tries end.
  * A runner does each step: a pause, or the start time of a process (the runner gives the number or null back).
  */
@@ -450,6 +456,7 @@ export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: numbe
   // A runner that stops the steps before their end has no need for the lock.
   let end: LockWaitEnd = "abandoned";
   let fault: unknown;
+  let gone = 0;
   try {
     for (let attempt = 0; ; attempt++) {
       const text = lockText(selfOwner());
@@ -468,19 +475,26 @@ export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: numbe
         yield { kind: "pause", ms: policy.pauseMs };
         continue;
       }
-      if (found.kind === "none") continue;
-      let started = asked?.text === found.text ? asked.started : undefined;
-      let verdict = judgeLock(found, policy, runs, started);
-      if (verdict.kind === "start") {
-        const answer = yield { kind: "start", pid: verdict.pid };
-        started = typeof answer === "number" ? answer : null;
-        asked = { text: found.text, started };
-        verdict = judgeLock(found, policy, runs, started);
-      }
-      // A removal that fails waits as a live lock does, so the loop does not turn without a pause.
-      if (verdict.kind === "free" && removeIfSame(file, found.text)) {
-        wait.freed(verdict.reason, found.ageMs);
-        continue;
+      if (found.kind === "none") {
+        if (++gone <= GONE_TRIES) {
+          // A new try at once is not one of the tries of the policy
+          attempt--;
+          continue;
+        }
+      } else {
+        let started = asked?.text === found.text ? asked.started : undefined;
+        let verdict = judgeLock(found, policy, runs, started);
+        if (verdict.kind === "start") {
+          const answer = yield { kind: "start", pid: verdict.pid };
+          started = typeof answer === "number" ? answer : null;
+          asked = { text: found.text, started };
+          verdict = judgeLock(found, policy, runs, started);
+        }
+        // A removal that fails waits as a live lock does, so the loop does not turn without a pause.
+        if (verdict.kind === "free" && removeIfSame(file, found.text)) {
+          wait.freed(verdict.reason, found.ageMs);
+          continue;
+        }
       }
       if (attempt >= policy.tries) {
         end = "timeout";

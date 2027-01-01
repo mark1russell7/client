@@ -14,6 +14,7 @@ Each form of a command has the same start, the same telemetry and the same end, 
 - `shell.which` reads the folders of `PATH` itself and starts no program. It also works on a host with no program `which`.
 - The owner record of a lock has the start in ticks and the id of the boot on Linux. A change of the clock does not free the lock of a live owner.
 - A removal of a lock that fails is tried again, and `releaseLock` tells it. A lock path that is a folder, a pipe or a long file gives an error with a code. Before, a pipe stopped the process.
+- A wait for a lock path that is a link to no file does its pauses, and it ends after its tries. Before, it blocked the process for ever.
 - New functions: `didNotStart`, `whichProgram`, `pathFolders` and `isProgram`.
 - `programNotFound` reads the field `errorCode` of a result, and no text. A result with only a text is no longer a program that is not there.
 

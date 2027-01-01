@@ -1,5 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -288,6 +288,25 @@ describe("acquireLock", () => {
     expect(text).toBeNull();
     expect(steps).toEqual(["pause", "pause", "pause"]);
     expect(readFileSync(file, "utf8")).toBe(other);
+  });
+
+  // A write to such a link gives EEXIST, and a read gives ENOENT. Without a pause, the wait blocks its process for ever, so
+  // the wait runs in a child with a time limit.
+  it.skipIf(process.platform === "win32")("waits with pauses for a link that leads to no file, and then the tries end", () => {
+    const dir = temp();
+    const file = join(dir, "link.lock");
+    symlinkSync(join(dir, "nothing"), file);
+    const script = [
+      `import { acquireLock } from ${JSON.stringify(new URL("../dist/lock.js", import.meta.url).href)};`,
+      `const wait = acquireLock(${JSON.stringify(file)}, ${JSON.stringify(policy)});`,
+      `const steps = [];`,
+      `let next = wait.next();`,
+      `while (!next.done) { steps.push(next.value.kind); next = wait.next(); }`,
+      `console.log(JSON.stringify({ text: next.value, steps }));`,
+    ].join("\n");
+    const result = spawnProgramSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 5000 });
+    expect(result.error).toBeUndefined();
+    expect(JSON.parse(result.stdout)).toEqual({ text: null, steps: ["pause", "pause", "pause"] });
   });
 
   it("asks one time for the start time of an old live owner, and removes the lock of a new process with its ID", () => {
