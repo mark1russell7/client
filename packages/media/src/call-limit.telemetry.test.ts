@@ -8,12 +8,12 @@ import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
-import { CALL_LIMIT_MS, createCallLimit } from "./call-limit.js";
+import { CALL_LIMIT_MS, limitCalls } from "./call-limit.js";
 import { createMediaModule } from "./module.js";
 import { mediaStore } from "./store.js";
 import { MEDIA_ATTRIBUTES, MEDIA_TIMEOUT_EVENT, MEDIA_UPLOAD_TIMEOUTS } from "./telemetry.js";
 import { addMedia } from "./transfer.js";
-import { uploadMedia, type MediaCall } from "./upload.js";
+import { uploadMedia } from "./upload.js";
 
 const BYTES = new TextEncoder().encode("secret9c4e plan of the shelter");
 const ID = sha256Hex(BYTES);
@@ -41,15 +41,14 @@ async function timeoutPoints() {
 it("an upload goes on after a chunk with no answer, and the point and the log record of it are in the trace of the upload", async () => {
   const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(memoryBytes())) }));
   const clock = fakeClock();
-  const limited = createCallLimit({ clock });
   const sent: string[] = [];
-  const call: MediaCall = (path, input) =>
-    limited(path, async () => {
-      sent.push(path.join("."));
-      // The first chunk gets no answer and no error, as on a phone that changes its network
-      if (sent.filter((name) => name === "media.chunk").length === 1 && path[1] === "chunk") return new Promise(() => undefined);
-      return outputValue(await invokePath([...path], input, { registry }), [...path]);
-    });
+  const call = limitCalls(async (path, input, signal: AbortSignal) => {
+    expect(signal.aborted).toBe(false);
+    sent.push(path.join("."));
+    // The first chunk gets no answer and no error, as on a phone that changes its network
+    if (sent.filter((name) => name === "media.chunk").length === 1 && path[1] === "chunk") return new Promise(() => undefined);
+    return outputValue(await invokePath([...path], input, { registry }), [...path]);
+  }, { clock });
   let done = false;
   const upload = uploadMedia(call, { name: "shelf9c4e", document: DOCUMENT, bytesOf: (_id, { start, end }) => BYTES.slice(start, end), clock }).finally(() => (done = true));
   for (let turn = 0; turn < 200 && !done; turn += 1) {
@@ -76,7 +75,7 @@ it("an upload goes on after a chunk with no answer, and the point and the log re
 
 it("a path that is no procedure of an upload makes no new series", async () => {
   const clock = fakeClock();
-  const late = createCallLimit({ clock })(["files", "person9c4e"], () => new Promise(() => undefined)).catch((error: unknown) => error);
+  const late = limitCalls(() => new Promise(() => undefined), { clock })(["files", "person9c4e"], {}).catch((error: unknown) => error);
   await clock.advance(10 * 60_000);
   expect(await late).toMatchObject({ retryable: true });
   expect(await timeoutPoints()).toEqual([{ attributes: { [MEDIA_ATTRIBUTES.method]: "_OTHER" }, value: 1 }]);

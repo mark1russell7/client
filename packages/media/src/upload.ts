@@ -32,10 +32,10 @@ export {
   CALL_LIMIT_MAX_MS,
   CALL_LIMIT_MS,
   CALL_LIMIT_OTHER_MS,
-  createCallLimit,
+  limitCalls,
   MediaCallTimeout,
   type CallLimitOptions,
-  type LimitedCall,
+  type MediaSend,
 } from "./call-limit.js";
 export { DEFAULT_HASH_CHUNK_BYTES, mediaIdOf, type MediaIdOptions } from "./media-id.js";
 export { createOwnerToken } from "./media-store.js";

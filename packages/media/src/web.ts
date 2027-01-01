@@ -11,14 +11,14 @@ interface WebGlobals {
   readonly URL: new (text: string) => { readonly protocol: string };
   readonly TextEncoder: new () => { encode(text: string): Uint8Array };
   readonly TextDecoder: new (label: string, options: { readonly fatal: boolean }) => { decode(bytes: Uint8Array): string };
-  readonly AbortController: new () => { readonly signal: MediaUploadSignal; abort(reason: unknown): void };
+  readonly AbortController: new () => { readonly signal: MediaUploadSignal; abort(reason?: unknown): void };
   readonly crypto: { getRandomValues(array: Uint8Array): Uint8Array };
 }
 
 const web = globalThis as unknown as WebGlobals;
 
 /** This function makes an `AbortController` of the platform. */
-export function abortController(): { readonly signal: MediaUploadSignal; abort(reason: unknown): void } {
+export function abortController(): { readonly signal: MediaUploadSignal; abort(reason?: unknown): void } {
   return new web.AbortController();
 }
 

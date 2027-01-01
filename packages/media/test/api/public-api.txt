@@ -26,9 +26,11 @@ MEDIA_JOURNAL_EVENT: .#MEDIA_JOURNAL_EVENT
 MEDIA_REF_KEY: .#MEDIA_REF_KEY
 MEDIA_SCOPE: .#MEDIA_SCOPE
 MEDIA_STATES: .#MEDIA_STATES
+MEDIA_TIMEOUT_EVENT: .#MEDIA_TIMEOUT_EVENT
 MEDIA_UPLOAD_BUCKETS: .#MEDIA_UPLOAD_BUCKETS
 MEDIA_UPLOAD_BYTES: .#MEDIA_UPLOAD_BYTES
 MEDIA_UPLOAD_DURATION: .#MEDIA_UPLOAD_DURATION
+MEDIA_UPLOAD_TIMEOUTS: .#MEDIA_UPLOAD_TIMEOUTS
 type ManagedMediaStore: .#ManagedMediaStore
 MediaCall: .#MediaCall
 MediaChunkInput: .#MediaChunkInput
@@ -202,12 +204,12 @@ type CallLimitOptions: ./upload#CallLimitOptions
 DEFAULT_HASH_CHUNK_BYTES: ./upload#DEFAULT_HASH_CHUNK_BYTES
 DEFAULT_UPLOAD_BACKOFF: ./upload#DEFAULT_UPLOAD_BACKOFF
 DEFAULT_UPLOAD_CHUNK_BYTES: ./upload#DEFAULT_UPLOAD_CHUNK_BYTES
-type LimitedCall: ./upload#LimitedCall
 MediaBytesOf: ./upload#MediaBytesOf
 MediaCall: ./upload#MediaCall
 MediaCallTimeout: ./upload#MediaCallTimeout
 type MediaIdOptions: ./upload#MediaIdOptions
 type MediaNetwork: ./upload#MediaNetwork
+type MediaSend: ./upload#MediaSend
 MediaUploadError: ./upload#MediaUploadError
 MediaUploadErrorCode: ./upload#MediaUploadErrorCode
 MediaUploadProgress: ./upload#MediaUploadProgress
@@ -216,9 +218,9 @@ MediaUploadSignal: ./upload#MediaUploadSignal
 OFFLINE_WAIT_MS: ./upload#OFFLINE_WAIT_MS
 UploadMediaOptions: ./upload#UploadMediaOptions
 browserNetwork: ./upload#browserNetwork
-createCallLimit: ./upload#createCallLimit
 createOwnerToken: .#createOwnerToken
 isRetryableUploadError: ./upload#isRetryableUploadError
+limitCalls: ./upload#limitCalls
 mediaIdOf: ./upload#mediaIdOf
 uploadMedia: ./upload#uploadMedia
 
@@ -360,6 +362,9 @@ export declare const MEDIA_SCOPE = "@procedures/media";
 ### .#MEDIA_STATES
 export declare const MEDIA_STATES: readonly ["pending", "partial", "complete", "embedded", "linked"];
 
+### .#MEDIA_TIMEOUT_EVENT
+export declare const MEDIA_TIMEOUT_EVENT = "procedures.media.upload.timeout";
+
 ### .#MEDIA_UPLOAD_BUCKETS
 export declare const MEDIA_UPLOAD_BUCKETS: readonly number[];
 
@@ -368,6 +373,9 @@ export declare const MEDIA_UPLOAD_BYTES = "procedures.media.upload.bytes";
 
 ### .#MEDIA_UPLOAD_DURATION
 export declare const MEDIA_UPLOAD_DURATION = "procedures.media.upload.duration";
+
+### .#MEDIA_UPLOAD_TIMEOUTS
+export declare const MEDIA_UPLOAD_TIMEOUTS = "procedures.media.upload.timeouts";
 
 ### .#ManagedMediaStore
 export interface ManagedMediaStore extends ReadableMediaStore {
@@ -1369,9 +1377,6 @@ export declare const DEFAULT_UPLOAD_BACKOFF: Backoff;
 ### ./upload#DEFAULT_UPLOAD_CHUNK_BYTES
 export declare const DEFAULT_UPLOAD_CHUNK_BYTES: number;
 
-### ./upload#LimitedCall
-export type LimitedCall<S extends MediaUploadSignal = MediaUploadSignal> = <T>(path: readonly string[], run: (signal: S) => Promise<T>) => Promise<T>;
-
 ### ./upload#MediaBytesOf
 export type MediaBytesOf = (id: string, range: ByteRange) => Uint8Array | Promise<Uint8Array>;
 
@@ -1404,6 +1409,9 @@ export interface MediaNetwork {
     online(): boolean;
     onOnline(listener: () => void): () => void;
 }
+
+### ./upload#MediaSend
+export type MediaSend<S extends MediaUploadSignal = MediaUploadSignal> = (path: readonly string[], input: unknown, signal: S) => Promise<unknown>;
 
 ### ./upload#MediaUploadError
 export declare class MediaUploadError extends Error {
@@ -1481,11 +1489,11 @@ export interface UploadMediaOptions {
 ### ./upload#browserNetwork
 export declare function browserNetwork(): MediaNetwork | undefined;
 
-### ./upload#createCallLimit
-export declare function createCallLimit<S extends MediaUploadSignal = MediaUploadSignal>(options?: CallLimitOptions): LimitedCall<S>;
-
 ### ./upload#isRetryableUploadError
 export declare function isRetryableUploadError(error: unknown): boolean;
+
+### ./upload#limitCalls
+export declare function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send: MediaSend<S>, options?: CallLimitOptions): MediaCall;
 
 ### ./upload#mediaIdOf
 export declare function mediaIdOf(read: (range: ByteRange) => Uint8Array | Promise<Uint8Array>, options: MediaIdOptions): Promise<string>;

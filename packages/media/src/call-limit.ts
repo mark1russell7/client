@@ -7,14 +7,14 @@
 import { context } from "@opentelemetry/api";
 import { realClock, type Clock } from "@mark1russell7/service/clock";
 import { noteCallTimeout } from "./telemetry.js";
-import type { MediaUploadSignal } from "./upload.js";
+import type { MediaCall, MediaUploadSignal } from "./upload.js";
 import { abortController } from "./web.js";
 
 /** The time limits of the calls of an upload, in milliseconds. */
 export interface CallLimitOptions {
   /** The limit of the first chunk and of the first status. The default is 60 seconds: 100 kbit/s sends 512 KiB in that time. */
   readonly firstMs?: number | undefined;
-  /** The longest limit of a chunk or a status. The default is 240 seconds. A larger `firstMs` replaces it. */
+  /** The longest limit of a chunk or a status. The default is 240 seconds for each chunk that is open. A larger `firstMs` replaces it. */
   readonly maxMs?: number | undefined;
   /** The smallest limit of each other call, for example `media.put`. The default is 150 seconds. */
   readonly otherMs?: number | undefined;
@@ -47,35 +47,44 @@ export class MediaCallTimeout extends Error {
   }
 }
 
-/**
- * This function runs one call. At the limit, the signal ends the call, and the promise fails with a `MediaCallTimeout`.
- * `path` is the path of the procedure, as `uploadMedia()` gives it.
- */
-export type LimitedCall<S extends MediaUploadSignal = MediaUploadSignal> = <T>(path: readonly string[], run: (signal: S) => Promise<T>) => Promise<T>;
+/** This function starts a procedure, as a `MediaCall` does. The signal ends the call at its limit: give it to `fetch`. */
+export type MediaSend<S extends MediaUploadSignal = MediaUploadSignal> = (path: readonly string[], input: unknown, signal: S) => Promise<unknown>;
+
+/** This function gives the length of the bytes of a chunk, as text. Another input has 0. */
+function chunkLength(input: unknown): number {
+  const base64 = (input as { readonly base64?: unknown } | null | undefined)?.base64;
+  return typeof base64 === "string" ? base64.length : 0;
+}
 
 /**
- * This function makes the time limits of the calls of one page or process.
+ * This function puts a time limit on each call of `send`. Give the result to `uploadMedia()`. Use one result for all
+ * the uploads of a page: they share the network.
  *
- * - A chunk or a status that gets to its limit makes the limit of the next calls two times as long, up to `maxMs`. Thus a
- *   slow network sends its chunk at a later try.
- * - A chunk that ends in less than the first limit puts the first limit back. A status does not do that: it is small, so
- *   it is quick on a network that is too slow for a chunk.
+ * - A chunk or a status that gets to its limit makes the limit of the next calls two times as long. Thus a slow network
+ *   sends its chunk at a later try. The longest limit is `maxMs` for each open chunk, because these chunks share the network.
+ * - A chunk that ends in less than the first limit puts the first limit back. It must be as large as the largest lost
+ *   chunk. A status or a small chunk is quick on a network that is too slow for a large one.
  *
  * Each call at its limit adds a point to the counter `procedures.media.upload.timeouts`. It also gives a log record with the trace
  * context of the start of the call.
  *
- * In a browser and in Node.js the signal is an `AbortSignal`: write `createCallLimit<AbortSignal>()` to give it to `fetch`.
+ * In a browser and in Node.js the signal is an `AbortSignal`: write that type for the parameter of `send`.
  */
-export function createCallLimit<S extends MediaUploadSignal = MediaUploadSignal>(options: CallLimitOptions = {}): LimitedCall<S> {
+export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send: MediaSend<S>, options: CallLimitOptions = {}): MediaCall {
   const { firstMs = CALL_LIMIT_MS, otherMs = CALL_LIMIT_OTHER_MS, clock = realClock } = options;
   const maxMs = Math.max(firstMs, options.maxMs ?? CALL_LIMIT_MAX_MS);
   for (const [name, ms] of Object.entries({ firstMs, maxMs, otherMs })) {
     if (!Number.isFinite(ms) || ms <= 0) throw new RangeError(`${name} must be a number of milliseconds above 0`);
   }
   let limit = firstMs;
-  return async (path, run) => {
+  let openChunks = 0;
+  /** The length of the largest chunk that got no answer after the last quick chunk. */
+  let lostLength = 0;
+  return async (path, input) => {
     const step = path.length === 2 && path[0] === "media" ? path[1] : undefined;
-    const adapts = step === "chunk" || step === "status";
+    const chunk = step === "chunk";
+    const adapts = chunk || step === "status";
+    const length = chunk ? chunkLength(input) : 0;
     const most = adapts ? limit : Math.max(limit, otherMs);
     const stop = abortController();
     const start = clock.now();
@@ -85,19 +94,25 @@ export function createCallLimit<S extends MediaUploadSignal = MediaUploadSignal>
     const late = new Promise<never>((_, reject) => {
       cancel = clock.after(most, () => {
         // The new limit comes from the limit of this call. Thus three calls that lose one network double it one time.
-        if (adapts) limit = Math.max(limit, Math.min(most * 2, maxMs));
+        if (adapts) limit = Math.max(limit, Math.min(most * 2, maxMs * Math.max(1, openChunks)));
+        lostLength = Math.max(lostLength, length);
         const error = new MediaCallTimeout(most);
         noteCallTimeout(path, most, started);
         reject(error);
         stop.abort(error);
       });
     });
+    if (chunk) openChunks += 1;
     try {
-      const answer = await Promise.race([run(stop.signal as S), late]);
-      if (step === "chunk" && clock.now() - start < firstMs) limit = firstMs;
+      const answer = await Promise.race([send(path, input, stop.signal as S), late]);
+      if (chunk && length >= lostLength && clock.now() - start < firstMs) {
+        limit = firstMs;
+        lostLength = 0;
+      }
       return answer;
     } finally {
       cancel();
+      if (chunk) openChunks -= 1;
     }
   };
 }

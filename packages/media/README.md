@@ -199,19 +199,20 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 
 ### A time limit for each call
 
-A browser puts no time limit on a call. On a phone that changes its network, a call can get no answer and no error. `createCallLimit()` ends such a call, and `uploadMedia()` then sends the same bytes again.
+A browser puts no time limit on a call. On a phone that changes its network, a call can get no answer and no error. `limitCalls()` ends such a call, and `uploadMedia()` then sends the same bytes again.
 
 ```ts
-import { createCallLimit, uploadMedia } from "@procedures/media/upload";
+import { limitCalls, uploadMedia } from "@procedures/media/upload";
 
-const limited = createCallLimit<AbortSignal>();
-const call = (path: readonly string[], input: unknown) => limited(path, (signal) => send(path, input, signal));
+const call = limitCalls((path, input, signal: AbortSignal) => send(path, input, signal));
 await uploadMedia(call, { name: "shelf-3", document, bytesOf });
 ```
 
-- `send` is a function of the host. It gives the signal to `fetch`.
-- The limit of a chunk and of a status starts at 60 seconds (`firstMs`). Each lost call doubles it, up to 240 seconds (`maxMs`). Thus a slow network sends its chunk at a later try.
-- A chunk that ends in less than `firstMs` puts the first limit back.
+- `send` is a function of the host. It gives the signal to `fetch`. Use one `call` for all the uploads of a page.
+- The limit of a chunk and of a status starts at 60 seconds (`firstMs`). Each lost call doubles it. Thus a slow network sends its chunk at a later try.
+- The longest limit is 240 seconds (`maxMs`) for each open chunk, because these chunks share the network. Three files at the same time have at most 720 seconds.
+- A chunk that ends in less than `firstMs` puts the first limit back, when it is as large as the largest lost chunk.
+- The first limit is for chunks of 512 KiB. For larger chunks (`chunkBytes`), give a longer `firstMs` and `maxMs`.
 - Each other call has at least 150 seconds (`otherMs`).
 - A call at its limit fails with a `MediaCallTimeout`, and `isRetryableUploadError` gives true for it.
 - Each such call is a point of the counter `procedures.media.upload.timeouts`, with its procedure in `rpc.method`. It also gives a WARN log record in the trace of the upload.

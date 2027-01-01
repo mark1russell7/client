@@ -15,7 +15,7 @@
  *   the outcome `stopped`: it is no failure.
  * - Each copy, verify and repair of the entry `./copy` is one span too, and one point of `procedures.media.copy.duration`.
  *   A copy that lost a file or a chunk is a failure with the `error.type` `COPY_BROKEN`. The counts are on the span only.
- * - A call at the limit of `createCallLimit()` is one point of the counter `procedures.media.upload.timeouts`, and a log record of
+ * - A call at the limit of `limitCalls()` is one point of the counter `procedures.media.upload.timeouts`, and a log record of
  *   severity WARN. The upload makes a new try, so it is no failure of the upload.
  * - A journal of open uploads that fails is a log record of severity WARN, because the upload goes on without it.
  * - No span, point or record holds the id of a document, the id of a file, a name, a path, a word or a byte. They can tell what a
