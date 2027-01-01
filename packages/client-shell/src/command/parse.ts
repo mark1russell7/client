@@ -7,20 +7,24 @@
  * and lists with `&&`. For each other form it gives the position and the reason, and no words.
  */
 
+/** The reasons of {@link readCommandLine} for no words. */
+export const COMMAND_LINE_REASONS = [
+  "expansion",
+  "glob",
+  "operator",
+  "redirect",
+  "assignment",
+  "reserved-word",
+  "comment",
+  "line-end",
+  "open-quote",
+  "escape",
+  "empty-command",
+  "character",
+] as const;
+
 /** Why {@link readCommandLine} gives no words for a command line. */
-export type CommandLineReason =
-  | "expansion"
-  | "glob"
-  | "operator"
-  | "redirect"
-  | "assignment"
-  | "reserved-word"
-  | "comment"
-  | "line-end"
-  | "open-quote"
-  | "escape"
-  | "empty-command"
-  | "character";
+export type CommandLineReason = (typeof COMMAND_LINE_REASONS)[number];
 
 /** The words of a command line, or the reason why there are none. */
 export type CommandLineRead =

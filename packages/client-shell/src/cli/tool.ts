@@ -18,7 +18,7 @@ import { jobLeaseOf, leasedCommand, type ProcedureContext } from "@procedures/cl
 import { cliArg, parseJsonDocument } from "./argv.js";
 import { endWords, outcomeOf, stopWords, type CommandOutcome } from "../command/outcome.js";
 import type { CliToolJsonOutput, CliToolOutput } from "./output.js";
-import { startErrorCode } from "../command/spawn.js";
+import { startError, startErrorCode } from "../command/spawn.js";
 import { CLI_TOOL_ATTRIBUTES, startCliToolCommand, type CliToolAttributeValue, type CliToolTelemetry } from "./telemetry.js";
 import type { CliProgram } from "./program.js";
 import type { ShellStreamItem } from "../types.js";
@@ -49,6 +49,8 @@ export interface CliShellInput {
   timeout?: number;
   env?: Record<string, string>;
   stdin?: string;
+  /** The operation of the command, for the span of the program. */
+  operation?: string;
   /** The exit codes that are an answer of the command. The span of the program then has no error. */
   answerExitCodes?: number[];
 }
@@ -132,7 +134,7 @@ export interface CliTool {
   call(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
   /** This function runs a command and gives its result. It does not throw: an error gives exit code 1 and its message as `stderr`. */
   run(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
-  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command and a cut output give no `data`. It does not throw. */
+  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command, a cut output and an output at which `parse` throws give no `data`. `dataError` has the error of a `parse` that fails for another reason than a `SyntaxError`. It does not throw. */
   runJson(args: readonly string[], options: CliRunOptions, ctx: CliToolContext, parse?: (stdout: string) => unknown): Promise<CliToolJsonOutput>;
   /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0, for a stopped command and for a cut output. */
   output(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<string>;
@@ -179,11 +181,12 @@ export function defineCliTool(options: CliToolOptions): StreamingCliTool {
   const launch = (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): { telemetry: CliToolTelemetry; input: CliShellInput } => {
     const lease = jobLeaseOf(ctx.metadata);
     const attributes = lease === undefined ? options.attributes : { ...options.attributes, [CLI_TOOL_ATTRIBUTES.leased]: true };
-    const telemetry = startCliToolCommand(name, options.operation?.(args), attributes);
+    const operation = options.operation?.(args);
+    const telemetry = startCliToolCommand(name, operation, attributes);
     try {
       const direct = shellInput(args, run);
       const answers = ASKED_EXIT_CODES.filter((code) => options.answerExitCode?.(code, args) === true);
-      const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args), ...(answers.length === 0 ? {} : { answerExitCodes: answers }) };
+      const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args), ...(operation === undefined ? {} : { operation }), ...(answers.length === 0 ? {} : { answerExitCodes: answers }) };
       telemetry.launched(input.command);
       return { telemetry, input };
     } catch (error) {
@@ -277,8 +280,14 @@ export function defineCliTool(options: CliToolOptions): StreamingCliTool {
     async runJson(args, run, ctx, parse = parseJsonDocument) {
       const result: CliToolJsonOutput = await runCommand(args, run, ctx);
       // The output of a stopped command, and a cut output, are not whole
-      const data = stopWords(result) === undefined && result.truncated?.stdout !== true ? parse(result.stdout) : undefined;
-      if (data !== undefined) result.data = data;
+      if (stopWords(result) !== undefined || result.truncated?.stdout === true) return result;
+      try {
+        const data = parse(result.stdout);
+        if (data !== undefined) result.data = data;
+      } catch (error) {
+        // An output that is not JSON is an answer. Another error is a fault of the function, and the caller must see it
+        if (!(error instanceof SyntaxError)) result.dataError = startError(error);
+      }
       return result;
     },
     output,

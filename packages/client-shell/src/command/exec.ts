@@ -17,6 +17,7 @@ import type { ChildProcess, ExecFileSyncOptions, ExecFileSyncOptionsWithBufferEn
 import { noEnd, stopWords, type CommandOutcome } from "./outcome.js";
 import { spawnProgram, spawnProgramSync } from "./spawn.js";
 import { startTimeLimit, timeLimitFault } from "./time-limit.js";
+import { byteLimitFault } from "./byte-limit.js";
 import { startCommandSpan } from "./trace.js";
 import { endCommand, OWN_PROCESS_GROUP, stopSignal, track } from "./tree-kill.js";
 
@@ -72,7 +73,7 @@ export interface ExecProgramOptions extends Omit<NodeSpawnOptions, "shell" | "st
    * programs that it started. With `false`, a stop signals only the program itself, and the program keeps the terminal.
    */
   readonly detached?: boolean | undefined;
-  /** The maximum length of each output stream. More output stops the program, and the call fails (default: 1 MiB). */
+  /** The maximum length of each output stream. A negative number and `NaN` start nothing. More output stops the program, and the call fails (default: 1 MiB). */
   readonly maxBuffer?: number | undefined;
   /** The encoding of the output (default: utf8). */
   readonly encoding?: BufferEncoding | undefined;
@@ -117,7 +118,7 @@ export function execProgram(command: string, args: readonly string[], options: E
   const { input, timeout, killSignal = "SIGTERM", killGraceMs, signal: abort, maxBuffer = EXEC_MAX_BUFFER, encoding = "utf8", ...spawnOptions } = options;
   const cmd = [command, ...args].join(" ");
   const nothing = { killed: false, cmd, stdout: "", stderr: "" };
-  const fault = timeLimitFault("timeout", timeout) ?? timeLimitFault("killGraceMs", killGraceMs);
+  const fault = timeLimitFault("timeout", timeout) ?? timeLimitFault("killGraceMs", killGraceMs) ?? byteLimitFault("maxBuffer", maxBuffer);
   if (fault !== undefined) return Promise.reject(Object.assign(new RangeError(fault), { code: "ERR_OUT_OF_RANGE" }, nothing));
   if (abort?.aborted) return Promise.reject(Object.assign(abortError(abort), { aborted: true }, nothing));
   return new Promise((resolve, reject) => {

@@ -5,9 +5,9 @@
  * and a stream of `shell.stream` ended with `done`, not in band (CI-2 found it).
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
-import { OWN_PROCESS_GROUP, killTree, onSignal, track } from "./tree-kill.js";
+import { OWN_PROCESS_GROUP, killTree, onSignal, signalOrphans, taskkillSync, track } from "./tree-kill.js";
 
 let children: ChildProcess[] = [];
 let handlers: Array<() => void> = [];
@@ -38,6 +38,41 @@ function ownSignal(signal: NodeJS.Signals): void {
   process.on(signal, handler);
   handlers.push(() => process.off(signal, handler));
 }
+
+describe("the end of a tree", () => {
+  it.runIf(OWN_PROCESS_GROUP)("gives no signal to the group of a new process that has the id of an ended child", async () => {
+    const stranger = sleeper();
+    await new Promise<void>((resolve) => stranger.once("spawn", () => resolve()));
+    // The record of a child that ended. The system gave its id to another process, which leads a group of its own.
+    const sent = vi.spyOn(process, "kill");
+    try {
+      signalOrphans({ pid: stranger.pid } as ChildProcess, "SIGKILL");
+      expect(sent.mock.calls.filter(([, signal]) => signal !== 0)).toEqual([]);
+    } finally {
+      sent.mockRestore();
+    }
+  });
+
+  it("ends the child alone when taskkill is missing, fails or passes its time", () => {
+    const answers = [
+      { answer: { error: new Error("ENOENT"), status: null }, kills: ["SIGKILL"] },
+      { answer: { status: 128 }, kills: ["SIGKILL"] },
+      { answer: { status: null }, kills: ["SIGKILL"] },
+      { answer: { status: 0 }, kills: [] },
+    ];
+    for (const { answer, kills } of answers) {
+      const sent: unknown[] = [];
+      let limit: number | undefined;
+      taskkillSync({ pid: 7, kill: (signal) => sent.push(signal) > 0 }, (_program, args, options) => {
+        expect(args).toEqual(["/T", "/F", "/PID", "7"]);
+        limit = options.timeout;
+        return answer;
+      });
+      expect(sent).toEqual(kills);
+      expect(limit).toBeGreaterThan(0);
+    }
+  });
+});
 
 describe("the signal hooks of tree-kill", () => {
   it("kill no tree when another handler owns the signal", async () => {
