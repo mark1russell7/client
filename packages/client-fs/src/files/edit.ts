@@ -50,7 +50,7 @@ async function lockKeyOf(absolute: string): Promise<string> {
  * This function decodes the bytes of a file. Bytes that are not correct UTF-8 give an error with the code `ERR_FS_NOT_UTF8`.
  * Without the error, the write of the edit stores a replacement character for each of them, and the old bytes are lost.
  */
-function textOf(bytes: Buffer, encoding: BufferEncoding, path: string): string {
+function decodedText(bytes: Buffer, encoding: BufferEncoding, path: string): string {
   if (!/^utf-?8$/i.test(encoding)) return bytes.toString(encoding);
   try {
     // The byte order mark stays in the text, so the write keeps it
@@ -70,7 +70,7 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
   }
-  return textOf(bytes, encoding, path);
+  return decodedText(bytes, encoding, path);
 }
 
 /**

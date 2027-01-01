@@ -2,14 +2,14 @@ A CI job for the oldest Node.js that the packages promise (22.0.0). A session th
 "git apply notes/oldest-node-ci.patch", and it can then remove this file.
 
 The matrix of CI runs the newest 22, 24 and 26. A call of node:fs that came in 22.14 thus passed each check, and it failed
-for a user of 22.13. The job builds @procedures/fs on Node 26, and then it runs scripts/oldest-node.mjs on 22.0.0. That
-script is in the repository, and it has its own test.
+for a user of 22.13. The job builds @procedures/fs on Node 26, and it writes scripts/oldest-node.ts without its types
+to a file of the job. Then it runs that file on 22.0.0. The script has its own test.
 
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 index 7aacc42..8154826 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -57,6 +57,29 @@ jobs:
+@@ -57,6 +57,30 @@ jobs:
        run: |
          pnpm --filter @procedures/mark test:e2e
  
@@ -31,6 +31,7 @@ index 7aacc42..8154826 100644
 +      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
 +      - run: pnpm --filter "@procedures/fs..." run build
 +      - run: node --test scripts/oldest-node.test.ts
++      - run: node scripts/oldest-node.ts --write scripts/oldest-node.mjs
 +      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
 +        with:
 +          node-version: 22.0.0

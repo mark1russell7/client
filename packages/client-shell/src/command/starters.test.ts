@@ -55,7 +55,7 @@ const commandSpans = async () => (await capture.spans()).filter((span) => span.i
 const points = async () => (await capture.metricPoints()).filter((point) => point.name === COMMAND_DURATION).map((point) => point.attributes);
 const records = async () => (await capture.logRecords()).filter((record) => record.instrumentationScope.name === SHELL_TRACER_NAME);
 
-async function textOf(child: ChildProcess): Promise<string> {
+async function stdoutText(child: ChildProcess): Promise<string> {
   let text = "";
   child.stdout!.on("data", (chunk: Buffer) => (text += chunk.toString()));
   await new Promise((resolve) => child.once("close", resolve));
@@ -64,10 +64,10 @@ async function textOf(child: ChildProcess): Promise<string> {
 
 /** Each starter gives the output of the program. */
 const starters: ReadonlyArray<{ starter: string; output: () => Promise<string> }> = [
-  { starter: "spawnProgram", output: () => textOf(spawnProgram(process.execPath, TELLS, { stdio: ["ignore", "pipe", "ignore"] })) },
+  { starter: "spawnProgram", output: () => stdoutText(spawnProgram(process.execPath, TELLS, { stdio: ["ignore", "pipe", "ignore"] })) },
   {
     starter: "spawnProgram with a copy of the environment",
-    output: () => textOf(spawnProgram(process.execPath, TELLS, { env: { ...process.env }, stdio: ["ignore", "pipe", "ignore"] })),
+    output: () => stdoutText(spawnProgram(process.execPath, TELLS, { env: { ...process.env }, stdio: ["ignore", "pipe", "ignore"] })),
   },
   { starter: "spawnProgramSync", output: async () => spawnProgramSync(process.execPath, TELLS, { encoding: "utf8" }).stdout },
   {
