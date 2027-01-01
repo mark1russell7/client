@@ -39,6 +39,20 @@ function withoutEndDot(path: string): string {
 }
 
 /**
+ * This function makes the parent of a folder. A parent that is a file gives `ENOTDIR`. Windows gives
+ * `ENOENT` for a path below a file, so only this call finds the file there, with the code `EEXIST`.
+ */
+async function makeParent(folder: string): Promise<void> {
+  try {
+    await fsMkdir(dirname(folder), { recursive: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const message = `ENOTDIR: not a directory, mkdir '${folder}'`;
+    throw Object.assign(new Error(message, { cause: error }), { code: "ENOTDIR", syscall: "mkdir", path: folder });
+  }
+}
+
+/**
  * This function makes a folder. It makes nothing after the abort of the signal. One of the calls that run
  * together for a path gives `created: true`: the system makes the last folder for one caller only. For a path that ends with `..`, `created` tells if
  * the call made a folder of the path.
@@ -54,7 +68,7 @@ export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promi
     await fsMkdir(folder).catch(async (error: unknown) => {
       if (!recursive || !isNoEntry(error)) throw error;
       // Only a missing parent needs this call: Windows refuses it for the root of a drive
-      await fsMkdir(dirname(folder), { recursive });
+      await makeParent(folder);
       await fsMkdir(folder);
     });
     return { path, created: true };
