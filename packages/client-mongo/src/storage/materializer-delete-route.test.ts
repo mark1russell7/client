@@ -124,7 +124,7 @@ describe("the record of a delete that reaches each partition", () => {
     expect(views.warnings).toEqual([]);
     expect(await views.after(deleted("t1"))).toEqual(allOf(3));
     expect(await views.after(deleted("t2"))).toEqual(allOf(3));
-    expect(views.warnings).toEqual([{ message: RUNTIME, fields: { component: "materializer", collection: SOURCE, partitions: 3, rule: true } }]);
+    expect(views.warnings).toEqual([{ message: RUNTIME, fields: { component: "materializer", collection: SOURCE, operation: "delete", partitions: 3, rule: true } }]);
     await views.end();
   });
 
@@ -134,7 +134,34 @@ describe("the record of a delete that reaches each partition", () => {
       throw failure;
     } } });
     expect(await views.after(deleted("t1"), deleted("t2"))).toEqual(allOf(3));
-    expect(views.warnings).toEqual([{ message: RUNTIME, fields: { component: "materializer", collection: SOURCE, partitions: 3, rule: true, error: failure } }]);
+    expect(views.warnings).toEqual([{ message: RUNTIME, fields: { component: "materializer", collection: SOURCE, operation: "delete", partitions: 3, rule: true, error: failure } }]);
+    await views.end();
+  });
+
+  it("names the error of a rule that fails on a replace, in the line and in the metric", async () => {
+    const failure = new TypeError("the map has no such partition");
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const views = await routedViews(3, { storageSources: { [SOURCE]: () => {
+        throw failure;
+      } } });
+      const replaced = { operationType: "replace", documentKey: { _id: storedId("t1", "x") }, fullDocument: { _id: storedId("t1", "x"), _part: "t1" } };
+      expect(await views.after(replaced, replaced)).toEqual(allOf(3));
+      expect(views.warnings).toEqual([{ message: "A change told no partition: it runs a pass in each partition of its source", fields: { component: "materializer", collection: SOURCE, operation: "replace", partitions: 3, rule: true, error: failure } }]);
+      await views.end();
+      const points = (await capture.metricPoints()).filter((point) => point.name === BROADCAST_PARTITIONS);
+      expect(points).toMatchObject([{ attributes: { "db.operation.name": "replace", "error.type": "TypeError" }, value: { count: 2, sum: 6 } }]);
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
+  });
+
+  it("writes no line for a replace that tells no partition when no rule fails", async () => {
+    const views = await routedViews(3, { storageSources: { [SOURCE]: () => undefined } });
+    expect(await views.after({ operationType: "replace", documentKey: { _id: "x" }, fullDocument: { _id: storedId("t1", "x"), _part: "t1" } })).toEqual(allOf(3));
+    expect(views.warnings).toEqual([]);
     await views.end();
   });
 
@@ -143,7 +170,7 @@ describe("the record of a delete that reaches each partition", () => {
     expect(await views.after(deleted("t1", "x", true))).toEqual(["t1"]);
     expect(views.warnings).toEqual([]);
     expect(await views.after(deleted("t1"), deleted("t2"))).toEqual(allOf(3));
-    expect(views.warnings).toEqual([{ message: RUNTIME, fields: { component: "materializer", collection: SOURCE, partitions: 3, rule: false } }]);
+    expect(views.warnings).toEqual([{ message: RUNTIME, fields: { component: "materializer", collection: SOURCE, operation: "delete", partitions: 3, rule: false } }]);
     await views.end();
   });
 

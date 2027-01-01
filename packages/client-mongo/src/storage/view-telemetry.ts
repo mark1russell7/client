@@ -17,9 +17,10 @@ const histograms = new WeakMap<MeterProvider, Histogram>();
 
 /**
  * This function records one change that reached each partition of its source. The attributes are
- * the collection and the operation. They have no partition and no id of a document.
+ * the collection, the operation and the class of the error of a rule that failed. They have no
+ * partition and no id of a document.
  */
-export function recordBroadcast(collection: string, operation: string, partitions: number): void {
+export function recordBroadcast(collection: string, operation: string, partitions: number, errorType?: string): void {
   const provider = metrics.getMeterProvider();
   let histogram = histograms.get(provider);
   if (histogram === undefined) {
@@ -30,5 +31,5 @@ export function recordBroadcast(collection: string, operation: string, partition
     });
     histograms.set(provider, histogram);
   }
-  histogram.record(partitions, { "db.collection.name": collection, "db.operation.name": operation });
+  histogram.record(partitions, { "db.collection.name": collection, "db.operation.name": operation, ...(errorType === undefined ? {} : { "error.type": errorType }) });
 }

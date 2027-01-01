@@ -67,7 +67,7 @@ import { errorTypeOf } from "@procedures/client/observed";
 import { DEFAULT_STORED_FORM, DOCUMENT_STORAGE_FIELDS, MongoDocumentStorage, TOMBSTONE_FIELD, storageWriteTarget, type StorageWriteTarget, type StoredForm } from "./document-storage.js";
 import { NORMAL_RUN_MS, PassSlots, SLOW_RUN_MS, type NextView } from "./pass-slots.js";
 import { observePass, type ObservedPass } from "./pass-telemetry.js";
-import { scopePipeline } from "./pipeline-scope.js";
+import { isTimeLimitError, scopePipeline } from "./pipeline-scope.js";
 import { poolShare } from "./pool-share.js";
 import type { StorageHintPublisher } from "./storage-hints.js";
 import { recordBroadcast } from "./view-telemetry.js";
@@ -302,12 +302,6 @@ type RunEnd = number | undefined;
 function failureOf(error: unknown): string {
   const wraps = error instanceof ViewRunError || (error instanceof Error && error.constructor === Error);
   return errorTypeOf(wraps ? (error.cause ?? error) : error);
-}
-
-/** True when the server stopped an operation at its `maxTimeMS` (code 50). */
-function isTimeLimit(error: unknown): boolean {
-  const value = error as { code?: unknown; codeName?: unknown } | null;
-  return value?.code === 50 || value?.codeName === "MaxTimeMSExpired";
 }
 
 /** A pass that another process supersedes (its lease, or a newer generation): it gives way, with no error of the view. */
@@ -1045,22 +1039,23 @@ export class ViewMaterializer {
    * start check cannot see them: a rule that fails or reads no partition from the key of a delete, and a
    * delete with no image in a source that has pre-images. During that check, a delete writes no line:
    * the line of the check tells more, and a later delete writes a line when the check wrote none.
+   * A rule that fails is a fault of the host, so a replace or an update with such a rule writes the line too.
    */
   private noteBroadcast(operation: string, watch: SourceWatch, error?: unknown): void {
     const { source } = watch;
     const partitions = watch.partitions.size;
     if (partitions < 2) return;
-    recordBroadcast(source, operation, partitions);
-    if (operation !== "delete" || watch.broadcastNamed || watch.routeCheck === "runs" || !this.started) return;
+    recordBroadcast(source, operation, partitions, error === undefined ? undefined : errorTypeOf(error));
+    if ((operation !== "delete" && error === undefined) || watch.broadcastNamed || watch.routeCheck === "runs" || !this.started) return;
     watch.broadcastNamed = true;
     const rule = this.storageSources.has(source);
     const noPartition = rule ? "the rule in storageSources gives no partition for the key of the delete" : "the delete has no pre-image";
     const cause = error === undefined ? noPartition : `the rule in storageSources failed: ${String((error as Error)?.message ?? error)}`;
     this.log(
       "warn",
-      "A delete told no partition: it runs a pass in each partition of its source",
-      { collection: source, partitions, rule, ...(error === undefined ? {} : { error }) },
-      `a delete in ${source} told no partition, so it runs a pass in each of its ${String(partitions)} partitions: ${cause}`
+      `A ${operation === "delete" ? "delete" : "change"} told no partition: it runs a pass in each partition of its source`,
+      { collection: source, operation, partitions, rule, ...(error === undefined ? {} : { error }) },
+      `a change (${operation}) in ${source} told no partition, so it runs a pass in each of its ${String(partitions)} partitions: ${cause}`
     );
   }
 
@@ -1584,7 +1579,7 @@ export class ViewMaterializer {
         try {
           row = await cursor.next();
         } catch (error) {
-          if (left < this.maxTimeMS && isTimeLimit(error)) throw new RunStopped();
+          if (left < this.maxTimeMS && isTimeLimitError(error)) throw new RunStopped();
           throw new ViewRunError(`the pipeline: ${String((error as Error)?.message ?? error)}`, { cause: error });
         }
         if (row === null) break;
