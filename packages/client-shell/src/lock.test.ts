@@ -516,7 +516,7 @@ describe("withFileLock with long work", () => {
     const file = join(temp(), "x.lock");
     let errors = 0;
     try {
-      const reason = await withFileLock(file, policy, async (lost) => {
+      const reason = await withFileLock(file, { ...policy, staleMs: 2000 }, async (lost) => {
         vi.mocked(readFileSync).mockImplementation(((path: string, options: unknown) => {
           if (path !== file) return realRead(path, options as BufferEncoding);
           errors++;

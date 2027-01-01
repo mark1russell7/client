@@ -145,6 +145,15 @@ describe("a sweep", () => {
     expect(c.now).toBeLessThanOrEqual(times.limitMs);
   });
 
+  it("sends SIGKILL also when a slow step passes the window before the limit", async () => {
+    const c = computer({ 1: "ignores" });
+    // Each pause takes 7 ms more, so the steps are at 0, 207, 414, 621 and 828 ms, and no step is in the last 200 ms before the limit
+    const io: SweepIo = { ...c.io, pause: (ms) => c.io.pause(ms + 7) };
+    expect(await sweepProcesses(c.list, { io, graceMs: 5000, limitMs: 1030 })).toEqual({ left: 1, killed: 1, alive: [] });
+    expect(c.sent).toEqual(["SIGTERM 1", "SIGKILL 1"]);
+    expect(c.now).toBe(1242);
+  });
+
   it("gives a process that starts late its own grace", async () => {
     const c = computer({ 1: "ignores", 2: "ends" });
     const times: string[] = [];

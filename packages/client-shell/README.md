@@ -189,7 +189,7 @@ job.once("close", async () => {
 });
 ```
 
-- Each process first gets SIGTERM. After `graceMs` (3 seconds), the processes that are still alive get SIGKILL. The sweep ends after `limitMs` (10 seconds) at the latest.
+- Each process first gets SIGTERM. After `graceMs` (3 seconds), the processes that are still alive get SIGKILL. The sweep ends after `limitMs` (10 seconds), or one step of 200 ms later when the computer is slow.
 - A process with no mark, or with the mark of another job, gets no signal. A mark with an empty value gives a `RangeError`.
 - `hasOwner(cgroup, live, own)` keeps a process that another owner ends, for example a job queue. `own` is the cgroup of the sweep. An owner of the sweep itself does not count, because only the sweep ends the processes of its job.
 - The span `processes sweep` has the counts `shell.sweep.left`, `shell.sweep.killed` and `shell.sweep.alive`. Its status is an error when a process did not end.

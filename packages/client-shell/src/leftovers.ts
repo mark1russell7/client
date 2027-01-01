@@ -184,7 +184,8 @@ const realSweep: SweepIo = {
 /**
  * This function ends each process of `list`, and it waits for their ends. It reads the list again at each step, because a
  * process can start another one while it ends. A process that got a signal counts until it ends, also when the list does not
- * have it any more. It gives its result after `limitMs` at the latest. The last step before that time sends SIGKILL.
+ * have it any more. The last step before `limitMs` sends SIGKILL, and the
+ * sweep ends. When a slow step passes the limit first, SIGKILL goes out then, and the result comes one step later.
  *
  * The span `processes sweep` has the counts. Its status is an error when a process did not end.
  */
@@ -196,12 +197,13 @@ export async function sweepProcesses(list: () => readonly number[], options: Swe
   const killed = new Set<number>();
   try {
     const started = io.now();
+    let over = false;
     for (;;) {
       const listed = list();
       const lost = [...asked].filter(([pid, { start }]) => start !== null && !listed.includes(pid) && io.startTime?.(pid) === start);
       const alive = [...listed, ...lost.map(([pid]) => pid)];
       const ms = io.now() - started;
-      if (alive.length === 0 || ms >= limitMs) {
+      if (alive.length === 0 || over || (ms >= limitMs && alive.every((pid) => killed.has(pid)))) {
         const end: SweepEnd = { left: new Set([...asked.keys(), ...killed]).size, killed: killed.size, alive };
         span.setAttributes({ [SWEEP_ATTRIBUTES.left]: end.left, [SWEEP_ATTRIBUTES.killed]: end.killed, [SWEEP_ATTRIBUTES.alive]: alive.length });
         if (alive.length > 0) {
@@ -210,6 +212,7 @@ export async function sweepProcesses(list: () => readonly number[], options: Swe
         }
         return end;
       }
+      over = ms >= limitMs;
       const last = ms + SWEEP_STEP_MS >= limitMs;
       for (const pid of alive) {
         const term = asked.get(pid);
@@ -221,7 +224,7 @@ export async function sweepProcesses(list: () => readonly number[], options: Swe
           io.signal(pid, "SIGTERM");
         }
       }
-      await io.pause(Math.min(SWEEP_STEP_MS, limitMs - ms));
+      await io.pause(over ? SWEEP_STEP_MS : Math.min(SWEEP_STEP_MS, limitMs - ms));
     }
   } catch (error) {
     span.setAttribute("error.type", error instanceof Error ? error.name : "_OTHER");
