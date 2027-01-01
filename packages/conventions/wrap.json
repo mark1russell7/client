@@ -207,6 +207,49 @@
       },
       "npmLookup": {
         "exempt": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
+      },
+      "publishedPackages": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "the globs of the workspace can name a folder outside the root"
+        }
+      },
+      "templateTexts": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "it also reads files three folders above its input, and the package has its own texts"
+        }
+      },
+      "mergeViews": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "env"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "it starts git in a new temporary folder, and that folder is outside the root"
+        }
+      },
+      "npmManifests": {
+        "exempt": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
       }
     }
   },
@@ -310,6 +353,20 @@
           },
           "runSelect": {
             "exempt": "It is the entry of the GitHub action: it reads its environment and writes files. The procedure conventions.select.selectWork gives the choice."
+          },
+          "pullRequestChange": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process",
+                "env"
+              ],
+              "writes": [],
+              "idempotent": true
+            },
+            "fsRoot": {
+              "refuse": "it reads the event file of its environment and starts git, and both can be outside the root"
+            }
           }
         }
       }

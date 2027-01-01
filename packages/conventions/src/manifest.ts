@@ -901,55 +901,6 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
-    "ManifestAnswer": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "error": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "error"
-          ]
-        },
-        {
-          "type": "object",
-          "properties": {
-            "manifest": {
-              "type": "object",
-              "properties": {
-                "dependencies": {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                },
-                "peerDependencies": {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                },
-                "optionalDependencies": {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          },
-          "required": [
-            "manifest"
-          ]
-        }
-      ]
-    },
     "MergeCase": {
       "type": "object",
       "properties": {
@@ -6193,8 +6144,18 @@ export const manifest: ExportsManifest = {
         }
       },
       "effects": {
-        "reads": [],
-        "writes": []
+        "reads": [
+          "fs",
+          "process",
+          "env"
+        ],
+        "writes": [
+          "fs"
+        ],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "refuse": "it starts git in a new temporary folder, and that folder is outside the root"
       }
     },
     {
@@ -6551,70 +6512,6 @@ export const manifest: ExportsManifest = {
         "items": {
           "$ref": "#/$defs/NpmDrift"
         }
-      },
-      "effects": {
-        "reads": [],
-        "writes": []
-      }
-    },
-    {
-      "name": "npmManifests",
-      "path": [
-        "conventions",
-        "npmManifests"
-      ],
-      "description": "This function asks the registry for the manifest of each version, with no child process.",
-      "params": [
-        "packages",
-        "registry"
-      ],
-      "input": {
-        "type": "object",
-        "properties": {
-          "packages": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "version": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "version"
-              ]
-            }
-          },
-          "registry": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "packages",
-          "registry"
-        ],
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "array",
-        "items": {
-          "type": "array",
-          "prefixItems": [
-            {
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/ManifestAnswer"
-            }
-          ],
-          "minItems": 2,
-          "maxItems": 2
-        },
-        "x-procedures-codec": "map"
       },
       "effects": {
         "reads": [],
@@ -8077,8 +7974,14 @@ export const manifest: ExportsManifest = {
         }
       },
       "effects": {
-        "reads": [],
-        "writes": []
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "refuse": "the globs of the workspace can name a folder outside the root"
       }
     },
     {
@@ -10144,8 +10047,14 @@ export const manifest: ExportsManifest = {
         }
       },
       "effects": {
-        "reads": [],
-        "writes": []
+        "reads": [
+          "fs"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "refuse": "it also reads files three folders above its input, and the package has its own texts"
       }
     },
     {
@@ -10524,6 +10433,11 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "npmLookup",
+      "reason": "overlay",
+      "detail": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
+    },
+    {
+      "name": "npmManifests",
       "reason": "overlay",
       "detail": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
     },

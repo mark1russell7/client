@@ -29,6 +29,10 @@
         "item": "address-inputs",
         "reason": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host. The procedures of @procedures/npm read the registry."
       },
+      "npmManifests": {
+        "item": "address-inputs",
+        "reason": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host. The procedures of @procedures/npm read the registry."
+      },
       "parseConfig": {
         "kind": "object-input",
         "reason": "The input rules is an object with the method check. JSON cannot carry it."
@@ -61,6 +65,10 @@
         "kind": "callback",
         "reason": "It needs a function in the input io.stderr. It has an effect, so a call as data cannot give it."
       },
+      "securityBumpsRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
+      },
       "sharedDocsRule": {
         "kind": "object-output",
         "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
@@ -73,17 +81,13 @@
         "kind": "object-output",
         "reason": "The result holds a RegExp in the field pattern. JSON cannot carry it."
       },
-      "unreleasedChangeRule": {
-        "kind": "object-output",
-        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
-      },
-      "securityBumpsRule": {
-        "kind": "object-output",
-        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
-      },
       "steLint": {
         "kind": "callback",
         "reason": "It needs a function in the input io.stderr. It has an effect, so a call as data cannot give it."
+      },
+      "unreleasedChangeRule": {
+        "kind": "object-output",
+        "reason": "The result is a rule, an object with the method check. The procedure conventions.runChecks starts each rule."
       }
     },
     "@mark1russell7/conventions/permissions": {

@@ -74,9 +74,9 @@ describe("the generated procedures of the choice of a change", () => {
     expect([...conventionsSelectManifest.procedures.map(({ name }) => name), ...decisions].sort()).toEqual(functions.sort());
   });
 
-  it("read nothing, except the traced records and git, which a host root limits", () => {
+  it("read nothing, except the traced records, the event of a pull request and git, which a host root limits", () => {
     const readers = conventionsSelectManifest.procedures.filter(({ effects }) => (effects?.reads?.length ?? 0) > 0 || (effects?.writes?.length ?? 0) > 0);
-    expect(readers.map(({ name }) => name).sort()).toEqual(["readTraced", "selectFromGit"]);
+    expect(readers.map(({ name }) => name).sort()).toEqual(["pullRequestChange", "readTraced", "selectFromGit"]);
     for (const { name, fsRoot } of readers) expect(fsRoot, name).toBeDefined();
   });
 

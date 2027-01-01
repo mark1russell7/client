@@ -4029,8 +4029,16 @@ export const manifest: ExportsManifest = {
         ]
       },
       "effects": {
-        "reads": [],
-        "writes": []
+        "reads": [
+          "fs",
+          "process",
+          "env"
+        ],
+        "writes": [],
+        "idempotent": true
+      },
+      "fsRoot": {
+        "refuse": "it reads the event file of its environment and starts git, and both can be outside the root"
       }
     },
     {
