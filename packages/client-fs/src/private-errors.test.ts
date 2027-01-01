@@ -51,23 +51,25 @@ describe("withPrivateErrors", () => {
     expect(ended).toBe(2);
   });
 
-  it("marks an error of each step of a stream", async () => {
+  it.each<[string, (stream: Stream) => Promise<unknown>]>([
+    ["next", (stream) => stream.next()],
+    ["throw", (stream) => stream.throw(new Error("the reader stops"))],
+    ["return", (stream) => stream.return("end")],
+  ])("marks an error of the step %s of a stream", async (_step, step) => {
+    // Each case has its own error, because the mark stays on an error
     const failed = new Error("/home/a/secret");
     async function* source(): AsyncGenerator<unknown, void> {
       try {
         yield 1;
-      } catch {
-        throw failed;
+      } finally {
+        // The cleanup of the source fails, so each step gives this error
+        await Promise.reject(failed);
       }
-      throw failed;
     }
-    const read = call(source) as Stream;
-    expect(await read.next()).toEqual({ done: false, value: 1 });
-    expect(await errorOf(read.next())).toBe(failed);
+    const stream = call(source) as Stream;
+    expect(await stream.next()).toEqual({ done: false, value: 1 });
+    expect(await errorOf(step(stream))).toBe(failed);
     expect(hasPrivateMessage(failed)).toBe(true);
-    const stopped = call(source) as Stream;
-    await stopped.next();
-    expect(await errorOf(stopped.throw(new Error("the reader stops")))).toBe(failed);
   });
 
   it("takes a source that has only the function next", async () => {
