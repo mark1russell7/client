@@ -101,13 +101,13 @@ export function collectionsOf(catalog: Catalog, { may }: Pick<GraphqlCollections
       for (const field of level) {
         const path = `${start}${nameOf(field)}`;
         if (field.dropped || !good.has(path) || !may(record, records.get(field.id)!)) continue;
-        const found = fieldOf(field, `${owner}_${nameOf(field)}`, path, good);
+        const found = collectionFieldOf(field, `${owner}_${nameOf(field)}`, path, good);
         if (found !== undefined) fields.set(fieldName(nameOf(field)), found);
       }
       return fields;
     };
     /** This function gives the field of the schema of a field of a document, or nothing for a value that no query reads. */
-    const fieldOf = ({ value, fields }: DocumentField, owner: string, path: string, good: ReadonlySet<string>): CollectionField | undefined => {
+    const collectionFieldOf = ({ value, fields }: DocumentField, owner: string, path: string, good: ReadonlySet<string>): CollectionField | undefined => {
       const own = scalarOf(value);
       if (own !== undefined) return { kind: "cell", path, type: own };
       if (value.type === "object") {

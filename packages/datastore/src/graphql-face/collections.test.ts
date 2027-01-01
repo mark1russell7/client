@@ -187,28 +187,28 @@ describe("the limits of a request on a collection", () => {
 });
 
 describe("the fields that no query reads", () => {
-  const textOf = async (...fields: readonly FieldRecord[]): Promise<string | undefined> => graphqlSchemaText(callerOf(await open(documentCatalog({ fields }), {})).store);
+  const schemaWith = async (...fields: readonly FieldRecord[]): Promise<string | undefined> => graphqlSchemaText(callerOf(await open(documentCatalog({ fields }), {})).store);
   const TITLE = fieldRecord("title", { type: "string" });
   const LIST = { type: "array", items: { type: "object" } } as const;
 
   it("are not in the schema", async () => {
     expect(graphqlSchemaText(callerOf(await open()).store)).not.toMatch(/\b(?:bag|grid|free|old)\b/);
     // An object and a list with no readable field have no type
-    const text = await textOf(TITLE, fieldRecord("box", { type: "object" }), fieldRecord("any", {}, { parent: "fld-box0000000" }), fieldRecord("rows", LIST), fieldRecord("one", {}, { parent: "fld-rows000000" }), fieldRecord("open", LIST), fieldRecord("mix", { type: "array" }));
+    const text = await schemaWith(TITLE, fieldRecord("box", { type: "object" }), fieldRecord("any", {}, { parent: "fld-box0000000" }), fieldRecord("rows", LIST), fieldRecord("one", {}, { parent: "fld-rows000000" }), fieldRecord("open", LIST), fieldRecord("mix", { type: "array" }));
     expect(text).toContain("title");
     expect(text).not.toMatch(/\b(?:box|rows|open|mix)\b/);
   });
 
   it("include two fields with one path, because a name can have a dot", async () => {
-    const text = await textOf(TITLE, fieldRecord("buyer", { type: "object" }), fieldRecord("mail", { type: "string" }, BUYER), fieldRecord("city", { type: "string" }, BUYER), fieldRecord("dotted", { type: "string" }, { name: "buyer.mail" }), fieldRecord("point", { type: "string" }, { name: "a.b" }));
+    const text = await schemaWith(TITLE, fieldRecord("buyer", { type: "object" }), fieldRecord("mail", { type: "string" }, BUYER), fieldRecord("city", { type: "string" }, BUYER), fieldRecord("dotted", { type: "string" }, { name: "buyer.mail" }), fieldRecord("point", { type: "string" }, { name: "a.b" }));
     expect(text).not.toContain("mail");
     expect(text).toContain("a_b: String");
     expect(text).toContain("city: String");
   });
 
   it("include a collection and a list whose field takes the name of the id or of the place", async () => {
-    expect(await textOf(TITLE, fieldRecord("own", { type: "string" }, { name: "_id" }))).toBeUndefined();
-    const text = await textOf(TITLE, fieldRecord("rows", LIST), fieldRecord("place", { type: "number" }, { parent: "fld-rows000000", name: "_place" }));
+    expect(await schemaWith(TITLE, fieldRecord("own", { type: "string" }, { name: "_id" }))).toBeUndefined();
+    const text = await schemaWith(TITLE, fieldRecord("rows", LIST), fieldRecord("place", { type: "number" }, { parent: "fld-rows000000", name: "_place" }));
     expect(text).toContain("title: String");
     expect(text).not.toContain("rows");
   });
