@@ -39,6 +39,8 @@ const SHA = "a".repeat(40);
 /** A caller that grants less than the called workflow asks for. */
 const CALLER = `permissions:\n  contents: read\njobs:\n  release:\n    uses: o/template/.github/workflows/release.yml@${SHA}\n`;
 const CALLED = "jobs:\n  publish:\n    permissions:\n      contents: write\n      id-token: write\n    runs-on: ubuntu-latest\n";
+/** A caller of a workflow file of its own repository. */
+const LOCAL_CALLER = "permissions:\n  contents: read\njobs:\n  own:\n    uses: ./.github/workflows/own.yml\n";
 const FILE = { path: ".github/workflows/release.yml", sha: SHA };
 const CALLS = permissions.checkedCalls(CALLER, "o");
 const KNOWN = new Map([[permissions.fileKey(FILE), CALLED]]);
@@ -49,9 +51,11 @@ const WRITE = { base: "none", scopes: { contents: "write" } } as const;
 /** One call of each procedure: the input, and the value of the function of the home. */
 const CASES: Readonly<Record<string, readonly [input: unknown, value: unknown]>> = {
   "permissions.checkedCalls": [{ text: CALLER, owner: "o" }, CALLS],
+  "permissions.checkedLocalCalls": [{ text: LOCAL_CALLER }, permissions.checkedLocalCalls(LOCAL_CALLER)],
   "permissions.fileKey": [{ file: FILE }, `${FILE.path}@${SHA}`],
   "permissions.gapLine": [{ path: "ci.yml", g: GAPS.gaps[0] }, permissions.gapLine("ci.yml", GAPS.gaps[0]!)],
   "permissions.grantOf": [{ value: "read-all" }, READ],
+  "permissions.localCalls": [{ text: LOCAL_CALLER }, permissions.localCalls(LOCAL_CALLER)],
   "permissions.missingPermissions": [{ granted: READ, asked: WRITE }, [{ scope: "contents", asked: "write", granted: "read" }]],
   "permissions.templateCalls": [{ text: CALLER, owner: "o" }, permissions.templateCalls(CALLER, "o")],
   "permissions.walkGaps": [{ calls: CALLS, owner: "o", known: [...KNOWN] }, GAPS],

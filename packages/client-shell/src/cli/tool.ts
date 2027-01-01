@@ -19,8 +19,9 @@ import { cliArg, parseJsonDocument } from "./argv.js";
 import { endWords, outcomeOf, stopWords, type CommandOutcome } from "../command/outcome.js";
 import type { CliToolJsonOutput, CliToolOutput } from "./output.js";
 import { startErrorCode } from "../command/spawn.js";
-import { CLI_TOOL_ATTRIBUTES, startCliToolCommand, type CliToolAttributeValue } from "./telemetry.js";
+import { CLI_TOOL_ATTRIBUTES, startCliToolCommand, type CliToolAttributeValue, type CliToolTelemetry } from "./telemetry.js";
 import type { CliProgram } from "./program.js";
+import type { ShellStreamItem } from "../types.js";
 
 /**
  * The part of the procedure context that a CLI tool uses: the client of the nested call, and the metadata with the lease
@@ -119,7 +120,7 @@ export interface CliToolOptions {
   readonly attributes?: Readonly<Record<string, CliToolAttributeValue>> | undefined;
 }
 
-/** The runner of a CLI tool that `defineCliTool()` gives. */
+/** The runner of a CLI tool: the members that read a command after its end. */
 export interface CliTool {
   /** The name of the program */
   readonly name: string;
@@ -139,6 +140,16 @@ export interface CliTool {
   json<T>(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<T>;
 }
 
+/** The runner that `defineCliTool()` gives. It also reads a command while it runs. */
+export interface StreamingCliTool extends CliTool {
+  /**
+   * This function runs a command and gives each output line while the command runs, then one `exit` item. It uses
+   * `shell.stream`, so the host of the context must stream. The command ends when the reader stops. It throws when the
+   * program is not found. A failure of the command is in the `exit` item.
+   */
+  stream(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): AsyncGenerator<ShellStreamItem, void, undefined>;
+}
+
 /** The first two words of a command, for an error message. */
 function commandWords(name: string, args: readonly string[]): string {
   return `${name} ${args[0] ?? ""} ${args[1] ?? ""}`;
@@ -149,7 +160,7 @@ function commandWords(name: string, args: readonly string[]): string {
  * schemas and its own argument rules. The runner gives the run, the JSON, the argument guard
  * and the shared result.
  */
-export function defineCliTool(options: CliToolOptions): CliTool {
+export function defineCliTool(options: CliToolOptions): StreamingCliTool {
   const { name } = options;
   const makeError = options.error ?? ((message: string, exitCode: number, stderr: string, end: CommandOutcome) => new CliToolError(message, exitCode, stderr, end));
 
@@ -164,24 +175,39 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     return input;
   };
 
-  const call = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput> => {
-    const startTime = Date.now();
+  /** This function starts the telemetry of a command and gives the input of its nested call. A program that is not found is a failure of the command. */
+  const launch = (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): { telemetry: CliToolTelemetry; input: CliShellInput } => {
     const lease = jobLeaseOf(ctx.metadata);
     const attributes = lease === undefined ? options.attributes : { ...options.attributes, [CLI_TOOL_ATTRIBUTES.leased]: true };
     const telemetry = startCliToolCommand(name, options.operation?.(args), attributes);
-    let result: Omit<CliToolOutput, "success" | "duration"> & { success?: boolean };
     try {
       const direct = shellInput(args, run);
       const answers = ASKED_EXIT_CODES.filter((code) => options.answerExitCode?.(code, args) === true);
       const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args), ...(answers.length === 0 ? {} : { answerExitCodes: answers }) };
       telemetry.launched(input.command);
+      return { telemetry, input };
+    } catch (error) {
+      telemetry.failed(error);
+      throw error;
+    }
+  };
+
+  /** This function tells if the exit code of a command is an answer and no failure. */
+  const isAnswer = (result: CommandOutcome & { readonly exitCode: number }, args: readonly string[]): boolean =>
+    stopWords(result) === undefined && result.exitCode !== 0 && options.answerExitCode?.(result.exitCode, args) === true;
+
+  const call = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput> => {
+    const startTime = Date.now();
+    const { telemetry, input } = launch(args, run, ctx);
+    let result: Omit<CliToolOutput, "success" | "duration"> & { success?: boolean };
+    try {
       result = await context.with(telemetry.context, () => ctx.client.call<CliShellInput, typeof result>(["shell", "run"], input));
     } catch (error) {
       telemetry.failed(error);
       throw error;
     }
     const alone = stopWords(result) === undefined;
-    telemetry.exited(result, alone && result.exitCode !== 0 && options.answerExitCode?.(result.exitCode, args) === true);
+    telemetry.exited(result, isAnswer(result, args));
     return {
       exitCode: result.exitCode,
       stdout: result.stdout,
@@ -191,6 +217,33 @@ export function defineCliTool(options: CliToolOptions): CliTool {
       ...outcomeOf(result),
     };
   };
+
+  async function* stream(args: readonly string[], run: CliRunOptions, ctx: CliToolContext): AsyncGenerator<ShellStreamItem, void, undefined> {
+    const { telemetry, input } = launch(args, run, ctx);
+    // A reader that stops ends the generator at a yield. The command then did not end by itself
+    let end: () => void = () => telemetry.exited({ exitCode: 1, aborted: true }, false);
+    try {
+      if (ctx.client.stream === undefined) throw new TypeError(`${name} gives its lines as a stream, and the client of this host cannot stream`);
+      const items = ctx.client.stream<CliShellInput, ShellStreamItem>(["shell", "stream"], input)[Symbol.asyncIterator]();
+      try {
+        for (;;) {
+          // The nested call runs in the context of each read, so each read is in the span of the command
+          const next = await context.with(telemetry.context, () => items.next());
+          if (next.done === true) break;
+          const item = next.value;
+          if (item.type === "exit") end = () => telemetry.exited(item, isAnswer(item, args));
+          yield item;
+        }
+      } finally {
+        await items.return?.(undefined);
+      }
+    } catch (error) {
+      end = () => telemetry.failed(error);
+      throw error;
+    } finally {
+      end();
+    }
+  }
 
   const runCommand = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput> => {
     const startTime = Date.now();
@@ -219,6 +272,7 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     arg: cliArg,
     shellInput,
     call,
+    stream,
     run: runCommand,
     async runJson(args, run, ctx, parse = parseJsonDocument) {
       const result: CliToolJsonOutput = await runCommand(args, run, ctx);

@@ -178,6 +178,24 @@
           "refuse": "its folders are fields of the input options, so the root cannot examine them"
         }
       },
+      "fixRepository": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "network",
+            "clock",
+            "env"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "a variable of options.env can name a file outside the root"
+        }
+      },
       "runGitShow": {
         "exempt": "It gives a name of its input to git as an argument, and an option of git can write a file. A client of a host must not have it."
       },
@@ -188,6 +206,49 @@
         "exempt": "It downloads each address of its input, and an address can name a private host of the network of the host."
       },
       "npmLookup": {
+        "exempt": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
+      },
+      "publishedPackages": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "the globs of the workspace can name a folder outside the root"
+        }
+      },
+      "templateTexts": {
+        "effects": {
+          "reads": [
+            "fs"
+          ],
+          "writes": [],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "it also reads files three folders above its input, and the package has its own texts"
+        }
+      },
+      "mergeViews": {
+        "effects": {
+          "reads": [
+            "fs",
+            "process",
+            "env"
+          ],
+          "writes": [
+            "fs"
+          ],
+          "idempotent": true
+        },
+        "fsRoot": {
+          "refuse": "it starts git in a new temporary folder, and that folder is outside the root"
+        }
+      },
+      "npmManifests": {
         "exempt": "It sends a request to the registry address of its input, and the address can name a private host of the network of the host."
       }
     }
@@ -245,6 +306,66 @@
             },
             "fsRoot": {
               "refuse": "its globs can name a folder outside the root"
+            }
+          }
+        }
+      }
+    },
+    {
+      "entry": "./select",
+      "namespace": [
+        "conventions",
+        "select"
+      ],
+      "manifest": "src/manifests/select.ts",
+      "overlay": {
+        "effects": {
+          "reads": [],
+          "writes": []
+        },
+        "functions": {
+          "readTraced": {
+            "effects": {
+              "reads": [
+                "fs"
+              ],
+              "writes": [],
+              "idempotent": true
+            },
+            "fsRoot": {
+              "paths": [
+                "folder"
+              ]
+            }
+          },
+          "selectFromGit": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process"
+              ],
+              "writes": [],
+              "idempotent": true
+            },
+            "fsRoot": {
+              "refuse": "it starts git, and git can read a repository outside the root"
+            }
+          },
+          "runSelect": {
+            "exempt": "It is the entry of the GitHub action: it reads its environment and writes files. The procedure conventions.select.selectWork gives the choice."
+          },
+          "pullRequestChange": {
+            "effects": {
+              "reads": [
+                "fs",
+                "process",
+                "env"
+              ],
+              "writes": [],
+              "idempotent": true
+            },
+            "fsRoot": {
+              "refuse": "it reads the event file of its environment and starts git, and both can be outside the root"
             }
           }
         }

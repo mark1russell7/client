@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/conventions 0.69.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/conventions 0.75.7, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/conventions",
-  "version": "0.69.1",
+  "version": "0.75.7",
   "entry": "./permissions",
   "namespace": [
     "conventions",
@@ -238,6 +238,61 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "checkedLocalCalls",
+      "path": [
+        "conventions",
+        "permissions",
+        "checkedLocalCalls"
+      ],
+      "description": "This function gives the local calls of a workflow text that a gap walk examines: each local call with a cap in the file. A call with no `permissions` in the job or in the workflow gets the default of the repository. The walk does not know this default, so it does not examine such a call.",
+      "params": [
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "job": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "sha": {
+              "type": "string"
+            },
+            "grant": {
+              "$ref": "#/$defs/Grant",
+              "description": "The cap of the call: the `permissions` of the job, else of the workflow. Null when the file sets none: the cap is the default of the repository."
+            }
+          },
+          "required": [
+            "job",
+            "path",
+            "sha",
+            "grant"
+          ]
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "fileKey",
       "path": [
         "conventions",
@@ -334,6 +389,40 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Grant"
           }
         ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "localCalls",
+      "path": [
+        "conventions",
+        "permissions",
+        "localCalls"
+      ],
+      "description": "This function gives each job of a workflow text that calls a workflow file of the same repository (`uses: ./.github/workflows/<file>`). Its `sha` is `LOCAL`. A ref of a composite action has no permissions, so it is not in the list. The cap is the `permissions` of the job, else of the workflow, else null.",
+      "params": [
+        "text"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TemplateCall"
+        }
       },
       "effects": {
         "reads": [],
@@ -527,7 +616,7 @@ export const manifest: ExportsManifest = {
   ],
   "others": {
     "classes": [],
-    "values": 1,
+    "values": 2,
     "types": 9
   }
 };
