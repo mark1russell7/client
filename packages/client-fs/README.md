@@ -323,7 +323,6 @@ await editFile("./.env", (text) => `${text}TOKEN=abc\n`, { initial: "" });
 
 This release does not change these. A later release changes each one in a MINOR of its own.
 
-- `fs.readdir` gives the type `other` for a symlink. Later, the type is `symlink`.
 - An edit of the same file in the transform of `editFile()` works when the transform does not wait for it. Later, it is an error. Start it after the end of the outer edit.
 - The error of `healNdjsonTail()` gives the exact length of a long line in `lineBytes`. Later, it gives a lower bound, so select the next limit in the program. A line that starts the file can have one byte more than `maxLineBytes`. Later, it has the same limit as each other line.
 - With a root, `fs.rm` removes a file whose path ends with a slash. Later, the code is `ENOTDIR` and the file stays. Remove the slash.
