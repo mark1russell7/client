@@ -18,6 +18,7 @@
 
 import { escapeRegExp } from "@mark1russell7/text";
 import { ansiText, LEAD_WORDS, scanCommand, type CommandScan, type CommandWord } from "./command-text.js";
+import { isWrapper, wrappedBy } from "./wrapper-words.js";
 
 /** The bash builtins and keywords: a command with one of these names starts no program. */
 export const BASH_BUILTINS: ReadonlySet<string> = new Set([
@@ -115,14 +116,24 @@ export function commandWords(raw: string, _masked: string, start: number): strin
   return wordsTo(raw, start, raw.length).words;
 }
 
-/** This function gives the words of `commandWords`, from the text before the index `to` only, and the index after them. */
-function wordsTo(raw: string, start: number, to: number): { readonly words: string[]; readonly end: number } {
+/** The words of a call, the index after them, and the index of the first character of each word. The words that come one more time have no index. */
+interface CallWords {
+  readonly words: string[];
+  readonly end: number;
+  readonly froms: number[];
+}
+
+/** This function gives the words of `commandWords`, from the text before the index `to` only. */
+function wordsTo(raw: string, start: number, to: number): CallWords {
   const { groups, ends, unsureAt = raw.length } = scanCommand(raw);
   const words: string[] = [];
   const more: string[] = [];
+  const froms: number[] = [];
   let word: string | undefined;
   let i = start;
   while (i < to) {
+    // The word is open from the index that its first character had
+    if (word === undefined) froms[words.length] = i;
     const c = raw[i]!;
     const group = groups.get(i);
     if (group !== undefined) {
@@ -159,7 +170,7 @@ function wordsTo(raw: string, start: number, to: number): { readonly words: stri
     more.push(...plainWords(raw.slice(i, to)));
     i = to;
   }
-  return { words: words.concat(more).map(flagName), end: i };
+  return { words: words.concat(more).map(flagName), end: i, froms: froms.slice(0, words.length) };
 }
 
 /** This function removes the backslashes from the name of a flag. A word that is no flag can be a path of Windows, so it does not change. */
@@ -197,7 +208,14 @@ function isWordsEnd(raw: string, i: number): boolean {
  * - A name that is an argument, in the text of a quote, in a comment or in the text of a here-document is no call.
  * - A name that bash makes at run time (`$TOOL a`, `gi? a`) reads as a call when it can be the program. A guard then sees too many calls, not too few.
  * - An expansion with no quotes can make many words, so `$DIR/run.sh` can start each program. With quotes, `"$DIR"/run.sh` starts only `run.sh`.
- * - A program that another program or a builtin starts is no call: `env git`, `exec git`, `eval "git"`, `sh -c git`.
+ * - A program that a wrapper starts is a call: `env git`, `exec git`, `sudo -u me git`, `timeout 5 git`, `xargs git`. The table is in `wrapper-words.ts`.
+ * - The text of `eval` and of `sh -c` is a command too. A substitution in such a text can come two times.
+ *
+ * These forms stay hidden, so a guard does not rely on this function alone:
+ * - a program that a script, an alias, a function, a hook or a tool starts: `./push.sh`, `npm run push`, `git -c alias.x='!git push' x`,
+ * - a program in the arguments of a tool with its own rule: `find . -exec git`, `parallel git`, `watch git`, `npx`, `ssh host git`,
+ * - a text that comes from a file, a pipe or a variable: `echo git push | sh`, `bash <<< "git push"`, `eval "$COMMAND"`,
+ * - a wrapper with more than 8 wrappers around it. The result is then not exact.
  */
 export function programCalls(cmd: string, program: string): string[][] {
   return readProgramCalls(cmd, program).calls;
@@ -205,16 +223,81 @@ export function programCalls(cmd: string, program: string): string[][] {
 
 /** This function gives the calls of `programCalls`, and tells if they are exact. A program with an empty base name has no call. */
 export function readProgramCalls(cmd: string, program: string): ProgramCalls {
+  const { calls, exact } = readCalls(cmd, nameOf(program), 0);
+  return { calls: calls.map(({ words }) => words), exact };
+}
+
+/** The most wrappers around one program. With the limit, the time of `sudo sudo sudo ...` stays short. */
+const MAX_WRAPPERS = 8;
+
+/** One call: the index after the name of the program, and its words. */
+interface FoundCall {
+  readonly at: number;
+  readonly words: string[];
+}
+
+/** This function gives the text of the words from `from` to `to` as the program gets it: the quotes go away, and a backslash escapes the next character. */
+function argumentText(raw: string, from: number, to: number): string {
+  const { groups } = scanCommand(raw);
+  let text = "";
+  for (let i = from; i < to; ) {
+    const group = groups.get(i);
+    if (group !== undefined) {
+      const inner = raw.slice(group.innerFrom, Math.min(group.innerTo, to));
+      if (group.kind === "raw") text += raw.slice(i, Math.min(group.to, to));
+      else if (group.kind === "double") text += inner.replace(/\\([\\"$`\n])/g, (_pair, next: string) => (next === "\n" ? "" : next));
+      else text += group.kind === "ansi" ? ansiText(inner) : inner;
+      i = Math.max(group.to, i + 1);
+    } else if (raw[i] === "\\" && i + 1 < to) {
+      if (raw[i + 1] !== "\n") text += raw[i + 1]!;
+      i += 2;
+    } else {
+      text += raw[i]!;
+      i++;
+    }
+  }
+  return text;
+}
+
+/** A command in the arguments of a wrapper: its text, and the place of the text. */
+interface InnerCommand {
+  readonly text: string;
+  readonly from: number;
+  /** True when the command is a part of the outer text, so an index in it has a place in the outer text. */
+  readonly same: boolean;
+}
+
+/** This function gives the command in the arguments of a wrapper, or undefined. `at` is the index after the name of the wrapper. */
+function innerCommand(cmd: string, wrapperName: string, at: number, limit: number): InnerCommand | undefined {
+  const { words, end, froms } = wordsTo(cmd, at, limit);
+  const wrapped = wrappedBy(wrapperName, words.slice(0, froms.length));
+  if (wrapped === undefined) return undefined;
+  const from = froms[wrapped.word]!;
+  if (wrapped.kind === "program") return { text: cmd.slice(from, end), from, same: true };
+  return { text: argumentText(cmd, from, froms[wrapped.to] ?? end).slice(wrapped.cut).trimEnd(), from, same: false };
+}
+
+/** This function gives the calls in the order of their places. */
+const sorted = (calls: ReadonlyMap<number, string[]>): FoundCall[] => [...calls].map(([at, words]) => ({ at, words })).sort((a, b) => a.at - b.at);
+
+/** This function gives the calls of `readProgramCalls` with their places. `depth` is the count of the wrappers around the text. */
+function readCalls(cmd: string, name: string, depth: number): { readonly calls: FoundCall[]; readonly exact: boolean } {
   const scan = scanCommand(cmd);
-  const name = nameOf(program);
   const limit = scan.unsureAt ?? cmd.length;
   let exact = scan.unsureAt === undefined;
   if (name === "") return { calls: [], exact };
   /** The index after the name of each call, and true for a call that is sure. */
   const found = new Map<number, boolean>();
+  const inner: InnerCommand[] = [];
   for (const command of scan.commands) {
     for (const word of command.names) {
       const raw = cmd.slice(word.from, word.to);
+      const wrapperName = nameOf(word.text);
+      // After a form that is not known, each name is a call already
+      if (word.wildAt < 0 && word.to <= limit && isWrapper(wrapperName)) {
+        const command = innerCommand(cmd, wrapperName, word.to, limit);
+        if (command !== undefined) inner.push(command);
+      }
       const sure = (word.wildAt < 0 && nameOf(word.text) === name) || nameOf(raw) === name;
       if (!sure && !canBe(word, name)) continue;
       found.set(word.to, sure && word.to <= limit);
@@ -226,12 +309,24 @@ export function readProgramCalls(cmd: string, program: string): ProgramCalls {
     for (const at of runTimeNamesAfter(cmd, scan.unsureAt)) found.set(at, found.get(at) ?? false);
   }
   let budget = FULL_TEXT;
-  const calls = [...found].sort(([a], [b]) => a - b).map(([at, sure]) => {
+  const calls = new Map([...found].sort(([a], [b]) => a - b).map(([at, sure]): [number, string[]] => {
     const { words, end } = wordsTo(cmd, at, sure || budget > 0 ? cmd.length : Math.min(cmd.length, at + SHORT_TEXT));
     if (!sure) budget -= end - at;
-    return words;
-  });
-  return { calls, exact };
+    return [at, words];
+  }));
+  if (inner.length > 0 && depth >= MAX_WRAPPERS) return { calls: sorted(calls), exact: false };
+  // The texts come last: `scanCommand` keeps the tokens of one text only
+  for (const { text, from, same } of inner) {
+    const result = readCalls(text, name, depth + 1);
+    if (!result.exact) exact = false;
+    for (const [i, call] of result.calls.entries()) {
+      // A substitution in the words of a wrapper is a command of both texts: one place, so one call. The calls of a text of its
+      // own have places between two indexes, in their order.
+      const at = from + (same ? call.at : (i + 1) / (result.calls.length + 1));
+      if (!calls.has(at)) calls.set(at, call.words);
+    }
+  }
+  return { calls: sorted(calls), exact };
 }
 
 /**

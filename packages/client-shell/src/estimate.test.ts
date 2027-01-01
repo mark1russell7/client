@@ -355,3 +355,69 @@ describe("a form that hides no call", () => {
     }
   }, 60_000);
 });
+
+describe("a program that a wrapper starts", () => {
+  it.each<[string, string[][]]>([
+    ["env git a; exec git b; nohup git c; command git d", [["a"], ["b"], ["c"], ["d"]]],
+    // The options of the wrapper, their values, an assignment and a redirection come before the program.
+    ["sudo -nu me -g x git a", [["a"]]],
+    ["sudo --user=me -- git a", [["a"]]],
+    ["env -i -u HOME X=1 git a", [["a"]]],
+    ["timeout -k 5 --signal KILL 10 git a", [["a"]]],
+    ["nice -n 5 2>f git a; ionice -c3 git b; stdbuf -oL git c; setsid > f git d", [["a"], ["b"], ["c"], ["d"]]],
+    ["flock -w 3 x.lock git a; flock x.lock -c 'git b'", [["a"], ["b"]]],
+    ["ls | xargs -n 1 -I {} git add {}", [["add", "{}"]]],
+    // A wrapper in a wrapper.
+    ["sudo env X=1 timeout 5 git a 'b c'", [["a", "b c"]]],
+    // The text of a shell and of `eval` is a command.
+    ["bash -c 'git a; ls | git b'", [["a"], ["b"]]],
+    ['sh -ec "git commit -m \\"a b\\"" name git', [["commit", "-m", "a b"]]],
+    ["bash -O extglob -lc $'git a\\ngit b'", [["a"], ["b"]]],
+    ["eval git a; eval 'git b' -f", [["a"], ["b", "-f"]]],
+    ["env -S 'git a' b; env -S'git c'", [["a", "b"], ["c"]]],
+    ["sudo sh -c \"env git a\" && git b", [["a"], ["b"]]],
+    // A substitution in the words of a wrapper is one call.
+    ["sudo ls $(git a)", [["a"]]],
+  ])("gives the calls of git in %j", (text, calls) => {
+    expect(readProgramCalls(text, "git")).toEqual({ calls, exact: true });
+  });
+
+  it.each([
+    "command -v git",
+    "command -V git",
+    "sudo -l git",
+    "ionice -p 12 git",
+    "sudo -u git ls",
+    "timeout git ls",
+    "flock git ls",
+    "env git=1 ls",
+    "bash x.sh git",
+    "bash -c 'ls' git",
+    "echo sudo git",
+    "exec > git",
+    "sudo",
+    "eval",
+    "sh -c",
+  ])("gives no call for %j", (text) => {
+    expect(readProgramCalls(text, "git")).toEqual({ calls: [], exact: true });
+  });
+
+  it("gives the call of the wrapper too, when a guard looks for the wrapper", () => {
+    expect(programCalls("sudo env git a", "env")).toEqual([["git", "a"]]);
+  });
+
+  it.each(["env $TOOL a", 'sh -c "$TOOL a"', "sudo 'git' \"$X\"; eval \"git a 'b\""])("is not sure of a run-time name or a text with no end in %j", (text) => {
+    const { calls } = readProgramCalls(text, "git");
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("tells that it stops after 8 wrappers", () => {
+    expect(readProgramCalls(`${"sudo ".repeat(8)}git a`, "git")).toEqual({ calls: [["a"]], exact: true });
+    expect(readProgramCalls(`${"sudo ".repeat(9)}git a`, "git")).toEqual({ calls: [], exact: false });
+  });
+
+  it("gives each call of a long text with many wrappers one time", () => {
+    const text = "sudo -u me env X=1 git push a; sh -c 'git log'\n".repeat(2000);
+    expect(readProgramCalls(text, "git").calls).toHaveLength(4000);
+  });
+});
