@@ -152,7 +152,7 @@ stringifyCsv([{ date: "2026-10-01", amount: -4.5 }]);
 // "date,amount\r\n2026-10-01,-4.5\r\n"
 ```
 
-The entry `@procedures/json/csv` exports the same CSV functions and types, and `JsonError`. Its imports reach no other package.
+The entry `@procedures/json/csv` exports the same CSV functions and types, and `JsonError`. Its imports reach only `@mark1russell7/optional`.
 
 The parse:
 

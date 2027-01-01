@@ -66,7 +66,7 @@ for await (const event of client.stream({ service: "speech", operation: "live.fo
 - A sentence ends at a pause of 600 ms, or after 28 seconds. The option `live.sentence` of the host changes the two numbers.
 - The cut compares the loudness with the noise of the room. It does not know words, so a cough can give an event with an empty text.
 - A chunk that the connection repeats is not kept two times. When a chunk is lost, send the chunk of `next` again.
-- After a cut connection, follow again with `after` set to the last `seq`. No sentence is lost, because the engine starts again for it.
+- After a cut connection, follow again with `after` set to the last `seq`. No sentence is lost, because the engine starts again for it. Follow in less than two minutes: the host then drops an ended sound that gets no call.
 - The engine loads its model for each sentence. Use a small model for a short wait.
 - The histogram `procedures.speech.live.delay` has the time from the end of the pause to the text, in seconds.
 - A sound with no new chunk ends after 60 seconds. A host has 16 open sounds at most. Each limit is an option of `live`.

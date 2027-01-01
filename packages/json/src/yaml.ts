@@ -98,16 +98,21 @@ function conversionMessage(error: unknown): string {
 /** The JSON value of one document, or the error of its first problem. */
 function documentValue(document: Document.Parsed, place: YamlPlace, options: YamlParseOptions): JsonValue {
   const { label } = place;
+  const warnings: YamlWarning[] = [];
   const problem = document.errors[0];
   if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problemMessage(problem)}`, { text: problem.message });
+  let value: JsonValue;
   try {
-    keepValues(document, place, options.onWarning);
-    const value: unknown = document.toJS({ mapAsMap: true, maxAliasCount: 100 });
-    return toJson(value === undefined ? null : value, []);
+    keepValues(document, place, options.onWarning === undefined ? undefined : (warning) => void warnings.push(warning));
+    const parsed: unknown = document.toJS({ mapAsMap: true, maxAliasCount: 100 });
+    value = toJson(parsed === undefined ? null : parsed, []);
   } catch (error) {
     if (error instanceof JsonError) throw error;
     throw new JsonError("INVALID_YAML", `${label}: ${conversionMessage(error)}`, { text: error instanceof Error ? error.message : String(error) });
   }
+  // The function of the caller is outside of the `try`, so its error goes to the caller with no change
+  for (const warning of warnings) options.onWarning?.(warning);
+  return value;
 }
 
 /** This function parses YAML text into a JSON value. Bad YAML throws `INVALID_YAML`. */

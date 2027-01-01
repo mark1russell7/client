@@ -37,6 +37,16 @@ describe("two keys with one text", () => {
   });
 });
 
+describe("onWarning", () => {
+  it("keeps the class of an error that the function throws", () => {
+    class StrictError extends Error {}
+    const strict = (all: boolean) => () =>
+      parseYaml("a: !Ref b\n", { all, onWarning: (warning) => { throw new StrictError(warning.code); } });
+    expect(strict(false)).toThrow(StrictError);
+    expect(strict(true)).toThrow(StrictError);
+  });
+});
+
 describe("a key that is not a string", () => {
   it("has its text in the document", () => {
     expect(parseYaml("3.10: a\n0777: b\n0x10: c\n1e3: d\n12345678901234567890: e\nTrue: f\n~: g\n-0: h\n")).toEqual({

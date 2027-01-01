@@ -210,8 +210,20 @@ describe("speech.live", () => {
     expect(short(await events)).toEqual([[1, "speech"], [2, "text", "700 ms"], [3, "end"]]);
     expect(clock.pending).toBe(0);
     await expect(push(id, 1, TWO)).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await clock.advance(60_000);
+    await clock.advance(119_999);
+    expect(short(await all(follow({ id, after: 2 })))).toEqual([[3, "end"]]);
+    await clock.advance(120_000);
     await expect(all(follow({ id }))).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("keeps the sentences that wait for two minutes after the last call, not after the last chunk", async () => {
+    const { clock, start, push, stop, follow } = host();
+    const id = await start();
+    await push(id, 0, TWO);
+    await clock.advance(50_000);
+    await stop(id);
+    await clock.advance(119_999);
+    expect((await all(follow({ id }))).map(({ type }) => type)).toEqual(["speech", "speech", "text", "text", "end"]);
   });
 
   it("keeps a sound open while its caller sends a refused chunk again", async () => {

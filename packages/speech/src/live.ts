@@ -70,6 +70,8 @@ interface Sound {
   next: number;
   /** The time of the last chunk. */
   heard: number;
+  /** The time of the last call for this sound, or of the last event of a follow. */
+  called: number;
   closed: "stopped" | "idle" | undefined;
   ended: boolean;
   /** The number of the last follow. An older follow ends. */
@@ -121,12 +123,12 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
     endWhenDone(sound);
   };
 
-  /** This function ends each sound with no chunk for `idleMs`, and drops it after the same time again. */
+  /** This function ends each sound with no chunk for `idleMs`. It drops an ended sound, with its waiting sentences, when no call came for two times `idleMs`. */
   const sweep = (): void => {
     const now = clock.now();
     for (const [id, sound] of sounds) {
       if (now - sound.heard >= idleMs) close(sound, "idle");
-      if (now - sound.heard >= 2 * idleMs && sound.engine === undefined) sounds.delete(id);
+      if (sound.closed !== undefined && now - sound.called >= 2 * idleMs && sound.engine === undefined) sounds.delete(id);
     }
   };
 
@@ -134,6 +136,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
     sweep();
     const sound = sounds.get(id);
     if (sound === undefined) throw new ServerError("No live sound has this id: start a new one.", "NOT_FOUND");
+    sound.called = clock.now();
     return sound;
   };
 
@@ -184,6 +187,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
         seq: 0,
         next: 0,
         heard: clock.now(),
+        called: clock.now(),
         closed: undefined,
         ended: false,
         turn: 0,
@@ -218,6 +222,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
       signal?.addEventListener("abort", onAbort);
       try {
         while (sound.turn === turn && signal?.aborted !== true) {
+          sound.called = clock.now();
           const event = sound.events.find(({ seq }) => seq > last);
           if (event !== undefined) {
             last = event.seq;
@@ -248,6 +253,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
         signal?.removeEventListener("abort", onAbort);
         // The engine belongs to this call, so the call ends after it
         if (sound.turn === turn || signal?.aborted === true) await sound.engine;
+        sound.called = clock.now();
       }
     },
 
@@ -255,6 +261,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
       sweep();
       const sound = sounds.get(id);
       if (sound === undefined || sound.closed !== undefined) return false;
+      sound.called = clock.now();
       close(sound, "stopped");
       return true;
     },
