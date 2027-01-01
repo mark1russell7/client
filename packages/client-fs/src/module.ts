@@ -399,8 +399,11 @@ function rootFolder(root: string): string {
   let isFolder: boolean;
   try {
     isFolder = statSync(folder).isDirectory();
-  } catch {
-    throw new Error(`The root of the file procedures does not exist: ${folder}`);
+  } catch (error) {
+    const { code, message } = error as NodeJS.ErrnoException;
+    const isMissingRoot = code === "ENOENT" || code === "ENOTDIR";
+    const text = isMissingRoot ? `The root of the file procedures does not exist: ${folder}` : `The root of the file procedures cannot be read: ${message}`;
+    throw new Error(text, { cause: error });
   }
   if (!isFolder) throw new Error(`The root of the file procedures is not a folder: ${folder}`);
   return folder;

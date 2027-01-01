@@ -63,8 +63,14 @@ export interface Hold {
   readonly places: readonly string[] | undefined;
   /** The hold of the caller of a nested call. */
   readonly outer: Hold | undefined;
-  /** This flag is false after the end of the work, so work that the call left behind has no hold. */
+  /** This flag is false after the end of the hold, so work that the call left behind and that starts later has no hold. */
   active: boolean;
+  /**
+   * The count of the calls in the hold: the call itself and each nested call that it covers. At 0, the hold
+   * ends. So a nested call that ends after its caller keeps the hold. A hold of an older copy of this package
+   * has no count, and it ends with its own call.
+   */
+  users?: number;
 }
 
 /** A call that waits for its hold. */
@@ -195,9 +201,24 @@ async function startHold(lock: HoldLock, hold: Hold, options: HoldOptions): Prom
   });
 }
 
+/** This function starts `work` as one of the users of a hold. The last user ends the hold. */
+async function asUser<T>(lock: HoldLock, hold: Hold, work: () => T | PromiseLike<T>): Promise<T> {
+  if (hold.users === undefined) return await work();
+  hold.users += 1;
+  try {
+    return await work();
+  } finally {
+    hold.users -= 1;
+    if (hold.users === 0) {
+      hold.active = false;
+      lock.end(hold);
+    }
+  }
+}
+
 /**
  * This function starts `work` in a hold of the roots, and ends the hold when the work ends, also
- * when it throws. The hold covers `options.places`, or each path of the process.
+ * when it throws. The hold also stays until each nested call that it covers ends. The hold covers `options.places`, or each path of the process.
  *
  * A call in the hold of its caller starts at once when the hold of the caller covers its places: an
  * exclusive hold covers both modes, and a shared hold covers a shared one. A call in a shared hold
@@ -208,18 +229,14 @@ async function startHold(lock: HoldLock, hold: Hold, options: HoldOptions): Prom
  */
 export async function holdRoots<T>(mode: RootHoldMode, work: () => T | PromiseLike<T>, options: HoldOptions = {}): Promise<T> {
   const current = sharedState("hold", () => new AsyncLocalStorage<Hold>());
-  const hold: Hold = { mode, places: options.places, outer: current.getStore(), active: true };
+  const hold: Hold = { mode, places: options.places, outer: current.getStore(), active: true, users: 0 };
   const callers = callersOf(hold);
-  if (callers.some((outer) => (outer.mode === "exclusive" || mode === "shared") && covers(outer, hold))) return await work();
+  const lock = sharedState("roots", () => new HoldLock());
+  const around = callers.find((outer) => (outer.mode === "exclusive" || mode === "shared") && covers(outer, hold));
+  if (around !== undefined) return await asUser(lock, around, work);
   if (mode === "exclusive" && callers.some((outer) => outer.mode === "shared" && isRelated(outer, hold))) {
     throw new Error("A call in a shared hold of the roots cannot start a call that needs the exclusive hold");
   }
-  const lock = sharedState("roots", () => new HoldLock());
   await startHold(lock, hold, options);
-  try {
-    return await current.run(hold, work);
-  } finally {
-    hold.active = false;
-    lock.end(hold);
-  }
+  return await asUser(lock, hold, () => current.run(hold, work));
 }

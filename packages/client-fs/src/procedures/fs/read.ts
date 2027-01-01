@@ -14,6 +14,7 @@ import type { FileHandle } from "node:fs/promises";
 import type { ProcedurePath } from "@procedures/client";
 import type { ReadInput, ReadOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { withCallPath } from "../../path-error.js";
 import { openRegularFile } from "./open-file.js";
 import { statOutput } from "./stat.js";
 
@@ -29,7 +30,7 @@ const CHUNK_BYTES = 1024 * 1024;
 /** This function gives the error of a part over the limit `maxBytes`. */
 function tooLarge(path: string, maxBytes: number): RangeError {
   const message = `fs.read: the part of ${JSON.stringify(path)} to read has more than ${String(maxBytes)} bytes, the limit maxBytes. Give a larger maxBytes, or offset and length for a smaller part.`;
-  return Object.assign(new RangeError(message), { code: "ERR_FS_FILE_TOO_LARGE" });
+  return Object.assign(new RangeError(message), { code: "ERR_FS_FILE_TOO_LARGE", path });
 }
 
 /**
@@ -72,6 +73,8 @@ export async function readOpenFile(handle: FileHandle, input: ReadInput, signal?
     if (part > maxBytes) throw tooLarge(path, maxBytes);
     const bytes = await readPart(handle, path, offset, length, maxBytes, () => throwIfStopped(signal, procedure));
     return { content: bytes.toString(encoding as BufferEncoding), path, stats: statOutput(path, await handle.stat()) };
+  } catch (error) {
+    throw withCallPath(error, path);
   } finally {
     await handle.close();
   }

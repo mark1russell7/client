@@ -108,6 +108,8 @@ function windowsShare(path: string): string | undefined {
   const normal = win32.normalize(path);
   if (!normal.startsWith("\\\\")) return undefined;
   const parts = normal.slice(2).split("\\");
+  // `\\?\C:\x` is the long form of `C:\x`, and not a share. `\\.\C:` stays a device.
+  if (parts[0] === "?" && /^[a-z]:$/i.test(parts[1] ?? "")) return undefined;
   const device = parts[0] === "?" || parts[0] === ".";
   const start = device && parts[1]?.toLowerCase() === "unc" ? 2 : 0;
   return parts.slice(start, start + 2).join("\\").toLowerCase();
@@ -152,7 +154,9 @@ export function outsideRoot(procedure: ProcedurePath, message: string): Invocati
 
 /** True for the `FORBIDDEN` error of a path outside the root. */
 export function isOutsideRoot(error: unknown): boolean {
-  return error instanceof InvocationError && error.code === "FORBIDDEN" && error.reason === OUTSIDE_ROOT;
+  // Not by the class: a second copy of the client package has a class of its own
+  const { code, reason } = (error ?? {}) as { code?: unknown; reason?: unknown };
+  return code === "FORBIDDEN" && reason === OUTSIDE_ROOT;
 }
 
 /**
@@ -188,15 +192,30 @@ export async function inRoot(root: ResolvedRoot, path: string, procedure: Proced
   return absolute;
 }
 
+/** The options of `entryInRoot()`. */
+export interface EntryInRootOptions {
+  /**
+   * With `true`, the entry can be a symlink that leads out of the root. This is correct only for an operation
+   * that never opens the target, for example a delete. The default is `false`.
+   */
+  readonly leadsOut?: boolean | undefined;
+}
+
 /**
  * This function gives the absolute path of an entry that a procedure removes, moves or replaces.
  * It does the check of `inRoot()`, and it also examines the entry itself, because these operations
  * do not follow the last link of the path:
  * - The entry must be in the root. A link outside the root that leads into the root is refused.
  * - The entry must not be the root.
+ *
+ * With `leadsOut`, the place of the entry decides, and not the target of its last link.
  */
-export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string> {
-  const absolute = await inRoot(root, path, procedure);
+export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options: EntryInRootOptions = {}): Promise<string> {
+  const given = resolve(root.folder, path);
+  // The folder of the entry gets the full check, and the entry itself is examined below. A root has no such folder.
+  const byFolder = options.leadsOut === true && !isSamePath(given, root.folder) && !isSamePath(given, root.real);
+  if (byFolder) await inRoot(root, dirname(given), procedure);
+  const absolute = byFolder ? given : await inRoot(root, path, procedure);
   const isFolder = isSamePath(absolute, root.folder);
   const entry = isFolder ? root.real : join(await realPathOf(dirname(absolute)), basename(absolute));
   if (!isInside(root.real, entry)) {

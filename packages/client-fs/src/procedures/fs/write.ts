@@ -8,6 +8,7 @@ import { constants } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import type { WriteInput, WriteOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { withCallPath } from "../../path-error.js";
 import { NO_WAIT, refusePipe } from "./open-file.js";
 
 /** The path of the procedure, for its errors. */
@@ -20,7 +21,11 @@ export async function writeContent(input: WriteInput, signal?: AbortSignal): Pro
   throwIfStopped(signal, WRITE);
   // A pipe that comes after the check does not stop the open
   const flag = constants.O_WRONLY | constants.O_CREAT | (mode === "append" ? constants.O_APPEND : constants.O_TRUNC) | NO_WAIT;
-  await writeFile(path, content, { encoding: encoding as BufferEncoding, flag, ...(signal !== undefined && { signal }) });
+  try {
+    await writeFile(path, content, { encoding: encoding as BufferEncoding, flag, ...(signal !== undefined && { signal }) });
+  } catch (error) {
+    throw withCallPath(error, path);
+  }
 
   return {
     path,

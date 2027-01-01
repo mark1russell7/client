@@ -32,6 +32,17 @@ interface Waiter {
   detach: () => void;
 }
 
+/** The waiters of one key. */
+interface Queue {
+  /** The waiters, in the order of their calls. An aborted waiter leaves the set at once. */
+  readonly waiters: Set<Waiter>;
+  /**
+   * The next waiter. One iterator goes through the set one time, so a grant does not look at the waiters
+   * again, and a long queue costs the same for each waiter.
+   */
+  readonly order: Iterator<Waiter, undefined>;
+}
+
 /** The function that does nothing: the `detach` of a waiter without a signal. */
 function noop(): void {}
 
@@ -44,7 +55,7 @@ function noop(): void {}
  */
 export class KeyedLock {
   /** The waiters of each key that has a holder. A key without a holder is not in the map. */
-  private readonly queues = new Map<string, Waiter[]>();
+  private readonly queues = new Map<string, Queue>();
 
   /** The number of keys that have a holder. */
   get size(): number {
@@ -72,11 +83,11 @@ export class KeyedLock {
     if (!queue) return Promise.resolve(this.take(key));
     return new Promise<LockRelease>((resolve, reject) => {
       const waiter: Waiter = { grant: resolve, detach: noop };
-      queue.push(waiter);
+      queue.waiters.add(waiter);
       if (signal) {
         const onAbort = (): void => {
           // The grant removes this listener, so the waiter is still in the queue here
-          queue.splice(queue.indexOf(waiter), 1);
+          queue.waiters.delete(waiter);
           reject(signal.reason);
         };
         signal.addEventListener("abort", onAbort, { once: true });
@@ -115,7 +126,8 @@ export class KeyedLock {
 
   /** The start of a turn of a key without a holder: an empty queue in the map. */
   private take(key: string): LockRelease {
-    const queue: Waiter[] = [];
+    const waiters = new Set<Waiter>();
+    const queue: Queue = { waiters, order: waiters.values() };
     this.queues.set(key, queue);
     return this.releaseOf(key, queue);
   }
@@ -124,13 +136,14 @@ export class KeyedLock {
    * The release of one turn of the key. It gives the key to the first waiter of `queue`, or removes
    * the key. The queue stays in the map while the key has a holder.
    */
-  private releaseOf(key: string, queue: Waiter[]): LockRelease {
+  private releaseOf(key: string, queue: Queue): LockRelease {
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      const next = queue.shift();
+      const next = queue.order.next().value;
       if (next) {
+        queue.waiters.delete(next);
         next.detach();
         next.grant(this.releaseOf(key, queue));
       } else {

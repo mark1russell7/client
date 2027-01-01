@@ -6,7 +6,7 @@
 
 import type { Dirent } from "node:fs";
 import { lstat, readdir, rm as fsRm, rmdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import type { RmInput, RmOutput } from "../../types.js";
 
@@ -50,6 +50,8 @@ async function removeFolder(folder: string, signal: AbortSignal): Promise<void> 
 /** This function removes an entry. With a signal, a stop can come between the entries of a folder. */
 export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise<RmOutput> {
   const { path, recursive, force } = input;
+  // A slash at the end of the path of a link names its target. The absolute path names the link.
+  const entry = resolve(path);
   // Always call with force:false so Node reports a missing path via ENOENT
   // (letting us distinguish "removed" from "didn't exist"). Node's `force`
   // option only suppresses ENOENT anyway, so replicating it here keeps the
@@ -57,8 +59,8 @@ export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise
   try {
     throwIfStopped(signal, RM);
     // One call of `rm` for a folder has no stop between its entries
-    if (signal !== undefined && recursive && (await lstat(path)).isDirectory()) await removeFolder(path, signal);
-    else await fsRm(path, { recursive, force: false });
+    if (signal !== undefined && recursive && (await lstat(entry)).isDirectory()) await removeFolder(entry, signal);
+    else await fsRm(entry, { recursive, force: false });
     return { path, removed: true };
   } catch (err) {
     // With force:true a non-existent path is not an error — report it as

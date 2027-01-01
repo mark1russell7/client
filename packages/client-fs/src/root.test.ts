@@ -625,7 +625,8 @@ describe("Windows and POSIX paths", () => {
     expect(isOtherShare(at("C:\\r"), "//host/share/x", "win32")).toBe(true);
     expect(isOtherShare(at("C:\\r"), "\\\\?\\UNC\\host\\share\\x", "win32")).toBe(true);
     expect(isOtherShare(at("C:\\r"), "\\\\.\\pipe\\name", "win32")).toBe(true);
-    expect(isOtherShare(at("C:\\r"), "\\\\?\\C:\\r\\x", "win32")).toBe(true);
+    // The long form of a path on a drive is not a share
+    expect(isOtherShare(at("C:\\r"), "\\\\?\\C:\\r\\x", "win32")).toBe(false);
     expect(isOtherShare(at("C:\\r"), "C:\\r\\x", "win32")).toBe(false);
     expect(isOtherShare(at("C:\\r"), "D:\\x", "win32")).toBe(false);
     // A root on a share keeps its own share, in each form and case of the letters

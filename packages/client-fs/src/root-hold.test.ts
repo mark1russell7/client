@@ -266,3 +266,24 @@ describe("openWatch", () => {
     expect(await changes.next()).toEqual({ done: true, value: undefined });
   });
 });
+
+describe("a nested call that ends after its caller", () => {
+  it("keeps the hold of the caller until it ends, also for a nested call of its own", async () => {
+    const order: string[] = [];
+    const release = latch();
+    let nested: Promise<unknown> | undefined;
+    await holdRoots("exclusive", async () => {
+      nested = holdRoots("shared", async () => {
+        await release.wait;
+        await holdRoots("shared", async () => void order.push("inner"));
+        order.push("nested");
+      });
+    });
+    const next = holdRoots("exclusive", async () => void order.push("next"));
+    // The next call gets each turn of the event loop that it needs for a start
+    await new Promise((resolve) => setImmediate(resolve));
+    release.open();
+    await Promise.all([nested, next]);
+    expect(order).toEqual(["inner", "nested", "next"]);
+  });
+});
