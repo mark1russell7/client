@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { lstartArgs, lstartEnv, parseLstart, parseProcStat, procEnded, readProcStat } from "./process-facts.js";
 import { processRuns } from "./lock.js";
 import { until } from "../test/support.js";
@@ -34,13 +35,16 @@ describe("the facts of a process", () => {
   });
 
   it.runIf(process.platform === "linux")("tell that a process that only its parent keeps in the table does not run", async () => {
-    // The shell starts a program, and then `sleep` takes its place. `sleep` reads the end of no child, so the child stays a zombie.
-    const parent = spawn("sh", ["-c", "true & echo $!; exec sleep 60"], { stdio: ["ignore", "pipe", "ignore"] });
+    // The shell starts a child, and then `sleep` takes its place. `sleep` reads the end of no child, so the child stays a zombie.
+    // A shell reads the end of its children. Thus the child ends only after `sleep` is in the place of the shell.
+    const parent = spawn("sh", ["-c", "sleep 60 & echo $!; exec sleep 60"], { stdio: ["ignore", "pipe", "ignore"] });
     children.push(parent);
     let text = "";
     parent.stdout.on("data", (chunk: Buffer) => (text += chunk.toString()));
     expect(await until(() => text.endsWith("\n"))).toBe(true);
     const zombie = Number(text);
+    expect(await until(() => readFileSync(`/proc/${parent.pid}/comm`, "utf8") === "sleep\n")).toBe(true);
+    process.kill(zombie, "SIGKILL");
     const ended = (): boolean => {
       const stat = readProcStat(zombie);
       return stat !== null && procEnded(stat);
