@@ -1575,7 +1575,7 @@
         "description": "The JSON value to change"
       },
       "patch": {
-        "description": "The merge patch (RFC 7386): an object of changes, where null removes a key"
+        "description": "The merge patch (RFC 7396): an object of changes, where null removes a key"
       }
     },
     "required": [
@@ -1644,6 +1644,10 @@
       "path": {
         "description": "A path query, for example items[*].name or $..id. Give pointer or path",
         "type": "string"
+      },
+      "matchValues": {
+        "description": "False: each match has only its pointer, so the output has no value two times (default: true)",
+        "type": "boolean"
       }
     },
     "required": [

@@ -10,8 +10,8 @@
  * - The text of a value is YAML 1.2 that a YAML 1.1 reader reads as the same value.
  */
 
-import { Document, parseAllDocuments, parseDocument, Scalar, Schema, visit } from "yaml";
-import { formatPointer, JsonError, put, type JsonValue } from "./value.js";
+import { Document, isScalar, parseAllDocuments, parseDocument, Scalar, Schema, visit } from "yaml";
+import { assertJson, BOM, formatPointer, JsonError, put, type JsonInput, type JsonValue } from "./value.js";
 
 /** The options of the parse. */
 export interface YamlParseOptions {
@@ -31,9 +31,6 @@ export interface YamlStringifyOptions {
 
 // The log level "error" keeps the error of a second document, and prints nothing
 const PARSE_OPTIONS = { version: "1.2", schema: "core", resolveKnownTags: false, uniqueKeys: true, logLevel: "error", prettyErrors: true } as const;
-
-/** The byte order mark. */
-const BOM = String.fromCharCode(0xfeff);
 
 /** The JSON value of a value of the parse. */
 function toJson(value: unknown, tokens: (string | number)[]): JsonValue {
@@ -82,13 +79,33 @@ function documentValue(document: Document.Parsed, index: number | undefined): Js
   return toJson(value === undefined ? null : value, []);
 }
 
+/**
+ * True for a part of a text that is not a document. The parser gives an empty document for an end marker `...` with no
+ * document before it. A document starts with the marker `---` or with a node: a node has a text, a tag or an anchor.
+ */
+function isNoDocument(document: Document.Parsed): boolean {
+  const { contents, directives, errors } = document;
+  return errors.length === 0 && !directives.docStart && (contents === null || (isScalar(contents) && contents.type === "PLAIN" && contents.source === "" && contents.tag === undefined && contents.anchor === undefined));
+}
+
+/** The documents of a text, with no part that is not a document. */
+function documentsOf(text: string): readonly Document.Parsed[] {
+  const documents: readonly Document.Parsed[] = parseAllDocuments(text, PARSE_OPTIONS);
+  return documents.filter((document) => !isNoDocument(document));
+}
+
 /** This function parses YAML text into a JSON value. Bad YAML throws `INVALID_YAML`. */
 export function parseYaml(text: string, options: YamlParseOptions = {}): JsonValue {
-  if (options.all) return parseAllDocuments(text, PARSE_OPTIONS).map((document, index) => {
-    if (!("errors" in document) || !("toJS" in document)) throw new JsonError("INVALID_YAML", "yaml.parse: the text is not YAML");
-    return documentValue(document, index);
-  });
-  return documentValue(parseDocument(text, PARSE_OPTIONS), undefined);
+  if (options.all) return documentsOf(text).map((document, index) => documentValue(document, index));
+  const document = parseDocument(text, PARSE_OPTIONS);
+  if (document.errors[0]?.code !== "MULTIPLE_DOCS") return documentValue(document, undefined);
+  // The parser counts a part that is not a document too, for example an end marker with no document before it
+  const [first, second] = documentsOf(text);
+  if (second !== undefined) {
+    const line = text.slice(0, second.range[0]).split("\n").length;
+    throw new JsonError("INVALID_YAML", `yaml.parse: the text has more than one document, and the second one starts at line ${line}. The option all: true reads each document`);
+  }
+  return first === undefined ? null : documentValue(first, undefined);
 }
 
 /**
@@ -112,9 +129,17 @@ const YAML_1_1_TYPES: readonly RegExp[] = [
 /**
  * This function writes a JSON value as YAML text. The text is YAML 1.2, and a YAML 1.1 reader
  * reads the same value: a string that YAML 1.1 takes as another type (`yes`, `no`, `on`, a
- * date, `0777`, `1_000`) is in double quotes.
+ * date, `0777`, `1_000`) is in double quotes. An object that is at two places of the value is in
+ * the text two times, with no alias.
+ *
+ * A value that is not a JSON value throws `NOT_JSON`. A bad `indent` or `lineWidth` throws
+ * `INVALID_YAML`.
  */
-export function stringifyYaml(value: JsonValue, options: YamlStringifyOptions = {}): string {
+export function stringifyYaml(value: JsonInput, options: YamlStringifyOptions = {}): string {
+  assertJson(value, "yaml.stringify: value");
+  const { indent = 2, lineWidth = 80 } = options;
+  if (!Number.isInteger(indent) || indent < 1 || indent > 8) throw new JsonError("INVALID_YAML", "yaml.stringify: the option indent must be a whole number from 1 to 8");
+  if (!Number.isInteger(lineWidth) || lineWidth < 0) throw new JsonError("INVALID_YAML", "yaml.stringify: the option lineWidth must be a whole number of 0 or more");
   const document = new Document(value, {
     version: "1.2",
     schema: "core",
@@ -133,5 +158,5 @@ export function stringifyYaml(value: JsonValue, options: YamlStringifyOptions = 
     },
   });
   // Each byte order mark is in a string in double quotes, where the escape has the same value
-  return document.toString({ indent: options.indent ?? 2, lineWidth: options.lineWidth ?? 80 }).replaceAll(BOM, "\\uFEFF");
+  return document.toString({ indent, lineWidth }).replaceAll(BOM, "\\uFEFF");
 }

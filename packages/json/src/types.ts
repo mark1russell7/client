@@ -5,9 +5,11 @@
  * `module.ts`: an exported schema needs a written type (isolatedDeclarations).
  */
 
+import type { CsvParseOptions, CsvStringifyOptions } from "./csv.js";
 import type { PatchOperation } from "./patch.js";
+import type { YamlStringifyOptions } from "./yaml.js";
 
-export type { JsonValue } from "./value.js";
+export type { JsonInput, JsonValue } from "./value.js";
 export type { PatchOperation } from "./patch.js";
 
 // =============================================================================
@@ -21,6 +23,8 @@ export interface JsonQueryInput {
   pointer?: string | undefined;
   /** A path query: `items[*].name`, `$..id`. Give `pointer` or `path`. */
   path?: string | undefined;
+  /** False: each match has only its pointer, so the output has no value two times. The default is true. */
+  matchValues?: boolean | undefined;
 }
 
 export interface JsonQueryOutput {
@@ -28,7 +32,7 @@ export interface JsonQueryOutput {
   found: boolean;
   /** The value of the first match. */
   value?: unknown;
-  /** Each match, in document order: its JSON Pointer and its value. */
+  /** Each match: its JSON Pointer and its value. A match comes before the matches in its value, and each location is here one time. */
   matches: Array<{ pointer: string; value?: unknown }>;
 }
 
@@ -62,7 +66,7 @@ export interface JsonDiffOutput {
 }
 
 // =============================================================================
-// json.merge Types - Apply an RFC 7386 JSON merge patch to a JSON value
+// json.merge Types - Apply an RFC 7396 JSON merge patch to a JSON value
 // =============================================================================
 
 export interface JsonMergeInput {
@@ -74,6 +78,26 @@ export interface JsonMergeInput {
 
 export interface JsonMergeOutput {
   value?: unknown;
+}
+
+// =============================================================================
+// json.mergeThreeWay Types - Join two changes of one JSON value
+// =============================================================================
+
+export interface JsonMergeThreeWayInput {
+  /** The value before the two changes. An absent field means that there was no value. */
+  base?: unknown;
+  /** The value after the first change. An absent field means that the change removed the value. */
+  ours?: unknown;
+  /** The value after the second change. An absent field means that the change removed the value. */
+  theirs?: unknown;
+}
+
+export interface JsonMergeThreeWayOutput {
+  /** The merged value. It has the value of `ours` at each conflict. An absent field means no value. */
+  merged?: unknown;
+  /** Each place where the two changes differ: its JSON Pointer and the three values. An absent field means no value at the place. */
+  conflicts: Array<{ path: string; base?: unknown; ours?: unknown; theirs?: unknown }>;
 }
 
 // =============================================================================
@@ -112,14 +136,9 @@ export interface YamlParseOutput {
 // yaml.stringify Types - Write a JSON value as YAML text
 // =============================================================================
 
-export interface YamlStringifyInput {
+/** The value and the options of `stringifyYaml`. */
+export interface YamlStringifyInput extends YamlStringifyOptions {
   value: unknown;
-  /** The spaces of one level of indentation: 1 to 8. The default is 2. */
-  indent?: number | undefined;
-  /** The longest line before a fold. 0: no fold. The default is 80. */
-  lineWidth?: number | undefined;
-  /** True: the keys of each map in alphabetical order. */
-  sortKeys?: boolean | undefined;
 }
 
 export interface YamlStringifyOutput {
@@ -130,18 +149,9 @@ export interface YamlStringifyOutput {
 // csv.parse Types - Parse CSV text into rows
 // =============================================================================
 
-export interface CsvParseInput {
+/** The text and the options of `parseCsv`. */
+export interface CsvParseInput extends CsvParseOptions {
   text: string;
-  /** True: the first row has the names of the columns, and each other row is an object. */
-  header?: boolean | undefined;
-  /** The character between two fields. The default is a comma. */
-  delimiter?: string | undefined;
-  /** True: the parse removes the white space at the start and at the end of each field. */
-  trim?: boolean | undefined;
-  /** False: an empty line gives a row with one empty field. The default skips each empty line. */
-  skipEmptyLines?: boolean | undefined;
-  /** The character around a field that has the delimiter, a line break or a quote. The default is a double quote. */
-  quote?: string | undefined;
 }
 
 export interface CsvParseOutput {
@@ -153,19 +163,10 @@ export interface CsvParseOutput {
 // csv.stringify Types - Write rows as CSV text
 // =============================================================================
 
-export interface CsvStringifyInput {
+/** The rows and the options of `stringifyCsv`. */
+export interface CsvStringifyInput extends CsvStringifyOptions {
   /** The rows: all arrays of fields, or all objects of fields by the names of the columns. */
   rows: unknown[];
-  /** The names of the columns. For objects, they select the keys and give their order. For arrays, they are the first row. */
-  columns?: string[] | undefined;
-  /** False: the text has no row with the names of the columns. */
-  header?: boolean | undefined;
-  /** The character between two fields. The default is a comma. */
-  delimiter?: string | undefined;
-  /** The line break after each row. The default is CRLF. */
-  lineBreak?: "\r\n" | "\n" | undefined;
-  /** The rule for a text that a spreadsheet reads as a formula: `keep` (the default) or `escape` (a `'` first). */
-  formulas?: "keep" | "escape" | undefined;
 }
 
 export interface CsvStringifyOutput {
