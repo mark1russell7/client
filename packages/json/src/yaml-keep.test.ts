@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { parse } from "yaml";
+import { parse, parseDocument } from "yaml";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { jsonModule } from "./module.js";
 import type { YamlParseOutput } from "./types.js";
@@ -130,6 +130,22 @@ describe("a value that JSON cannot keep", () => {
     expect(read("%YAML 1.2\n---\na: 0777\n").warnings).toEqual([]);
   });
 
+  it("gives a warning for a tag of a different kind of value", () => {
+    expect(read("a: !!map [1]\n")).toMatchObject({ value: { a: [1] }, warnings: [{ code: "TAG_DROPPED", line: 1, column: 4 }] });
+  });
+
+  it("gives no warning for an anchor that ends with a colon, because each value stays", () => {
+    const text = "- &a: 1\n- *a:\n";
+    expect(parseDocument(text).warnings.map(({ code }) => code)).toEqual(["BAD_ALIAS", "BAD_ALIAS"]);
+    expect(read(text)).toEqual({ value: [1, 1], warnings: [] });
+  });
+
+  it("gives the warnings and the error of a text with all and no document", () => {
+    expect(read("%FOO bar\n", true)).toEqual({ value: [], warnings: [{ code: "DIRECTIVE_IGNORED", message: "Unknown directive %FOO", line: 1, column: 1 }] });
+    expect(() => parseYaml("%YAML\n", { all: true })).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: "yaml.parse: A directive is not valid at line 1, column 1" }));
+    expect(read("# a comment\n", true)).toEqual({ value: [], warnings: [] });
+  });
+
   it("gives the number of the document with all", () => {
     expect(read("a: 1\n---\nb: 12345678901234567890\n", true).warnings).toMatchObject([{ code: "NUMBER_CHANGED", line: 3, column: 4, document: 1 }]);
   });
@@ -209,16 +225,25 @@ describe("a text with more than one line at the root", () => {
   });
 });
 
+describe("a long text at the root", () => {
+  it.each(["one two three four --- five", "one two three four ... five", "it's: two three fou ---", `${"x".repeat(77)} --- tail`])("has no document mark at the start of a line: %j", (value) => {
+    for (const lineWidth of [0, 20, 80]) expect(parseYaml(stringifyYaml(value, { lineWidth }))).toBe(value);
+  });
+});
+
 describe("the round trip", () => {
   const character = fc.constantFrom("a", "b", "é", "😀", " ", " ", "\t", "\n", "\r", ":", "#", "-", "'", '"', "\\", "|", ">", "0", "1", ".", "\u007f", "\u0085", "\u009b", "\u2028", "\ufeff", "\ufffe", "\ud800");
-  const words = fc.array(fc.constantFrom("one", "two", "three", "fourteen", "\n", "\n\n", "a\tb"), { maxLength: 40 }).map((list) => list.join(" "));
-  const leaf = fc.oneof(fc.string({ unit: character, maxLength: 30 }), words, fc.double({ noNaN: true, noDefaultInfinity: true }), fc.integer(), fc.boolean(), fc.constant(null));
+  const words = fc.array(fc.constantFrom("one", "two", "three", "fourteen", "---", "...", "#", "%a", "\n", "\n\n", "a\tb"), { maxLength: 40 }).map((list) => list.join(" "));
+  const line = fc.array(fc.constantFrom("one", "two", "three", "---", "...", "#"), { maxLength: 40 }).map((list) => list.join(" "));
+  const leaf = fc.oneof(line, fc.string({ unit: character, maxLength: 30 }), words, fc.double({ noNaN: true, noDefaultInfinity: true }), fc.integer(), fc.boolean(), fc.constant(null));
   const tree = fc.oneof(leaf, fc.array(leaf, { maxLength: 3 }), fc.dictionary(fc.string({ unit: character, maxLength: 8 }), leaf, { maxKeys: 3 })) as fc.Arbitrary<JsonValue>;
+  // The root has rules of its own, so half of the values are at the root
+  const depths = fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 35 }));
   const options = fc.record({ lineWidth: fc.constantFrom(0, 20, 40, 80), indent: fc.integer({ min: 1, max: 8 }), sortKeys: fc.boolean() });
 
   it("keeps each value at each depth, with no warning and only printable characters", () => {
     fc.assert(
-      fc.property(tree, fc.integer({ min: 0, max: 35 }), options, (value, depth, chosen) => {
+      fc.property(tree, depths, options, (value, depth, chosen) => {
         const whole = atDepth(value, depth);
         const text = stringifyYaml(whole, chosen);
         const back = read(text);
@@ -232,7 +257,7 @@ describe("the round trip", () => {
 
   it("keeps each text for a YAML 1.1 reader", () => {
     fc.assert(
-      fc.property(fc.oneof(fc.string({ unit: character }), words), fc.integer({ min: 0, max: 35 }), options, (value, depth, chosen) => {
+      fc.property(fc.oneof(fc.string({ unit: character }), words, line), depths, options, (value, depth, chosen) => {
         const whole = atDepth(value, depth);
         expect(jsonEqual(parse(stringifyYaml(whole, chosen), { version: "1.1", schema: "yaml-1.1" }) as JsonValue, whole)).toBe(true);
       }),

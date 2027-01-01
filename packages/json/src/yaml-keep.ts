@@ -8,7 +8,7 @@
  *   does not know or does not obey (`%YAML 1.1`).
  */
 
-import { isAlias, isMap, isScalar, isSeq, Scalar, type Alias, type Document, type LineCounter, type Node, type YAMLMap } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, Scalar, type Alias, type Document, type LineCounter, type Node, type YAMLMap, type YAMLWarning } from "yaml";
 import { JsonError } from "./value.js";
 
 /** The kinds of a warning of the parse. */
@@ -72,11 +72,24 @@ function short(text: string): string {
   return text.length > 40 ? `${text.slice(0, 40)}…` : text;
 }
 
-/** The warning of a problem that the parser of the library found and that is not an error. */
-function warningOf(code: string, message: string): readonly [YamlWarningCode, string] {
-  const first = message.split("\n", 1)[0]!.replace(/ at line [0-9]+, column [0-9]+:?$/, "");
-  if (code === "TAG_RESOLVE_FAILED") return ["TAG_DROPPED", `${short(first)}. JSON has the value with no tag`];
-  return ["DIRECTIVE_IGNORED", short(first)];
+/** A warning with the line and the column of its offset in the text. */
+function warningAt(place: YamlPlace, code: YamlWarningCode, message: string, offset: number): YamlWarning {
+  const { line, col } = place.lines.linePos(offset);
+  return { code, message, line, column: col, ...(place.document === undefined ? {} : { document: place.document }) };
+}
+
+/**
+ * This function gives the warnings of the parser of the library: a directive or a tag that it does not know. It leaves out the note about an
+ * anchor or an alias that ends with a colon (`BAD_ALIAS`), because the value stays.
+ */
+export function parserWarnings(problems: readonly YAMLWarning[], place: YamlPlace): YamlWarning[] {
+  return problems.flatMap(({ code, message, pos }) => {
+    if (code === "BAD_ALIAS") return [];
+    const first = short(message.split("\n", 1)[0]!.replace(/ at line [0-9]+, column [0-9]+:?$/, ""));
+    return code === "BAD_DIRECTIVE"
+      ? [warningAt(place, "DIRECTIVE_IGNORED", first, pos[0])]
+      : [warningAt(place, "TAG_DROPPED", `${first}. JSON has the value with no tag`, pos[0])];
+  });
 }
 
 /**
@@ -85,10 +98,7 @@ function warningOf(code: string, message: string): readonly [YamlWarningCode, st
  */
 export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (warning: YamlWarning) => void): void {
   const found: YamlWarning[] = [];
-  const tell = (code: YamlWarningCode, message: string, offset: number): void => {
-    const { line, col } = place.lines.linePos(offset);
-    found.push({ code, message, line, column: col, ...(place.document === undefined ? {} : { document: place.document }) });
-  };
+  const tell = (code: YamlWarningCode, message: string, offset: number): void => void found.push(warningAt(place, code, message, offset));
 
   /** This function refuses a part of the document, with its place. The message has no part of the text. */
   const refuse = (message: string, offset: number, key?: string): never => {
@@ -172,6 +182,6 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
   // The library gives no warning for this directive. Its version is that of the document, and the parse has the schema of YAML 1.2
   const { explicit, version } = document.directives.yaml;
   if (explicit === true && version === "1.1") tell("DIRECTIVE_IGNORED", "The document names YAML 1.1. The parse reads it by the rules of YAML 1.2", document.range[0]);
-  for (const { code, message, pos } of document.warnings) tell(...warningOf(code, message), pos[0]);
+  found.push(...parserWarnings(document.warnings, place));
   found.sort((a, b) => a.line - b.line || a.column - b.column).forEach(warn);
 }

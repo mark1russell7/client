@@ -15,6 +15,7 @@ The YAML procedures keep each value, or they tell of the change.
 - A control character, U+0085, U+FFFE or a tab is an escape in double quotes, so a YAML 1.1 reader reads the same value.
 - A number with an exponent has a point: `1.0e+21`. Before, the text was `1e+21`, which PyYAML reads as a string.
 - A long text stays the same at each depth and each line width. Before, a deep text could get one more line break.
+- A long text at the root can have `---` or `...`. Before, a fold could put such a word at the start of a line, where it ends the document.
 
 Each procedure takes a value that has one object at two places. Before, the error told that the object refers to itself. A real cycle is still an error, and so is a value whose shared parts have more than 1,000,000 values in a copy.
 

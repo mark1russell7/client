@@ -12,7 +12,7 @@
  */
 
 import { Document, LineCounter, parseAllDocuments, parseDocument, Scalar, Schema, visit, type ErrorCode, type ScalarTag, type YAMLError } from "yaml";
-import { keepValues, type YamlPlace, type YamlWarning } from "./yaml-keep.js";
+import { keepValues, parserWarnings, type YamlPlace, type YamlWarning } from "./yaml-keep.js";
 import { formatPointer, JsonError, put, type JsonValue } from "./value.js";
 
 /** The options of the parse. */
@@ -82,11 +82,11 @@ const PROBLEM_MESSAGES: Partial<Record<ErrorCode, string>> = {
  * The message of a problem, with its place. An error message goes into the span of the call, so it
  * has no part of the text. The message of the parser can have one: it goes into `details`.
  */
-function problemMessage(problem: YAMLError): string {
+function problemMessage(problem: YAMLError, lines: LineCounter): string {
   const first = problem.message.split("\n", 1)[0]!.replace(/ at line [0-9]+, column [0-9]+:?$/, "");
-  const [place] = problem.linePos ?? [];
+  const { line, col } = lines.linePos(problem.pos[0]);
   const text = PLAIN_PROBLEMS.has(problem.code) ? first : (PROBLEM_MESSAGES[problem.code] ?? "The text is not YAML");
-  return place === undefined ? text : `${text} at line ${place.line}, column ${place.col}`;
+  return `${text} at line ${line}, column ${col}`;
 }
 
 /** The message of an error of the conversion. Only the message of the alias limit is known to have no part of the text. */
@@ -95,12 +95,16 @@ function conversionMessage(error: unknown): string {
   return "JSON cannot have this document";
 }
 
+/** This function throws the error of the first problem that the parser found. */
+function refuseProblem([problem]: readonly YAMLError[], { label, lines }: YamlPlace): void {
+  if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problemMessage(problem, lines)}`, { text: problem.message });
+}
+
 /** The JSON value of one document, or the error of its first problem. */
 function documentValue(document: Document.Parsed, place: YamlPlace, options: YamlParseOptions): JsonValue {
   const { label } = place;
   const warnings: YamlWarning[] = [];
-  const problem = document.errors[0];
-  if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problemMessage(problem)}`, { text: problem.message });
+  refuseProblem(document.errors, place);
   let value: JsonValue;
   try {
     keepValues(document, place, options.onWarning === undefined ? undefined : (warning) => void warnings.push(warning));
@@ -119,11 +123,16 @@ function documentValue(document: Document.Parsed, place: YamlPlace, options: Yam
 export function parseYaml(text: string, options: YamlParseOptions = {}): JsonValue {
   const lines = new LineCounter();
   const parseOptions = { ...PARSE_OPTIONS, lineCounter: lines };
-  if (options.all) return parseAllDocuments(text, parseOptions).map((document, index) => {
-    if (!("errors" in document) || !("toJS" in document)) throw new JsonError("INVALID_YAML", "yaml.parse: the text is not YAML");
-    return documentValue(document, { label: `yaml.parse, document ${index}`, lines, document: index }, options);
-  });
-  return documentValue(parseDocument(text, parseOptions), { label: "yaml.parse", lines }, options);
+  const place = { label: "yaml.parse", lines };
+  if (!options.all) return documentValue(parseDocument(text, parseOptions), place, options);
+  const documents = parseAllDocuments(text, parseOptions);
+  if ("empty" in documents) {
+    // A text with no document can have a directive. The list has its problems, because no document has them
+    refuseProblem(documents.errors, place);
+    for (const warning of parserWarnings(documents.warnings, place)) options.onWarning?.(warning);
+    return [];
+  }
+  return documents.map((document, index) => documentValue(document, { label: `yaml.parse, document ${index}`, lines, document: index }, options));
 }
 
 /**
@@ -184,9 +193,11 @@ export function stringifyYaml(value: JsonValue, options: YamlStringifyOptions = 
       // back as "\n", and " \nb" was not valid YAML. Double quotes keep such a text.
       // A block at the root has no indentation, and PyYAML takes a line of it that starts with `#` as a comment.
       const blockRisk = /[\n\r]/.test(text) && (key === null || /(^|[\n\r])[ \t]/.test(text));
+      // For the same reason, a fold at the root can put `---` or `...` at the start of a line, where it is the mark of a document.
+      const markRisk = key === null && / (?:---|\.\.\.)/.test(text);
       // A YAML 1.1 reader refuses a tab in a plain text.
       const tabRisk = text.includes("\t") && !text.includes("\n");
-      if (blockRisk || tabRisk || text.search(ESCAPED) >= 0 || YAML_1_1_TYPES.some((type) => type.test(text))) node.type = Scalar.QUOTE_DOUBLE;
+      if (blockRisk || markRisk || tabRisk || text.search(ESCAPED) >= 0 || YAML_1_1_TYPES.some((type) => type.test(text))) node.type = Scalar.QUOTE_DOUBLE;
     },
   });
   // Each character of `ESCAPED` is in a string in double quotes, where the escape has the same value. A literal block has no

@@ -59,7 +59,7 @@ const LIGHT: readonly { name: keyof typeof ENTRIES; packages: string[]; limit: n
   { name: "value", packages: ["@mark1russell7/optional"], limit: 6_400 },
   { name: "pointer", packages: ["@mark1russell7/optional"], limit: 8_200 },
   { name: "patch", packages: ["@mark1russell7/optional"], limit: 12_700 },
-  { name: "yaml", packages: ["@mark1russell7/optional", "yaml"], limit: 11_100 },
+  { name: "yaml", packages: ["@mark1russell7/optional", "yaml"], limit: 11_300 },
 ];
 
 /** This function gives the size of an entry in bytes: one minified file with its packages. The package `yaml` stays outside, because its size is not ours. */
