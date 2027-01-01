@@ -61,7 +61,7 @@ A JSON Patch and a merge patch cannot name `__proto__`, `constructor` or `protot
 
 - `json.patch` applies all operations or none. A failed `test` operation gives the code `TEST_FAILED`.
 - `json.diff` gives the shortest list of changes of an array (the edit script of Myers). Two items that leave a long array are two `remove` operations.
-- The search of `json.diff` has a limit of 250,000 steps for each call. After the limit, only the shared start and end of an array stay. The patch is longer then, and it is correct.
+- The search of `json.diff` has a limit of 2,000,000 steps for each call. After the limit, only the shared start and end of an array stay. The patch is longer then, and it is correct.
 - `json.patch` of the output of `json.diff` on the first value gives the second value. A property test with random JSON values examines this rule.
 - `json.merge` removes a key whose patch value is null. A patch that is not an object replaces the value.
 
@@ -185,7 +185,7 @@ Each error is a `JsonError`. A server sends it with its code and its message, an
 
 | Code | Cause |
 |---|---|
-| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. The message has the pointer of the value. |
+| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. A value whose shared parts have more than 1,000,000 values is not JSON too. The message has the pointer of the value. |
 | `INVALID_POINTER` | A pointer or a path is not correct. |
 | `PROTOTYPE_KEY` | A pointer, a path or a patch names a prototype key. |
 | `INVALID_PATCH` | An operation is not correct, or its location does not exist. |

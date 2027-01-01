@@ -64,6 +64,26 @@ describe("diffJson on arrays", () => {
     );
   });
 
+  it("counts the keys of wide objects in the limit of work", () => {
+    const row = (first: number): Record<string, number> => Object.fromEntries(numbers(200).map((index) => [`k${index}`, index === 0 ? first : 0]));
+    const from = numbers(200).map(row);
+    const to = numbers(200, 5000).map(row);
+    const keys = Object.keys;
+    let listed = 0;
+    Object.keys = (value: object): string[] => {
+      const list = keys(value);
+      listed += list.length;
+      return list;
+    };
+    try {
+      expect(diffJson(from, to)).toHaveLength(200);
+    } finally {
+      Object.keys = keys;
+    }
+    // Without the count, the search lists 32,000,000 keys
+    expect(listed).toBeLessThan(3_000_000);
+  });
+
   it("gives a correct patch after the limit of work", () => {
     // No item of the middle is in the two arrays, so the search stops at its limit
     const from = [-1, ...numbers(1000), -2];

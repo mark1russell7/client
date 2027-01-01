@@ -15,15 +15,9 @@ export type Equality = (a: JsonInput | undefined, b: JsonInput | undefined) => b
 /** The equality of one call, with its work. */
 export interface CountedEquality {
   readonly equal: Equality;
-  /** This function gives the number of pairs that the equality compared. */
-  readonly compared: () => number;
+  /** This function gives the work up to now: the pairs that the equality compared, and the keys of the objects that it listed. */
+  readonly work: () => number;
 }
-
-/** The members of an object or the items of an array. */
-type Members = { readonly [key: string | number]: JsonInput };
-
-/** The keys of an object, or the indexes of an array. */
-const keysOf = (value: object): readonly (string | number)[] => (Array.isArray(value) ? [...value.keys()] : Object.keys(value));
 
 /** This function makes the equality of one call. The values must not change during the call. */
 export function equality(): CountedEquality {
@@ -35,24 +29,35 @@ export function equality(): CountedEquality {
     if (known === undefined) answers.set(a, new Map([[b, answer]]));
     else known.set(b, answer);
   };
+  /**
+   * The equality of parts, in order, with `pair` for the two parts at an index. It keeps the answers up to
+   * the first difference: the caller goes into two values that differ, and asks for their parts. It does
+   * not go into two equal values.
+   */
+  const equalParts = (length: number, pair: (index: number) => readonly [JsonInput | undefined, JsonInput | undefined]): boolean => {
+    for (let index = 0; index < length; index++) {
+      if (equal(...pair(index))) continue;
+      for (let before = 0; before < index; before++) keep(...pair(before), true);
+      keep(...pair(index), false);
+      return false;
+    }
+    return true;
+  };
   const equal: Equality = (a, b) => {
     count += 1;
     if (a === b) return true;
     if (a === undefined || b === undefined || a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
     const known = answers.get(a)?.get(b);
     if (known !== undefined) return known;
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-    const keys = keysOf(a);
-    if (keys.length !== keysOf(b).length) return false;
-    const one = a as Members;
-    const two = b as Members;
-    const different = keys.findIndex((key) => !(hasOwn(two, String(key)) && equal(one[key], two[key])));
-    if (different === -1) return true;
-    // The caller goes into two values that differ, and asks for their parts. It does not go into two equal values
-    for (const key of keys.slice(0, different)) keep(one[key], two[key], true);
-    const last = keys[different]!;
-    if (hasOwn(two, String(last))) keep(one[last], two[last], false);
-    return false;
+    if (Array.isArray(a) || Array.isArray(b)) {
+      return Array.isArray(a) && Array.isArray(b) && a.length === b.length && equalParts(a.length, (index) => [a[index] as JsonInput, b[index] as JsonInput]);
+    }
+    const one = a as { readonly [key: string]: JsonInput };
+    const two = b as { readonly [key: string]: JsonInput };
+    const keys = Object.keys(one);
+    const other = Object.keys(two).length;
+    count += keys.length + other;
+    return keys.length === other && equalParts(keys.length, (index) => [one[keys[index]!], hasOwn(two, keys[index]!) ? two[keys[index]!] : undefined]);
   };
-  return { equal, compared: () => count };
+  return { equal, work: () => count };
 }

@@ -18,13 +18,13 @@ New:
 Changes of behavior:
 
 - `diffJson`, `mergePatch`, `applyPatch` and `stringifyYaml` refuse a value that is not JSON, with the code `NOT_JSON`.
-- `assertJson` accepts an object that is at two places of a value. It refuses only an object that is in itself.
+- `assertJson` accepts an object that is at two places of a value. It refuses an object that is in itself, and a value whose shared parts have more than 1,000,000 values in a copy.
 - `json.diff` gives the shortest list of changes of an array, up to a limit of work.
 - The work of `json.diff`, `json.merge` and `mergeThreeWay` no longer grows with the square of the depth.
 - `mergeThreeWay` keeps the order of the keys of `ours`. The new keys of `theirs` come after them.
 - In a path, the `$` of `$ref` or `$defs.a` is a part of the name. A quoted key has the escapes of RFC 9535, and another escape is an error.
 - The matches of `..` have each location one time.
-- `parseYaml` with `all: true` gives no null for an end marker with no document before it. The error of a second document names the option `all`.
+- `parseYaml` with `all: true` gives no null for an end marker with no document before it, and a text with one document and such a marker is not an error. The error of a second document names the option `all`.
 - `stringifyYaml` refuses a bad `indent` or `lineWidth` with the code `INVALID_YAML`.
 - `stringifyCsv` refuses the rows that `parseCsv` does not give again. These are a row with no field, a row with more fields than names, and an equal name two times.
 - `formulaSafe` also guards a formula after a separator in the text, and the full-width forms of the signs.

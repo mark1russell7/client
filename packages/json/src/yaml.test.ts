@@ -46,8 +46,20 @@ describe("parseYaml", () => {
     ["&a\n...\n", [null]],
     ["''\n...\n", [""]],
     ["null\n...\n", [null]],
-  ])("gives no value for a part of the text that is not a document: %j", (text, documents) => {
+  ])("gives no value for a part of the text that is not a document, with all: %j", (text, documents) => {
     expect(parseYaml(text, { all: true })).toEqual(documents);
+  });
+
+  it.each<[string, JsonValue]>([
+    ["a: 1\n...\n...\n", { a: 1 }],
+    ["...\na: 1\n", { a: 1 }],
+    ["...\n...\n", null],
+  ])("reads one document next to a part of the text that is not a document: %j", (text, value) => {
+    expect(parseYaml(text)).toEqual(value);
+  });
+
+  it("names the line of the second document, and not that of an end marker", () => {
+    expect(() => parseYaml("a\n...\n...\nb\n")).toThrow(/the second one starts at line 4\./);
   });
 
   it.each([
@@ -56,7 +68,7 @@ describe("parseYaml", () => {
     ["a: .inf\n", /"\/a" is Infinity/],
     ["- .nan\n", /"\/0" is NaN/],
     ["? [a, b]\n: c\n", /a map or a list/],
-    ["a: 1\n---\nb: 2\n", /^yaml\.parse: the text has more than one document, and the second one starts at line [23]\. The option all: true reads each document$/],
+    ["a: 1\n---\nb: 2\n", /^yaml\.parse: the text has more than one document, and the second one starts at line 2\. The option all: true reads each document$/],
   ])("refuses %j", (text, message) => {
     expect(() => parseYaml(text)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringMatching(message) }));
   });

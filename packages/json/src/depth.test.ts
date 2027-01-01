@@ -98,6 +98,20 @@ describe("equality", () => {
     );
   });
 
+  it("counts the pairs, and the keys of the objects that it lists", () => {
+    const cells = Array<number>(1000).fill(0);
+    const wide = Object.fromEntries(cells.map((_, index) => [`k${index}`, 0]));
+    const workOf = (a: JsonInput, b: JsonInput): number => {
+      const { equal, work } = equality();
+      expect(equal(a, b)).toBe(false);
+      return work();
+    };
+    // The two arrays, and their first items
+    expect(workOf([1, ...cells], [2, ...cells])).toBe(2);
+    expect(workOf([1, ...cells], [1])).toBe(1);
+    expect(workOf({ ...wide, k0: 1 }, { ...wide, k0: 2 })).toBe(2002);
+  });
+
   it("gives undefined as equal only to undefined", () => {
     const { equal } = equality();
     expect(equal(undefined, undefined)).toBe(true);

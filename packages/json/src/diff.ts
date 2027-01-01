@@ -16,12 +16,13 @@
  * them. When a difference is under such a key, the patch replaces the object that holds the key.
  */
 
+import { shortestGaps, type Gap } from "./edit-script.js";
 import { equality, type CountedEquality } from "./equality.js";
 import type { PatchOperation } from "./patch.js";
 import { assertJson, cloneJson, formatPointer, hasOwn, PROTOTYPE_KEYS, type JsonInput } from "./value.js";
 
-/** The most steps of the searches for shared items in one diff. A step is one pair of values, or one number of the trace. */
-const MAX_SEARCH_STEPS = 250_000;
+/** The most steps of the searches for shared items in one diff. A step is one pair of values, one key of an object or one number of the trace. */
+const MAX_SEARCH_STEPS = 2_000_000;
 
 /** The parts that one diff shares between its levels. */
 interface Diff {
@@ -33,14 +34,6 @@ interface Diff {
 
 type Tokens = readonly (string | number)[];
 type Items = readonly JsonInput[];
-
-/** A run of items that the two arrays do not share: its first index and its length in each array. */
-interface Gap {
-  readonly a: number;
-  readonly b: number;
-  readonly removed: number;
-  readonly added: number;
-}
 
 const isObject = (value: JsonInput): value is { readonly [key: string]: JsonInput } => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -81,70 +74,25 @@ function diffArrays(diff: Diff, a: Items, b: Items, tokens: Tokens): void {
   }
 }
 
-/**
- * The gaps of the shortest edit script of the middle part, in order (E. Myers, "An O(ND) difference
- * algorithm and its variations", 1986). The result is the whole middle part when no search is necessary,
- * and when the searches of the call are at their limit.
- */
+/** The gaps of the middle part, in order. It is one gap when no search is necessary, and when the searches of the call are at their limit. */
 function gapsOf(diff: Diff, a: Items, b: Items, middle: Gap): readonly Gap[] {
   const { removed, added } = middle;
   // One item on each side differs, or one side has no item: no shared item is possible
   if (removed === 0 || added === 0 || (removed === 1 && added === 1)) return removed + added === 0 ? [] : [middle];
-  /** For each number of edits, the furthest index in the part of a on each diagonal (index in a minus index in b). */
-  const trace: Int32Array[] = [];
-  for (let edits = 0; ; edits++) {
-    const before = trace[edits - 1];
-    const furthest = new Int32Array(2 * edits + 1);
-    diff.searched += furthest.length;
-    for (let diagonal = -edits; diagonal <= edits; diagonal += 2) {
-      let x = before === undefined ? 0 : stepFrom(before, edits, diagonal).x;
-      let y = x - diagonal;
-      const compared = diff.same.compared();
-      while (x < removed && y < added && diff.same.equal(a[middle.a + x], b[middle.b + y])) {
-        x++;
-        y++;
-      }
-      diff.searched += diff.same.compared() - compared;
-      if (diff.searched > MAX_SEARCH_STEPS) return [middle];
-      furthest[diagonal + edits] = x;
-      if (x >= removed && y >= added) return gapsOfTrace([...trace, furthest], middle);
-    }
-    trace.push(furthest);
-  }
-}
-
-/** The best step to a diagonal: the index in a after the step, and the diagonal that it comes from. `before` has one edit less. */
-function stepFrom(before: Int32Array, edits: number, diagonal: number): { readonly x: number; readonly from: number } {
-  // The index of a diagonal in `before` is the diagonal plus the number of its edits
-  const down = diagonal < edits ? before[diagonal + edits]! : -1;
-  const right = diagonal > -edits ? before[diagonal + edits - 2]! : -1;
-  return down > right ? { x: down, from: diagonal + 1 } : { x: right + 1, from: diagonal - 1 };
-}
-
-/** The gaps of a complete trace: it goes back from the end, and joins the edits with no shared item between them. */
-function gapsOfTrace(trace: readonly Int32Array[], middle: Gap): Gap[] {
-  const gaps: Gap[] = [];
-  let x = middle.removed;
-  let y = middle.added;
-  let gap = { x, y, removed: 0, added: 0 };
-  const close = (): void => {
-    if (gap.removed + gap.added > 0) gaps.push({ a: middle.a + gap.x, b: middle.b + gap.y, removed: gap.removed, added: gap.added });
-  };
-  for (let edits = trace.length - 1; edits > 0; edits--) {
-    const diagonal = x - y;
-    const step = stepFrom(trace[edits - 1]!, edits, diagonal);
-    // The shared items after the step end the gap that comes after them
-    if (x > step.x) {
-      close();
-      gap = { x: step.x, y: step.x - diagonal, removed: 0, added: 0 };
-    }
-    const right = step.from < diagonal;
-    x = right ? step.x - 1 : step.x;
-    y = x - step.from;
-    gap = { x, y, removed: gap.removed + (right ? 1 : 0), added: gap.added + (right ? 0 : 1) };
-  }
-  close();
-  return gaps.reverse();
+  const { equal, work } = diff.same;
+  let before = work();
+  const gaps = shortestGaps(
+    removed,
+    added,
+    (x, y) => equal(a[middle.a + x], b[middle.b + y]),
+    (steps) => {
+      const now = work();
+      diff.searched += steps + now - before;
+      before = now;
+      return diff.searched <= MAX_SEARCH_STEPS;
+    },
+  );
+  return gaps?.map((gap) => ({ ...gap, a: middle.a + gap.a, b: middle.b + gap.b })) ?? [middle];
 }
 
 /**

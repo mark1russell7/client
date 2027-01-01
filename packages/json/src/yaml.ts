@@ -69,10 +69,6 @@ function problemMessage(message: string): string {
 function documentValue(document: Document.Parsed, index: number | undefined): JsonValue {
   const label = index === undefined ? "yaml.parse" : `yaml.parse, document ${index}`;
   const problem = document.errors[0];
-  if (problem?.code === "MULTIPLE_DOCS") {
-    const line = problem.linePos?.[0].line;
-    throw new JsonError("INVALID_YAML", `${label}: the text has more than one document${line === undefined ? "" : `, and the second one starts at line ${line}`}. The option all: true reads each document`);
-  }
   if (problem) throw new JsonError("INVALID_YAML", `${label}: ${problemMessage(problem.message)}`);
   let value: unknown;
   try {
@@ -92,13 +88,24 @@ function isNoDocument(document: Document.Parsed): boolean {
   return errors.length === 0 && !directives.docStart && (contents === null || (isScalar(contents) && contents.type === "PLAIN" && contents.source === "" && contents.tag === undefined && contents.anchor === undefined));
 }
 
+/** The documents of a text, with no part that is not a document. */
+function documentsOf(text: string): readonly Document.Parsed[] {
+  const documents: readonly Document.Parsed[] = parseAllDocuments(text, PARSE_OPTIONS);
+  return documents.filter((document) => !isNoDocument(document));
+}
+
 /** This function parses YAML text into a JSON value. Bad YAML throws `INVALID_YAML`. */
 export function parseYaml(text: string, options: YamlParseOptions = {}): JsonValue {
-  if (options.all) {
-    const documents: readonly Document.Parsed[] = parseAllDocuments(text, PARSE_OPTIONS);
-    return documents.filter((document) => !isNoDocument(document)).map((document, index) => documentValue(document, index));
+  if (options.all) return documentsOf(text).map((document, index) => documentValue(document, index));
+  const document = parseDocument(text, PARSE_OPTIONS);
+  if (document.errors[0]?.code !== "MULTIPLE_DOCS") return documentValue(document, undefined);
+  // The parser counts a part that is not a document too, for example an end marker with no document before it
+  const [first, second] = documentsOf(text);
+  if (second !== undefined) {
+    const line = text.slice(0, second.range[0]).split("\n").length;
+    throw new JsonError("INVALID_YAML", `yaml.parse: the text has more than one document, and the second one starts at line ${line}. The option all: true reads each document`);
   }
-  return documentValue(parseDocument(text, PARSE_OPTIONS), undefined);
+  return first === undefined ? null : documentValue(first, undefined);
 }
 
 /**

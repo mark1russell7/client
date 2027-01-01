@@ -46,6 +46,20 @@ describe("assertJson", () => {
   });
 });
 
+describe("assertJson on a value with many shared parts", () => {
+  it("refuses a small value that has a very large copy", () => {
+    const nested = (levels: number): JsonInput => {
+      let value: JsonInput = {};
+      for (let level = 0; level < levels; level++) value = { a: value, b: value };
+      return value;
+    };
+    expect(() => {
+      assertJson(nested(10), "test");
+    }).not.toThrow();
+    expect(() => mergePatch(nested(40), {})).toThrow(expect.objectContaining({ code: "NOT_JSON", message: expect.stringContaining("json.merge: target: the shared parts of the value have more than 1000000 values") as unknown }));
+  });
+});
+
 describe("jsonEqual", () => {
   it("compares own keys only", () => {
     // Each of the two has one key. The second has __proto__ only from its class, and that value has no keys, as the first
