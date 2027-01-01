@@ -7,6 +7,7 @@
 import type * as z from "zod";
 import { READDIR_DEFAULTS, withDefaults } from "../../defaults.js";
 import { type ReaddirInput, type ReaddirInputSchema, type ReaddirOutput, type ReaddirEntry } from "../../types.js";
+import { isMissing } from "../../link-target.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import { entriesUnder } from "./entries.js";
 import { fileTypeOf, statOf } from "./stat.js";
@@ -17,8 +18,10 @@ const READDIR = ["fs", "readdir"];
 /** The largest number of entries whose stats the list reads together. */
 const STATS_PER_STEP = 16;
 
-/** The codes of a path with no target: an entry that is gone, a symlink to a missing path or through a file, and a loop of symlinks. */
-const NO_TARGET: ReadonlySet<unknown> = new Set(["ENOENT", "ENOTDIR", "ELOOP"]);
+/** True for the error of a path with no target: an entry that is gone, a symlink to a missing path, or a loop of symlinks. */
+function hasNoTarget(error: unknown): boolean {
+  return isMissing(error) || (error as NodeJS.ErrnoException | undefined)?.code === "ELOOP";
+}
 
 /**
  * This function gives the entries of a folder, sorted by name. It stops between two entries, or between two
@@ -36,7 +39,7 @@ export async function listFolder(input: ReaddirInput, signal?: AbortSignal, read
     try {
       if (await readsStats(item.path)) item.stats = await statOf(item.path);
     } catch (error) {
-      if (!NO_TARGET.has((error as NodeJS.ErrnoException | undefined)?.code)) throw error;
+      if (!hasNoTarget(error)) throw error;
     }
   };
   for (let start = 0; includeStats && start < entries.length; start += STATS_PER_STEP) {

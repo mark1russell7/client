@@ -13,6 +13,7 @@ import { createProcedure, defineModule, pathToKey, type AnyProcedure, type Effec
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { HANDLER_NAMES, rootedHandlers } from "./handlers.js";
+import { isMissing } from "./link-target.js";
 import { confineOtherProcedures, rootDecisionOf, type ConfinedRegistry } from "./confine.js";
 import type { StopContext } from "./stop.js";
 import { read } from "./procedures/fs/read.js";
@@ -397,9 +398,7 @@ function rootFolder(root: string): string {
   try {
     isFolder = statSync(folder).isDirectory();
   } catch (error) {
-    const { code, message } = error as NodeJS.ErrnoException;
-    const isMissingRoot = code === "ENOENT" || code === "ENOTDIR";
-    const text = isMissingRoot ? `The root of the file procedures does not exist: ${folder}` : `The root of the file procedures cannot be read: ${message}`;
+    const text = isMissing(error) ? `The root of the file procedures does not exist: ${folder}` : `The root of the file procedures cannot be read: ${(error as Error).message}`;
     throw new Error(text, { cause: error });
   }
   if (!isFolder) throw new Error(`The root of the file procedures is not a folder: ${folder}`);

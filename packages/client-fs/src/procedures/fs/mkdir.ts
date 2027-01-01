@@ -31,23 +31,31 @@ async function isFolderThere(path: string): Promise<boolean> {
   throw Object.assign(new Error(message), { code: "EEXIST", path });
 }
 
+/** This function removes each last name `.` of a path. The path `a/b/.` is the folder `a/b`. */
+function withoutEndDot(path: string): string {
+  let folder = path;
+  while (basename(folder) === "." && dirname(folder) !== folder) folder = dirname(folder);
+  return folder;
+}
+
 /**
  * This function makes a folder. It makes nothing after the abort of the signal. One of the calls that run
- * together for a path gives `created: true`: the system makes the last folder for one caller only.
+ * together for a path gives `created: true`: the system makes the last folder for one caller only. For a path that ends with `..`, `created` tells if
+ * the call made a folder of the path.
  */
 export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promise<MkdirOutput> {
   const { path, recursive } = input;
   if (await isFolderThere(path)) return { path, created: false };
   throwIfStopped(signal, MKDIR);
-  // The last name `.` or `..` is no new folder, so one call makes the folders and tells if it made one
-  const last = basename(path);
-  if (recursive && (last === "." || last === "..")) return { path, created: (await fsMkdir(path, { recursive })) !== undefined };
+  const folder = recursive ? withoutEndDot(path) : path;
+  // The last name `..` is no new folder, so one call makes the folders before it
+  if (recursive && basename(folder) === "..") return { path, created: (await fsMkdir(folder, { recursive })) !== undefined };
   try {
-    await fsMkdir(path).catch(async (error: unknown) => {
+    await fsMkdir(folder).catch(async (error: unknown) => {
       if (!recursive || !isNoEntry(error)) throw error;
       // Only a missing parent needs this call: Windows refuses it for the root of a drive
-      await fsMkdir(dirname(path), { recursive });
-      await fsMkdir(path);
+      await fsMkdir(dirname(folder), { recursive });
+      await fsMkdir(folder);
     });
     return { path, created: true };
   } catch (error) {

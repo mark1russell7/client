@@ -118,7 +118,7 @@ function patternLeavesFolder(pattern: string): boolean {
  * This function gives the changes of a watcher whose real path is in the root. A watcher of a folder and its
  * subfolders also follows a symlink that leads out of the root. It then reports a change outside with the name
  * of the symlink and the event `rename`, as for a new symlink. So the stream has no change of such a symlink
- * while it is there. Its removal is a change.
+ * while it is there. Its removal is a change. A watcher with no subfolders follows no symlink, so it needs no filter.
  */
 async function* changesInRoot(root: ResolvedRoot, watched: string, changes: AsyncGenerator<FsWatchOutput, void, undefined>): AsyncGenerator<FsWatchOutput, void, undefined> {
   const isIn = async ({ filename }: FsWatchOutput): Promise<boolean> => {
@@ -227,7 +227,8 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
         changes = await endAtStop(ctx?.signal, at, () =>
           inHold(at, "shared", ctx?.signal, async ({ root: resolved, inside }) => {
             const path = await inside(input.path);
-            return changesInRoot(resolved, path, openWatch({ ...input, path }, ctx?.signal));
+            const changes = openWatch({ ...input, path }, ctx?.signal);
+            return input.recursive ? changesInRoot(resolved, path, changes) : changes;
           }),
         );
       } catch (error) {

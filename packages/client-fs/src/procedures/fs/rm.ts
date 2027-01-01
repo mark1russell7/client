@@ -52,24 +52,27 @@ async function removeFolder(folder: string, signal: AbortSignal): Promise<void> 
 }
 
 /**
- * This function gives the path of the entry itself. A slash at the end of the path of a link names its target.
- * An empty path stays empty, because its absolute path is the working folder. On POSIX, the other parts stay:
- * the system finds `link/..` from the target of the link.
+ * This function gives the path of the entry itself. A slash at the end of the path of a symlink names its target,
+ * so the function removes that slash. Each other path stays as it is: an empty path names no entry, and a slash
+ * after the name of a file is an error of the system.
  */
-function entryPath(path: string): string {
-  if (path === "" || process.platform !== "win32") return withoutEndSlash(path);
-  return resolve(path);
+async function entryPath(path: string): Promise<string> {
+  if (!/[\\/]$/.test(path)) return path;
+  const entry = process.platform === "win32" ? resolve(path) : withoutEndSlash(path);
+  const isLink = await lstat(entry).then((stats) => stats.isSymbolicLink(), () => false);
+  return isLink ? entry : path;
 }
 
 /** This function removes an entry. With a signal, a stop can come between the entries of a folder. */
 export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise<RmOutput> {
   const { path, recursive, force } = input;
-  const entry = entryPath(path);
   // Always call with force:false so Node reports a missing path via ENOENT
   // (letting us distinguish "removed" from "didn't exist"). Node's `force`
   // option only suppresses ENOENT anyway, so replicating it here keeps the
   // exact same behavior while still surfacing EPERM/ENOTEMPTY/EBUSY/etc.
   try {
+    throwIfStopped(signal, RM);
+    const entry = await entryPath(path);
     throwIfStopped(signal, RM);
     // One call of `rm` for a folder has no stop between its entries
     if (signal !== undefined && recursive && (await lstat(entry)).isDirectory()) await removeFolder(entry, signal);

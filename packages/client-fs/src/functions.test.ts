@@ -14,7 +14,7 @@ import { listFolder } from "./procedures/fs/readdir.js";
 import { ReaddirOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
-const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "" }));
+const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "", rival: "" }));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -39,7 +39,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const make = (async (...args: Parameters<typeof actual.mkdir>) => {
     // Windows refuses a recursive mkdir of the root of a drive
     if (args[0] === calls.drive) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
-    return actual.mkdir(...args);
+    const made = await actual.mkdir(...args);
+    // Another process makes this folder directly after the first folder of the call
+    if (calls.rival !== "") await actual.mkdir(calls.rival, { recursive: true });
+    return made;
   }) as typeof actual.mkdir;
   const mocked = { ...actual, realpath, stat, readdir: list, mkdir: make };
   return { ...mocked, default: mocked };
@@ -48,7 +51,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "client-fs-functions-"));
-  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [], drive: "" });
+  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [], drive: "", rival: "" });
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -78,6 +81,15 @@ describe("fs.mkdir", () => {
     calls.drive = root;
     const path = join(root, "build");
     expect(await mkdir({ path, recursive: true })).toEqual({ path, created: true });
+  });
+});
+
+describe("fs.mkdir of a path that ends with a dot", () => {
+  it.each(["a/b", "a/b/.", "a/b/./."])("gives created: false when another process makes the last folder: %s", async (name) => {
+    calls.rival = join(root, "a", "b");
+    // The call makes `a`, and the other process makes `a/b`
+    const path = `${root}/${name}`;
+    expect(await mkdir({ path, recursive: true })).toEqual({ path, created: false });
   });
 });
 

@@ -111,6 +111,15 @@ describe("fs.rm with no root", () => {
     expect(existsSync(join(root, "sub"))).toBe(true);
   });
 
+  it.skipIf(WINDOWS)("keeps a file whose path has a slash at its end, because that path names a folder", async () => {
+    const file = join(root, "notes");
+    writeFileSync(file, "kept");
+    await expect(call<RmOutput>("fs.rm", { path: `${file}/`, recursive: true, force: true })).rejects.toThrow("ENOTDIR");
+    expect(readFileSync(file, "utf8")).toBe("kept");
+    expect(await call<RmOutput>("fs.rm", { path: `${root}/absent/`, recursive: true, force: true })).toMatchObject({ removed: false });
+    expect(await call<RmOutput>("fs.rm", { path: `${root}/sub/`, recursive: true })).toMatchObject({ removed: true });
+  });
+
   it.skipIf(WINDOWS)("removes the entry that the system finds behind a link and two dots", async () => {
     mkdirSync(join(outside, "target"));
     mkdirSync(join(outside, "old"));
@@ -155,6 +164,26 @@ describe("fs.rm of a link", () => {
 });
 
 describe("fs.watch under a root", () => {
+  it.skipIf(WINDOWS)("gives a new link that leads out of the root, when it does not watch the subfolders", async () => {
+    const controller = new AbortController();
+    const stream = await invokePath<FsWatchOutput>(["fs", "watch"], { path: ".", recursive: false }, { registry: rooted, signal: controller.signal });
+    const end = setTimeout(() => controller.abort(), 5000);
+    let step = 0;
+    const writer = setInterval(() => linkFolder(outside, join(root, `door${(step += 1)}`)), 50);
+    let first: string | null | undefined;
+    try {
+      for await (const change of outputItems<FsWatchOutput>(stream)) {
+        first = change.filename;
+        break;
+      }
+    } finally {
+      clearInterval(writer);
+      clearTimeout(end);
+      controller.abort();
+    }
+    expect(first).toMatch(/^door\d+$/);
+  });
+
   it.skipIf(WINDOWS)("gives no change of a place outside the root that a link leads to", async () => {
     linkFolder(outside, join(root, "door"));
     symlinkSync(join(outside, "secret.txt"), join(root, "secret-link"));

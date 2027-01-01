@@ -169,7 +169,7 @@ The entry `@procedures/fs/root` has the rules of the root without the procedures
 - `fs.rm`, `fs.move` and the destination of `fs.copy` refuse the root itself: `.`, an empty path, `sub/..` and the absolute path of the root. `fs.write.json` refuses it too.
 - `fs.rm`, `fs.move` and the destination of `fs.copy` refuse a symlink outside the root, also when it goes into the root.
 - `fs.rm` can remove a symlink in the root that goes out of the root, because a delete does not open the target. The target stays.
-- `fs.watch` gives no change of a place outside the root that a symlink goes to.
+- `fs.watch` gives no change of a place outside the root that a symlink goes to. With `recursive`, it also does not tell that such a symlink is new.
 - `fs.readdir` with `includeStats` gives no stats for an entry that goes out of the root.
 - The procedures get the absolute path, so the paths of the output are absolute.
 - On Windows, the check ignores the case of the letters, and `/` and `\` are equal.
