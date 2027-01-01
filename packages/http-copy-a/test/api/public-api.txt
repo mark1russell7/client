@@ -1,0 +1,457 @@
+# The public API of @procedures/http
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+type AllowedTarget: .#AllowedTarget
+type CspPolicy: .#CspPolicy
+DEFAULT_HOST_POLICY: .#DEFAULT_HOST_POLICY
+DEFAULT_ITEM_BYTES: .#DEFAULT_ITEM_BYTES
+DEFAULT_MAX_BYTES: .#DEFAULT_MAX_BYTES
+DEFAULT_SETTINGS: .#DEFAULT_SETTINGS
+DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
+type FrameOrigins: .#FrameOrigins
+type FrameRefusal: .#FrameRefusal
+HOST_NOT_ALLOWED: .#HOST_NOT_ALLOWED
+type HeaderSource: .#HeaderSource
+type HostCheckOptions: .#HostCheckOptions
+type HostFetch: .#HostFetch
+type HostFetchCheck: .#HostFetchCheck
+type HostFetchInit: .#HostFetchInit
+type HostFetchOptions: .#HostFetchOptions
+type HostFetchResponse: .#HostFetchResponse
+type HostPolicy: .#HostPolicy
+type HostPolicyOptions: .#HostPolicyOptions
+type HostResolver: .#HostResolver
+HttpError: .#HttpError
+type HttpErrorCode: .#HttpErrorCode
+HttpJsonInput: .#HttpJsonInput
+HttpJsonOutput: .#HttpJsonOutput
+HttpMethod: .#HttpMethod
+HttpModuleOptions: .#HttpModuleOptions
+HttpNdjsonInput: .#HttpNdjsonInput
+HttpNdjsonOutput: .#HttpNdjsonOutput
+HttpRequestInput: .#HttpRequestInput
+HttpRequestOutput: .#HttpRequestOutput
+type HttpSettings: .#HttpSettings
+HttpSseInput: .#HttpSseInput
+HttpSseOutput: .#HttpSseOutput
+HttpStreamInput: .#HttpStreamInput
+HttpTarget: .#HttpTarget
+JsonValue: .#JsonValue
+MAX_LOOPBACK_WAIT_MS: .#MAX_LOOPBACK_WAIT_MS
+MAX_PROXY_REFUSALS: .#MAX_PROXY_REFUSALS
+type NdjsonLine: .#NdjsonLine
+PROXY_HOST: .#PROXY_HOST
+type PolicyProxy: .#PolicyProxy
+type PolicyProxyOptions: .#PolicyProxyOptions
+type ProxyRefusal: .#ProxyRefusal
+type ResolvedAddress: .#ResolvedAddress
+type ServerSentEvent: .#ServerSentEvent
+checkHost: .#checkHost
+createHostFetch: .#createHostFetch
+createHostPolicy: .#createHostPolicy
+createHttpModule: .#createHttpModule
+frameRefusal: .#frameRefusal
+httpJson: .#httpJson
+httpModule: .#httpModule
+httpNdjson: .#httpNdjson
+httpRequest: .#httpRequest
+httpSettings: .#httpSettings
+httpSse: .#httpSse
+isHostNotAllowed: .#isHostNotAllowed
+isLocalName: .#isLocalName
+isPublicAddress: .#isPublicAddress
+longFetch: .#longFetch
+ndjsonLines: .#ndjsonLines
+parseAddress: .#parseAddress
+parseCsp: .#parseCsp
+registerHttpProcedures: .#registerHttpProcedures
+sourceAllows: .#sourceAllows
+sourceListAllows: .#sourceListAllows
+specialClass: .#specialClass
+sseEvents: .#sseEvents
+startPolicyProxy: .#startPolicyProxy
+systemResolver: .#systemResolver
+
+## ./module (dist/module.d.ts): names
+
+HttpModuleOptions: .#HttpModuleOptions
+createHttpModule: .#createHttpModule
+default: .#httpModule
+httpModule: .#httpModule
+httpSettings: .#httpSettings
+registerHttpProcedures: .#registerHttpProcedures
+
+## ./register (dist/register.d.ts): names
+
+HttpModuleOptions: .#HttpModuleOptions
+createHttpModule: .#createHttpModule
+httpModule: .#httpModule
+httpSettings: .#httpSettings
+registerHttpProcedures: .#registerHttpProcedures
+
+## Declarations
+
+### .#AllowedTarget
+export interface AllowedTarget {
+    readonly hostname: string;
+    readonly port: number;
+    readonly addresses: readonly ResolvedAddress[];
+}
+
+### .#CspPolicy
+export type CspPolicy = ReadonlyMap<string, readonly string[]>;
+
+### .#DEFAULT_HOST_POLICY
+export declare const DEFAULT_HOST_POLICY: HostPolicy;
+
+### .#DEFAULT_ITEM_BYTES
+export declare const DEFAULT_ITEM_BYTES: number;
+
+### .#DEFAULT_MAX_BYTES
+export declare const DEFAULT_MAX_BYTES: number;
+
+### .#DEFAULT_SETTINGS
+export declare const DEFAULT_SETTINGS: HttpSettings;
+
+### .#DEFAULT_TIMEOUT_MS
+export declare const DEFAULT_TIMEOUT_MS = 30000;
+
+### .#FrameOrigins
+export interface FrameOrigins {
+    readonly ancestor: string | URL;
+    readonly page: string | URL;
+}
+
+### .#FrameRefusal
+export interface FrameRefusal {
+    readonly refused: boolean;
+    readonly by: "csp" | "x-frame-options" | null;
+    readonly detail: string;
+}
+
+### .#HOST_NOT_ALLOWED
+export declare const HOST_NOT_ALLOWED = "host-not-allowed";
+
+### .#HeaderSource
+export type HeaderSource = Headers | Readonly<Record<string, string | readonly string[] | undefined>>;
+
+### .#HostCheckOptions
+export interface HostCheckOptions {
+    readonly signal?: AbortSignal | undefined;
+    readonly remainingMs?: number | undefined;
+}
+
+### .#HostFetch
+export type HostFetch = ((url: string, init?: HostFetchInit) => Promise<HostFetchResponse>) & {
+    readonly check?: HostFetchCheck | undefined;
+};
+
+### .#HostFetchCheck
+export type HostFetchCheck = (url: string, init?: Pick<HostFetchInit, "method" | "signal" | "timeoutMs">) => Promise<void>;
+
+### .#HostFetchInit
+export interface HostFetchInit {
+    readonly method?: "GET" | "HEAD" | "POST" | undefined;
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+    readonly body?: string | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly timeoutMs?: number | undefined;
+}
+
+### .#HostFetchOptions
+export interface HostFetchOptions extends HttpModuleOptions {
+    readonly readOnlyPost?: readonly string[] | undefined;
+}
+
+### .#HostFetchResponse
+export interface HostFetchResponse {
+    readonly ok: boolean;
+    readonly status: number;
+    readonly url: string;
+    readonly headers: Readonly<Record<string, string | readonly string[]>>;
+    text(): Promise<string>;
+    json(): Promise<unknown>;
+}
+
+### .#HostPolicy
+export interface HostPolicy {
+    readonly entries: readonly AllowEntry[];
+    readonly publicHosts: boolean;
+    readonly loopbackNames?: boolean | undefined;
+    readonly resolve: HostResolver;
+    readonly loopbackWaitMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+    readonly random?: (() => number) | undefined;
+}
+
+### .#HostPolicyOptions
+export interface HostPolicyOptions {
+    readonly allow?: readonly string[] | undefined;
+    readonly publicHosts?: boolean | undefined;
+    readonly loopbackNames?: boolean | undefined;
+    readonly resolve?: HostResolver | undefined;
+    readonly loopbackWaitMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+    readonly random?: (() => number) | undefined;
+}
+
+### .#HostResolver
+export type HostResolver = (hostname: string) => Promise<readonly ResolvedAddress[]>;
+
+### .#HttpError
+export declare class HttpError extends Error {
+    readonly code: HttpErrorCode;
+    readonly status?: number | undefined;
+    readonly name = "HttpError";
+    constructor(code: HttpErrorCode, message: string, status?: number, options?: ErrorOptions);
+}
+
+### .#HttpErrorCode
+export type HttpErrorCode =
+"BAD_URL"
+ | "REQUEST_TOO_LARGE"
+ | "RESPONSE_TOO_LARGE"
+ | "LINE_TOO_LARGE"
+ | "EVENT_TOO_LARGE"
+ | "TOO_MANY_REDIRECTS"
+ | "REDIRECT"
+ | "HTTP_STATUS"
+ | "BAD_JSON"
+ | "BAD_CONTENT_TYPE"
+ | "CONNECTION";
+
+### .#HttpJsonInput
+export interface HttpJsonInput extends HttpTarget {
+    method?: "GET" | "POST" | undefined;
+    json?: unknown;
+    timeoutMs?: number | undefined;
+    maxResponseBytes?: number | undefined;
+    failOnStatus?: boolean | undefined;
+}
+
+### .#HttpJsonOutput
+export interface HttpJsonOutput {
+    status: number;
+    ok: boolean;
+    url: string;
+    headers: Record<string, string | string[]>;
+    data: unknown;
+}
+
+### .#HttpMethod
+export type HttpMethod = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
+
+### .#HttpModuleOptions
+export interface HttpModuleOptions extends HostPolicyOptions {
+    readonly maxRequestBytes?: number | undefined;
+    readonly maxResponseBytes?: number | undefined;
+}
+
+### .#HttpNdjsonInput
+export interface HttpNdjsonInput extends HttpStreamInput {
+    maxLineBytes?: number | undefined;
+}
+
+### .#HttpNdjsonOutput
+export type HttpNdjsonOutput = unknown;
+
+### .#HttpRequestInput
+export interface HttpRequestInput extends HttpTarget {
+    method?: HttpMethod | undefined;
+    body?: string | undefined;
+    json?: unknown;
+    bodyBase64?: string | undefined;
+    responseType?: "text" | "json" | "bytes" | undefined;
+    timeoutMs?: number | undefined;
+    maxResponseBytes?: number | undefined;
+    redirect?: "follow" | "manual" | "error" | undefined;
+    maxRedirects?: number | undefined;
+}
+
+### .#HttpRequestOutput
+export interface HttpRequestOutput {
+    status: number;
+    statusText: string;
+    ok: boolean;
+    url: string;
+    redirected: boolean;
+    headers: Record<string, string | string[]>;
+    body: unknown;
+    bytes: number;
+}
+
+### .#HttpSettings
+export interface HttpSettings {
+    readonly policy: HostPolicy;
+    readonly maxRequestBytes: number;
+    readonly maxResponseBytes: number;
+}
+
+### .#HttpSseInput
+export interface HttpSseInput extends HttpStreamInput {
+    lastEventId?: string | undefined;
+    maxEventBytes?: number | undefined;
+}
+
+### .#HttpSseOutput
+export interface HttpSseOutput {
+    event: string;
+    data: string;
+    id?: string | undefined;
+    retry?: number | undefined;
+}
+
+### .#HttpStreamInput
+export interface HttpStreamInput extends HttpTarget {
+    method?: "GET" | "POST" | undefined;
+    body?: string | undefined;
+    json?: unknown;
+    timeoutMs?: number | undefined;
+    idleTimeoutMs?: number | undefined;
+}
+
+### .#HttpTarget
+export interface HttpTarget {
+    url: string;
+    headers?: Record<string, string> | undefined;
+    query?: Record<string, string | number | boolean | Array<string | number | boolean>> | undefined;
+}
+
+### .#JsonValue
+export type JsonValue = string | number | boolean | null | JsonValue[] | {
+    [key: string]: JsonValue;
+};
+
+### .#MAX_LOOPBACK_WAIT_MS
+export declare const MAX_LOOPBACK_WAIT_MS = 30000;
+
+### .#MAX_PROXY_REFUSALS
+export declare const MAX_PROXY_REFUSALS = 1000;
+
+### .#NdjsonLine
+export interface NdjsonLine {
+    readonly line: number;
+    readonly text: string;
+}
+
+### .#PROXY_HOST
+export declare const PROXY_HOST = "127.0.0.1";
+
+### .#PolicyProxy
+export interface PolicyProxy {
+    readonly host: string;
+    readonly port: number;
+    readonly url: string;
+    readonly refusals: readonly ProxyRefusal[];
+    readonly requests: number;
+    close(): Promise<void>;
+}
+
+### .#PolicyProxyOptions
+export interface PolicyProxyOptions {
+    readonly policy?: HostPolicy | undefined;
+    readonly onRefusal?: ((refusal: ProxyRefusal) => void) | undefined;
+}
+
+### .#ProxyRefusal
+export interface ProxyRefusal {
+    readonly method: string;
+    readonly target: string;
+    readonly reason: string;
+}
+
+### .#ResolvedAddress
+export interface ResolvedAddress {
+    readonly address: string;
+    readonly family: 4 | 6;
+}
+
+### .#ServerSentEvent
+export interface ServerSentEvent {
+    readonly event: string;
+    readonly data: string;
+    readonly id?: string;
+    readonly retry?: number;
+}
+
+### .#checkHost
+export declare function checkHost(policy: HostPolicy, url: URL, procedure: ProcedurePath, what?: string, options?: HostCheckOptions): Promise<AllowedTarget>;
+
+### .#createHostFetch
+export declare function createHostFetch(options?: HostFetchOptions): HostFetch & {
+    readonly check: HostFetchCheck;
+};
+
+### .#createHostPolicy
+export declare function createHostPolicy(options?: HostPolicyOptions): HostPolicy;
+
+### .#createHttpModule
+export declare function createHttpModule(options?: HttpModuleOptions): ProcedureModule;
+
+### .#frameRefusal
+export declare function frameRefusal(headers: HeaderSource, { ancestor, page }: FrameOrigins): FrameRefusal;
+
+### .#httpJson
+export declare function httpJson(input: HttpJsonInput, ctx?: ScopeContext, settings?: HttpSettings): Promise<HttpJsonOutput>;
+
+### .#httpModule
+export declare const httpModule: ProcedureModule;
+
+### .#httpNdjson
+export declare function httpNdjson(input: HttpNdjsonInput, ctx?: ScopeContext, settings?: HttpSettings): Promise<AsyncGenerator<HttpNdjsonOutput, void, undefined>>;
+
+### .#httpRequest
+export declare function httpRequest(input: HttpRequestInput, ctx?: ScopeContext, settings?: HttpSettings): Promise<HttpRequestOutput>;
+
+### .#httpSettings
+export declare function httpSettings(options?: HttpModuleOptions): HttpSettings;
+
+### .#httpSse
+export declare function httpSse(input: HttpSseInput, ctx?: ScopeContext, settings?: HttpSettings): Promise<AsyncGenerator<HttpSseOutput, void, undefined>>;
+
+### .#isHostNotAllowed
+export declare function isHostNotAllowed(error: unknown): boolean;
+
+### .#isLocalName
+export declare function isLocalName(hostname: string): boolean;
+
+### .#isPublicAddress
+export declare function isPublicAddress(address: string | AddressBytes): boolean;
+
+### .#longFetch
+export declare const longFetch: typeof fetch;
+
+### .#ndjsonLines
+export declare function ndjsonLines(chunks: AsyncIterable<Uint8Array | string>, maxLineBytes: number, label?: string): AsyncGenerator<NdjsonLine, void, undefined>;
+
+### .#parseAddress
+export declare function parseAddress(text: string): AddressBytes | undefined;
+
+### .#parseCsp
+export declare function parseCsp(values: readonly string[]): CspPolicy[];
+
+### .#registerHttpProcedures
+export declare function registerHttpProcedures(registry?: ProcedureRegistry, options?: HttpModuleOptions): void;
+
+### .#sourceAllows
+export declare function sourceAllows(source: string, origin: string | URL, self: string | URL): boolean;
+
+### .#sourceListAllows
+export declare function sourceListAllows(list: readonly string[], origin: string | URL, self: string | URL): boolean;
+
+### .#specialClass
+export declare function specialClass(address: AddressBytes): string | undefined;
+
+### .#sseEvents
+export declare function sseEvents(chunks: AsyncIterable<Uint8Array | string>, maxEventBytes: number, label?: string): AsyncGenerator<ServerSentEvent, void, undefined>;
+
+### .#startPolicyProxy
+export declare function startPolicyProxy(options?: PolicyProxyOptions): Promise<PolicyProxy>;
+
+### .#systemResolver
+export declare const systemResolver: HostResolver;
