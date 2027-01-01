@@ -275,8 +275,8 @@
       "datastore.define-proofs": 17.9,
       "datastore.document-proofs": 18.5,
       "access-rest": 11,
-      "files": 0.5,
-      "structures": 0.5
+      "files": 0.2,
+      "structures": 0.4
     }
   }
 }

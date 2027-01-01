@@ -38,7 +38,7 @@ index 0fabe1e34..967a413ed 100644
 +  # Each part takes 30 minutes or less by the cost maps of mutation-costs.json. New cost maps come
 +  # from the reports of a night: `node scripts/mutation-nights.ts clock`. The run stops a part
 +  # after 110 minutes. scripts/mutation-lane.test.ts holds these rules on each pull request.
-+  # The estimate of the whole lane is 21.5 hours, so the jobs after it start late in the day.
++  # The estimate of the whole lane is 21.7 hours, so the jobs after it start late in the day.
    # The tests of these packages import the build of other packages of this repository. Thus the
    # input build builds each package and the packages that it imports before Stryker starts.
    lane:
