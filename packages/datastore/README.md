@@ -1396,6 +1396,7 @@ const module = createDatastoreModule({
 | A `ref` column | A field with the row that it points to. |
 | The other side of a link | A list of rows, or one row for a link from one to one. |
 | A table that the caller can write | The fields `<table>_add`, `<table>_change` and `<table>_delete` of `Mutation`. |
+| A collection of documents that the host permits | A type with nested types, and a field of `Query` with `where`, `order` and `limit`. |
 
 - `may` decides about each table and each column. A part that the caller cannot read is not in the schema, an answer, a filter or an error text.
 - The rights on rows are a part of the store that the host gives. The delete rules of the links also apply to tables that the caller cannot write.
@@ -1407,6 +1408,33 @@ const module = createDatastoreModule({
 - A character that GraphQL does not permit in a name is `_`.
 
 The entry `./graphql-face` has the same functions with no procedure: `graphqlSchemaText` and `runGraphql`.
+
+### Collections in a request
+
+A host gives the collections of documents with a rule of its own. Without the part `collections`, the schema has the tables only.
+
+```ts
+const store = { ...open, catalog: open.catalog, may, collections: { documents: open.documents, may: (container, field) => permitsDocument(context, container, field) } };
+```
+
+```graphql
+{
+  orders(where: { buyer_city: { eq: "Bern" } }, limit: 10) {
+    _id
+    buyer { city }
+    lines { sku count }
+  }
+}
+```
+
+- The documents are one `document-query/1`. Each list in them is one more query for 256 documents at most.
+- A filter and an order read the single values of the document. A nested value has a name with `_`, for example `buyer_city`.
+- A nested field needs the right on each field that holds it.
+- A list that is not there is `[]`, and an object that is not there has empty fields.
+- Each item of a list counts as a row for the limits of the request.
+- A request changes no document.
+- A field that `document-query/1` does not read is not in the schema. Two fields with one path are not in it either.
+- A collection with a field of the name `_id` is not in the schema, because this name is the id of the document.
 
 ## Definitions as a text
 
