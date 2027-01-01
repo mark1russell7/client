@@ -13,6 +13,8 @@
     "packages/room-view/src/*.ts",
     "packages/electrical/README.md",
     "packages/electrical/src/*.ts",
+    "packages/structures/README.md",
+    "packages/structures/src/*.ts",
     "packages/datastore/README.md",
     "packages/datastore/src/**/*.ts",
     "packages/bundle-dev/README.md",
