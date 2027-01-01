@@ -1,6 +1,8 @@
 /**
- * The tests of the speed gate of `highways.route`: the two arms, and the verdict on made-up times. No test here reads the
- * clock of the computer. The command `route-gate.ts` reads it, in a job of its own.
+ * The tests of the speed gate of `highways.route`: the two arms, and the verdict on made-up times.
+ *
+ * The last test reads the clock, so only CI starts it. It fails for a block only: a runner with other work can give no read.
+ * A mutation run has changed code with counters in it, so this test does not start there.
  */
 
 import { describe, expect, it } from "vitest";
@@ -24,7 +26,11 @@ describe("the two arms of the gate", () => {
 
   it("are one case for each board, also for the flip test", async () => {
     for (const times of [1, 2]) expect(routeCases(times).map(({ name }) => name)).toEqual(BOARDS.map(({ name }) => name));
-    await expect(Promise.all(routeCases(2).map(({ call }) => call()))).resolves.toHaveLength(BOARDS.length);
+    for (const times of [1, 2]) {
+      const routed: (string | undefined)[] = [];
+      for (const { call } of routeCases(times, async (graph) => routed.push(BOARDS.find((board) => board.graph === graph)?.name))) await call();
+      expect(routed).toEqual(BOARDS.flatMap(({ name }) => Array.from({ length: times }, () => name)));
+    }
   });
 });
 
@@ -43,12 +49,19 @@ describe("the verdict of the gate", () => {
   });
 
   it("gives no pass when the plain function differs too much from itself", async () => {
-    // The period is not a multiple of a round, so the two reads of the plain function differ in each round
-    const { gate } = await readOf(1.1, (route) => [1, 2, 8, 3, 5][Math.floor(route / 4) % 5]!);
+    // The cost of one route is from 1 to 27 ms, in an order that does not repeat in a read
+    const { gate } = await readOf(1.1, (route) => 27 ** ((route * 0.618034) % 1));
     expect(gate.outcome).toBe("no read");
   });
 
   it("has a count of rounds that gives each order of the three arms equally", () => {
     expect(ROUNDS % 6).toBe(0);
+  });
+});
+
+describe.runIf(process.env["CI"] !== undefined && process.env["STRYKER_MUTATOR_WORKER"] === undefined)("the time of highways.route on this computer", () => {
+  it(`is not above ${String(LIMIT)} times the time of the plain function`, { timeout: 120_000 }, async () => {
+    const { gate, verdict } = await routeGate(routeCases());
+    expect(gate.blocks, `${gate.reason} ${JSON.stringify(verdict.cases)}`).toEqual([]);
   });
 });

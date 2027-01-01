@@ -3,7 +3,8 @@
  * same graph. The verdict, the A/A noise and the second read come from `@mark1russell7/rigor-bench`.
  *
  * - The arms share one process, and their order turns each round. A ratio in one process has little noise.
- *   The command `route-gate.ts` reads the gate in a job of its own, because a second program on the computer adds noise.
+ *   The command `route-gate.ts` fails for a block and for a read with too much noise.
+ *   A test of the package fails for a block only, because a second program on the same runner adds noise.
  * - The arm `aa` is the plain function again. Its difference from `plain` is the noise of the computer.
  * - The harness has timed rounds for plain functions only, and a call gives a promise. Thus this file has the loop of the rounds.
  */

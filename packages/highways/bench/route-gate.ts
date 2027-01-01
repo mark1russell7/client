@@ -21,7 +21,6 @@ console.log(`highways.route speed gate: ${gate.outcome}: ${gate.reason}`);
 const title = "The speed gate of highways.route";
 writeGateRecord(gateRecord({ gate: "route-speed", title, enforced: true, at: new Date(), ...gateRunPlace(process.env), cases }));
 if (gate.outcome !== "pass") {
-  const outcome = gate.outcome === "block" ? "beyond" : "no read";
-  writeGateLine(gateLine(verdict.cases.map((item) => ({ case: item.case, outcome })), { title, enforced: true, reason: gate.reason }));
+  writeGateLine(gateLine(verdict.cases.map(({ case: name, outcome }) => ({ case: name, outcome: outcome === "cannot decide" ? "no read" : outcome })), { title, enforced: true, reason: gate.reason }));
   process.exitCode = 1;
 }
