@@ -14,10 +14,13 @@
 import { constants, type Stats } from "node:fs";
 import { access, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import type * as z from "zod";
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import { pathToKey, type ProcedurePath } from "@procedures/client";
-import type { WriteInput, WriteOutput } from "../../types.js";
+import { WRITE_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { WriteInput, WriteInputSchema, WriteOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { withCallPath } from "../../path-error.js";
 import { realPathOf } from "../../root.js";
 import { NO_WAIT, refusePipe } from "./open-file.js";
 import { codeOf, failWithout, pathNextTo, place } from "./place.js";
@@ -110,12 +113,16 @@ export async function writeContent(input: WriteInput, signal?: AbortSignal): Pro
   const bytes = bytesOf(content, encoding);
   const stats = mode === "create" ? undefined : await refusePipe(path, WRITE);
   throwIfStopped(signal, WRITE);
-  if (mode === "create") {
-    await createFile(path, bytes, WRITE, signal);
-  } else if (mode === "append" || !(await replaceFile(path, bytes, stats))) {
-    // A pipe that comes after the check does not stop the open
-    const flag = constants.O_WRONLY | constants.O_CREAT | (mode === "append" ? constants.O_APPEND : constants.O_TRUNC) | NO_WAIT;
-    await writeFile(path, bytes, { flag, ...(signal !== undefined && { signal }) });
+  try {
+    if (mode === "create") {
+      await createFile(path, bytes, WRITE, signal);
+    } else if (mode === "append" || !(await replaceFile(path, bytes, stats))) {
+      // A pipe that comes after the check does not stop the open
+      const flag = constants.O_WRONLY | constants.O_CREAT | (mode === "append" ? constants.O_APPEND : constants.O_TRUNC) | NO_WAIT;
+      await writeFile(path, bytes, { flag, ...(signal !== undefined && { signal }) });
+    }
+  } catch (error) {
+    throw withCallPath(error, path);
   }
   return { path, bytesWritten: bytes.length };
 }
@@ -123,6 +130,6 @@ export async function writeContent(input: WriteInput, signal?: AbortSignal): Pro
 /**
  * Write content to file
  */
-export function write(input: WriteInput, ctx?: StopContext): Promise<WriteOutput> {
-  return endAtStop(ctx?.signal, WRITE, () => writeContent(input, ctx?.signal));
+export function write(input: z.input<typeof WriteInputSchema>, ctx?: StopContext): Promise<WriteOutput> {
+  return endAtStop(ctx?.signal, WRITE, () => writeContent(withDefaults<WriteInput, keyof typeof WRITE_DEFAULTS>(WRITE_DEFAULTS, input), ctx?.signal));
 }

@@ -7,7 +7,9 @@
 import { lstat, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { isInside } from "@mark1russell7/files";
-import type { CopyInput, CopyOutput } from "../../types.js";
+import type * as z from "zod";
+import { COPY_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { CopyInput, CopyInputSchema, CopyOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import { refuseSpecialFile } from "./open-file.js";
 import { failWithout, pathNextTo, place, refuseDestination, refuseNested, removeEmpty, removeReplaced } from "./place.js";
@@ -68,6 +70,6 @@ export async function copyEntry(input: CopyInput, signal?: AbortSignal): Promise
 /**
  * Copy file or directory
  */
-export function copy(input: CopyInput, ctx?: StopContext): Promise<CopyOutput> {
-  return endAtStop(ctx?.signal, COPY, () => copyEntry(input, ctx?.signal));
+export function copy(input: z.input<typeof CopyInputSchema>, ctx?: StopContext): Promise<CopyOutput> {
+  return endAtStop(ctx?.signal, COPY, () => copyEntry(withDefaults<CopyInput, keyof typeof COPY_DEFAULTS>(COPY_DEFAULTS, input), ctx?.signal));
 }

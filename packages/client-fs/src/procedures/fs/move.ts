@@ -7,7 +7,9 @@
 import type { Stats } from "node:fs";
 import { lstat, readdir, rename, stat, unlink } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import type { MoveInput, MoveOutput } from "../../types.js";
+import type * as z from "zod";
+import { MOVE_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { MoveInput, MoveInputSchema, MoveOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import { codeOf, failWithout, moveBack, pathNextTo, place, refuseDestination, refuseNested, removeReplaced } from "./place.js";
 import { copyTree, isSameEntry } from "./tree.js";
@@ -112,6 +114,6 @@ export async function moveEntry(input: MoveInput, signal?: AbortSignal): Promise
 /**
  * Move or rename file/directory
  */
-export function move(input: MoveInput, ctx?: StopContext): Promise<MoveOutput> {
-  return endAtStop(ctx?.signal, MOVE, () => moveEntry(input, ctx?.signal));
+export function move(input: z.input<typeof MoveInputSchema>, ctx?: StopContext): Promise<MoveOutput> {
+  return endAtStop(ctx?.signal, MOVE, () => moveEntry(withDefaults<MoveInput, keyof typeof MOVE_DEFAULTS>(MOVE_DEFAULTS, input), ctx?.signal));
 }

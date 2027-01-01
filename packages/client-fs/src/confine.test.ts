@@ -14,7 +14,7 @@ import {
   defineModule,
   defineProcedure,
   invokePath,
-  outputSchema,
+  typed,
   outputValue,
   type AnyProcedure,
   type Effects,
@@ -32,8 +32,8 @@ let seen: Record<string, unknown[]>;
 function recorder(key: string, meta: { fsRoot?: FsRootRules; effects?: Effects; calls?: string[] }, body?: (input: Record<string, unknown>, ctx: ProcedureContext) => Promise<unknown>): AnyProcedure {
   return defineProcedure({
     path: key.split("."),
-    input: outputSchema<Record<string, unknown>>(),
-    output: outputSchema<unknown>(),
+    input: typed<Record<string, unknown>>(),
+    output: typed<unknown>(),
     metadata: { effects: { reads: ["fs"], writes: [] }, ...meta },
     handler: async (input: Record<string, unknown>, ctx: ProcedureContext) => {
       (seen[key] ??= []).push(input);
@@ -59,11 +59,11 @@ function procedures(): AnyProcedure[] {
     // It reaches files only through its nested calls
     recorder("t.nested", { fsRoot: {} }),
     // A stub without a handler
-    defineProcedure({ path: ["t", "stub"], input: outputSchema<unknown>(), output: outputSchema<unknown>(), metadata: { fsRoot: { cwd: "cwd" } } }),
+    defineProcedure({ path: ["t", "stub"], input: typed<unknown>(), output: typed<unknown>(), metadata: { fsRoot: { cwd: "cwd" } } }),
     defineProcedure({
       path: ["t", "stream"],
-      input: outputSchema<Record<string, unknown>>(),
-      output: outputSchema<string>(),
+      input: typed<Record<string, unknown>>(),
+      output: typed<string>(),
       metadata: { effects: { reads: ["fs"], writes: [] }, fsRoot: { cwd: "cwd" } },
       handler: async function* (input: Record<string, unknown>) {
         yield String(input["cwd"]);

@@ -33,7 +33,7 @@ describeCallTelemetry(runner, {
     fails("fs.read", { path: at("missing") }, "ENOENT"),
     fails("fs.read", { path: at("text.txt"), maxBytes: 1 }, "ERR_FS_FILE_TOO_LARGE"),
     fails("fs.read.json", { path: at("missing") }, "ENOENT"),
-    fails("fs.read.json", { path: at("bad.json") }, "HANDLER_ERROR"),
+    fails("fs.read.json", { path: at("bad.json") }, "ERR_FS_INVALID_JSON"),
     fails("fs.write", { path: at("text.txt"), content: SECRET, mode: "create" }, "EEXIST"),
     fails("fs.write.json", { path: at("text.txt"), value: SECRET, mode: "create" }, "EEXIST"),
     fails("fs.stat", { path: at("missing") }, "ENOENT"),

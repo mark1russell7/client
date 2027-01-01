@@ -7,6 +7,7 @@ import type { Dirent } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToKey, type ProcedurePath } from "@procedures/client";
+import { isMissing } from "../../link-target.js";
 
 /** One entry of a walk. */
 export interface WalkEntry {
@@ -31,19 +32,23 @@ export function checkEntries(count: number, maxEntries: number | undefined, proc
 export interface WalkOptions {
   /** This function tells if the walk opens a folder or a symlink. Its first argument is the relative path of the entry. */
   readonly enter: (relative: string, path: string, entry: Dirent) => boolean | Promise<boolean>;
-  /** This function gets each folder that cannot be read, and its error. The walk then goes on. Without it, the walk fails. */
+  /** This function gets each folder that cannot be read, and its error. The walk then goes on. Without it, the walk fails, but a subfolder that is gone has no entries. */
   readonly onUnreadable?: (relative: string, error: unknown) => void;
 }
 
 /**
- * This function gives each entry under a folder, depth first. A folder comes before its entries. It
- * follows the path of the first folder, and it follows a symlink only when `enter` tells it.
+ * This function gives each entry under a folder, depth first. A folder comes before its entries. The entries of a folder come
+ * in the order of their names, because the order of the disk is not stable. The walk follows the path of the first folder,
+ * and it follows a symlink only when `enter` tells it.
  */
 export async function* entriesUnder(folder: string, options: WalkOptions, above = ""): AsyncGenerator<WalkEntry, void, undefined> {
   let entries: Dirent[];
   try {
     entries = await readdir(folder, { withFileTypes: true });
+    entries.sort((a, b) => (a.name < b.name ? -1 : 1));
   } catch (error) {
+    // A subfolder can go away after the list of its parent. The first folder must exist.
+    if (above !== "" && isMissing(error)) return;
     if (options.onUnreadable === undefined) throw error;
     options.onUnreadable(above, error);
     return;
