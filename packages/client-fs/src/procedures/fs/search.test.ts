@@ -34,12 +34,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       opened.push(realpathSync.native(String(values[0])));
       return open(...values);
     };
-  // The search with no root starts `glob`, and that function opens its folders by itself
-  const glob = (pattern: string, options: { cwd?: string }): unknown => {
-    opened.push(`glob of ${String(options.cwd)}`);
-    return actual.glob(pattern, options);
-  };
-  return { ...actual, glob, opendir: record(actual.opendir as never), readdir: record(actual.readdir as never) };
+  return { ...actual, opendir: record(actual.opendir as never), readdir: record(actual.readdir as never) };
 });
 
 /** A time before the change of each folder of a test, so the system records the next read. */
@@ -89,18 +84,56 @@ async function search(pattern: string, more: { dot?: boolean; ignore?: string[];
 }
 
 describe("a search under a root", () => {
-  const PATTERNS = [
-    "*", "**", "**/*", "**/*.ts", "*.ts", "{a,b}.*", "[ab].*", "[!a]*.js", "?.ts", "[(]group)/*",
-    "sub", "sub/", "sub/*", "sub/**", "sub/**/*.ts", "*/", "*/*", "*/deep/*", "s*/**", "**/deep/**", "./*.ts", "sub//c.ts", "sub/./c.ts",
-    "{sub,lib/x}/*", "{sub/deep,sub}/*.ts", "lib/*/y/*.ts", ".*", ".config/*", "**/.*", "sub/.dot.ts", "(group)/*", "a.ts", "nothing", "nothing/*", "a.ts/*", "",
+  /** Each pattern with its matches for `dot: false` and no ignore pattern. A separate model of the patterns gave the table, and not the search. */
+  const TABLE: readonly (readonly [string, readonly string[]])[] = [
+    ["*", ["(group)", "a.ts", "ab.ts", "b.js", "lib", "node_modules", "sub"]],
+    ["**", ["(group)", "(group)/page.ts", "a.ts", "ab.ts", "b.js", "lib", "lib/x", "lib/x/y", "lib/x/y/z.ts", "node_modules", "node_modules/p", "node_modules/p/i.ts", "sub", "sub/c.ts", "sub/deep", "sub/deep/d.ts", "sub/deep/e.js"]],
+    ["**/*", ["(group)", "(group)/page.ts", "a.ts", "ab.ts", "b.js", "lib", "lib/x", "lib/x/y", "lib/x/y/z.ts", "node_modules", "node_modules/p", "node_modules/p/i.ts", "sub", "sub/c.ts", "sub/deep", "sub/deep/d.ts", "sub/deep/e.js"]],
+    ["**/*.ts", ["(group)/page.ts", "a.ts", "ab.ts", "lib/x/y/z.ts", "node_modules/p/i.ts", "sub/c.ts", "sub/deep/d.ts"]],
+    ["*.ts", ["a.ts", "ab.ts"]],
+    ["{a,b}.*", ["a.ts", "b.js"]],
+    ["[ab].*", ["a.ts", "b.js"]],
+    ["[!a]*.js", ["b.js"]],
+    ["?.ts", ["a.ts"]],
+    ["[(]group)/*", ["(group)/page.ts"]],
+    ["sub", ["sub"]],
+    ["sub/", ["sub"]],
+    ["sub/*", ["sub/c.ts", "sub/deep"]],
+    ["sub/**", ["sub", "sub/c.ts", "sub/deep", "sub/deep/d.ts", "sub/deep/e.js"]],
+    ["sub/**/*.ts", ["sub/c.ts", "sub/deep/d.ts"]],
+    ["*/", ["(group)", "lib", "node_modules", "sub"]],
+    ["*/*", ["(group)/page.ts", "lib/x", "node_modules/p", "sub/c.ts", "sub/deep"]],
+    ["*/deep/*", ["sub/deep/d.ts", "sub/deep/e.js"]],
+    ["s*/**", ["sub", "sub/c.ts", "sub/deep", "sub/deep/d.ts", "sub/deep/e.js"]],
+    ["**/deep/**", ["sub/deep", "sub/deep/d.ts", "sub/deep/e.js"]],
+    ["./*.ts", ["a.ts", "ab.ts"]],
+    ["sub//c.ts", ["sub/c.ts"]],
+    ["sub/./c.ts", ["sub/c.ts"]],
+    ["{sub,lib/x}/*", ["lib/x/y", "sub/c.ts", "sub/deep"]],
+    ["{sub/deep,sub}/*.ts", ["sub/c.ts", "sub/deep/d.ts"]],
+    ["lib/*/y/*.ts", ["lib/x/y/z.ts"]],
+    [".*", [".config", ".hidden.ts"]],
+    [".config/*", [".config/k.ts"]],
+    ["**/.*", [".config", ".hidden.ts", "sub/.dot.ts"]],
+    ["sub/.dot.ts", ["sub/.dot.ts"]],
+    ["(group)/*", ["(group)/page.ts"]],
+    ["a.ts", ["a.ts"]],
+    ["nothing", []],
+    ["nothing/*", []],
+    ["a.ts/*", []],
+    ["", []],
   ];
 
-  it.each(PATTERNS)("gives the matches of a search with no root: %j", async (pattern) => {
-    // The search with no root gives no match for "*/" with dot entries. Under a root, it gives the folders.
-    for (const dot of pattern === "*/" ? [false] : [false, true]) {
+  it.each(TABLE)("gives the matches of the table, with and without a root: %j", async (pattern, matches) => {
+    expect(await search(pattern)).toEqual(matches);
+    expect((await glob({ pattern, cwd: root, absolute: false, dot: false })).matches).toEqual(matches);
+  });
+
+  it.each(TABLE)("gives the matches of a search with no root for each option: %j", async (pattern) => {
+    for (const dot of [false, true]) {
       for (const ignore of [[], ["**/node_modules/**"], ["sub/deep/**", "a.ts"], ["sub"], ["*.js", "lib/x"]]) {
         const plain = await glob({ pattern, cwd: root, absolute: false, dot, ignore });
-        expect({ dot, ignore, matches: await search(pattern, { dot, ignore }) }).toEqual({ dot, ignore, matches: [...new Set(plain.matches)] });
+        expect({ dot, ignore, matches: await search(pattern, { dot, ignore }) }).toEqual({ dot, ignore, matches: plain.matches });
       }
     }
   });

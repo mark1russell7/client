@@ -28,6 +28,9 @@ const IGNORES_CASE = process.platform === "win32" || process.platform === "darwi
 /** The match of a path. The second argument tells if the entry is a file, and not a folder or a link. */
 export type PathMatch = (path: string, isFile: boolean) => boolean;
 
+/** The match of a path with each ignore pattern. Between two patterns, the other work of the process can run. */
+export type IgnoreMatch = (path: string, isFile: boolean) => Promise<boolean>;
+
 /** A pattern in its parts. */
 export interface SearchPattern {
   /** The names before the first wildcard. They name one folder. */
@@ -52,6 +55,9 @@ export interface SearchPattern {
 function namesOf(pattern: string, cwd: string): string[] {
   const text = pattern.replaceAll("\\", "/");
   checkPattern(text);
+  // This check comes first, because `relative()` removes a wildcard together with the `..` after it
+  const wildcard = text.split("/").findIndex((name) => WILDCARD.test(name));
+  if (wildcard !== -1) checkNoWayUp(text.split("/").slice(wildcard).join("/"));
   return (isAbsolute(text) ? toPosix(relative(cwd, text)) : text).split("/").filter((name) => name !== "" && name !== ".");
 }
 
@@ -85,7 +91,6 @@ export function patternOf(pattern: string, cwd: string, dot: boolean, time: Matc
   const rest = wildcard === -1 ? head.splice(-1) : names.slice(wildcard);
   if (rest.length === 0) return undefined;
   const glob = rest.join("/");
-  if (wildcard !== -1) checkNoWayUp(glob);
   const deep = rest.findIndex((name) => name.includes("**"));
   const plain = rest.slice(0, deep === -1 ? rest.length : deep).map((name) => (/[*?[]/.test(name) ? undefined : compile(name, true)));
   return {
@@ -104,13 +109,17 @@ export function patternOf(pattern: string, cwd: string, dot: boolean, time: Matc
  * This function gives the match of the ignore patterns. A wildcard of an ignore pattern also matches a name that starts with
  * a dot, for both values of `dot`. A folder is ignored when a pattern matches it, or each path in it: `a/*` ignores `a`.
  */
-export function ignoreOf(patterns: readonly string[], cwd: string, time: MatchTime): PathMatch {
+export function ignoreOf(patterns: readonly string[], cwd: string, time: MatchTime): IgnoreMatch {
   checkIgnoreCount(patterns.length);
   const matches = patterns.map((pattern) => {
-    const names = namesOf(pattern, cwd);
-    const wildcard = names.findIndex((name) => WILDCARD.test(name));
-    if (wildcard !== -1) checkNoWayUp(names.slice(wildcard).join("/"));
-    return matchOf(names.join("/") + (/[\\/]$/.test(pattern) ? "/" : ""), true, time);
+    return matchOf(namesOf(pattern, cwd).join("/") + (/[\\/]$/.test(pattern) ? "/" : ""), true, time);
   });
-  return (path, isFile) => matches.some((match) => match(path, isFile) || (!isFile && match(`${path}/`, false)));
+  return async (path, isFile) => {
+    for (const match of matches) {
+      if (match(path, isFile) || (!isFile && match(`${path}/`, false))) return true;
+      // A long list of patterns can need more time for one entry than the search has for one turn
+      if (time.isDue()) await time.turn();
+    }
+    return false;
+  };
 }
