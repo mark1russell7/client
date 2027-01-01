@@ -137,6 +137,14 @@ describe("fs.rm of a path with a slash at its end", () => {
     expect(await call<RmOutput>("fs.rm", { path: `${root}/sub/`, recursive: true }, registry)).toEqual({ path, removed: true });
   });
 
+  it.each(["notes/x/..", "sub/notes.txt/..", "sub/absent/.."])("reads two dots as text under a root: %s", async (path) => {
+    writeFileSync(join(root, "notes"), "");
+    writeFileSync(join(root, "sub", "notes.txt"), "");
+    const removed = join(root, path.split("/")[0]!);
+    expect(await call<RmOutput>("fs.rm", { path, recursive: true }, rooted)).toEqual({ path: removed, removed: true });
+    expect(existsSync(removed)).toBe(false);
+  });
+
   it.skipIf(WINDOWS).each(["plain", "rooted"] as const)("removes a file whose name ends with a backslash: %s", async (kind) => {
     const path = join(root, "odd\\");
     writeFileSync(path, "");
