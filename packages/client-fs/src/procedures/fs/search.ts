@@ -80,9 +80,11 @@ async function closedInside(root: ResolvedRoot, path: string): Promise<unknown> 
     links++;
     try {
       current = await linkDestination(current, target);
-    } catch {
-      // A closed folder in the middle of a target: its place is not known, so the output does not name it
-      return undefined;
+    } catch (error) {
+      // A closed folder in the middle of a target: the error has the real place where the system stopped
+      const stop = (error as NodeJS.ErrnoException).path;
+      if (!CLOSED.has(codeOf(error)) || stop === undefined) return undefined;
+      current = stop;
     }
   }
   return undefined;

@@ -214,7 +214,7 @@ const fsGlobProcedure = createProcedure()
   .input(GlobInputSchema)
   .output(GlobOutputSchema)
   .meta({
-    description: "Find files matching a glob pattern. The output names the folders that it could not read in skipped.",
+    description: "Find files matching a glob pattern. The output names the folders and links that it could not read in skipped.",
     args: ["pattern"],
     shorts: { cwd: "c", absolute: "a", dot: "d" },
     output: "json",

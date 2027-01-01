@@ -55,9 +55,12 @@ export interface SearchPattern {
 function namesOf(pattern: string, cwd: string): string[] {
   const text = pattern.replaceAll("\\", "/");
   checkPattern(text);
-  // This check comes first, because `relative()` removes a wildcard together with the `..` after it
-  const wildcard = text.split("/").findIndex((name) => WILDCARD.test(name));
-  if (wildcard !== -1) checkNoWayUp(text.split("/").slice(wildcard).join("/"));
+  // This check comes first, because `relative()` removes a wildcard together with the `..` after it. The path of `cwd` is no
+  // pattern: a real folder can have a name such as `[slug]`.
+  const start = `${toPosix(cwd)}/`;
+  const names = (text.startsWith(start) ? text.slice(start.length) : text).split("/");
+  const wildcard = names.findIndex((name) => WILDCARD.test(name));
+  if (wildcard !== -1) checkNoWayUp(names.slice(wildcard).join("/"));
   return (isAbsolute(text) ? toPosix(relative(cwd, text)) : text).split("/").filter((name) => name !== "" && name !== ".");
 }
 

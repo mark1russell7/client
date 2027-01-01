@@ -348,7 +348,7 @@ export interface GlobOutput {
   pattern: string;
   /** Matching paths, sorted: relative to `cwd` with "/" separators, or absolute with `absolute: true` */
   matches: string[];
-  /** The folders that the system did not let the search read, in the form of the matches. It is absent when the search read each folder. */
+  /** The folders that the system did not let the search read, and the links whose target is below such a folder, in the form of the matches. It is absent when the search saw each place. */
   skipped?: string[] | undefined;
 }
 
@@ -474,7 +474,7 @@ export const GlobOutputSchema: z.ZodType<GlobOutput> = z.looseObject({
   skipped: z
     .array(z.string())
     .optional()
-    .describe("The folders that the system did not let the search read, in the form of the matches. Absent when the search read each folder."),
+    .describe("The folders that the system did not let the search read, and the links whose target is below such a folder, in the form of the matches. Absent when the search saw each place."),
 });
 
 export const ReadJsonOutputSchema: z.ZodType<ReadJsonOutput | MissingJsonOutput> = z.union([
