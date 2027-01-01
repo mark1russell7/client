@@ -2,7 +2,7 @@
 "@procedures/json": minor
 "@procedures/bundle-mcp": patch
 "@procedures/client": patch
-"@procedures/client-collections": patch
+"@procedures/collections": patch
 "@procedures/mcp-dev-tools": patch
 ---
 
@@ -29,6 +29,6 @@ Changes of behavior:
 - `stringifyCsv` refuses the rows that `parseCsv` does not give again. These are a row with no field, a row with more fields than names, and an equal name two times.
 - `formulaSafe` also guards a formula after a separator in the text, and the full-width forms of the signs.
 
-The documents name RFC 7396 for the JSON merge patch. It replaces RFC 7386. In `@procedures/client`, `@procedures/client-collections` and `@procedures/mcp-dev-tools`, only this text and the description of an input change.
+The documents name RFC 7396 for the JSON merge patch. It replaces RFC 7386. In `@procedures/client`, `@procedures/collections` and `@procedures/mcp-dev-tools`, only this text and the description of an input change.
 
 MINOR of `@procedures/json`: before 1.0.0, a breaking change raises MINOR, and some functions refuse an input that they accepted before. PATCH of the others: no export changes.
