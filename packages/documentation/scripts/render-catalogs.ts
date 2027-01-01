@@ -1,7 +1,7 @@
 // The text of PROCEDURES.md and PACKAGES.md, as pure functions of their inputs. The generators
 // (generate-procedures.ts and generate-packages.ts) load the built packages and give the inputs.
-// The gate scripts/check-generated-merge.ts gives inputs of a fixture to the same functions, so it
-// examines the real text of the catalogs without a build.
+// The gate scripts/check-generated-merge.test.ts gives inputs of a fixture to the same functions, so
+// it examines the real text of the catalogs.
 
 /** One procedure of a catalog. */
 export interface CatalogProcedure {
