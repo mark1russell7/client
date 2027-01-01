@@ -12,7 +12,7 @@ import {
   type SpawnSyncOptionsWithStringEncoding,
   type SpawnSyncReturns,
 } from "node:child_process";
-import { nameStartError, nameStartErrors, startFile } from "./program.js";
+import { nameFolderError, nameStartError, nameStartErrors, startFile } from "./program.js";
 import { startCommandSpan, tracedEnv, type CommandSpan } from "./trace.js";
 import { OWN_PROCESS_GROUP, track } from "./tree-kill.js";
 
@@ -72,7 +72,7 @@ export function startChild(command: string, options: SpawnOptions, stdin: "pipe"
   };
   const args = [...(options.args ?? [])];
   const child = spawn(file, args, spawnOptions);
-  nameStartErrors(child, command, file);
+  nameStartErrors(child, command, file, options.cwd);
   track(child);
   return child;
 }
@@ -104,8 +104,8 @@ export interface ProgramSpawnSyncOptions extends Omit<SpawnSyncOptions, "shell">
  *   own lookup of a program.
  * - The default of `windowsHide` is `true`. The program gets the name of the call as its first
  *   argument (`argv0`).
- * - The error of a failed start names the command, as for a start by name. Deprecated: a working folder that does not
- *   exist also gives ENOENT of the command. A later version gives the code `ERR_NO_WORKING_FOLDER` for it.
+ * - The error of a failed start names the command, as for a start by name. When the working folder does not exist, the
+ *   error tells that, with the code `ERR_NO_WORKING_FOLDER`.
  * - The program gets the trace variables of its span. A span tells the start, and a duration point and a log record tell
  *   the end (`startCommandSpan`).
  *
@@ -125,7 +125,7 @@ export function spawnProgram(command: string, args: readonly string[], options: 
     if (given === undefined) span.end({ code: null, startError: error });
     throw error;
   }
-  nameStartErrors(child, command, file);
+  nameStartErrors(child, command, file, rest.cwd);
   if (given === undefined) span.kept(child);
   return child;
 }
@@ -152,7 +152,10 @@ export function spawnProgramSync(command: string, args: readonly string[], optio
     if (given === undefined) span.end({ code: null, startError: error });
     throw error;
   }
-  if (result.error !== undefined) nameStartError(result.error, command, file, "spawnSync");
+  if (result.error !== undefined) {
+    nameStartError(result.error, command, file, "spawnSync");
+    nameFolderError(result.error, rest.cwd);
+  }
   if (given === undefined) {
     span.started(result.pid > 0 ? result.pid : undefined);
     if (result.stderr) span.stderr(result.stderr);

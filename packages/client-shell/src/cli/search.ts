@@ -82,18 +82,12 @@ export function findProgram(spec: ProgramSpec, options: FindProgramOptions & { r
   return programCandidates(spec, options.platform ?? process.platform, env).find((candidate) => exists(candidate));
 }
 
-/** The fields of a result that `programNotFound` reads. */
-type StartFields = Pick<CommandOutcome, "errorCode"> & { readonly exitCode?: number | undefined; readonly stdout?: string | undefined; readonly stderr?: string | undefined };
-
 /**
- * True when a command did not start because its program is not there. The field `errorCode` of the result tells it.
- *
- * Deprecated: the function also takes a result with no `errorCode`. It then reads the text of the standard error, for
- * example `spawn tesseract ENOENT`. A program can write such a text too. Thus a later version reads only `errorCode`.
+ * True when a command did not start because its program is not there. The code of the start error tells it, and not the
+ * text of the standard error: a program can write such a text too. A working folder that does not exist has another code.
  */
-export function programNotFound(result: StartFields): boolean {
-  if (result.errorCode !== undefined) return result.errorCode === "ENOENT";
-  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ ENOENT$/.test((result.stderr ?? "").trim());
+export function programNotFound(result: Pick<CommandOutcome, "errorCode">): boolean {
+  return result.errorCode === "ENOENT";
 }
 
 /** The error of a program that is not on the host, or that is a different program with the same name. */

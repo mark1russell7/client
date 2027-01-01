@@ -55,6 +55,7 @@ type LineSplitterOptions: .#LineSplitterOptions
 MAX_COMMAND_TEXT: .#MAX_COMMAND_TEXT
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
+NO_FOLDER_CODE: .#NO_FOLDER_CODE
 type NdjsonRead: .#NdjsonRead
 type OtherProgram: .#OtherProgram
 OutputLimitError: .#OutputLimitError
@@ -205,6 +206,7 @@ type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
+NO_FOLDER_CODE: .#NO_FOLDER_CODE
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
 type ProcessOutputChunk: .#ProcessOutputChunk
@@ -729,6 +731,9 @@ export interface ManagedProcessInfo {
 ### .#NO_END_CODE
 export declare const NO_END_CODE = "ERR_NO_END";
 
+### .#NO_FOLDER_CODE
+export declare const NO_FOLDER_CODE = "ERR_NO_WORKING_FOLDER";
+
 ### .#NdjsonRead
 export interface NdjsonRead {
     readonly items: readonly unknown[];
@@ -1200,7 +1205,7 @@ export declare function programError(result: SpawnSyncReturns<string | Buffer>, 
 export declare function programFilesFolders(env: ProgramEnv): string[];
 
 ### .#programNotFound
-export declare function programNotFound(result: StartFields): boolean;
+export declare function programNotFound(result: Pick<CommandOutcome, "errorCode">): boolean;
 
 ### .#programResultFields
 export declare function programResultFields(program: string): ProgramResultFields;

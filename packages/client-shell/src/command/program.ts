@@ -15,6 +15,8 @@
 import { accessSync, constants, statSync } from "node:fs";
 import { errorMonitor } from "node:events";
 import { posix, win32 } from "node:path";
+import { fileURLToPath } from "node:url";
+import { NO_FOLDER_CODE } from "./outcome.js";
 
 /** The options of `programPath`. Each one has a default from the host, so the tests can set it. */
 export interface ProgramPathOptions {
@@ -182,11 +184,37 @@ export function nameStartError(error: StartError, command: string, file: string,
 }
 
 /**
- * This function changes each start error of `child` to name `command` in the place of `file` (`nameStartError`). The change
- * comes before each listener of `error`, and a child with no listener still throws the error, as Node does.
+ * The operating system gives ENOENT for a missing program and also for a missing working folder. When the working folder
+ * `cwd` does not exist, this function changes the start error to tell that, with the code `NO_FOLDER_CODE`. The field `path`
+ * has the folder, and the message does not: a message goes into spans and log records. Node ignores an empty `cwd`.
  */
-export function nameStartErrors(child: NodeJS.EventEmitter, command: string, file: string): void {
-  child.prependListener(errorMonitor, (error: StartError) => nameStartError(error, command, file));
+export function nameFolderError(error: StartError & { code?: unknown }, cwd: string | URL | undefined): void {
+  if (cwd === undefined || cwd === "" || (error.code !== "ENOENT" && error.code !== "ENOTDIR")) return;
+  let folder: string;
+  try {
+    folder = typeof cwd === "string" ? cwd : fileURLToPath(cwd);
+    if (statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true) return;
+  } catch {
+    // The system does not tell about the folder, so the error stays as it is
+    return;
+  }
+  const message = "The working folder does not exist, or it is no folder";
+  if (error.stack !== undefined) error.stack = error.stack.replace(error.message, () => message);
+  error.message = message;
+  error.code = NO_FOLDER_CODE;
+  error.path = folder;
+}
+
+/**
+ * This function changes each start error of `child` to name the cause: `command` in the place of `file`
+ * (`nameStartError`), or the working folder `cwd` that does not exist (`nameFolderError`). The change comes before each
+ * listener of `error`, and a child with no listener still throws the error, as Node does.
+ */
+export function nameStartErrors(child: NodeJS.EventEmitter, command: string, file: string, cwd?: string | URL): void {
+  child.prependListener(errorMonitor, (error: StartError) => {
+    nameStartError(error, command, file);
+    nameFolderError(error, cwd);
+  });
 }
 
 /** The file extensions of a program on Windows, when the environment has no `PATHEXT`. */

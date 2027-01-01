@@ -87,7 +87,7 @@ The rules of the helpers:
 - The helper ends the stream of `stdoutTo`. At an error of the stream, it stops the process tree, and the result has `outputError`.
 - A program without an `input` gets an empty stdin.
 - An `input` stream that fails stops the process tree, and the result has `inputError`. A program that closes its stdin early is no error.
-- A start in a folder that does not exist fails with ENOENT, as a start of a program that is not there. **Deprecated:** a later version gives the code `ERR_NO_WORKING_FOLDER` for the folder.
+- A start in a folder that does not exist fails with the code `ERR_NO_WORKING_FOLDER`. ENOENT then always tells that the program is not there.
 - `runCommand` and `streamCommand` pipe an `input` stream to stdin. The end of the stream ends stdin. The helper does not destroy the stream.
 - A line ends at `\n` or `\r\n`. A line longer than `maxLineLength` comes out in parts.
 - When the reader of `streamCommand` is slow, the helper stops reading the pipes, so the program waits. `highWaterLength` is the limit of the lines that wait, in characters. Its default is four times `maxLineLength`.

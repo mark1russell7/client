@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   COMMAND_DURATION,
   COMMAND_SPAN_ATTRIBUTES,
+  NO_FOLDER_CODE,
   ProcessRegistry,
   SHELL_TRACER_NAME,
   spawnProgram,
@@ -118,10 +119,10 @@ describe("a program that the caller keeps", () => {
     const child = spawnProgram(process.execPath, ["-e", ""], { cwd: folder, stdio: "ignore" });
     const error = await new Promise<NodeJS.ErrnoException>((resolve) => child.once("error", resolve));
     rmSync(dirname(folder), { recursive: true, force: true });
-    expect(error.code).toBe("ENOENT");
+    expect(error.code).toBe(NO_FOLDER_CODE);
     const [span] = await commandSpans();
-    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR, message: expect.stringContaining("ENOENT") });
-    expect(await points()).toMatchObject([{ [COMMAND_SPAN_ATTRIBUTES.errorType]: "ENOENT" }]);
+    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR, message: "The working folder does not exist, or it is no folder" });
+    expect(await points()).toMatchObject([{ [COMMAND_SPAN_ATTRIBUTES.errorType]: NO_FOLDER_CODE }]);
     const written = await records();
     expect(written).toHaveLength(1);
     expect(JSON.stringify([span?.attributes, span?.status, written[0]?.body, written[0]?.attributes])).not.toContain("secret-folder");
@@ -130,10 +131,10 @@ describe("a program that the caller keeps", () => {
   it("gives the sync form the cause of a failed start and of a time limit", async () => {
     expect(spawnProgramSync("no-such-program-of-the-tests", []).error).toMatchObject({ code: "ENOENT" });
     const cwd = join(tmpdir(), "no-such-folder-of-the-shell-tests");
-    expect(spawnProgramSync(process.execPath, ["-e", ""], { cwd }).error).toMatchObject({ code: "ENOENT" });
+    expect(spawnProgramSync(process.execPath, ["-e", ""], { cwd }).error).toMatchObject({ code: NO_FOLDER_CODE });
     spawnProgramSync(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { timeout: 200 });
     const types = (await points()).map((point) => point[COMMAND_SPAN_ATTRIBUTES.errorType]);
-    expect(types).toEqual(["ENOENT", "ENOENT", "timeout"]);
+    expect(types).toEqual(["ENOENT", NO_FOLDER_CODE, "timeout"]);
   }, 20_000);
 
   it("makes no second span when the caller has one", async () => {
