@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import fc from "fast-check";
+import { WINDOWS_RENAME_RETRY_MS } from "@mark1russell7/files/atomic";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue, pathToKey } from "@procedures/client";
 import { createFsModule, fsModule } from "./module.js";
@@ -92,6 +93,15 @@ describe("the root", () => {
   });
 });
 
+/** The count of the cases of each property of a write. */
+const WRITE_RUNS = 60;
+
+/**
+ * The limit of a test of writes in a row. On Windows, each rename can wait `WINDOWS_RENAME_RETRY_MS` for a scan of the file
+ * that another program does.
+ */
+const limitOf = (writes: number): number => (process.platform === "win32" ? writes * WINDOWS_RENAME_RETRY_MS : 0) + 5000;
+
 describe("a write then a read", () => {
   const registry = createRegistry(fsModule);
   const call = async <T>(name: string[], input: object): Promise<T> => outputValue(await invokePath<T>(name, input, { registry }));
@@ -107,9 +117,9 @@ describe("a write then a read", () => {
         const part = Buffer.from(bytes.subarray(offset, offset + length)).toString(encoding);
         expect(await call(["fs", "read"], { path: file, encoding, offset, length })).toMatchObject({ content: part });
       }),
-      { seed: seedOf(`fs/properties/write/${encoding}`), numRuns: 60 },
+      { seed: seedOf(`fs/properties/write/${encoding}`), numRuns: WRITE_RUNS },
     );
-  });
+  }, limitOf(WRITE_RUNS));
 
   it("gives the same text in utf8, and the same JSON value", async () => {
     await fc.assert(
@@ -121,7 +131,7 @@ describe("a write then a read", () => {
         const { data } = await call<{ data: unknown }>(["fs", "read", "json"], { path: file });
         expect(data).toEqual(JSON.parse(JSON.stringify(value)));
       }),
-      { seed: seedOf("fs/properties/write/text"), numRuns: 60 },
+      { seed: seedOf("fs/properties/write/text"), numRuns: WRITE_RUNS },
     );
-  });
+  }, limitOf(2 * WRITE_RUNS));
 });
