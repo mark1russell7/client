@@ -1,5 +1,5 @@
 /**
- * The check of a limit of a size: a count of bytes or of characters. `NaN` is the danger: each comparison with it is false, so
+ * The check of a limit of a size: a count of bytes, of characters or of records. `NaN` is the danger: each comparison with it is false, so
  * a limit of `NaN` is no limit, or it loses the output.
  */
 

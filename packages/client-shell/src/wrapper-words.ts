@@ -59,10 +59,12 @@ export const isWrapper = (name: string): boolean => WRAPPERS.has(name) || SHELLS
 /**
  * This function gives what the wrapper `name` starts with these words, or undefined when it starts nothing that the text names.
  * @param words The words after the name, as bash gives them to the program.
+ * @param raws The same words as they are in the text, with their quotes. A redirection has no quote before its sign: `'>log git push'` is an argument.
  */
-export function wrappedBy(name: string, words: readonly string[]): Wrapped | undefined {
+export function wrappedBy(name: string, words: readonly string[], raws: readonly string[]): Wrapped | undefined {
   const program = (word: number): Wrapped | undefined => (word < words.length ? { kind: "program", word } : undefined);
   const text = (word: number, cut = 0, to = words.length): Wrapped | undefined => (word < words.length ? { kind: "text", word, to, cut } : undefined);
+  // `eval > f git a` has the redirection in its text, and the read of the text finds the call
   if (name === "eval") return text(words[0] === "--" ? 1 : 0);
   const shell = SHELLS.has(name);
   const { values, stops, texts, positional } = shell ? { values: SHELL_VALUES, stops: set(""), texts: set(""), positional: 0 } : WRAPPERS.get(name)!;
@@ -71,10 +73,11 @@ export function wrappedBy(name: string, words: readonly string[]): Wrapped | und
   let options = true;
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!;
-    const redirection = REDIRECTION.exec(word)?.[0];
+    const raw = raws[i]!.trimEnd();
+    const redirection = REDIRECTION.exec(raw)?.[0];
     if (redirection !== undefined) {
       // The target of `> file` is the next word
-      if (redirection === word) i++;
+      if (redirection === raw) i++;
     } else if (options && word === "--") {
       options = false;
     } else if (options && /^[-+]./.test(word) && !(word.startsWith("+") && !shell)) {

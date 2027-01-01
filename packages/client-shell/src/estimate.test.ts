@@ -385,6 +385,9 @@ describe("a program that a wrapper starts", () => {
     ["ls | xargs --max-lines git a; ls | xargs --max-lines=2 git b", [["a"], ["b"]]],
     ["env -a x git a; env --argv0 x git b; flock --wait 3 x.lock git c; chrt -d --sched-runtime 5 --sched-period 9 0 git d", [["a"], ["b"], ["c"], ["d"]]],
     ["chrt --pid 10 git; chrt --max git", []],
+    // A sign of a redirection in quotes is a part of an argument.
+    ["sh -c '>log git a'; bash -c '2>/dev/null git b --force'; eval '>f git c'", [["a"], ["b", "--force"], ["c"]]],
+    ['sh -c ">log git a" 2>f; sh > f -c "git b"; sudo >"a b" git c; sudo > "a b" git d', [["a"], ["b"], ["c"], ["d"]]],
     // A wrapper in a wrapper.
     ["sudo env X=1 timeout 5 git a 'b c'", [["a", "b c"]]],
     // The text of a shell and of `eval` is a command.

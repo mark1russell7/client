@@ -17,6 +17,7 @@ import type { ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { stripVTControlCharacters } from "node:util";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
+import { byteLimitFault } from "./byte-limit.js";
 import { MAX_DELAY_MS } from "./time-limit.js";
 import { lastWords, type CommandSecrets } from "./failure-words.js";
 import { OutputCollector } from "./output.js";
@@ -178,7 +179,7 @@ export class ProcessRegistry {
   private counter = 0;
 
   constructor(options: ProcessRegistryOptions = {}) {
-    const fault = timeLimitFault("graceMs", options.graceMs) ?? timeLimitFault("drainMs", options.drainMs);
+    const fault = timeLimitFault("graceMs", options.graceMs) ?? timeLimitFault("drainMs", options.drainMs) ?? byteLimitFault("keepExited", options.keepExited);
     if (fault !== undefined) throw new RangeError(fault);
     this.keepExited = options.keepExited ?? 50;
     this.graceMs = options.graceMs ?? END_GRACE_MS;

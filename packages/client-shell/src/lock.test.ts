@@ -512,6 +512,27 @@ describe("withFileLock with long work", () => {
     }
   }, 20_000);
 
+  it("tries again after an error of the file, and tells of a lost lock when the error stays for the stale time", async () => {
+    const file = join(temp(), "x.lock");
+    let errors = 0;
+    try {
+      const reason = await withFileLock(file, policy, async (lost) => {
+        vi.mocked(readFileSync).mockImplementation(((path: string, options: unknown) => {
+          if (path !== file) return realRead(path, options as BufferEncoding);
+          errors++;
+          throw Object.assign(new Error("no access"), { code: "EACCES" });
+        }) as typeof readFileSync);
+        await new Promise<void>((resolve) => lost.addEventListener("abort", () => resolve(), { once: true }));
+        vi.mocked(readFileSync).mockImplementation(realRead);
+        return (lost.reason as Error).message;
+      }, busy);
+      expect(reason).toContain("is lost: its time is too old, and the last renewal failed with EACCES");
+      expect(errors).toBeGreaterThan(1);
+    } finally {
+      vi.mocked(readFileSync).mockImplementation(realRead);
+    }
+  }, 20_000);
+
   it("takes two spellings of one path as one lock", async () => {
     const file = join(temp(), "x.lock");
     const events: string[] = [];

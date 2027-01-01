@@ -474,23 +474,31 @@ const lines = new FileMap<Promise<void>>();
 /**
  * This function renews the time of a lock file while the work of its holder runs: three times in each stale time. Thus no
  * waiter removes the lock of long work. When the file has another text, or is gone, another process can hold the lock: `lost`
- * gets the error, and the renewal ends. The result ends the renewal. The timer does not hold the process.
+ * gets the error, and the renewal ends. The same occurs when no renewal is possible for the stale time, because a waiter can
+ * then remove the lock. The result ends the renewal. The timer does not hold the process.
  */
 function renewLock(file: string, text: string, staleMs: number, lost: (error: Error) => void): () => void {
+  let renewed = Date.now();
+  let fault = "its file does not have the record of this process any more";
   const timer = setInterval(() => {
     try {
       if (readFileSync(file, "utf8") === text) {
         const now = new Date();
         utimesSync(file, now, now);
+        renewed = now.getTime();
         return;
       }
     } catch (error) {
-      // Another error can go, for example a file that Windows holds for a moment: the next turn tries again
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return;
+      // Another error can go, for example a file that Windows holds for a moment: the next turn tries again until the lock is old
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "ENOENT") {
+        if (Date.now() - renewed < staleMs) return;
+        fault = `its time is too old, and the last renewal failed with ${code ?? "an error"}`;
+      }
     }
     clearInterval(timer);
     lockLost(file);
-    lost(new Error(`The lock ${file} is lost: its file does not have the record of this process any more`));
+    lost(new Error(`The lock ${file} is lost: ${fault}`));
   }, Math.min(Math.max(staleMs / 3, 10), MAX_DELAY_MS)).unref();
   return () => clearInterval(timer);
 }

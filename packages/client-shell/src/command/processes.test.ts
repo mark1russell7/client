@@ -128,6 +128,7 @@ describe("the rules of the registry", () => {
   it("the clock and the grace come from the options, and a bad time is an error", async () => {
     expect(() => new ProcessRegistry({ graceMs: -1 })).toThrow("The option graceMs is -1");
     expect(() => new ProcessRegistry({ drainMs: Number.NaN })).toThrow("The option drainMs is NaN");
+    for (const keepExited of [-1, Number.NaN]) expect(() => new ProcessRegistry({ keepExited })).toThrow(`The option keepExited is ${keepExited}`);
     const registry = new ProcessRegistry({ now: () => 0, graceMs: 50, drainMs: 50 });
     const started = registry.start(process.execPath, { args: ["-e", `process.on('SIGTERM', () => {}); console.log('ready'); ${WAITS}`] });
     expect(started.startedAt).toBe("1970-01-01T00:00:00.000Z");

@@ -288,7 +288,7 @@ interface InnerCommand {
 /** This function gives the command in the arguments of a wrapper, or undefined. `at` is the index after the name of the wrapper. */
 function innerCommand(cmd: string, wrapperName: string, at: number, limit: number): InnerCommand | undefined {
   const { words, end, froms } = wordsTo(cmd, at, limit);
-  const wrapped = wrappedBy(wrapperName, words.slice(0, froms.length));
+  const wrapped = wrappedBy(wrapperName, words.slice(0, froms.length), froms.map((from, i) => cmd.slice(from, froms[i + 1] ?? end)));
   if (wrapped === undefined) return undefined;
   const from = froms[wrapped.word]!;
   if (wrapped.kind === "program") return { text: cmd.slice(from, end), from, same: true };
