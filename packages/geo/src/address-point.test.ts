@@ -61,6 +61,27 @@ describe("geo.addressPoint", () => {
     await expect(invokePath(path, address, { registry: refused }).then((result) => outputValue(result, path))).rejects.toMatchObject({ code: "FORBIDDEN", reason: "host-not-allowed" });
   });
 
+  it("accepts a ZIP code of five or nine digits in the place of the city, and sends it", async () => {
+    const path = ["geo", "addressPoint"];
+    for (const zip of ["05000", "05000-1234"]) {
+      const { fetch, requests } = recordingFetch(answer);
+      const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
+      const output = (await outputValue(await invokePath(path, { street: "12 Made Up Rd", zip, userAgent }, { registry }), path)) as { matches: unknown[] };
+      expect(output.matches).toHaveLength(1);
+      expect(new URL(requests[0]?.url ?? "").searchParams.get("zip")).toBe(zip);
+    }
+  });
+
+  it("refuses a text that is not a ZIP code before a request", async () => {
+    const fetch = vi.fn<GeoFetch>();
+    const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
+    const path = ["geo", "addressPoint"];
+    for (const zip of ["ddddd", "5000", "050001", "05000-12", "05000 1234"]) {
+      await expect(invokePath(path, { street: "12 Made Up Rd", zip, userAgent }, { registry }).then((result) => outputValue(result, path))).rejects.toThrow(/zip/i);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("refuses an address with no city and no ZIP code before a request", async () => {
     const fetch = vi.fn<GeoFetch>();
     const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
