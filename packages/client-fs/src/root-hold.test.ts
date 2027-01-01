@@ -293,4 +293,22 @@ describe("a nested call that ends after its caller", () => {
     await Promise.all([nested, next]);
     expect(order).toEqual(["inner", "nested", "next"]);
   });
+
+  it("gives an error to an exclusive call that the caller left behind while the nested call still reads", async () => {
+    const reading = latch();
+    const ended = latch();
+    let nested: Promise<unknown> | undefined;
+    let move: Promise<unknown> | undefined;
+    await holdRoots("shared", async () => {
+      nested = holdRoots("shared", () => reading.wait);
+      move = ended.wait.then(() => holdRoots("exclusive", async () => "moved"));
+    });
+    // The nested call still has the shared hold, so a move at this time can change what it reads
+    const refused = expect(move).rejects.toThrow("cannot start a call that needs the exclusive hold");
+    ended.open();
+    await refused;
+    reading.open();
+    await nested;
+    expect(await holdRoots("exclusive", async () => "moved")).toBe("moved");
+  });
 });

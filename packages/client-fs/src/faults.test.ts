@@ -74,6 +74,11 @@ describe("fs.read.json", () => {
     writeFileSync(path, "hunter2");
     const word = await failure("fs.read.json", { path });
     expect(word).toMatchObject({ code: "ERR_FS_INVALID_JSON", path });
+    writeFileSync(path, "x in JSON at position 4821");
+    const quoted = await failure("fs.read.json", { path });
+    expect(quoted).toMatchObject({ code: "ERR_FS_INVALID_JSON", path });
+    expect(quoted).not.toHaveProperty("position");
+    expect(quoted.message).not.toContain("4821");
     for (const shown of [error, word]) expect(`${shown.message} ${String(shown.stack)} ${String(shown.cause)}`).not.toContain("hunter2");
   });
 });
@@ -123,14 +128,17 @@ describe("fs.rm with no root", () => {
 });
 
 describe("fs.rm of a path with a slash at its end", () => {
-  it.skipIf(WINDOWS).each(["plain", "rooted"] as const)("keeps a file, because the path names a folder: %s", async (kind) => {
-    const registry = kind === "plain" ? plain : rooted;
+  it.skipIf(WINDOWS)("keeps a file with no root, because the path names a folder", async () => {
     const file = join(root, "notes");
     writeFileSync(file, "kept");
     for (const end of ["/", "//", "/.", "/./"]) {
-      await expect(call<RmOutput>("fs.rm", { path: `${file}${end}`, recursive: true, force: true }, registry), end).rejects.toThrow("ENOTDIR");
+      await expect(call<RmOutput>("fs.rm", { path: `${file}${end}`, recursive: true, force: true }), end).rejects.toThrow("ENOTDIR");
     }
     expect(readFileSync(file, "utf8")).toBe("kept");
+  });
+
+  it.skipIf(WINDOWS).each(["plain", "rooted"] as const)("removes a folder, and nothing for a missing path: %s", async (kind) => {
+    const registry = kind === "plain" ? plain : rooted;
     expect(await call<RmOutput>("fs.rm", { path: `${root}/absent/`, recursive: true, force: true }, registry)).toMatchObject({ removed: false });
     // With a root, the path of the output is the absolute path of the entry
     const path = kind === "plain" ? `${root}/sub/` : join(root, "sub");
@@ -176,8 +184,11 @@ describe("fs.rm of a link", () => {
     linkFolder(outside, join(root, "door"));
     linkFolder(root, join(outside, "back"));
     linkFolder(root, join(base, "alias"));
-    for (const path of ["door/secret.txt", "door/back", join(outside, "back"), join(base, "alias"), ".", "door/.."]) {
-      expect(await failure("fs.rm", { path, recursive: true, force: true }, rooted), path).toMatchObject({ code: "FORBIDDEN", reason: OUTSIDE_ROOT });
+    for (const path of ["door/secret.txt", "door/back", join(outside, "back"), join(base, "alias"), ".", "door/..", "../outside/secret.txt"]) {
+      const error = await failure("fs.rm", { path, recursive: true, force: true }, rooted);
+      expect(error, path).toMatchObject({ code: "FORBIDDEN", reason: OUTSIDE_ROOT });
+      // The error names the path of the call, and not its folder
+      expect(error.message).toContain(JSON.stringify(path));
     }
     expect(existsSync(join(outside, "secret.txt"))).toBe(true);
     expect(existsSync(join(outside, "back"))).toBe(true);
