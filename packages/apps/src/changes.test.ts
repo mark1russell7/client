@@ -159,7 +159,8 @@ const good = <T>(result: { readonly tag: "ok"; readonly value: T } | { readonly 
 
 const ALGEBRA: ChangeAlgebra<AppManifest, AppChange, AppChangeProblem> = APP_CHANGES;
 
-describe.each(SEEDS)("the change algebra of an app, seed %i", (seed) => {
+// 400 runs take about one second. A busy CI computer with coverage took more than the 5 seconds of the default.
+describe.each(SEEDS)("the change algebra of an app, seed %i", { timeout: 30_000 }, (seed) => {
   const runs = { seed, numRuns: 400 };
 
   it("(a) gives the first manifest after the changes and their inverse", () => {
