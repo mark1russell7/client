@@ -48,6 +48,8 @@ export interface CliShellInput {
   timeout?: number;
   env?: Record<string, string>;
   stdin?: string;
+  /** The operation of the command, for the span of the program. */
+  operation?: string;
   /** The exit codes that are an answer of the command. The span of the program then has no error. */
   answerExitCodes?: number[];
 }
@@ -168,12 +170,13 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     const startTime = Date.now();
     const lease = jobLeaseOf(ctx.metadata);
     const attributes = lease === undefined ? options.attributes : { ...options.attributes, [CLI_TOOL_ATTRIBUTES.leased]: true };
-    const telemetry = startCliToolCommand(name, options.operation?.(args), attributes);
+    const operation = options.operation?.(args);
+    const telemetry = startCliToolCommand(name, operation, attributes);
     let result: Omit<CliToolOutput, "success" | "duration"> & { success?: boolean };
     try {
       const direct = shellInput(args, run);
       const answers = ASKED_EXIT_CODES.filter((code) => options.answerExitCode?.(code, args) === true);
-      const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args), ...(answers.length === 0 ? {} : { answerExitCodes: answers }) };
+      const input: CliShellInput = { ...direct, ...leasedCommand(lease, direct.command, direct.args), ...(operation === undefined ? {} : { operation }), ...(answers.length === 0 ? {} : { answerExitCodes: answers }) };
       telemetry.launched(input.command);
       result = await context.with(telemetry.context, () => ctx.client.call<CliShellInput, typeof result>(["shell", "run"], input));
     } catch (error) {

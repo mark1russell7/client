@@ -186,6 +186,14 @@ describe("the span of a command, with an SDK", () => {
     for (const span of [known!, unknown!]) expect(exported(span)).not.toContain(SECRET);
   });
 
+  it("takes the operation of the caller, for a program with no list and for a known one", async () => {
+    await runCommand(process.execPath, { args: ["-e", ""], operation: "probe" });
+    await runCommand("git", { args: ["check-ref-format", "refs/heads/a"], operation: "check" });
+    const spans = await commandSpans();
+    expect(spans.map((span) => span.attributes[COMMAND_SPAN_ATTRIBUTES.operation])).toEqual(["probe", "check"]);
+    expect(spans.map((span) => span.name)).toEqual([`${executableName(process.execPath)} probe`, "git check"]);
+  });
+
   it("gives a failure the first line of its error output, with the known secrets removed", async () => {
     const script = `console.error("fatal: no login with " + process.argv.at(-1) + "\\nhint: more"); process.exit(128)`;
     const args = ["-e", script, "--", "--token", SECRET];

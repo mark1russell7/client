@@ -30,6 +30,7 @@ export async function* shellStream(
     timeout: input.timeout,
     input: input.stdin,
     inheritEnv: input.inheritEnv,
+    operation: input.operation,
     answerExitCodes: input.answerExitCodes,
     signal: ctx?.signal,
   })) {

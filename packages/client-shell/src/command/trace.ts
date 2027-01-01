@@ -115,12 +115,13 @@ export function commandErrorType(end: CommandEnd): string | undefined {
 /**
  * This function starts the span of the command `command` in the active context. The caller gives
  * `env` to the child, calls `started()` after the spawn, `stderr()` for the error output and `end()` at
- * the end of the child. The arguments of `secrets` give the subcommand. The span has none of these secrets.
+ * the end of the child. The `operation` of the caller, or
+ * the arguments, give the subcommand. The span has none of the secrets.
  */
-export function startCommandSpan(command: string, secrets: CommandSecrets = {}): CommandSpan {
+export function startCommandSpan(command: string, secrets: CommandSecrets & { readonly operation?: string | undefined } = {}): CommandSpan {
   const run: CommandSecrets = { command, ...secrets };
   const name = executableName(command);
-  const operation = subcommandOf(name, run.args ?? []);
+  const operation = secrets.operation ?? subcommandOf(name, run.args ?? []);
   const attributes = { [COMMAND_SPAN_ATTRIBUTES.executableName]: name, ...(operation === undefined ? {} : { [COMMAND_SPAN_ATTRIBUTES.operation]: operation }) };
   const parent = context.active();
   const parentSpan = trace.getSpanContext(parent);

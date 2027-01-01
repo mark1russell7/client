@@ -17,6 +17,12 @@ const answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>> = z
   .optional()
   .describe("The exit codes that are an answer of the command, and no failure. The telemetry then records no error, and the result stays the same.");
 
+/** The operation of the command, for each procedure that runs a program with arguments */
+const operation: z.ZodOptional<z.ZodString> = z
+  .string()
+  .optional()
+  .describe("The operation of the command for its telemetry, for example install. It comes from a small set of words and is never a secret. Without it, the span has the subcommand of a known program.");
+
 /** The environment of the host for the program, for each procedure that runs a command */
 const inheritEnv: z.ZodOptional<z.ZodBoolean> = z
   .boolean()
@@ -39,6 +45,7 @@ export const ShellRunInputSchema: z.ZodObject<{
   encoding: z.ZodDefault<z.ZodString>;
   stdin: z.ZodOptional<z.ZodString>;
   inheritEnv: z.ZodOptional<z.ZodBoolean>;
+  operation: z.ZodOptional<z.ZodString>;
   answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   /** Command to run */
@@ -64,6 +71,8 @@ export const ShellRunInputSchema: z.ZodObject<{
   stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
   /** When false, the program gets no variable of the host */
   inheritEnv,
+  /** The operation of the command, for the name of its span */
+  operation,
   /** The exit codes that are an answer of the command, and no failure */
   answerExitCodes,
 });
@@ -162,6 +171,7 @@ export const ShellStreamInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
   stdin: z.ZodOptional<z.ZodString>;
   inheritEnv: z.ZodOptional<z.ZodBoolean>;
+  operation: z.ZodOptional<z.ZodString>;
   answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   command: z.string().describe("The program to start (no shell: arguments go in args)"),
@@ -171,6 +181,7 @@ export const ShellStreamInputSchema: z.ZodObject<{
   timeout: z.number().min(0).optional().describe("Timeout in milliseconds. At the timeout, the program and its children end. 0 is no limit."),
   stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
   inheritEnv,
+  operation,
   answerExitCodes,
 });
 
