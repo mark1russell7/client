@@ -53,6 +53,7 @@ import {
 } from "../shared/index.js";
 import { optionalMs } from "../../../duration.js";
 import { realClock } from "../../../clock.js";
+import { PRIVATE_MESSAGE_METADATA_KEY } from "../../../private-message.js";
 import { PROTOCOL_HEADER, PROTOCOL_VERSION, foldedErrorCode } from "../../../protocol.js";
 
 /**
@@ -232,6 +233,8 @@ export class HttpTransport implements Transport {
         // The current items of a VERSION_CONFLICT error (roadmap CLI-16)
         const conflicts = (responseBody as { conflicts?: unknown } | null | undefined)?.conflicts;
         if (Array.isArray(conflicts)) metadata["conflicts"] = conflicts;
+        // The message holds data of the caller, so the span of the call does not get it
+        if ((responseBody as { privateMessage?: unknown } | null | undefined)?.privateMessage === true) metadata[PRIVATE_MESSAGE_METADATA_KEY] = true;
         // The units and the capacity of a refusal for its size (roadmap CLI-122)
         Object.assign(metadata, capacityFieldsOf(responseBody));
       }
@@ -314,7 +317,7 @@ export class HttpTransport implements Transport {
             type: string;
             seq?: unknown;
             payload?: unknown;
-            error?: { code?: string; message?: string; retryable?: boolean };
+            error?: { code?: string; message?: string; retryable?: boolean; privateMessage?: boolean };
           };
           onFirstItem();
           // A duplicate or a late line: its item came before, or the delivery is at most once
@@ -336,7 +339,7 @@ export class HttpTransport implements Transport {
                 retryable: frame.error?.retryable ?? false,
               },
               payload: null as TRes,
-              metadata: streamItemMetadata(metadata, 0),
+              metadata: { ...streamItemMetadata(metadata, 0), ...(frame.error?.privateMessage === true ? { [PRIVATE_MESSAGE_METADATA_KEY]: true } : {}) },
             };
             return;
           }

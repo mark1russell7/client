@@ -95,6 +95,8 @@ export type { ServerEngineOptions, ServerEvents } from "./server/server-engine.j
 export { CONSOLE_LOGGER, writeLog } from "./logger.js";
 export { DIAGNOSTIC_SCOPE, LOG_ATTRIBUTE_PREFIX, logAttributes } from "./diagnostics.js";
 export type { Logger, LogLevel, LogFields } from "./logger.js";
+// An error whose message holds data of the caller: the telemetry gets its code only
+export { PRIVATE_MESSAGE_METADATA_KEY, hasPrivateMessage, privateMessageMetadata, telemetryErrorOf, withPrivateMessage } from "./private-message.js";
 export { STREAM_METADATA_KEY, isUnboundedStream } from "./server/stream-metadata.js";
 // The key of the principal in the scope of a call: `ctx.scope.get(PRINCIPAL)`
 export { PRINCIPAL } from "./call-scope.js";

@@ -19,11 +19,7 @@ import { dirname, join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import type { LibNewInput, LibNewOutput } from "../../types.js";
 import { packagesDir, resolveWorkspaceRoot } from "../../workspace.js";
-
-interface FsGlobOutput {
-  pattern: string;
-  matches: string[];
-}
+import { filesOf } from "../../files.js";
 
 /** The package that gives the publish fields. A new package joins the fixed group of changesets with it, if there is one. */
 const GROUP_PACKAGE = "@procedures/client";
@@ -112,13 +108,13 @@ interface WorkspaceManifest {
 
 /** This function reads the package.json of each package of the workspace. */
 async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<WorkspaceManifest[]> {
-  const { matches } = await ctx.client.call<{ pattern: string; cwd: string; absolute: boolean }, FsGlobOutput>(
+  const { matches } = await filesOf(ctx).call(
     ["fs", "glob"],
     { pattern: "packages/*/package.json", cwd: rootPath, absolute: true }
   );
   const manifests: WorkspaceManifest[] = [];
   for (const path of matches) {
-    const { data } = await ctx.client.call<{ path: string }, { data: unknown }>(["fs", "read", "json"], { path });
+    const { data } = await filesOf(ctx).call(["fs", "read", "json"], { path });
     manifests.push({ path, manifest: (data ?? {}) as Record<string, unknown> });
   }
   return manifests;
@@ -127,7 +123,7 @@ async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<Wor
 /** This function reads the fixed group of the client. It gives undefined when each package has a version of its own. */
 async function groupOf(rootPath: string, packageName: string, ctx: ProcedureContext): Promise<Group | undefined> {
   const configPath = join(rootPath, ".changeset", "config.json");
-  const { data } = await ctx.client.call<{ path: string; allowMissing: true }, { data: unknown }>(["fs", "read", "json"], { path: configPath, allowMissing: true });
+  const { data } = await filesOf(ctx).call(["fs", "read", "json"], { path: configPath, allowMissing: true });
   const config = (data ?? {}) as Record<string, unknown>;
   const joined = joinGroup(config["fixed"], packageName);
   return joined === undefined ? undefined : { configPath, config, joined };
@@ -267,7 +263,7 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
   const cueCli = join(rootPath, "node_modules", "@mark1russell7", "cue", "dist", "cli.js");
 
   // Check if package already exists
-  const existsResult = await ctx.client.call<{ path: string }, { exists: boolean; path: string }>(
+  const existsResult = await filesOf(ctx).call(
     ["fs", "exists"],
     { path: packagePath }
   );
@@ -316,7 +312,7 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
   try {
     // Step 1: Create the folders and the source files
     operations.push("Creating directory structure");
-    await ctx.client.call<{ path: string; recursive?: boolean }, { path: string; created: boolean }>(
+    await filesOf(ctx).call(
       ["fs", "mkdir"],
       { path: join(packagePath, "src"), recursive: true }
     );
@@ -329,7 +325,7 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
       [join(packagePath, "src", "types.ts"), TYPES_TS],
     ] as const) {
       // The folder is new, so a file that is there belongs to another writer
-      await ctx.client.call<{ path: string; content: string; mode: "create" }, { path: string; bytesWritten: number }>(
+      await filesOf(ctx).call(
         ["fs", "write"],
         { path: file, content, mode: "create" }
       );
@@ -349,7 +345,7 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
     // Set what a client package needs (see documentation/BUGS-2026-07.md, C5).
     operations.push("Setting the package fields");
     const pkgJsonPath = join(packagePath, "package.json");
-    const pkgReadResult = await ctx.client.call<{ path: string }, { path: string; data: unknown }>(
+    const pkgReadResult = await filesOf(ctx).call(
       ["fs", "read", "json"],
       { path: pkgJsonPath }
     );
@@ -381,9 +377,9 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
       Object.assign(pkgJson, publishFieldsOf(source.manifest, `packages/${input.name}`));
       operations.push(`Copying the publish fields of ${GROUP_PACKAGE}`);
       const licensePath = join(dirname(source.path), "LICENSE");
-      const { content } = await ctx.client.call<{ path: string; allowMissing: true }, { content: string | null }>(["fs", "read"], { path: licensePath, allowMissing: true });
+      const { content } = await filesOf(ctx).call(["fs", "read"], { path: licensePath, allowMissing: true });
       if (content !== null) {
-        await ctx.client.call<{ path: string; content: string; mode: "create" }, { path: string; bytesWritten: number }>(
+        await filesOf(ctx).call(
           ["fs", "write"],
           { path: join(packagePath, "LICENSE"), content, mode: "create" }
         );
@@ -394,13 +390,13 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
       pkgJson["version"] = source.manifest["version"];
       operations.push(`Setting the version to ${source.manifest["version"]}, the version of the fixed group of ${GROUP_PACKAGE}`);
     }
-    await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(
+    await filesOf(ctx).call(
       ["fs", "write"],
       { path: pkgJsonPath, content: JSON.stringify(pkgJson, null, 2) + "\n" }
     );
     if (group?.joined.changed === true) {
       operations.push(`Adding ${packageName} to the fixed group of ${GROUP_PACKAGE} in .changeset/config.json`);
-      await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(
+      await filesOf(ctx).call(
         ["fs", "write"],
         { path: group.configPath, content: JSON.stringify({ ...group.config, fixed: group.joined.fixed }, null, 2) + "\n" }
       );
@@ -412,7 +408,7 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
       const changed = listing === undefined ? undefined : withDevDependency(manifest, packageName);
       if (changed === undefined) continue;
       operations.push(`Adding ${packageName} to the devDependencies of ${listing}`);
-      await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(
+      await filesOf(ctx).call(
         ["fs", "write"],
         { path, content: JSON.stringify(changed, null, 2) + "\n" }
       );

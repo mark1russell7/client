@@ -16,6 +16,7 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { HANDLER_NAMES, rootedHandlers } from "./handlers.js";
 import { confineOtherProcedures, rootDecisionOf, type ConfinedRegistry } from "./confine.js";
+import { withPrivateErrors } from "./private-errors.js";
 import { checkLimits, withLimits, type FsLimits } from "./limits.js";
 import type { StopContext } from "./stop.js";
 import { read } from "./procedures/fs/read.js";
@@ -325,7 +326,7 @@ export const fsModule: ProcedureModule = defineModule("@procedures/fs", [
     fsHashProcedure,
     fsTempProcedure,
     fsWatchProcedure,
-  ]);
+  ].map((procedure): AnyProcedure => ({ ...procedure, handler: withPrivateErrors(procedure.handler as NonNullable<AnyProcedure["handler"]>) })));
 
 export default fsModule;
 
@@ -374,7 +375,7 @@ export function createFsModule(options: FsModuleOptions = {}): ProcedureModule {
     // A procedure without a rooted handler would operate outside the root
     if (name === undefined) throw new Error(`The root of @procedures/fs has no handler for ${key}: add it to rootedHandlers()`);
     const handler = (handlers?.[name] ?? procedure.handler) as NonNullable<AnyProcedure["handler"]>;
-    return { ...procedure, handler: limits === undefined ? handler : withLimits(key, handler, limits) };
+    return { ...procedure, handler: withPrivateErrors(limits === undefined ? handler : withLimits(key, handler, limits)) };
   });
   return defineModule("@procedures/fs", procedures);
 }

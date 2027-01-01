@@ -103,6 +103,7 @@ import {
   type HydrationEvent,
 } from "../procedures/ref.js";
 import { runProgram } from "../procedures/program.js";
+import { hasPrivateMessage } from "../private-message.js";
 import type { HandleScope } from "../procedures/handles.js";
 import { fromEnvelopeProgram, isEnvelopeProgram, type EnvelopeProgram } from "../procedures/envelope.js";
 
@@ -966,7 +967,7 @@ export class Client<TContext = {}> {
         for await (const item of span === undefined ? sent : bindIterable(tried, sent)) {
           if (item.status.type === "error" && refused === undefined) {
             refused = item.status;
-            if (span !== undefined) failApiSpan(span, item.status.code, item.status.message, item.status.code);
+            if (span !== undefined) failApiSpan(span, item.status.code, hasPrivateMessage(item) ? item.status.code : item.status.message, item.status.code);
           }
           yield item;
         }

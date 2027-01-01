@@ -20,28 +20,27 @@
 import { join } from "node:path";
 import { upperFirst } from "@mark1russell7/text/case";
 import { PROCEDURE_REGISTRY, type ProcedureContext } from "@procedures/client";
+import type { FsClient } from "@procedures/fs/types";
 import type { ProcedureNewInput, ProcedureNewOutput } from "../../types.js";
 
-interface FsExistsOutput { exists: boolean; path: string; }
-interface FsReadOutput { path: string; content: string | null; }
-interface FsWriteOutput { path: string; bytesWritten: number; }
-interface FsMkdirOutput { path: string; created: boolean; }
+/** The file procedures of the host, with the types of `@procedures/fs/types`. */
+const filesOf = (ctx: ProcedureContext): FsClient => ctx.client;
 
 /** This function tells if a path exists. A path that the system does not let it examine is an error, and not a missing path. */
 async function pathExists(pathStr: string, ctx: ProcedureContext): Promise<boolean> {
-  const result = await ctx.client.call<{ path: string }, FsExistsOutput>(["fs", "exists"], { path: pathStr });
+  const result = await filesOf(ctx).call(["fs", "exists"], { path: pathStr });
   return result.exists;
 }
 
 /** This function gives the text of a file, or undefined when the file does not exist. Each other failure is an error. */
 async function readText(pathStr: string, ctx: ProcedureContext): Promise<string | undefined> {
-  const result = await ctx.client.call<{ path: string; allowMissing: true }, FsReadOutput>(["fs", "read"], { path: pathStr, allowMissing: true });
+  const result = await filesOf(ctx).call(["fs", "read"], { path: pathStr, allowMissing: true });
   return result.content ?? undefined;
 }
 
 /** This function writes a file. With the mode `create`, a file that another writer made after the check is an error and stays as it is. */
 async function writeText(pathStr: string, content: string, ctx: ProcedureContext, mode: "write" | "create" = "write"): Promise<void> {
-  await ctx.client.call<{ path: string; content: string; mode: "write" | "create" }, FsWriteOutput>(["fs", "write"], { path: pathStr, content, mode });
+  await filesOf(ctx).call(["fs", "write"], { path: pathStr, content, mode });
 }
 
 /**
@@ -759,7 +758,7 @@ export async function procedureNew(input: ProcedureNewInput, ctx: ProcedureConte
     // Step 1: Create the folder and the procedure file
     if (!(await pathExists(procedureDir, ctx))) {
       operations.push(`Creating directory: ${procedureDir}`);
-      await ctx.client.call<{ path: string; recursive?: boolean }, FsMkdirOutput>(
+      await filesOf(ctx).call(
         ["fs", "mkdir"],
         { path: procedureDir, recursive: true }
       );

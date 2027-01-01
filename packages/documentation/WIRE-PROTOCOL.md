@@ -209,7 +209,7 @@ The answer:
 | `{"call":"1","type":"response","payload":...}` | The value of the call. Without `payload`, the call has no value (as the status 204). |
 | `{"call":"1","type":"item","seq":1,"payload":...}` | One item of the stream of the call. |
 | `{"call":"1","type":"done","seq":...}` | The end of the stream of the call. |
-| `{"call":"1","type":"error","error":{"code":...,"message":...,"retryable":...}}` | The error of the call. It can also have `reason`, `retryAfterMs` and `conflicts`. |
+| `{"call":"1","type":"error","error":{"code":...,"message":...,"retryable":...}}` | The error of the call. It can also have `reason`, `retryAfterMs`, `conflicts` and `privateMessage`. |
 
 - The `seq` of a frame counts within its call, with the rules of "The sequence numbers of a stream". The `seq` of the outer lines counts the frames of the batch.
 - Each call ends with one `response`, `done` or `error` frame. The outer `done` line comes after the last frame of the last call.
@@ -395,6 +395,15 @@ An error response without a string code in its body gets a code from its HTTP st
 - 500 gives `INTERNAL_ERROR`, and it is not retryable. The call can have had its effect.
 - 599 gives `HTTP_NETWORK_CONNECT_TIMEOUT`, and it is retryable.
 - A status without an entry gives the name of the status, for example `NOT_MODIFIED` for 304. Such a server error (5xx) is retryable.
+
+### An error with a private message
+
+The message of an error can hold data of the caller, for example the path of a file. Such an error has the metadata key `private-message` with the value `true`.
+
+- The message goes to the caller as for each other error. The mark is only for the telemetry. A client writes the code of the error to its spans and its log records, and not the message.
+- The HTTP body has the field `privateMessage: true`. The `error` line of a stream and the `error` frame of a batch have it too. The WebSocket `error` frame and the local face keep the key in the metadata.
+- A client that does not know the mark ignores it. A server without the mark sends no key.
+- `withPrivateMessage(error)` of `@procedures/client` sets the mark in a procedure. `hasPrivateMessage(error)` reads it.
 
 ### The conflicts of VERSION_CONFLICT
 

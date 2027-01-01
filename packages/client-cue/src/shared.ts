@@ -13,6 +13,7 @@ import { access, readFile as readInstalledFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
+import type { FsClient } from "@procedures/fs/types";
 import { runCommand, type CommandResult } from "@procedures/shell/command";
 import type { FeaturesManifest, DependenciesJson } from "./types.js";
 
@@ -27,35 +28,14 @@ export const packageRoot: string = dirname(require.resolve("@mark1russell7/cue/f
 export const TSCONFIG_PRIORITY: readonly string[] = ["ts", "node", "node-cjs", "vite", "react"] as const;
 
 // =============================================================================
-// FS Procedure Output Types
-// =============================================================================
-
-interface FsExistsOutput {
-  exists: boolean;
-  path: string;
-}
-
-interface FsReadOutput {
-  path: string;
-  content: string | null;
-}
-
-interface FsWriteOutput {
-  path: string;
-  written: number;
-}
-
-interface FsMkdirOutput {
-  path: string;
-  created: boolean;
-}
-
-// =============================================================================
 // File System Helpers (using ctx.client.call)
 // =============================================================================
 
+/** The file procedures of the host, with the types of `@procedures/fs/types`. */
+const filesOf = (ctx: ProcedureContext): FsClient => ctx.client;
+
 export async function fileExists(path: string, ctx: ProcedureContext): Promise<boolean> {
-  const result = await ctx.client.call<{ path: string }, FsExistsOutput>(
+  const result = await filesOf(ctx).call(
     ["fs", "exists"],
     { path }
   );
@@ -65,7 +45,7 @@ export async function fileExists(path: string, ctx: ProcedureContext): Promise<b
 /** The content of a file, or null when the file does not exist. Other failures throw. */
 export async function readFile(path: string, ctx: ProcedureContext): Promise<string | null> {
   // One call, so the file cannot go away between a check and the read
-  const result = await ctx.client.call<{ path: string; encoding?: string; allowMissing: true }, FsReadOutput>(
+  const result = await filesOf(ctx).call(
     ["fs", "read"],
     { path, encoding: "utf-8", allowMissing: true }
   );
@@ -74,7 +54,7 @@ export async function readFile(path: string, ctx: ProcedureContext): Promise<str
 
 export async function writeFile(path: string, content: string, ctx: ProcedureContext): Promise<boolean> {
   try {
-    await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(
+    await filesOf(ctx).call(
       ["fs", "write"],
       { path, content }
     );
@@ -86,7 +66,7 @@ export async function writeFile(path: string, content: string, ctx: ProcedureCon
 
 export async function mkdir(path: string, ctx: ProcedureContext): Promise<boolean> {
   try {
-    await ctx.client.call<{ path: string; recursive?: boolean }, FsMkdirOutput>(
+    await filesOf(ctx).call(
       ["fs", "mkdir"],
       { path, recursive: true }
     );

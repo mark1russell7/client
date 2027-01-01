@@ -41,6 +41,11 @@
       "import": "./dist/register.js",
       "default": "./dist/register.js"
     },
+    "./types": {
+      "types": "./dist/call-types.d.ts",
+      "import": "./dist/call-types.js",
+      "default": "./dist/call-types.js"
+    },
     "./root": {
       "types": "./dist/root.d.ts",
       "import": "./dist/root.js",

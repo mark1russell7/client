@@ -22,12 +22,8 @@ import type {
 } from "../../types.js";
 import { libScan } from "./scan.js";
 import { resolveWorkspaceRoot } from "../../workspace.js";
+import { filesOf } from "../../files.js";
 import { CLI_GLOBAL_FLAGS } from "../../cli-flags.js";
-
-interface FsExistsOutput { exists: boolean; path: string; }
-interface FsReadJsonOutput { path: string; data: unknown; }
-interface FsWriteOutput { path: string; bytesWritten: number; }
-interface FsMkdirOutput { path: string; created: boolean; }
 
 /**
  * The files and folders every client package has. dist/ is not in the list:
@@ -47,7 +43,7 @@ const NOT_CLIENT_PACKAGES = new Set(["cli"]);
 
 /** This function tells if a path exists. A path that the system does not let it examine is an error, and not a missing path. */
 async function pathExists(pathStr: string, ctx: ProcedureContext): Promise<boolean> {
-  const result = await ctx.client.call<{ path: string }, FsExistsOutput>(["fs", "exists"], { path: pathStr });
+  const result = await filesOf(ctx).call(["fs", "exists"], { path: pathStr });
   return result.exists;
 }
 
@@ -88,7 +84,7 @@ async function checkPnpmIssues(
 
   let pkgJson: PackageJson;
   try {
-    const result = await ctx.client.call<{ path: string }, FsReadJsonOutput>(
+    const result = await filesOf(ctx).call(
       ["fs", "read", "json"],
       { path: join(pkgPath, "package.json") }
     );
@@ -144,7 +140,7 @@ async function auditPackage(
       missingDirs.push(dir);
       if (fix) {
         try {
-          await ctx.client.call<{ path: string; recursive?: boolean }, FsMkdirOutput>(
+          await filesOf(ctx).call(
             ["fs", "mkdir"],
             { path: dirPath, recursive: true }
           );
@@ -166,7 +162,7 @@ async function auditPackage(
         try {
           if (file === "dependencies.json") {
             // The mode create keeps a file that another writer made after the check
-            await ctx.client.call<{ path: string; content: string; mode: "create" }, FsWriteOutput>(
+            await filesOf(ctx).call(
               ["fs", "write"],
               {
                 path: filePath,
@@ -180,7 +176,7 @@ async function auditPackage(
             );
             fixedFiles.push(file);
           } else if (file === ".gitignore") {
-            await ctx.client.call<{ path: string; content: string; mode: "create" }, FsWriteOutput>(
+            await filesOf(ctx).call(
               ["fs", "write"],
               { path: filePath, mode: "create", content: "node_modules/\ndist/\n.tsbuildinfo\n" }
             );

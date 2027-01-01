@@ -22,6 +22,7 @@ import { foldedErrorCode, PROTOCOL_HEADER, PROTOCOL_VERSION } from "../../../pro
 import { toMs, type Duration } from "../../../duration.js";
 import { HTTPHeaders, createAbortError, createErrorFromException, decodeMetadataHeader } from "../shared/index.js";
 import { stepsIn } from "../../../tracing/otel.js";
+import { PRIVATE_MESSAGE_METADATA_KEY } from "../../../private-message.js";
 
 /** The header of a batch request, and of the answer of a server that takes batches. */
 const BATCH_HEADER = HTTPHeaders.BATCH;
@@ -463,13 +464,14 @@ export class HttpBatcher {
   }
 }
 
-/** The metadata of an error body: the wait, the reason, the conflicts, the units and the capacity (R12, R25, CLI-16, CLI-122). */
+/** The metadata of an error body: the wait, the reason, the conflicts, the mark of a private message, the units and the capacity (R12, R25, CLI-16, CLI-122). */
 function errorMetadataOf(body: unknown): Metadata {
   if (body === null || typeof body !== "object") return {};
-  const fields = body as { retryAfterMs?: unknown; reason?: unknown; conflicts?: unknown };
+  const fields = body as { retryAfterMs?: unknown; reason?: unknown; conflicts?: unknown; privateMessage?: unknown };
   const out: Metadata = {};
   if (typeof fields.retryAfterMs === "number" && Number.isFinite(fields.retryAfterMs) && fields.retryAfterMs >= 0) out[RETRY_AFTER_METADATA_KEY] = fields.retryAfterMs;
   if (typeof fields.reason === "string") out["reason"] = fields.reason;
   if (Array.isArray(fields.conflicts)) out["conflicts"] = fields.conflicts;
+  if (fields.privateMessage === true) out[PRIVATE_MESSAGE_METADATA_KEY] = true;
   return { ...out, ...capacityFieldsOf(body) };
 }

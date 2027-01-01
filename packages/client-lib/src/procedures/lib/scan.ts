@@ -8,18 +8,10 @@
 
 import { join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
+import { filesOf } from "../../files.js";
+import type { FsReaddirOutput } from "@procedures/fs/types";
 import type { LibScanInput, LibScanOutput, PackageInfo } from "../../types.js";
 import { extractEcosystemDeps, packagesDir, resolveWorkspaceRoot } from "../../workspace.js";
-
-interface FsReadJsonOutput {
-  path: string;
-  data: unknown;
-}
-
-interface FsReaddirOutput {
-  path: string;
-  entries: Array<{ name: string; path: string; type: string }>;
-}
 
 interface GitStatusOutput {
   branch: string;
@@ -42,7 +34,7 @@ interface PackageJson {
  */
 async function readPackageJson(dirPath: string, ctx: ProcedureContext): Promise<PackageJson | null> {
   try {
-    const result = await ctx.client.call<{ path: string }, FsReadJsonOutput>(
+    const result = await filesOf(ctx).call(
       ["fs", "read", "json"],
       { path: join(dirPath, "package.json") }
     );
@@ -98,7 +90,7 @@ export async function libScan(input: LibScanInput, ctx: ProcedureContext): Promi
   const dir = packagesDir(rootPath);
   let entries: FsReaddirOutput["entries"];
   try {
-    const result = await ctx.client.call<{ path: string }, FsReaddirOutput>(["fs", "readdir"], { path: dir });
+    const result = await filesOf(ctx).call(["fs", "readdir"], { path: dir });
     entries = result.entries.filter((entry) => entry.type === "directory");
   } catch (error) {
     warnings.push({

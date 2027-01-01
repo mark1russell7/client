@@ -22,18 +22,13 @@
 
 import { Project, SyntaxKind } from "ts-morph";
 import type { ProcedureContext } from "@procedures/client";
+import { filesOf } from "../../files.js";
 import type { LibRenameInput, LibRenameOutput, RenameChange } from "../../types.js";
 import { resolveWorkspaceRoot } from "../../workspace.js";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
 
 /** The progress of a rename: log records in the trace of the call. */
 const log = diagnostics("@procedures/lib");
-
-interface FsGlobOutput { pattern: string; matches: string[]; }
-interface FsGlobInput { pattern: string; cwd: string; absolute: boolean; ignore: string[]; }
-interface FsExistsOutput { exists: boolean; path: string; }
-interface FsReadJsonOutput { path: string; data: unknown; }
-interface FsWriteOutput { path: string; bytesWritten: number; }
 
 // The folders that hold no source of the workspace
 const IGNORE = ["**/node_modules/**", "**/dist/**", "**/.git/**"];
@@ -42,7 +37,7 @@ const IGNORE = ["**/node_modules/**", "**/dist/**", "**/.git/**"];
  * Find all package.json files under a root path (excluding node_modules)
  */
 async function findPackageJsonFiles(rootPath: string, ctx: ProcedureContext): Promise<string[]> {
-  const result = await ctx.client.call<FsGlobInput, FsGlobOutput>(
+  const result = await filesOf(ctx).call(
     ["fs", "glob"],
     { pattern: "**/package.json", cwd: rootPath, absolute: true, ignore: IGNORE }
   );
@@ -54,7 +49,7 @@ async function findPackageJsonFiles(rootPath: string, ctx: ProcedureContext): Pr
  * Find all TypeScript files under a root path (excluding node_modules, dist)
  */
 async function findTypeScriptFiles(rootPath: string, ctx: ProcedureContext): Promise<string[]> {
-  const result = await ctx.client.call<FsGlobInput, FsGlobOutput>(
+  const result = await filesOf(ctx).call(
     ["fs", "glob"],
     { pattern: "**/*.{ts,tsx}", cwd: rootPath, absolute: true, ignore: IGNORE }
   );
@@ -72,7 +67,7 @@ async function updatePackageJsonName(
   ctx: ProcedureContext
 ): Promise<RenameChange | null> {
   try {
-    const result = await ctx.client.call<{ path: string }, FsReadJsonOutput>(
+    const result = await filesOf(ctx).call(
       ["fs", "read", "json"],
       { path: pkgPath }
     );
@@ -81,7 +76,7 @@ async function updatePackageJsonName(
     if (pkg.name === oldName) {
       if (!dryRun) {
         pkg.name = newName;
-        await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(
+        await filesOf(ctx).call(
           ["fs", "write"],
           { path: pkgPath, content: JSON.stringify(pkg, null, 2) + "\n" }
         );
@@ -114,7 +109,7 @@ async function updatePackageJsonDependencies(
   const changes: RenameChange[] = [];
 
   try {
-    const result = await ctx.client.call<{ path: string }, FsReadJsonOutput>(
+    const result = await filesOf(ctx).call(
       ["fs", "read", "json"],
       { path: pkgPath }
     );
@@ -151,7 +146,7 @@ async function updatePackageJsonDependencies(
     }
 
     if (modified && !dryRun) {
-      await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(
+      await filesOf(ctx).call(
         ["fs", "write"],
         { path: pkgPath, content: JSON.stringify(pkg, null, 2) + "\n" }
       );
@@ -282,7 +277,7 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
     };
   }
 
-  const existsResult = await ctx.client.call<{ path: string }, FsExistsOutput>(
+  const existsResult = await filesOf(ctx).call(
     ["fs", "exists"],
     { path: resolvedRoot }
   );

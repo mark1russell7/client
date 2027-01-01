@@ -217,6 +217,27 @@ const result = confineToRoot(registry, "/work/project", { limits });
 - A nested call of another procedure has the same limits.
 - A limit that is not an integer of 0 or more, or that has an unknown name, is an error at the start of the host.
 
+## The inputs and the types
+
+An input takes only its own fields. A call with an unknown field, for example `recursiv`, gives the code `VALIDATION_ERROR`, and the error names the field.
+
+The entry `@procedures/fs/types` has the input type, the output type and the schema of each procedure, with the prefix `Fs`. It registers nothing. A handler of another package gives its client the type `FsClient`:
+
+```ts
+import type { FsClient } from "@procedures/fs/types";
+
+const files: FsClient = ctx.client;
+const { content } = await files.call(["fs", "read"], { path, allowMissing: true }); // string | null
+```
+
+A wrong path, a wrong field and a wrong use of an output do not compile.
+
+## The telemetry of an error
+
+The message of a file error has the path, and the message of a JSON error has a part of the content. The caller gets that message. The spans, the metrics and the log records get only the name and the code of the error, for example `ENOENT`.
+
+The caller on the other side of a transport gets the mark with the error, so its telemetry has no path too. `withPrivateMessage()` of `@procedures/client` sets the mark.
+
 ## The stop of a call
 
 Each file procedure ends at the abort of the signal of its call. The error has the code `ABORTED`. When a time limit stopped the signal, the code is `TIMEOUT`. The stream of `fs.watch` ends without an error.
@@ -1191,6 +1212,8 @@ import "@procedures/cli-run/register"; // registers its procedures
 client-fs/
 ├── src/
 │   ├── types.ts                  # Zod schemas + TypeScript types
+│   ├── call-types.ts             # The types for the callers (the ./types entry)
+│   ├── private-errors.ts         # The errors with a private message
 │   ├── register.ts               # Auto-registration
 │   ├── index.ts                  # Main entry point
 │   ├── module.ts                 # fsModule, createFsModule({ root })

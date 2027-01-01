@@ -21,6 +21,7 @@ import { DELIVERY_METADATA_KEY } from "../../../client/middleware/items.js";
 import { errorCodeOf, foldedErrorCode, retryableOf, stoppedCallError } from "../../../protocol.js";
 import { lastResortError } from "../../../server/last-resort.js";
 import type { Logger } from "../../../logger.js";
+import { hasPrivateMessage, privateMessageMetadata } from "../../../private-message.js";
 import { realClock, type Cancel } from "../../../clock.js";
 import { endScope, type Scope } from "../../../call-scope.js";
 
@@ -516,6 +517,7 @@ export class IncomingCalls {
         type: "error",
         status,
         error: { code: status.code, message: status.message, retryable: status.retryable },
+        ...(hasPrivateMessage(error) ? { metadata: privateMessageMetadata(error) } : {}),
         stream: { done: true },
       });
     } finally {

@@ -277,6 +277,7 @@ type OutputRef: .#OutputRef
 PARTITION_PATTERN: .#PARTITION_PATTERN
 PRECONDITION_NOT_SUPPORTED: .#PRECONDITION_NOT_SUPPORTED
 PRINCIPAL: .#PRINCIPAL
+PRIVATE_MESSAGE_METADATA_KEY: .#PRIVATE_MESSAGE_METADATA_KEY
 PROCEDURE_JSON_KEY: .#PROCEDURE_JSON_KEY
 PROCEDURE_NAME_KEY: .#PROCEDURE_NAME_KEY
 PROCEDURE_REGISTRY: .#PROCEDURE_REGISTRY
@@ -594,6 +595,7 @@ handleSchema: .#handleSchema
 handleScopeOf: .#handleScopeOf
 hasAmbientCredentials: .#hasAmbientCredentials
 hasCallPolicy: .#hasCallPolicy
+hasPrivateMessage: .#hasPrivateMessage
 hasRuntimeProcedure: .#hasRuntimeProcedure
 hashOf: .#hashOf
 headroomLease: .#headroomLease
@@ -715,6 +717,7 @@ postOnlyStrategy: .#postOnlyStrategy
 preconditionNotSupported: .#preconditionNotSupported
 preloadRefPaths: .#preloadRefPaths
 prepareRootCall: .#prepareRootCall
+privateMessageMetadata: .#privateMessageMetadata
 proc: .#proc
 procedureServerOptions: .#procedureServerOptions
 programMachine: .#programMachine
@@ -755,6 +758,7 @@ subscribeRemote: .#subscribeRemote
 sumProcedure: .#sumProcedure
 surfaceRule: .#surfaceRule
 takesRawInput: .#takesRawInput
+telemetryErrorOf: .#telemetryErrorOf
 throwProcedure: .#throwProcedure
 timeoutInterceptor: .#timeoutInterceptor
 toEnvelopeProgram: .#toEnvelopeProgram
@@ -787,6 +791,7 @@ watchFailure: .#watchFailure
 withEffects: .#withEffects
 withEventBusSignal: .#withEventBusSignal
 withHintImages: .#withHintImages
+withPrivateMessage: .#withPrivateMessage
 withScope: .#withScope
 withoutSecretHeaders: .#withoutSecretHeaders
 workspaceInput: .#workspaceInput
@@ -1062,6 +1067,7 @@ type OutputRef: .#OutputRef
 PARTITION_PATTERN: .#PARTITION_PATTERN
 PRECONDITION_NOT_SUPPORTED: .#PRECONDITION_NOT_SUPPORTED
 PRINCIPAL: .#PRINCIPAL
+PRIVATE_MESSAGE_METADATA_KEY: .#PRIVATE_MESSAGE_METADATA_KEY
 PROCEDURE_JSON_KEY: .#PROCEDURE_JSON_KEY
 PROCEDURE_NAME_KEY: .#PROCEDURE_NAME_KEY
 PROCEDURE_REGISTRY: .#PROCEDURE_REGISTRY
@@ -1375,6 +1381,7 @@ handleModule: .#handleModule
 handleSchema: .#handleSchema
 handleScopeOf: .#handleScopeOf
 hasCallPolicy: .#hasCallPolicy
+hasPrivateMessage: .#hasPrivateMessage
 hasRuntimeProcedure: .#hasRuntimeProcedure
 hashOf: .#hashOf
 headroomLease: .#headroomLease
@@ -1493,6 +1500,7 @@ postOnlyStrategy: .#postOnlyStrategy
 preconditionNotSupported: .#preconditionNotSupported
 preloadRefPaths: .#preloadRefPaths
 prepareRootCall: .#prepareRootCall
+privateMessageMetadata: .#privateMessageMetadata
 proc: .#proc
 procedureServerOptions: .#procedureServerOptions
 programMachine: .#programMachine
@@ -1532,6 +1540,7 @@ subscribeRemote: .#subscribeRemote
 sumProcedure: .#sumProcedure
 surfaceRule: .#surfaceRule
 takesRawInput: .#takesRawInput
+telemetryErrorOf: .#telemetryErrorOf
 throwProcedure: .#throwProcedure
 timeoutInterceptor: .#timeoutInterceptor
 toEnvelopeProgram: .#toEnvelopeProgram
@@ -1564,6 +1573,7 @@ watchFailure: .#watchFailure
 withEffects: .#withEffects
 withEventBusSignal: .#withEventBusSignal
 withHintImages: .#withHintImages
+withPrivateMessage: .#withPrivateMessage
 withScope: .#withScope
 withoutSecretHeaders: .#withoutSecretHeaders
 workspaceInput: .#workspaceInput
@@ -4309,6 +4319,9 @@ export declare const PRECONDITION_NOT_SUPPORTED = "PRECONDITION_NOT_SUPPORTED";
 ### .#PRINCIPAL
 export declare const PRINCIPAL: ScopeKey<Principal>;
 
+### .#PRIVATE_MESSAGE_METADATA_KEY
+export declare const PRIVATE_MESSAGE_METADATA_KEY = "private-message";
+
 ### .#PROCEDURE_JSON_KEY
 export declare const PROCEDURE_JSON_KEY: string;
 
@@ -6211,6 +6224,9 @@ export declare function hasAmbientCredentials(headers: GuardedHeaders): boolean;
 ### .#hasCallPolicy
 export declare function hasCallPolicy(policy: CallPolicy): boolean;
 
+### .#hasPrivateMessage
+export declare function hasPrivateMessage(error: unknown): boolean;
+
 ### .#hasRuntimeProcedure
 export declare function hasRuntimeProcedure(path: ProcedurePath, registry?: RegistryOf): boolean;
 
@@ -6611,6 +6627,11 @@ export declare function prepareRootCall(ref: AnyProcedureRef, executor: RefExecu
     input: unknown;
 }>;
 
+### .#privateMessageMetadata
+export declare function privateMessageMetadata(error: unknown): {
+    [PRIVATE_MESSAGE_METADATA_KEY]?: true;
+};
+
 ### .#proc
 export declare function proc<TOutput = unknown>(path: ProcedurePath): ProcedureRefBuilder<unknown, TOutput>;
 
@@ -6741,6 +6762,9 @@ export declare function surfaceRule(surface: ToolSurface): (path: ProcedurePath)
 ### .#takesRawInput
 export declare function takesRawInput(procedure: ProcedureShape): boolean;
 
+### .#telemetryErrorOf
+export declare function telemetryErrorOf(error: unknown): unknown;
+
 ### .#throwProcedure
 declare const throwProcedure: ThrowProcedure;
 
@@ -6836,6 +6860,10 @@ export declare function withEventBusSignal(bus: EventBus, signal: AbortSignal): 
 
 ### .#withHintImages
 export declare function withHintImages<T extends object>(event: T, images: HintImages): T;
+
+### .#withPrivateMessage
+export declare function withPrivateMessage<E extends Error>(error: E): E;
+export declare function withPrivateMessage(error: unknown): unknown;
 
 ### .#withScope
 export declare function withScope<T>(input: T, scope: RefScope | undefined): T;
@@ -7503,6 +7531,7 @@ export interface NdjsonError {
     code: string;
     message: string;
     retryable: boolean;
+    privateMessage?: true;
 }
 
 ### ./node#NodeProcedureHandler

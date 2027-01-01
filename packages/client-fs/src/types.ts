@@ -1,5 +1,8 @@
 /**
  * Type definitions for client-fs procedures
+ *
+ * Each input is a strict object: a field that the procedure does not know gives `VALIDATION_ERROR` with the name of
+ * the field. Thus a wrong name (`overwite`) does not become a call without the option.
  */
 
 import type { Stats } from "node:fs";
@@ -16,7 +19,7 @@ export const ReadInputSchema: z.ZodObject<{
   length: z.ZodOptional<z.ZodNumber>;
   maxBytes: z.ZodOptional<z.ZodNumber>;
   allowMissing: z.ZodOptional<z.ZodBoolean>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path to file to read */
   path: z.string().describe("Path to file to read"),
   /** File encoding (default: utf8) */
@@ -59,7 +62,7 @@ export const WriteInputSchema: z.ZodObject<{
   content: z.ZodString;
   encoding: z.ZodDefault<z.ZodOptional<z.ZodString>>;
   mode: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ write: "write"; append: "append"; create: "create" }>>>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path to file to write */
   path: z.string().describe("Path to file to write"),
   /** Content to write */
@@ -85,7 +88,7 @@ export interface WriteOutput {
 
 export const FileTypeInputSchema : z.ZodObject<{
   path: z.ZodString;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path to check */
   path: z.string().describe("Path to check"),
 });
@@ -106,7 +109,7 @@ export interface FileTypeOutput {
 
 export const ExistsInputSchema: z.ZodObject<{
   path: z.ZodString;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path to check */
   path: z.string().describe("Path to check"),
 });
@@ -130,7 +133,7 @@ export type ExistsOutput = {exists : false} | {exists : true, stats : StatOutput
 export const MkdirInputSchema: z.ZodObject<{
   path: z.ZodString;
   recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path of directory to create */
   path: z.string().describe("Path of directory to create"),
   /** Create parent directories if needed (default: true) */
@@ -154,7 +157,7 @@ export const RmInputSchema: z.ZodObject<{
   path: z.ZodString;
   recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   force: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path to remove */
   path: z.string().describe("Path to remove"),
   /** Remove directories and contents recursively (default: false) */
@@ -181,7 +184,7 @@ export const ReaddirInputSchema: z.ZodObject<{
   recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   includeStats: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   maxEntries: z.ZodOptional<z.ZodNumber>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path of directory to read */
   path: z.string().describe("Path of directory to read"),
   /** Read subdirectories recursively (default: false) */
@@ -221,7 +224,7 @@ export interface ReaddirOutput {
 
 export const StatInputSchema: z.ZodObject<{
   path: z.ZodString;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path to get stats for */
   path: z.string().describe("Path to get stats for"),
 });
@@ -254,7 +257,7 @@ export const CopyInputSchema: z.ZodObject<{
   dest: z.ZodString;
   recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Source path */
   src: z.string().describe("Source path"),
   /** Destination path */
@@ -288,7 +291,7 @@ export const MoveInputSchema: z.ZodObject<{
   src: z.ZodString;
   dest: z.ZodString;
   overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Source path */
   src: z.string().describe("Source path"),
   /** Destination path */
@@ -323,7 +326,7 @@ export const GlobInputSchema: z.ZodObject<{
   dot: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   ignore: z.ZodOptional<z.ZodArray<z.ZodString>>;
   maxEntries: z.ZodOptional<z.ZodNumber>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Glob pattern to match */
   pattern: z.string().describe("Glob pattern to match"),
   /** Working directory (default: process.cwd()) */
@@ -357,7 +360,7 @@ export const ReadJsonInputSchema: z.ZodObject<{
   path: z.ZodString;
   maxBytes: z.ZodOptional<z.ZodNumber>;
   allowMissing: z.ZodOptional<z.ZodBoolean>;
-}> = z.object({
+}, z.core.$strict> = z.strictObject({
   /** Path to JSON file */
   path: z.string().describe("Path to JSON file"),
   /** The largest count of bytes that the read loads. The default is 16 MiB. A larger file gives the error `ERR_FS_FILE_TOO_LARGE`. */
@@ -508,7 +511,7 @@ export interface FsWriteJsonOutput {
   bytesWritten: number;
 }
 
-export const FsWriteJsonInputSchema: z.ZodType<FsWriteJsonInput> = z.object({
+export const FsWriteJsonInputSchema: z.ZodType<FsWriteJsonInput> = z.strictObject({
   path: z.string().describe("The path of the file"),
   value: z.unknown().describe("The value to write as JSON"),
   indent: z.number().int().min(0).max(10).optional().describe("The spaces of the indent (default 2)"),
@@ -539,7 +542,7 @@ export interface FsHashOutput {
   size: number;
 }
 
-export const FsHashInputSchema: z.ZodType<FsHashInput> = z.object({
+export const FsHashInputSchema: z.ZodType<FsHashInput> = z.strictObject({
   path: z.string().describe("The path of the file"),
   algorithm: z.enum(["sha256", "sha512", "sha1", "md5"]).optional().describe("The algorithm (default sha256)"),
   maxBytes: z.number().int().min(0).optional().describe("The most bytes of the file. More fail with ERR_FS_FILE_TOO_LARGE (default: the limit of the host)"),
@@ -562,7 +565,7 @@ export interface FsTempOutput {
   path: string;
 }
 
-export const FsTempInputSchema: z.ZodType<FsTempInput> = z.object({
+export const FsTempInputSchema: z.ZodType<FsTempInput> = z.strictObject({
   prefix: z
     .string()
     .regex(/^[A-Za-z0-9._-]{0,40}$/, "letters, digits, dot, underscore and hyphen only")
@@ -589,7 +592,7 @@ export interface FsWatchOutput {
   filename: string | null;
 }
 
-export const FsWatchInputSchema: z.ZodType<FsWatchInput> = z.object({
+export const FsWatchInputSchema: z.ZodType<FsWatchInput> = z.strictObject({
   path: z.string().describe("The file or folder to watch"),
   recursive: z.boolean().optional().describe("Also the changes in the subfolders"),
 });
