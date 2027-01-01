@@ -288,12 +288,32 @@ The release plan of form A is the stopped move. No plan of this page has a rolli
 
 ## The gate row
 
-The gate row holds two things for form A at 2 to 16 writes in flight:
+The gate row is red for a slower partition store. It is not red for the runner. A job starts the store of the head and the store of its base commit in turn. Each round has one child of the head and two children of the base. The second child of the base is the A/A control. The order turns each round, and all children share the disk and the CPU model of the job.
 
-1. No transaction of the arm `partition` aborts while each driver keeps its schedule.
-2. The arm `partition` completes the same share of its plan as the control of the same job. The limit is the noise floor of the control, which is 3 standard deviations over its children.
+A job at 200 writes a second reads these things, in this order:
 
-The control writes the same load over 100 collections. The two arms share the runner, so this read gives an outcome on each CPU model. The rule is in `bench/partition-pairs.ts`. The frozen limits of the p99 in `bench/partition-limits.ts` stay beside it.
+1. **The disk.** A round counts when the children of the base in it have a journal sync of 0.37 ms or less. The children of the head have no part in this rule, so a slower head cannot hide as a slow disk.
+2. **The aborts.** No transaction of the head aborts while its driver keeps the schedule. One abort is a block, also on a slow disk. A failed write of the head is a block too, when no child of the base has one.
+3. **The share of the plan.** The head completes the same share as the base, within a noise floor of 3 standard deviations.
+4. **The p99.** The median of the head, divided by the median of the base, is within the limit of the case. The limits are in `bench/partition-limits.json`. The A/A control must be within the same limit, or the job gives no read.
+5. **The noise of this job.** A block needs a rank test between the head and the base with a p of 0.001 or less. A pass needs a job that excludes the slowdown that the gate finds. Between these two, the job gives no read.
+
+A job takes 12 rounds with a steady disk. When the first 12 rounds do not give them, the job takes more rounds, up to 24. After that its outcome is "no read: the disk of this runner". When the noise of the job gives no read in the first 12 rounds, the job takes 24 rounds and reads one more time. A case with no read at the default bound gets a job on one more runner. The jobs at 2 and 16 writes in flight get no second runner. "No read" is a warning, and the summary counts it. The nightly run on `main` fails when a case has no read in 7 days, and when its newest job blocks.
+
+A child can stop with an error, or take longer than its cap of 90 seconds. The job then drops the step of that child and starts the step again. An abort of the head in a dropped step still blocks, and a pass tells the count of the failed children. Two such children of the head block, when no child of the base failed. Two such children of the base end the job with no read. A bench that completes no round has a fault, and that is red. A job starts no step after 32 minutes, because the limit of its job in CI is 45 minutes. No run of CI had 24 rounds yet.
+
+The rule is in `bench/partition-pairs.ts`, and the limits come from `bench/partition-power.ts`.
+
+### The disk of the runner
+
+Two runs gave 62 jobs with 3 children of the arm `partition` in each job: [52369971436](https://github.com/mark1russell7/client/actions/runs/52369971436) and [52365637575](https://github.com/mark1russell7/client/actions/runs/52365637575). All 186 children had 0 aborts and no late driver:
+
+| Journal sync of the child | Children with a p99 of 12 ms or less | Children with a p99 over 12 ms |
+| --- | ---:| ---:|
+| 0.37 ms or less | 143 | 6 |
+| Over 0.37 ms | 0 | 37 |
+
+So an absolute limit of the p99 reads the disk, and not the store. The store does not move the sync. In a job with a steady disk, the sync of `partition` is 0.98 times the sync of its control, as a median.
 
 ### The sweep of the bound
 
@@ -321,17 +341,38 @@ Six runs read the gate row at the default bound, with 5 jobs of 3 rounds in each
 
 In the last run the control fails its own reading, so that run shows a slow runner. On EPYC 9V74, 7 of 9 jobs had a p99 of 141.8 ms to 435.6 ms. The other 2 jobs of that model had 4.1 ms and 5.5 ms. No run gives the cause.
 
-A limit of the p99 needs 5 jobs on one CPU model. The case `200-p2` has two such models, and the case `200-p4` has none. So the tree has no file `bench/partition-limits.json` yet. Without that file, the gate says "no read", and it does not say "block".
+These runs came before the pair of head and base, and they give no limit.
 
-### The prediction for the next runs
+### The first run of the pair
 
-The next runs read `200-p2` at 2 and 16 writes in flight, and both cases at the default bound:
+Run [52399595357](https://github.com/mark1russell7/client/actions/runs/52399595357) had 12 jobs with one store in both arms. No job blocked, 9 jobs passed and 3 jobs gave no read. A job took 16 to 25 minutes.
 
-- **Aborts:** 0 at each bound. One abort proves this wrong.
-- **Share of the plan:** the arm `partition` is at most 0.005 below the control. A difference of more than the noise floor proves this wrong, and the gate then blocks.
-- **Noise floor:** at most 0.02 on a runner where the control passes. A floor over 0.05 gives no read, so the pair then decides nothing on that runner.
+- Two jobs on EPYC 9V74 had no steady round. A sync took 1 ms to 7 ms there.
+- One job on EPYC 9V45 had a steady disk and much noise. The p99 of its head was 1.47 times the p99 of its base, with the same store. The p of its rank test was 0.01.
 
-The gate row in CI also has one job at each of the bounds 2 and 16. The workflow `partition-baseline.yml` runs each night. It grows the records of the limits and shows the candidates.
+The first form of the rule had no rank test. In that job only the A/A control stopped a false block. So the rank test came after this run, and the run is the reason for it.
+
+### The smallest slowdown that the gate finds
+
+A simulation draws the children of a job from the noise of all 74 jobs. It makes the p99 of the head slower by a factor. Then it uses the rule of the gate, with its second look at 24 rounds. The limit blocks at most 0.02 % of 50,000 jobs with two equal stores. The gate finds a slowdown when 95 % of the jobs block:
+
+| Case | Children | Limit of the ratio | Two equal stores that block | Smallest slowdown that the gate finds |
+| --- | ---:| ---:| ---:| ---:|
+| `200-p2` | 293 | 1.15 | 0.004 % | 1.25 times |
+| `200-p4` | 213 | 1.2 | 0.018 % | 1.3 times |
+
+These numbers join the noise of all runners. One runner has less or more noise. The next table draws each simulated job from the noise of one real job, for the 10 jobs with a steady disk:
+
+| Case and slowdown of the head | Jobs that block | Jobs that pass | Block, with one more runner after no read |
+| --- | ---:| ---:| ---:|
+| `200-p2`, 1.25 times | 76 % | 2 % | 92 % |
+| `200-p2`, 1.5 times | 87 % | 0 % | 98 % |
+| `200-p4`, 1.3 times | 82 % | 4 % | 94 % |
+| `200-p4`, 1.5 times | 96 % | 0 % | 99.9 % |
+
+The other jobs give no read. On EPYC 9V45, a head that is 1.25 times slower blocks in 11 % to 93 % of the jobs. On the other three models it blocks in more than 96 %. With two equal stores, the job with the most noise blocks in less than 0.1 % of the jobs.
+
+So a slowdown of less than 1.25 times can pass. Many small slowdowns in different changes can also pass, because each job reads one change. The absolute reading of the rung is the bound for these. When `main` fails it, the nightly has no read, and it is red after 7 days.
 
 ## The rolling move of a live collection, not proposed
 
