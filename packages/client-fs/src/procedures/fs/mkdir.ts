@@ -6,8 +6,11 @@
 
 import { mkdir as fsMkdir } from "node:fs/promises";
 import { dirname } from "node:path";
-import { FileType, type MkdirInput, type MkdirOutput, type StatOutput } from "../../types.js";
+import type * as z from "zod";
+import { MKDIR_DEFAULTS, withDefaults } from "../../defaults.js";
+import { FileType, type MkdirInput, type MkdirInputSchema, type MkdirOutput, type StatOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { isNoEntry } from "../../path-error.js";
 import { statOf } from "./stat.js";
 
 /** The path of the procedure, for its errors. */
@@ -20,7 +23,7 @@ async function isFolderThere(path: string): Promise<boolean> {
     existing = await statOf(path);
   } catch (error) {
     // Only a missing path permits the new folder. Each other error, for example EACCES, is the error of the call.
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    if (isNoEntry(error)) return false;
     throw error;
   }
   if (existing.type === FileType.Directory) return true;
@@ -50,6 +53,6 @@ export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promi
 /**
  * Create directory
  */
-export function mkdir(input: MkdirInput, ctx?: StopContext): Promise<MkdirOutput> {
-  return endAtStop(ctx?.signal, MKDIR, () => makeFolder(input, ctx?.signal));
+export function mkdir(input: z.input<typeof MkdirInputSchema>, ctx?: StopContext): Promise<MkdirOutput> {
+  return endAtStop(ctx?.signal, MKDIR, () => makeFolder(withDefaults<MkdirInput, keyof typeof MKDIR_DEFAULTS>(MKDIR_DEFAULTS, input), ctx?.signal));
 }

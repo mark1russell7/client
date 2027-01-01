@@ -14,7 +14,9 @@ import type { ProcedurePath } from "@procedures/client";
 import { glob as nodeGlob } from "node:fs/promises";
 import { posix, relative as relativePath, resolve } from "node:path";
 import { findEntriesAsync, matchesGlob, toPosix } from "@mark1russell7/files";
-import type { GlobInput, GlobOutput } from "../../types.js";
+import type * as z from "zod";
+import { GLOB_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { GlobInput, GlobInputSchema, GlobOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 
 /** The path of the procedure, for its errors. */
@@ -75,6 +77,6 @@ async function findMatches(input: GlobInput, signal?: AbortSignal): Promise<Glob
 /**
  * Find files matching glob pattern
  */
-export function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput> {
-  return endAtStop(ctx?.signal, GLOB, () => findMatches(input, ctx?.signal));
+export function glob(input: z.input<typeof GlobInputSchema>, ctx?: StopContext): Promise<GlobOutput> {
+  return endAtStop(ctx?.signal, GLOB, () => findMatches(withDefaults<GlobInput, keyof typeof GLOB_DEFAULTS>(GLOB_DEFAULTS, input), ctx?.signal));
 }

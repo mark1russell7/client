@@ -7,6 +7,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { writeFileAtomic, type WriteFileAtomicOptions } from "@mark1russell7/files/atomic";
+import { isNoEntry } from "../path-error.js";
 import { sharedState } from "../shared-state.js";
 import { KeyedLock } from "./lock.js";
 
@@ -69,7 +70,7 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
   try {
     return await readFile(path, { encoding });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (isNoEntry(error)) return undefined;
     throw error;
   }
 }

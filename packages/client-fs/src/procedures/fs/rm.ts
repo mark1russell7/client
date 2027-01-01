@@ -7,8 +7,11 @@
 import type { Dirent } from "node:fs";
 import { lstat, readdir, rm as fsRm, rmdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { isNoEntry } from "../../path-error.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
-import type { RmInput, RmOutput } from "../../types.js";
+import type * as z from "zod";
+import { RM_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { RmInput, RmInputSchema, RmOutput } from "../../types.js";
 
 /** The path of the procedure, for its errors. */
 const RM = ["fs", "rm"];
@@ -66,7 +69,7 @@ export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise
     // With force:true a non-existent path is not an error — report it as
     // "nothing removed". Every other error (permissions, non-empty, busy) must
     // propagate rather than being silently swallowed.
-    if (force && (err as NodeJS.ErrnoException).code === "ENOENT") {
+    if (force && isNoEntry(err)) {
       return { path, removed: false };
     }
     throw err;
@@ -76,6 +79,6 @@ export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise
 /**
  * Remove file or directory
  */
-export function rm(input: RmInput, ctx?: StopContext): Promise<RmOutput> {
-  return endAtStop(ctx?.signal, RM, () => removeEntry(input, ctx?.signal));
+export function rm(input: z.input<typeof RmInputSchema>, ctx?: StopContext): Promise<RmOutput> {
+  return endAtStop(ctx?.signal, RM, () => removeEntry(withDefaults<RmInput, keyof typeof RM_DEFAULTS>(RM_DEFAULTS, input), ctx?.signal));
 }

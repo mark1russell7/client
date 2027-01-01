@@ -294,7 +294,7 @@ const fsWatchProcedure = createProcedure()
     // The stream has no end: it stops when the reader stops (roadmap R15)
     stream: { unbounded: true },
   })
-  .handler(((input: FsWatchInput, ctx?: StopContext) => fsWatch(input, ctx?.signal)) as never)
+  .handler((input: FsWatchInput, ctx?: StopContext) => fsWatch(input, ctx?.signal))
   .build();
 
 // =============================================================================
@@ -375,7 +375,7 @@ export interface ConfinedFs {
 }
 
 /**
- * This function confines the `fs.*` procedures of a registry to a root (roadmap R33). A host
+ * This function confines only the `fs.*` procedures of a registry to a root (roadmap R33). A host
  * starts it after it builds its registry. It replaces the handler of each `fs.*` procedure of the
  * registry with the handler of `createFsModule({ root })`, and it adds no procedure.
  *
@@ -383,8 +383,7 @@ export interface ConfinedFs {
  * registry, so the root confines that call too. The root must be a folder that exists. An `fs.*`
  * procedure that this package does not have is an error, because the root cannot confine it.
  *
- * This function changes only the `fs.*` procedures. A host uses `confineToRoot()`: it also keeps
- * the paths of the other procedures in the root, or it refuses them.
+ * @deprecated Use `confineToRoot()`. It also keeps the paths of the other procedures in the root, or it refuses them.
  */
 export function confineFsProcedures(registry: ProcedureRegistry, root: string, options: ConfineOptions = {}): ConfinedFs {
   const folder = rootFolder(root);

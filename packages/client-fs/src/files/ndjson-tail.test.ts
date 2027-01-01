@@ -84,10 +84,10 @@ afterEach(async () => {
 const record = (n: number, pad = ""): string => JSON.stringify({ n, pad });
 const line = (n: number, pad = ""): string => `${record(n, pad)}\n`;
 
-/** The text of the error of a long line. */
-const tooLong = (lineBytes: number, maxLineBytes: number): string =>
-  `A line at the end of ${path} has ${lineBytes} bytes, more than the limit maxLineBytes (${maxLineBytes} bytes). ` +
-  `Set the option maxLineBytes to ${lineBytes} or more, or to Infinity for no limit. The file did not change.`;
+/** The text of the error of a long line: the function read one byte more than the limit. */
+const tooLong = (maxLineBytes: number): string =>
+  `A line at the end of ${path} has at least ${maxLineBytes + 1} bytes, more than the limit maxLineBytes (${maxLineBytes} bytes). ` +
+  `Set the option maxLineBytes to a larger number, or to Infinity for no limit. The file did not change.`;
 
 describe.each(forms)("%s", (_name, heal) => {
   it("does nothing for a file that does not exist, and does not make it", async () => {
@@ -249,8 +249,8 @@ describe.each(forms)("%s and lastLine", (_name, heal) => {
     const long = record(1, "z".repeat(3000));
     await writeFile(path, `${line(0)}${long}\n`);
     const error = await heal(path, { lastLine: true, maxLineBytes: 1024 }).catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: long.length, maxLineBytes: 1024 });
-    expect((error as Error).message).toBe(tooLong(long.length, 1024));
+    expect(error).toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: 1025, maxLineBytes: 1024 });
+    expect((error as Error).message).toBe(tooLong(1024));
     // Without lastLine, the function reads one byte and gives no error
     expect((await heal(path, { maxLineBytes: 1024 })).action).toBe("none");
   });
@@ -266,26 +266,34 @@ describe.each(forms)("%s and lastLine", (_name, heal) => {
 });
 
 describe.each(forms)("%s and maxLineBytes", (_name, heal) => {
-  it("refuses a last line longer than maxLineBytes, names the length, and changes nothing", async () => {
+  it("refuses a last line longer than maxLineBytes, names the limit, and changes nothing", async () => {
     const text = `${line(1)}{"n":2,"pad":"${"z".repeat(5000)}`;
     const last = text.length - line(1).length;
     await writeFile(path, text);
     const error = await heal(path, { maxLineBytes: 1024 }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(RangeError);
-    expect(error).toMatchObject({ code: "ERR_NDJSON_LINE_TOO_LONG", path, lineBytes: last, maxLineBytes: 1024 });
-    expect((error as Error).message).toBe(tooLong(last, 1024));
-    expect(reads.bytes).toBeLessThanOrEqual(text.length + 1);
+    expect(error).toMatchObject({ code: "ERR_NDJSON_LINE_TOO_LONG", path, lineBytes: 1025, maxLineBytes: 1024 });
+    expect((error as Error).message).toBe(tooLong(1024));
+    // One byte for the newline at the end, then the limit and one byte
+    expect(reads.bytes).toBeLessThanOrEqual(1026);
     expect(await readFile(path, "utf8")).toBe(text);
     // A bound of the exact length of the last line is enough
     expect((await heal(path, { maxLineBytes: last })).action).toBe("truncated");
     expect(await readFile(path, "utf8")).toBe(line(1));
   });
 
-  it("names the length of a line that starts the file and is longer than one read", async () => {
+  it("reads no more than the limit of a line that starts the file and is longer than one read", async () => {
     const text = `{"pad":"${"z".repeat(200 * 1024)}`;
     await writeFile(path, text);
-    await expect(heal(path, { maxLineBytes: 1024 })).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: text.length });
+    await expect(heal(path, { maxLineBytes: 1024 })).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: 1025 });
+    expect(reads.bytes).toBeLessThanOrEqual(1026);
     expect(await readFile(path, "utf8")).toBe(text);
+  });
+
+  it("has the same limit for the line that starts the file", async () => {
+    await writeFile(path, "x".repeat(1024));
+    await expect(heal(path, { maxLineBytes: 1023 })).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: 1024 });
+    expect((await heal(path, { maxLineBytes: 1024 })).action).toBe("truncated");
   });
 
   it("has no limit with Infinity", async () => {
@@ -303,7 +311,6 @@ describe.each(forms)("%s and maxLineBytes", (_name, heal) => {
     const max = 16 * 1024 * 1024;
     const text = `${line(1)}{"pad":"${"z".repeat(max)}`;
     await writeFile(path, text);
-    const last = text.length - line(1).length;
-    await expect(heal(path)).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: last, maxLineBytes: max });
+    await expect(heal(path)).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: max + 1, maxLineBytes: max });
   });
 });

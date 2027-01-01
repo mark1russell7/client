@@ -26,12 +26,13 @@ export interface WalkOptions {
 
 /**
  * This function gives each entry under a folder, depth first. A folder comes before its entries. The
- * walk does not follow a symlink that it finds. It follows the path of the first folder.
+ * entries of a folder come in the order of their names, because the order of the disk is not stable. The walk does not follow a symlink that it finds. It follows the path of the first folder.
  */
 export async function* entriesUnder(folder: string, options: WalkOptions, above = ""): AsyncGenerator<WalkEntry, void, undefined> {
   let entries: Dirent[];
   try {
     entries = await readdir(folder, { withFileTypes: true });
+    entries.sort((a, b) => (a.name < b.name ? -1 : 1));
   } catch (error) {
     if (options.skipUnreadable === true) return;
     throw error;
