@@ -6,10 +6,21 @@
  * data stays data: it does not change the prototype of the object (roadmap R6).
  */
 
-/** A JSON value. */
+import type { JsonValue as ReadonlyJsonValue } from "@mark1russell7/optional/read";
+
+/**
+ * A JSON value that a function only reads. It is the type `JsonValue` of `@mark1russell7/optional/read`: its arrays and
+ * objects are read-only. Each `JsonValue` of this package is a `JsonInput` too.
+ */
+export type JsonInput = ReadonlyJsonValue;
+
+/** A JSON value that a function of this package gives. Its arrays and objects are not read-only. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
-/** The keys that reach a prototype. A pointer, a path or a patch of this package refuses them. */
+/** The byte order mark. A reader of CSV or YAML text removes it at the start of the text. */
+export const BOM = "\uFEFF";
+
+/** The keys that reach a prototype. A patch and a merge patch refuse them, and `parsePointer` and `parsePath` refuse them by default. */
 export const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 
 /** The kinds of `JsonError`. */
@@ -24,7 +35,7 @@ export type JsonErrorCode =
   | "INVALID_PATCH"
   /** A `test` operation of a patch found another value. */
   | "TEST_FAILED"
-  /** The YAML text is not valid, or it has a value that JSON does not have. */
+  /** The YAML text is not valid, or it has a value that JSON does not have. Or an option of the YAML writer is not valid. */
   | "INVALID_YAML"
   /** The JSON Schema is not a schema. */
   | "INVALID_SCHEMA"
@@ -65,9 +76,13 @@ export function parseJsonOrUndefined(text: string): JsonValue | undefined {
   }
 }
 
-/** This function sets an own data property: a key `__proto__` stays data. */
+/**
+ * This function sets an own data property: a key `__proto__` stays data. Only that key has a setter on
+ * `Object.prototype`. Each other key is an assignment, which is much faster than `defineProperty`.
+ */
 export function put(target: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
+  if (key === "__proto__") Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
+  else target[key] = value;
 }
 
 /** True when the object has an own property with this key. */
@@ -101,22 +116,50 @@ function notJson(value: unknown): string | undefined {
   }
 }
 
+/** The most values that the shared parts of a value can add to its copy. */
+const MAX_SHARED_VALUES = 1_000_000;
+
 /**
  * This function throws `NOT_JSON` when a part of the value is not JSON. The message has the JSON
  * Pointer of the part. `label` starts the message: the procedure and the field.
+ *
+ * One object can be at more than one place of the value. JSON has no such part, so a copy has the object
+ * at each place. A small value can thus have a very large copy, and this function refuses more than
+ * 1,000,000 such values. A value that refers to itself is refused too.
  */
 export function assertJson(value: unknown, label: string): asserts value is JsonValue {
-  const stack: Array<{ value: unknown; tokens: (string | number)[] }> = [{ value, tokens: [] }];
-  const seen = new Set<object>();
+  // An entry with `leave` comes after the parts of its object. An object that is still open holds itself
+  const stack: Array<{ value: unknown; tokens: (string | number)[]; leave?: number }> = [{ value, tokens: [] }];
+  const open = new Set<object>();
+  /** The objects with a full check, and the count of the values in a copy of each one. */
+  const done = new Map<object, number>();
+  /** The count of the values in a copy of the parts before this one, and the count of the values from shared parts in it. */
+  let count = 0;
+  let shared = 0;
   while (stack.length > 0) {
-    const { value: current, tokens } = stack.pop()!;
+    const { value: current, tokens, leave } = stack.pop()!;
+    if (leave !== undefined) {
+      open.delete(current as object);
+      done.set(current as object, count - leave);
+      continue;
+    }
     const problem = notJson(current);
     if (problem !== undefined) {
       throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" is ${problem}, which JSON does not have`);
     }
+    count += 1;
     if (current === null || typeof current !== "object") continue;
-    if (seen.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
-    seen.add(current);
+    // One object can be at more than one place. Its parts are JSON already
+    const size = done.get(current);
+    if (size !== undefined) {
+      count += size - 1;
+      shared += size;
+      if (shared <= MAX_SHARED_VALUES) continue;
+      throw new JsonError("NOT_JSON", `${label}: the shared parts of the value have more than ${MAX_SHARED_VALUES} values at "${formatPointer(tokens)}"`);
+    }
+    if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
+    open.add(current);
+    stack.push({ value: current, tokens, leave: count - 1 });
     if (Array.isArray(current)) {
       for (let index = current.length - 1; index >= 0; index--) stack.push({ value: current[index], tokens: [...tokens, index] });
     } else {
@@ -125,34 +168,40 @@ export function assertJson(value: unknown, label: string): asserts value is Json
   }
 }
 
-/** A deep copy of a JSON value. Each object of the copy has own data properties only. */
+/**
+ * This function gives a deep copy of a JSON value. Each object of the copy has own data properties only.
+ * It does not examine the value: for a value that is not JSON, the result is not defined. Start `assertJson` first.
+ */
 export function cloneJson<T extends JsonValue>(value: T): T;
-export function cloneJson(value: JsonValue): JsonValue {
+export function cloneJson(value: JsonInput): JsonValue;
+export function cloneJson(value: JsonInput): JsonValue {
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map((item) => cloneJson(item));
   const copy: Record<string, JsonValue> = {};
-  for (const key of Object.keys(value)) put(copy, key, cloneJson(value[key]!));
+  for (const [key, member] of Object.entries(value)) put(copy, key, cloneJson(member));
   return copy;
 }
 
 /**
  * True when two JSON values are equal: the same type and value, arrays with equal items in the
  * same order, and objects with the same keys and equal values in any order. The number 0 and -0
- * are equal, as in JSON.
+ * are equal, as in JSON. This function does not examine the two values: for a value that is not
+ * JSON, the answer is not defined. Start `assertJson` first.
  */
-export function jsonEqual(a: JsonValue, b: JsonValue): boolean {
+export function jsonEqual(a: JsonInput, b: JsonInput): boolean {
   if (a === b) return true;
   if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
   if (Array.isArray(a) || Array.isArray(b)) {
     return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => jsonEqual(item, b[index]!));
   }
-  const keysA = Object.keys(a);
-  if (keysA.length !== Object.keys(b).length) return false;
-  return keysA.every((key) => hasOwn(b, key) && jsonEqual(a[key]!, b[key]!));
+  const membersA = Object.entries(a);
+  const membersB = b as { readonly [key: string]: JsonInput };
+  if (membersA.length !== Object.keys(b).length) return false;
+  return membersA.every(([key, member]) => hasOwn(b, key) && jsonEqual(member, membersB[key]!));
 }
 
 /** The JSON type of a value, for a message. */
-export function typeName(value: JsonValue | undefined): string {
+export function typeName(value: JsonInput | undefined): string {
   if (value === undefined) return "nothing";
   if (value === null) return "null";
   if (Array.isArray(value)) return "an array";

@@ -163,7 +163,7 @@ Each storage agrees on these points:
 - After `close()`, each operation rejects with an error whose message says "closed". A second `close()` does nothing.
 - `query()` gives the result of `queryEntries()` for the entries of the storage. Refer to "The query language".
 - `observe()` gives one batch of changes for each write that changes the storage, before the write resolves. Each change has the `origin` of its write.
-- `patch()` merges fields into one item in one step, as a JSON Merge Patch (RFC 7386). Two patches of one item at the same time keep each field.
+- `patch()` merges fields into one item in one step, as a JSON Merge Patch (RFC 7396). Two patches of one item at the same time keep each field.
 - A write with an expected version tests the version of the current item and writes in one step. A storage that cannot test it rejects the write. Refer to "The precondition of a write".
 - The optional methods are features. A caller tests for each one before it uses it.
 
@@ -256,7 +256,7 @@ await notes.query({ title: { $regex: "^draft", $options: "i" } });
 
 | Form | Example | What it does |
 |---|---|---|
-| JSON Merge Patch (RFC 7386) | `{ title: "New", meta: { score: 2 }, draft: null }` | Each field replaces the field of the item. An object merges into an object field. `null` removes the field. |
+| JSON Merge Patch (RFC 7396) | `{ title: "New", meta: { score: 2 }, draft: null }` | Each field replaces the field of the item. An object merges into an object field. `null` removes the field. |
 | Operations | `{ $set: { "meta.score": 2, draft: null }, $unset: ["tags.0"] }` | `$set` sets field paths, also to `null`. `$unset` removes field paths. An element of an array becomes `null`. |
 | Operations on arrays | `{ $remove: ["tags.0"], $insert: { "rows.2": { n: 1 } } }` | `$remove` takes an element out of an array, and the next elements move down. `$insert` adds an element at an index. These are the `remove` and the `add` of JSON Patch (RFC 6902). |
 

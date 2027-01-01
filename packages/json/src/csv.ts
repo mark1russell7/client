@@ -9,7 +9,7 @@
  * - Each object that the parse makes has own data properties only, so a column `__proto__` stays data.
  */
 
-import { hasOwn, isPlainObject, JsonError, put } from "./value.js";
+import { BOM, hasOwn, isPlainObject, JsonError, put } from "./value.js";
 
 /** A row of `parseCsv` with `header`: the fields by the names of the columns. */
 export type CsvRecord = Record<string, string>;
@@ -51,9 +51,6 @@ export interface CsvStringifyOptions {
   readonly formulas?: "keep" | "escape" | undefined;
 }
 
-/** The byte order mark. */
-const BOM = "﻿";
-
 /** One row of the text, before the header. */
 interface RawRow {
   readonly fields: string[];
@@ -64,8 +61,7 @@ interface RawRow {
 }
 
 /** The delimiter of the options. It is one character, and not the quote or a line break. */
-function delimiterOf(delimiter: string | undefined, label: string, quote = '"'): string {
-  if (delimiter === undefined) return ",";
+function delimiterOf(delimiter = ",", label: string, quote = '"'): string {
   if (delimiter.length !== 1 || delimiter === quote || delimiter === "\r" || delimiter === "\n") {
     throw new JsonError("INVALID_CSV", `${label}: the delimiter ${JSON.stringify(delimiter)} must be one character, and not a quote or a line break`);
   }
@@ -152,7 +148,7 @@ function records(rows: readonly RawRow[]): CsvRecord[] {
   const names = head.fields;
   const seen = new Set<string>();
   for (const name of names) {
-    if (seen.has(name)) throw new JsonError("INVALID_CSV", `csv.parse: the header has the column ${JSON.stringify(name)} two times`);
+    if (seen.has(name)) throw new JsonError("INVALID_CSV", `csv.parse: the header has the column ${JSON.stringify(name)} two times. Read the rows without header, and give each column a name of its own`);
     seen.add(name);
   }
   return body.map((row) => {
@@ -168,7 +164,8 @@ function records(rows: readonly RawRow[]): CsvRecord[] {
 /**
  * This function parses CSV text (RFC 4180) into rows. Each row is an array of its fields. With
  * `header`, the first row gives the names of the columns, and each other row is an object. A
- * row with fewer fields gets empty text for the missing columns. Bad text throws `INVALID_CSV`.
+ * row with fewer fields gets empty text for the missing columns. Bad text throws `INVALID_CSV`, and
+ * so does a header with an equal name two times. For such a header, read the rows without `header`.
  */
 export function parseCsv(text: string, options: CsvParseOptions & { readonly header: true }): CsvRecord[];
 export function parseCsv(text: string, options?: CsvParseOptions & { readonly header?: false | undefined }): string[][];
@@ -182,16 +179,28 @@ export function parseCsv(text: string, options: CsvParseOptions = {}): string[][
   return options.header ? records(rows) : rows.map((row) => row.fields);
 }
 
-/** The first characters that make a spreadsheet read a text as a formula (CSV injection, CWE-1236). */
-const FORMULA_START = /^[=+\-@\t\r\n]/;
+/**
+ * The first characters that make a spreadsheet read a text as a formula (CSV injection, CWE-1236). The last four of the
+ * signs are the full-width forms of `=`, `+`, `-` and `@`: some spreadsheets read them as the signs.
+ */
+const FORMULA_START = /^[=+\-@\uFF1D\uFF0B\uFF0D\uFF20\t\r\n]/;
+
+/** The place after a separator in a text where a formula sign follows, also with quotes between the two. */
+const FORMULA_AFTER_SEPARATOR = /(?<=[;,\t\r\n])(?="*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/g;
 
 /**
  * This function makes a text safe for a spreadsheet. A text that starts with `=`, `+`, `-`, `@`, a tab, CR or LF
- * gets a single quote (`'`) first. Then a spreadsheet shows the text and does not calculate it. Each other text stays.
+ * gets a single quote (`'`) first. Then a spreadsheet shows the text and does not calculate it.
+ *
+ * - A spreadsheet can split the text again at another separator, for example `;` in some countries. So a formula sign after
+ *   a `;`, a comma, a tab or a line break in the text gets a single quote before it too.
+ * - The full-width forms of the four signs count as the signs.
+ * - Each other text stays. The guard does not know other separators, for example `|` or a space.
+ *
  * Use it for the text of others in a CSV file, for example a log body.
  */
 export function formulaSafe(text: string): string {
-  return FORMULA_START.test(text) ? `'${text}` : text;
+  return (FORMULA_START.test(text) ? `'${text}` : text).replace(FORMULA_AFTER_SEPARATOR, "'");
 }
 
 /** The text of one field. The function `guard` changes a text field, and no number or boolean. */
@@ -203,19 +212,26 @@ function cellText(value: unknown, where: string, guard: (text: string) => string
   throw new JsonError("INVALID_CSV", `csv.stringify: ${where} is not a string, a finite number, a boolean or null`);
 }
 
-/** The CSV form of one row. A field gets quotes when it has the delimiter, a quote or a line break. */
-function rowText(cells: readonly string[], delimiter: string): string {
+/**
+ * The CSV form of one row. A field gets quotes when it has the delimiter, a quote or a line break. In the first row of the
+ * text, a first field that starts with a byte order mark gets quotes too: without them, the parse removes the mark.
+ */
+function rowText(cells: readonly string[], delimiter: string, first: boolean): string {
   // A row of one empty field gets quotes: an empty line is not a row for the parse
   if (cells.length === 1 && cells[0] === "") return '""';
   return cells
-    .map((cell) => (cell.includes(delimiter) || cell.includes('"') || cell.includes("\r") || cell.includes("\n") ? `"${cell.replaceAll('"', '""')}"` : cell))
+    .map((cell, column) => ((first && column === 0 && cell.startsWith(BOM)) || cell.includes(delimiter) || cell.includes('"') || cell.includes("\r") || cell.includes("\n") ? `"${cell.replaceAll('"', '""')}"` : cell))
     .join(delimiter);
 }
 
 /**
  * This function writes rows as CSV text (RFC 4180). The rows are all arrays or all objects. For
  * objects, the first row has the names of the columns: by default, each key in the order that
- * the rows first give it. Each row ends with a line break. Bad rows throw `INVALID_CSV`.
+ * the rows first give it. Each row ends with a line break. `parseCsv` reads the text, also with
+ * `header` when the text has the names of the columns.
+ *
+ * Bad rows throw `INVALID_CSV`. Examples are a row with no fields, a row with more fields than the
+ * names of the columns, and an equal name two times.
  */
 export function stringifyCsv(rows: readonly (readonly CsvCell[])[] | readonly Readonly<Record<string, CsvCell>>[], options: CsvStringifyOptions = {}): string {
   const delimiter = delimiterOf(options.delimiter, "csv.stringify");
@@ -236,14 +252,27 @@ export function stringifyCsv(rows: readonly (readonly CsvCell[])[] | readonly Re
     for (const row of list as readonly Record<string, unknown>[]) for (const key of Object.keys(row)) names.add(key);
     columns = [...names];
   }
+  // The number of names in the header of the text, or undefined when the text has no header
+  let width: number | undefined;
   if (columns !== undefined && options.header !== false && columns.length > 0) {
-    lines.push(rowText(columns.map((name, index) => cellText(name, `column ${index + 1} of the header`, guard)), delimiter));
+    const names = columns.map((name, index) => cellText(name, `column ${index + 1} of the header`, guard));
+    const seen = new Set<string>();
+    names.forEach((name, index) => {
+      if (seen.has(name)) throw new JsonError("INVALID_CSV", `csv.stringify: column ${index + 1} has the name of a column before it, and a header has each name one time`);
+      seen.add(name);
+    });
+    width = names.length;
+    lines.push(rowText(names, delimiter, true));
   }
   list.forEach((row, index) => {
     const cells = arrays
       ? (row as readonly unknown[]).map((value, column) => cellText(value, `field ${column + 1} of row ${index + 1}`, guard))
       : (columns ?? []).map((name) => cellText(hasOwn(row as object, name) ? (row as Record<string, unknown>)[name] : undefined, `the field ${JSON.stringify(name)} of row ${index + 1}`, guard));
-    lines.push(rowText(cells, delimiter));
+    if (cells.length === 0) throw new JsonError("INVALID_CSV", `csv.stringify: row ${index + 1} has no field, and a CSV text cannot have such a row`);
+    if (width !== undefined && cells.length > width) {
+      throw new JsonError("INVALID_CSV", `csv.stringify: row ${index + 1} has ${cells.length} fields, and the header has ${width}`);
+    }
+    lines.push(rowText(cells, delimiter, lines.length === 0));
   });
   return lines.map((text) => text + lineBreak).join("");
 }
