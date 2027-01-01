@@ -216,6 +216,9 @@ export async function createDevToolsHost(config: McpServerConfig = loadConfig())
     ...(content !== undefined ? { content } : {}),
     debug: config.debug,
     faces: facesOf(config),
+    // A long tool of a peer or a module file runs as an MCP task, as on its own server. Only a tool
+    // that declares `taskSupport` can: each other tool stays a normal request.
+    tasks: { normalCalls: true },
     ...(config.listing ? { listing: config.listing } : {}),
   });
   return {

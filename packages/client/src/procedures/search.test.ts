@@ -20,6 +20,15 @@ describe("searchWords", () => {
     expect(searchWords("class process bus")).toEqual(["class", "process", "bus"]);
   });
 
+  it("removes the words of a question, so they do not rank a tool", () => {
+    expect(searchWords("How much memory does this job need, and what do many jobs need")).toEqual(["memory", "job", "need", "job", "need"]);
+  });
+
+  it("finds a tool whose name is a word of a question", () => {
+    const shell = [doc("shell.run", "Start a command"), doc("shell.which", "Find a program on the PATH"), doc("shell.tree", "The processes")];
+    for (const query of ["which", "shell which"]) expect(searchDocuments(shell, query).hits[0]?.name, query).toBe("shell.which");
+  });
+
   it("gives no words for a text of stop words or signs", () => {
     expect(searchWords("the and of")).toEqual([]);
     expect(searchWords(" -- ")).toEqual([]);

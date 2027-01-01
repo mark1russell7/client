@@ -450,6 +450,7 @@ type TimeUnit: .#TimeUnit
 type TimeoutInterceptorOptions: .#TimeoutInterceptorOptions
 type TimeoutOverride: .#TimeoutOverride
 type TimerDefaults: .#TimerDefaults
+type ToolDescription: .#ToolDescription
 type ToolHintOverride: .#ToolHintOverride
 type ToolHints: .#ToolHints
 type ToolSurface: .#ToolSurface
@@ -1239,6 +1240,7 @@ type TimeUnit: .#TimeUnit
 type TimeoutInterceptorOptions: .#TimeoutInterceptorOptions
 type TimeoutOverride: .#TimeoutOverride
 type TimerDefaults: .#TimerDefaults
+type ToolDescription: .#ToolDescription
 type ToolHintOverride: .#ToolHintOverride
 type ToolHints: .#ToolHints
 type ToolSurface: .#ToolSurface
@@ -2063,6 +2065,7 @@ type StorageSetChange: .#StorageSetChange
 type StorageSort: .#StorageSort
 type StorageSortDirection: .#StorageSortDirection
 type StorageWriteOptions: .#StorageWriteOptions
+type ToolDescription: .#ToolDescription
 type ToolHintOverride: .#ToolHintOverride
 type ToolHints: .#ToolHints
 type TraceReason: .#TraceReason
@@ -4509,6 +4512,7 @@ export interface ProcedureEntry {
     readonly hasHandler: boolean;
     readonly deprecated?: boolean | undefined;
     readonly cli?: CliDescription | undefined;
+    readonly tool?: ToolDescription | undefined;
 }
 
 ### .#ProcedureError
@@ -5615,6 +5619,14 @@ export interface TimerDefaults {
         readonly stopGraceMs: number;
         readonly storageGraceMs: number;
     };
+}
+
+### .#ToolDescription
+export interface ToolDescription {
+    readonly title?: string | undefined;
+    readonly taskSupport?: "optional" | "required" | undefined;
+    readonly untrusted?: readonly string[] | undefined;
+    readonly toolHints?: ToolHintOverride | undefined;
 }
 
 ### .#ToolHintOverride

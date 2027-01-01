@@ -5,20 +5,18 @@
  * the peer goes to the peer.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ProcedureServer, createRegistry, hostPolicy, procedureServerOptions, type AnyProcedure, type ProcedureModule } from "@procedures/client";
-import { procedureHandler } from "@procedures/client/node";
+import type { AnyProcedure, ProcedureModule, ProcedureServer } from "@procedures/client";
 import { procedureToMcpTool } from "@procedures/mcp-server";
 import { isRecord } from "@mark1russell7/optional/read";
 import { parsePeers, type McpServerConfig } from "./config.js";
 import { createDevToolsHost } from "./host.js";
-import { peerAddress, readDiscovery } from "./peers.js";
+import { loadPeers, peerAddress, readDiscovery } from "./peers.js";
+import { startTestPeer } from "../test/peer.js";
 
 const config: McpServerConfig = { bundles: [], serverName: "test", serverVersion: "0", debug: false, toolTimeoutMs: 0 };
 
@@ -77,27 +75,11 @@ function jobsModule(peer: string, namespace = "jobs"): ProcedureModule {
   };
 }
 
-/** This function starts a peer on a free port, with a token unless `open`, and writes its discovery file. */
+/** This function starts a peer with a token unless `open`. The cleanup of the test stops it. */
 async function startPeer(name: string, module: ProcedureModule, open = false): Promise<{ file: string; url: string }> {
-  const token = open ? undefined : `token-${name}`;
-  const server = new ProcedureServer(procedureServerOptions(hostPolicy(token !== undefined ? { token } : {}), createRegistry(module)));
-  server.registerFromRegistry();
-  const handler = procedureHandler(server, { basePath: "/api" });
-  const http = createServer((req: IncomingMessage, res: ServerResponse) => {
-    if (handler(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", () => resolve()));
-  const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/api`;
-  cleanups.push(async () => {
-    await handler.close();
-    http.closeAllConnections();
-    await new Promise<void>((resolve) => http.close(() => resolve()));
-  });
-  const file = join(folder, `${name}.json`);
-  writeFileSync(file, JSON.stringify({ pid: 1, endpoint: url, token, startedAt: "2026-11-18T00:00:00Z" }));
-  return { file, url };
+  const peer = await startTestPeer({ folder, name, module, open });
+  cleanups.push(peer.close);
+  return peer;
 }
 
 /** This function calls a procedure through the server of a host. */
@@ -189,6 +171,37 @@ describe("the host with a running peer", () => {
     expect(tool.annotations).toMatchObject({ readOnlyHint: true });
     expect(await call(host.server, "jobs", "add", { name: "a" })).toEqual({ type: "success", value: { count: 1, peer: "first" } });
     expect(await call(host.server, "jobs", "list", {})).toEqual({ type: "success", value: ["a"] });
+  });
+
+  it("keeps the title, the task support, the hints and the untrusted fields of a tool of the peer", async () => {
+    // Without the untrusted fields, text from outside the peer has no envelope in the answer of this server
+    const read = {
+      path: ["pages", "read"],
+      input: NO_INPUT,
+      output: schema({ type: "object", properties: { body: { type: "object" } } }, isRecord),
+      metadata: { description: "This procedure reads a page.", title: "Read a page", effects: { reads: ["pages"], writes: [] }, taskSupport: "optional", untrusted: ["body"], toolHints: { openWorldHint: true } },
+      handler: async () => ({ body: { source: "https://example.com/", text: "a page" } }),
+    };
+    const pages: ProcedureModule = { name: "pages-module", procedures: [read] as unknown as AnyProcedure[] };
+    const peer = await startPeer("pages", pages);
+    const host = await createDevToolsHost({ ...config, peers: [{ name: "pages", source: peer.file }] });
+    const tool = procedureToMcpTool(host.registry.get(["pages", "read"])!);
+    expect(tool).toEqual(procedureToMcpTool(pages.procedures[0]!));
+    expect(tool).toMatchObject({ title: "Read a page", execution: { taskSupport: "optional" }, untrusted: ["body"], annotations: { readOnlyHint: true, openWorldHint: true } });
+  });
+
+  it("does not use the global fetch for a peer, whose time limit of 300 seconds ends a long call", async () => {
+    const peer = await startPeer("main", jobsModule("main"));
+    const global = vi.spyOn(globalThis, "fetch");
+    try {
+      const { modules, states } = await loadPeers([{ name: "main", source: peer.file }]);
+      expect(states).toMatchObject([{ name: "main" }]);
+      const add = modules[0]!.procedures.find((procedure) => procedure.path.join(".") === "jobs.add")!;
+      expect(await add.handler!({ name: "one" }, {} as never)).toBeDefined();
+      expect(global).not.toHaveBeenCalled();
+    } finally {
+      global.mockRestore();
+    }
   });
 
   it("adds the namespaces of the peer to the tools of the bundles, for a peer with a URL and no token", async () => {

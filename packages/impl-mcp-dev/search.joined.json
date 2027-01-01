@@ -1,0 +1,233 @@
+{
+  "about": "The golden queries of the tools of other servers on the one server. A session finds these tools with search_tools, next to the tools of the bundle. Each entry of servers has the paths and the descriptions of its tools. The tools of formulas come from a module file (MCP_BUNDLES), and the tools of leases and site come from running peers (MCP_PEERS). The descriptions of formulas and leases are the texts of two public packages on 2026-12-31, shortened. The tools of site are an example of a site with its own store. The queries were written on 2026-12-31 before their first run. The test search-quality.test.ts ranks each query over all these tools and the tools of the bundle, and it holds the floors. The field bundleFloors holds the measures of the queries of search.golden.json over the same tools. The field bundleLost names each of these queries that loses its place in the first 5 hits to the other tools, so a new loss fails the test.",
+  "servers": [
+    {
+      "name": "formulas",
+      "from": "module",
+      "tools": [
+        {
+          "key": "vex.catalog",
+          "description": "Gives each domain of @mark1russell7/vex-domains and each op: its call, its result, its lifting, its laws and its identity. Read it before a program uses an op, and before you write a host function for math."
+        },
+        {
+          "key": "vex.check",
+          "description": "Checks a program as JSON. Gives its step with the reason, its number of nodes, its nesting, the fields that it reads, and if the compiler gives it generated code. A program that is not valid gives the reason."
+        },
+        {
+          "key": "vex.evaluate",
+          "description": "Evaluates a program at each key of a space of records, or at each key of origins. Gives the value at each key, or the error with its code, kind, message and the path of its node."
+        },
+        {
+          "key": "vex.explain",
+          "description": "Gives the step of a program and the trace of the program at one key: each node, with its focus, its reads and its result. Use it to find where an error starts."
+        },
+        {
+          "key": "vex.slope",
+          "description": "Gives a program with the derivative of a program in one direction, or the reason that a part has no slope. The inputs that move are variables and fields."
+        },
+        {
+          "key": "vex.module",
+          "description": "Gives the source of a standalone ES module of a program, without Vex at run time, and the types of the module as a declaration file, or the reason that the program cannot be one. The schema gives the kind of each field and variable."
+        },
+        {
+          "key": "vex.table",
+          "description": "Gives the cell of each formula column at each row, and the total of each column that has one. A formula can read the other columns. The total of a rate, for example good ÷ all, is the rate of the sums and not the mean of the rates. An error of a cell has its code and a sentence."
+        }
+      ]
+    },
+    {
+      "name": "leases",
+      "from": "peer",
+      "tools": [
+        {
+          "key": "resources.status",
+          "description": "Give the memory of the computer, the free amounts, the active leases, the memory of each owner and a restart that waits"
+        },
+        {
+          "key": "resources.suggest",
+          "description": "Give a memory amount and the cores for a job from the peaks of its last runs. With a key, the ladder goes from the job to its key, its repository, a fit over the repositories and its kind. A git push takes the larger amount of its key and its repository"
+        },
+        {
+          "key": "resources.lease",
+          "description": "Ask for a lease. It is granted at once when it fits, else it waits: use resources.wait"
+        },
+        {
+          "key": "resources.wait",
+          "description": "Wait until a lease is granted or ends, or until the time limit",
+          "taskSupport": "optional"
+        },
+        {
+          "key": "resources.renew",
+          "description": "Record a heartbeat of a lease, with the count of processes that its job started so far. The answer tells if the job runs in efficiency mode."
+        },
+        {
+          "key": "resources.release",
+          "description": "End a lease. The waiting leases that now fit are granted."
+        },
+        {
+          "key": "resources.job",
+          "description": "Give the state of a job: queued, running or exited, with its exit code, its times, its peak memory and its log. The newest first: one job, or each match of 24 hours with all."
+        },
+        {
+          "key": "resources.alerts",
+          "description": "Give the active alerts (a runaway process, an orphan, a process with many handles, low memory, the commit charge, the kernel pool, a drive, the dynamic TCP ports, a service) and the alerts that ended last"
+        }
+      ]
+    },
+    {
+      "name": "site",
+      "from": "peer",
+      "tools": [
+        {
+          "key": "site.items.list",
+          "description": "List the work items of a tracker, with their status and their priority"
+        },
+        {
+          "key": "site.items.read",
+          "description": "Read one work item with its history and its links"
+        },
+        {
+          "key": "site.items.setStatus",
+          "description": "Set the status of a work item, for example active, blocked or done, with a note"
+        },
+        {
+          "key": "site.sessions.status",
+          "description": "Give the current item of each session and the things that it waits for"
+        },
+        {
+          "key": "site.messages.send",
+          "description": "Send a message to another session"
+        },
+        {
+          "key": "site.events.read",
+          "description": "Read the events of the log of the site after a cursor"
+        }
+      ]
+    }
+  ],
+  "floors": {
+    "queries": 12,
+    "hit1": 10,
+    "hit5": 12,
+    "mrr": 0.892
+  },
+  "bundleFloors": {
+    "queries": 85,
+    "hit1": 72,
+    "hit5": 81,
+    "mrr": 0.901
+  },
+  "bundleLost": [
+    {
+      "query": "apply a call to each item of a list",
+      "rank": 6,
+      "first": "site.items.list"
+    },
+    {
+      "query": "make one job wait for another job",
+      "rank": 6,
+      "first": "workflow.moveStep"
+    }
+  ],
+  "queries": [
+    {
+      "server": "formulas",
+      "query": "evaluate a formula over a set of records",
+      "expect": [
+        "vex.evaluate",
+        "vex.table"
+      ],
+      "first": "vex.evaluate"
+    },
+    {
+      "server": "formulas",
+      "query": "why does this program give an error at one key",
+      "expect": [
+        "vex.explain"
+      ],
+      "first": "vex.explain"
+    },
+    {
+      "server": "formulas",
+      "query": "the derivative of a program",
+      "expect": [
+        "vex.slope"
+      ],
+      "first": "vex.slope"
+    },
+    {
+      "server": "formulas",
+      "query": "add a formula column with a total to a table",
+      "expect": [
+        "vex.table"
+      ],
+      "first": "vex.table"
+    },
+    {
+      "server": "leases",
+      "query": "how much memory does this test job need",
+      "expect": [
+        "resources.suggest"
+      ],
+      "first": "workflow.setNeed"
+    },
+    {
+      "server": "leases",
+      "query": "ask for memory before a heavy job",
+      "expect": [
+        "resources.lease",
+        "resources.suggest"
+      ],
+      "first": "resources.job"
+    },
+    {
+      "server": "leases",
+      "query": "wait until my lease is granted",
+      "expect": [
+        "resources.wait"
+      ],
+      "first": "resources.wait"
+    },
+    {
+      "server": "leases",
+      "query": "is the computer low on memory",
+      "expect": [
+        "resources.status",
+        "resources.alerts"
+      ],
+      "first": "resources.status"
+    },
+    {
+      "server": "site",
+      "query": "list the work items that are blocked",
+      "expect": [
+        "site.items.list"
+      ],
+      "first": "site.items.list"
+    },
+    {
+      "server": "site",
+      "query": "mark a work item as done",
+      "expect": [
+        "site.items.setStatus"
+      ],
+      "first": "site.items.setStatus"
+    },
+    {
+      "server": "site",
+      "query": "what does each session work on now",
+      "expect": [
+        "site.sessions.status"
+      ],
+      "first": "site.sessions.status"
+    },
+    {
+      "server": "site",
+      "query": "tell another session that the build is red",
+      "expect": [
+        "site.messages.send"
+      ],
+      "first": "site.messages.send"
+    }
+  ]
+}

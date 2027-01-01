@@ -391,7 +391,7 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
     ...(options.json ? { json: options.json } : {}),
     ...(options.streamLimits ? { streamLimits: options.streamLimits } : {}),
     ...(options.debug !== undefined ? { debug: options.debug } : {}),
-    ...(tasks ? { tasks: { store: tasks.store } } : {}),
+    ...(tasks ? { tasks: { store: tasks.store, normalCalls: options.tasks?.normalCalls } } : {}),
   };
 
   const faces = options.faces ?? { stdio: true };

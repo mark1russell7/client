@@ -574,7 +574,7 @@ export { untrustedText, untrustedFieldsOf, untrustedTextsOf, markUntrusted, untr
 export type { UntrustedText, UntrustedSource, UntrustedValue } from "./procedures/untrusted.js";
 // One manifest type (roadmap R17)
 export { MANIFEST_FORMAT, describeProcedure as describeProcedureEntry, describeRegistry, exposedProcedures, hashOf } from "./procedures/manifest.js";
-export type { ProcedureEntry, ProcedureManifest, CliDescription, DescribeOptions, DescribeRegistryOptions } from "./procedures/manifest.js";
+export type { ProcedureEntry, ProcedureManifest, CliDescription, ToolDescription, DescribeOptions, DescribeRegistryOptions } from "./procedures/manifest.js";
 // Idempotency of calls (roadmap R1)
 export {
   IDEMPOTENCY_KEY_METADATA,

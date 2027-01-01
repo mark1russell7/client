@@ -317,7 +317,10 @@ const jobs = await peerModule({
 const registry = createRegistry(jobs);
 ```
 
-- The stub of an entry has the description, the JSON Schemas, the effects and the command-line metadata of the entry. A tool list shows them, and the policy of the host reads the effects.
+- The stub of an entry has the description, the JSON Schemas, the effects and the command-line metadata of the entry. It also has the title, the task support, the untrusted fields and the tool hints. A tool list shows them, and the policy of the host reads the effects.
+- When an entry has an unreadable list of untrusted fields, each call of its stub is an error. The other entries work.
+- Only the fields that the entry declares come with it. A peer can also mark an object at run time (`markUntrusted()`), for example in the output of another procedure. That mark does not go over the wire. Declare `metadata.untrusted` on each procedure of a peer that gives text from outside.
+- A peer with an older version of `@procedures/client` does not send the field `tool`. Its stubs have no untrusted fields, as before. Thus update the package of each peer that gives text from outside.
 - The peer examines each input with its own schemas and applies its own policy. A validation error of the peer comes back with its code.
 - Without `namespaces`, the module forwards each namespace except `client`, `procedure` and `handle` (`HOST_NAMESPACES`), because each host has them.
 - `prefix` puts a path in front of each local path. With `["jobs"]`, the entry `queue.add` becomes `jobs.queue.add`.

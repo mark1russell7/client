@@ -204,6 +204,19 @@ describe("a tool call as a task", () => {
     expect(next.status).toBe("working");
   });
 
+  it.each([undefined, "search"] as const)("with normalCalls, a required tool is an optional tool (listing: %s)", async (listing) => {
+    const { client } = await start({ tasks: { normalCalls: true }, listing });
+    const call = listing === "search" ? { name: "call_tool", arguments: { name: "crawl.all", input: {} } } : { name: "crawl.all", arguments: {} };
+    const definition = listing === "search"
+      ? (await client.callTool({ name: "describe_tool", arguments: { name: "crawl.all" } })).structuredContent
+      : (await client.listTools()).tools.find((tool) => tool.name === "crawl.all");
+    expect(definition).toMatchObject({ execution: { taskSupport: "optional" } });
+    const normal = (await client.request({ method: "tools/call", params: call }, CallToolResultSchema)).structuredContent;
+    const { task } = await client.request({ method: "tools/call", params: { ...call, task: {} } }, CreateTaskResultSchema);
+    const asTask = (await client.experimental.tasks.getTaskResult(task.taskId, CallToolResultSchema)).structuredContent;
+    expect([normal, asTask]).toEqual([{ ok: true }, { ok: true }]);
+  });
+
   it("refuses a task for a tool without task support, and a normal call of a required tool", async () => {
     const { client } = await start();
     await expect(startTask(client, "crawl.fetch")).rejects.toThrow(/does not run as a task/);
