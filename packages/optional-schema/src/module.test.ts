@@ -12,6 +12,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import * as home from "@mark1russell7/optional/schema";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { describeCallTelemetry } from "@procedures/client/testing";
 import { optionalModule } from "@procedures/optional";
 import { optionalSchemaManifest, optionalSchemaModule } from "./module.js";
 
@@ -41,6 +42,38 @@ describe("@procedures/optional-schema", () => {
     }
     const schemas = { "https://example.com/id": { type: "string" } };
     expect(await call("checkSchema", { schema: { $ref: "https://example.com/id" }, value: 4, options: { schemas } })).toMatchObject({ tag: "err", error: { tag: "value" } });
+  });
+
+  it("refuses a pattern with no linear time, when the option patterns is linear", async () => {
+    const slow = { type: "string", pattern: "^(a+)+$" };
+    expect(await call("checkSchema", { schema: slow, value: "aaa" })).toEqual({ tag: "ok", value: "aaa" });
+    const refused = await call("checkSchema", { schema: slow, value: "aaa", options: { patterns: "linear" } });
+    expect(refused).toMatchObject({ tag: "err", error: { tag: "schema", problems: [{ pointer: "/pattern", keyword: "pattern" }] } });
+    expect(await call("checkSchema", { schema: { type: "string", pattern: "^a+$" }, value: "aaa", options: { patterns: "linear" } })).toEqual({ tag: "ok", value: "aaa" });
+  });
+
+  it.each([
+    ["maxDepth", { items: { $ref: "#" } }, [[[[[1]]]]], 4],
+    ["maxSteps", { items: { type: "string" } }, [1, 2, 3, 4], 2],
+    ["maxErrors", { items: { type: "string" } }, [1, 2, 3, 4], 2],
+  ])("stops at the limit %s, and its last error names the limit", async (limit, schema, value, most) => {
+    const options = { [limit]: most };
+    const out = await call<{ tag: string; error: { tag: string; errors: { keyword: string }[] } }>("checkSchema", { schema, value, options });
+    expect(out).toEqual(home.checkSchema(schema, value, options));
+    expect(out.error.errors.at(-1)?.keyword).toBe(limit);
+    expect(JSON.stringify(await call("checkSchema", { schema, value }))).not.toContain(limit);
+  });
+
+  it("gives only the first error, when the option errors is first", async () => {
+    const check = { schema: { items: { type: "string" } }, value: [1, 2, 3] };
+    const pointers = async (options: unknown): Promise<string[]> =>
+      (await call<{ error: { errors: { pointer: string }[] } }>("checkSchema", { ...check, options })).error.errors.map(({ pointer }) => pointer);
+    expect(await pointers({})).toEqual(["/0", "/1", "/2"]);
+    expect(await pointers({ errors: "first" })).toEqual(["/0"]);
+  });
+
+  it("refuses an option with a wrong value", async () => {
+    await expect(call("checkSchema", { schema: true, value: 1, options: { errors: "some" } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("makes a decoder from a checker that is a sub-program, and decodes the value", async () => {
@@ -98,3 +131,16 @@ describe("the telemetry of a call", () => {
     }
   });
 });
+
+describeCallTelemetry(
+  { describe, it, beforeAll, afterAll, expect },
+  {
+    name: "optional.schema.checkSchema with its options",
+    registry,
+    capture: captureTelemetry(),
+    cases: [
+      { path: ["optional", "schema", "checkSchema"], input: { schema: { type: "string", pattern: "^s" }, value: "secret-value", options: { patterns: "linear", maxDepth: 8, maxSteps: 100, maxErrors: 1, errors: "first" } }, secret: "secret-value" },
+      { path: ["optional", "schema", "checkSchema"], input: { schema: true, value: 1, options: { patterns: "secret-value" } }, error: "VALIDATION_ERROR", secret: "secret-value" },
+    ],
+  },
+);
