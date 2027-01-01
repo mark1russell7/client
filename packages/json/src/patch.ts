@@ -8,7 +8,7 @@
  */
 
 import { arrayIndex, lookup, parsePointer } from "./pointer.js";
-import { cloneJson, formatPointer, isPlainObject, jsonEqual, JsonError, put, typeName, type JsonValue } from "./value.js";
+import { assertJson, cloneJson, formatPointer, isPlainObject, jsonEqual, JsonError, put, typeName, type JsonInput, type JsonValue } from "./value.js";
 
 /** One operation of a JSON Patch. */
 export interface PatchOperation {
@@ -70,17 +70,20 @@ function replace(document: JsonValue, tokens: readonly string[], value: JsonValu
 }
 
 /** The value of an operation: present, and JSON. */
-function valueOf(operation: PatchOperation, fail: (message: string) => never): JsonValue {
-  if (!("value" in operation) || operation.value === undefined) fail(`the operation ${operation.op} needs a value`);
-  return cloneJson(operation.value as JsonValue);
+function valueOf(operation: PatchOperation, index: number, fail: (message: string) => never): JsonValue {
+  const { value } = operation;
+  if (value === undefined) fail(`the operation ${operation.op} needs a value`);
+  assertJson(value, `json.patch: the value of operation ${index}`);
+  return cloneJson(value as JsonInput);
 }
 
 /**
  * This function applies a JSON Patch to a copy of a value and gives the result. A bad operation,
  * a location that does not exist and a failed `test` throw a `JsonError` that names the index of
- * the operation.
+ * the operation. A value that is not a JSON value throws `NOT_JSON`.
  */
-export function applyPatch(value: JsonValue, operations: readonly PatchOperation[]): JsonValue {
+export function applyPatch(value: JsonInput, operations: readonly PatchOperation[]): JsonValue {
+  assertJson(value, "json.patch: value");
   let document = cloneJson(value);
   operations.forEach((operation, index) => {
     const fail = (message: string, code: "INVALID_PATCH" | "TEST_FAILED" = "INVALID_PATCH"): never => {
@@ -94,13 +97,13 @@ export function applyPatch(value: JsonValue, operations: readonly PatchOperation
     };
     switch (operation.op) {
       case "add":
-        document = add(document, tokens, valueOf(operation, fail), fail);
+        document = add(document, tokens, valueOf(operation, index, fail), fail);
         break;
       case "remove":
         document = remove(document, tokens, fail).document;
         break;
       case "replace":
-        document = replace(document, tokens, valueOf(operation, fail), fail);
+        document = replace(document, tokens, valueOf(operation, index, fail), fail);
         break;
       case "move": {
         const from = fromTokens();
@@ -118,7 +121,7 @@ export function applyPatch(value: JsonValue, operations: readonly PatchOperation
         break;
       }
       case "test": {
-        const expected = valueOf(operation, fail);
+        const expected = valueOf(operation, index, fail);
         const found = lookup(document, tokens);
         if (!found.found) fail(`the location ${operation.path} does not exist`, "TEST_FAILED");
         if (!jsonEqual((found as { value: JsonValue }).value, expected)) fail(`the value is not ${JSON.stringify(expected)}`, "TEST_FAILED");

@@ -175,8 +175,19 @@ describe("mergeThreeWay: no value at the root", () => {
     ]);
   });
 
-  it("an input that is not JSON is refused", () => {
-    expect(() => mergeThreeWay(Number.NaN, 1, 1)).toThrow();
-    expect(() => mergeThreeWay(1, new Date() as unknown as JsonValue, 1)).toThrow();
+  it.each(["base", "ours", "theirs"] as const)("an input that is not JSON is refused: %s", (name) => {
+    const sides = { base: 1, ours: 1, theirs: 1, [name]: Number.NaN };
+    expect(() => mergeThreeWay(sides.base, sides.ours, sides.theirs)).toThrow(
+      expect.objectContaining({ code: "NOT_JSON", message: `json.mergeThreeWay: ${name}: the value at "" is the number NaN, which JSON does not have` }),
+    );
+  });
+});
+
+describe("mergeThreeWay: the order of the keys", () => {
+  it("is that of ours, then the new keys of theirs", () => {
+    const { merged, conflicts } = mergeThreeWay({ a: 1, b: 1, c: 1 }, { c: 2, x: 1, b: 1, a: 1 }, { z: 1, b: 3, y: 1, a: 1, c: 1 });
+    expect(conflicts).toEqual([]);
+    expect(merged).toEqual({ c: 2, x: 1, b: 3, a: 1, z: 1, y: 1 });
+    expect(Object.keys(merged as object)).toEqual(["c", "x", "b", "a", "z", "y"]);
   });
 });

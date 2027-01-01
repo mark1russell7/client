@@ -177,7 +177,7 @@ export interface CollectionStorage<T> {
   clear(options?: StorageWriteOptions): Promise<void>;
 
   /**
-   * This method changes one item in one step. The fields are a JSON Merge Patch (RFC 7386): each
+   * This method changes one item in one step. The fields are a JSON Merge Patch (RFC 7396): each
    * field replaces the field of the item, an object field merges into an object field, and `null`
    * removes the field. Or they are the operations `{ $set, $unset, $remove, $insert }`: `$set` can
    * set `null` and nested field paths, and `$remove` and `$insert` move the elements of arrays.

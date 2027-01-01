@@ -99,7 +99,7 @@ describe("parseCsv", () => {
   });
 
   it("refuses a header with a name two times, and a row with more fields than the header", () => {
-    expect(() => parseCsv("a,a\n1,2\n", { header: true })).toThrow(/the column "a" two times/);
+    expect(() => parseCsv("a,a\n1,2\n", { header: true })).toThrow(/the column "a" two times\. Read the rows without header/);
     expect(() => parseCsv('a,b\n"1\n2",3\n4,5,6\n', { header: true })).toThrow(/the row at line 4 has 3 fields, and the header has 2/);
   });
 
@@ -123,6 +123,8 @@ describe("parseCsv", () => {
       expect(() => parseCsv("a", { quote })).toThrow(expect.objectContaining({ code: "INVALID_CSV" }));
     }
     expect(() => parseCsv("a", { quote: "'", delimiter: "'" })).toThrow(expect.objectContaining({ code: "INVALID_CSV" }));
+    // The comma is the default delimiter
+    expect(() => parseCsv("a", { quote: "," })).toThrow(expect.objectContaining({ code: "INVALID_CSV" }));
   });
 });
 
@@ -149,6 +151,28 @@ describe("stringifyCsv", () => {
     expect(parseCsv(text)).toEqual([["a"], [""], [""]]);
   });
 
+  it("puts quotes on a byte order mark at the start of the text, so that the parse keeps it", () => {
+    expect(stringifyCsv([["\uFEFFa", "\uFEFFb"], ["\uFEFFc"]])).toBe('"\uFEFFa",\uFEFFb\r\n\uFEFFc\r\n');
+    expect(parseCsv(stringifyCsv([["\uFEFFa"]]))).toEqual([["\uFEFFa"]]);
+    const rows = [{ "\uFEFFname": "x" }];
+    expect(parseCsv(stringifyCsv(rows), { header: true })).toEqual(rows);
+  });
+
+  it.each<[string, Parameters<typeof stringifyCsv>[0], Parameters<typeof stringifyCsv>[1], RegExp]>([
+    ["an array with no field", [["a"], []], {}, /row 2 has no field/],
+    ["an object with no field", [{}], {}, /row 1 has no field/],
+    ["a row with more fields than the names", [[1, 2], [1, 2, 3]], { columns: ["a", "b"] }, /row 2 has 3 fields/],
+    ["an equal name two times", [{ a: 1 }], { columns: ["a", "b", "a"] }, /column 3 has the name of a column before it/],
+    ["two names that the guard makes equal", [{ "=a": 1, "'=a": 2 }], { formulas: "escape" }, /column 2 has the name of a column before it/],
+  ])("refuses %s, because no text gives the rows again", (_name, rows, options, message) => {
+    expect(() => stringifyCsv(rows, options)).toThrow(expect.objectContaining({ code: "INVALID_CSV", message: expect.stringMatching(message) as unknown }));
+  });
+
+  it("writes each row without a check of the names when the text has no header", () => {
+    expect(stringifyCsv([[1, 2, 3]], { columns: ["a", "b"], header: false })).toBe("1,2,3\r\n");
+    expect(stringifyCsv([{ a: 1 }], { columns: ["a", "a"], header: false })).toBe("1,1\r\n");
+  });
+
   it("refuses rows that mix arrays and objects, and fields that are not values of a cell", () => {
     expect(() => stringifyCsv([["a"], { a: 1 }] as never)).toThrow(/all arrays or all objects/);
     expect(() => stringifyCsv([[{ a: 1 }]] as never)).toThrow(/field 1 of row 1 is not a string/);
@@ -157,12 +181,10 @@ describe("stringifyCsv", () => {
   });
 
   it("gives the rows again through parseCsv", () => {
-    const field = fc.string({ unit: fc.constantFrom("a", " ", ",", ";", '"', "\r", "\n", "\r\n", "﻿", "é", "\t") });
+    const field = fc.string({ unit: fc.constantFrom("a", " ", ",", ";", '"', "\r", "\n", "\r\n", "\uFEFF", "é", "\t") });
     fc.assert(
       fc.property(fc.array(fc.array(field, { minLength: 1, maxLength: 4 }), { maxLength: 5 }), fc.constantFrom(",", ";", "\t"), fc.constantFrom("\r\n" as const, "\n" as const), (rows, delimiter, lineBreak) => {
-        // A byte order mark at the start of the text is not data: the first field does not start with one
-        const safe = rows.map((row, index) => (index === 0 ? row.map((cell, column) => (column === 0 && cell.startsWith("﻿") ? `a${cell}` : cell)) : row));
-        expect(parseCsv(stringifyCsv(safe, { delimiter, lineBreak }), { delimiter })).toEqual(safe);
+        expect(parseCsv(stringifyCsv(rows, { delimiter, lineBreak }), { delimiter })).toEqual(rows);
       }),
       { numRuns: 500 },
     );
@@ -184,6 +206,27 @@ describe("formulaSafe and the option formulas", () => {
   it("puts a quote before a text that a spreadsheet reads as a formula", () => {
     for (const text of ["=1+2", "+1", "-2+3", "@SUM(A1)", "\tx", "\rx", "\nx", "=HYPERLINK(\"http://x\")"]) expect(formulaSafe(text)).toBe(`'${text}`);
     for (const text of ["", "a=1", "12", "'=1", " =1", "é"]) expect(formulaSafe(text)).toBe(text);
+  });
+
+  it.each([
+    ["a;=1+2", "a;'=1+2"],
+    ["a,+1", "a,'+1"],
+    ["a\t@x", "a\t'@x"],
+    ["a\n-1", "a\n'-1"],
+    ['a;"=1"', "a;'\"=1\""],
+    ["a;;=1;-2", "a;;'=1;'-2"],
+    ["=1;=2", "'=1;'=2"],
+    ["\uFF1D1", "'\uFF1D1"],
+    ["\uFF0B1", "'\uFF0B1"],
+    ["\uFF0D1", "'\uFF0D1"],
+    ["\uFF20x", "'\uFF20x"],
+    ["a;\uFF1D1", "a;'\uFF1D1"],
+  ])("guards a formula after a separator in the text, and the full-width signs: %j", (text, safe) => {
+    expect(formulaSafe(text)).toBe(safe);
+  });
+
+  it("keeps a text with a separator and no formula sign after it", () => {
+    for (const text of ["a;b", "one, two", "a-b;c+d", "x@y.example", "1;2"]) expect(formulaSafe(text)).toBe(text);
   });
 
   it("keeps each text as it is by default", () => {

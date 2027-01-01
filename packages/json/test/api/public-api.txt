@@ -18,8 +18,11 @@ JsonDiffInput: .#JsonDiffInput
 JsonDiffOutput: .#JsonDiffOutput
 JsonError: .#JsonError
 type JsonErrorCode: .#JsonErrorCode
+type JsonInput: .#JsonInput
 JsonMergeInput: .#JsonMergeInput
 JsonMergeOutput: .#JsonMergeOutput
+JsonMergeThreeWayInput: .#JsonMergeThreeWayInput
+JsonMergeThreeWayOutput: .#JsonMergeThreeWayOutput
 JsonPatchInput: .#JsonPatchInput
 JsonPatchOutput: .#JsonPatchOutput
 JsonQueryInput: .#JsonQueryInput
@@ -33,6 +36,7 @@ PROTOTYPE_KEYS: .#PROTOTYPE_KEYS
 type PatchOperation: .#PatchOperation
 type PathMatch: .#PathMatch
 type PathStep: .#PathStep
+type PrototypeKeyOptions: .#PrototypeKeyOptions
 type ThreeWayConflict: .#ThreeWayConflict
 type ThreeWayResult: .#ThreeWayResult
 type ValidationIssue: .#ValidationIssue
@@ -57,6 +61,7 @@ isPlainObject: .#isPlainObject
 jsonDiff: .#jsonDiff
 jsonEqual: .#jsonEqual
 jsonMerge: .#jsonMerge
+jsonMergeThreeWay: .#jsonMergeThreeWay
 jsonModule: .#jsonModule
 jsonPatch: .#jsonPatch
 jsonQuery: .#jsonQuery
@@ -112,13 +117,8 @@ stringifyCsv: .#stringifyCsv
 export type CsvCell = string | number | boolean | null | undefined;
 
 ### .#CsvParseInput
-export interface CsvParseInput {
+export interface CsvParseInput extends CsvParseOptions {
     text: string;
-    header?: boolean | undefined;
-    delimiter?: string | undefined;
-    trim?: boolean | undefined;
-    skipEmptyLines?: boolean | undefined;
-    quote?: string | undefined;
 }
 
 ### .#CsvParseOptions
@@ -139,13 +139,8 @@ export interface CsvParseOutput {
 export type CsvRecord = Record<string, string>;
 
 ### .#CsvStringifyInput
-export interface CsvStringifyInput {
+export interface CsvStringifyInput extends CsvStringifyOptions {
     rows: unknown[];
-    columns?: string[] | undefined;
-    header?: boolean | undefined;
-    delimiter?: string | undefined;
-    lineBreak?: "\r\n" | "\n" | undefined;
-    formulas?: "keep" | "escape" | undefined;
 }
 
 ### .#CsvStringifyOptions
@@ -191,6 +186,9 @@ export type JsonErrorCode =
  | "INVALID_SCHEMA"
  | "INVALID_CSV";
 
+### .#JsonInput
+export type JsonInput = ReadonlyJsonValue;
+
 ### .#JsonMergeInput
 export interface JsonMergeInput {
     target: unknown;
@@ -200,6 +198,24 @@ export interface JsonMergeInput {
 ### .#JsonMergeOutput
 export interface JsonMergeOutput {
     value?: unknown;
+}
+
+### .#JsonMergeThreeWayInput
+export interface JsonMergeThreeWayInput {
+    base?: unknown;
+    ours?: unknown;
+    theirs?: unknown;
+}
+
+### .#JsonMergeThreeWayOutput
+export interface JsonMergeThreeWayOutput {
+    merged?: unknown;
+    conflicts: Array<{
+        path: string;
+        base?: unknown;
+        ours?: unknown;
+        theirs?: unknown;
+    }>;
 }
 
 ### .#JsonPatchInput
@@ -218,6 +234,7 @@ export interface JsonQueryInput {
     value: unknown;
     pointer?: string | undefined;
     path?: string | undefined;
+    matchValues?: boolean | undefined;
 }
 
 ### .#JsonQueryOutput
@@ -252,9 +269,9 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | {
 };
 
 ### .#Lookup
-export type Lookup = {
+export type Lookup<V = JsonValue> = {
     readonly found: true;
-    readonly value: JsonValue;
+    readonly value: V;
 } | {
     readonly found: false;
 };
@@ -274,9 +291,9 @@ export interface PatchOperation {
 }
 
 ### .#PathMatch
-export interface PathMatch {
+export interface PathMatch<V = JsonValue> {
     readonly tokens: readonly (string | number)[];
-    readonly value: JsonValue;
+    readonly value: V;
 }
 
 ### .#PathStep
@@ -292,6 +309,11 @@ export type PathStep = {
     readonly kind: "wildcard";
     readonly deep: boolean;
 };
+
+### .#PrototypeKeyOptions
+export interface PrototypeKeyOptions {
+    readonly prototypeKeys?: "refuse" | "read" | undefined;
+}
 
 ### .#ThreeWayConflict
 export interface ThreeWayConflict {
@@ -337,11 +359,8 @@ export interface YamlParseOutput {
 }
 
 ### .#YamlStringifyInput
-export interface YamlStringifyInput {
+export interface YamlStringifyInput extends YamlStringifyOptions {
     value: unknown;
-    indent?: number | undefined;
-    lineWidth?: number | undefined;
-    sortKeys?: boolean | undefined;
 }
 
 ### .#YamlStringifyOptions
@@ -357,7 +376,7 @@ export interface YamlStringifyOutput {
 }
 
 ### .#applyPatch
-export declare function applyPatch(value: JsonValue, operations: readonly PatchOperation[]): JsonValue;
+export declare function applyPatch(value: JsonInput, operations: readonly PatchOperation[]): JsonValue;
 
 ### .#arrayIndex
 export declare function arrayIndex(token: string): number | undefined;
@@ -367,6 +386,7 @@ export declare function assertJson(value: unknown, label: string): asserts value
 
 ### .#cloneJson
 export declare function cloneJson<T extends JsonValue>(value: T): T;
+export declare function cloneJson(value: JsonInput): JsonValue;
 
 ### .#csvParse
 export declare function csvParse(input: CsvParseInput): Promise<CsvParseOutput>;
@@ -375,7 +395,7 @@ export declare function csvParse(input: CsvParseInput): Promise<CsvParseOutput>;
 export declare function csvStringify(input: CsvStringifyInput): Promise<CsvStringifyOutput>;
 
 ### .#diffJson
-export declare function diffJson(a: JsonValue, b: JsonValue): PatchOperation[];
+export declare function diffJson(a: JsonInput, b: JsonInput): PatchOperation[];
 
 ### .#escapeToken
 export declare function escapeToken(token: string | number): string;
@@ -393,10 +413,13 @@ export declare function isPlainObject(value: unknown): value is Record<string, u
 export declare function jsonDiff(input: JsonDiffInput): Promise<JsonDiffOutput>;
 
 ### .#jsonEqual
-export declare function jsonEqual(a: JsonValue, b: JsonValue): boolean;
+export declare function jsonEqual(a: JsonInput, b: JsonInput): boolean;
 
 ### .#jsonMerge
 export declare function jsonMerge(input: JsonMergeInput): Promise<JsonMergeOutput>;
+
+### .#jsonMergeThreeWay
+export declare function jsonMergeThreeWay(input: JsonMergeThreeWayInput): Promise<JsonMergeThreeWayOutput>;
 
 ### .#jsonModule
 export declare const jsonModule: ProcedureModule;
@@ -412,12 +435,13 @@ export declare function jsonValidate(input: JsonValidateInput): Promise<JsonVali
 
 ### .#lookup
 export declare function lookup(value: JsonValue, tokens: readonly string[]): Lookup;
+export declare function lookup(value: JsonInput, tokens: readonly string[]): Lookup<JsonInput>;
 
 ### .#mergePatch
-export declare function mergePatch(target: JsonValue, patch: JsonValue): JsonValue;
+export declare function mergePatch(target: JsonInput, patch: JsonInput): JsonValue;
 
 ### .#mergeThreeWay
-export declare function mergeThreeWay(base: JsonValue | undefined, ours: JsonValue | undefined, theirs: JsonValue | undefined): ThreeWayResult;
+export declare function mergeThreeWay(base: JsonInput | undefined, ours: JsonInput | undefined, theirs: JsonInput | undefined): ThreeWayResult;
 
 ### .#parseCsv
 export declare function parseCsv(text: string, options: CsvParseOptions & {
@@ -432,16 +456,17 @@ export declare function parseCsv(text: string, options?: CsvParseOptions): strin
 export declare function parseJsonOrUndefined(text: string): JsonValue | undefined;
 
 ### .#parsePath
-export declare function parsePath(path: string): PathStep[];
+export declare function parsePath(path: string, options?: PrototypeKeyOptions): PathStep[];
 
 ### .#parsePointer
-export declare function parsePointer(pointer: string, label?: string): string[];
+export declare function parsePointer(pointer: string, label?: string, options?: PrototypeKeyOptions): string[];
 
 ### .#parseYaml
 export declare function parseYaml(text: string, options?: YamlParseOptions): JsonValue;
 
 ### .#queryPath
 export declare function queryPath(value: JsonValue, path: string): PathMatch[];
+export declare function queryPath(value: JsonInput, path: string): PathMatch<JsonInput>[];
 
 ### .#registerJsonProcedures
 export declare const registerJsonProcedures: PackageDefinition["register"];
@@ -450,10 +475,10 @@ export declare const registerJsonProcedures: PackageDefinition["register"];
 export declare function stringifyCsv(rows: readonly (readonly CsvCell[])[] | readonly Readonly<Record<string, CsvCell>>[], options?: CsvStringifyOptions): string;
 
 ### .#stringifyYaml
-export declare function stringifyYaml(value: JsonValue, options?: YamlStringifyOptions): string;
+export declare function stringifyYaml(value: JsonInput, options?: YamlStringifyOptions): string;
 
 ### .#validateJson
-export declare function validateJson(value: JsonValue, schema: unknown): ValidationResult;
+export declare function validateJson(value: JsonInput, schema: unknown): ValidationResult;
 
 ### .#yamlParse
 export declare function yamlParse(input: YamlParseInput): Promise<YamlParseOutput>;
