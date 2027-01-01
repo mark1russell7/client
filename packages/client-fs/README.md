@@ -247,7 +247,7 @@ Each file procedure ends at the abort of the signal of its call. The error has t
 - The call keeps the hold of its root until that operation ends.
 - A long work stops between two parts: a read, a hash, a walk, a copy or a delete of a folder. A stopped delete leaves the other entries. A stopped copy or move removes its part, and the destination stays as it was.
 - A stopped `fs.write` can leave a part of the content. `fs.write.json` leaves the old file or the new file.
-- A search of `fs.glob` stops between two entries. It lets the other work of the process run each 10 milliseconds, so the abort arrives.
+- A search of `fs.glob` stops between two entries, or between two ignore patterns. It lets the other work of the process run each 10 milliseconds, so the abort arrives.
 
 ## A pipe, a socket and a device
 
@@ -770,7 +770,7 @@ Find files matching a glob pattern. One search gives the matches for each combin
 | 100 milliseconds for one match, and 2 seconds for all the slow matches of a search | `ERR_FS_PATTERN_TOO_SLOW` |
 | `maxEntries` of the caller, or `entries` of the host | `ERR_FS_TOO_MANY_ENTRIES` |
 
-**The folders that the search cannot read.** A `cwd` that does not exist gives the error `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`. Another folder that the system does not let the search read is in `skipped`. Thus an empty list of matches with no `skipped` is the whole answer.
+**The folders that the search cannot read.** A `cwd` that does not exist gives the error `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`. Another folder that the system does not let the search read is in `skipped`. A link is there too when a closed folder is on the way to its target. Thus an empty list of matches with no `skipped` is the whole answer.
 
 ```typescript
 const result = await client.exec(

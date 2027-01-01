@@ -78,7 +78,13 @@ export function stepsOf({ alternatives, deep, names }: PatternStars, path: strin
 export class MatchTime {
   #left = SEARCH_MS;
   #turn = performance.now();
+  readonly #stop: () => void;
   #script: { readonly run: Script; readonly context: { match?: () => boolean } } | undefined;
+
+  /** `stop` throws when the search must end. Each turn calls it. */
+  constructor(stop: () => void = () => {}) {
+    this.#stop = stop;
+  }
 
   /** This function tells if a path matches. `steps` is the estimate of `stepsOf()`. */
   test(expression: RegExp, path: string, steps: number): boolean {
@@ -98,10 +104,15 @@ export class MatchTime {
     }
   }
 
-  /** This function lets the other work of the process run when the search worked for 10 milliseconds. Thus an abort arrives. */
+  /** This function tells if the search worked for 10 milliseconds since the last turn. */
+  isDue(): boolean {
+    return performance.now() - this.#turn >= TURN_MS;
+  }
+
+  /** This function lets the other work of the process run. Thus an abort arrives, and it ends the search here. */
   async turn(): Promise<void> {
-    if (performance.now() - this.#turn < TURN_MS) return;
     await nextTurn();
     this.#turn = performance.now();
+    this.#stop();
   }
 }

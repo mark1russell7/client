@@ -11,7 +11,8 @@ import fc from "fast-check";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { rootedHandlers } from "../../handlers.js";
 import { glob } from "./glob.js";
-import { starsOf, stepsOf } from "./match-time.js";
+import { MatchTime, starsOf, stepsOf } from "./match-time.js";
+import { ignoreOf } from "./pattern.js";
 import { alternativesOf, PATTERN_LIMITS } from "./pattern-limits.js";
 
 let folder: string;
@@ -51,6 +52,15 @@ describe.each(ENGINES)("a pattern that the search refuses, with %s", (_name, sea
       if (code !== "FORBIDDEN") await expect(search("*", { ignore: [pattern] })).rejects.toMatchObject({ code });
     },
   );
+
+  it("refuses a .. after a wildcard in an absolute pattern too", async () => {
+    makeFiles("a.ts");
+    const pattern = `${folder}/**/../a.ts`;
+    // With a root, a pattern that goes up is first a pattern outside the root
+    await expect(search(pattern)).rejects.toMatchObject({ code: _name === "a root" ? "FORBIDDEN" : "ERR_FS_BAD_PATTERN" });
+    await expect(search("*", { ignore: [pattern] })).rejects.toMatchObject({ code: "ERR_FS_BAD_PATTERN" });
+    if (_name === "no root") expect((await search(`${folder}/sub/../*.ts`)).matches).toEqual(["a.ts"]);
+  });
 
   it.each([
     ["letters", "a".repeat(PATTERN_LIMITS.letters + 1)],
@@ -136,6 +146,24 @@ describe("the time of a match", () => {
       clearImmediate(work);
       clock.mockRestore();
     }
+  });
+});
+
+describe("the turns of a search", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("gives a turn between two ignore patterns, and the abort ends the search there", async () => {
+    // A clock that goes 10 ms at each read, so each look finds that a turn is due
+    let reads = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (reads += 1) * 10);
+    let turns = 0;
+    const time = new MatchTime(() => {
+      turns += 1;
+      if (turns === 3) throw new Error("stopped");
+    });
+    const isIgnored = ignoreOf(["b", "c", "d", "e", "f"], folder, time);
+    await expect(isIgnored("a", true)).rejects.toThrow("stopped");
+    expect(turns).toBe(3);
   });
 });
 
