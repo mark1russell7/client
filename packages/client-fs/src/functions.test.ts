@@ -14,7 +14,7 @@ import { listFolder } from "./procedures/fs/readdir.js";
 import { ReaddirOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
-const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "", rival: "" }));
+const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "", rival: "", gone: "" }));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -34,6 +34,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const list = (async (...args: Parameters<typeof actual.readdir>) => {
     calls.folders.push(String(args[0]));
     const entries = await actual.readdir(...args);
+    // Another process removes this folder directly after the list of its parent
+    if (calls.gone !== "") await actual.rm(calls.gone, { recursive: true, force: true });
     return calls.disorder ? [...entries].reverse() : entries;
   }) as unknown as typeof actual.readdir;
   const make = (async (...args: Parameters<typeof actual.mkdir>) => {
@@ -51,7 +53,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "client-fs-functions-"));
-  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [], drive: "", rival: "" });
+  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [], drive: "", rival: "", gone: "" });
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -137,6 +139,16 @@ describe("fs.readdir", () => {
     });
     expect(output.entries.map((entry) => [entry.name, entry.stats?.size])).toEqual([["a", 1], ["gone", undefined], ["z", 1]]);
     expect(ReaddirOutputSchema.parse(output)).toEqual(output);
+  });
+
+  it("keeps a subfolder that goes away before the list opens it, and gives the other entries", async () => {
+    for (const name of ["a", "gone/deep"]) mkdirSync(join(root, name), { recursive: true });
+    writeFileSync(join(root, "a", "file"), "12345");
+    calls.gone = join(root, "gone");
+    const { entries } = await readdir({ path: root, recursive: true, includeStats: true });
+    expect(entries.map((entry) => [entry.name, entry.stats?.type])).toEqual([["a", "directory"], ["file", "file"], ["gone", undefined]]);
+    // The folder of the call itself must exist
+    await expect(readdir({ path: join(root, "gone"), recursive: true })).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("gives each other error of the stats", async () => {
