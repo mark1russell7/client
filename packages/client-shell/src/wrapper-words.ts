@@ -19,14 +19,15 @@ const set = (text: string): ReadonlySet<string> => new Set(text.split(" ").filte
 
 const wrapper = (values = "", positional = 0, stops = "", texts = ""): Wrapper => ({ values: set(values), positional, stops: set(stops), texts: set(texts) });
 
+// An option with an optional value, for example `--max-lines[=N]` of `xargs`, takes no word, so it is not here
 const WRAPPERS: ReadonlyMap<string, Wrapper> = new Map([
   ["builtin", wrapper()],
-  ["chrt", wrapper("-T -P -D", 1, "-p -m")],
+  ["chrt", wrapper("-T -P -D --sched-runtime --sched-period --sched-deadline", 1, "-p -m --pid --max")],
   ["command", wrapper("", 0, "-v -V")],
   ["doas", wrapper("-a -C -u")],
-  ["env", wrapper("-u --unset -C --chdir", 0, "", "-S --split-string")],
+  ["env", wrapper("-a --argv0 -u --unset -C --chdir", 0, "", "-S --split-string")],
   ["exec", wrapper("-a")],
-  ["flock", wrapper("-w --timeout -E --conflict-exit-code", 1, "", "-c --command")],
+  ["flock", wrapper("-w --wait --timeout -E --conflict-exit-code", 1, "", "-c --command")],
   ["ionice", wrapper("-c --class -n --classdata", 0, "-p -P -u --pid --pgid --uid")],
   ["nice", wrapper("-n --adjustment")],
   ["nohup", wrapper()],
@@ -36,7 +37,7 @@ const WRAPPERS: ReadonlyMap<string, Wrapper> = new Map([
   ["taskset", wrapper("", 1, "-p --pid")],
   ["time", wrapper("-f --format -o --output")],
   ["timeout", wrapper("-k --kill-after -s --signal", 1)],
-  ["xargs", wrapper("-a --arg-file -d --delimiter -E -I -L --max-lines -n --max-args -P --max-procs --process-slot-var -s --max-chars")],
+  ["xargs", wrapper("-a --arg-file -d --delimiter -E -I -L -n --max-args -P --max-procs --process-slot-var -s --max-chars")],
 ]);
 
 /** The shells. With `-c`, the first word after the options is a text of commands. */

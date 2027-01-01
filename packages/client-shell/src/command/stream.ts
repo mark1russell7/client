@@ -14,6 +14,7 @@ import { unknownEncoding, withTraceEnv } from "./run.js";
 import { startChild, type SpawnOptions } from "./spawn.js";
 import { startTimeLimit, timeLimitFault } from "./time-limit.js";
 import { startCommandSpan } from "./trace.js";
+import { byteLimitFault } from "./byte-limit.js";
 import { endCommand, stopSignal } from "./tree-kill.js";
 
 /** One item of a stream: an output line, or the exit of the program (the last item). */
@@ -72,7 +73,7 @@ export async function* streamCommand(
   const encoding = options.encoding ?? "utf8";
   // An unknown encoding starts nothing: the decoders below are made after the start of the program
   if (!Buffer.isEncoding(encoding)) throw new TypeError(unknownEncoding(encoding));
-  const fault = timeLimitFault("timeout", options.timeout) ?? timeLimitFault("killGraceMs", options.killGraceMs);
+  const fault = timeLimitFault("timeout", options.timeout) ?? timeLimitFault("killGraceMs", options.killGraceMs) ?? byteLimitFault("maxLineLength", options.maxLineLength, 1);
   if (fault !== undefined) throw new RangeError(fault);
 
   const items: CommandStreamItem[] = [];

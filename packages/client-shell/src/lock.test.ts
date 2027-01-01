@@ -282,6 +282,34 @@ describe("removeIfSame", () => {
     expect(existsSync(removalLock(file))).toBe(false);
   });
 
+  it("leaves a file that its holder renewed after the waiter read its age", () => {
+    const file = join(temp(), "x.lock");
+    const text = lockText(owner({}));
+    writeFileSync(file, text);
+    expect(removeIfSame(file, text, 1_000)).toBe(false);
+    expect(readFileSync(file, "utf8")).toBe(text);
+    age(file, 5_000);
+    expect(removeIfSame(file, text, 1_000)).toBe(true);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("has no part in a wait that found an old lock: the renewed lock stays", () => {
+    const file = join(temp(), "x.lock");
+    const text = lockText(owner({ host: "another-computer" }));
+    writeFileSync(file, text);
+    age(file, 60_000);
+    // The holder renews its lock between the first read of the waiter and the removal
+    let renewed = false;
+    vi.mocked(readFileSync).mockImplementation(((path: string, options: unknown) => {
+      const out = realRead(path, options as BufferEncoding);
+      if (path === file && renewed) age(file, 0);
+      if (path === file) renewed = true;
+      return out;
+    }) as typeof readFileSync);
+    expect(acquireLock(file, { ...POLICY, staleMs: 10_000, tries: 0, pauseMs: 1 }).next()).toEqual({ done: true, value: null });
+    expect(realRead(file, "utf8")).toBe(text);
+  });
+
   it("tells that a missing file is gone, also in a missing folder", () => {
     const dir = temp();
     expect(removeIfSame(join(dir, "x.lock"), "text")).toBe(true);
@@ -407,6 +435,17 @@ describe("the end of a wait", () => {
     const wait = acquireLockAsync(file, { ...policy, signal: stop.signal }, () => true);
     stop.abort(new Error("no more need"));
     await expect(wait).rejects.toThrow("no more need");
+    expect(await ends()).toEqual(["abandoned"]);
+    // An abort also ends the question for the start time of the owner
+    const asked = join(temp(), "z.lock");
+    writeFileSync(asked, lockText(owner({ pid: 4_000_008 })));
+    age(asked, 5_000);
+    const ask = new AbortController();
+    const question = acquireLockAsync(asked, { ...policy, staleMs: 60_000, checkAfterMs: 1_000, signal: ask.signal }, () => true, () => {
+      ask.abort(new Error("no more questions"));
+      return new Promise<number | null>(() => undefined);
+    });
+    await expect(question).rejects.toThrow("no more questions");
     expect(await ends()).toEqual(["abandoned"]);
     // A signal that aborted before the wait: no lock
     const free = join(temp(), "y.lock");

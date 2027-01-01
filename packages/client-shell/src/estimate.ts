@@ -215,7 +215,7 @@ function isWordsEnd(raw: string, i: number): boolean {
  * - a program that a script, an alias, a function, a hook or a tool starts: `./push.sh`, `npm run push`, `git -c alias.x='!git push' x`,
  * - a program in the arguments of a tool with its own rule: `find . -exec git`, `parallel git`, `watch git`, `npx`, `ssh host git`,
  * - a text that comes from a file, a pipe or a variable: `echo git push | sh`, `bash <<< "git push"`, `eval "$COMMAND"`,
- * - a wrapper with more than 8 wrappers around it. The result is then not exact.
+ * - a wrapper with more than 8 wrappers around it, or after 1,000,000 characters of nested commands. The result is then not exact.
  */
 export function programCalls(cmd: string, program: string): string[][] {
   return readProgramCalls(cmd, program).calls;
@@ -223,12 +223,30 @@ export function programCalls(cmd: string, program: string): string[][] {
 
 /** This function gives the calls of `programCalls`, and tells if they are exact. A program with an empty base name has no call. */
 export function readProgramCalls(cmd: string, program: string): ProgramCalls {
-  const { calls, exact } = readCalls(cmd, nameOf(program), 0);
+  const { calls, exact } = readCalls(cmd, nameOf(program), { depth: 0, base: 0, seen: new Set(), budget: { left: Math.max(READ_TEXT, MAX_WRAPPERS * cmd.length) } });
   return { calls: calls.map(({ words }) => words), exact };
 }
 
 /** The most wrappers around one program. With the limit, the time of `sudo sudo sudo ...` stays short. */
 const MAX_WRAPPERS = 8;
+
+/**
+ * The most characters that the reads of the commands in wrappers share, or `MAX_WRAPPERS` times the text when that is more.
+ * A substitution in the text of `sh -c` is a command of two texts, so `sh -c "$(sh -c "$(...)")"` doubles the work at each level.
+ */
+const READ_TEXT = 1_000_000;
+
+/** The place of a text in the first text, and the limits of the reads. */
+interface Nesting {
+  /** The count of the wrappers around the text */
+  readonly depth: number;
+  /** The index of the text in the text whose names `seen` has */
+  readonly base: number;
+  /** The index of each name that a read had already. The command of a wrapper holds the substitutions of the outer text one more time. */
+  readonly seen: Set<number>;
+  /** The characters that the reads can still have */
+  readonly budget: { left: number };
+}
 
 /** One call: the index after the name of the program, and its words. */
 interface FoundCall {
@@ -280,8 +298,8 @@ function innerCommand(cmd: string, wrapperName: string, at: number, limit: numbe
 /** This function gives the calls in the order of their places. */
 const sorted = (calls: ReadonlyMap<number, string[]>): FoundCall[] => [...calls].map(([at, words]) => ({ at, words })).sort((a, b) => a.at - b.at);
 
-/** This function gives the calls of `readProgramCalls` with their places. `depth` is the count of the wrappers around the text. */
-function readCalls(cmd: string, name: string, depth: number): { readonly calls: FoundCall[]; readonly exact: boolean } {
+/** This function gives the calls of `readProgramCalls` with their places. */
+function readCalls(cmd: string, name: string, { depth, base, seen, budget: reads }: Nesting): { readonly calls: FoundCall[]; readonly exact: boolean } {
   const scan = scanCommand(cmd);
   const limit = scan.unsureAt ?? cmd.length;
   let exact = scan.unsureAt === undefined;
@@ -291,6 +309,8 @@ function readCalls(cmd: string, name: string, depth: number): { readonly calls: 
   const inner: InnerCommand[] = [];
   for (const command of scan.commands) {
     for (const word of command.names) {
+      if (seen.has(base + word.from)) continue;
+      seen.add(base + word.from);
       const raw = cmd.slice(word.from, word.to);
       const wrapperName = nameOf(word.text);
       // After a form that is not known, each name is a call already
@@ -314,14 +334,17 @@ function readCalls(cmd: string, name: string, depth: number): { readonly calls: 
     if (!sure) budget -= end - at;
     return [at, words];
   }));
-  if (inner.length > 0 && depth >= MAX_WRAPPERS) return { calls: sorted(calls), exact: false };
   // The texts come last: `scanCommand` keeps the tokens of one text only
   for (const { text, from, same } of inner) {
-    const result = readCalls(text, name, depth + 1);
+    if (depth >= MAX_WRAPPERS || reads.left < text.length) {
+      exact = false;
+      continue;
+    }
+    reads.left -= text.length;
+    const result = readCalls(text, name, { depth: depth + 1, base: same ? base + from : 0, seen: same ? seen : new Set(), budget: reads });
     if (!result.exact) exact = false;
     for (const [i, call] of result.calls.entries()) {
-      // A substitution in the words of a wrapper is a command of both texts: one place, so one call. The calls of a text of its
-      // own have places between two indexes, in their order.
+      // The calls of a text of its own have places between two indexes, in their order
       const at = from + (same ? call.at : (i + 1) / (result.calls.length + 1));
       if (!calls.has(at)) calls.set(at, call.words);
     }

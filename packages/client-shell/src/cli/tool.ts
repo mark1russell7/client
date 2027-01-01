@@ -18,7 +18,7 @@ import { jobLeaseOf, leasedCommand, type ProcedureContext } from "@procedures/cl
 import { cliArg, parseJsonDocument } from "./argv.js";
 import { endWords, outcomeOf, stopWords, type CommandOutcome } from "../command/outcome.js";
 import type { CliToolJsonOutput, CliToolOutput } from "./output.js";
-import { startErrorCode } from "../command/spawn.js";
+import { startError, startErrorCode } from "../command/spawn.js";
 import { CLI_TOOL_ATTRIBUTES, startCliToolCommand, type CliToolAttributeValue } from "./telemetry.js";
 import type { CliProgram } from "./program.js";
 
@@ -133,7 +133,7 @@ export interface CliTool {
   call(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
   /** This function runs a command and gives its result. It does not throw: an error gives exit code 1 and its message as `stderr`. */
   run(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
-  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command, a cut output and an output at which `parse` throws give no `data`. It does not throw. */
+  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command, a cut output and an output at which `parse` throws give no `data`. `dataError` has the error of a `parse` that fails for another reason than a `SyntaxError`. It does not throw. */
   runJson(args: readonly string[], options: CliRunOptions, ctx: CliToolContext, parse?: (stdout: string) => unknown): Promise<CliToolJsonOutput>;
   /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0, for a stopped command and for a cut output. */
   output(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<string>;
@@ -230,8 +230,9 @@ export function defineCliTool(options: CliToolOptions): CliTool {
       try {
         const data = parse(result.stdout);
         if (data !== undefined) result.data = data;
-      } catch {
-        // An output that the function of the caller cannot read has no data, as an output that is not JSON
+      } catch (error) {
+        // An output that is not JSON is an answer. Another error is a fault of the function, and the caller must see it
+        if (!(error instanceof SyntaxError)) result.dataError = startError(error);
       }
       return result;
     },

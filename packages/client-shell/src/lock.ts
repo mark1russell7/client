@@ -161,9 +161,7 @@ const POWERSHELL_ARGS = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"]
 /** This function gives the start time of a process on Linux from `/proc`, or null. It starts no process. */
 function linuxStart(pid: number): number | null {
   try {
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    // The name of the command is in parentheses and can hold spaces. Field 22, the start, is field 20 after the name.
-    const ticks = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]);
+    const ticks = readProcStat(pid)?.startTicks ?? NaN;
     const uptime = Number(readFileSync("/proc/uptime", "utf8").split(" ")[0]);
     if (!Number.isFinite(ticks) || !Number.isFinite(uptime)) return null;
     // The kernel counts the start in ticks after the boot, with 100 ticks in each second (USER_HZ).
@@ -308,8 +306,9 @@ let exitHandler = false;
  * This function removes a lock file only when it holds this text. It tells if the file is gone.
  * The read and the delete occur while it holds the removal lock, so no other removal occurs between them.
  * When another removal holds the removal lock for more than `REMOVE_WAIT_MS`, the file stays, and the result is false.
+ * With `olderThanMs`, a younger file stays too: its holder renewed it after the waiter read its age.
  */
-export function removeIfSame(file: string, text: string): boolean {
+export function removeIfSame(file: string, text: string, olderThanMs: number = -Infinity): boolean {
   try {
     if (!takeRemoval(file)) return false;
   } catch (error) {
@@ -318,6 +317,7 @@ export function removeIfSame(file: string, text: string): boolean {
   }
   try {
     if (readFileSync(file, "utf8") !== text) return false;
+    if (Date.now() - statSync(file).mtimeMs <= olderThanMs) return false;
     rmSync(file, { force: true });
     return true;
   } catch (error) {
@@ -397,7 +397,7 @@ export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: numbe
         verdict = judgeLock(found, policy, runs, started);
       }
       // A removal that fails waits as a live lock does, so the loop does not turn without a pause.
-      if (verdict.kind === "free" && removeIfSame(file, found.text)) {
+      if (verdict.kind === "free" && removeIfSame(file, found.text, verdict.reason === "stale" ? policy.staleMs : undefined)) {
         wait.freed(verdict.reason, found.ageMs);
         continue;
       }
@@ -445,7 +445,7 @@ export async function acquireLockUnless(file: string, policy: WaitPolicy, done: 
       const step = next.value;
       let answer: number | null | undefined;
       if (step.kind === "start") {
-        answer = await startOf(step.pid);
+        answer = await unlessAborted(startOf(step.pid), signal);
       } else {
         if (done()) {
           steps.return(null);
@@ -495,13 +495,13 @@ function renewLock(file: string, text: string, staleMs: number, lost: (error: Er
   return () => clearInterval(timer);
 }
 
-/** This function waits for the work before this one in the line. An abort ends the wait. */
-async function myTurn(before: Promise<void>, signal: AbortSignal | undefined): Promise<void> {
+/** This function gives the value of a promise. An abort ends the wait for it, and the function throws the reason of the abort. */
+async function unlessAborted<T>(before: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (signal === undefined) return before;
   signal.throwIfAborted();
   const over = new AbortController();
   try {
-    await Promise.race([before, new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true, signal: over.signal }))]);
+    return await Promise.race([before, new Promise<never>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true, signal: over.signal }))]);
   } finally {
     over.abort();
   }
@@ -518,7 +518,7 @@ async function myTurn(before: Promise<void>, signal: AbortSignal | undefined): P
 export function withFileLock<T>(file: string, policy: WaitPolicy, work: (lost: AbortSignal) => Promise<T>, busy: () => Error): Promise<T> {
   file = resolve(file);
   const before = lines.get(file) ?? Promise.resolve();
-  const done = myTurn(before, policy.signal).then(async () => {
+  const done = unlessAborted(before, policy.signal).then(async () => {
     const text = await acquireLockAsync(file, policy);
     if (text === null) throw busy();
     const lost = new AbortController();

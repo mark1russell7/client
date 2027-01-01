@@ -3,7 +3,7 @@
  * The tests start small Node scripts, so they run the same on Windows and elsewhere.
  */
 
-import { afterEach, describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
@@ -351,6 +351,16 @@ describe("runCommand", () => {
 });
 
 describe("streamCommand", () => {
+  it.each([0, -1, Number.NaN])("refuses the longest line %s before the program starts", async (maxLineLength) => {
+    // The span and the start of the program read the arguments, so no read tells that nothing started
+    const args = vi.fn(() => ["-e", ""]);
+    const read = async (): Promise<void> => {
+      for await (const item of streamCommand(process.execPath, { maxLineLength, get args() { return args(); } })) expect(item).toBeUndefined();
+    };
+    await expect(read()).rejects.toThrow(RangeError);
+    expect(args).not.toHaveBeenCalled();
+  });
+
   it("gives each line while the program runs, then the exit", async () => {
     const items: CommandStreamItem[] = [];
     for await (const item of streamCommand(process.execPath, { args: ["-e", "console.log('a'); console.error('b'); console.log('c')"] })) {

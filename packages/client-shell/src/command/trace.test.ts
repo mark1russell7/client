@@ -186,6 +186,12 @@ describe("the span of a command, with an SDK", () => {
     for (const span of [known!, unknown!]) expect(exported(span)).not.toContain(SECRET);
   });
 
+  it("takes the operation of the input of shell.run and shell.stream", async () => {
+    await shellRun(ShellRunInputSchema.parse({ command: process.execPath, args: ["-e", ""], operation: "probe" }));
+    for await (const item of shellStream(ShellStreamInputSchema.parse({ command: process.execPath, args: ["-e", ""], operation: "watch" }))) expect(item).toBeDefined();
+    expect((await commandSpans()).map((span) => span.attributes[COMMAND_SPAN_ATTRIBUTES.operation])).toEqual(["probe", "watch"]);
+  });
+
   it("takes the operation of the caller, for a program with no list and for a known one", async () => {
     await runCommand(process.execPath, { args: ["-e", ""], operation: "probe" });
     await runCommand("git", { args: ["check-ref-format", "refs/heads/a"], operation: "check" });

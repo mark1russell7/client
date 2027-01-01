@@ -456,6 +456,7 @@ export declare class CliToolError extends Error {
 ### .#CliToolJsonOutput
 export interface CliToolJsonOutput extends CliToolOutput {
     data?: unknown;
+    dataError?: string;
 }
 
 ### .#CliToolOptions
@@ -1477,7 +1478,7 @@ export declare function releaseLock(file: string, text: string): void;
 export declare const removalLock: (file: string) => string;
 
 ### ./lock#removeIfSame
-export declare function removeIfSame(file: string, text: string): boolean;
+export declare function removeIfSame(file: string, text: string, olderThanMs?: number): boolean;
 
 ### ./lock#selfOwner
 export declare function selfOwner(now?: Date): LockOwner;

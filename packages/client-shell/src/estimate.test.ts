@@ -357,6 +357,20 @@ describe("a form that hides no call", () => {
 });
 
 describe("a program that a wrapper starts", () => {
+  // Each read of a nested command costs its characters, so the count of the characters is the work. A clock would depend on the load of the computer
+  it.each([["sudo", "sudo a $(", ")"], ["sh -c", 'sh -c "$(', ')"']])("has a limit for the work of many %s in substitutions", (_name, open, close) => {
+    for (const depth of [18, 60, 2_000]) {
+      const text = `${open.repeat(depth)}git a${close.repeat(depth)}`;
+      const calls = readProgramCalls(text, "git").calls;
+      expect(calls.length, String(depth)).toBeLessThanOrEqual(150_000);
+      expect(readProgramCalls(`git b; ${text}`, "git").calls[0]).toEqual(["b"]);
+    }
+  });
+
+  it("gives a program in a substitution of a wrapper one time", () => {
+    expect(readProgramCalls("sudo a $(sudo b $(sudo git x))", "git")).toEqual({ calls: [["x"]], exact: true });
+  });
+
   it.each<[string, string[][]]>([
     ["env git a; exec git b; nohup git c; command git d", [["a"], ["b"], ["c"], ["d"]]],
     // The options of the wrapper, their values, an assignment and a redirection come before the program.
@@ -367,6 +381,10 @@ describe("a program that a wrapper starts", () => {
     ["nice -n 5 2>f git a; ionice -c3 git b; stdbuf -oL git c; setsid > f git d", [["a"], ["b"], ["c"], ["d"]]],
     ["flock -w 3 x.lock git a; flock x.lock -c 'git b'", [["a"], ["b"]]],
     ["ls | xargs -n 1 -I {} git add {}", [["add", "{}"]]],
+    // An option with an optional value takes no word, and the long names have the rule of the short ones.
+    ["ls | xargs --max-lines git a; ls | xargs --max-lines=2 git b", [["a"], ["b"]]],
+    ["env -a x git a; env --argv0 x git b; flock --wait 3 x.lock git c; chrt -d --sched-runtime 5 --sched-period 9 0 git d", [["a"], ["b"], ["c"], ["d"]]],
+    ["chrt --pid 10 git; chrt --max git", []],
     // A wrapper in a wrapper.
     ["sudo env X=1 timeout 5 git a 'b c'", [["a", "b c"]]],
     // The text of a shell and of `eval` is a command.

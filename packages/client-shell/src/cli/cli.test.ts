@@ -123,6 +123,9 @@ describe("defineCliTool", () => {
     });
     expect(broken).toMatchObject({ success: true, stdout: "text" });
     expect(broken).not.toHaveProperty("data");
+    // The fault of the function is visible. An output that is not JSON is no fault
+    expect(broken.dataError).toBe("the parser of the caller");
+    expect(await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "text" }).client }, (text) => JSON.parse(text) as unknown)).not.toHaveProperty("dataError");
   });
 
   it("throws the error of the tool for a failed command and for output that is not JSON", async () => {
