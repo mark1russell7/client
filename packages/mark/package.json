@@ -150,6 +150,7 @@
     "@procedures/datastore": "workspace:*",
     "@procedures/docker": "workspace:*",
     "@procedures/electrical": "workspace:*",
+    "@procedures/structures": "workspace:*",
     "@procedures/env": "workspace:*",
     "@procedures/etcdctl": "workspace:*",
     "@procedures/eventlog": "workspace:*",
