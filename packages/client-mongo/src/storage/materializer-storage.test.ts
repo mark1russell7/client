@@ -779,15 +779,20 @@ withMongo("ViewMaterializer hints of a target not in a stored form", { timeout: 
       await eventually(() => expect(hints).toHaveLength(4));
       expect(hints[3]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: ["b"], deleted: ["a"] } });
       expect(((await statusOf(db, "sums"))!["generation"] as ObjectId).toHexString()).toBe(generation);
-      // Three changes are over the limit: the next run writes a new generation in groups, and the change of generation is a gap
-      await db.collection("items").insertMany(["d", "e", "f"].map((kind, index) => ({ _id: String(index + 3) as never, _part: "t1", kind, n: 1 })));
+      // The removal left two rows, so one more row makes the view large again
+      await db.collection("items").insertOne({ _id: "3" as never, _part: "t1", kind: "d", n: 1 });
       await eventually(() => expect(hints).toHaveLength(5));
-      expect(hints[4]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: [], deleted: [], reset: true } });
+      expect(hints[4]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: ["d"], deleted: [] } });
+      expect(((await statusOf(db, "sums"))!["generation"] as ObjectId).toHexString()).toBe(generation);
+      // Three changes of a large view are over the limit: the next run writes a new generation in groups, and the change of generation is a gap
+      await db.collection("items").insertMany(["e", "f", "g"].map((kind, index) => ({ _id: String(index + 4) as never, _part: "t1", kind, n: 1 })));
+      await eventually(() => expect(hints).toHaveLength(6));
+      expect(hints[5]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: [], deleted: [], reset: true } });
       expect(((await statusOf(db, "sums"))!["generation"] as ObjectId).toHexString()).not.toBe(generation);
       // A reader of the current generation reads the whole new result
       const current = (await db.collection("_aggregations").findOne({ _id: "sums" as never })) as unknown as MaterializedView;
       const totals = (await db.collection("sums").find(viewFilter(current)).toArray()).map((row) => row["total"] as number).sort();
-      expect(totals).toEqual([1, 1, 1, 1, 3]);
+      expect(totals).toEqual([1, 1, 1, 1, 1, 3]);
     } finally {
       await views.stop();
     }
