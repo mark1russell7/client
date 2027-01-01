@@ -55,6 +55,7 @@ type LineSplitterOptions: .#LineSplitterOptions
 MAX_COMMAND_TEXT: .#MAX_COMMAND_TEXT
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
+NO_FOLDER_CODE: .#NO_FOLDER_CODE
 type NdjsonRead: .#NdjsonRead
 type OtherProgram: .#OtherProgram
 OutputLimitError: .#OutputLimitError
@@ -205,6 +206,7 @@ type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
+NO_FOLDER_CODE: .#NO_FOLDER_CODE
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
 type ProcessOutputChunk: .#ProcessOutputChunk
@@ -728,6 +730,9 @@ export interface ManagedProcessInfo {
 
 ### .#NO_END_CODE
 export declare const NO_END_CODE = "ERR_NO_END";
+
+### .#NO_FOLDER_CODE
+export declare const NO_FOLDER_CODE = "ERR_NO_WORKING_FOLDER";
 
 ### .#NdjsonRead
 export interface NdjsonRead {

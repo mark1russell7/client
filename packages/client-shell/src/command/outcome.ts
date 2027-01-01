@@ -51,6 +51,9 @@ export interface ProgramResult extends CommandOutcome {
 /** The code of the error of a program that did not end after SIGKILL. */
 export const NO_END_CODE = "ERR_NO_END";
 
+/** The code of the error of a start in a working folder that does not exist. The operating system gives ENOENT, as for a missing program. */
+export const NO_FOLDER_CODE = "ERR_NO_WORKING_FOLDER";
+
 /**
  * This function tells if a command did not start, for example because its program is not on the host. `errorCode` has the
  * reason. A program that did not end after SIGKILL also has an error, but it started.

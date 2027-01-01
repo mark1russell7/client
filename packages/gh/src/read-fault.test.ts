@@ -70,7 +70,7 @@ describe("a GitHub that is away", () => {
   });
 
   it("does not give away for a program that did not start, and gives it for a time limit", () => {
-    for (const stderr of ["spawn gh ENOENT", "spawn EAGAIN", "EACCES: permission denied"]) expect(faultOf(stderr, null), stderr).toMatchObject({ kind: "timeout", away: false });
+    for (const stderr of ["spawn gh ENOENT", "spawn EAGAIN", "EACCES: permission denied", "The working folder does not exist, or it is no folder"]) expect(faultOf(stderr, null), stderr).toMatchObject({ kind: "timeout", away: false });
     expect(faultOf("timeout after 60 s", null)).toMatchObject({ kind: "timeout", away: true });
   });
 

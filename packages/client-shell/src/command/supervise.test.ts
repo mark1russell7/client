@@ -6,12 +6,12 @@
  */
 
 import { getEventListeners } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { didNotStart, execProgram, runCommand, streamCommand, type CommandOutcome, type CommandStreamItem, type ExecProgramError } from "./index.js";
+import { didNotStart, execProgram, NO_FOLDER_CODE, runCommand, streamCommand, type CommandOutcome, type CommandStreamItem, type ExecProgramError } from "./index.js";
 
 const POSIX = process.platform !== "win32";
 
@@ -67,10 +67,19 @@ describe.skipIf(!POSIX).each(forms)("the start and the input of $form", ({ start
     expect(end).toMatchObject({ error: "spawn no-such-program-of-the-tests ENOENT", errorCode: "ENOENT", success: false });
   });
 
-  it("tells a working folder that is not there", async () => {
+  it("tells a working folder that is not there, and does not blame the program", async () => {
     const cwd = join(folder, "gone");
     const end = await start("sh", ["-c", "exit 0"], { cwd });
-    expect(end).toMatchObject({ error: "spawn sh ENOENT", errorCode: "ENOENT", success: false });
+    expect(end).toMatchObject({ error: "The working folder does not exist, or it is no folder", errorCode: NO_FOLDER_CODE, success: false });
+  });
+
+  it("tells a working folder that is a file, or that is below a file", async () => {
+    const file = join(folder, "file");
+    writeFileSync(file, "");
+    for (const cwd of [file, join(file, "below")]) {
+      const end = await start("sh", ["-c", "exit 0"], { cwd });
+      expect(end, cwd).toMatchObject({ errorCode: NO_FOLDER_CODE, success: false });
+    }
   });
 
   it("gives an error that spawn throws as a failed start", async () => {
