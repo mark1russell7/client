@@ -15,11 +15,15 @@
  *
  * At a conflict, the merged value holds the value of `ours`. Each conflict gives the three values.
  *
+ * The keys of a merged object have the order of `ours`. The new keys of `theirs` come after them, in
+ * the order of `theirs`.
+ *
  * Each object that this function makes has own data properties only, so a key `__proto__` of the
  * data stays data.
  */
 
-import { assertJson, cloneJson, formatPointer, hasOwn, isPlainObject, jsonEqual, put, type JsonValue } from "./value.js";
+import { equality, type Equality } from "./equality.js";
+import { assertJson, cloneJson, formatPointer, hasOwn, isPlainObject, put, type JsonInput, type JsonValue } from "./value.js";
 
 /** One place where the two sides changed the base in different ways. */
 export interface ThreeWayConflict {
@@ -41,33 +45,27 @@ export interface ThreeWayResult {
   readonly conflicts: readonly ThreeWayConflict[];
 }
 
-type Side = JsonValue | undefined;
-type JsonObject = Record<string, JsonValue>;
+type Side = JsonInput | undefined;
 
-function same(a: Side, b: Side): boolean {
-  if (a === undefined || b === undefined) return a === b;
-  return jsonEqual(a, b);
-}
-
-function copy(value: Side): Side {
+function copy(value: Side): JsonValue | undefined {
   return value === undefined ? undefined : cloneJson(value);
 }
 
 function memberOf(value: Side, key: string): Side {
-  return isPlainObject(value) && hasOwn(value, key) ? (value as JsonObject)[key] : undefined;
+  return isPlainObject(value) && hasOwn(value, key) ? (value[key] as JsonInput) : undefined;
 }
 
-function mergeAt(base: Side, ours: Side, theirs: Side, tokens: string[], conflicts: ThreeWayConflict[]): Side {
+function mergeAt(same: Equality, base: Side, ours: Side, theirs: Side, tokens: string[], conflicts: ThreeWayConflict[]): JsonValue | undefined {
   if (same(ours, theirs) || same(base, theirs)) return copy(ours);
   if (same(base, ours)) return copy(theirs);
   if (isPlainObject(ours) && isPlainObject(theirs) && (base === undefined || isPlainObject(base))) {
-    const result: Record<string, unknown> = {};
+    const result: Record<string, JsonValue> = {};
     const keys = new Set([...Object.keys(ours), ...Object.keys(theirs)]);
-    for (const key of [...keys].sort()) {
-      const member = mergeAt(memberOf(base, key), memberOf(ours, key), memberOf(theirs, key), [...tokens, key], conflicts);
+    for (const key of keys) {
+      const member = mergeAt(same, memberOf(base, key), memberOf(ours, key), memberOf(theirs, key), [...tokens, key], conflicts);
       if (member !== undefined) put(result, key, member);
     }
-    return result as JsonObject;
+    return result;
   }
   conflicts.push({ path: formatPointer(tokens), base: copy(base), ours: copy(ours), theirs: copy(theirs) });
   return copy(ours);
@@ -83,11 +81,11 @@ function mergeAt(base: Side, ours: Side, theirs: Side, tokens: string[], conflic
  *
  * @throws JsonError when an input that is not `undefined` is not a JSON value.
  */
-export function mergeThreeWay(base: JsonValue | undefined, ours: JsonValue | undefined, theirs: JsonValue | undefined): ThreeWayResult {
-  if (base !== undefined) assertJson(base, "base");
-  if (ours !== undefined) assertJson(ours, "ours");
-  if (theirs !== undefined) assertJson(theirs, "theirs");
+export function mergeThreeWay(base: JsonInput | undefined, ours: JsonInput | undefined, theirs: JsonInput | undefined): ThreeWayResult {
+  if (base !== undefined) assertJson(base, "json.mergeThreeWay: base");
+  if (ours !== undefined) assertJson(ours, "json.mergeThreeWay: ours");
+  if (theirs !== undefined) assertJson(theirs, "json.mergeThreeWay: theirs");
   const conflicts: ThreeWayConflict[] = [];
-  const merged = mergeAt(base, ours, theirs, [], conflicts);
+  const merged = mergeAt(equality().equal, base, ours, theirs, [], conflicts);
   return { merged, conflicts };
 }

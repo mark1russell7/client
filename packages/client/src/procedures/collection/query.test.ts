@@ -357,7 +357,7 @@ describe("queryEntries()", () => {
 });
 
 describe("mergePatch()", () => {
-  it("replaces the fields, merges the object fields and removes the null fields (RFC 7386)", () => {
+  it("replaces the fields, merges the object fields and removes the null fields (RFC 7396)", () => {
     const value = { a: 1, b: { c: 2, d: 3 }, e: [1], f: "x" };
     const patched = mergePatch(value, { a: 10, b: { c: null, g: 4 }, e: [2], f: null, h: { i: 1 } });
     expect(patched).toEqual({ a: 10, b: { d: 3, g: 4 }, e: [2], h: { i: 1 } });

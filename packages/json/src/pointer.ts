@@ -3,13 +3,23 @@
  *
  * A pointer is `""` (the whole value) or a list of reference tokens, each after a `/`. In a token,
  * `~1` is `/` and `~0` is `~`. A pointer in the URI fragment form (`#/a/b`) is accepted too. A
- * pointer that names `__proto__`, `constructor` or `prototype` is refused (roadmap R6).
+ * pointer that names `__proto__`, `constructor` or `prototype` is refused by default (roadmap R6).
+ * A caller that only reads can accept such a pointer.
  */
 
-import { hasOwn, JsonError, PROTOTYPE_KEYS, type JsonValue } from "./value.js";
+import { hasOwn, JsonError, PROTOTYPE_KEYS, type JsonInput, type JsonValue } from "./value.js";
+
+/** The rule for the keys `__proto__`, `constructor` and `prototype` in a pointer or a path. */
+export interface PrototypeKeyOptions {
+  /**
+   * `"refuse"` (the default) throws `PROTOTYPE_KEY`. Use it when the program writes at the location with an assignment.
+   * `"read"` accepts the keys. `lookup` and `queryPath` read own keys only, so they do not reach a prototype.
+   */
+  readonly prototypeKeys?: "refuse" | "read" | undefined;
+}
 
 /** This function gives the reference tokens of a pointer. A bad pointer throws `INVALID_POINTER`. */
-export function parsePointer(pointer: string, label = "pointer"): string[] {
+export function parsePointer(pointer: string, label = "pointer", options: PrototypeKeyOptions = {}): string[] {
   let text = pointer;
   let fragment = false;
   if (text.startsWith("#")) {
@@ -36,7 +46,7 @@ export function parsePointer(pointer: string, label = "pointer"): string[] {
         throw new JsonError("INVALID_POINTER", `The ${label} ${JSON.stringify(pointer)} has a "~" that is not "~0" or "~1"`);
       }
       token = token.replace(/~1/g, "/").replace(/~0/g, "~");
-      if (PROTOTYPE_KEYS.has(token)) {
+      if (options.prototypeKeys !== "read" && PROTOTYPE_KEYS.has(token)) {
         throw new JsonError("PROTOTYPE_KEY", `The ${label} ${JSON.stringify(pointer)} has the token "${token}", which reaches a prototype`);
       }
       return token;
@@ -49,11 +59,16 @@ export function arrayIndex(token: string): number | undefined {
 }
 
 /** The result of a look-up: found, with the value, or not found. */
-export type Lookup = { readonly found: true; readonly value: JsonValue } | { readonly found: false };
+export type Lookup<V = JsonValue> = { readonly found: true; readonly value: V } | { readonly found: false };
 
-/** This function gives the value at the tokens of a pointer. Only own keys of an object count. */
-export function lookup(value: JsonValue, tokens: readonly string[]): Lookup {
-  let current: JsonValue = value;
+/**
+ * This function gives the value at the tokens of a pointer. Only own keys of an object count. The
+ * result is a part of the value, not a copy. The function does not examine the value.
+ */
+export function lookup(value: JsonValue, tokens: readonly string[]): Lookup;
+export function lookup(value: JsonInput, tokens: readonly string[]): Lookup<JsonInput>;
+export function lookup(value: JsonInput, tokens: readonly string[]): Lookup<JsonInput> {
+  let current = value;
   for (const token of tokens) {
     if (Array.isArray(current)) {
       const index = arrayIndex(token);
@@ -61,7 +76,7 @@ export function lookup(value: JsonValue, tokens: readonly string[]): Lookup {
       current = current[index]!;
     } else if (current !== null && typeof current === "object") {
       if (!hasOwn(current, token)) return { found: false };
-      current = current[token]!;
+      current = (current as { readonly [key: string]: JsonInput })[token]!;
     } else {
       return { found: false };
     }

@@ -69,6 +69,16 @@ describe("JSON Pointer", () => {
     expect(() => parsePointer(pointer)).toThrow(expect.objectContaining({ code: "PROTOTYPE_KEY" }));
   });
 
+  it("accepts the prototype keys for a read, and reads only own keys", () => {
+    const read = { prototypeKeys: "read" } as const;
+    const value = JSON.parse('{"__proto__":{"a":1},"b":{"constructor":2}}') as JsonValue;
+    expect(lookup(value, parsePointer("/__proto__/a", "pointer", read))).toEqual({ found: true, value: 1 });
+    expect(lookup(value, parsePointer("/b/constructor", "pointer", read))).toEqual({ found: true, value: 2 });
+    expect(lookup(value, parsePointer("/b/__proto__", "pointer", read))).toEqual({ found: false });
+    expect(lookup(value, parsePointer("/constructor", "pointer", read))).toEqual({ found: false });
+    expect(() => parsePointer("/~2", "pointer", read)).toThrow(expect.objectContaining({ code: "INVALID_POINTER" }));
+  });
+
   it("formats tokens with the escapes", () => {
     expect(formatPointer(["a/b", "m~n", 0, ""])).toBe("/a~1b/m~0n/0/");
     expect(parsePointer(formatPointer(["a/b", "m~n", "0", ""]))).toEqual(["a/b", "m~n", "0", ""]);
@@ -98,6 +108,7 @@ describe("the path query", () => {
     expect(values("$..id")).toEqual([1, 2, 3, "m"]);
     expect(pointers("..tags[0]")).toEqual(["/items/0/tags/0"]);
     expect(values("items..[0]")).toEqual([{ id: 1, name: "a", tags: ["x"] }, "x"]);
+    expect(pointers("$..items..id")).toEqual(["/items/0/id", "/items/1/id", "/items/2/id"]);
     expect(pointers("meta..*")).toEqual(["/meta/id", "/meta/a.b"]);
   });
 
@@ -106,6 +117,56 @@ describe("the path query", () => {
       { kind: "key", key: 'a"b', deep: false },
       { kind: "key", key: "c\\d", deep: false },
     ]);
+  });
+
+  it("gives a match before the matches in its value, as RFC 9535 tells", () => {
+    const tree: JsonValue = { a: { a: { b: 1 }, b: 2 }, b: 3 };
+    expect(queryPath(tree, "$..b").map((match) => match.value)).toEqual([3, 2, 1]);
+    expect(queryPath(tree, "$..a").map((match) => formatPointer(match.tokens))).toEqual(["/a", "/a/a"]);
+  });
+
+  it("gives each location one time, also when a deep step starts in the match of a deep step", () => {
+    const tree: JsonValue = { a: { a: { a: { b: 1 } } } };
+    expect(queryPath(tree, "$..a..b").map((match) => formatPointer(match.tokens))).toEqual(["/a/a/a/b"]);
+    // 40 levels: without the rule, the number of the matches doubles and more with each step
+    let deep: JsonValue = { b: 1 };
+    for (let level = 0; level < 40; level++) deep = { a: deep };
+    expect(queryPath(deep, "$..*..*..*..*..b")).toHaveLength(1);
+  });
+
+  it("reads the $ of a name as a part of the name, and $ alone as the root", () => {
+    const schema: JsonValue = { $ref: "#/$defs/a", $defs: { a: { type: "string" } }, $: 1 };
+    const found = (path: string): JsonValue[] => queryPath(schema, path).map((match) => match.value);
+    expect(found("$ref")).toEqual(["#/$defs/a"]);
+    expect(found("$defs.a.type")).toEqual(["string"]);
+    expect(found("$.$ref")).toEqual(["#/$defs/a"]);
+    expect(found("$..type")).toEqual(["string"]);
+    expect(found('$["$defs"].a.type')).toEqual(["string"]);
+    expect(found("$")).toEqual([schema]);
+    expect(found("$.$")).toEqual([1]);
+  });
+
+  it.each([
+    [String.raw`["a\nb"]`, "a\nb"],
+    [String.raw`["\b\f\r\t\/\\"]`, "\b\f\r\t/\\"],
+    [String.raw`["\u00e9\u0041"]`, "\u00e9A"],
+    [String.raw`["\uD83D\uDE00"]`, "\u{1F600}"],
+    [String.raw`['it\'s']`, "it's"],
+    [String.raw`["say \"x\""]`, 'say "x"'],
+  ])("reads the escapes of RFC 9535 in the quoted key %s", (path, key) => {
+    expect(parsePath(path)).toEqual([{ kind: "key", key, deep: false }]);
+  });
+
+  it.each([String.raw`["\x41"]`, String.raw`["\a"]`, String.raw`["\u12"]`, String.raw`["\uD83D"]`, String.raw`["\uDE00"]`, String.raw`["\uD83Dx"]`, '["\\'])("refuses the escape in %s", (path) => {
+    expect(() => parsePath(path)).toThrow(expect.objectContaining({ code: "INVALID_POINTER" }));
+  });
+
+  it("gives the pointers of the prototype keys of the data, and the query reads only own keys", () => {
+    const data = JSON.parse('{"__proto__":{"id":1},"b":{"id":2}}') as JsonValue;
+    expect(queryPath(data, "__proto__.id").map((match) => formatPointer(match.tokens))).toEqual(["/__proto__/id"]);
+    expect(queryPath(data, "*.id").map((match) => match.value)).toEqual([1, 2]);
+    expect(queryPath(data, "b.constructor")).toEqual([]);
+    expect(parsePath("a.constructor", { prototypeKeys: "read" })).toHaveLength(2);
   });
 
   it.each(["a b", "a.", "a.[0]", "a[", "a[x]", 'a["b', "a[0", "..", "a[*"])("refuses the bad path %j", (path) => {

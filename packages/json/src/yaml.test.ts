@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { parse } from "yaml";
+import { Document, parse } from "yaml";
 import { validateJson } from "./schema.js";
 import { hasOwn, jsonEqual, type JsonValue } from "./value.js";
 import { parseYaml, stringifyYaml } from "./yaml.js";
@@ -35,13 +35,28 @@ describe("parseYaml", () => {
     expect(() => parseYaml("a: 1\n---\nb: [\n", { all: true })).toThrow(/document 1/);
   });
 
+  it.each<[string, JsonValue]>([
+    // The cases HWV9 and QT73 of the YAML test suite, and two end markers after one document
+    ["...\n", []],
+    ["# a comment\n...\n", []],
+    ["a\n...\n...\nb\n", ["a", "b"]],
+    // A start marker, a tag and an anchor each start a document
+    ["---\n...\n---\n", [null, null]],
+    ["!!str\n...\n", [""]],
+    ["&a\n...\n", [null]],
+    ["''\n...\n", [""]],
+    ["null\n...\n", [null]],
+  ])("gives no value for a part of the text that is not a document: %j", (text, documents) => {
+    expect(parseYaml(text, { all: true })).toEqual(documents);
+  });
+
   it.each([
     ["a: [1, 2\n", /yaml\.parse: .*line/s],
     ["a: 1\na: 2\n", /unique/i],
     ["a: .inf\n", /"\/a" is Infinity/],
     ["- .nan\n", /"\/0" is NaN/],
     ["? [a, b]\n: c\n", /a map or a list/],
-    ["a: 1\n---\nb: 2\n", /more than one document|multiple documents|Source contains/i],
+    ["a: 1\n---\nb: 2\n", /^yaml\.parse: the text has more than one document, and the second one starts at line [23]\. The option all: true reads each document$/],
   ])("refuses %j", (text, message) => {
     expect(() => parseYaml(text)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringMatching(message) }));
   });
@@ -76,6 +91,40 @@ describe("stringifyYaml", () => {
     const text = stringifyYaml(value);
     expect(text).toBe('"yes": "no"\n"on": "off"\n"y": "Y"\ndate: "2001-12-14"\noctal: "0777"\nunder: "1_000"\nbinary: "0b101"\nsexagesimal: "1:20"\n"<<": "="\nplain: word\n');
     expect(parse(text, { version: "1.1", schema: "yaml-1.1" })).toEqual(value);
+  });
+
+  it("writes a shared object two times, with no anchor and no alias", () => {
+    const shared = { x: [1] };
+    expect(stringifyYaml({ a: shared, b: shared })).toBe("a:\n  x:\n    - 1\nb:\n  x:\n    - 1\n");
+  });
+
+  it.each<[string, Parameters<typeof stringifyYaml>[1]]>([
+    ["indent", { indent: 0 }],
+    ["indent", { indent: 9 }],
+    ["indent", { indent: 1.5 }],
+    ["lineWidth", { lineWidth: -1 }],
+    ["lineWidth", { lineWidth: Number.NaN }],
+  ])("refuses a bad %s with INVALID_YAML: %j", (name, options) => {
+    expect(() => stringifyYaml({ a: 1 }, options)).toThrow(expect.objectContaining({ code: "INVALID_YAML", message: expect.stringContaining(`the option ${name} must be`) as unknown }));
+  });
+
+  // The texts that the yaml package writes wrongly as a block scalar
+  const BLOCK_RISKS = [" \n", " \nb", " a\nb"];
+
+  it.each(BLOCK_RISKS)("keeps a text with a space at the start of a line: %j", (text) => {
+    expect(parseYaml(stringifyYaml(text))).toBe(text);
+    expect(parseYaml(stringifyYaml({ key: [text] }))).toEqual({ key: [text] });
+  });
+
+  it.each(BLOCK_RISKS)("the yaml package still writes %j wrongly. When this test fails, remove the guard blockRisk", (text) => {
+    const written = new Document(text, { version: "1.2", schema: "core" }).toString();
+    let back: unknown;
+    try {
+      back = parse(written);
+    } catch {
+      back = undefined;
+    }
+    expect(back).not.toBe(text);
   });
 
   it("gives a text whose parse is the value again: any JSON value", () => {

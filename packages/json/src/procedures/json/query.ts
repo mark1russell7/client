@@ -7,7 +7,7 @@
 
 import { queryPath } from "../../path.js";
 import { lookup, parsePointer } from "../../pointer.js";
-import { assertJson, formatPointer, JsonError } from "../../value.js";
+import { assertJson, formatPointer, JsonError, type JsonValue } from "../../value.js";
 import type { JsonQueryInput, JsonQueryOutput } from "../../types.js";
 
 /**
@@ -18,12 +18,16 @@ export async function jsonQuery(input: JsonQueryInput): Promise<JsonQueryOutput>
   if ((input.pointer === undefined) === (input.path === undefined)) {
     throw new JsonError("INVALID_POINTER", "json.query: give one of pointer and path");
   }
+  const match = (tokens: readonly (string | number)[], value: JsonValue): JsonQueryOutput["matches"][number] =>
+    input.matchValues === false ? { pointer: formatPointer(tokens) } : { pointer: formatPointer(tokens), value };
   if (input.pointer !== undefined) {
-    const tokens = parsePointer(input.pointer);
+    // The query only reads own keys, so a pointer to a key such as constructor is safe
+    const tokens = parsePointer(input.pointer, "pointer", { prototypeKeys: "read" });
     const found = lookup(input.value, tokens);
     if (!found.found) return { found: false, matches: [] };
-    return { found: true, value: found.value, matches: [{ pointer: formatPointer(tokens), value: found.value }] };
+    return { found: true, value: found.value, matches: [match(tokens, found.value)] };
   }
-  const matches = queryPath(input.value, input.path!).map((match) => ({ pointer: formatPointer(match.tokens), value: match.value }));
-  return matches.length === 0 ? { found: false, matches } : { found: true, value: matches[0]!.value, matches };
+  const found = queryPath(input.value, input.path!);
+  const matches = found.map(({ tokens, value }) => match(tokens, value));
+  return found.length === 0 ? { found: false, matches } : { found: true, value: found[0]!.value, matches };
 }

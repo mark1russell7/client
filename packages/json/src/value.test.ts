@@ -1,0 +1,90 @@
+/**
+ * The functions on JSON values: the own properties of a copy, the check of a shared object, and the
+ * types of the inputs.
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { JsonValue as HomeJsonValue } from "@mark1russell7/optional/read";
+import { diffJson } from "./diff.js";
+import { mergePatch } from "./merge.js";
+import { applyPatch } from "./patch.js";
+import { queryPath } from "./path.js";
+import { lookup } from "./pointer.js";
+import { validateJson } from "./schema.js";
+import { mergeThreeWay } from "./three-way.js";
+import { assertJson, BOM, cloneJson, jsonEqual, type JsonInput, type JsonValue } from "./value.js";
+import { stringifyYaml } from "./yaml.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("put, through cloneJson", () => {
+  it("uses defineProperty only for the key __proto__", () => {
+    const value = JSON.parse('{"a":{"b":1},"constructor":2,"__proto__":{"c":3}}') as JsonValue;
+    const define = vi.spyOn(Object, "defineProperty");
+    const copy = cloneJson(value) as Record<string, unknown>;
+    const keys = define.mock.calls.map(([, key]) => key);
+    define.mockRestore();
+    expect(keys).toEqual(["__proto__"]);
+    expect(Object.keys(copy)).toEqual(["a", "constructor", "__proto__"]);
+    expect(Object.getPrototypeOf(copy)).toBe(Object.prototype);
+  });
+});
+
+describe("assertJson", () => {
+  it("accepts an object that is at two places, and refuses an object that is in itself", () => {
+    const shared = { x: [1] };
+    expect(() => {
+      assertJson({ a: shared, b: [shared, shared.x] }, "test");
+    }).not.toThrow();
+    const ring: unknown[] = [];
+    ring.push({ ring });
+    expect(() => {
+      assertJson({ a: shared, ring }, "test");
+    }).toThrow(expect.objectContaining({ code: "NOT_JSON", message: 'test: the value at "/ring/0/ring" refers to itself' }));
+  });
+});
+
+describe("jsonEqual", () => {
+  it("compares own keys only", () => {
+    // Each of the two has one key. The second has __proto__ only from its class, and that value has no keys, as the first
+    expect(jsonEqual(JSON.parse('{"__proto__":{}}') as JsonValue, { a: 1 })).toBe(false);
+  });
+});
+
+describe("the types of the inputs", () => {
+  it("are read-only, and take the JSON value of @mark1russell7/optional/read with no cast", () => {
+    const rows = [{ id: 1 }, { id: 2 }] as const;
+    const home: HomeJsonValue = rows;
+    const input: JsonInput = home;
+    expect(diffJson(rows, home)).toEqual([]);
+    expect(mergePatch(rows, input)).toEqual(rows);
+    expect(applyPatch(home, [])).toEqual(rows);
+    expect(mergeThreeWay(rows, home, input).merged).toEqual(rows);
+    expect(queryPath(rows, "[*].id").map((match) => match.value)).toEqual([1, 2]);
+    expect(lookup(home, ["0", "id"])).toEqual({ found: true, value: 1 });
+    expect(validateJson(rows, { type: "array" }).valid).toBe(true);
+    expect(stringifyYaml(home)).toBe("- id: 1\n- id: 2\n");
+  });
+});
+
+describe("the functions that copy or write", () => {
+  const bad = { a: [Number.NaN] } as unknown as JsonInput;
+  it.each([
+    ["diffJson, the first value", () => diffJson(bad, {}), "json.diff: from"],
+    ["diffJson, the second value", () => diffJson({}, bad), "json.diff: to"],
+    ["mergePatch, the target", () => mergePatch(bad, {}), "json.merge: target"],
+    ["mergePatch, the patch", () => mergePatch({}, bad), "json.merge: patch"],
+    ["applyPatch, the value", () => applyPatch(bad, []), "json.patch: value"],
+    ["applyPatch, an operation", () => applyPatch({}, [{ op: "add", path: "/x", value: bad }]), "json.patch: the value of operation 0"],
+    ["stringifyYaml", () => stringifyYaml(bad), "yaml.stringify: value"],
+  ])("refuse a value that is not JSON: %s", (_name, run, label) => {
+    expect(run).toThrow(expect.objectContaining({ code: "NOT_JSON", message: expect.stringContaining(`${label}: the value at "/a/0" is the number NaN`) as unknown }));
+  });
+});
+
+it("BOM is the byte order mark", () => {
+  expect(BOM.codePointAt(0)).toBe(0xfeff);
+  expect(BOM).toHaveLength(1);
+});

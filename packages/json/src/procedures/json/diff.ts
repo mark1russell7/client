@@ -6,14 +6,13 @@
  */
 
 import { diffJson } from "../../diff.js";
-import { assertJson } from "../../value.js";
+import type { JsonInput } from "../../value.js";
 import type { JsonDiffInput, JsonDiffOutput } from "../../types.js";
 
 /**
  * Give the RFC 6902 JSON Patch that changes one JSON value into another
  */
 export async function jsonDiff(input: JsonDiffInput): Promise<JsonDiffOutput> {
-  assertJson(input.from, "json.diff: from");
-  assertJson(input.to, "json.diff: to");
-  return { patch: diffJson(input.from, input.to) };
+  // diffJson examines the two values
+  return { patch: diffJson(input.from as JsonInput, input.to as JsonInput) };
 }
