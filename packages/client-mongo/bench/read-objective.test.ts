@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { gateRecordOutcome, readGateRecord } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import type { ReadCount } from "./read-cases.js";
-import { OBJECTIVE_ROUND_TRIPS, objectiveLine, objectiveRecordCases, objectiveRows, parseDelay } from "./read-objective.js";
+import { GAIN_JOBS, limitGainLine, limitGainRows, NO_LIMIT_ARM, OBJECTIVE_ROUND_TRIPS, objectiveLine, objectiveRecordCases, objectiveRows, parseDelay } from "./read-objective.js";
 
 const count = (row: Partial<ReadCount> & Pick<ReadCount, "job" | "arm" | "probeP95Ms" | "otherP95Ms">): ReadCount => ({
   case: "one-1",
@@ -41,6 +41,33 @@ describe("objectiveRows", () => {
     const [row] = objectiveRows([count({ job: "1", arm: "after", probeP95Ms: 5, otherP95Ms: 5 })]);
     expect(row).toMatchObject({ ratio: 1, quiet: null, otherQuiet: null, holds: true });
     expect(objectiveLine(row!)).toContain("other client no quiet time");
+  });
+});
+
+describe("limitGainRows", () => {
+  /** This function gives the two arms of a job. The computer of each job has another speed. */
+  const job = (name: string, speed: number, gain: number): ReadCount[] => [
+    count({ job: name, arm: "after", probeP95Ms: 10 * speed, otherP95Ms: 8 * speed, burstMs: 200 * speed }),
+    count({ job: name, arm: NO_LIMIT_ARM, probeP95Ms: 40 * speed, otherP95Ms: 8 * speed * gain, burstMs: 100 * speed }),
+  ];
+
+  it("compares the two arms of one job, so the speed of a computer does not count", () => {
+    const rows = limitGainRows([...job("1", 1, 2), ...job("2", 9, 3), ...job("3", 2, 4), ...job("4", 1, 5), ...job("5", 1, 6)]);
+    expect(rows).toEqual([
+      { case: "one-1", jobs: 5, samePool: { median: 4, lowest: 4, highest: 4 }, otherClient: { median: 4, lowest: 2, highest: 6 }, burst: { median: 0.5, lowest: 0.5, highest: 0.5 }, otherVerdict: "helps" },
+    ]);
+    expect(limitGainLine(rows[0]!)).toBe("gain of the limit one-1, 5 jobs: same pool 4 (4 to 4), other client 4 (2 to 6), burst time 0.5 (0.5 to 0.5), other client helps");
+  });
+
+  it("gives a verdict only when each of enough jobs agrees", () => {
+    const verdict = (...gains: number[]) => limitGainRows(gains.flatMap((gain, index) => job(String(index), 1, gain)))[0]?.otherVerdict;
+    expect(verdict(...Array.from({ length: GAIN_JOBS }, () => 0.5))).toBe("hurts");
+    expect(verdict(...Array.from({ length: GAIN_JOBS - 1 }, () => 3))).toBe("no read");
+    expect(verdict(3, 3, 3, 3, 0.9)).toBe("no read");
+  });
+
+  it("gives no row when no job has both arms", () => {
+    expect(limitGainRows([job("1", 1, 2)[0]!, job("2", 1, 2)[1]!])).toEqual([]);
   });
 });
 

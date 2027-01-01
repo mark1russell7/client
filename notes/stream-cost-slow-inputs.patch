@@ -1,0 +1,27 @@
+diff --git a/.github/workflows/stream-cost.yml b/.github/workflows/stream-cost.yml
+index 49a7f88b9..aa9c0ad06 100644
+--- a/.github/workflows/stream-cost.yml
++++ b/.github/workflows/stream-cost.yml
+@@ -19,12 +19,13 @@ name: Stream cost
+ # The suite `live-stall` gives the replies of the store with a subscriber, under and over the service rate (roadmap
+ # CLI-102). The suite `live-bound` gives the same store with an in-flight bound on the writes of the host (roadmap CLI-132).
+ # The suite `slow` gives the time of a change in a normal partition beside 0, 1, 32 and 100 slow partitions.
++# It needs `rounds` 1 and `cap_seconds` 240.
+ # The suite `delete` gives the cost of a delete with no pre-image, with a pre-image and with a rule (roadmap CLI-98).
+ # The suite `tenant-forms` offers more until a form of the numbers stops keeping up. The suite `tenant-rule`
+ # tests with two writer processes and one reader that a reader misses no write, for each form and in a rolling release.
+ #
+ # Only a dispatch starts the workflow, and no ruleset needs its checks. It only reports, except for the
+-# objective of the suite `read-bound` and the suite `gate` with `enforce`.
++# objective of the suite `read-bound`, the suite `gate` with `enforce`, and the suite `slow` when `slow-limits.json` exists.
+ 
+ on:
+   workflow_dispatch:
+@@ -153,6 +154,7 @@ jobs:
+           [[ "$ROUNDS" =~ ^[1-9][0-9]?$ ]] || { echo "rounds must be a number from 1 to 99, not $ROUNDS"; exit 1; }
+           [[ "$CAP" =~ ^[1-9][0-9]{0,2}$ ]] || { echo "cap_seconds must be a number from 1 to 999, not $CAP"; exit 1; }
+           [[ "$BASE" =~ ^[0-9a-f]{7,40}$ ]] || { echo "base must be a commit, not $BASE"; exit 1; }
++          [[ "$SUITE" != slow || ( "$ROUNDS" == 1 && "$CAP" -ge 240 ) ]] || { echo "the suite slow needs rounds 1 and cap_seconds 240 or more, not $ROUNDS and $CAP"; exit 1; }
+           echo "runs=[$(seq -s, 1 "$RUNS")]" >> "$GITHUB_OUTPUT"
+           # Each case of a tenant suite has its own CI job, so a slow rung does not hold the job of the other rungs (CLI-96).
+           if [[ "$SUITE" == tenant* ]]; then

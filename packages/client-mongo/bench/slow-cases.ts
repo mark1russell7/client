@@ -1,6 +1,7 @@
 /**
  * The cases of the slow partition bench. The case `slow-<n>` has `n` slow partitions
- * in `PARTITIONS` partitions on one source.
+ * in `PARTITIONS` partitions on one source, and the materializer knows them from the start. In the case `new-<n>`, the views of
+ * `n` partitions become slow after the start.
  */
 
 import { quantile } from "@mark1russell7/rigor-statistics";
@@ -14,13 +15,34 @@ const SLOW_COUNTS = [0, 1, 32, 100] as const;
 /** The time of a pass of a slow partition. */
 export const SLOW_MS = 5_000;
 
+/**
+ * The time of the run of a known slow view at the start. It is over the limit of a slow view (1 s), so the materializer knows the view.
+ * The start runs one view at a time, so 100 views of `SLOW_MS` make a start of more than 8 minutes.
+ */
+export const START_SLOW_MS = 1_200;
+
+/** The least cap of one child, in seconds. The start of `slow-100` alone runs 100 views of `START_SLOW_MS`. */
+const LEAST_CAP_S = 240;
+
+/** The most rounds of one CI job. One round of all cases is approximately 25 minutes, and the job has 60 minutes. */
+const MOST_ROUNDS = 1;
+
+/** This function refuses the inputs with which a job loses its cases: the default inputs of the workflow are for the shorter suites. */
+export function checkSlowInputs(rounds: number, capSeconds: number): void {
+  if (rounds > MOST_ROUNDS) throw new RangeError(`the suite slow needs rounds ${MOST_ROUNDS}, not ${rounds}: use more jobs`);
+  if (!(capSeconds >= LEAST_CAP_S)) throw new RangeError(`the suite slow needs cap_seconds ${LEAST_CAP_S} or more, not ${capSeconds}`);
+}
+
 /** The changes in normal partitions, one each `PROBE_EVERY_MS`, and the time that they cover. */
 export const PROBES = 40;
 
 /** The time between two changes in normal partitions. */
 export const PROBE_EVERY_MS = 500;
 
-/** All cases. */
+/** The partitions that become slow in the cases `new-<n>`: as many as the places of the passes, and more. */
+const NEW_COUNTS = [32, 100] as const;
+
+/** The cases with known slow partitions. */
 export const SLOW_CASES: readonly string[] = SLOW_COUNTS.map((count) => `slow-${count}`);
 
 /** This function reads the slow partitions of a case. */
@@ -30,14 +52,25 @@ export function parseSlowCase(id: string): number {
   return count;
 }
 
+/** The cases with partitions that become slow. */
+export const NEW_CASES: readonly string[] = NEW_COUNTS.map((count) => `new-${count}`);
+
+/** All cases of the timed bench. */
+export const TIMED_CASES: readonly string[] = [...SLOW_CASES, ...NEW_CASES];
+
+/** This function reads a case of the timed bench: the count of the slow partitions, and `true` when they become slow after the start. */
+export function parseTimedCase(id: string): { readonly slow: number; readonly isNew: boolean } {
+  return NEW_CASES.includes(id) ? { slow: Number(id.replace("new-", "")), isNew: true } : { slow: parseSlowCase(id), isNew: false };
+}
+
 /**
  * This function gives the stages that make a pass of a view slow. The sleep runs on the server, so
  * the pass holds its place and its connection, as a large collection does, with almost no use of the
  * processor. The guard of the store refuses `$function`, so the guard of the bench adds these stages
  * after its own scope.
  */
-export function slowStages(): object[] {
-  return [{ $limit: 1 }, { $set: { slept: { $function: { body: `function() { sleep(${SLOW_MS}); return 1; }`, args: [], lang: "js" } } } }];
+export function slowStages(sleepMs: number): object[] {
+  return [{ $limit: 1 }, { $set: { slept: { $function: { body: `function() { sleep(${String(sleepMs)}); return 1; }`, args: [], lang: "js" } } } }];
 }
 
 /** The time that a slow view can add to the 95th percentile of the changes in normal partitions, as a multiple of the case with no slow partition. */
@@ -57,7 +90,7 @@ export function slowRatios(counts: readonly Pick<SlowCount, "case" | "probeMs" |
     return times.length === 0 ? undefined : quantile(times, 0.95);
   };
   const quiet = p95("slow-0");
-  return SLOW_CASES.filter((id) => id !== "slow-0").map((id) => {
+  return TIMED_CASES.filter((id) => id !== "slow-0").map((id) => {
     const own = p95(id);
     return { case: id, ratio: quiet === undefined || own === undefined ? null : own / quiet };
   });

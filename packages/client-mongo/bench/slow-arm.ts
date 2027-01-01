@@ -1,9 +1,9 @@
 /**
  * One child of the slow partition bench, in its own process:
- * `--arm before|after --case slow-<n> --job <n> --counts <file> --cap <seconds>`.
+ * `--arm before|after --case slow-<n>|new-<n> --job <n> --counts <file> --cap <seconds>`.
  *
  * The child makes one view for each partition on one source of a real MongoDB. In the first `n`
- * partitions, the guard of this bench makes each pass slow. After the start, the child sends a change to each slow partition, and
+ * partitions, the guard of this bench makes each pass slow. In a case `new-<n>`, the guard does this only after the start. After the start, the child sends a change to each slow partition, and
  * a change to another normal partition each `PROBE_EVERY_MS`. It measures the time from each normal
  * change to the new row of its view. The child prints the JSON line of `freshRun` with the 95th
  * percentile of these times, and adds one line to the file of the counts.
@@ -19,7 +19,8 @@ import { parseArgs } from "node:util";
 import { MongoClient } from "mongodb";
 import { quantile } from "@mark1russell7/rigor-statistics";
 import { scopePipeline } from "../src/storage/pipeline-scope.js";
-import { PARTITIONS, PROBES, PROBE_EVERY_MS, parseSlowCase, slowStages, type SlowCount } from "./slow-cases.js";
+import { sleepStages } from "../test/slow-stages.js";
+import { PARTITIONS, PROBES, PROBE_EVERY_MS, SLOW_MS, START_SLOW_MS, parseTimedCase, slowStages, type SlowCount } from "./slow-cases.js";
 import { DOCS, viewPipeline } from "./stream-cases.js";
 
 /** The time between two reads of a row. */
@@ -30,7 +31,7 @@ const { arm, case: caseName, job, counts } = values;
 if ((arm !== "before" && arm !== "after") || caseName === undefined || job === undefined || counts === undefined) throw new RangeError("this child needs --arm before|after, --case, --job and --counts");
 const capMs = Number(values.cap) * 1000;
 if (!(capMs > 0)) throw new RangeError("this child needs --cap, in seconds");
-const slow = parseSlowCase(caseName);
+const { slow, isNew } = parseTimedCase(caseName);
 
 const url = process.env["MONGO_TEST_URL"];
 if (url === undefined) throw new RangeError("this child needs MONGO_TEST_URL");
@@ -58,6 +59,8 @@ await seed.collection("_aggregations").insertMany(
 const items = seed.collection("items");
 await items.insertMany(Array.from({ length: PARTITIONS }, (_, index) => Array.from({ length: DOCS }, (_, n) => ({ _part: partitionOf(index), kind: "a", n: n + 1 }))).flat());
 
+// The start runs each view, one at a time. A view that is slow there is known before the first change, and a short sleep is enough for that
+let sleepMs = isNew ? 0 : START_SLOW_MS;
 const logged: Record<string, number> = {};
 const log = (level: string, message: string): void => {
   if (level !== "warn" && level !== "error") return;
@@ -71,13 +74,15 @@ const views = new ViewMaterializer({
   // The first stage of a scoped pipeline is the filter of its partition. The sleep comes after this filter
   scope: (pipeline, partition, view, match) => {
     const [filter, ...rest] = scopePipeline(pipeline, { match, collections: view.collections });
-    return slowPartitions.has(partition) ? [filter!, ...slowStages(), ...rest] : [filter!, ...rest];
+    if (sleepMs === 0 || !slowPartitions.has(partition)) return [filter!, ...rest];
+    return [filter!, ...(isNew ? sleepStages(sleepMs) : slowStages(sleepMs)), ...rest];
   },
 });
 
 const began = performance.now();
 const ready = await Promise.race([views.start().then(() => true), sleep(capMs).then(() => false)]);
 const readyMs = performance.now() - began;
+sleepMs = SLOW_MS;
 
 /** The time of one change in a normal partition until the row of its view has the new total. */
 async function probe(partition: string): Promise<number | undefined> {

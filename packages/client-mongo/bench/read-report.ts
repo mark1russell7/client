@@ -14,7 +14,7 @@ import { parseArgs } from "node:util";
 import { aaBand, caseIntervals, gateLine, gateRecord, gateRunPlace, jobModels, poolRecords, type PairedTime, writeGateLine, writeGateRecord } from "@mark1russell7/rigor-bench";
 import { median } from "@mark1russell7/rigor-statistics";
 import type { ReadCount } from "./read-cases.js";
-import { OBJECTIVE_ROUND_TRIPS, objectiveLine, objectiveRecordCases, objectiveRows, parseDelay } from "./read-objective.js";
+import { OBJECTIVE_ROUND_TRIPS, limitGainLine, limitGainRows, objectiveLine, objectiveRecordCases, objectiveRows, parseDelay } from "./read-objective.js";
 
 interface JobFile {
   readonly job: string;
@@ -75,6 +75,8 @@ const objective = {
   delayMs: delay,
   gate: delay === GATE_DELAY_MS,
   rows: objectiveRows(counts),
+  /** The gain of the limit, for the arms with and with no limit in one job. */
+  gain: limitGainRows(counts),
 };
 
 const pool = poolRecords(jobs.map(({ job, candidate, aa }) => ({ job, candidate, aa })));
@@ -112,6 +114,7 @@ const report = {
 writeFileSync(values.out, `${JSON.stringify(report, null, 2)}\n`);
 
 for (const row of objective.rows) console.log(objectiveLine(row));
+for (const row of objective.gain) console.log(limitGainLine(row));
 const misses = objective.rows.filter((row) => row.arm === "after" && !row.holds);
 const models = jobModels(jobs.flatMap(({ env }) => (env === undefined ? [] : [env])));
 if (objective.gate) writeGateRecord(gateRecord({ gate: "read-bound", title: "The read-bound objective", enforced: true, at: new Date(), ...gateRunPlace(process.env), cases: objectiveRecordCases(objective.rows) }));
