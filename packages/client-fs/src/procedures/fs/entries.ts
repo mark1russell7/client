@@ -6,6 +6,7 @@
 import type { Dirent } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { isMissing } from "../../link-target.js";
 
 /** One entry of a walk. */
 export interface WalkEntry {
@@ -20,7 +21,7 @@ export interface WalkEntry {
 export interface WalkOptions {
   /** This function tells if the walk opens a folder. Its argument is the relative path of the folder. */
   readonly enter: (relative: string) => boolean;
-  /** With `true`, a folder that cannot be read has no entries. Without it, the walk fails. */
+  /** With `true`, a folder that cannot be read has no entries. Without it, the walk fails, but a subfolder that is gone has no entries. */
   readonly skipUnreadable?: boolean;
 }
 
@@ -34,7 +35,8 @@ export async function* entriesUnder(folder: string, options: WalkOptions, above 
     entries = await readdir(folder, { withFileTypes: true });
     entries.sort((a, b) => (a.name < b.name ? -1 : 1));
   } catch (error) {
-    if (options.skipUnreadable === true) return;
+    // A subfolder can go away after the list of its parent. The first folder must exist.
+    if (options.skipUnreadable === true || (above !== "" && isMissing(error))) return;
     throw error;
   }
   for (const entry of entries) {

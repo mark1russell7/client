@@ -6,7 +6,7 @@
 
 import type { Dirent } from "node:fs";
 import { lstat, readdir, rm as fsRm, rmdir } from "node:fs/promises";
-import { basename, join, resolve, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { isNoEntry } from "../../path-error.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
@@ -54,11 +54,6 @@ async function removeFolder(folder: string, signal: AbortSignal): Promise<void> 
 /** This function tells if a path has a slash at its end. A backslash is a slash on Windows only. */
 function hasEndSlash(path: string): boolean {
   return path.endsWith("/") || path.endsWith(sep);
-}
-
-/** This function tells if the end of a path names a folder: a slash, or the last name `.`. A root reads `..` as text. */
-export function namesFolder(path: string): boolean {
-  return hasEndSlash(path) || basename(path) === ".";
 }
 
 /**

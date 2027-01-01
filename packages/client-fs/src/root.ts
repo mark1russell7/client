@@ -176,6 +176,12 @@ export async function realPathIsInside(root: ResolvedRoot, absolute: string): Pr
  */
 export async function inRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, base: string = root.folder): Promise<string> {
   const absolute = resolve(base, path);
+  await checkPlace(root, absolute, path, procedure);
+  return absolute;
+}
+
+/** This function refuses an absolute path outside the root. The error shows `path`, the path of the call. */
+async function checkPlace(root: ResolvedRoot, absolute: string, path: string, procedure: ProcedurePath): Promise<void> {
   // The real path of a network path opens a connection to its host, so this check comes first
   if (isOtherShare(root, absolute)) {
     throw outsideRoot(procedure, `the path ${JSON.stringify(path)} is a network or device path outside the root ${root.folder}`);
@@ -189,7 +195,6 @@ export async function inRoot(root: ResolvedRoot, path: string, procedure: Proced
   if (!isInside(root.real, real)) {
     throw outsideRoot(procedure, `the path ${JSON.stringify(path)} leads out of the root ${root.folder} through a symlink`);
   }
-  return absolute;
 }
 
 /** The options of `entryInRoot()`. */
@@ -214,7 +219,7 @@ export async function entryInRoot(root: ResolvedRoot, path: string, procedure: P
   const given = resolve(root.folder, path);
   // The folder of the entry gets the full check, and the entry itself is examined below. A root has no such folder.
   const byFolder = options.leadsOut === true && !isSamePath(given, root.folder) && !isSamePath(given, root.real);
-  if (byFolder) await inRoot(root, dirname(given), procedure);
+  if (byFolder) await checkPlace(root, dirname(given), path, procedure);
   const absolute = byFolder ? given : await inRoot(root, path, procedure);
   const isFolder = isSamePath(absolute, root.folder);
   const entry = isFolder ? root.real : join(await realPathOf(dirname(absolute)), basename(absolute));

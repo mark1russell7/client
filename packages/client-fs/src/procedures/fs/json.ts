@@ -27,7 +27,8 @@ function parsedJson(text: string, path: string): unknown {
   try {
     return JSON.parse(text.slice(start));
   } catch (error) {
-    const found = / at position (\d+)/.exec((error as Error).message)?.[1];
+    // The engine gives the position at the end. Another message can quote the text of the file, and that text is not a position.
+    const found = / JSON at position (\d+)(?: \(line \d+ column \d+\))?$/.exec((error as Error).message)?.[1];
     const position = found === undefined ? undefined : Number(found) + start;
     const where = position === undefined ? "" : `, at position ${String(position)}`;
     const message = `fs.read.json: the file ${JSON.stringify(path)} is not correct JSON${where}`;
