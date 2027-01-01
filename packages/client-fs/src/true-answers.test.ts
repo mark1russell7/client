@@ -107,6 +107,24 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       }
     });
 
+    it.skipIf(WINDOWS || IS_ROOT)("names a link when the search must know its target and a closed folder is on the way", async () => {
+      mkdirSync(at("closed", "sub"), { recursive: true });
+      mkdirSync(at("sub"));
+      writeFileSync(at("sub", "a.ts"), "");
+      symlinkSync(at("closed", "sub"), at("link"));
+      chmodSync(at("closed"), 0o000);
+      const search = (pattern: string, ignore: string[] = []): Promise<GlobOutput> => call("fs.glob", { pattern, cwd: root, ignore });
+      expect(await search("link/")).toEqual({ pattern: "link/", matches: [], skipped: ["link"] });
+      expect(await search("{link,sub}/")).toEqual({ pattern: "{link,sub}/", matches: ["sub"], skipped: ["link"] });
+      expect(await search("link/", ["link"])).toEqual({ pattern: "link/", matches: [] });
+      // A wildcard goes through no link. With a root, the search must know that the target of a match is in the root.
+      const all = { pattern: "*", matches: ["closed", "sub"], skipped: ["link"] };
+      expect(await search("*")).toEqual(kind === "with a root" ? all : { pattern: "*", matches: ["closed", "link", "sub"] });
+      // With no root, a name in braces goes through a link. The ignore pattern keeps the walk out of the closed folder itself.
+      const inBraces = { pattern: "{link,sub}/*", matches: ["sub/a.ts"] };
+      expect(await search("{link,sub}/*", ["closed"])).toEqual(kind === "with a root" ? inBraces : { ...inBraces, skipped: ["link"] });
+    });
+
     it.skipIf(WINDOWS || IS_ROOT)("does not tell of a closed folder outside the root", async () => {
       const outside = realpathSync.native(mkdtempSync(join(tmpdir(), "fs-true-outside-")));
       try {
@@ -119,6 +137,7 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
           const expected = kind === "with a root" ? { pattern, matches: [] } : { pattern, matches: [], skipped: [folder] };
           expect(await call<GlobOutput>("fs.glob", { pattern, cwd: root })).toEqual(expected);
         }
+        if (kind === "with a root") expect(await call<GlobOutput>("fs.glob", { pattern: "*", cwd: root })).toEqual({ pattern: "*", matches: [] });
       } finally {
         chmodSync(join(outside, "closed"), 0o700);
         rmSync(outside, { recursive: true, force: true });

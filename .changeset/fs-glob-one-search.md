@@ -6,7 +6,7 @@
 
 - A group such as `+(a|b)`, a range such as `{1..9}`, a class such as `[[:alpha:]]` and a `..` after a wildcard give the code `ERR_FS_BAD_PATTERN`. A backslash is a separator, and no escape.
 - A `cwd` that does not exist gives `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`. Before, the answer was an empty list.
-- The output names the folders that the search could not read in the new field `skipped`.
+- The output names the folders that the search could not read in the new field `skipped`, and each link whose target is below such a folder.
 - The search limits the letters, the stars and the alternatives of a pattern (`ERR_FS_PATTERN_TOO_LARGE`), and the time of its matches (`ERR_FS_PATTERN_TOO_SLOW`).
 - A search lets the other work of the process run each 10 milliseconds, so an abort arrives.
 
