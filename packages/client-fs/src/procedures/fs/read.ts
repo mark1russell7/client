@@ -12,8 +12,11 @@
 
 import type { FileHandle } from "node:fs/promises";
 import type { ProcedurePath } from "@procedures/client";
-import type { ReadInput, ReadOutput } from "../../types.js";
+import type * as z from "zod";
+import { READ_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { ReadInput, ReadInputSchema, ReadOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { withCallPath } from "../../path-error.js";
 import { openRegularFile } from "./open-file.js";
 import { statOutput } from "./stat.js";
 
@@ -26,31 +29,44 @@ const DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
 /** The largest piece in bytes of one read of the file. */
 const CHUNK_BYTES = 1024 * 1024;
 
+/** The piece in bytes for a part whose size is not known: a file of the system with no size, or a file that grows. */
+const UNKNOWN_SIZE_BYTES = 64 * 1024;
+
 /** This function gives the error of a part over the limit `maxBytes`. */
 function tooLarge(path: string, maxBytes: number): RangeError {
   const message = `fs.read: the part of ${JSON.stringify(path)} to read has more than ${String(maxBytes)} bytes, the limit maxBytes. Give a larger maxBytes, or offset and length for a smaller part.`;
-  return Object.assign(new RangeError(message), { code: "ERR_FS_FILE_TOO_LARGE" });
+  return Object.assign(new RangeError(message), { code: "ERR_FS_FILE_TOO_LARGE", path });
 }
 
 /**
  * This function reads the part of an open file. It stops at the end of the file, at `length`, or with
  * an error when the count goes over `maxBytes`. It looks at the signal before each piece.
+ *
+ * `size` is the size of the part before the read. A buffer is as large as the bytes that stay, and one byte
+ * more that finds the end. The reads fill one buffer before the next, because a read can give few bytes.
  */
-async function readPart(handle: FileHandle, path: string, offset: number, length: number | undefined, maxBytes: number, look: () => void): Promise<Buffer> {
+async function readPart(handle: FileHandle, path: string, part: { offset: number; length: number | undefined; size: number }, maxBytes: number, look: () => void): Promise<Buffer> {
+  const { offset, size } = part;
+  const want = part.length ?? Number.POSITIVE_INFINITY;
   const chunks: Buffer[] = [];
-  const want = length ?? Number.POSITIVE_INFINITY;
   let total = 0;
-  while (total < want) {
-    look();
-    const size = Math.min(CHUNK_BYTES, want - total);
-    const chunk = Buffer.allocUnsafe(size);
-    const { bytesRead } = await handle.read(chunk, 0, size, offset === 0 ? null : offset + total);
-    if (bytesRead === 0) break;
-    total += bytesRead;
-    if (total > maxBytes) throw tooLarge(path, maxBytes);
-    chunks.push(bytesRead === size ? chunk : chunk.subarray(0, bytesRead));
+  let isEnd = false;
+  while (!isEnd && total < want) {
+    const left = size - total;
+    const chunk = Buffer.allocUnsafe(Math.min(CHUNK_BYTES, want - total, left > 0 ? left + 1 : UNKNOWN_SIZE_BYTES));
+    let filled = 0;
+    while (!isEnd && filled < chunk.length) {
+      look();
+      const { bytesRead } = await handle.read(chunk, filled, chunk.length - filled, offset === 0 ? null : offset + total);
+      isEnd = bytesRead === 0;
+      filled += bytesRead;
+      total += bytesRead;
+      if (total > maxBytes) throw tooLarge(path, maxBytes);
+    }
+    chunks.push(chunk.subarray(0, filled));
   }
-  return Buffer.concat(chunks, total);
+  const [first] = chunks;
+  return first !== undefined && chunks.length === 1 ? first : Buffer.concat(chunks, total);
 }
 
 /** This function opens the file of a read, after the check of the encoding. */
@@ -70,8 +86,10 @@ export async function readOpenFile(handle: FileHandle, input: ReadInput, signal?
     // The size of the file gives the size of the part before the read
     const part = Math.max(0, Math.min(size - offset, length ?? Number.POSITIVE_INFINITY));
     if (part > maxBytes) throw tooLarge(path, maxBytes);
-    const bytes = await readPart(handle, path, offset, length, maxBytes, () => throwIfStopped(signal, procedure));
+    const bytes = await readPart(handle, path, { offset, length, size: part }, maxBytes, () => throwIfStopped(signal, procedure));
     return { content: bytes.toString(encoding as BufferEncoding), path, stats: statOutput(path, await handle.stat()) };
+  } catch (error) {
+    throw withCallPath(error, path);
   } finally {
     await handle.close();
   }
@@ -81,6 +99,7 @@ export async function readOpenFile(handle: FileHandle, input: ReadInput, signal?
  * This function reads a file, or the part that `offset` and `length` give, and decodes it with
  * `encoding`. It loads `maxBytes` at most, or 16 MiB when the input gives no `maxBytes`.
  */
-export function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput> {
-  return endAtStop(ctx?.signal, READ, async () => readOpenFile(await openForRead(input.path, input.encoding), input, ctx?.signal));
+export function read(input: z.input<typeof ReadInputSchema>, ctx?: StopContext): Promise<ReadOutput> {
+  const full = withDefaults<ReadInput, keyof typeof READ_DEFAULTS>(READ_DEFAULTS, input);
+  return endAtStop(ctx?.signal, READ, async () => readOpenFile(await openForRead(full.path, full.encoding), full, ctx?.signal));
 }

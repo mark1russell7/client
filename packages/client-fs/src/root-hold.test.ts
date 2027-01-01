@@ -20,7 +20,7 @@ import {
   defineModule,
   defineProcedure,
   invokePath,
-  outputSchema,
+  typed,
   outputValue,
   type AnyProcedure,
   type Effects,
@@ -28,7 +28,8 @@ import {
 } from "@procedures/client";
 import { confineToRoot, createFsModule, rootHoldOf } from "./module.js";
 import { rootedHandlers } from "./handlers.js";
-import { holdRoots } from "./root-hold.js";
+import { HoldLock, holdRoots } from "./root-hold.js";
+import { sharedState } from "./shared-state.js";
 import { openWatch } from "./procedures/fs/watch.js";
 
 /** A hook after each `realpath` of the check: a test starts other calls between the check and the use here. */
@@ -44,9 +45,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   return { ...actual, realpath, default: { ...actual, realpath } };
 });
 
-/** A promise that resolves after `ms` milliseconds. */
-function delay(ms: number): Promise<"time"> {
-  return new Promise((resolve) => setTimeout(() => resolve("time"), ms));
+/** This function ends when `count` calls wait for a hold. A call that starts and does not wait makes the test fail. */
+async function untilWaiting(count: number): Promise<void> {
+  const roots = sharedState("roots", () => new HoldLock());
+  await vi.waitFor(() => expect(roots.waiting).toBe(count), { interval: 1 });
 }
 
 /** A gate that a test opens: `wait` resolves after `open()`. */
@@ -82,7 +84,8 @@ describe("holdRoots", () => {
   it("starts shared holds together", async () => {
     const first = latch();
     const second = latch();
-    const both = Promise.all([
+    // Each hold waits for the start of the other one, so the test ends only when the two holds are active together
+    await Promise.all([
       holdRoots("shared", async () => {
         second.open();
         await first.wait;
@@ -92,7 +95,6 @@ describe("holdRoots", () => {
         await second.wait;
       }),
     ]);
-    expect(await Promise.race([both.then(() => "ended"), delay(1000)])).toBe("ended");
   });
 
   it("starts the exclusive hold alone, in the order of the calls", async () => {
@@ -110,7 +112,7 @@ describe("holdRoots", () => {
     const second = holdRoots("shared", async () => {
       order.push("read 2");
     });
-    await delay(20);
+    await untilWaiting(2);
     expect(order).toEqual(["read 1 starts"]);
     reading.open();
     await Promise.all([first, move, second]);
@@ -149,16 +151,17 @@ describe("holdRoots", () => {
         throw new Error("the disk is full");
       }),
     ).rejects.toThrow("the disk is full");
-    expect(await Promise.race([holdRoots("exclusive", async () => "free"), delay(1000)])).toBe("free");
+    expect(await holdRoots("exclusive", async () => "free")).toBe("free");
   });
 
   it("gives no hold to work that a call left behind", async () => {
-    const later = await new Promise<Promise<string>>((resolve) => {
-      void holdRoots("shared", async () => {
-        // This timer starts after the hold ends, in the async context of the hold
-        setTimeout(() => resolve(holdRoots("exclusive", async () => "own hold")), 10);
-      });
+    const ended = latch();
+    let later: Promise<string> | undefined;
+    await holdRoots("shared", async () => {
+      // This call starts after the hold ends, in the async context of the hold
+      later = ended.wait.then(() => holdRoots("exclusive", async () => "own hold"));
     });
+    ended.open();
     expect(await later).toBe("own hold");
   });
 });
@@ -174,7 +177,7 @@ describe("the check and the use of a path", () => {
     // context of the test has no hold: the moves start there, as the calls of other clients.
     const atTest = AsyncLocalStorage.snapshot();
     let moves: Promise<unknown> | undefined;
-    let raced: string | undefined;
+    const order: string[] = [];
     gate.after = async (path) => {
       if (!path.endsWith(`${sep}w${sep}sub`)) return;
       gate.after = undefined;
@@ -183,26 +186,29 @@ describe("the check and the use of a path", () => {
         await handlers.move({ src: "w", dest: "w0", overwrite: false });
         await handlers.move({ src: "repo", dest: "w", overwrite: false });
       });
-      raced = await Promise.race([moves.then(() => "moved"), delay(200)]);
+      void moves.then(() => order.push("moved"));
+      await untilWaiting(1);
+      order.push("checked");
     };
     await handlers.write({ path: join("w", "sub", "x"), content: "text", encoding: "utf8", mode: "write" });
     await moves;
     // The moves waited for the end of the write
-    expect(raced).toBe("time");
+    expect(order).toEqual(["checked", "moved"]);
     expect(existsSync(join(outside, "x"))).toBe(false);
     expect(readFileSync(join(root, "w0", "sub", "x"), "utf8")).toBe("text");
   });
 });
 
 describe("the hold of a confined procedure", () => {
-  /** A confined procedure with these effects: it waits for `release`, then gives "done". */
-  function waiter(key: string, effects: Effects, release: Promise<void>): AnyProcedure {
+  /** A confined procedure with these effects: it opens `started`, waits for `release`, then gives "done". */
+  function waiter(key: string, effects: Effects, release: Promise<void>, started: () => void): AnyProcedure {
     return defineProcedure({
       path: key.split("."),
-      input: outputSchema<Record<string, unknown>>(),
-      output: outputSchema<string>(),
+      input: typed<Record<string, unknown>>(),
+      output: typed<string>(),
       metadata: { effects, fsRoot: { cwd: "cwd" } },
       handler: async () => {
+        started();
         await release;
         return "done";
       },
@@ -210,10 +216,10 @@ describe("the hold of a confined procedure", () => {
   }
 
   /** The registry under the root, with the two procedures. */
-  function confined(release: Promise<void>): ProcedureRegistry {
+  function confined(release: Promise<void>, started: () => void): ProcedureRegistry {
     const registry = createRegistry(
       createFsModule(),
-      defineModule("test", [waiter("t.change", { reads: ["fs"], writes: ["fs"] }, release), waiter("t.look", { reads: ["fs"], writes: [] }, release)]),
+      defineModule("test", [waiter("t.change", { reads: ["fs"], writes: ["fs"] }, release, started), waiter("t.look", { reads: ["fs"], writes: [] }, release, started)]),
       defineModule("core", coreProcedures),
     );
     confineToRoot(registry, root);
@@ -223,11 +229,12 @@ describe("the hold of a confined procedure", () => {
   it("holds the roots alone while a procedure that writes files works", async () => {
     writeFileSync(join(root, "a.txt"), "a");
     const release = latch();
-    const registry = confined(release.wait);
+    const started = latch();
+    const registry = confined(release.wait, started.open);
     const change = invokePath(["t", "change"], {}, { registry });
-    await delay(20);
+    await started.wait;
     const read = invokePath(["fs", "read"], { path: "a.txt" }, { registry }).then(() => "read");
-    expect(await Promise.race([read, delay(100)])).toBe("time");
+    await untilWaiting(1);
     release.open();
     expect(await outputValue(await change)).toBe("done");
     expect(await read).toBe("read");
@@ -236,11 +243,12 @@ describe("the hold of a confined procedure", () => {
   it("shares the roots while a procedure that only reads works", async () => {
     writeFileSync(join(root, "a.txt"), "a");
     const release = latch();
-    const registry = confined(release.wait);
+    const started = latch();
+    const registry = confined(release.wait, started.open);
     const look = invokePath(["t", "look"], {}, { registry });
-    await delay(20);
-    const read = invokePath(["fs", "read"], { path: "a.txt" }, { registry }).then(() => "read");
-    expect(await Promise.race([read, delay(1000)])).toBe("read");
+    await started.wait;
+    // The other procedure still works here
+    expect(await invokePath(["fs", "read"], { path: "a.txt" }, { registry }).then(() => "read")).toBe("read");
     release.open();
     expect(await outputValue(await look)).toBe("done");
   });
@@ -260,9 +268,47 @@ describe("openWatch", () => {
     const controller = new AbortController();
     const changes = openWatch({ path: root }, controller.signal);
     writeFileSync(join(root, "new.txt"), "new");
-    const first = await Promise.race([changes.next(), delay(5000)]);
+    expect(await changes.next()).toMatchObject({ done: false, value: { filename: "new.txt" } });
     controller.abort();
-    expect(first).not.toBe("time");
     expect(await changes.next()).toEqual({ done: true, value: undefined });
+  });
+});
+
+describe("a nested call that ends after its caller", () => {
+  it("keeps the hold of the caller until it ends, also for a nested call of its own", async () => {
+    const order: string[] = [];
+    const release = latch();
+    let nested: Promise<unknown> | undefined;
+    await holdRoots("exclusive", async () => {
+      nested = holdRoots("shared", async () => {
+        await release.wait;
+        await holdRoots("shared", async () => void order.push("inner"));
+        order.push("nested");
+      });
+    });
+    const next = holdRoots("exclusive", async () => void order.push("next"));
+    // The next call gets each turn of the event loop that it needs for a start
+    await new Promise((resolve) => setImmediate(resolve));
+    release.open();
+    await Promise.all([nested, next]);
+    expect(order).toEqual(["inner", "nested", "next"]);
+  });
+
+  it("gives an error to an exclusive call that the caller left behind while the nested call still reads", async () => {
+    const reading = latch();
+    const ended = latch();
+    let nested: Promise<unknown> | undefined;
+    let move: Promise<unknown> | undefined;
+    await holdRoots("shared", async () => {
+      nested = holdRoots("shared", () => reading.wait);
+      move = ended.wait.then(() => holdRoots("exclusive", async () => "moved"));
+    });
+    // The nested call still has the shared hold, so a move at this time can change what it reads
+    const refused = expect(move).rejects.toThrow("cannot start a call that needs the exclusive hold");
+    ended.open();
+    await refused;
+    reading.open();
+    await nested;
+    expect(await holdRoots("exclusive", async () => "moved")).toBe("moved");
   });
 });

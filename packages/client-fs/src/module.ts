@@ -1,10 +1,8 @@
 /**
  * Module (no side effects): the procedures of this package as data, for `createRegistry()`.
  *
- * Procedure Registration for filesystem operations
- *
- * Registers fs.* procedures with the client system.
- * This file is referenced by package.json's client.procedures field.
+ * An import of this file registers nothing. The `./register` entry registers the procedures, and the
+ * field `client.procedures` of package.json names that entry.
  *
  * `fsModule` operates on each path. `createFsModule({ root })` gives the same procedures, and
  * each path of their input must be in the root (roadmap R33, `root.ts`). `confineToRoot()` gives
@@ -15,6 +13,7 @@ import { createProcedure, defineModule, pathToKey, type AnyProcedure, type Effec
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { HANDLER_NAMES, rootedHandlers } from "./handlers.js";
+import { isMissing } from "./link-target.js";
 import { confineOtherProcedures, rootDecisionOf, type ConfinedRegistry } from "./confine.js";
 import type { StopContext } from "./stop.js";
 import { read } from "./procedures/fs/read.js";
@@ -271,7 +270,7 @@ const fsTempProcedure = createProcedure()
   .input(FsTempInputSchema)
   .output(FsTempOutputSchema)
   .meta({
-    description: "Make a temporary folder",
+    description: "Make a temporary folder. The caller removes it with fs.rm.",
     args: [],
     shorts: {},
     output: "json",
@@ -294,7 +293,7 @@ const fsWatchProcedure = createProcedure()
     // The stream has no end: it stops when the reader stops (roadmap R15)
     stream: { unbounded: true },
   })
-  .handler(((input: FsWatchInput, ctx?: StopContext) => fsWatch(input, ctx?.signal)) as never)
+  .handler((input: FsWatchInput, ctx?: StopContext) => fsWatch(input, ctx?.signal))
   .build();
 
 // =============================================================================
@@ -375,7 +374,7 @@ export interface ConfinedFs {
 }
 
 /**
- * This function confines the `fs.*` procedures of a registry to a root (roadmap R33). A host
+ * This function confines only the `fs.*` procedures of a registry to a root (roadmap R33). A host
  * starts it after it builds its registry. It replaces the handler of each `fs.*` procedure of the
  * registry with the handler of `createFsModule({ root })`, and it adds no procedure.
  *
@@ -383,8 +382,7 @@ export interface ConfinedFs {
  * registry, so the root confines that call too. The root must be a folder that exists. An `fs.*`
  * procedure that this package does not have is an error, because the root cannot confine it.
  *
- * This function changes only the `fs.*` procedures. A host uses `confineToRoot()`: it also keeps
- * the paths of the other procedures in the root, or it refuses them.
+ * @deprecated Use `confineToRoot()`. It also keeps the paths of the other procedures in the root, or it refuses them.
  */
 export function confineFsProcedures(registry: ProcedureRegistry, root: string, options: ConfineOptions = {}): ConfinedFs {
   const folder = rootFolder(root);
@@ -399,8 +397,9 @@ function rootFolder(root: string): string {
   let isFolder: boolean;
   try {
     isFolder = statSync(folder).isDirectory();
-  } catch {
-    throw new Error(`The root of the file procedures does not exist: ${folder}`);
+  } catch (error) {
+    const text = isMissing(error) ? `The root of the file procedures does not exist: ${folder}` : `The root of the file procedures cannot be read: ${(error as Error).message}`;
+    throw new Error(text, { cause: error });
   }
   if (!isFolder) throw new Error(`The root of the file procedures is not a folder: ${folder}`);
   return folder;

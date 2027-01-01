@@ -3,13 +3,14 @@
  * for the same text, and a missing file.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as tick } from "node:timers/promises";
 import { WINDOWS_RENAME_RETRY_MS } from "@mark1russell7/files/atomic";
 import { editFile } from "./edit.js";
+import { KeyedLock } from "./lock.js";
 
 /**
  * The limit of a test of edits in a row. On Windows, each rename can wait `WINDOWS_RENAME_RETRY_MS` for a scan of the file
@@ -52,6 +53,34 @@ describe("editFile", () => {
     };
     await Promise.all(Array.from({ length: 10 }, (_, n) => editFile(n % 2 === 0 ? path : other, increment)));
     expect(await readFile(path, "utf8")).toBe("10");
+  });
+
+  it.each([
+    ["win32", "COUNT.TXT", 1],
+    ["darwin", "COUNT.TXT", 1],
+    ["darwin", "cou\u0301nt.txt", 1],
+    ["linux", "COUNT.TXT", 2],
+  ] as const)("knows on %s that %j is a second spelling or a second file", async (platform, other, locks) => {
+    const host = Object.getOwnPropertyDescriptor(process, "platform")!;
+    const acquire = vi.spyOn(KeyedLock.prototype, "acquire");
+    Object.defineProperty(process, "platform", { ...host, value: platform });
+    try {
+      const path = join(folder, other.includes("\u0301") ? "co\u00FAnt.txt" : "count.txt");
+      await Promise.all([path, join(folder, other)].map((name) => editFile(name, () => undefined)));
+      expect(acquire).toHaveBeenCalledTimes(2);
+      expect(new Set(acquire.mock.calls.map(([key]) => key)).size).toBe(locks);
+    } finally {
+      acquire.mockRestore();
+      Object.defineProperty(process, "platform", host);
+    }
+  });
+
+  it("writes the initial text of a missing file, and not the same text of a file", async () => {
+    const path = join(folder, "new.txt");
+    const same = (text: string): string => text;
+    expect(await editFile(path, same, { initial: "start" })).toEqual({ changed: true, content: "start" });
+    expect(await readFile(path, "utf8")).toBe("start");
+    expect(await editFile(path, same, { initial: "start" })).toEqual({ changed: false, content: "start" });
   });
 
   it("runs the edits of two paths in parallel", async () => {
