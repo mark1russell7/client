@@ -115,9 +115,10 @@ export function commandErrorType(end: CommandEnd): string | undefined {
 /**
  * This function starts the span of the command `command` in the active context. The caller gives
  * `env` to the child, calls `started()` after the spawn, `stderr()` for the error output and `end()` at
- * the end of the child. The arguments of `run` give the subcommand. The span has none of the secrets of `run`.
+ * the end of the child. The arguments of `secrets` give the subcommand. The span has none of these secrets.
  */
-export function startCommandSpan(command: string, run: CommandSecrets = {}): CommandSpan {
+export function startCommandSpan(command: string, secrets: CommandSecrets = {}): CommandSpan {
+  const run: CommandSecrets = { command, ...secrets };
   const name = executableName(command);
   const operation = subcommandOf(name, run.args ?? []);
   const attributes = { [COMMAND_SPAN_ATTRIBUTES.executableName]: name, ...(operation === undefined ? {} : { [COMMAND_SPAN_ATTRIBUTES.operation]: operation }) };
@@ -149,7 +150,7 @@ export function startCommandSpan(command: string, run: CommandSecrets = {}): Com
       const errorType = commandErrorType(end);
       if (errorType !== undefined) {
         span.setAttribute(COMMAND_SPAN_ATTRIBUTES.errorType, errorType);
-        const message = failureWords(end.startError instanceof Error ? end.startError.message : errors.text(), { command, ...run });
+        const message = failureWords(end.startError instanceof Error ? end.startError.message : errors.text(), run);
         span.setStatus({ code: SpanStatusCode.ERROR, ...(message === undefined ? {} : { message }) });
       }
       span.end();

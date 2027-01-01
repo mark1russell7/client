@@ -4,9 +4,11 @@
 
 import * as z from "zod";
 import type { CommandOutcome } from "./command/outcome.js";
-import { COMMAND_LINE_REASONS, type CommandLineRead } from "./command/parse.js";
+import type { CommandLineRead } from "./command/parse.js";
 import type { ProgramCalls, StartEstimate } from "./estimate.js";
-import { LOCK_FREE_REASONS, type LockFreeReason, type LockOwner } from "./lock.js";
+import { COMMAND_LINE_REASONS } from "./command/parse.js";
+import { LOCK_FREE_REASONS } from "./lock.js";
+import type { LockFreeReason, LockOwner } from "./lock.js";
 import { commandOutcomeFields } from "./outcome-schema.js";
 
 /** The exit codes that are an answer, for each procedure that runs a command */
