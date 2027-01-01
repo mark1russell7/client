@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, chownSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +21,8 @@ import type { FsWatchOutput, ReadOutput, ReaddirOutput, WriteOutput } from "./ty
 const WINDOWS = process.platform === "win32";
 /** The user root reads and writes each file, so a refusal of the system needs another user. */
 const IS_ROOT = process.getuid?.() === 0;
+/** A second group of this user, which the user can give to a folder. */
+const OTHER_GROUP = process.getgroups?.().find((group) => group !== process.getegid?.());
 
 let root: string;
 const at = (...names: string[]): string => join(root, ...names);
@@ -166,6 +168,15 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
         other.mockRestore();
       }
       expect(statSync(at("file")).ino).not.toBe(ino);
+    });
+
+    it.skipIf(process.platform !== "linux" || OTHER_GROUP === undefined)("keeps the group of a file in a folder that gives a different group to each new file", async () => {
+      writeFileSync(at("file"), "old");
+      const { ino, gid } = statSync(at("file"));
+      chownSync(root, -1, OTHER_GROUP!);
+      chmodSync(root, 0o2700);
+      await call("fs.write", { path: at("file"), content: "new" });
+      expect([readFileSync(at("file"), "utf8"), statSync(at("file")).ino, statSync(at("file")).gid]).toEqual(["new", ino, gid]);
     });
 
     it("appends to a file, and writes the bytes of the encoding", async () => {

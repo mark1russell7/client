@@ -387,18 +387,17 @@ describe("the lock of the file store", () => {
 
   it("does not write when another process took the lock", async () => {
     const { path, lock } = files();
-    const store = new FileScheduleStore(path, { staleMs: 150 });
+    const store = new FileScheduleStore(path);
     await store.put(schedule("a"));
     const before = readFileSync(path, "utf8");
     const read = store["read"].bind(store);
     store["read"] = async () => {
       const file = await read();
-      writeFileSync(lock, "the record of another process");
-      // The renewal of the lock sees the other record after a third of the age
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // The timer of the renewal does not run before the write, as after a sleep of the computer
+      writeFileSync(lock, lockText({ ...selfOwner(), pid: process.ppid }));
       return file;
     };
-    await expect(store.update("a", (each) => ({ ...each, runs: 1 }))).rejects.toThrow("is lost");
+    await expect(store.update("a", (each) => ({ ...each, runs: 1 }))).rejects.toMatchObject({ code: "LOCKED" });
     expect(readFileSync(path, "utf8")).toBe(before);
   });
 
@@ -499,11 +498,12 @@ describe("the lock of the file store", () => {
     const { path, lock } = files();
     const store = new FileScheduleStore(path);
     await store.put(schedule("a"));
-    await store.update("a", (each) => {
+    const change = store.update("a", (each) => {
       // Another store took the lock over during the change
       writeFileSync(lock, "the token of another store");
       return { ...each, runs: 1 };
     });
+    await expect(change).rejects.toMatchObject({ code: "LOCKED" });
     expect(readFileSync(lock, "utf8")).toBe("the token of another store");
   });
 

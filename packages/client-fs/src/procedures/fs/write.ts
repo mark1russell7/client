@@ -77,9 +77,9 @@ const GROUP_OF_FOLDER = 0o2000;
 async function keepsOwner(path: string, stats: Stats): Promise<boolean> {
   if (process.geteuid === undefined || process.getegid === undefined) return true;
   if (stats.uid !== process.geteuid()) return false;
-  if (stats.gid === process.getegid()) return true;
   const folder = await stat(dirname(await realPathOf(resolve(path))));
-  return folder.gid === stats.gid && ((folder.mode & GROUP_OF_FOLDER) !== 0 || process.platform !== "linux");
+  const group = (folder.mode & GROUP_OF_FOLDER) !== 0 || process.platform !== "linux" ? folder.gid : process.getegid();
+  return stats.gid === group;
 }
 
 /**

@@ -162,6 +162,9 @@ describe("tracedEnv", () => {
     process.env["TRACESTATE"] = STATE_OF_HOST;
     const TRACEPARENT = "00-55555555555555555555555555555555-6666666666666666-01";
     expect(tracedEnv({ TRACEPARENT }, {})).toStrictEqual({ TRACEPARENT, TRACESTATE: undefined });
+    // A copy of the environment of the host has the state of the host, which is no choice of the caller
+    const copy = { ...process.env, TRACEPARENT };
+    expect(JSON.parse(spawnProgramSync(process.execPath, TELLS, { env: copy, encoding: "utf8" }).stdout)).toEqual([TRACEPARENT, null]);
     const tell = async () => JSON.parse((await runCommand(process.execPath, { args: TELLS, env: { TRACEPARENT } })).stdout) as unknown;
     expect(await tell()).toEqual([TRACEPARENT, null]);
     unregister();

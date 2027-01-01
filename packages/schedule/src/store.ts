@@ -12,7 +12,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { writeFileAtomic } from "@procedures/fs/files";
-import { isLockContention, withFileLock } from "@procedures/shell/lock";
+import { isLockContention, readLock, selfOwner, withFileLock } from "@procedures/shell/lock";
 import { checkTimeZone } from "./cron.js";
 import { ScheduleError } from "./errors.js";
 import type { Schedule } from "./types.js";
@@ -257,8 +257,11 @@ export class FileScheduleStore implements ScheduleStore {
         async (lost) => {
           const file = await this.read();
           if (!edit(file)) return;
-          // Another process took the lock, for example after a sleep of the computer: its change stays
-          lost.throwIfAborted();
+          // Another process can take the lock while this one sleeps: its change stays. The lock file itself tells it, because
+          // the timer that sets `lost` can come later
+          if (lost.aborted || !this.holdsLock()) {
+            throw new ScheduleError("LOCKED", `Another process took the lock file ${this.lockPath} before the write, and this change is not stored`);
+          }
           await this.write(file);
         },
         busy,
@@ -267,6 +270,14 @@ export class FileScheduleStore implements ScheduleStore {
     // A failed change does not stop the next one
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /** This method reads the lock file and tells if this process is its owner. */
+  private holdsLock(): boolean {
+    const found = readLock(this.lockPath);
+    const owner = found.kind === "owner" ? found.owner : undefined;
+    const self = selfOwner();
+    return owner !== undefined && owner.pid === self.pid && owner.start === self.start && owner.host === self.host;
   }
 
   /** This method writes the file through a temporary file and a rename. */
