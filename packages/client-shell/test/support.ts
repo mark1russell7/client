@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { onTestFinished } from "vitest";
 
 /** The arguments of Node for a host process that loads the source of this package, with no build. */
-export const SOURCE_HOST: readonly string[] = ["--import", new URL("./source-host.mjs", import.meta.url).href, "--input-type=module", "-e"];
+export const SOURCE_HOST: readonly string[] = ["--import", new URL("./source-host.ts", import.meta.url).href, "--input-type=module", "-e"];
 
 /** This function makes a temporary folder. The end of the test removes it. */
 export function tempFolder(prefix: string): string {
