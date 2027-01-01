@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { createRegistry, invokePath, outputValue, type ProcedurePath } from "@procedures/client";
 import { fakeShell, type FakeShell } from "@procedures/shell/testing";
 
@@ -246,6 +246,8 @@ describe("resolvePnpm", () => {
 
   it("finds pnpm.exe or the pnpm script on the PATH on Windows, and fails when there is none", () => {
     setPlatform("win32");
+    // Windows reads only a full path of PATH, with a drive or two slashes. Linux reads two slashes as one
+    const windowsPath = (...folders: string[]): string => folders.map((folder) => (folder.startsWith("/") ? `/${folder}` : folder)).join(";");
     const empty = tempDir();
     const withExe = tempDir();
     writeFileSync(join(withExe, "pnpm.exe"), "");
@@ -253,11 +255,11 @@ describe("resolvePnpm", () => {
     mkdirSync(join(withScript, "node_modules", "pnpm", "bin"), { recursive: true });
     writeFileSync(join(withScript, "node_modules", "pnpm", "bin", "pnpm.cjs"), "");
 
-    process.env["PATH"] = [empty, withExe].join(delimiter);
+    process.env["PATH"] = windowsPath(empty, withExe);
     expect(resolvePnpm()).toEqual({ command: join(withExe, "pnpm.exe"), prefix: [] });
-    process.env["PATH"] = [empty, withScript].join(delimiter);
+    process.env["PATH"] = windowsPath(empty, withScript);
     expect(resolvePnpm()).toEqual({ command: process.execPath, prefix: [join(withScript, "node_modules", "pnpm", "bin", "pnpm.cjs")] });
-    process.env["PATH"] = empty;
+    process.env["PATH"] = windowsPath(empty);
     expect(() => resolvePnpm()).toThrow("pnpm was not found");
   });
 });

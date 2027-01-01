@@ -31,7 +31,7 @@
 import { readlink, realpath } from "node:fs/promises";
 import { basename, dirname, join, parse, resolve, sep, win32 } from "node:path";
 import { isInside } from "@mark1russell7/files";
-import { InvocationError, type ProcedurePath } from "@procedures/client";
+import { InvocationError, withPrivateMessage, type ProcedurePath } from "@procedures/client";
 import { isMissing, linkDestination } from "./link-target.js";
 import { DEFAULT_ROOT_WAIT_MS, holdRoots, type HoldWaitOptions, type RootHoldMode } from "./root-hold.js";
 import { throwIfStopped } from "./stop.js";
@@ -149,7 +149,8 @@ export function isSamePath(left: string, right: string): boolean {
 
 /** The `FORBIDDEN` error for a path outside the root. */
 export function outsideRoot(procedure: ProcedurePath, message: string): InvocationError {
-  return new InvocationError("FORBIDDEN", `${procedure.join(".")}: ${message}`, procedure, OUTSIDE_ROOT);
+  // The message has the path of the caller and the folder of the host, so no span and no log record gets it
+  return withPrivateMessage(new InvocationError("FORBIDDEN", `${procedure.join(".")}: ${message}`, procedure, OUTSIDE_ROOT));
 }
 
 /** True for the `FORBIDDEN` error of a path outside the root. */

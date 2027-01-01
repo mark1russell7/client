@@ -24,7 +24,7 @@
 import { existsSync } from "node:fs";
 import { win32 } from "node:path";
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { answerCode, CliToolError, commandFailure, defineCliTool, type CliTool } from "@procedures/shell/cli";
+import { answerCode, CliToolError, commandFailure, defineCliTool, didNotStart, type CliTool } from "@procedures/shell/cli";
 import * as z from "zod";
 import { changeArgs, createArgs, deleteArgs, endArgs, queryArgs, runArgs, schtasksOperation, TASK_FILE, TASK_FOLDER, TASK_NAME } from "./argv.js";
 import { parseQueryCsv, type ScheduledTaskRow } from "./parse.js";
@@ -137,14 +137,6 @@ const TaskRowSchema = z.object({
   fields: z.record(z.string(), z.string()),
 });
 const QueryTasksOutputSchema = z.object({ found: z.boolean(), tasks: z.array(TaskRowSchema), message: z.string().optional() });
-
-/**
- * True when the output of `shell.run` tells that the program did not start. `shell.run` gives
- * exit code 1 and the error of the start as the standard error, for example `spawn schtasks ENOENT`.
- */
-function didNotStart(result: { exitCode: number; stdout: string; stderr: string }): boolean {
-  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ E[A-Z0-9]+$/.test(result.stderr.trim());
-}
 
 /** This function starts a command that changes a task, and gives the message of schtasks. A failure throws `CliToolError`. */
 async function changeTask(tool: CliTool, name: string, args: readonly string[], limit: number, ctx: ProcedureContext): Promise<TaskCommandOutput> {

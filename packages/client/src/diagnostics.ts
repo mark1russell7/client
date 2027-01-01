@@ -13,6 +13,7 @@
 import { context, logs, SeverityNumber } from "@opentelemetry/api";
 import { errorMessage } from "@mark1russell7/text";
 import { redactSecretShapes } from "@mark1russell7/text/redact";
+import { telemetryErrorOf } from "./private-message.js";
 import type { LogFields, LogLevel } from "./logger.js";
 
 /** The name of the scope of the log records of the core. */
@@ -23,7 +24,10 @@ export const LOG_ATTRIBUTE_PREFIX = "procedure.log.";
 
 /** This function gives an object as text. An object that JSON cannot write gives its text of `String()`. */
 function attributeText(value: unknown): string {
-  if (value instanceof Error) return `${value.name}: ${value.message}`;
+  if (value instanceof Error) {
+    const { name, message } = telemetryErrorOf(value) as Error;
+    return `${name}: ${message}`;
+  }
   try {
     return JSON.stringify(value) ?? String(value);
   } catch {
@@ -48,11 +52,13 @@ export function logAttributes(fields: LogFields): Record<string, string | number
 
 /**
  * This function makes one log record of a line, in the active context. It does not throw. The attributes of
- * an error have the names of the semantic conventions.
+ * an error have the names of the semantic conventions. An error whose message holds data of the caller
+ * (`withPrivateMessage`) gives its code in place of its message.
  */
 export function recordLine(level: LogLevel, message: string, fields: LogFields): void {
-  const { error, ...rest } = fields;
+  const { error: failure, ...rest } = fields;
   try {
+    const error = telemetryErrorOf(failure);
     const severityText = level.toUpperCase() as Uppercase<LogLevel>;
     const at = { severityNumber: SeverityNumber[severityText], context: context.active() };
     const logger = logs.getLogger(DIAGNOSTIC_SCOPE);

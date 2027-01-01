@@ -9,6 +9,7 @@
 import { constants, type Stats } from "node:fs";
 import { open, stat, type FileHandle } from "node:fs/promises";
 import { pathToKey, type ProcedurePath } from "@procedures/client";
+import { isMissing } from "../../link-target.js";
 
 /** The flag that stops the open of a pipe from a wait. Windows does not have it. */
 export const NO_WAIT: number = (constants.O_NONBLOCK as number | undefined) ?? 0;
@@ -29,17 +30,32 @@ export function refuseSpecialFile(stats: Stats, path: string, procedure: Procedu
 
 /**
  * This function refuses a pipe and a socket as the file of a write, because the open of a pipe for a
- * write waits for a reader. A device passes, for example `/dev/null`. A missing file passes too.
+ * write waits for a reader. A device passes, for example `/dev/null`. A missing file passes too. The
+ * function gives the stats of the file, or undefined when the system gives none.
  */
-export async function refusePipe(path: string, procedure: ProcedurePath): Promise<void> {
+export async function refusePipe(path: string, procedure: ProcedurePath): Promise<Stats | undefined> {
   let stats: Stats;
   try {
     stats = await stat(path);
   } catch {
     // The write gives the error of the path
-    return;
+    return undefined;
   }
   if (stats.isFIFO() || stats.isSocket()) throw notAFile(path, procedure);
+  return stats;
+}
+
+/**
+ * This function opens a file with `open`. With `allowMissing`, a file that does not exist gives undefined. The open itself
+ * tells that the file is missing, so no time is between a check and the read.
+ */
+export async function openIfPresent(open: () => Promise<FileHandle>, allowMissing: boolean | undefined): Promise<FileHandle | undefined> {
+  try {
+    return await open();
+  } catch (error) {
+    if (allowMissing === true && isMissing(error)) return undefined;
+    throw error;
+  }
 }
 
 /** This function opens a regular file for a read. It never waits for a writer. */

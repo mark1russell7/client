@@ -113,7 +113,7 @@ const libNewProcedure = createProcedure()
   .output(LibNewOutputSchema)
   .meta({
     description: "Create a new package in the ecosystem",
-    calls: ["shell.run", "fs.exists", "fs.mkdir", "fs.write", "fs.read.json"],
+    calls: ["shell.run", "fs.exists", "fs.mkdir", "fs.write", "fs.read", "fs.read.json", "fs.glob"],
     // It starts the cue-config CLI from the node_modules of the workspace: code of the project,
     // so it writes process. That CLI writes only files of the new package folder. An existing
     // folder is an error, so the procedure overwrites nothing.

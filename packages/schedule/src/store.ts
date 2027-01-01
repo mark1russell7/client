@@ -9,10 +9,10 @@
  * changes apart (see the comment of the class).
  */
 
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { randomBytes } from "node:crypto";
 import { writeFileAtomic } from "@procedures/fs/files";
+import { isLockContention, type LockFound, readLock, selfOwner, withFileLock } from "@procedures/shell/lock";
 import { checkTimeZone } from "./cron.js";
 import { ScheduleError } from "./errors.js";
 import type { Schedule } from "./types.js";
@@ -105,28 +105,20 @@ interface ScheduleFile {
   schedules: Record<string, Schedule>;
 }
 
-/** True when Windows holds a file for a moment. */
-function isContention(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException).code;
-  return process.platform === "win32" && (code === "EPERM" || code === "EACCES" || code === "EBUSY");
-}
+/** The pause between two tries of a store that waits for the lock, in milliseconds. */
+const LOCK_PAUSE_MS = 10;
 
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** This function starts `operation` again while Windows holds the file for a moment: at most 20 times. */
-async function retried<T>(operation: () => Promise<T>): Promise<T> {
+/** This function reads the file again while Windows holds it for a moment: at most 20 times. */
+async function readShared(path: string): Promise<string> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await operation();
+      return await readFile(path, "utf8");
     } catch (error) {
-      if (attempt >= 20 || !isContention(error)) throw error;
-      await pause(10 * attempt);
+      if (attempt >= 20 || !isLockContention(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, LOCK_PAUSE_MS * attempt));
     }
   }
 }
-
-/** This function removes a file. A file that does not exist is not an error. */
-const removeFile = (path: string): Promise<void> => retried(() => rm(path, { force: true }));
 
 /** The default age of a stale lock file: 30 seconds. */
 export const DEFAULT_LOCK_STALE_MS = 30_000;
@@ -224,7 +216,7 @@ export class FileScheduleStore implements ScheduleStore {
   private async read(): Promise<ScheduleFile> {
     let text: string;
     try {
-      text = await retried(() => readFile(this.path, "utf8"));
+      text = await readShared(this.path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 1, schedules: {} };
       throw error;
@@ -254,98 +246,54 @@ export class FileScheduleStore implements ScheduleStore {
    */
   private change(edit: (file: ScheduleFile) => boolean): Promise<void> {
     const run = this.queue.then(async () => {
-      const token = await this.lock();
-      try {
-        const file = await this.read();
-        if (!edit(file)) return;
-        await this.write(file);
-      } finally {
-        await this.unlock(token);
-      }
+      // The folder of a new store does not exist yet, and the lock file is in it
+      await mkdir(dirname(this.lockPath), { recursive: true });
+      const policy = { staleMs: this.staleMs, checkAfterMs: this.staleMs / 2, pauseMs: LOCK_PAUSE_MS, tries: Math.ceil((2 * this.staleMs) / LOCK_PAUSE_MS) };
+      const busy = (): Error =>
+        new ScheduleError("LOCKED", `The lock file ${this.lockPath} stays held: another process holds it for more than ${2 * this.staleMs} ms`);
+      await withFileLock(
+        this.lockPath,
+        policy,
+        async (lost) => {
+          const file = await this.read();
+          if (!edit(file)) return;
+          // Another process can take the lock while this one sleeps: its change stays. The lock file itself tells it, because
+          // the timer that sets `lost` can come later
+          if (lost.aborted || !this.holdsLock()) {
+            const error = new ScheduleError("LOCKED", `The lock file ${this.lockPath} was lost before the write, and this change is not stored`);
+            throw lost.aborted ? Object.assign(error, { cause: lost.reason as unknown }) : error;
+          }
+          await this.write(file);
+        },
+        busy,
+      );
     });
     // A failed change does not stop the next one
     this.queue = run.catch(() => undefined);
     return run;
   }
 
+  /**
+   * This method reads the lock file and tells if this process is its owner. A lock file that Windows holds for a moment tells
+   * nothing, and no other process can take it at that time.
+   */
+  private holdsLock(): boolean {
+    let found: LockFound;
+    try {
+      found = readLock(this.lockPath);
+    } catch (error) {
+      if (isLockContention(error)) return true;
+      throw error;
+    }
+    const owner = found.kind === "owner" ? found.owner : undefined;
+    const self = selfOwner();
+    return owner !== undefined && owner.pid === self.pid && owner.start === self.start && owner.host === self.host;
+  }
+
   /** This method writes the file through a temporary file and a rename. */
   private async write(file: ScheduleFile): Promise<void> {
     // writeFileAtomic flushes the file, tries the rename again on Windows and removes the temporary file after a failure
     await writeFileAtomic(this.path, JSON.stringify(file, null, 2) + "\n", { encoding: "utf8" });
-  }
-
-  /**
-   * This method makes the lock file and gives its token. It waits while another store holds the
-   * lock, and it takes over a stale lock. After twice `staleMs`, it throws `LOCKED`.
-   */
-  private async lock(): Promise<string> {
-    const token = `${process.pid}:${randomBytes(8).toString("hex")}`;
-    const deadline = Date.now() + 2 * this.staleMs;
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await writeFile(this.lockPath, token, { encoding: "utf8", flag: "wx" });
-        return token;
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code === "ENOENT" && attempt === 0) {
-          // The folder of the store does not exist yet
-          await mkdir(dirname(this.lockPath), { recursive: true });
-          continue;
-        }
-        if (code !== "EEXIST" && !isContention(error)) throw error;
-      }
-      if (await this.breakStale()) continue;
-      if (Date.now() >= deadline) {
-        throw new ScheduleError("LOCKED", `The lock file ${this.lockPath} stays held: another process holds it for more than ${2 * this.staleMs} ms`);
-      }
-      // A short wait with a random part: two waiting processes do not try again at the same time
-      await pause(Math.min(50, 2 + attempt) + Math.random() * 5);
-    }
-  }
-
-  /** This method removes the lock file when it holds the token of this store. A lock that another store took over stays. */
-  private async unlock(token: string): Promise<void> {
-    let content: string;
-    try {
-      content = await retried(() => readFile(this.lockPath, "utf8"));
-    } catch {
-      return;
-    }
-    if (content === token) await removeFile(this.lockPath);
-  }
-
-  /** True when the file exists and its last change is older than `staleMs`. */
-  private async isStale(path: string): Promise<boolean> {
-    try {
-      return Date.now() - (await stat(path)).mtimeMs > this.staleMs;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * This method removes a stale lock file, and gives true then. A second lock file (`.lock.break`)
-   * lets one store at a time examine and remove a stale lock. A second store thus finds the new
-   * lock of the first store, not the stale lock, and does not remove it.
-   */
-  private async breakStale(): Promise<boolean> {
-    if (!(await this.isStale(this.lockPath))) return false;
-    const breaker = `${this.lockPath}.break`;
-    try {
-      await writeFile(breaker, String(process.pid), { encoding: "utf8", flag: "wx" });
-    } catch {
-      // Another store examines the lock now. The breaker of a process that stopped is stale too.
-      if (await this.isStale(breaker)) await removeFile(breaker).catch(() => undefined);
-      return false;
-    }
-    try {
-      // The examination again, under the breaker: another store can have taken over the lock
-      if (!(await this.isStale(this.lockPath))) return false;
-      await removeFile(this.lockPath);
-      return true;
-    } finally {
-      await removeFile(breaker).catch(() => undefined);
-    }
   }
 }
 

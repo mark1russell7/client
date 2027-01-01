@@ -8,7 +8,7 @@ import fc from "fast-check";
 import { context, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { createProcedureTelemetry, errorTypeOf, OBSERVED_ATTRIBUTES, OBSERVED_DURATION_BUCKETS, OTHER_ERROR_TYPE, withinBudget } from "./index.js";
+import { createDurationHistograms, createProcedureTelemetry, errorTypeOf, OBSERVED_ATTRIBUTES, OBSERVED_DURATION_BUCKETS, OTHER_ERROR_TYPE, withinBudget } from "./index.js";
 
 const SECRET = "secret-value-7f3a";
 
@@ -330,5 +330,16 @@ describe("withinBudget", () => {
   it("uses the timer of the platform by default", async () => {
     await expect(withinBudget(() => new Promise(() => undefined), 5, late)).rejects.toThrow("late");
     expect(await withinBudget(async () => "now", 5_000, late)).toBe("now");
+  });
+});
+
+describe("createDurationHistograms", () => {
+  it("gives one histogram for each name, and the points go to the provider of now", async () => {
+    const histogramOf = createDurationHistograms({ scope: "@test/histograms", buckets: [1, 2] });
+    expect(histogramOf("test.one")).toBe(histogramOf("test.one"));
+    histogramOf("test.one").record(1.5, { part: "a" });
+    histogramOf("test.two").record(0.5);
+    const points = (await capture.metricPoints()).filter((point) => ["test.one", "test.two"].includes(point.name));
+    expect(points.map((point) => point.name).sort()).toEqual(["test.one", "test.two"]);
   });
 });

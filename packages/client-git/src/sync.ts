@@ -35,7 +35,8 @@ export const runGitSync: GitSyncRunner = (root, args, input, isAnswer) => {
   const result = spawnProgramSync("git", command, {
     ...(input === undefined ? {} : { input }),
     maxBuffer: SYNC_MAX_BUFFER,
-    env: { ...process.env, ...span.env, LC_ALL: "C" },
+    env: { ...process.env, LC_ALL: "C" },
+    span,
   });
   span.started(result.pid);
   span.stderr(result.stderr ?? NO_BYTES);

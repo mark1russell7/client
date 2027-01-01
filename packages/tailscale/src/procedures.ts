@@ -13,7 +13,7 @@
 
 import { existsSync } from "node:fs";
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { commandOutcomeFields, defineCliTool, outcomeOf, type CommandOutcome } from "@procedures/shell/cli";
+import { commandOutcomeFields, defineCliTool, didNotStart, outcomeOf, type CommandOutcome } from "@procedures/shell/cli";
 import * as z from "zod";
 import { buildArgv, parseJsonOutput, type ArgValue } from "./argv.js";
 
@@ -66,14 +66,6 @@ const RunOutputSchema = z.object({
   actionUrl: z.string().optional(),
   ...commandOutcomeFields,
 });
-
-/**
- * True when the output of `shell.run` tells that the program did not start. `shell.run` gives
- * exit code 1 and the error of the start as the standard error, for example `spawn tailscale ENOENT`.
- */
-function didNotStart(result: { exitCode: number; stdout: string; stderr: string }): boolean {
-  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ E[A-Z0-9]+$/.test(result.stderr);
-}
 
 /** The settings of the host for the procedures of this package. The procedure input cannot change them. */
 export interface TailscaleProceduresOptions {

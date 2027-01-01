@@ -6,14 +6,15 @@
  * - A lock that its holder lost while its work ran is a log record of severity WARN.
  * - A wait with a pause is one span. A lock that is free gives no span, because its wait is a few file calls.
  * - The removal of the lock of another holder is a log record of severity WARN. The record has the reason and the age.
+ * - A lock that its holder cannot remove at the end of its work is a log record of severity WARN too.
  * - The span and the record have the base name of the lock file. Nothing has its folder or the owner record.
  * - The names `procedure.file_lock.*` are names of this package: the semantic conventions have no name for a lock file.
  * - With no SDK, the API does nothing.
  */
 
 import { basename } from "node:path";
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Histogram, type MeterProvider } from "@opentelemetry/api";
-import { cliToolErrorType } from "./cli/telemetry.js";
+import { createDurationHistograms, errorTypeOf } from "@procedures/client/observed";
+import { context, logs, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes } from "@opentelemetry/api";
 
 /** The name of the tracer, the meter and the logger of the lock files */
 export const FILE_LOCK_SCOPE = "@procedures/shell/lock";
@@ -23,6 +24,9 @@ export const FILE_LOCK_WAIT = "procedure.file_lock.wait.duration";
 
 /** The event name of the log record of a removed lock of another holder */
 export const FILE_LOCK_FREED_EVENT = "procedure.file_lock.freed";
+
+/** The event name of the log record of a lock that its holder cannot remove */
+export const FILE_LOCK_KEPT_EVENT = "procedure.file_lock.kept";
 
 /** The names of the attributes of the span, the point and the record of a lock file */
 export const FILE_LOCK_ATTRIBUTES = {
@@ -44,21 +48,22 @@ export type LockWaitEnd = "held" | "timeout" | "abandoned" | "error";
 /** The bucket boundaries of the histogram, in seconds: from 1 millisecond to 10 minutes */
 const WAIT_BUCKETS: readonly number[] = [0.001, 0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600];
 
-/** The histogram of each meter provider. A test or a host can replace the global provider. */
-const histograms = new WeakMap<MeterProvider, Histogram>();
+const waitHistogram = createDurationHistograms({
+  scope: FILE_LOCK_SCOPE,
+  descriptions: { [FILE_LOCK_WAIT]: "The duration of each wait for a lock file, by the end of the wait." },
+  buckets: WAIT_BUCKETS,
+});
 
-function waitHistogram(): Histogram {
-  const provider = metrics.getMeterProvider();
-  let histogram = histograms.get(provider);
-  if (histogram === undefined) {
-    histogram = provider.getMeter(FILE_LOCK_SCOPE).createHistogram(FILE_LOCK_WAIT, {
-      unit: "s",
-      description: "The duration of each wait for a lock file, by the end of the wait.",
-      advice: { explicitBucketBoundaries: [...WAIT_BUCKETS] },
-    });
-    histograms.set(provider, histogram);
-  }
-  return histogram;
+/** This function records that this process cannot remove its own lock file now. The next try comes later. */
+export function lockKept(file: string): void {
+  logs.getLogger(FILE_LOCK_SCOPE).emit({
+    eventName: FILE_LOCK_KEPT_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: "The holder cannot remove its lock now, and it tries again",
+    attributes: { [FILE_LOCK_ATTRIBUTES.name]: basename(file) },
+    context: context.active(),
+  });
 }
 
 /** The event name of the log record of a holder that lost its lock while its work ran */
@@ -112,7 +117,7 @@ export function startLockWait(file: string): LockWaitTelemetry {
       if (ended) return;
       ended = true;
       const attributes: Attributes = { [FILE_LOCK_ATTRIBUTES.outcome]: end };
-      if (end === "error") attributes[FILE_LOCK_ATTRIBUTES.errorType] = cliToolErrorType(error);
+      if (end === "error") attributes[FILE_LOCK_ATTRIBUTES.errorType] = errorTypeOf(error);
       if (paused) {
         const span = trace
           .getTracer(FILE_LOCK_SCOPE)
@@ -121,7 +126,7 @@ export function startLockWait(file: string): LockWaitTelemetry {
         if (end === "timeout" || end === "error") span.setStatus({ code: SpanStatusCode.ERROR });
         span.end();
       }
-      waitHistogram().record((performance.now() - start) / 1000, attributes, parent);
+      waitHistogram(FILE_LOCK_WAIT).record((performance.now() - start) / 1000, attributes, parent);
     },
   };
 }

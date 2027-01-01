@@ -5,7 +5,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { delimiter } from "node:path";
+import { pathFolders, windowsPathValue } from "../command/program.js";
 
 /** The program and the first arguments that start a CLI tool without a shell. */
 export interface CliProgram {
@@ -33,13 +33,16 @@ export function execPathProgram(match: { script?: RegExp | undefined; executable
   return undefined;
 }
 
+/** This function gives the value of PATH of this process. */
+const hostPath = (): string => (process.platform === "win32" ? windowsPathValue(process.env) : process.env["PATH"]) ?? "";
+
 /**
  * This function gives the first program that `find` gives for a folder of PATH, in the order of
- * PATH. It skips empty entries, and it gives undefined when no folder has the program.
+ * PATH. It skips an entry that is empty or not absolute, as the start of a program does. It gives undefined when no
+ * folder has the program.
  */
-export function findInPath(find: (dir: string) => CliProgram | undefined, path: string = process.env["PATH"] ?? ""): CliProgram | undefined {
-  for (const dir of path.split(delimiter)) {
-    if (!dir) continue;
+export function findInPath(find: (dir: string) => CliProgram | undefined, path: string = hostPath()): CliProgram | undefined {
+  for (const dir of pathFolders({ PATH: path })) {
     const program = find(dir);
     if (program !== undefined) return program;
   }

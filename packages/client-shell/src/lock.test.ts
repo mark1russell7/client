@@ -1,5 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, lutimesSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import fc from "fast-check";
@@ -8,7 +8,7 @@ import { SOURCE_HOST, until } from "../test/support.js";
 import { FILE_LOCK_LOST_EVENT } from "./lock.js";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { spawnProgram, spawnProgramSync } from "./command/spawn.js";
-import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, holds, judgeLock, lockText, parseOwner, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
+import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, FILE_LOCK_KEPT_EVENT, holds, isLockContention, judgeLock, LOCK_BYTES_MAX, LOCK_NO_FILE_CODE, LOCK_TOO_LARGE_CODE, lockText, parseOwner, processIdentity, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
 import { shellLockRead } from "./procedures/shell/lock/read.js";
 
 // readFileSync is a spy that calls the real function. A test of a race sets a step of another process into one read.
@@ -77,7 +77,7 @@ function age(file: string, ms: number): void {
 describe("the owner record", () => {
   it("names this process, its start time and this computer, and the text reads back", () => {
     const self = selfOwner(new Date("2026-10-25T09:32:04.756Z"));
-    expect(self).toEqual({ pid: process.pid, start: SELF_START, host: hostname(), at: "2026-10-25T09:32:04.756Z" });
+    expect(self).toEqual({ pid: process.pid, start: SELF_START, host: hostname(), at: "2026-10-25T09:32:04.756Z", ...processIdentity(process.pid) });
     expect(Math.abs(SELF_START - performance.timeOrigin)).toBeLessThan(1);
     expect(parseOwner(lockText(self))).toEqual(self);
   });
@@ -143,6 +143,108 @@ describe("judgeLock", () => {
   });
 });
 
+describe("the identity of the owner", () => {
+  const identity = { ticks: 500, boot: "boot-1" };
+  const live = () => true;
+
+  it.each([
+    { name: "is the same: the waiter waits, also after a change of the clock", now: identity, verdict: { kind: "wait" } },
+    { name: "has another start: the process ID is in use again", now: { ticks: 501, boot: "boot-1" }, verdict: { kind: "free", reason: "pid-reused" } },
+    { name: "has another boot: the process ID is in use again", now: { ticks: 500, boot: "boot-2" }, verdict: { kind: "free", reason: "pid-reused" } },
+  ])("$name", ({ now, verdict }) => {
+    // The start time of the process looks an hour later than the lock, as after a clock that the host set forward
+    expect(judgeLock(found(owner(identity), 60_000), POLICY, live, Date.now() + 3_600_000, () => now)).toMatchObject(verdict);
+  });
+
+  it("asks for the start time when the system gives no identity", () => {
+    expect(judgeLock(found(owner(identity), 60_000), POLICY, live, undefined, () => null)).toEqual({ kind: "start", pid: 4_000_000 });
+  });
+
+  it.skipIf(process.platform !== "linux")("comes from the system, and is in the record of this process", async () => {
+    const child = await sleeper();
+    const own = processIdentity(process.pid);
+    expect(own).toEqual({ ticks: expect.any(Number), boot: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(processIdentity(child.pid!)).toMatchObject({ boot: own!.boot });
+    expect(processIdentity(child.pid!)!.ticks).toBeGreaterThanOrEqual(own!.ticks);
+    expect(processIdentity(4_000_000)).toBeNull();
+    expect(parseOwner(lockText(selfOwner()))).toMatchObject(own!);
+  });
+});
+
+describe("a path that cannot be a lock", () => {
+  const policy: WaitPolicy = { ...POLICY, pauseMs: 1, tries: 3 };
+
+  it("gives a coded error for a folder", async () => {
+    const dir = temp();
+    expect(() => readLock(dir)).toThrow(expect.objectContaining({ code: LOCK_NO_FILE_CODE }));
+    await expect(acquireLockAsync(dir, policy)).rejects.toMatchObject({ code: LOCK_NO_FILE_CODE });
+  });
+
+  it.skipIf(process.platform === "win32")("gives a coded error for a pipe, and does not wait for its writer", async () => {
+    const pipe = join(temp(), "pipe");
+    expect(spawnProgramSync("mkfifo", [pipe]).status).toBe(0);
+    await expect(acquireLockAsync(pipe, policy)).rejects.toMatchObject({ code: LOCK_NO_FILE_CODE });
+  }, 5000);
+
+  it("gives a coded error for a file that is too long, and leaves the file", async () => {
+    const file = join(temp(), "data.bin");
+    writeFileSync(file, "x".repeat(LOCK_BYTES_MAX + 1));
+    age(file, 10 * POLICY.staleMs);
+    await expect(acquireLockAsync(file, policy)).rejects.toMatchObject({ code: LOCK_TOO_LARGE_CODE });
+    expect(existsSync(file)).toBe(true);
+    writeFileSync(file, "x".repeat(LOCK_BYTES_MAX));
+    expect(readLock(file)).toMatchObject({ kind: "unknown" });
+  });
+
+  it("knows the errors of a file that Windows holds, and only on Windows", () => {
+    for (const code of ["EPERM", "EACCES", "EBUSY"]) {
+      expect(isLockContention({ code }, "win32")).toBe(true);
+      expect(isLockContention({ code }, "linux")).toBe(false);
+    }
+    expect(isLockContention({ code: "ENOSPC" }, "win32")).toBe(false);
+    expect(isLockContention(null, "win32")).toBe(false);
+  });
+});
+
+describe("a release that fails", () => {
+  const capture = captureTelemetry();
+  let unregister: () => void;
+  beforeEach(() => {
+    unregister = capture.register();
+  });
+  afterEach(async () => {
+    unregister();
+    await capture.reset();
+  });
+  afterAll(async () => {
+    await capture.shutdown();
+  });
+
+  it("is tried again until the file goes, and gives one record", async () => {
+    const dir = temp();
+    const file = join(dir, "kept.lock");
+    const text = await acquireLockAsync(file, { ...POLICY, pauseMs: 1, tries: 1 });
+    // Another process holds the removal lock for longer than one release waits
+    writeFileSync(removalLock(file), lockText(owner({})));
+    expect(releaseLock(file, text!)).toBe(false);
+    expect(holds(file)).toBe(true);
+    rmSync(removalLock(file));
+    await vi.waitFor(() => expect(existsSync(file)).toBe(false), { timeout: 5000 });
+    expect(holds(file)).toBe(false);
+    const records = (await capture.logRecords()).filter((record) => record.eventName === FILE_LOCK_KEPT_EVENT);
+    expect(records.map((record) => record.attributes[FILE_LOCK_ATTRIBUTES.name])).toEqual(["kept.lock"]);
+    expect(JSON.stringify([records[0]?.body, records[0]?.attributes])).not.toContain(dir);
+  }, 10_000);
+
+  it("is a success when the file is gone or has another owner", async () => {
+    const file = join(temp(), "gone.lock");
+    const text = await acquireLockAsync(file, { ...POLICY, pauseMs: 1, tries: 1 });
+    rmSync(file);
+    expect(releaseLock(file, text!)).toBe(true);
+    expect(holds(file)).toBe(false);
+  });
+});
+
 describe("acquireLock", () => {
   const policy: WaitPolicy = { staleMs: 120_000, checkAfterMs: 10_000, pauseMs: 1, tries: 3 };
 
@@ -189,6 +291,50 @@ describe("acquireLock", () => {
     expect(text).toBeNull();
     expect(steps).toEqual(["pause", "pause", "pause"]);
     expect(readFileSync(file, "utf8")).toBe(other);
+  });
+
+  // A write to such a link gives EEXIST, and a read gives ENOENT. A new try at once blocks the process for ever, so the wait
+  // runs in a child with a time limit.
+  it.skipIf(process.platform === "win32")("gives an error with a code for a link that leads to no file, and does not wait", () => {
+    const dir = temp();
+    const file = join(dir, "link.lock");
+    symlinkSync(join(dir, "nothing"), file);
+    const script = [
+      `import { acquireLock } from ${JSON.stringify(new URL("./lock.ts", import.meta.url).href)};`,
+      `try { console.log(JSON.stringify(acquireLock(${JSON.stringify(file)}, ${JSON.stringify(policy)}).next())); } catch (error) { console.log(error.code); }`,
+    ].join("\n");
+    const result = spawnProgramSync(process.execPath, [...SOURCE_HOST, script], { encoding: "utf8", timeout: 5000 });
+    expect(result.error).toBeUndefined();
+    expect(result.stdout).toBe(`${LOCK_NO_FILE_CODE}\n`);
+    expect(() => readLock(file)).toThrow(expect.objectContaining({ code: LOCK_NO_FILE_CODE }));
+  });
+
+  it.skipIf(process.platform === "win32")("does not block the process when the removal lock is a link that leads to no file", () => {
+    const dir = temp();
+    const file = join(dir, "x.lock");
+    writeFileSync(file, lockText(owner({})));
+    symlinkSync(join(dir, "nothing"), removalLock(file));
+    const script = [
+      `import { removeIfSame } from ${JSON.stringify(new URL("./lock.ts", import.meta.url).href)};`,
+      `console.log(removeIfSame(${JSON.stringify(file)}, ${JSON.stringify(readFileSync(file, "utf8"))}));`,
+    ].join("\n");
+    const result = spawnProgramSync(process.execPath, [...SOURCE_HOST, script], { encoding: "utf8", timeout: 5000 });
+    expect(result.error).toBeUndefined();
+    expect(result.stdout).toBe("false\n");
+    expect(existsSync(file)).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("removes an old removal lock that is a link to no file, by the age of the link", () => {
+    const dir = temp();
+    const file = join(dir, "x.lock");
+    const text = lockText(owner({}));
+    writeFileSync(file, text);
+    symlinkSync(join(dir, "nothing"), removalLock(file));
+    const old = (Date.now() - 2 * REMOVE_STALE_MS) / 1000;
+    lutimesSync(removalLock(file), old, old);
+    expect(removeIfSame(file, text)).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    expect(() => lstatSync(removalLock(file))).toThrow(expect.objectContaining({ code: "ENOENT" }));
   });
 
   it("asks one time for the start time of an old live owner, and removes the lock of a new process with its ID", () => {
@@ -251,7 +397,8 @@ describe("removeIfSame", () => {
     let second: boolean | undefined;
     vi.mocked(readFileSync).mockImplementation(((path: string, options: unknown) => {
       const out = realRead(path, options as BufferEncoding);
-      if (path === file && second === undefined) {
+      // The first read of an open file is the read of the lock: the other reads have a path
+      if (typeof path === "number" && second === undefined) {
         second = removeIfSame(file, old);
         if (second) writeFileSync(file, fresh, { flag: "wx" });
       }
@@ -302,11 +449,15 @@ describe("removeIfSame", () => {
     let renewed = false;
     vi.mocked(readFileSync).mockImplementation(((path: string, options: unknown) => {
       const out = realRead(path, options as BufferEncoding);
-      if (path === file && renewed) age(file, 0);
-      if (path === file) renewed = true;
+      // The first read of an open file is the read of the lock: the other reads have a path
+      if (typeof path === "number" && !renewed) {
+        renewed = true;
+        age(file, 0);
+      }
       return out;
     }) as typeof readFileSync);
     expect(acquireLock(file, { ...POLICY, staleMs: 10_000, tries: 0, pauseMs: 1 }).next()).toEqual({ done: true, value: null });
+    expect(renewed).toBe(true);
     expect(realRead(file, "utf8")).toBe(text);
   });
 
@@ -518,7 +669,8 @@ describe("withFileLock with long work", () => {
     try {
       const reason = await withFileLock(file, { ...policy, staleMs: 2000 }, async (lost) => {
         vi.mocked(readFileSync).mockImplementation(((path: string, options: unknown) => {
-          if (path !== file) return realRead(path, options as BufferEncoding);
+          // Only the lock is read as an open file
+          if (typeof path !== "number") return realRead(path, options as BufferEncoding);
           errors++;
           throw Object.assign(new Error("no access"), { code: "EACCES" });
         }) as typeof readFileSync);

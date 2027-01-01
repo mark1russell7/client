@@ -5,6 +5,7 @@
 
 import { existsSync, realpathSync } from "node:fs";
 import { posix, win32 } from "node:path";
+import { pathFolders } from "@procedures/shell/command";
 
 /**
  * The environment variable that names the browser program. It comes before the search. The name
@@ -45,13 +46,6 @@ export interface FindBrowserOptions {
   readonly realPath?: ((path: string) => string) | undefined;
 }
 
-/** This function gives the folders of the `PATH`, in order. */
-function pathFolders(env: Readonly<Record<string, string | undefined>>, windows: boolean): string[] {
-  const value = windows ? (env["Path"] ?? env["PATH"]) : env["PATH"];
-  if (value === undefined) return [];
-  return value.split(windows ? ";" : ":").filter((folder) => folder.length > 0);
-}
-
 /**
  * This function gives the paths that the search examines on an operating system, in order. The
  * install folders come first, then the folders of the `PATH`.
@@ -71,7 +65,7 @@ export function browserCandidates(platform: NodeJS.Platform, env: Readonly<Recor
       win32.join(programFilesX86, "Microsoft", "Edge", "Application", "msedge.exe"),
       win32.join(programFiles, "Microsoft", "Edge", "Application", "msedge.exe"),
     ];
-    const onPath = pathFolders(env, true).flatMap((folder) => WINDOWS_BROWSER_NAMES.map((name) => win32.join(folder, name)));
+    const onPath = pathFolders(env, "win32").flatMap((folder) => WINDOWS_BROWSER_NAMES.map((name) => win32.join(folder, name)));
     return [...installed, ...onPath];
   }
   const installed: string[] = [];
@@ -85,7 +79,7 @@ export function browserCandidates(platform: NodeJS.Platform, env: Readonly<Recor
     installed.push(...bundles.map((bundle) => posix.join("/Applications", bundle)));
     if (home !== undefined) installed.push(...bundles.map((bundle) => posix.join(home, "Applications", bundle)));
   }
-  const onPath = pathFolders(env, false).flatMap((folder) => BROWSER_NAMES.map((name) => posix.join(folder, name)));
+  const onPath = pathFolders(env, platform).flatMap((folder) => BROWSER_NAMES.map((name) => posix.join(folder, name)));
   return [...installed, ...onPath];
 }
 

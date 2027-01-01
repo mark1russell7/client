@@ -82,16 +82,17 @@ Two processes can use the same `FileScheduleStore` file, and they lose no write.
 
 1. The store makes the lock file with the flag `wx`. Only one process can make it. The other processes wait and try again.
 2. Under the lock, the store reads the file again, makes its change, writes the file and removes the lock. An error also removes the lock.
-3. A lock file older than `staleMs` is stale: its process stopped. The next store takes it over. The default of `staleMs` is 30 seconds.
+3. The lock file has the owner record of its process. The next store takes over the lock of a process that stopped at once.
+   It also takes over a lock older than `staleMs`. The default of `staleMs` is 30 seconds.
 4. A store that waits for twice `staleMs` gives up with the error `LOCKED`.
 
 ```ts
 const store = new FileScheduleStore("schedules.json", { staleMs: 30_000 });
 ```
 
-- To take over a stale lock, a store makes a second lock file (`.lock.break`) with `wx`. It examines the age of the lock again under it, and then it removes the stale lock. Two stores thus cannot both remove the lock.
-- The lock file holds a token of its store. A store removes only its own lock, so a slow store does not remove the lock of the store that took it over.
-- The lock uses only `node:fs`, with no dependency. A store on a network file system gets the guarantees of the flag `wx` on that system.
+- The lock is the lock of `@procedures/shell/lock`. Two stores cannot both remove a stale lock.
+- A store removes only its own lock, so a slow store does not remove the lock of the store that took it over.
+- Each wait gives a point of the histogram `procedure.file_lock.wait.duration`. A store on a network file system gets the guarantees of the flag `wx` on that system.
 
 ## Cron expressions
 

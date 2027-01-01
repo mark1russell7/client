@@ -223,7 +223,7 @@ describe("ocr.image", () => {
   });
 
   it("throws a typed error when the program did not start", async () => {
-    const shell = fakeShell({ exitCode: 1, stderr: "spawn /opt/tesseract ENOENT" });
+    const shell = fakeShell({ error: "spawn /opt/tesseract ENOENT", errorCode: "ENOENT" });
     await expect(call(createOcrModule(HOST), shell, ["ocr", "image"], { file: "sign.png" })).rejects.toThrow(
       /^The program tesseract is not on this host\. It did not start: spawn \/opt\/tesseract ENOENT\./,
     );

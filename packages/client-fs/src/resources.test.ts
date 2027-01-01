@@ -56,7 +56,7 @@ describe("the watcher of fs.watch", () => {
     const before = watchers();
     for (const end of ["reader", "signal"] as const) {
       const controller = new AbortController();
-      const changes = openWatch({ path: folder }, controller.signal);
+      const changes = await openWatch({ path: folder }, controller.signal);
       expect(watchers()).toBeGreaterThan(before);
       writeFileSync(join(folder, `${end}.txt`), "");
       expect((await changes.next()).done).toBe(false);
@@ -77,7 +77,7 @@ describe("the watcher of fs.watch", () => {
   it("gives a change in a subfolder with recursive", async () => {
     mkdirSync(join(folder, "sub"));
     const controller = new AbortController();
-    const changes = openWatch({ path: folder, recursive: true }, controller.signal);
+    const changes = await openWatch({ path: folder, recursive: true }, controller.signal);
     writeFileSync(join(folder, "sub", "deep.txt"), "");
     for await (const { filename } of changes) if (filename === join("sub", "deep.txt")) controller.abort();
     expect(controller.signal.aborted).toBe(true);

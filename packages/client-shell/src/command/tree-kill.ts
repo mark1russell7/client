@@ -20,6 +20,11 @@
  * `@mark1russell7/service` owns its signals: the drain aborts each call, and the abort of a
  * procedure kills its tree, so its stream ends in band. The exit hook then kills each tree that
  * still runs at the exit.
+ *
+ * One process can have two copies of this module, for example of two versions of the package. Each copy has its own children
+ * and its own handler. The copies know each other through `shared`, so a copy does not take the handler of another copy as
+ * the owner of the signal. The package `signal-exit` leaves a signal to each other handler, so it is no owner too. Without
+ * these two rules, no handler ended the host at a signal.
  */
 
 import { execFile, spawnSync, type ChildProcess, type SpawnSyncOptions } from "node:child_process";
@@ -163,6 +168,9 @@ const PIPE_DRAIN_MS = 250;
 /** The time in milliseconds between two looks at a process group that outlives its child. */
 const GROUP_LOOK_MS = 50;
 
+/** The time in milliseconds that the host stays for a signal that it sent to itself. The signal usually ends it in the next turn. */
+const SIGNAL_TURN_MS = 1000;
+
 /** The options of `endCommand`. */
 export interface EndCommandOptions {
   /** The first signal (default: `SIGTERM`). */
@@ -283,6 +291,40 @@ export function endCommand(child: ChildProcess, options: EndCommandOptions = {})
 const live = new Set<ChildProcess>();
 const SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 let hooked = false;
+/** The state that all copies of this module in the process have together. */
+interface SharedHooks {
+  /** The signal handler of each copy that has live children. */
+  readonly handlers: Set<(signal: NodeJS.Signals) => void>;
+  /** The signal that ends the host now. */
+  signal?: NodeJS.Signals | undefined;
+}
+
+const SHARED = Symbol.for("@procedures/shell host signal hooks");
+const shared: SharedHooks = ((globalThis as { [SHARED]?: SharedHooks })[SHARED] ??= { handlers: new Set() });
+
+/**
+ * This function gives the count of the handlers of `signal-exit` for each signal. Each version adds one handler for each
+ * signal, and it keeps the count in an emitter that all its copies have together.
+ */
+function signalExitHandlers(): number {
+  const emitters = [
+    (globalThis as { [key: symbol]: unknown })[Symbol.for("signal-exit emitter")],
+    (process as unknown as { __signal_exit_emitter__?: unknown }).__signal_exit_emitter__,
+  ];
+  let count = 0;
+  for (const emitter of emitters) {
+    const own = (emitter as { count?: unknown } | null | undefined)?.count;
+    if (typeof own === "number") count += own;
+  }
+  return count;
+}
+
+/** This function tells if a handler outside this package owns the signal. */
+function ownedByOther(signal: NodeJS.Signals): boolean {
+  const ours = process.listeners(signal).filter((listener) => shared.handlers.has(listener as (signal: NodeJS.Signals) => void)).length;
+  return process.listenerCount(signal) - ours - signalExitHandlers() > 0;
+}
+
 /** The end of the host after a signal, while the trees have their grace. */
 let ending: { readonly signal: NodeJS.Signals; readonly now: () => void } | undefined;
 
@@ -303,10 +345,10 @@ function onExit(): void {
  * As the only handler, it ends the host as Node does without a handler, but after the trees. Each
  * tree gets the signal, and the host ends when the last tree ends. After `graceMs`, or at a second
  * signal, the trees that are alive get SIGKILL. Before, each tree got SIGKILL at once, and a git
- * that ended in this way left its `index.lock`.
+ * that ended in this way left its `index.lock`. When the process has more copies of this module, the last copy ends the host.
  */
 export function onSignal(signal: NodeJS.Signals, graceMs: number = END_GRACE_MS): void {
-  if (process.listenerCount(signal) > 1) return;
+  if (ownedByOther(signal)) return;
   if (ending !== undefined) {
     ending.now();
     return;
@@ -316,10 +358,16 @@ export function onSignal(signal: NodeJS.Signals, graceMs: number = END_GRACE_MS)
     clearTimeout(timer);
     killAll();
     unhook();
+    if (shared.handlers.size > 0) return;
+    shared.signal = undefined;
     process.kill(process.pid, signal);
+    // A handler of `signal-exit` gets the signal in a later turn of the event loop. Without this timer, a host with no other
+    // work exits with 0 before that turn.
+    if (process.listenerCount(signal) > 0) setTimeout(() => undefined, SIGNAL_TURN_MS);
   };
   const timer = setTimeout(now, graceMs);
   ending = { signal, now };
+  shared.signal = signal;
   for (const child of [...live]) endCommand(child, { signal, graceMs });
   if (live.size === 0) now();
 }
@@ -331,6 +379,7 @@ function hook(): void {
   if (hooked) return;
   hooked = true;
   process.on("exit", onExit);
+  shared.handlers.add(onHostSignal);
   for (const signal of SIGNALS) process.on(signal, onHostSignal);
 }
 
@@ -338,6 +387,7 @@ function unhook(): void {
   if (!hooked) return;
   hooked = false;
   process.off("exit", onExit);
+  shared.handlers.delete(onHostSignal);
   for (const signal of SIGNALS) process.off(signal, onHostSignal);
 }
 
@@ -364,4 +414,5 @@ export function track(child: ChildProcess): void {
   });
   // The host ends: a command that starts now ends too, so it does not use the whole grace
   if (ending !== undefined) endCommand(child, { signal: ending.signal });
+  else if (shared.signal !== undefined) onSignal(shared.signal);
 }

@@ -1,5 +1,8 @@
 /**
  * Type definitions for client-fs procedures
+ *
+ * An input drops a field that the procedure does not know. This is deprecated: a later version refuses such a field with
+ * `VALIDATION_ERROR`. `FsClient` of `@procedures/fs/types` already shows it at compile time.
  */
 
 import type { Stats } from "node:fs";
@@ -16,6 +19,7 @@ export const ReadInputSchema: z.ZodObject<{
   offset: z.ZodOptional<z.ZodNumber>;
   length: z.ZodOptional<z.ZodNumber>;
   maxBytes: z.ZodOptional<z.ZodNumber>;
+  allowMissing: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   /** Path to file to read */
   path: z.string().describe("Path to file to read"),
@@ -27,6 +31,8 @@ export const ReadInputSchema: z.ZodObject<{
   length: z.number().int().min(0).optional().describe("The count of bytes to read (default: to the end of the file)"),
   /** The largest count of bytes that the read loads. The default is 16 MiB. A larger part gives the error `ERR_FS_FILE_TOO_LARGE`. */
   maxBytes: z.number().int().min(0).optional().describe("The largest count of bytes to load (default 16 MiB). A larger part fails with ERR_FS_FILE_TOO_LARGE"),
+  /** With `true`, a file that does not exist gives `content: null` and `stats: null`. Without it, the read fails with `ENOENT`. */
+  allowMissing: z.boolean().optional().describe("Give content null and stats null for a file that does not exist (default: the error ENOENT)"),
 });
 
 export type ReadInput = z.infer<typeof ReadInputSchema>;
@@ -36,8 +42,16 @@ export interface ReadOutput {
   content: string;
   /** File path, as the input gives it. With a root, it is the absolute path. */
   path: string;
-  /** Stats of the file after the read */
+  /** The stats of the open file, so they belong to the content */
   stats: StatOutput;
+}
+
+/** The output of `fs.read` with `allowMissing` for a file that does not exist. */
+export interface MissingFileOutput {
+  /** File path */
+  path: string;
+  content: null;
+  stats: null;
 }
 
 // =============================================================================
@@ -48,7 +62,7 @@ export const WriteInputSchema: z.ZodObject<{
   path: z.ZodString;
   content: z.ZodString;
   encoding: z.ZodDefault<z.ZodOptional<z.ZodString>>;
-  mode: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ write: "write"; append: "append" }>>>;
+  mode: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ write: "write"; append: "append"; create: "create" }>>>;
 }> = z.object({
   /** Path to file to write */
   path: z.string().describe("Path to file to write"),
@@ -56,8 +70,12 @@ export const WriteInputSchema: z.ZodObject<{
   content: z.string().describe("Content to write"),
   /** File encoding (default: utf8) */
   encoding: z.string().optional().default(WRITE_DEFAULTS.encoding).describe("File encoding (default: utf8)"),
-  /** Write mode: write (overwrite) or append (default: write) */
-  mode: z.enum(["write", "append"]).optional().default(WRITE_DEFAULTS.mode).describe("Write mode: write (overwrite) or append (default: write)"),
+  /** Write mode: write (replace the file in one step), append, or create (an existing file is the error EEXIST). The default is write. */
+  mode: z
+    .enum(["write", "append", "create"])
+    .optional()
+    .default(WRITE_DEFAULTS.mode)
+    .describe("Write mode: write (replace the file), append, or create (fail with EEXIST when the file exists) (default: write)"),
 });
 
 export type WriteInput = z.infer<typeof WriteInputSchema>;
@@ -65,10 +83,9 @@ export type WriteInput = z.infer<typeof WriteInputSchema>;
 export interface WriteOutput {
   /** File path that was written */
   path: string;
-  /** Bytes written */
+  /** The count of bytes that the call wrote to the file */
   bytesWritten: number;
 }
-
 
 /** @deprecated The package has no procedure with this shape. Use the types of `fs.stat`. */
 export const FileTypeInputSchema : z.ZodObject<{
@@ -170,6 +187,7 @@ export const ReaddirInputSchema: z.ZodObject<{
   path: z.ZodString;
   recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   includeStats: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+  maxEntries: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Path of directory to read */
   path: z.string().describe("Path of directory to read"),
@@ -177,6 +195,8 @@ export const ReaddirInputSchema: z.ZodObject<{
   recursive: z.boolean().optional().default(READDIR_DEFAULTS.recursive).describe("Read subdirectories recursively (default: false)"),
   /** Include file stats with each entry (default: false) */
   includeStats: z.boolean().optional().default(READDIR_DEFAULTS.includeStats).describe("Include file stats with each entry (default: false)"),
+  /** The most entries of the answer. More fail with `ERR_FS_TOO_MANY_ENTRIES`. */
+  maxEntries: z.number().int().min(0).optional().describe("The most entries of the answer. More fail with ERR_FS_TOO_MANY_ENTRIES (default: the limit of the host)"),
 });
 
 export type ReaddirInput = z.infer<typeof ReaddirInputSchema>;
@@ -188,7 +208,10 @@ export interface ReaddirEntry {
   path: string;
   /** Type of the entry: file, directory, or other. A symlink has the type other. This is deprecated: a later release gives it the type symlink. */
   type: FileType;
-  /** Stats if includeStats was true. For a symlink, they are the stats of its target. An entry that is gone has no stats. */
+  /**
+   * The stats, with `includeStats`. For a symlink, they are the stats of its target. An entry has none when the system does
+   * not give them: a symlink with no target, an entry that went away, a refused access, or an entry outside the root.
+   */
   stats?: StatOutput | undefined;
 }
 
@@ -306,6 +329,7 @@ export const GlobInputSchema: z.ZodObject<{
   absolute: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   dot: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   ignore: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  maxEntries: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Glob pattern to match */
   pattern: z.string().describe("Glob pattern to match"),
@@ -317,6 +341,8 @@ export const GlobInputSchema: z.ZodObject<{
   dot: z.boolean().optional().default(GLOB_DEFAULTS.dot).describe("Include dotfiles (default: false)"),
   /** Glob patterns of the paths to leave out. The search does not enter the folders that they match. */
   ignore: z.array(z.string()).optional().describe("Glob patterns of the paths to leave out. The search does not enter the folders that they match."),
+  /** The most entries of the answer. More fail with `ERR_FS_TOO_MANY_ENTRIES`. */
+  maxEntries: z.number().int().min(0).optional().describe("The most entries of the answer. More fail with ERR_FS_TOO_MANY_ENTRIES (default: the limit of the host)"),
 });
 
 export type GlobInput = z.infer<typeof GlobInputSchema>;
@@ -335,11 +361,14 @@ export interface GlobOutput {
 export const ReadJsonInputSchema: z.ZodObject<{
   path: z.ZodString;
   maxBytes: z.ZodOptional<z.ZodNumber>;
+  allowMissing: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   /** Path to JSON file */
   path: z.string().describe("Path to JSON file"),
   /** The largest count of bytes that the read loads. The default is 16 MiB. A larger file gives the error `ERR_FS_FILE_TOO_LARGE`. */
   maxBytes: z.number().int().min(0).optional().describe("The largest count of bytes to load (default 16 MiB). A larger file fails with ERR_FS_FILE_TOO_LARGE"),
+  /** With `true`, a file that does not exist gives `data: null` and `stats: null`. Without it, the read fails with `ENOENT`. */
+  allowMissing: z.boolean().optional().describe("Give data null and stats null for a file that does not exist (default: the error ENOENT)"),
 });
 
 export type ReadJsonInput = z.infer<typeof ReadJsonInputSchema>;
@@ -350,6 +379,14 @@ export interface ReadJsonOutput {
   /** Parsed JSON data */
   data: unknown;
   stats : StatOutput
+}
+
+/** The output of `fs.read.json` with `allowMissing` for a file that does not exist. A file with the JSON `null` has stats. */
+export interface MissingJsonOutput {
+  /** File path */
+  path: string;
+  data: null;
+  stats: null;
 }
 
 // =============================================================================
@@ -371,11 +408,18 @@ export const StatOutputSchema: z.ZodType<StatOutput> = z.looseObject({
   mode: z.number().describe("The mode bits (type and permissions)"),
 });
 
-export const ReadOutputSchema: z.ZodType<ReadOutput> = z.looseObject({
-  content: z.string().describe("The content of the file"),
-  path: z.string().describe("The path of the file"),
-  stats: StatOutputSchema.describe("The stats of the file"),
-});
+export const ReadOutputSchema: z.ZodType<ReadOutput | MissingFileOutput> = z.union([
+  z.looseObject({
+    content: z.string().describe("The content of the file"),
+    path: z.string().describe("The path of the file"),
+    stats: StatOutputSchema.describe("The stats of the file"),
+  }),
+  z.looseObject({
+    content: z.null().describe("The file does not exist (only with allowMissing)"),
+    path: z.string().describe("The path of the file"),
+    stats: z.null().describe("The file does not exist"),
+  }),
+]);
 
 export const WriteOutputSchema: z.ZodType<WriteOutput> = z.looseObject({
   path: z.string().describe("The path of the file"),
@@ -431,11 +475,18 @@ export const GlobOutputSchema: z.ZodType<GlobOutput> = z.looseObject({
     .describe('The matching paths, sorted: relative to cwd with "/" separators, or absolute with absolute: true'),
 });
 
-export const ReadJsonOutputSchema: z.ZodType<ReadJsonOutput> = z.looseObject({
-  path: z.string().describe("The path of the file"),
-  data: z.unknown().describe("The parsed JSON value"),
-  stats: StatOutputSchema.describe("The stats of the file"),
-});
+export const ReadJsonOutputSchema: z.ZodType<ReadJsonOutput | MissingJsonOutput> = z.union([
+  z.looseObject({
+    path: z.string().describe("The path of the file"),
+    data: z.unknown().describe("The parsed JSON value"),
+    stats: StatOutputSchema.describe("The stats of the file"),
+  }),
+  z.looseObject({
+    path: z.string().describe("The path of the file"),
+    data: z.null().describe("The file does not exist (only with allowMissing)"),
+    stats: z.null().describe("The file does not exist"),
+  }),
+]);
 
 
 // =============================================================================
@@ -449,6 +500,8 @@ export interface FsWriteJsonInput {
   value: unknown;
   /** The spaces of the indent (default 2) */
   indent?: number | undefined;
+  /** `write` replaces the file (the default). With `create`, an existing file is the error `EEXIST`. */
+  mode?: "write" | "create" | undefined;
 }
 
 export interface FsWriteJsonOutput {
@@ -460,6 +513,7 @@ export const FsWriteJsonInputSchema: z.ZodType<FsWriteJsonInput> = z.object({
   path: z.string().describe("The path of the file"),
   value: z.unknown().describe("The value to write as JSON"),
   indent: z.number().int().min(0).max(10).optional().describe("The spaces of the indent (default 2)"),
+  mode: z.enum(["write", "create"]).optional().describe("write replaces the file, create fails with EEXIST when the file exists (default: write)"),
 });
 
 export const FsWriteJsonOutputSchema: z.ZodType<FsWriteJsonOutput> = z.looseObject({
@@ -476,6 +530,8 @@ export interface FsHashInput {
   path: string;
   /** The algorithm (default sha256) */
   algorithm?: HashAlgorithm | undefined;
+  /** The most bytes of the file. More fail with `ERR_FS_FILE_TOO_LARGE`. */
+  maxBytes?: number | undefined;
 }
 
 export interface FsHashOutput {
@@ -490,6 +546,7 @@ export interface FsHashOutput {
 export const FsHashInputSchema: z.ZodType<FsHashInput> = z.object({
   path: z.string().describe("The path of the file"),
   algorithm: z.enum(HASH_ALGORITHMS).optional().describe("The algorithm (default sha256)"),
+  maxBytes: z.number().int().min(0).optional().describe("The most bytes of the file. More fail with ERR_FS_FILE_TOO_LARGE (default: the limit of the host)"),
 });
 
 export const FsHashOutputSchema: z.ZodType<FsHashOutput> = z.looseObject({

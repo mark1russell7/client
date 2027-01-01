@@ -8,15 +8,9 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as tick } from "node:timers/promises";
-import { WINDOWS_RENAME_RETRY_MS } from "@mark1russell7/files/atomic";
 import { editFile } from "./edit.js";
 import { KeyedLock } from "./lock.js";
-
-/**
- * The limit of a test of edits in a row. On Windows, each rename can wait `WINDOWS_RENAME_RETRY_MS` for a scan of the file
- * that the edit before it wrote. A Windows runner of the nightly run took over 5.2 s for 20 edits, and 0.45 s in the next job.
- */
-const limitOf = (edits: number): number => edits * WINDOWS_RENAME_RETRY_MS + 5000;
+import { limitOf } from "../../test/support.js";
 
 let folder: string;
 beforeEach(async () => {

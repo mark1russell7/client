@@ -45,6 +45,7 @@ import { NARROWING_METADATA_KEY, addNarrowing } from "../../../procedures/narrow
 import { isWireMetadataKey } from "../../metadata.js";
 import { methodName } from "../../../server/method.js";
 import { callerContext } from "../../../tracing/otel.js";
+import { PRIVATE_MESSAGE_METADATA_KEY, privateMessageMetadata } from "../../../private-message.js";
 import { asScope, contextOfScope, follow, requestEntry, type Scope } from "../../../call-scope.js";
 import { retryAfterSeconds } from "@mark1russell7/service/limiter";
 
@@ -653,6 +654,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       ...(hasRetryAfter ? { retryAfterMs } : {}),
       ...(reason !== undefined ? { reason } : {}),
       ...(conflicts !== undefined ? { conflicts } : {}),
+      ...(metadata[PRIVATE_MESSAGE_METADATA_KEY] === true ? { privateMessage: true } : {}),
       ...capacity,
     });
   };
@@ -692,7 +694,7 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
       // The count of the items of the stream: an error before the first item gets the flag of its
       // code, and an error after it gets false without a flag of its own (CLI-68)
       if (read.outcome === "error") {
-        await toHttp({ id: response.id, status: { type: "error", ...errorOf(read.error, read.items) }, metadata: {} }, req, res);
+        await toHttp({ id: response.id, status: { type: "error", ...errorOf(read.error, read.items) }, metadata: privateMessageMetadata(read.error) }, req, res);
         return;
       }
       const { last } = read;

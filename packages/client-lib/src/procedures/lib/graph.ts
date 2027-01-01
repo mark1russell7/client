@@ -14,6 +14,7 @@ import { buildLeveledDAG, type DAGNode } from "@procedures/dag";
 import type { ProcedureContext } from "@procedures/client";
 import type { DependencyKind, LibGraphEdge, LibGraphInput, LibGraphNode, LibGraphOutput } from "../../types.js";
 import { packagesDir, resolveWorkspaceRoot } from "../../workspace.js";
+import { filesOf } from "../../files.js";
 
 const KINDS: readonly DependencyKind[] = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
@@ -25,10 +26,6 @@ interface PackageJson {
   devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
-}
-
-interface FsReaddirOutput {
-  entries: Array<{ name: string; type: string }>;
 }
 
 /**
@@ -55,13 +52,13 @@ export async function libGraph(input: LibGraphInput, ctx: ProcedureContext): Pro
   const root = resolveWorkspaceRoot(input.rootPath);
   const dir = packagesDir(root);
   const warnings: LibGraphOutput["warnings"] = [];
-  const listing = await ctx.client.call<{ path: string }, FsReaddirOutput>(["fs", "readdir"], { path: dir });
+  const listing = await filesOf(ctx).call(["fs", "readdir"], { path: dir });
 
   const packages: Array<{ folder: string; manifest: PackageJson }> = [];
   for (const entry of listing.entries.filter((item) => item.type === "directory").sort((a, b) => a.name.localeCompare(b.name))) {
     const path = join(dir, entry.name, "package.json");
     try {
-      const { data } = await ctx.client.call<{ path: string }, { data: unknown }>(["fs", "read", "json"], { path });
+      const { data } = await filesOf(ctx).call(["fs", "read", "json"], { path });
       const manifest = data as PackageJson;
       if (typeof manifest.name !== "string" || manifest.name.length === 0) {
         warnings.push({ path, issue: "package.json has no name" });

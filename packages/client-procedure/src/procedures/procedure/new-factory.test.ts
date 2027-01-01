@@ -8,9 +8,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, parse } from "node:path";
+import { join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ProcedureContext } from "@procedures/client";
+import { invokeProcedure, outputValue, pathToKey, type ProcedureContext } from "@procedures/client";
+import { fsModule } from "@procedures/fs";
 import { addToRegistration, procedureNew } from "./new.js";
 
 const MODULES = realpathSync(fileURLToPath(new URL("../../../node_modules", import.meta.url)));
@@ -76,28 +77,18 @@ const TSCONFIG = {
   include: ["src"],
 };
 
-/** A context whose client serves fs.* from the disk */
-const DISK = {
-  client: {
-    call: async (path: string[], input: { path: string; content?: string }) => {
-      switch (path.join(".")) {
-        case "fs.exists":
-          return { path: input.path, exists: existsSync(input.path) };
-        case "fs.read":
-          return { path: input.path, content: readFileSync(input.path, "utf8") };
-        case "fs.mkdir":
-          mkdirSync(input.path, { recursive: true });
-          return { path: input.path, created: true };
-        case "fs.write":
-          mkdirSync(dirname(input.path), { recursive: true });
-          writeFileSync(input.path, input.content!);
-          return { path: input.path, bytesWritten: input.content!.length };
-        default:
-          throw new Error(`Unexpected procedure call: ${path.join(".")}`);
-      }
-    },
-  },
-} as unknown as ProcedureContext;
+/** A context whose client serves fs.* from the disk, with the real file procedures. */
+function disk(): ProcedureContext {
+  const call = async (path: string[], input: { path: string }): Promise<unknown> => {
+    const key = path.join(".");
+    const procedure = fsModule.procedures.find((candidate) => pathToKey(candidate.path) === key);
+    if (procedure === undefined) throw new Error(`Unexpected procedure call: ${key}`);
+    return outputValue(await invokeProcedure(procedure, input));
+  };
+  return { client: { call } } as unknown as ProcedureContext;
+}
+
+const DISK = disk();
 
 const roots: string[] = [];
 afterEach(() => {

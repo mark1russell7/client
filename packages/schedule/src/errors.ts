@@ -8,7 +8,7 @@ export type ScheduleErrorCode =
   | "BAD_CRON"
   /** The time zone is not `utc`, `local` or an IANA name that `Intl` knows. */
   | "BAD_TIME_ZONE"
-  /** Another process holds the lock file of a `FileScheduleStore` for longer than the wait. */
+  /** Another process holds the lock file of a `FileScheduleStore` for longer than the wait, or it took the lock before the write. A new try is safe. */
   | "LOCKED"
   /** A schedule of the name exists, and the input does not replace it. */
   | "EXISTS"
