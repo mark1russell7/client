@@ -24,8 +24,8 @@ interface SharedState {
   keys: KeyedLock;
   /** The paths of `editFile()`. */
   paths: KeyedLock;
-  /** The edit whose transform runs now, through its async work. */
-  edits: AsyncLocalStorage<RunningEdit>;
+  /** The edits whose transforms run now, from the first one to the last one, through their async work. */
+  edits: AsyncLocalStorage<readonly RunningEdit[]>;
 }
 
 /** The place of the state on `globalThis`. */

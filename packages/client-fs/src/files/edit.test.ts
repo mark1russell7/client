@@ -3,12 +3,14 @@
  * for the same text, and a missing file.
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as tick } from "node:timers/promises";
 import { WINDOWS_RENAME_RETRY_MS } from "@mark1russell7/files/atomic";
+import { sharedState } from "../shared-state.js";
 import { editFile } from "./edit.js";
 import { KeyedLock } from "./lock.js";
 
@@ -235,6 +237,33 @@ describe("an edit in the transform of an edit", () => {
     expect(await inner).toMatchObject({ code: "ERR_FS_NESTED_EDIT", path });
     await editFile(path, (text) => `${text} and later`);
     expect(await readFile(path, "utf8")).toBe("outer and later");
+  });
+
+  it("is an error for an edit that starts in the then() of the result of the transform", async () => {
+    const path = join(folder, "a.txt");
+    const signal = AbortSignal.timeout(2000);
+    const lazy: PromiseLike<string> = {
+      then: (done, failed) => editFile(path, () => "inner", { signal }).then(() => "outer").then(done, failed),
+    };
+    await expect(editFile(path, () => lazy)).rejects.toMatchObject({ code: "ERR_FS_NESTED_EDIT", path });
+  });
+
+  it("keeps no ended edit when each transform leaves the next edit behind", async () => {
+    const path = join(folder, "a.txt");
+    const counts: (number | undefined)[] = [];
+    const next = async (left: number): Promise<void> => {
+      const end = Promise.withResolvers<void>();
+      let later: Promise<void> | undefined;
+      await editFile(path, () => {
+        counts.push(sharedState("edits", () => new AsyncLocalStorage()).getStore()?.length);
+        if (left > 0) later = end.promise.then(() => next(left - 1));
+        return String(left);
+      });
+      end.resolve();
+      await later;
+    };
+    await next(3);
+    expect(counts).toEqual([1, 1, 1, 1]);
   });
 
   it("works for the same path after the end of the outer edit", async () => {
