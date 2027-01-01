@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Catalog } from "../catalog/index.js";
 import { readablePart } from "../define/index.js";
 import { checkDraft } from "../migrate/draft.js";
-import { draftReachOf, keyedRules, MAX_STORE_RULES, namedRules, readsOfReach, readStoreRules, ruleContainers, STORE_RIGHTS, storeReach, storeRuleProblems, type StorePerson, type StoreRight, type StoreRule } from "./index.js";
+import { draftReachOf, keyedRules, MAX_STORE_RULES, namedRules, reachInCatalog, readsOfReach, readStoreRules, ruleContainers, STORE_RIGHTS, storeReach, storeRuleProblems, type StorePerson, type StoreRight, type StoreRule } from "./index.js";
 
 const member: StorePerson = { holders: ["member", "person:ada"], most: STORE_RIGHTS };
 const reader: StorePerson = { holders: ["reader", "person:eva"], most: ["read"] };
@@ -213,6 +213,17 @@ describe("the reach in a catalog", () => {
   it("hides a field, and each formula that reads it", () => {
     expect(readablePart(withFormulas, readsOfReach(storeReach([], member))).columns.map(({ name }) => name)).toEqual(["name", "sum", "twice", "four"]);
     expect(readablePart(withFormulas, readsOfReach(noSum)).columns.map(({ name }) => name)).toEqual(["name"]);
+  });
+
+  it("gives no right in a formula that reads a hidden field, and the rights of the rules in each other part", () => {
+    const { bound, can } = reachInCatalog(withFormulas, noSum);
+    expect(bound).toBe(true);
+    for (const field of [SUM, TWICE, FOUR]) expect(can("read", PAY, field)).toBe(false);
+    expect([can("write", PAY, "col-name000000"), can("define", PAY), can("read", DOCS, "fld-city000000"), can("write")]).toEqual([true, true, true, true]);
+    const noDocs = reachInCatalog(withFormulas, storeReach([{ container: DOCS, access: [] }], member));
+    expect([noDocs.can("read", DOCS), noDocs.can("read", DOCS, "fld-home000000"), noDocs.can("read", PAY, FOUR)]).toEqual([false, false, true]);
+    const free = storeReach([], member);
+    expect(reachInCatalog(withFormulas, free)).toBe(free);
   });
 
   it("refuses a draft of a container that the person does not define, or does not read as a whole", () => {

@@ -6,7 +6,7 @@ import { gzipBytesOf, loadsOf } from "../test/bundles.js";
 
 /** The packages of each entry, and the most bytes of the entry with its packages, minified and compressed. */
 const ENTRIES: Readonly<Record<string, { readonly packages: readonly string[]; readonly most: number }>> = {
-  access: { packages: ["@mark1russell7/coeval/query", "@mark1russell7/optional/read", "@procedures/access/rights"], most: 5_000 },
+  access: { packages: ["@mark1russell7/coeval/query", "@mark1russell7/optional/read", "@procedures/access/rights"], most: 7_000 },
   faults: { packages: [], most: 2_500 },
   time: { packages: ["@mark1russell7/optional/read", "@mark1russell7/rigor-generators"], most: 7_600 },
   frames: { packages: ["@mark1russell7/optional/read", "@mark1russell7/rigor-generators", "@mark1russell7/text/base64", "@mark1russell7/text/search"], most: 7_000 },

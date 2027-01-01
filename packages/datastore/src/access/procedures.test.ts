@@ -79,6 +79,12 @@ describe("the procedures of the access rules", () => {
     });
   });
 
+  it("gives an owner each right, also when the rules are broken, so the owner can correct them", async () => {
+    const rules = [{ contaner: "secret docs", access: [] }];
+    expect(await reach({ rules })).toMatchObject({ ok: false, problems: [{ path: "rules/0" }] });
+    expect(await reach({ rules, person: { holders: [], most: [], owner: true } })).toMatchObject({ ok: true, bound: false, rights: ["read", "write", "define", "connect"], hidden: [] });
+  });
+
   it("refuses rules with a problem, and a catalog that breaks its rules", async () => {
     const rules = [{ container: "no", access: [{ who: "no", rights: [] }] }];
     expect(await check({ rules, holders: ["secret member"] })).toMatchObject({ ok: false, problems: [{ path: "rules/0/access/0/who" }, { path: "rules/0/container" }] });

@@ -1492,14 +1492,14 @@ The procedures `datastore.catalog.part`, `datastore.document.toNames` and `datas
 A rule gives rights to holders on the store, on a container or on a field. The rights are `read`, `write`, `define` and `connect`, and each right includes `read`. A holder is a word of the host, for example the name of a role.
 
 ```ts
-import { draftReachOf, keyedRules, readsOfReach, readStoreRules, ruleContainers, storeReach } from "@procedures/datastore/access";
+import { draftReachOf, keyedRules, reachInCatalog, readsOfReach, readStoreRules, ruleContainers, storeReach } from "@procedures/datastore/access";
 
 // A save: the person writes names, and the host keeps ids.
 const made = keyedRules(ruleContainers(catalog), [{ container: "people", field: "salary", access: [{ who: "person:ada", rights: ["read"] }] }]);
 
 // A read: the host gives the holders of the person and the most rights.
 const reach = storeReach(readStoreRules(kept), { holders: ["member", "person:eva"], most: ["read", "write"] });
-reach.can("read", people.id, salary.id); // false
+reachInCatalog(catalog, reach).can("read", people.id, salary.id); // false
 const part = readablePart(catalog, readsOfReach(reach));
 const draft = checkDraft(catalog, changes, { reach: draftReachOf(reach) });
 ```
@@ -1508,7 +1508,7 @@ const draft = checkDraft(catalog, changes, { reach: draftReachOf(reach) });
 - A rule narrows, and it does not widen. A right in a field also needs the same right in its container.
 - The right `connect` is for a full store. A direct connection does not see the rules of a part. So a person has the right only when no such rule takes a right of the store from the person.
 - An owner has each right. Rules with a problem are `broken`, and they close the store to each other person.
-- A formula that reads a hidden field is hidden too, because `readablePart` removes it.
+- `storeReach` reads the rules only. `reachInCatalog` also closes a formula, a link or a view that reads a hidden field. Use it before you give a value to a person. `readablePart` removes the same parts.
 - The host keeps the ids, so a rename opens nothing. `namedRules` gives the names of today, and `gone` marks a rule of a dropped part. `keyedRules` keeps the ids of such a rule.
 - `keyedRules` gives each problem with its place, for example `rules/0/access/1/who`. A name that two parts have is a problem.
 

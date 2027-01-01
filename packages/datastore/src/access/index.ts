@@ -6,5 +6,5 @@
  */
 
 export { MAX_STORE_RULES, readStoreRules, STORE_RIGHTS, storeRuleProblems, type StoreGrant, type StoreRight, type StoreRule, type StoreRuleProblem, type StoreRules } from "./rules.js";
-export { draftReachOf, readsOfReach, storeReach, type StorePerson, type StoreReach } from "./reach.js";
+export { draftReachOf, reachInCatalog, readsOfReach, storeReach, type StorePerson, type StoreReach } from "./reach.js";
 export { keyedRules, namedRules, ruleContainers, type KeyedRules, type NamedRule, type RuleContainer, type RulePart } from "./names.js";

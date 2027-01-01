@@ -9,9 +9,8 @@ import * as z from "zod";
 import { catalogProblems, type Problems } from "../catalog/problems.js";
 import type { Catalog } from "../catalog/records.js";
 import { CatalogSchema } from "../catalog/schema.js";
-import { readablePart } from "../define/part.js";
 import { DATASTORE_ATTRIBUTES, observed, type CallReport } from "../telemetry.js";
-import { keyedRules, MAX_STORE_RULES, namedRules, readsOfReach, ruleContainers, STORE_RIGHTS, storeReach, storeRuleProblems, type NamedRule, type StorePerson, type StoreRight, type StoreRule } from "./index.js";
+import { keyedRules, MAX_STORE_RULES, namedRules, reachInCatalog, readStoreRules, ruleContainers, STORE_RIGHTS, storeReach, storeRuleProblems, type NamedRule, type StorePerson, type StoreRight, type StoreRule } from "./index.js";
 
 /** The input of `datastore.access.check`. The rules are a value of any form, because the check finds their problems. */
 export interface AccessCheckInput {
@@ -109,20 +108,18 @@ const accessCheck = (input: AccessCheckInput): AccessCheckOutput => catalogProbl
 const accessName = (input: AccessNameInput): AccessNameOutput => keptProblems(input) ?? { ok: true, rules: namedRules(ruleContainers(input.catalog), input.rules as readonly StoreRule[]) };
 
 function accessReach(input: AccessReachInput): AccessReachOutput {
-  const bad = keptProblems(input);
+  // An owner has each right, also when the rules are broken
+  const bad = input.person.owner === true ? catalogProblems(input.catalog) : keptProblems(input);
   if (bad !== undefined) return bad;
-  const reach = storeReach(input.rules as readonly StoreRule[], input.person);
-  const idsOf = (one: Catalog): string[] => ruleContainers(one).flatMap(({ key, fields }) => [key, ...fields.map((field) => field.key)]);
-  const seen = new Set(idsOf(readablePart(input.catalog, readsOfReach(reach))));
+  const reach = reachInCatalog(input.catalog, storeReach(readStoreRules(input.rules), input.person));
   const rightsIn = (container?: string, field?: string): StoreRight[] => STORE_RIGHTS.filter((right) => reach.can(right, container, field));
-  // A formula or a view that reads a hidden part is hidden too, although no rule names it
-  const rightsOf = (container: string, field?: string): StoreRight[] => (seen.has(container) && seen.has(field ?? container) ? rightsIn(container, field) : []);
+  const containers = ruleContainers(input.catalog).map(({ key, fields }) => ({ id: key, rights: rightsIn(key), fields: fields.map((field) => ({ id: field.key, rights: rightsIn(key, field.key) })) }));
   return {
     ok: true,
     bound: reach.bound,
     rights: rightsIn(),
-    containers: ruleContainers(input.catalog).map(({ key, fields }) => ({ id: key, rights: rightsOf(key), fields: fields.map((field) => ({ id: field.key, rights: rightsOf(key, field.key) })) })),
-    hidden: idsOf(input.catalog).filter((id) => !seen.has(id)),
+    containers,
+    hidden: containers.flatMap((one) => [one, ...one.fields]).filter(({ rights: own }) => !own.includes("read")).map(({ id }) => id),
   };
 }
 

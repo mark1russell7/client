@@ -265,6 +265,7 @@ type StoreRules: ./access#StoreRules
 draftReachOf: ./access#draftReachOf
 keyedRules: ./access#keyedRules
 namedRules: ./access#namedRules
+reachInCatalog: ./access#reachInCatalog
 readStoreRules: ./access#readStoreRules
 readsOfReach: ./access#readsOfReach
 ruleContainers: ./access#ruleContainers
@@ -2572,6 +2573,9 @@ export declare function keyedRules(containers: readonly RuleContainer[], rules: 
 
 ### ./access#namedRules
 export declare const namedRules: (containers: readonly RuleContainer[], rules: readonly StoreRule[]) => readonly NamedRule[];
+
+### ./access#reachInCatalog
+export declare function reachInCatalog(catalog: Catalog, reach: StoreReach): StoreReach;
 
 ### ./access#readStoreRules
 export declare const readStoreRules: (rules: unknown) => StoreRules;
