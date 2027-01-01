@@ -320,6 +320,12 @@ await editFile("./.env", (text) => `${text}TOKEN=abc\n`, { initial: "" });
 - The options of `writeFileAtomic()` apply to the write, also `tempName`.
 - On Windows and macOS, the lock ignores the case of the letters of the path.
 
+## Deprecated behaviour
+
+This release does not change these. A later release changes each one in a MINOR of its own.
+
+- With a root, `fs.rm` removes a file whose path ends with a slash. Later, the code is `ENOTDIR` and the file stays. Remove the slash.
+
 ## API Reference
 
 ### File Operations
