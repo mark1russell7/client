@@ -1,7 +1,9 @@
 /**
  * The base of each function of this package: the type of a JSON value, the error, and the checks of an object.
- * This file imports nothing, so an entry that needs only these parts reaches no package.
+ * This file imports only the home of the typed reads, so an entry that needs only these parts stays small.
  */
+
+import { isPlainObject as isPlainRecord } from "@mark1russell7/optional/read";
 
 /** A JSON value. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -71,12 +73,11 @@ export class JsonError extends Error {
 /** The keys that reach a prototype. A pointer, a path or a patch of this package refuses them. */
 export const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 
-/** This function gives true for an object whose prototype is `Object.prototype` or null. An array, a class instance and null give false. */
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
+/**
+ * This function gives true for an object whose prototype is `Object.prototype` or null. An array, a class instance and null give false.
+ * It is the function of `@mark1russell7/optional/read`. The type of the home is read-only, and the callers of this package write to the object.
+ */
+export const isPlainObject: (value: unknown) => value is Record<string, unknown> = isPlainRecord;
 
 /** True when the object has an own property with this key. */
 export function hasOwn(target: object, key: string): boolean {

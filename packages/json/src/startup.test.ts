@@ -54,7 +54,8 @@ const ENTRIES = {
 
 /** The light entries: the packages that each one reaches, and the limit of its minified size in bytes, without `yaml`. */
 const LIGHT: readonly { name: keyof typeof ENTRIES; packages: string[]; limit: number }[] = [
-  { name: "csv", packages: [], limit: 4_600 },
+  // About 3,700 bytes are parts of `@mark1russell7/optional/read` that a bundler keeps although this entry does not use them
+  { name: "csv", packages: ["@mark1russell7/optional"], limit: 8_500 },
   { name: "value", packages: ["@mark1russell7/optional"], limit: 6_400 },
   { name: "pointer", packages: ["@mark1russell7/optional"], limit: 8_200 },
   { name: "patch", packages: ["@mark1russell7/optional"], limit: 12_700 },

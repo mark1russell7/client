@@ -483,7 +483,7 @@ export declare function escapeToken(token: string | number): string;
 export declare function formulaSafe(text: string): string;
 
 ### .#isPlainObject
-export declare function isPlainObject(value: unknown): value is Record<string, unknown>;
+export declare const isPlainObject: (value: unknown) => value is Record<string, unknown>;
 
 ### .#jsonDiff
 export declare function jsonDiff(input: JsonDiffInput): Promise<JsonDiffOutput>;

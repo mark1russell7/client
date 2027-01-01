@@ -122,7 +122,7 @@ The check ignores `format` and the other annotations, as the standard tells. The
 - A character that a YAML 1.1 reader refuses or changes is an escape in double quotes, for example U+0085 or U+007F. A tab in a text of one line is an escape too.
 - A long text in double quotes stays on one line, because a fold can change its spaces. A text with more than one line is a literal block (`|`) or is in double quotes.
 - `yaml.parse` of the text of `yaml.stringify` gives the value again. A property test with random JSON values examines this rule.
-- A strict YAML 1.1 reader reads a number with an exponent and without a fraction as a string, for example `1e+21`.
+- A number with an exponent has a point, for example `1.0e+21`. PyYAML reads `1e+21` as a string.
 
 ## The light entries
 
@@ -134,7 +134,7 @@ The root loads `@procedures/client`, `zod`, `yaml` and the check of a schema. A 
 | `@procedures/json/pointer` | `parsePointer`, `formatPointer`, `lookup`, `parsePath`, `queryPath` | `@mark1russell7/optional` |
 | `@procedures/json/patch` | `applyPatch`, `diffJson`, `mergePatch`, `mergeThreeWay` | `@mark1russell7/optional` |
 | `@procedures/json/yaml` | `parseYaml`, `stringifyYaml` | `yaml`, `@mark1russell7/optional` |
-| `@procedures/json/csv` | `parseCsv`, `stringifyCsv`, `formulaSafe` | none |
+| `@procedures/json/csv` | `parseCsv`, `stringifyCsv`, `formulaSafe` | `@mark1russell7/optional` |
 
 A test holds the packages and the size of each entry. The entry for patches has less than 13 kB of minified code, with its package.
 
