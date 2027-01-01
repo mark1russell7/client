@@ -6,7 +6,7 @@
 
 import type * as z from "zod";
 import { READDIR_DEFAULTS, withDefaults } from "../../defaults.js";
-import { type ReaddirInput, type ReaddirInputSchema, type ReaddirOutput, type ReaddirEntry } from "../../types.js";
+import { EntryType, type ReaddirInput, type ReaddirInputSchema, type ReaddirOutput, type ReaddirEntry } from "../../types.js";
 import { isMissing } from "../../link-target.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import { entriesUnder } from "./entries.js";
@@ -33,7 +33,7 @@ export async function listFolder(input: ReaddirInput, signal?: AbortSignal, read
   const entries: ReaddirEntry[] = [];
   for await (const { path, entry } of entriesUnder(folder, { enter: () => recursive === true })) {
     throwIfStopped(signal, READDIR);
-    entries.push({ name: entry.name, path, type: fileTypeOf(entry) });
+    entries.push({ name: entry.name, path, type: entry.isSymbolicLink() ? EntryType.Symlink : fileTypeOf(entry) });
   }
   const addStats = async (item: ReaddirEntry): Promise<void> => {
     try {
