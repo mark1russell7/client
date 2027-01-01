@@ -422,7 +422,7 @@ export const GeoAddressPointInputSchema: z.ZodType<GeoAddressPointInput> = z
     street: z.string().trim().min(1).max(200).describe("The house number and the street name, for example 12 Main St"),
     city: addressPart("The city or the town"),
     state: addressPart("The state, as a code (for example VT) or as a name"),
-    zip: z.string().regex(/^d{5}(-d{4})?$/).optional().describe("The ZIP code"),
+    zip: z.string().regex(/^\d{5}(-\d{4})?$/).optional().describe("The ZIP code"),
     userAgent,
     timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
   })
