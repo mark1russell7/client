@@ -22,7 +22,7 @@
 
 import { Project, SyntaxKind } from "ts-morph";
 import type { ProcedureContext } from "@procedures/client";
-import { filesOf } from "../../files.js";
+import { filesOf, unreadErrors } from "../../files.js";
 import type { LibRenameInput, LibRenameOutput, RenameChange } from "../../types.js";
 import { resolveWorkspaceRoot } from "../../workspace.js";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
@@ -33,10 +33,16 @@ const log = diagnostics("@procedures/lib");
 // The folders that hold no source of the workspace
 const IGNORE = ["**/node_modules/**", "**/dist/**", "**/.git/**"];
 
+/** The files of a search, and an error for each folder that the search could not read. */
+interface Found {
+  readonly files: string[];
+  readonly errors: string[];
+}
+
 /** This function finds the files that agree with `pattern` under a root, without `node_modules` and `dist`. */
-async function findFiles(pattern: string, rootPath: string, ctx: ProcedureContext): Promise<string[]> {
-  const { matches } = await filesOf(ctx).call(["fs", "glob"], { pattern, cwd: rootPath, absolute: true, ignore: IGNORE });
-  return matches;
+async function findFiles(pattern: string, rootPath: string, ctx: ProcedureContext): Promise<Found> {
+  const { matches, skipped } = await filesOf(ctx).call(["fs", "glob"], { pattern, cwd: rootPath, absolute: true, ignore: IGNORE });
+  return { files: matches, errors: unreadErrors(skipped) };
 }
 
 /**
@@ -277,11 +283,18 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
   log.info("The rename of a package started", facts);
 
   // Find all package.json files
-  const packageJsonFiles = await findFiles("**/package.json", resolvedRoot, ctx);
+  const { files: packageJsonFiles, errors: unreadManifests } = await findFiles("**/package.json", resolvedRoot, ctx);
 
   // Find all TypeScript files
-  const tsFiles = await findFiles("**/*.{ts,tsx}", resolvedRoot, ctx);
+  const { files: tsFiles, errors: unreadSources } = await findFiles("**/*.{ts,tsx}", resolvedRoot, ctx);
   log.debug("The rename found its files", { ...facts, "rename.manifests": packageJsonFiles.length, "rename.sources": tsFiles.length });
+
+  // A folder that the search could not read can hold the old name. So the rename changes nothing, and a dry run gives the errors too.
+  errors.push(...new Set([...unreadManifests, ...unreadSources]));
+  if (errors.length > 0 && !dryRun) {
+    log.warn("The rename changed nothing, because it could not read each folder", { ...facts, "rename.unread_folders": errors.length });
+    return { success: false, changes: [], errors, summary: { packageNames: 0, dependencies: 0, imports: 0, total: 0 } };
+  }
 
   // 1. Update package.json name field (find the package being renamed)
   for (const pkgPath of packageJsonFiles) {

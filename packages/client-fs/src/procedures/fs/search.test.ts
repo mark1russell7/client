@@ -90,7 +90,7 @@ async function search(pattern: string, more: { dot?: boolean; ignore?: string[];
 
 describe("a search under a root", () => {
   const PATTERNS = [
-    "*", "**", "**/*", "**/*.ts", "*.ts", "{a,b}.*", "[ab].*", "[!a]*.js", "?.ts", "+(a|b).ts", "!(a).ts", "@(sub|lib)/*", "{a..c}.ts",
+    "*", "**", "**/*", "**/*.ts", "*.ts", "{a,b}.*", "[ab].*", "[!a]*.js", "?.ts", "[(]group)/*",
     "sub", "sub/", "sub/*", "sub/**", "sub/**/*.ts", "*/", "*/*", "*/deep/*", "s*/**", "**/deep/**", "./*.ts", "sub//c.ts", "sub/./c.ts",
     "{sub,lib/x}/*", "{sub/deep,sub}/*.ts", "lib/*/y/*.ts", ".*", ".config/*", "**/.*", "sub/.dot.ts", "(group)/*", "a.ts", "nothing", "nothing/*", "a.ts/*", "",
   ];
@@ -122,7 +122,7 @@ describe("a search under a root", () => {
   });
 
   it.each([
-    "door/*", "door/**", "door/deep/*", "*/*", "**", "**/*.ts", "{door,sub}/*", "{door,sub}/**", "[d]oor/*", "@(door)/*", "?oor/**", "door/secret.ts", "{door/deep,sub}/*",
+    "door/*", "door/**", "door/deep/*", "*/*", "**", "**/*.ts", "{door,sub}/*", "{door,sub}/**", "[d]oor/*", "?oor/**", "door/secret.ts", "{door/deep,sub}/*",
   ])("opens no folder outside the root: %j", async (pattern) => {
     linkFolder(outside, join(root, "door"));
     for (const dot of [false, true]) {

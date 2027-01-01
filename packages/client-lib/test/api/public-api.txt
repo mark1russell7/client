@@ -319,6 +319,7 @@ export interface LibImportCyclesOutput {
         path: string;
         bytes: number;
     }>;
+    unreadFolders?: string[] | undefined;
 }
 
 ### .#LibImportCyclesOutputSchema

@@ -45,6 +45,7 @@ describeCallTelemetry(runner, {
     fails("fs.hash", { path: at("missing") }, "ENOENT"),
     fails("fs.copy", { src: at("missing"), dest: at("copy") }, "ENOENT"),
     fails("fs.move", { src: at("missing"), dest: at("moved") }, "ENOENT"),
+    fails("fs.glob", { pattern: `+(${SECRET})`, cwd: folder }, "ERR_FS_BAD_PATTERN"),
     // The error of a stream
     fails("fs.watch", { path: at("missing") }, "ENOENT"),
   ],

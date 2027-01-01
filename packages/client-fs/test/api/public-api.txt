@@ -701,6 +701,7 @@ export declare const GlobInputSchema: z.ZodObject<{
 export interface GlobOutput {
     pattern: string;
     matches: string[];
+    skipped?: string[] | undefined;
 }
 
 ### ./types:FsGlobOutputSchema#GlobOutputSchema

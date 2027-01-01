@@ -20,7 +20,7 @@ import { openIfPresent, openRegularFile } from "./procedures/fs/open-file.js";
 import { missingFile, openForRead, read, readOpenFile } from "./procedures/fs/read.js";
 import { listFolder } from "./procedures/fs/readdir.js";
 import { removeEntry } from "./procedures/fs/rm.js";
-import { searchInRoot } from "./procedures/fs/search.js";
+import { search } from "./procedures/fs/search.js";
 import { statOf } from "./procedures/fs/stat.js";
 import { makeTemp } from "./procedures/fs/temp.js";
 import { openWatch } from "./procedures/fs/watch.js";
@@ -251,8 +251,7 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
       if (patternLeavesFolder(input.pattern)) {
         throw outsideRoot(["fs", "glob"], `the pattern ${JSON.stringify(input.pattern)} can match outside the folder ${cwd}`);
       }
-      const matches = await searchInRoot(input, cwd, resolved, signal);
-      return { pattern: input.pattern, matches: input.absolute ? matches.map((match) => resolve(cwd, match)) : matches };
+      return search(input, cwd, resolved, signal);
     }),
   };
 }
