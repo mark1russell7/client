@@ -17,7 +17,7 @@ import {
   type NdjsonTailResult,
 } from "./ndjson-tail.js";
 
-const reads = vi.hoisted(() => ({ bytes: 0, wholeFile: 0 }));
+const reads = vi.hoisted(() => ({ bytes: 0, wholeFile: 0, syncs: 0 }));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof fsPromises>();
@@ -27,11 +27,16 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       const handle = await actual.open(...args);
       const read = handle.read.bind(handle) as (...rest: unknown[]) => Promise<{ bytesRead: number }>;
       const readFile = handle.readFile.bind(handle);
+      const sync = handle.sync.bind(handle);
       Object.assign(handle, {
         read: async (...rest: unknown[]) => {
           const result = await read(...rest);
           reads.bytes += result.bytesRead;
           return result;
+        },
+        sync: () => {
+          reads.syncs++;
+          return sync();
         },
         readFile: (...rest: Parameters<typeof readFile>) => {
           reads.wholeFile++;
@@ -51,6 +56,10 @@ vi.mock("node:fs", async (importOriginal) => {
       const bytesRead = actual.readSync(...args);
       reads.bytes += bytesRead;
       return bytesRead;
+    },
+    fsyncSync: (fd: number) => {
+      reads.syncs++;
+      actual.fsyncSync(fd);
     },
     readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
       reads.wholeFile++;
@@ -76,6 +85,7 @@ beforeEach(async () => {
   path = join(folder, "log.ndjson");
   reads.bytes = 0;
   reads.wholeFile = 0;
+  reads.syncs = 0;
 });
 afterEach(async () => {
   await rm(folder, { recursive: true, force: true });
@@ -286,6 +296,21 @@ describe.each(forms)("%s and maxLineBytes", (_name, heal) => {
     await writeFile(path, text);
     await expect(heal(path, { maxLineBytes: 1024 })).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: text.length });
     expect(await readFile(path, "utf8")).toBe(text);
+  });
+
+  it("flushes each change to the disk, and not with fsync: false", async () => {
+    for (const text of [record(1), `${line(1)}{"n":`]) {
+      await writeFile(path, text);
+      reads.syncs = 0;
+      await heal(path, { fsync: false });
+      expect(reads.syncs).toBe(0);
+      await writeFile(path, text);
+      await heal(path);
+      expect(reads.syncs).toBe(1);
+      // A file with no fault has no change to flush
+      await heal(path);
+      expect(reads.syncs).toBe(1);
+    }
   });
 
   it("has no limit with Infinity", async () => {

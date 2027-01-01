@@ -4,20 +4,23 @@
  * Get file or directory stats
  */
 
-import type { Stats } from "node:fs";
+import type { Dirent, Stats } from "node:fs";
 import { stat as fsStat } from "node:fs/promises";
 import { endAtStop, type StopContext } from "../../stop.js";
 import { FileType, type StatInput, type StatOutput } from "../../types.js";
 
+/** This function gives the type of an entry of a folder, or of the stats of a path. A symlink has the type `other`. */
+export function fileTypeOf(entry: Stats | Dirent): FileType {
+  if (entry.isFile()) return FileType.File;
+  if (entry.isDirectory()) return FileType.Directory;
+  return FileType.Other;
+}
+
 /** This function gives the output of `fs.stat` for the stats of a path. */
 export function statOutput(path: string, stats: Stats): StatOutput {
-  let type: FileType = FileType.Other;
-  if (stats.isFile()) type = FileType.File;
-  else if (stats.isDirectory()) type = FileType.Directory;
-
   return {
     path,
-    type,
+    type: fileTypeOf(stats),
     size: stats.size,
     mtime: stats.mtime.toISOString(),
     ctime: stats.ctime.toISOString(),
