@@ -3,7 +3,8 @@
  *
  * - The mode `write` replaces a file in one step: a reader sees the old file or the whole new file. The write goes in
  *   place, as before, for a device, for a file with more than one hard link, for a file of another owner or group, and for a
- *   file whose folder takes no new file.
+ *   file whose folder takes no new file. On Windows, it also goes in place for a file that a program holds open for about
+ *   two seconds, because the open file blocks the rename.
  * - The mode `create` makes a file, and an existing name gives `EEXIST`. The system refuses the name, so of two calls only
  *   one makes the file.
  * - The mode `append` writes at the end of the file.
