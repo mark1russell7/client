@@ -2305,12 +2305,14 @@ wrapWithSyncMiddlewares: ./middleware#wrapWithSyncMiddlewares
 
 BudgetClock: ./observed#BudgetClock
 CallReport: ./observed#CallReport
+DurationHistogramOptions: ./observed#DurationHistogramOptions
 OBSERVED_ATTRIBUTES: ./observed#OBSERVED_ATTRIBUTES
 OBSERVED_DURATION_BUCKETS: ./observed#OBSERVED_DURATION_BUCKETS
 OTHER_ERROR_TYPE: ./observed#OTHER_ERROR_TYPE
 ObservedPart: ./observed#ObservedPart
 ProcedureTelemetry: ./observed#ProcedureTelemetry
 ProcedureTelemetryOptions: ./observed#ProcedureTelemetryOptions
+createDurationHistograms: ./observed#createDurationHistograms
 createProcedureTelemetry: ./observed#createProcedureTelemetry
 errorTypeOf: ./observed#errorTypeOf
 withinBudget: ./observed#withinBudget
@@ -7736,6 +7738,13 @@ export interface CallReport<Outcome extends string = string> {
     readonly spanAttributes?: Attributes | undefined;
 }
 
+### ./observed#DurationHistogramOptions
+export interface DurationHistogramOptions {
+    readonly scope: string;
+    readonly descriptions?: Readonly<Record<string, string>>;
+    readonly buckets?: readonly number[] | undefined;
+}
+
 ### ./observed#OBSERVED_ATTRIBUTES
 export declare const OBSERVED_ATTRIBUTES: {
     readonly method: "rpc.method";
@@ -7780,6 +7789,9 @@ export interface ProcedureTelemetryOptions {
     readonly errorType?: (error: unknown) => string;
     readonly failureAttributes?: (point: Attributes) => Attributes;
 }
+
+### ./observed#createDurationHistograms
+export declare function createDurationHistograms({ scope, descriptions, buckets }: DurationHistogramOptions): (name: string) => Histogram;
 
 ### ./observed#createProcedureTelemetry
 export declare function createProcedureTelemetry<Outcome extends string = string>(options: ProcedureTelemetryOptions): ProcedureTelemetry<Outcome>;

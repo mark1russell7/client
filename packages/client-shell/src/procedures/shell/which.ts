@@ -4,25 +4,14 @@
  * Find the full path to a command.
  */
 
-import { whichCall } from "../../command/program.js";
-import { runCommand } from "../../command/run.js";
+import { whichProgram } from "../../command/program.js";
 import type { ShellWhichInput, ShellWhichOutput } from "../../types.js";
 
-export async function shellWhich(
-  input: ShellWhichInput,
-  ctx?: { signal?: AbortSignal | undefined }
-): Promise<ShellWhichOutput> {
-  // The name is one argument of where/which, with no shell. (Before, `where ${command}` ran in a
-  // shell, so a name such as `x & calc` ran a second command: deep dive WRP-6.)
-  if (input.command.startsWith("-")) {
-    return { path: null, found: false };
-  }
-  // On Windows, only the folders of PATH, as the start of a program by its name
-  const { program, args } = whichCall(input.command);
-  const result = await runCommand(program, { args, signal: ctx?.signal, timeout: 30_000 });
-  if (!result.success) {
-    return { path: null, found: false };
-  }
-  const path = result.stdout.trim().split(/\r?\n/)[0]?.trim() ?? "";
-  return path.length > 0 ? { path, found: true } : { path: null, found: false };
+/**
+ * This function finds a command in this process, with the lookup of the start of a program. Before, it started `which` or
+ * `where`. A host with no `which` then told that no program is there.
+ */
+export async function shellWhich(input: ShellWhichInput): Promise<ShellWhichOutput> {
+  const path = input.command.startsWith("-") ? undefined : whichProgram(input.command);
+  return path === undefined ? { path: null, found: false } : { path, found: true };
 }

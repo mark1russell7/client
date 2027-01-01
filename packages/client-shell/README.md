@@ -62,6 +62,8 @@ The wrapper packages start their programs with the helpers of `@procedures/shell
 | `processes` | It records a long-running program: `start`, `list`, `waitFor`, `output`, `subscribe`, `follow`, `stop`. |
 | `endCommand(child, options)` | It ends a command: SIGTERM, then SIGKILL after a grace, then the close of the output pipes. |
 | `answerCode(result)`, `stopWords(result)`, `endWords(result)` | They read how a command ended. Refer to "The end of a command". |
+| `didNotStart(result)` | It tells if a program did not start. `errorCode` has the reason. |
+| `whichProgram(command, options)`, `pathFolders(env, platform)` | They give the file that a start of the command uses, and the folders of `PATH`. No program starts. |
 | `killTree(child)` | It sends one signal to a child process and to all the processes that it started. |
 | `spawnProgram(command, args, options)` | It starts a program that the caller keeps, for example a detached process with files as its standard input and output. It takes the options of `spawn` of Node, without `shell`, and it gives the child. |
 | `spawnProgramSync(command, args, options)` | It starts a program and waits for its end, as `spawnSync` of Node does. |
@@ -83,11 +85,13 @@ The rules of the helpers:
 - With `stdoutTo`, `runCommand` writes the bytes of stdout to a writable stream, not to the result. While the stream is full, the program waits.
 - The helper ends the stream of `stdoutTo`. At an error of the stream, it stops the process tree, and the result has `outputError`.
 - A program without an `input` gets an empty stdin.
+- An `input` stream that fails stops the process tree, and the result has `inputError`. A program that closes its stdin early is no error.
+- A start in a folder that does not exist fails with the code `ERR_NO_WORKING_FOLDER`. ENOENT then always tells that the program is not there.
 - `runCommand` and `streamCommand` pipe an `input` stream to stdin. The end of the stream ends stdin. The helper does not destroy the stream.
 - A line ends at `\n` or `\r\n`. A line longer than `maxLineLength` comes out in parts.
-- When the reader of `streamCommand` is slow, the helper stops reading the pipes, so the program waits.
+- When the reader of `streamCommand` is slow, the helper stops reading the pipes, so the program waits. `highWaterLength` is the limit of the lines that wait, in characters. Its default is four times `maxLineLength`.
 - When the host exits, the helpers kill each child that still runs.
-- At SIGINT, SIGTERM or SIGHUP, each child first gets that signal and 5 seconds. Then it gets SIGKILL, and the host ends. The result of such a command has the `signal` and `success: false`. A second signal ends the wait. A host with its own handler of the signal decides itself.
+- At SIGINT, SIGTERM or SIGHUP, each child first gets that signal and 5 seconds. Then it gets SIGKILL, and the host ends. The result of such a command has the `signal` and `success: false`. A second signal ends the wait. A host with its own handler of the signal decides itself. A handler of `signal-exit`, or of a second copy of this package, is no such handler.
 - `spawnProgram` and `spawnProgramSync` do not record the child, so the caller decides when it stops.
 - On Windows, a program name with no folder starts only from a folder of `PATH`, not from the working folder. So a `git.exe` in a cloned repository does not start when a tool runs `git` in its folder. When no folder of `PATH` has the program, the start fails with ENOENT.
 - Only this package starts programs in the repository of the procedures. The import rule `program-start-outside-shell` fails each other package that imports `node:child_process`. An import of the types is permitted.
@@ -152,6 +156,8 @@ The result tells how the command ended (`CommandOutcome`). A program that ended 
 | `signal` | The signal that ended the program. `SIGKILL` after a time limit tells that the program ignored SIGTERM. |
 | `truncated` | An output stream was longer than its limit: `{ stdout, stderr }`. |
 | `stoppedAtLimit` | An output stream passed its limit, and the helper stopped the command. |
+| `outputError` | An error of the stream of `stdoutTo` stopped the command. |
+| `inputError` | An error of the `input` stream stopped the command. |
 | `error`, `errorCode` | The error that kept the program from starting or from ending. |
 
 `success` is true only for a program that ended by itself with the exit code 0. A server that ends cleanly after SIGTERM exits with 0, but its result has `timedOut` and `success: false`.
@@ -194,23 +200,25 @@ job.once("close", async () => {
 
 #### The span of a command
 
-With an SDK of OpenTelemetry, `runCommand`, `streamCommand` and `execProgram` make one span for each program.
+With an SDK of OpenTelemetry, each helper that starts a program makes one span for it.
 
 - The name of the span is the program and its subcommand, for example `git status`. Its parent is the active span, for example the span of a procedure call.
 - The subcommand comes from a closed list of each known program. For another word or another program, the name is the program alone.
 - The span has `process.executable.name`, `procedure.cli.operation` (the subcommand), `process.pid` and `process.exit.code`.
 - A failure adds `error.type` and the status `ERROR`. The message of the status is the first line of the error output, with the known secrets removed.
 - The known secrets are the values with the name or the form of a secret in the arguments, the environment and a text of the standard input. The option `secrets` adds more.
-- The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted`, `output_limit`, `output_error` or the signal.
+- The value of `error.type` is the exit code, the code of a start error, `timeout`, `aborted`, `output_limit`, `output_error`, `input_error` or the signal.
 - A stop is an error of the span also when the program then exited with 0.
 - `shell.command.signal` is the signal that ended the program.
 - With the option `answerExitCodes`, the caller names the exit codes that are an answer, for example 1 of `git diff --quiet`. Then the span has no error. `shell.run`, `shell.exec` and `shell.stream` have the same field.
 - The option `isAnswer` of `runCommand` tells the same from the output, for example for a "no" of git.
 - The span never holds the list of the arguments, the environment, the working folder or the standard output. An argument can hold a secret.
 - The child gets `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that reads them continues the trace.
-- A variable of the option `env` wins over them.
+- A variable of the option `env` wins over them. The `TRACEPARENT` that the host got at its own start does not, because it is of another trace.
 - With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
-- `spawnProgram`, `spawnProgramSync` and `execProgramSync` make no span.
+- Each command is one point of the histogram `shell.command.duration` (`COMMAND_DURATION`), in seconds. A failure has `error.type`.
+- The span of `spawnProgram` and of `processes` tells the start. The end of the program is the point and one log record with the trace link.
+- A caller with its own span gives it as the option `span` of `spawnProgram` or `spawnProgramSync`. The helper then makes no second span.
 
 #### The output of a recorded process
 
@@ -460,7 +468,7 @@ await client.exec(["shell", "exec"], {
 
 ### shell.which
 
-Find the full path to a command. Uses `where` on Windows, `which` on Unix.
+Find the full path to a command. The procedure reads the folders of `PATH` itself, with the rules of a start of this package. It starts no program. On Windows, it does not look in the working folder.
 
 ```typescript
 interface ShellWhichInput {
@@ -553,7 +561,7 @@ Read a lock file of `@procedures/shell/lock`. The procedure tells what a waiter 
 ```typescript
 await client.exec(["shell", "lock", "read"], { path: ".git/push.lock" });
 // { state: "none" }
-// { state: "held", ageMs: 1200, owner: { pid: 4711, start: 1766480000000, host: "box", at: "2026-12-23T09:00:00.000Z" } }
+// { state: "held", ageMs: 1200, owner: { pid: 4711, start: 1766480000000, host: "box", at: "2026-12-23T09:00:00.000Z", ticks: 81234, boot: "6f1c…" } }
 // { state: "free", ageMs: 1200, owner: { … }, reason: "owner-stopped", why: "its owner, process 4711, stopped" }
 ```
 
@@ -571,10 +579,13 @@ await withFileLock(".git/push.lock", policy, () => push(), () => new Error("Anot
 ```
 
 - The holder writes its owner record into the file: the process ID, its start time, the computer and the time.
+- On Linux, the record also has the start in ticks and the id of the boot. Thus a change of the clock does not free a lock whose owner runs.
 - A waiter removes the lock of a stopped process at once. It also removes the lock when a new process has the process ID of the owner.
 - A lock older than `staleMs` goes, also when its owner runs. Make the time longer than your longest work.
 - A lock of another computer, or a file with another text, has only the rule of its age.
 - The end of the work and the exit of the process remove the lock. A holder removes only a file with its own record.
+- A removal that fails is tried again until the file goes.
+- A lock path that is a folder or a pipe gives the error `ERR_LOCK_NO_FILE`. A file that is too long for a lock gives `ERR_LOCK_TOO_LARGE`. The file stays.
 
 | Function | What it does |
 |---|---|
@@ -582,7 +593,7 @@ await withFileLock(".git/push.lock", policy, () => push(), () => new Error("Anot
 | `acquireLockAsync(file, policy)` | It waits for the lock. It gives the text of the lock, or null when the tries end. |
 | `acquireLockUnless(file, policy, done)` | It does the same, and it stops the wait when `done()` is true. |
 | `acquireLock(file, policy)` | It gives the steps of the wait as a generator, for a caller that must be synchronous. |
-| `releaseLock(file, text)` | It removes the lock that this process holds. |
+| `releaseLock(file, text)` | It removes the lock that this process holds. It gives `false` when the removal failed and a later try follows. |
 | `readLock(file)`, `judgeLock(found, policy)` | They read a lock, and tell what a waiter does with it. |
 
 With an SDK of OpenTelemetry, the lock files give these signals in the scope `FILE_LOCK_SCOPE` (`@procedures/shell/lock`):
@@ -590,6 +601,7 @@ With an SDK of OpenTelemetry, the lock files give these signals in the scope `FI
 - Each wait is a point of the histogram `procedure.file_lock.wait.duration`. Its attribute `procedure.file_lock.outcome` is `held`, `timeout`, `abandoned` or `error`.
 - A wait with a pause is a span `file_lock.wait`. A free lock gives no span.
 - The removal of the lock of another holder is the log record `procedure.file_lock.freed`, with the reason and the age.
+- A removal that fails is the log record `procedure.file_lock.kept`.
 - The span and the record have the base name of the file, and no signal has its folder.
 
 ---
@@ -680,23 +692,10 @@ const result = await client.exec(["shell", "exec"], {
 
 ### shell.which Behavior
 
-```mermaid
-graph LR
-    subgraph "Unix/macOS"
-        UnixWhich["which command"]
-    end
-
-    subgraph "Windows"
-        WinWhere["where command"]
-    end
-
-    subgraph "Result"
-        Path["/usr/bin/git<br/>or C:\\Program Files\\Git\\bin\\git.exe"]
-    end
-
-    UnixWhich --> Path
-    WinWhere --> Path
-```
+| System | Folders | Files |
+|---|---|---|
+| Linux, macOS | The absolute folders of `PATH` | A file that this user can execute |
+| Windows | The absolute folders of `PATH`, and never the working folder | The name with each extension of `PATHEXT` |
 
 ### shell.run vs shell.exec
 

@@ -44,6 +44,14 @@ describe("ProcessRegistry", () => {
     expect(alive(grandchild)).toBe(false);
   }, 20_000);
 
+  it.skipIf(process.platform === "win32")("stops a program that ignores SIGTERM", async () => {
+    const registry = new ProcessRegistry();
+    const started = registry.start("sh", { args: ["-c", "trap '' TERM; echo ready; while :; do sleep 0.05; done"] });
+    await registry.waitFor(started.id, /ready/, 10_000);
+    expect(await registry.stop(started.id)).toMatchObject({ stopped: true });
+    expect(alive(started.pid ?? 0)).toBe(false);
+  }, 20_000);
+
   it("keeps the end of the output of a process", async () => {
     const registry = new ProcessRegistry();
     const started = registry.start(process.execPath, { args: ["-e", "for (let i = 0; i < 5000; i++) console.log('row ' + i)"] });
@@ -154,7 +162,7 @@ describe("the subscribers of the output", () => {
       },
     });
     await registry.exited(started.id);
-    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === "@procedures/shell");
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === "@procedures/shell" && record.severityNumber === SeverityNumber.ERROR);
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({
       severityNumber: SeverityNumber.ERROR,

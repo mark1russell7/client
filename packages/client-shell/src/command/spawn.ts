@@ -12,7 +12,8 @@ import {
   type SpawnSyncOptionsWithStringEncoding,
   type SpawnSyncReturns,
 } from "node:child_process";
-import { nameStartError, nameStartErrors, startFile } from "./program.js";
+import { nameFolderError, nameStartError, nameStartErrors, startFile } from "./program.js";
+import { startCommandSpan, tracedEnv, type CommandSpan } from "./trace.js";
 import { OWN_PROCESS_GROUP, track } from "./tree-kill.js";
 
 export interface SpawnOptions {
@@ -66,13 +67,25 @@ export function startChild(command: string, options: SpawnOptions, stdin: "pipe"
   };
   const args = [...(options.args ?? [])];
   const child = spawn(file, args, spawnOptions);
-  nameStartErrors(child, command, file);
+  nameStartErrors(child, command, file, options.cwd);
   track(child);
   return child;
 }
 
-/** The options of `spawnProgram`: the options of `spawn` of Node, without `shell`. */
-export type ProgramSpawnOptions = Omit<NodeSpawnOptions, "shell">;
+/** The option of a caller that has the span of its command. */
+export interface ProgramSpanOption {
+  /**
+   * The span of the command, from `startCommandSpan`. The caller then ends it. Without this option, the function makes the
+   * span, the duration point and the log record of the command.
+   */
+  readonly span?: CommandSpan | undefined;
+}
+
+/** The options of `spawnProgram`: the options of `spawn` of Node, without `shell`, and the span of the caller. */
+export interface ProgramSpawnOptions extends Omit<NodeSpawnOptions, "shell">, ProgramSpanOption {}
+
+/** The options of `spawnProgramSync`: the options of `spawnSync` of Node, without `shell`, and the span of the caller. */
+export interface ProgramSpawnSyncOptions extends Omit<SpawnSyncOptions, "shell">, ProgramSpanOption {}
 
 /**
  * This function starts a program for a caller that keeps the child: for example a detached
@@ -86,30 +99,66 @@ export type ProgramSpawnOptions = Omit<NodeSpawnOptions, "shell">;
  *   own lookup of a program.
  * - The default of `windowsHide` is `true`. The program gets the name of the call as its first
  *   argument (`argv0`).
- * - The error of a failed start names the command, as for a start by name.
+ * - The error of a failed start names the command, as for a start by name. When the working folder does not exist, the
+ *   error tells that, with the code `ERR_NO_WORKING_FOLDER`.
+ * - The program gets the trace variables of its span. A span tells the start, and a duration point and a log record tell
+ *   the end (`startCommandSpan`).
  *
  * Unlike `startChild`, the function does not record the child, so the end of the host does not
  * stop it. The caller decides when the child stops.
  */
 export function spawnProgram(command: string, args: readonly string[], options: ProgramSpawnOptions = {}): ChildProcess {
-  const file = startFile(command, options.env ?? process.env);
-  const child = spawn(file, [...args], { argv0: command, windowsHide: true, ...options, shell: false });
-  nameStartErrors(child, command, file);
+  const { span: given, ...rest } = options;
+  const span = given ?? startCommandSpan(command, { args, env: rest.env });
+  const env = tracedEnv(rest.env, span.env);
+  let file = command;
+  let child: ChildProcess;
+  try {
+    file = startFile(command, env ?? process.env);
+    child = spawn(file, [...args], { argv0: command, windowsHide: true, ...rest, ...(env === undefined ? {} : { env }), shell: false });
+  } catch (error) {
+    if (given === undefined) span.end({ code: null, startError: error });
+    throw error;
+  }
+  nameStartErrors(child, command, file, rest.cwd);
+  if (given === undefined) span.kept(child);
   return child;
 }
 
 /**
  * This function starts a program and waits for its end, as `spawnSync` of Node does. It finds
  * the program as `spawnProgram` does: on Windows only in the folders of `PATH`, with no shell. The
- * error of a failed start (`result.error`) names the command.
+ * error of a failed start (`result.error`) names the command. The program is one span (`startCommandSpan`), and it gets
+ * the trace variables of the span.
  */
-export function spawnProgramSync(command: string, args: readonly string[], options: Omit<SpawnSyncOptionsWithStringEncoding, "shell">): SpawnSyncReturns<string>;
-export function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptionsWithBufferEncoding, "shell">): SpawnSyncReturns<Buffer>;
-export function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptions, "shell">): SpawnSyncReturns<string | Buffer>;
-export function spawnProgramSync(command: string, args: readonly string[], options: Omit<SpawnSyncOptions, "shell"> = {}): SpawnSyncReturns<string | Buffer> {
-  const file = startFile(command, options.env ?? process.env);
-  const result = spawnSync(file, [...args], { argv0: command, windowsHide: true, ...options, shell: false });
-  if (result.error !== undefined) nameStartError(result.error, command, file, "spawnSync");
+export function spawnProgramSync(command: string, args: readonly string[], options: Omit<SpawnSyncOptionsWithStringEncoding, "shell"> & ProgramSpanOption): SpawnSyncReturns<string>;
+export function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptionsWithBufferEncoding, "shell"> & ProgramSpanOption): SpawnSyncReturns<Buffer>;
+export function spawnProgramSync(command: string, args: readonly string[], options?: ProgramSpawnSyncOptions): SpawnSyncReturns<string | Buffer>;
+export function spawnProgramSync(command: string, args: readonly string[], options: ProgramSpawnSyncOptions = {}): SpawnSyncReturns<string | Buffer> {
+  const { span: given, ...rest } = options;
+  const span = given ?? startCommandSpan(command, { args, env: rest.env });
+  const env = tracedEnv(rest.env, span.env);
+  let file = command;
+  let result: SpawnSyncReturns<string | Buffer>;
+  try {
+    file = startFile(command, env ?? process.env);
+    result = spawnSync(file, [...args], { argv0: command, windowsHide: true, ...rest, ...(env === undefined ? {} : { env }), shell: false });
+  } catch (error) {
+    if (given === undefined) span.end({ code: null, startError: error });
+    throw error;
+  }
+  if (result.error !== undefined) {
+    nameStartError(result.error, command, file, "spawnSync");
+    nameFolderError(result.error, rest.cwd);
+  }
+  if (given === undefined) {
+    span.started(result.pid > 0 ? result.pid : undefined);
+    if (result.stderr) span.stderr(result.stderr);
+    const code = startErrorCode(result.error);
+    const timedOut = code === "ETIMEDOUT";
+    const stoppedAtLimit = code === "ENOBUFS";
+    span.end({ code: result.status, signal: result.signal, timedOut, stoppedAtLimit, startError: timedOut || stoppedAtLimit ? undefined : result.error });
+  }
   return result;
 }
 

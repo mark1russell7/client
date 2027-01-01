@@ -6410,6 +6410,9 @@ importers:
       '@procedures/fs':
         specifier: workspace:^
         version: link:../client-fs
+      '@procedures/shell':
+        specifier: workspace:^
+        version: link:../client-shell
       '@procedures/store':
         specifier: workspace:^
         version: link:../client-store

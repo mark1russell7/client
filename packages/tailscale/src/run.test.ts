@@ -37,7 +37,7 @@ describe("tailscale.run with the fake shell", () => {
   });
 
   it("throws when shell.run tells that the program did not start", async () => {
-    const shell = fakeShell({ exitCode: 1, stderr: "spawn /opt/ts ENOENT" });
+    const shell = fakeShell({ error: "spawn /opt/ts ENOENT", errorCode: "ENOENT" });
     const registry = createRegistry(shell.module, createTailscaleModule({ executable: "/opt/ts" }));
     const call = invokePath(["tailscale", "run"], { path: ["status"] }, { registry }).then((output) => outputValue(output, ["tailscale", "run"]));
     await expect(call).rejects.toThrow("tailscale did not start: spawn /opt/ts ENOENT");

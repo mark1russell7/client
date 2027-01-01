@@ -18,7 +18,9 @@ import { StringDecoder } from "node:string_decoder";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
 import { OutputCollector } from "./output.js";
 import { startChild, startError, type SpawnOptions } from "./spawn.js";
+import { withTraceEnv } from "./run.js";
 import { startTimeLimit, timeLimitFault } from "./time-limit.js";
+import { startCommandSpan } from "./trace.js";
 import { END_GRACE_MS, endCommand } from "./tree-kill.js";
 
 export interface ManagedProcessInfo {
@@ -109,7 +111,8 @@ export function stripAnsi(text: string): string {
 
 interface Entry {
   info: ManagedProcessInfo;
-  child: ChildProcess;
+  /** The child. A program whose start threw has none. */
+  child: ChildProcess | undefined;
   output: OutputCollector;
   /** Called after each output chunk and at the end. */
   watchers: Set<() => void>;
@@ -141,16 +144,29 @@ export class ProcessRegistry {
     this.keepExited = options.keepExited ?? 50;
   }
 
-  /** This function starts a program and records it. The program inherits no stdin. */
+  /**
+   * This function starts a program and records it. The program inherits no stdin. A program that did not start gives a
+   * record with the status `error` at once, and its field `error` has the reason. The start is a span, and the end is a
+   * duration point and a log record (`startCommandSpan`).
+   */
   start(command: string, options: StartProcessOptions = {}): ManagedProcessInfo {
-    const child = startChild(command, options, "ignore");
+    const span = startCommandSpan(command, options);
+    let child: ChildProcess | undefined;
+    let fault: unknown;
+    try {
+      child = startChild(command, withTraceEnv(options, span), "ignore");
+      span.kept(child);
+    } catch (error) {
+      fault = error;
+      span.end({ code: null, startError: error });
+    }
     const id = `${options.group ?? "process"}-${Date.now().toString(36)}-${++this.counter}`;
     const info: ManagedProcessInfo = {
       id,
-      pid: child.pid ?? 0,
+      pid: child?.pid ?? 0,
       command,
       args: [...(options.args ?? [])],
-      status: "running",
+      status: child?.pid === undefined ? "error" : "running",
       startedAt: new Date().toISOString(),
     };
     if (options.cwd !== undefined) info.cwd = options.cwd;
@@ -168,9 +184,6 @@ export class ProcessRegistry {
       for (const listener of [...listeners]) notify(() => listener.output?.({ stream, data: chunk }));
       changed();
     };
-    child.stdout!.on("data", (chunk: Buffer) => received("stdout", chunk));
-    child.stderr!.on("data", (chunk: Buffer) => received("stderr", chunk));
-
     const done = new Promise<void>((resolve) => {
       let finished = false;
       const finish = (): void => {
@@ -185,13 +198,18 @@ export class ProcessRegistry {
         for (const listener of ending) notify(() => listener.end?.({ ...info, args: [...info.args] }));
         this.reap();
       };
+      if (child === undefined) {
+        info.error = startError(fault);
+        finish();
+        return;
+      }
+      // The listener of the error comes first: a start with no free file descriptor gives a child with no pipes
       child.on("error", (error) => {
         info.error = startError(error);
-        if (child.pid === undefined) {
-          info.status = "error";
-          finish();
-        }
+        if (child.pid === undefined) finish();
       });
+      child.stdout?.on("data", (chunk: Buffer) => received("stdout", chunk));
+      child.stderr?.on("data", (chunk: Buffer) => received("stderr", chunk));
       child.on("close", (code, signal) => {
         info.status = info.error ? "error" : "exited";
         if (code !== null) info.exitCode = code;
@@ -201,8 +219,8 @@ export class ProcessRegistry {
     });
 
     // The host does not wait for the process: it ends when the host ends (see tree-kill.ts)
-    child.unref();
-    for (const stream of [child.stdout, child.stderr]) {
+    child?.unref();
+    for (const stream of [child?.stdout, child?.stderr]) {
       (stream as unknown as { unref?: () => void } | null)?.unref?.();
     }
 
@@ -385,7 +403,7 @@ export class ProcessRegistry {
     if (!entry || entry.info.exitedAt) {
       return entry ? this.stopResult(entry, false) : { stopped: false };
     }
-    endCommand(entry.child, { signal });
+    if (entry.child?.pid !== undefined) endCommand(entry.child, { signal });
     await this.endsWithin(entry, 2 * END_GRACE_MS);
     return this.stopResult(entry, entry.info.exitedAt !== undefined);
   }

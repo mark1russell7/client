@@ -26,8 +26,8 @@ export {
   type CliToolJsonOutput,
   type CliToolOutputFields,
 } from "./output.js";
-export { answerCode, endWords, outcomeOf, stopWords, type CommandOutcome } from "../command/outcome.js";
-export { commandOutcomeFields, type CommandOutcomeFields } from "../outcome-schema.js";
+export { answerCode, didNotStart, endWords, outcomeOf, stopWords, type CommandOutcome, type ProgramResult } from "../command/outcome.js";
+export { commandOutcomeFields, programResultFields, type CommandOutcomeFields, type ProgramResultFields } from "../outcome-schema.js";
 export { nodeScript, execPathProgram, findInPath, type CliProgram } from "./program.js";
 export {
   findProgram,

@@ -8,16 +8,17 @@
 
 import { finished, type Readable, type Writable } from "node:stream";
 import { DEFAULT_MAX_OUTPUT_BYTES, OutputCollector } from "./output.js";
-import { noEnd, type CommandOutcome } from "./outcome.js";
+import type { ProgramResult } from "./outcome.js";
 import { startChild, startError, startErrorCode, type SpawnOptions } from "./spawn.js";
-import { startTimeLimit, timeLimitFault } from "./time-limit.js";
-import { startCommandSpan, type CommandSpan } from "./trace.js";
-import { endCommand, stopSignal } from "./tree-kill.js";
+import { superviseChild, type ChildEnd } from "./supervise.js";
+import { timeLimitFault } from "./time-limit.js";
+import { startCommandSpan, tracedEnv, type CommandSpan } from "./trace.js";
 
 export interface CommandOptions extends SpawnOptions {
   /**
    * The stdin of the program: text, bytes, or a stream that the helper pipes to stdin. The end of the stream ends stdin.
-   * The helper does not end or destroy the stream. Without it, stdin is empty (the program reads its end at once).
+   * The helper does not end or destroy the stream. An error of the stream ends the process tree, and the result has the
+   * error in `inputError`. Without this option, stdin is empty (the program reads its end at once).
    */
   input?: string | Buffer | Readable | undefined;
   /**
@@ -93,15 +94,7 @@ function answered({ answerExitCodes, isAnswer }: Pick<CommandOptions, "answerExi
 }
 
 /** The result of a command: its output, and how it ended (`CommandOutcome`). */
-export interface CommandResult extends CommandOutcome {
-  /** The exit code. It is 1 when the process ended on a signal or did not start. */
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-  /** True when the program ended by itself with the exit code 0. It is false for a program that a stop ended, also with the exit code 0. */
-  success: boolean;
-  /** The time from the start to the end, in milliseconds. */
-  duration: number;
+export interface CommandResult extends ProgramResult {
   /** The error of the stream of `stdoutTo`. At this error, the helper ends the process tree. */
   outputError?: string;
 }
@@ -128,14 +121,15 @@ function endStream(stream: Writable): Promise<string | undefined> {
 
 /**
  * This function gives the spawn options with the variables `TRACEPARENT` and `TRACESTATE` of the span
- * of a command. A variable of the option `env` wins over them.
+ * of a command. A `TRACEPARENT` that the caller chose in the option `env` wins over them (`tracedEnv`).
  */
 export function withTraceEnv<T extends SpawnOptions>(options: T, span: CommandSpan): T {
-  return Object.keys(span.env).length === 0 ? options : { ...options, env: { ...span.env, ...options.env } };
+  return Object.keys(span.env).length === 0 ? options : { ...options, env: tracedEnv(options.env ?? {}, span.env) };
 }
 
 /**
- * This function runs `command` with `options.args`. It does not throw: a failure is in the result.
+ * This function runs `command` with `options.args`. It does not throw: a failure is in the result. A program that did not
+ * start gives the text and the code of the error in `error` and `errorCode`.
  * With an SDK of OpenTelemetry, the command is a span (`startCommandSpan`) with its subcommand and no other argument.
  */
 export function runCommand(command: string, options: CommandOptions = {}): Promise<CommandResult> {
@@ -167,147 +161,108 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
 
   return new Promise((resolve) => {
     const span = startCommandSpan(command, options);
-    let child: ReturnType<typeof startChild>;
-    try {
-      child = startChild(command, withTraceEnv(options, span), options.input !== undefined ? "pipe" : "ignore");
-    } catch (error) {
-      span.end({ code: null, startError: error });
-      throw error;
-    }
-    span.started(child.pid);
-    let timedOut = false;
-    let aborted = false;
-    let settled = false;
     let stoppedAtLimit = false;
     let outputError: string | undefined;
     // The bytes of stdout that went to the stream, and true when bytes past the limit did not go.
     let passed = 0;
     let sinkTruncated = false;
-    // A stream input goes to stdin through a pipe, and text or bytes go at once
-    const input = options.input;
-    const piped = input !== undefined && typeof input !== "string" && !Buffer.isBuffer(input) ? input : undefined;
-
-    const stop = (): void => endCommand(child, { graceMs: options.killGraceMs, noEnd: () => ended(null, null, noEnd(child.pid)) });
-    const clearLimit = startTimeLimit(options.timeout, () => {
-      timedOut = true;
-      stop();
-    });
-    const onAbort = (): void => {
-      aborted = true;
-      stop();
-    };
-    options.signal?.addEventListener("abort", onAbort, { once: true });
 
     const atLimit = (): void => {
       if (options.onLimit !== "stop" || stoppedAtLimit) return;
       stoppedAtLimit = true;
-      stop();
+      child.stop();
+    };
+    const toStream = (stream: Writable, chunk: Buffer): void => {
+      if (outputError !== undefined) return;
+      const room = Math.max(0, stdoutLimit - passed);
+      const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
+      if (part.length < chunk.length) {
+        sinkTruncated = true;
+        atLimit();
+      }
+      if (part.length === 0) return;
+      passed += part.length;
+      // A full stream pauses the pipe, so the program waits in its next write (back-pressure)
+      if (!stream.write(part)) {
+        child.pause("stdout");
+        stream.once("drain", () => child.resume("stdout"));
+      }
     };
 
-    const finish = (result: CommandResult): void => {
-      if (settled) return;
-      settled = true;
-      clearLimit();
-      // The stream of the caller stays open when the program ends first
-      if (piped) piped.unpipe(child.stdin!);
-      options.signal?.removeEventListener("abort", onAbort);
-      if (sink === undefined) {
-        resolve(result);
-        return;
+    /** This function makes the result of the end of the child. */
+    const resultOf = (end: ChildEnd): CommandResult => {
+      const duration = Date.now() - started;
+      if (end.startError !== undefined) {
+        const error = startError(end.startError);
+        return { exitCode: 1, stdout: "", stderr: error, success: false, duration, error, errorCode: startErrorCode(end.startError) };
       }
-      void endStream(sink).then((error) => {
-        const streamError = outputError ?? error;
-        if (streamError !== undefined) {
-          result.outputError = streamError;
-          result.success = false;
-        }
-        resolve(result);
-      });
-    };
-
-    if (sink === undefined) {
-      child.stdout!.on("data", (chunk: Buffer) => {
-        stdout.add(chunk);
-        if (stdout.truncated) atLimit();
-      });
-    } else {
-      sink.on("error", (error) => {
-        if (outputError !== undefined) return;
-        outputError = startError(error);
-        stop();
-      });
-      child.stdout!.on("data", (chunk: Buffer) => {
-        if (outputError !== undefined) return;
-        const room = Math.max(0, stdoutLimit - passed);
-        const part = chunk.length > room ? chunk.subarray(0, room) : chunk;
-        if (part.length < chunk.length) {
-          sinkTruncated = true;
-          atLimit();
-        }
-        if (part.length === 0) return;
-        passed += part.length;
-        // A full stream pauses the pipe, so the program waits in its next write (back-pressure)
-        if (!sink.write(part)) {
-          child.stdout!.pause();
-          sink.once("drain", () => child.stdout!.resume());
-        }
-      });
-    }
-    child.stderr!.on("data", (chunk: Buffer) => {
-      span.stderr(chunk);
-      stderr.add(chunk);
-      if (stderr.truncated) atLimit();
-    });
-    if (input !== undefined) {
-      // A program that ends before it reads its input closes the pipe: that is not an error here
-      child.stdin!.on("error", () => {});
-      if (piped) piped.pipe(child.stdin!);
-      else child.stdin!.end(input);
-    }
-
-    child.on("error", (error) => {
-      // The program did not start: no "close" follows
-      if (child.pid === undefined) {
-        span.end({ code: null, startError: error });
-        finish({
-          exitCode: 1,
-          stdout: "",
-          stderr: startError(error),
-          success: false,
-          duration: Date.now() - started,
-          error: startError(error),
-          errorCode: startErrorCode(error),
-        });
-      }
-    });
-
-    /** This function makes the result: at the end of the child, or with `unended` for a child that did not end after SIGKILL. */
-    const ended = (code: number | null, signal: NodeJS.Signals | null, unended?: ReturnType<typeof noEnd>): void => {
-      // On Windows, taskkill ends the process with an exit code and no signal
-      const endSignal = signal ?? stopSignal(child);
+      const { code, signal, timedOut, timeLimitMs, aborted, inputError, unended } = end;
+      const stopped = timedOut === true || aborted === true || inputError !== undefined || stoppedAtLimit || outputError !== undefined;
       const result: CommandResult = {
         exitCode: code ?? 1,
         stdout: stdout.text(encoding),
         stderr: stderr.text(encoding),
-        success: code === 0 && endSignal === undefined && !timedOut && !aborted && !stoppedAtLimit && outputError === undefined,
-        duration: Date.now() - started,
+        success: code === 0 && signal === undefined && !stopped,
+        duration,
       };
-      if (endSignal) result.signal = endSignal;
-      if (timedOut) {
-        result.timedOut = true;
-        result.timeLimitMs = options.timeout;
-      }
+      if (signal) result.signal = signal;
+      if (timedOut) Object.assign(result, { timedOut, timeLimitMs });
       if (aborted) result.aborted = true;
+      if (inputError !== undefined) result.inputError = inputError;
       if (stoppedAtLimit) result.stoppedAtLimit = true;
       const outTruncated = sink === undefined ? stdout.truncated : sinkTruncated;
       if (outTruncated || stderr.truncated) {
         result.truncated = { stdout: outTruncated, stderr: stderr.truncated };
       }
-      Object.assign(result, unended);
-      const answer = child.pid !== undefined && answered(options, result);
-      span.end({ code, signal: endSignal, timedOut, aborted, stoppedAtLimit, outputFailed: outputError !== undefined, answer, startError: unended && { code: unended.errorCode } });
-      finish(result);
+      return Object.assign(result, unended);
     };
-    child.on("close", (code, signal) => ended(code, signal));
+
+    const child = superviseChild(() => startChild(command, withTraceEnv(options, span), options.input !== undefined ? "pipe" : "ignore"), options, {
+      stdout(chunk) {
+        if (sink !== undefined) {
+          toStream(sink, chunk);
+          return;
+        }
+        stdout.add(chunk);
+        if (stdout.truncated) atLimit();
+      },
+      stderr(chunk) {
+        span.stderr(chunk);
+        stderr.add(chunk);
+        if (stderr.truncated) atLimit();
+      },
+      end(end) {
+        const result = resultOf(end);
+        span.end({
+          code: end.code,
+          signal: end.signal,
+          timedOut: end.timedOut,
+          aborted: end.aborted,
+          stoppedAtLimit,
+          outputFailed: outputError !== undefined,
+          inputFailed: end.inputError !== undefined,
+          answer: end.startError === undefined && answered(options, result),
+          startError: end.startError ?? (end.unended && { code: end.unended.errorCode }),
+        });
+        if (sink === undefined) {
+          resolve(result);
+          return;
+        }
+        void endStream(sink).then((error) => {
+          const streamError = outputError ?? error;
+          if (streamError !== undefined) {
+            result.outputError = streamError;
+            result.success = false;
+          }
+          resolve(result);
+        });
+      },
+    });
+    span.started(child.pid);
+    sink?.on("error", (error) => {
+      if (outputError !== undefined) return;
+      outputError = startError(error);
+      child.stop();
+    });
   });
 }

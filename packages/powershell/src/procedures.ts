@@ -21,7 +21,7 @@
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client";
-import { CliToolError, commandFailure, defineCliTool, programNotFound, ProgramMissingError, stopWords, type CliTool, type FindProgramOptions } from "@procedures/shell/cli";
+import { CliToolError, commandFailure, defineCliTool, didNotStart, programNotFound, ProgramMissingError, stopWords, type CliTool, type FindProgramOptions } from "@procedures/shell/cli";
 import * as z from "zod";
 import { parseProcessRows, parseVersion, readRun, type PowershellMessage, type PowershellResult, type ProcessRow } from "./parse.js";
 import { defaultEdition, findPowershell, POWERSHELL_PROGRAMS, requirePowershell, type PowershellEdition, type PowershellSearchOptions } from "./programs.js";
@@ -142,14 +142,6 @@ const VersionOutputSchema = z.object({
   os: z.string().optional(),
   platform: z.string().optional(),
 });
-
-/**
- * True when the output of `shell.run` tells that the program did not start. `shell.run` gives
- * exit code 1 and the error of the start as the standard error, for example `spawn pwsh EACCES`.
- */
-function didNotStart(result: { exitCode: number; stdout: string; stderr: string }): boolean {
-  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ E[A-Z0-9]+$/.test(result.stderr.trim());
-}
 
 /** The metadata that each procedure of this package shares */
 const COMMON_META = { output: "json", calls: ["shell.run"], fsRoot: { refuse: ROOT_REFUSAL } } as const;

@@ -13,12 +13,13 @@
  * `execProgram` stops a program in another way than `execFile`. It ends the whole process tree with `endCommand`, and a
  * stopped program is always an error, also when it exits with 0 after the signal.
  */
-import type { ChildProcess, ExecFileSyncOptions, ExecFileSyncOptionsWithBufferEncoding, ExecFileSyncOptionsWithStringEncoding, SpawnOptions as NodeSpawnOptions, SpawnSyncReturns } from "node:child_process";
-import { noEnd, stopWords, type CommandOutcome } from "./outcome.js";
+import type { ExecFileSyncOptions, ExecFileSyncOptionsWithBufferEncoding, ExecFileSyncOptionsWithStringEncoding, SpawnOptions as NodeSpawnOptions, SpawnSyncReturns } from "node:child_process";
+import { stopWords, type CommandOutcome } from "./outcome.js";
 import { spawnProgram, spawnProgramSync } from "./spawn.js";
-import { startTimeLimit, timeLimitFault } from "./time-limit.js";
+import { superviseChild } from "./supervise.js";
+import { timeLimitFault } from "./time-limit.js";
 import { startCommandSpan } from "./trace.js";
-import { endCommand, OWN_PROCESS_GROUP, stopSignal, track } from "./tree-kill.js";
+import { OWN_PROCESS_GROUP, track } from "./tree-kill.js";
 
 /** The options of `execProgramSync`: the options of `execFileSync` of Node, with no `shell`. */
 export type ExecProgramSyncOptions = Omit<ExecFileSyncOptions, "shell">;
@@ -122,92 +123,66 @@ export function execProgram(command: string, args: readonly string[], options: E
   if (abort?.aborted) return Promise.reject(Object.assign(abortError(abort), { aborted: true }, nothing));
   return new Promise((resolve, reject) => {
     const span = startCommandSpan(command, { args, env: spawnOptions.env });
-    let child: ChildProcess;
-    try {
-      child = spawnProgram(command, args, {
-        ...spawnOptions,
-        detached: spawnOptions.detached ?? OWN_PROCESS_GROUP,
-        windowsHide: spawnOptions.windowsHide ?? false,
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-    } catch (error) {
-      span.end({ code: null, startError: error });
-      reject(Object.assign(error instanceof Error ? error : new Error(String(error)), { cmd, stdout: "", stderr: "" }));
-      return;
-    }
-    span.started(child.pid);
-    track(child);
     const output = { stdout: [] as Buffer[], stderr: [] as Buffer[] };
     const length = { stdout: 0, stderr: 0 };
     let failure: Error | undefined;
-    let killed = false;
-    let settled = false;
-    const stopped: Pick<CommandOutcome, "timedOut" | "timeLimitMs" | "aborted" | "truncated"> = {};
+    let truncated: CommandOutcome["truncated"];
     const text = (name: "stdout" | "stderr"): string => Buffer.concat(output[name]).toString(encoding);
-    const stop = (): void => {
-      killed = true;
-      endCommand(child, { signal: killSignal, graceMs: killGraceMs, noEnd: () => settle(null, null, noEnd(child.pid)) });
-    };
-    const clearLimit = startTimeLimit(timeout, () => {
-      Object.assign(stopped, { timedOut: true, timeLimitMs: timeout });
-      stop();
-    });
-    const onAbort = (): void => {
-      stopped.aborted = true;
-      failure ??= abortError(abort);
-      stop();
-    };
-    abort?.addEventListener("abort", onAbort, { once: true });
-    const settle = (code: number | null, signal: NodeJS.Signals | null, unended?: ReturnType<typeof noEnd>): void => {
-      if (settled) return;
-      settled = true;
-      clearLimit();
-      abort?.removeEventListener("abort", onAbort);
-      const stdout = text("stdout");
-      const stderr = text("stderr");
-      // On Windows, and for a program that exits by itself after the signal, the end has an exit code and no signal
-      const endSignal = signal ?? stopSignal(child) ?? null;
-      // The end of this process at a signal stops the program too
-      killed ||= stopSignal(child) !== undefined;
-      const startFailure = child.pid === undefined ? failure : unended && { code: unended.errorCode };
-      span.end({ code, signal: endSignal, ...stopped, stoppedAtLimit: stopped.truncated !== undefined, startError: startFailure });
-      if (failure === undefined && !killed && code === 0 && signal === null) {
-        resolve({ stdout, stderr });
-        return;
-      }
-      const why = killed ? `${stopWords({ ...stopped, signal: endSignal ?? undefined, error: unended?.error })}\n` : "";
-      const error: ExecProgramError = Object.assign(
-        failure ?? new Error(`Command failed: ${cmd}\n${why}${stderr}`),
-        failure === undefined ? { code: killed ? null : code, signal: endSignal } : {},
-        stopped,
-        { killed, cmd, stdout, stderr },
-      );
-      reject(error);
-    };
-    const take = (name: "stdout" | "stderr") => (part: Buffer): void => {
-      if (name === "stderr") span.stderr(part);
-      if (stopped.truncated !== undefined) return;
+    const take = (name: "stdout" | "stderr", part: Buffer): void => {
+      if (truncated !== undefined) return;
       length[name] += part.length;
       if (length[name] > maxBuffer) {
-        failure ??= Object.assign(new RangeError(`${name} maxBuffer length exceeded`), { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" });
-        stopped.truncated = { stdout: name === "stdout", stderr: name === "stderr" };
-        stop();
+        failure = Object.assign(new RangeError(`${name} maxBuffer length exceeded`), { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" });
+        truncated = { stdout: name === "stdout", stderr: name === "stderr" };
+        child.stop();
         return;
       }
       output[name].push(part);
     };
-    child.stdout?.on("data", take("stdout"));
-    child.stderr?.on("data", take("stderr"));
-    // The program can end before it reads all the input. Then the write fails with EPIPE, and the exit code tells the result.
-    child.stdin?.on("error", () => {});
-    child.stdin?.end(input);
-    child.on("error", (error) => {
-      // An error after the start is a signal that failed: the end of the program follows, or `noEnd` tells that it does not
-      if (child.pid !== undefined) return;
-      failure ??= error;
-      settle(null, null);
+    const start = (): ReturnType<typeof spawnProgram> => {
+      const started = spawnProgram(command, args, {
+        ...spawnOptions,
+        span,
+        detached: spawnOptions.detached ?? OWN_PROCESS_GROUP,
+        windowsHide: spawnOptions.windowsHide ?? false,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      track(started);
+      return started;
+    };
+    const child = superviseChild(start, { input, timeout, killSignal, killGraceMs, signal: abort }, {
+      stdout: (part) => take("stdout", part),
+      stderr(part) {
+        span.stderr(part);
+        take("stderr", part);
+      },
+      end({ code, signal, timedOut, timeLimitMs, aborted, startError, stopped: ended, unended }) {
+        span.end({ code, signal, timedOut, aborted, stoppedAtLimit: truncated !== undefined, startError: startError ?? (unended && { code: unended.errorCode }) });
+        const stdout = text("stdout");
+        const stderr = text("stderr");
+        if (startError !== undefined) {
+          reject(Object.assign(startError instanceof Error ? startError : new Error(String(startError)), { killed: false, cmd, stdout, stderr }));
+          return;
+        }
+        // The end of this process at a signal stops the program too
+        const stopped = { ...(timedOut && { timedOut, timeLimitMs }), ...(aborted && { aborted }), ...(truncated && { truncated }) };
+        const killed = ended === true || Object.keys(stopped).length > 0;
+        if (code === 0 && signal === undefined && !killed) {
+          resolve({ stdout, stderr });
+          return;
+        }
+        const cause = failure ?? (aborted ? abortError(abort) : undefined);
+        const why = killed ? `${stopWords({ ...stopped, signal, error: unended?.error })}\n` : "";
+        const error: ExecProgramError = Object.assign(
+          cause ?? new Error(`Command failed: ${cmd}\n${why}${stderr}`),
+          cause === undefined ? { code: killed ? null : code, signal: signal ?? null } : {},
+          stopped,
+          { killed, cmd, stdout, stderr },
+        );
+        reject(error);
+      },
     });
-    child.on("close", (code, signal) => settle(code, signal));
+    span.started(child.pid);
   });
 }
 

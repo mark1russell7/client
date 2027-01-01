@@ -12,6 +12,7 @@ CLI_TOOL_DURATION: .#CLI_TOOL_DURATION
 CLI_TOOL_DURATION_BUCKETS: .#CLI_TOOL_DURATION_BUCKETS
 CLI_TOOL_FAILURE_EVENT: .#CLI_TOOL_FAILURE_EVENT
 CLI_TOOL_SCOPE: .#CLI_TOOL_SCOPE
+COMMAND_DURATION: .#COMMAND_DURATION
 COMMAND_SPAN_ATTRIBUTES: .#COMMAND_SPAN_ATTRIBUTES
 type CliProgram: .#CliProgram
 type CliRunOptions: .#CliRunOptions
@@ -52,6 +53,7 @@ type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
+NO_FOLDER_CODE: .#NO_FOLDER_CODE
 type OtherProgram: .#OtherProgram
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
@@ -61,7 +63,11 @@ ProcessRegistry: .#ProcessRegistry
 type ProgramEnv: .#ProgramEnv
 type ProgramError: .#ProgramError
 ProgramMissingError: .#ProgramMissingError
+type ProgramResult: .#ProgramResult
+type ProgramResultFields: .#ProgramResultFields
+type ProgramSpanOption: .#ProgramSpanOption
 type ProgramSpawnOptions: .#ProgramSpawnOptions
+type ProgramSpawnSyncOptions: .#ProgramSpawnSyncOptions
 type ProgramSpec: .#ProgramSpec
 SHELL_TRACER_NAME: .#SHELL_TRACER_NAME
 type ShellExecInput: .#ShellExecInput
@@ -87,6 +93,8 @@ type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 TRACE_ENV: .#TRACE_ENV
+type TraceVariables: .#TraceVariables
+type WhichOptions: .#WhichOptions
 answerCode: .#answerCode
 buildArgv: .#buildArgv
 cliArg: .#cliArg
@@ -98,6 +106,7 @@ commandFailure: .#commandFailure
 commandOutcomeFields: .#commandOutcomeFields
 createLineSplitter: .#createLineSplitter
 defineCliTool: .#defineCliTool
+didNotStart: .#didNotStart
 endCommand: .#endCommand
 endWords: .#endWords
 execPathProgram: .#execPathProgram
@@ -105,17 +114,20 @@ execProgram: .#execProgram
 execProgramSync: .#execProgramSync
 findInPath: .#findInPath
 findProgram: .#findProgram
+isProgram: .#isProgram
 killTree: .#killTree
 limitError: .#limitError
 nodeScript: .#nodeScript
 outcomeOf: .#outcomeOf
 parseJsonDocument: .#parseJsonDocument
 parseJsonOutput: .#parseJsonOutput
+pathFolders: .#pathFolders
 processes: .#processes
 programCandidates: .#programCandidates
 programError: .#programError
 programFilesFolders: .#programFilesFolders
 programNotFound: .#programNotFound
+programResultFields: .#programResultFields
 readCommandLine: .#readCommandLine
 readWithin: .#readWithin
 registerShellProcedures: .#registerShellProcedures
@@ -131,6 +143,7 @@ spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
+whichProgram: .#whichProgram
 withinLimit: .#withinLimit
 
 ## ./module (dist/module.d.ts): names
@@ -146,6 +159,7 @@ shellModule: ./module#shellModule
 
 ## ./command (dist/command/index.d.ts): names
 
+COMMAND_DURATION: .#COMMAND_DURATION
 COMMAND_SPAN_ATTRIBUTES: .#COMMAND_SPAN_ATTRIBUTES
 type CommandEnd: .#CommandEnd
 type CommandExitItem: .#CommandExitItem
@@ -171,28 +185,37 @@ type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
+NO_FOLDER_CODE: .#NO_FOLDER_CODE
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
 type ProcessOutputChunk: .#ProcessOutputChunk
 type ProcessOutputListener: .#ProcessOutputListener
 ProcessRegistry: .#ProcessRegistry
 type ProgramError: .#ProgramError
+type ProgramResult: .#ProgramResult
+type ProgramSpanOption: .#ProgramSpanOption
 type ProgramSpawnOptions: .#ProgramSpawnOptions
+type ProgramSpawnSyncOptions: .#ProgramSpawnSyncOptions
 SHELL_TRACER_NAME: .#SHELL_TRACER_NAME
 type SpawnOptions: .#SpawnOptions
 type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
 TRACE_ENV: .#TRACE_ENV
+type TraceVariables: .#TraceVariables
+type WhichOptions: .#WhichOptions
 answerCode: .#answerCode
 createLineSplitter: .#createLineSplitter
+didNotStart: .#didNotStart
 endCommand: .#endCommand
 endWords: .#endWords
 execProgram: .#execProgram
 execProgramSync: .#execProgramSync
+isProgram: .#isProgram
 killTree: .#killTree
 limitError: .#limitError
 outcomeOf: .#outcomeOf
+pathFolders: .#pathFolders
 processes: .#processes
 programError: .#programError
 readCommandLine: .#readCommandLine
@@ -203,14 +226,19 @@ spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
+whichProgram: .#whichProgram
 withinLimit: .#withinLimit
 
 ## ./lock (dist/lock.d.ts): names
 
 FILE_LOCK_ATTRIBUTES: ./lock#FILE_LOCK_ATTRIBUTES
 FILE_LOCK_FREED_EVENT: ./lock#FILE_LOCK_FREED_EVENT
+FILE_LOCK_KEPT_EVENT: ./lock#FILE_LOCK_KEPT_EVENT
 FILE_LOCK_SCOPE: ./lock#FILE_LOCK_SCOPE
 FILE_LOCK_WAIT: ./lock#FILE_LOCK_WAIT
+LOCK_BYTES_MAX: ./lock#LOCK_BYTES_MAX
+LOCK_NO_FILE_CODE: ./lock#LOCK_NO_FILE_CODE
+LOCK_TOO_LARGE_CODE: ./lock#LOCK_TOO_LARGE_CODE
 LockFound: ./lock#LockFound
 LockFreeReason: ./lock#LockFreeReason
 LockOwner: ./lock#LockOwner
@@ -219,6 +247,8 @@ LockStep: ./lock#LockStep
 LockVerdict: ./lock#LockVerdict
 LockWait: ./lock#LockWait
 type LockWaitEnd: ./lock#LockWaitEnd
+ProcessIdentity: ./lock#ProcessIdentity
+RELEASE_PAUSE_MS: ./lock#RELEASE_PAUSE_MS
 REMOVE_STALE_MS: ./lock#REMOVE_STALE_MS
 REMOVE_WAIT_MS: ./lock#REMOVE_WAIT_MS
 SELF_START: ./lock#SELF_START
@@ -228,9 +258,11 @@ acquireLock: ./lock#acquireLock
 acquireLockAsync: ./lock#acquireLockAsync
 acquireLockUnless: ./lock#acquireLockUnless
 holds: ./lock#holds
+isLockContention: ./lock#isLockContention
 judgeLock: ./lock#judgeLock
 lockText: ./lock#lockText
 parseOwner: ./lock#parseOwner
+processIdentity: ./lock#processIdentity
 processRuns: ./lock#processRuns
 processStart: ./lock#processStart
 processStartAsync: ./lock#processStartAsync
@@ -269,6 +301,8 @@ HOMEBREW_FOLDERS: .#HOMEBREW_FOLDERS
 type OtherProgram: .#OtherProgram
 type ProgramEnv: .#ProgramEnv
 ProgramMissingError: .#ProgramMissingError
+type ProgramResult: .#ProgramResult
+type ProgramResultFields: .#ProgramResultFields
 type ProgramSpec: .#ProgramSpec
 answerCode: .#answerCode
 buildArgv: .#buildArgv
@@ -280,6 +314,7 @@ cliToolOutputSchema: .#cliToolOutputSchema
 commandFailure: .#commandFailure
 commandOutcomeFields: .#commandOutcomeFields
 defineCliTool: .#defineCliTool
+didNotStart: .#didNotStart
 endWords: .#endWords
 execPathProgram: .#execPathProgram
 findInPath: .#findInPath
@@ -291,6 +326,7 @@ parseJsonOutput: .#parseJsonOutput
 programCandidates: .#programCandidates
 programFilesFolders: .#programFilesFolders
 programNotFound: .#programNotFound
+programResultFields: .#programResultFields
 requireProgram: .#requireProgram
 stopWords: .#stopWords
 
@@ -361,6 +397,9 @@ export declare const CLI_TOOL_FAILURE_EVENT = "procedure.cli.failure";
 
 ### .#CLI_TOOL_SCOPE
 export declare const CLI_TOOL_SCOPE = "@procedures/shell/cli";
+
+### .#COMMAND_DURATION
+export declare const COMMAND_DURATION = "shell.command.duration";
 
 ### .#COMMAND_SPAN_ATTRIBUTES
 export declare const COMMAND_SPAN_ATTRIBUTES: {
@@ -440,22 +479,10 @@ export interface CliToolOptions {
 }
 
 ### .#CliToolOutput
-export interface CliToolOutput extends CommandOutcome {
-    exitCode: number;
-    stdout: string;
-    stderr: string;
-    success: boolean;
-    duration: number;
-}
+export type CliToolOutput = ProgramResult;
 
 ### .#CliToolOutputFields
-export interface CliToolOutputFields extends CommandOutcomeFields {
-    exitCode: z.ZodNumber;
-    stdout: z.ZodString;
-    stderr: z.ZodString;
-    success: z.ZodBoolean;
-    duration: z.ZodNumber;
-}
+export type CliToolOutputFields = ProgramResultFields;
 
 ### .#CommandEnd
 export interface CommandEnd {
@@ -465,6 +492,7 @@ export interface CommandEnd {
     readonly aborted?: boolean | undefined;
     readonly stoppedAtLimit?: boolean | undefined;
     readonly outputFailed?: boolean | undefined;
+    readonly inputFailed?: boolean | undefined;
     readonly answer?: boolean | undefined;
     readonly startError?: unknown;
 }
@@ -518,6 +546,7 @@ export interface CommandOutcome {
         stderr: boolean;
     } | undefined;
     stoppedAtLimit?: boolean | undefined;
+    inputError?: string | undefined;
     error?: string | undefined;
     errorCode?: string | undefined;
 }
@@ -533,17 +562,13 @@ export interface CommandOutcomeFields {
         stderr: z.ZodBoolean;
     }>>;
     stoppedAtLimit: z.ZodOptional<z.ZodBoolean>;
+    inputError: z.ZodOptional<z.ZodString>;
     error: z.ZodOptional<z.ZodString>;
     errorCode: z.ZodOptional<z.ZodString>;
 }
 
 ### .#CommandResult
-export interface CommandResult extends CommandOutcome {
-    exitCode: number;
-    stdout: string;
-    stderr: string;
-    success: boolean;
-    duration: number;
+export interface CommandResult extends ProgramResult {
     outputError?: string;
 }
 
@@ -557,10 +582,11 @@ export interface CommandSecrets {
 
 ### .#CommandSpan
 export interface CommandSpan {
-    readonly env: Readonly<Record<string, string>>;
+    readonly env: TraceVariables;
     started(pid: number | undefined): void;
     stderr(part: Buffer | string): void;
     end(end: CommandEnd): void;
+    kept(child: ChildProcess): void;
 }
 
 ### .#CommandStreamItem
@@ -668,6 +694,9 @@ export interface ManagedProcessInfo {
 ### .#NO_END_CODE
 export declare const NO_END_CODE = "ERR_NO_END";
 
+### .#NO_FOLDER_CODE
+export declare const NO_FOLDER_CODE = "ERR_NO_WORKING_FOLDER";
+
 ### .#OtherProgram
 export interface OtherProgram {
     readonly name: string;
@@ -751,8 +780,36 @@ export declare class ProgramMissingError extends Error {
     constructor(spec: ProgramSpec, searched: readonly string[], cause?: string, other?: string);
 }
 
+### .#ProgramResult
+export interface ProgramResult extends CommandOutcome {
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+    success: boolean;
+    duration: number;
+}
+
+### .#ProgramResultFields
+export interface ProgramResultFields extends CommandOutcomeFields {
+    exitCode: z.ZodNumber;
+    stdout: z.ZodString;
+    stderr: z.ZodString;
+    success: z.ZodBoolean;
+    duration: z.ZodNumber;
+}
+
+### .#ProgramSpanOption
+export interface ProgramSpanOption {
+    readonly span?: CommandSpan | undefined;
+}
+
 ### .#ProgramSpawnOptions
-export type ProgramSpawnOptions = Omit<NodeSpawnOptions, "shell">;
+export interface ProgramSpawnOptions extends Omit<NodeSpawnOptions, "shell">, ProgramSpanOption {
+}
+
+### .#ProgramSpawnSyncOptions
+export interface ProgramSpawnSyncOptions extends Omit<SpawnSyncOptions, "shell">, ProgramSpanOption {
+}
 
 ### .#ProgramSpec
 export interface ProgramSpec {
@@ -783,13 +840,7 @@ export declare const ShellExecInputSchema: z.ZodObject<{
 }>;
 
 ### .#ShellExecOutput
-export interface ShellExecOutput extends CommandOutcome {
-    exitCode: number;
-    stdout: string;
-    stderr: string;
-    success: boolean;
-    duration: number;
-}
+export type ShellExecOutput = ProgramResult;
 
 ### .#ShellLockReadInput
 export type ShellLockReadInput = z.infer<typeof ShellLockReadInputSchema>;
@@ -842,13 +893,7 @@ export declare const ShellRunInputSchema: z.ZodObject<{
 }>;
 
 ### .#ShellRunOutput
-export interface ShellRunOutput extends CommandOutcome {
-    exitCode: number;
-    stdout: string;
-    stderr: string;
-    success: boolean;
-    duration: number;
-}
+export type ShellRunOutput = ProgramResult;
 
 ### .#ShellStreamInput
 export type ShellStreamInput = z.infer<typeof ShellStreamInputSchema>;
@@ -918,6 +963,7 @@ export interface StreamCommandOptions extends SpawnOptions {
     answerExitCodes?: readonly number[] | undefined;
     secrets?: readonly string[] | undefined;
     highWaterMark?: number | undefined;
+    highWaterLength?: number | undefined;
     maxLineLength?: number | undefined;
     encoding?: BufferEncoding | undefined;
 }
@@ -927,6 +973,16 @@ export declare const TRACE_ENV: {
     readonly traceparent: "TRACEPARENT";
     readonly tracestate: "TRACESTATE";
 };
+
+### .#TraceVariables
+export type TraceVariables = Readonly<Record<string, string | undefined>>;
+
+### .#WhichOptions
+export interface WhichOptions {
+    env?: Readonly<Record<string, string | undefined>> | undefined;
+    platform?: NodeJS.Platform | undefined;
+    isProgram?: ((path: string) => boolean) | undefined;
+}
 
 ### .#answerCode
 export declare function answerCode(end: CommandOutcome & {
@@ -945,13 +1001,13 @@ export declare function buildArgv(input: {
 export declare function cliArg(name: string, value: string): string;
 
 ### .#cliToolErrorType
-export declare function cliToolErrorType(error: unknown): string;
+export declare const cliToolErrorType: (error: unknown) => string;
 
 ### .#cliToolJsonOutputSchema
 export declare function cliToolJsonOutputSchema(program: string): z.ZodType<CliToolJsonOutput>;
 
 ### .#cliToolOutputFields
-export declare function cliToolOutputFields(program: string): CliToolOutputFields;
+export declare const cliToolOutputFields: (program: string) => CliToolOutputFields;
 
 ### .#cliToolOutputSchema
 export declare function cliToolOutputSchema(program: string): z.ZodType<CliToolOutput>;
@@ -967,6 +1023,9 @@ export declare function createLineSplitter(options?: LineSplitterOptions): LineS
 
 ### .#defineCliTool
 export declare function defineCliTool(options: CliToolOptions): CliTool;
+
+### .#didNotStart
+export declare function didNotStart(end: CommandOutcome): boolean;
 
 ### .#endCommand
 export declare function endCommand(child: ChildProcess, options?: EndCommandOptions): void;
@@ -1001,6 +1060,9 @@ export declare function findProgram(spec: ProgramSpec, options?: FindProgramOpti
     readonly executable?: string | undefined;
 }): string | undefined;
 
+### .#isProgram
+export declare function isProgram(path: string): boolean;
+
 ### .#killTree
 export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals | number): void;
 
@@ -1019,6 +1081,9 @@ export declare function parseJsonDocument(stdout: string): unknown;
 ### .#parseJsonOutput
 export declare function parseJsonOutput(stdout: string): unknown;
 
+### .#pathFolders
+export declare function pathFolders(env: Readonly<Record<string, string | undefined>>, platform?: NodeJS.Platform): string[];
+
 ### .#processes
 export declare const processes: ProcessRegistry;
 
@@ -1032,11 +1097,10 @@ export declare function programError(result: SpawnSyncReturns<string | Buffer>, 
 export declare function programFilesFolders(env: ProgramEnv): string[];
 
 ### .#programNotFound
-export declare function programNotFound(result: {
-    readonly exitCode: number;
-    readonly stdout: string;
-    readonly stderr: string;
-}): boolean;
+export declare function programNotFound(result: Pick<CommandOutcome, "errorCode">): boolean;
+
+### .#programResultFields
+export declare function programResultFields(program: string): ProgramResultFields;
 
 ### .#readCommandLine
 export declare function readCommandLine(line: string): CommandLineRead;
@@ -1074,17 +1138,15 @@ export declare function shellStream(input: ShellStreamInput, ctx?: {
 }): AsyncGenerator<ShellStreamItem, void, undefined>;
 
 ### .#shellWhich
-export declare function shellWhich(input: ShellWhichInput, ctx?: {
-    signal?: AbortSignal | undefined;
-}): Promise<ShellWhichOutput>;
+export declare function shellWhich(input: ShellWhichInput): Promise<ShellWhichOutput>;
 
 ### .#spawnProgram
 export declare function spawnProgram(command: string, args: readonly string[], options?: ProgramSpawnOptions): ChildProcess;
 
 ### .#spawnProgramSync
-export declare function spawnProgramSync(command: string, args: readonly string[], options: Omit<SpawnSyncOptionsWithStringEncoding, "shell">): SpawnSyncReturns<string>;
-export declare function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptionsWithBufferEncoding, "shell">): SpawnSyncReturns<Buffer>;
-export declare function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptions, "shell">): SpawnSyncReturns<string | Buffer>;
+export declare function spawnProgramSync(command: string, args: readonly string[], options: Omit<SpawnSyncOptionsWithStringEncoding, "shell"> & ProgramSpanOption): SpawnSyncReturns<string>;
+export declare function spawnProgramSync(command: string, args: readonly string[], options?: Omit<SpawnSyncOptionsWithBufferEncoding, "shell"> & ProgramSpanOption): SpawnSyncReturns<Buffer>;
+export declare function spawnProgramSync(command: string, args: readonly string[], options?: ProgramSpawnSyncOptions): SpawnSyncReturns<string | Buffer>;
 
 ### .#startCommandSpan
 export declare function startCommandSpan(command: string, run?: CommandSecrets): CommandSpan;
@@ -1094,6 +1156,9 @@ export declare function stopWords(end: CommandOutcome): string | undefined;
 
 ### .#streamCommand
 export declare function streamCommand(command: string, options?: StreamCommandOptions): AsyncGenerator<CommandStreamItem, void, undefined>;
+
+### .#whichProgram
+export declare function whichProgram(command: string, options?: WhichOptions): string | undefined;
 
 ### .#withinLimit
 export declare function withinLimit<Run extends {
@@ -1230,11 +1295,23 @@ export declare const FILE_LOCK_ATTRIBUTES: {
 ### ./lock#FILE_LOCK_FREED_EVENT
 export declare const FILE_LOCK_FREED_EVENT = "procedure.file_lock.freed";
 
+### ./lock#FILE_LOCK_KEPT_EVENT
+export declare const FILE_LOCK_KEPT_EVENT = "procedure.file_lock.kept";
+
 ### ./lock#FILE_LOCK_SCOPE
 export declare const FILE_LOCK_SCOPE = "@procedures/shell/lock";
 
 ### ./lock#FILE_LOCK_WAIT
 export declare const FILE_LOCK_WAIT = "procedure.file_lock.wait.duration";
+
+### ./lock#LOCK_BYTES_MAX
+export declare const LOCK_BYTES_MAX: number;
+
+### ./lock#LOCK_NO_FILE_CODE
+export declare const LOCK_NO_FILE_CODE = "ERR_LOCK_NO_FILE";
+
+### ./lock#LOCK_TOO_LARGE_CODE
+export declare const LOCK_TOO_LARGE_CODE = "ERR_LOCK_TOO_LARGE";
 
 ### ./lock#LockFound
 export type LockFound = {
@@ -1260,6 +1337,8 @@ export interface LockOwner {
     readonly start: number;
     readonly host: string;
     readonly at: string;
+    readonly ticks?: number | undefined;
+    readonly boot?: string | undefined;
 }
 
 ### ./lock#LockPolicy
@@ -1302,6 +1381,15 @@ export type LockWait = {
 ### ./lock#LockWaitEnd
 export type LockWaitEnd = "held" | "timeout" | "abandoned" | "error";
 
+### ./lock#ProcessIdentity
+export interface ProcessIdentity {
+    readonly ticks: number;
+    readonly boot: string;
+}
+
+### ./lock#RELEASE_PAUSE_MS
+export declare const RELEASE_PAUSE_MS = 250;
+
 ### ./lock#REMOVE_STALE_MS
 export declare const REMOVE_STALE_MS = 10000;
 
@@ -1332,16 +1420,22 @@ export declare function acquireLockUnless(file: string, policy: WaitPolicy, done
 ### ./lock#holds
 export declare const holds: (file: string) => boolean;
 
+### ./lock#isLockContention
+export declare function isLockContention(error: unknown, platform?: NodeJS.Platform): boolean;
+
 ### ./lock#judgeLock
 export declare function judgeLock(found: Exclude<LockFound, {
     kind: "none";
-}>, policy: LockPolicy, runs?: (pid: number) => boolean, started?: number | null): LockVerdict;
+}>, policy: LockPolicy, runs?: (pid: number) => boolean, started?: number | null, identityOf?: (pid: number) => ProcessIdentity | null): LockVerdict;
 
 ### ./lock#lockText
 export declare const lockText: (owner: LockOwner) => string;
 
 ### ./lock#parseOwner
 export declare function parseOwner(text: string): LockOwner | null;
+
+### ./lock#processIdentity
+export declare function processIdentity(pid: number): ProcessIdentity | null;
 
 ### ./lock#processRuns
 export declare function processRuns(pid: number): boolean;
@@ -1359,7 +1453,7 @@ export declare function readLock(file: string, now?: number): LockFound;
 export declare function releaseHeld(): void;
 
 ### ./lock#releaseLock
-export declare function releaseLock(file: string, text: string): void;
+export declare function releaseLock(file: string, text: string): boolean;
 
 ### ./lock#removalLock
 export declare const removalLock: (file: string) => string;

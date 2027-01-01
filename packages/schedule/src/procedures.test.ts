@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRegistry, effectsOf, invokePath, isReadOnly, outputValue, type Capability, type ProcedureRegistry } from "@procedures/client";
+import { lockText, removalLock, selfOwner } from "@procedures/shell/lock";
 import { attachProgramStore, MemoryProgramStore } from "@procedures/store";
 import { createScheduleModule, registerScheduleProcedures, scheduleModule } from "./module.js";
 import { FileScheduleStore, MemoryScheduleStore, checkSchedule, type ScheduleStore } from "./store.js";
@@ -427,15 +428,22 @@ describe("the lock of the file store", () => {
     expect((await store.list()).map((each) => each.id)).toEqual(["a", "b"]);
   });
 
-  it("removes a stale breaker of a process that stopped during a takeover", async () => {
+  it("takes over at once the lock of a process that stopped, with no wait for staleMs", async () => {
+    const { path, lock } = files();
+    writeFileSync(lock, lockText({ ...selfOwner(), pid: 4_000_000 }));
+    await new FileScheduleStore(path, { staleMs: 3_600_000 }).put(schedule("a"));
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it("removes a stale removal lock of a process that stopped during a takeover", async () => {
     const { path, lock } = files();
     writeFileSync(lock, "stale");
-    writeFileSync(`${lock}.break`, "stale");
+    writeFileSync(removalLock(lock), "stale");
     utimesSync(lock, old(60), old(60));
-    utimesSync(`${lock}.break`, old(60), old(60));
+    utimesSync(removalLock(lock), old(60), old(60));
     await new FileScheduleStore(path).put(schedule("a"));
     expect(existsSync(lock)).toBe(false);
-    expect(existsSync(`${lock}.break`)).toBe(false);
+    expect(existsSync(removalLock(lock))).toBe(false);
   });
 
   it("gives up with LOCKED after twice staleMs, and keeps a lock that is not stale", async () => {

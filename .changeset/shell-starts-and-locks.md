@@ -1,0 +1,20 @@
+---
+"@procedures/shell": minor
+---
+
+Each form of a command has the same start, the same telemetry and the same end, and a lock file tells more about its owner.
+
+- A working folder that does not exist gives the error code `ERR_NO_WORKING_FOLDER`. Before, the error was ENOENT of the program.
+- An error that `spawn` throws is the result of the command, for example for a NUL character, an argument that is too long or no free file descriptor. Before, `streamCommand`, `execProgram` and `processes` threw it, or the process ended.
+- An `input` stream that fails stops the program. The result has the new field `inputError`. Before, the call did not end.
+- `streamCommand` has the option `highWaterLength`: the limit of the lines that wait for the reader, in characters.
+- `spawnProgram`, `spawnProgramSync`, `execProgramSync` and `processes` give the program the trace context, and they make a span. Each command is a point of the new histogram `shell.command.duration`. The end of a program that the caller keeps is a log record.
+- A child gets no `TRACESTATE` of another trace.
+- A host with two copies of this package, or with `signal-exit`, ends at SIGINT, SIGTERM and SIGHUP. Before, each handler waited for the other one, and the host did not end.
+- `shell.which` reads the folders of `PATH` itself and starts no program. It also works on a host with no program `which`.
+- The owner record of a lock has the start in ticks and the id of the boot on Linux. A change of the clock does not free the lock of a live owner.
+- A removal of a lock that fails is tried again, and `releaseLock` tells it. A lock path that is a folder, a pipe or a long file gives an error with a code. Before, a pipe stopped the process.
+- New functions: `didNotStart`, `whichProgram`, `pathFolders` and `isProgram`.
+- `programNotFound` reads the field `errorCode` of a result, and no text. A result with only a text is no longer a program that is not there.
+
+MINOR: `programNotFound` and the error code of a missing working folder change, before 1.0.0.

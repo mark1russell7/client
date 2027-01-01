@@ -3,11 +3,11 @@
  */
 
 import * as z from "zod";
-import type { CommandOutcome } from "./command/outcome.js";
+import type { CommandOutcome, ProgramResult } from "./command/outcome.js";
 import type { CommandLineRead } from "./command/parse.js";
 import type { ProgramCalls, StartEstimate } from "./estimate.js";
 import type { LockFreeReason, LockOwner } from "./lock.js";
-import { commandOutcomeFields } from "./outcome-schema.js";
+import { commandOutcomeFields, programResultFields } from "./outcome-schema.js";
 
 /** The exit codes that are an answer, for each procedure that runs a command */
 const answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>> = z
@@ -56,19 +56,8 @@ export const ShellRunInputSchema: z.ZodObject<{
 
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;
 
-/** The result of shell.run: the output, and how the command ended (`CommandOutcome`). */
-export interface ShellRunOutput extends CommandOutcome {
-  /** Exit code. It is 1 when a signal ended the program, or when the program did not start. */
-  exitCode: number;
-  /** Standard output */
-  stdout: string;
-  /** Standard error */
-  stderr: string;
-  /** True when the program ended by itself with the exit code 0 */
-  success: boolean;
-  /** Duration in milliseconds */
-  duration: number;
-}
+/** The result of shell.run: the output, and how the command ended. */
+export type ShellRunOutput = ProgramResult;
 
 // =============================================================================
 // shell.exec Types (more options)
@@ -104,14 +93,8 @@ export const ShellExecInputSchema: z.ZodObject<{
 
 export type ShellExecInput = z.infer<typeof ShellExecInputSchema>;
 
-/** The result of shell.exec: the output, and how the command ended (`CommandOutcome`). */
-export interface ShellExecOutput extends CommandOutcome {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-  success: boolean;
-  duration: number;
-}
+/** The result of shell.exec: the output, and how the command ended. */
+export type ShellExecOutput = ProgramResult;
 
 // =============================================================================
 // shell.which Types
@@ -246,14 +229,7 @@ export type ShellLockReadOutput =
 // Loose objects: a field that a schema does not name stays in the result (a strict schema would
 // remove it when the output is validated).
 
-const commandResult = {
-  exitCode: z.number().describe("The exit code (0 is success, 1 when a signal ended the program or when it did not start)"),
-  stdout: z.string().describe("The standard output"),
-  stderr: z.string().describe("The standard error"),
-  success: z.boolean().describe("True when the program ended by itself with the exit code 0"),
-  duration: z.number().describe("The time of the command, in milliseconds"),
-  ...commandOutcomeFields,
-};
+const commandResult = programResultFields("the program");
 
 export const ShellRunOutputSchema: z.ZodType<ShellRunOutput> = z.looseObject(commandResult);
 
@@ -285,6 +261,8 @@ const lockOwner = z
     start: z.number().describe("The start time of the holder, in milliseconds after the epoch"),
     host: z.string().describe("The name of the computer of the holder"),
     at: z.string().describe("The time of the write of the lock, as an ISO text"),
+    ticks: z.number().optional().describe("The start of the holder in ticks after the boot. Only Linux gives it."),
+    boot: z.string().optional().describe("The ID of the boot of the computer. Only Linux gives it."),
   })
   .optional()
   .describe("The owner record. A lock with another text has none.");

@@ -12,7 +12,7 @@
  */
 
 import { defineModule, pathToKey, type AnyProcedure, type ProcedureContext, type ProcedureModule } from "@procedures/client";
-import { outcomeOf, stopWords, type CommandOutcome } from "./command/outcome.js";
+import { didNotStart, outcomeOf, stopWords, type CommandOutcome } from "./command/outcome.js";
 import { shellModule } from "./module.js";
 import type { ShellRunOutput, ShellStreamItem } from "./types.js";
 
@@ -25,7 +25,7 @@ export interface FakeShellResult extends CommandOutcome {
   exitCode?: number | undefined;
   /** The standard output (default: empty) */
   stdout?: string | undefined;
-  /** The standard error (default: empty) */
+  /** The standard error (default: empty, or `error` when the program did not start, as `shell.run` gives it) */
   stderr?: string | undefined;
 }
 
@@ -73,7 +73,7 @@ export interface FakeShell {
 function outputOf(result: FakeShellResult): ShellRunOutput {
   const stopped = stopWords(result) !== undefined;
   const exitCode = result.exitCode ?? (stopped ? 1 : 0);
-  return { exitCode, stdout: result.stdout ?? "", stderr: result.stderr ?? "", success: exitCode === 0 && !stopped, duration: 1, ...outcomeOf(result) };
+  return { exitCode, stdout: result.stdout ?? "", stderr: result.stderr ?? (didNotStart(result) ? (result.error ?? "") : ""), success: exitCode === 0 && !stopped, duration: 1, ...outcomeOf(result) };
 }
 
 /** The lines of a text, without the line ends and without a last empty line. */

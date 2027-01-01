@@ -16,7 +16,7 @@ function unite(input: FakeShellInput): FakeShellResult {
   return {};
 }
 
-const MISSING: FakeShellResult = { exitCode: 1, stderr: "spawn pdfunite ENOENT" };
+const MISSING: FakeShellResult = { error: "spawn pdfunite ENOENT", errorCode: "ENOENT" };
 
 let folder: string;
 beforeEach(() => {
@@ -84,7 +84,7 @@ describe("joinPdf", () => {
   });
 
   it("names the program of the option tool when it is not found", async () => {
-    const shell = fakeShell({ exitCode: 1, stderr: "spawn /opt/x/pdfunite ENOENT" });
+    const shell = fakeShell({ error: "spawn /opt/x/pdfunite ENOENT", errorCode: "ENOENT" });
     await expect(joinPdf({ files: ["a.pdf"], output: join(folder, "c.pdf"), tool: "/opt/x/pdfunite" }, { client: shell.client })).rejects.toThrow(
       /The program \/opt\/x\/pdfunite is not on this host.*Poppler/,
     );

@@ -83,7 +83,7 @@ function commandOf(call: NetworkGitCall, limitMs: number): NetworkGitCommand {
 }
 
 /** The options of `runCommand` that a worker thread can take */
-export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOutputBytes"> & { env: Record<string, string>; input?: string };
+export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOutputBytes"> & { env: Record<string, string | undefined>; input?: string };
 
 /** This function starts a network git command. At the time limit, the whole tree of git stops. */
 export async function runNetworkGit(call: NetworkGitCall, limitMs: number = GIT_NETWORK_MS): Promise<NetworkGitOutcome> {
@@ -126,9 +126,8 @@ export function runNetworkGitSync(call: NetworkGitCall, limitMs: number = GIT_NE
       return { started: true, ok: false, out: `${limitText(call.args, limitMs)}, and its worker gave no result` };
     }
     const result = message.message;
-    // The worker gives the text of a start error, for example `spawn git ENOENT`. The error type of the span is its code
     span.stderr(result.error ?? result.stderr);
-    const startError = result.error === undefined ? undefined : { code: /\bE[A-Z]{2,}\b/.exec(result.error)?.[0] };
+    const startError = result.error === undefined ? undefined : { code: result.errorCode };
     span.end({ code: result.signal === undefined ? result.exitCode : null, signal: result.signal, timedOut: result.timedOut, startError });
     return outcomeOf(call.args, result, limitMs);
   } finally {
