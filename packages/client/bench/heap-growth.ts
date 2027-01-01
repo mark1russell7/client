@@ -30,13 +30,14 @@ const ENGINE_TABLE = "engine table";
 const ENGINE_TYPES: ReadonlySet<string> = new Set(["code", "hidden", "object shape", ENGINE_TABLE]);
 
 /**
- * The type and the name of the nodes whose arrays with no name are tables of the engine. Such a table keeps no object of
- * the program alive, and its room follows the number of objects that wait for a garbage collection. So it grows and
- * shrinks with no leak.
+ * The type and the name of the nodes whose arrays with no name are tables of the engine. The room of such a table follows
+ * the number of objects that wait for a garbage collection, so it grows and shrinks with no leak.
  *
  * - The list of the roots holds the caches of V8, for example the texts of numbers.
  * - A `FinalizationRegistry` holds a table of its keys. undici registers each request in one, and Node.js registers each
  *   signal of `AbortSignal.any` in one. Each of the two had from 16 kB to 131 kB in the same runs on Node.js 24.
+ *   Registrations that stay are still in the growth of the objects: 50,000 of them for one living target gave 42 bytes or
+ *   more for each one on Node.js 26, without the table.
  * - An entry of a `WeakMap` or a `WeakSet` stays only while its key stays, and the key is in the objects of the program.
  */
 const ENGINE_HOLDERS: ReadonlySet<string> = new Set(["synthetic (Strong root list)", "object FinalizationRegistry", "object WeakMap", "object WeakSet"]);
