@@ -6,9 +6,13 @@
 
 import type { Dirent } from "node:fs";
 import { lstat, readdir, rm as fsRm, rmdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
+import { isNoEntry } from "../../path-error.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
-import type { RmInput, RmOutput } from "../../types.js";
+import type * as z from "zod";
+import { RM_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { RmInput, RmInputSchema, RmOutput } from "../../types.js";
 
 /** The path of the procedure, for its errors. */
 const RM = ["fs", "rm"];
@@ -47,6 +51,23 @@ async function removeFolder(folder: string, signal: AbortSignal): Promise<void> 
   await rmdir(folder);
 }
 
+/** This function tells if a path has a slash at its end. A backslash is a slash on Windows only. */
+function hasEndSlash(path: string): boolean {
+  return path.endsWith("/") || path.endsWith(sep);
+}
+
+/**
+ * This function gives the path of the entry itself. A slash at the end of the path of a symlink names its target,
+ * so the function removes that slash. Each other path stays as it is: an empty path names no entry, and a slash
+ * after the name of a file is an error of the system.
+ */
+async function entryPath(path: string): Promise<string> {
+  if (!hasEndSlash(path)) return path;
+  const entry = process.platform === "win32" ? resolve(path) : withoutEndSlash(path);
+  const isLink = await lstat(entry).then((stats) => stats.isSymbolicLink(), () => false);
+  return isLink ? entry : path;
+}
+
 /** This function removes an entry. With a signal, a stop can come between the entries of a folder. */
 export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise<RmOutput> {
   const { path, recursive, force } = input;
@@ -56,15 +77,17 @@ export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise
   // exact same behavior while still surfacing EPERM/ENOTEMPTY/EBUSY/etc.
   try {
     throwIfStopped(signal, RM);
+    const entry = await entryPath(path);
+    throwIfStopped(signal, RM);
     // One call of `rm` for a folder has no stop between its entries
-    if (signal !== undefined && recursive && (await lstat(path)).isDirectory()) await removeFolder(path, signal);
-    else await fsRm(path, { recursive, force: false });
+    if (signal !== undefined && recursive && (await lstat(entry)).isDirectory()) await removeFolder(entry, signal);
+    else await fsRm(entry, { recursive, force: false });
     return { path, removed: true };
   } catch (err) {
     // With force:true a non-existent path is not an error — report it as
     // "nothing removed". Every other error (permissions, non-empty, busy) must
     // propagate rather than being silently swallowed.
-    if (force && (err as NodeJS.ErrnoException).code === "ENOENT") {
+    if (force && isNoEntry(err)) {
       return { path, removed: false };
     }
     throw err;
@@ -74,6 +97,6 @@ export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise
 /**
  * Remove file or directory
  */
-export function rm(input: RmInput, ctx?: StopContext): Promise<RmOutput> {
-  return endAtStop(ctx?.signal, RM, () => removeEntry(input, ctx?.signal));
+export function rm(input: z.input<typeof RmInputSchema>, ctx?: StopContext): Promise<RmOutput> {
+  return endAtStop(ctx?.signal, RM, () => removeEntry(withDefaults<RmInput, keyof typeof RM_DEFAULTS>(RM_DEFAULTS, input), ctx?.signal));
 }

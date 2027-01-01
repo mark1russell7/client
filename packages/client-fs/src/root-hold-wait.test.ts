@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { confineToRoot } from "./module.js";
-import { coreProcedures, createRegistry, defineModule, defineProcedure, invokePath, outputSchema, outputValue } from "@procedures/client";
+import { coreProcedures, createRegistry, defineModule, defineProcedure, invokePath, outputValue, typed } from "@procedures/client";
 import { ROOT_HOLD_ATTRIBUTES, ROOT_HOLD_WAIT } from "./hold-telemetry.js";
 import { holdRoot, type RootHoldMode } from "./root.js";
 import { holdRoots } from "./root-hold.js";
@@ -186,8 +186,8 @@ describe("the end of a wait", () => {
   it("comes for a confined procedure of another package too", async () => {
     const procedure = defineProcedure({
       path: ["test", "touch"],
-      input: outputSchema<{ path: string }>(),
-      output: outputSchema<string>(),
+      input: typed<{ path: string }>(),
+      output: typed<string>(),
       metadata: { description: "A test procedure", effects: { reads: ["fs"], writes: ["fs"] }, fsRoot: { paths: ["path"] } },
       handler: async () => "done",
     });

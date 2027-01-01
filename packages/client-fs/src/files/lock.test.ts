@@ -169,3 +169,38 @@ describe("withLock", () => {
     expect(await withLock(key, () => 3, { ifHeld: "skip" })).toEqual({ ran: true, value: 3 });
   });
 });
+
+describe("a long queue of KeyedLock", () => {
+  it("looks at no list of the waiters for an abort and for a grant", async () => {
+    const COUNT = 300;
+    const lock = new KeyedLock();
+    const first = await lock.acquire("k");
+    const order: number[] = [];
+    const controllers = Array.from({ length: COUNT }, () => new AbortController());
+    // The longest list that each of these methods, whose cost grows with the list, got
+    let longest = 0;
+    const methods = ["shift", "indexOf", "splice"] as const;
+    const real = methods.map((name) => Object.getOwnPropertyDescriptor(Array.prototype, name)!);
+    const results = controllers.map(({ signal }, index) => lock.run("k", () => void order.push(index), { signal }).catch(() => undefined));
+    try {
+      for (const [at, name] of methods.entries()) {
+        const original = real[at]!.value as (...values: unknown[]) => unknown;
+        Object.defineProperty(Array.prototype, name, {
+          ...real[at],
+          value(this: unknown[], ...values: unknown[]): unknown {
+            longest = Math.max(longest, this.length);
+            return original.apply(this, values);
+          },
+        });
+      }
+      for (const [index, controller] of [...controllers.entries()].reverse()) if (index % 3 !== 0) controller.abort();
+      first();
+      await Promise.all(results);
+    } finally {
+      for (const [at, name] of methods.entries()) Object.defineProperty(Array.prototype, name, real[at]!);
+    }
+    expect(longest).toBeLessThan(COUNT / 10);
+    expect(order).toEqual(controllers.flatMap((_, index) => (index % 3 === 0 ? [index] : [])));
+    expect(lock.size).toBe(0);
+  });
+});
