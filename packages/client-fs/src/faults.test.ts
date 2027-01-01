@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, InvocationError, invokePath, outputItems, outputValue, type ProcedureRegistry } from "@procedures/client";
@@ -127,11 +127,13 @@ describe("fs.rm of a path with a slash at its end", () => {
     const registry = kind === "plain" ? plain : rooted;
     const file = join(root, "notes");
     writeFileSync(file, "kept");
-    await expect(call<RmOutput>("fs.rm", { path: `${file}/`, recursive: true, force: true }, registry)).rejects.toThrow("ENOTDIR");
+    for (const end of ["/", "//", "/.", "/./"]) {
+      await expect(call<RmOutput>("fs.rm", { path: `${file}${end}`, recursive: true, force: true }, registry), end).rejects.toThrow("ENOTDIR");
+    }
     expect(readFileSync(file, "utf8")).toBe("kept");
     expect(await call<RmOutput>("fs.rm", { path: `${root}/absent/`, recursive: true, force: true }, registry)).toMatchObject({ removed: false });
     // With a root, the path of the output is the absolute path of the entry
-    const path = kind === "plain" ? `${root}/sub/` : join(realpathSync(root), "sub");
+    const path = kind === "plain" ? `${root}/sub/` : join(root, "sub");
     expect(await call<RmOutput>("fs.rm", { path: `${root}/sub/`, recursive: true }, registry)).toEqual({ path, removed: true });
   });
 

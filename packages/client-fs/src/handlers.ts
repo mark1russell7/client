@@ -19,7 +19,7 @@ import { moveEntry } from "./procedures/fs/move.js";
 import { openRegularFile } from "./procedures/fs/open-file.js";
 import { openForRead, readOpenFile } from "./procedures/fs/read.js";
 import { listFolder } from "./procedures/fs/readdir.js";
-import { hasEndSlash, removeEntry } from "./procedures/fs/rm.js";
+import { namesFolder, removeEntry } from "./procedures/fs/rm.js";
 import { searchInRoot } from "./procedures/fs/search.js";
 import { statOf } from "./procedures/fs/stat.js";
 import { makeTemp } from "./procedures/fs/temp.js";
@@ -208,8 +208,8 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
     // A delete does not open the target of a link, so a link that leads out of the root can go away
     rm: held(["fs", "rm"], "shared", async (input, { entry, signal }) => {
       const path = await entry(input.path, { leadsOut: true });
-      // The check removes a slash at the end. The system needs it to refuse a file whose path names a folder.
-      const output = await removeEntry({ ...input, path: hasEndSlash(input.path) ? `${path}${sep}` : path }, signal);
+      // The check removes a slash or a `.` at the end. The system needs it to refuse a file whose path names a folder.
+      const output = await removeEntry({ ...input, path: namesFolder(input.path) ? `${path}${sep}` : path }, signal);
       return { ...output, path };
     }),
     stat: held(["fs", "stat"], "shared", async (input, { inside }) => statOf(await inside(input.path))),
