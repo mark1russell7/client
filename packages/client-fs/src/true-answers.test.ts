@@ -50,6 +50,18 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       for (const path of [at("missing"), at("file", "below"), at("link")]) expect(await call("fs.exists", { path })).toEqual({ exists: false });
       expect(await call("fs.exists", { path: at("file") })).toMatchObject({ exists: true });
     });
+
+    it.skipIf(WINDOWS || IS_ROOT)("gives the error of the system for a path that it does not let it examine", async () => {
+      mkdirSync(at("closed"));
+      writeFileSync(at("closed", "file"), "");
+      chmodSync(at("closed"), 0o000);
+      await expect(call("fs.exists", { path: at("closed", "file") })).rejects.toMatchObject({ code: "EACCES" });
+    });
+
+    it.skipIf(WINDOWS)("gives an error for a link that leads to itself", async () => {
+      symlinkSync("loop", at("loop"));
+      await expect(call("fs.exists", { path: at("loop") })).rejects.toMatchObject({ code: "ELOOP" });
+    });
   });
 
   describe("fs.readdir", () => {

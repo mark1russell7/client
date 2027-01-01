@@ -113,7 +113,7 @@ const fsExistsProcedure = createProcedure()
   .input(ExistsInputSchema)
   .output(ExistsOutputSchema)
   .meta({
-    description: "Check if file or directory exists",
+    description: "Check if a file or directory exists. A path that the system does not let it examine is an error, and not false.",
     args: ["path"],
     shorts: {},
     output: "json",

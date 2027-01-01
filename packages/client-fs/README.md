@@ -436,7 +436,7 @@ interface WriteOutput {
 
 #### `fs.exists`
 
-Check if a path exists and get its type. The answer `false` tells that nothing is at the path, or that the path is a symlink that leads nowhere. **Deprecated:** the answer is also `false` when the system does not let the procedure examine the path. A later version gives the error of the system for it, for example `EACCES` or `ELOOP`. To read a file that can be missing, use `fs.read` with `allowMissing: true`.
+Check if a path exists and get its type. The answer `false` tells that nothing is at the path, or that the path is a symlink that leads nowhere. When the system does not let the procedure examine the path, the call gives the error of the system, for example `EACCES` or `ELOOP`.
 
 ```typescript
 const result = await client.exec(
