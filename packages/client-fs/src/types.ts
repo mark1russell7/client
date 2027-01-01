@@ -180,6 +180,7 @@ export const ReaddirInputSchema: z.ZodObject<{
   path: z.ZodString;
   recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   includeStats: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+  maxEntries: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Path of directory to read */
   path: z.string().describe("Path of directory to read"),
@@ -187,6 +188,8 @@ export const ReaddirInputSchema: z.ZodObject<{
   recursive: z.boolean().optional().default(false).describe("Read subdirectories recursively (default: false)"),
   /** Include file stats with each entry (default: false) */
   includeStats: z.boolean().optional().default(false).describe("Include file stats with each entry (default: false)"),
+  /** The most entries of the answer. More fail with `ERR_FS_TOO_MANY_ENTRIES`. */
+  maxEntries: z.number().int().min(0).optional().describe("The most entries of the answer. More fail with ERR_FS_TOO_MANY_ENTRIES (default: the limit of the host)"),
 });
 
 export type ReaddirInput = z.infer<typeof ReaddirInputSchema>;
@@ -319,6 +322,7 @@ export const GlobInputSchema: z.ZodObject<{
   absolute: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   dot: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   ignore: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  maxEntries: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Glob pattern to match */
   pattern: z.string().describe("Glob pattern to match"),
@@ -330,6 +334,8 @@ export const GlobInputSchema: z.ZodObject<{
   dot: z.boolean().optional().default(false).describe("Include dotfiles (default: false)"),
   /** Glob patterns of the paths to leave out. The search does not enter the folders that they match. */
   ignore: z.array(z.string()).optional().describe("Glob patterns of the paths to leave out. The search does not enter the folders that they match."),
+  /** The most entries of the answer. More fail with `ERR_FS_TOO_MANY_ENTRIES`. */
+  maxEntries: z.number().int().min(0).optional().describe("The most entries of the answer. More fail with ERR_FS_TOO_MANY_ENTRIES (default: the limit of the host)"),
 });
 
 export type GlobInput = z.infer<typeof GlobInputSchema>;
@@ -520,6 +526,8 @@ export interface FsHashInput {
   path: string;
   /** The algorithm (default sha256) */
   algorithm?: HashAlgorithm | undefined;
+  /** The most bytes of the file. More fail with `ERR_FS_FILE_TOO_LARGE`. */
+  maxBytes?: number | undefined;
 }
 
 export interface FsHashOutput {
@@ -534,6 +542,7 @@ export interface FsHashOutput {
 export const FsHashInputSchema: z.ZodType<FsHashInput> = z.object({
   path: z.string().describe("The path of the file"),
   algorithm: z.enum(["sha256", "sha512", "sha1", "md5"]).optional().describe("The algorithm (default sha256)"),
+  maxBytes: z.number().int().min(0).optional().describe("The most bytes of the file. More fail with ERR_FS_FILE_TOO_LARGE (default: the limit of the host)"),
 });
 
 export const FsHashOutputSchema: z.ZodType<FsHashOutput> = z.looseObject({

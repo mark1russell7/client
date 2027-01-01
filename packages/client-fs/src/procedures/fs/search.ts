@@ -6,6 +6,7 @@
  * - A wildcard does not go through a symlink, as in the `glob` of Node.js. A symlink to a folder is a folder for the match.
  * - With no root, a name of the pattern goes through a symlink, also after a wildcard for one name.
  * - A folder that the system does not let the search read does not end the search. The output names it in `skipped`.
+ * - The search lets the other work of the process run each 10 milliseconds, also in a folder with many entries.
  *
  * Under a root, the search opens no folder outside the root:
  * - It finds nothing when the first folder is outside the root.
@@ -21,7 +22,8 @@ import type { ProcedurePath } from "@procedures/client";
 import type { GlobInput, GlobOutput } from "../../types.js";
 import { realPathIsInside, type ResolvedRoot } from "../../root.js";
 import { throwIfStopped } from "../../stop.js";
-import { entriesUnder } from "./entries.js";
+import { checkEntries, entriesUnder } from "./entries.js";
+import { MatchTime } from "./match-time.js";
 import { ignoreOf, patternOf } from "./pattern.js";
 
 /** The path of the procedure, for its errors. */
@@ -60,12 +62,14 @@ async function isFolder(path: string, entry: Dirent | Stats): Promise<boolean> {
  * `cwd`. The search stops between two entries at the abort of the signal.
  */
 export async function search(input: GlobInput, cwd: string, root?: ResolvedRoot, signal?: AbortSignal): Promise<GlobOutput> {
-  const pattern = patternOf(input.pattern, cwd, input.dot === true);
-  const isIgnored = ignoreOf(input.ignore ?? [], cwd);
+  const time = new MatchTime();
+  const pattern = patternOf(input.pattern, cwd, input.dot === true, time);
+  const isIgnored = ignoreOf(input.ignore ?? [], cwd, time);
   await checkFolder(cwd);
   const matches: string[] = [];
   const skipped: string[] = [];
   const output = (): GlobOutput => {
+    checkEntries(matches.length + skipped.length, input.maxEntries, GLOB);
     const form = (paths: string[]): string[] => (input.absolute ? paths.sort().map((path) => resolve(cwd, path)) : paths.sort());
     return { pattern: input.pattern, matches: form(matches), ...(skipped.length > 0 ? { skipped: form(skipped) } : {}) };
   };
@@ -112,8 +116,10 @@ export async function search(input: GlobInput, cwd: string, root?: ResolvedRoot,
     skip(relative === "" ? folder.join("/") : under(relative), error);
   };
   for await (const { path, relative, entry } of entriesUnder(start, { enter, onUnreadable })) {
+    await time.turn();
     throwIfStopped(signal, GLOB);
     if (pattern.matches(relative, entry.isFile())) await addMatch(relative, path, entry);
+    checkEntries(matches.length + skipped.length, input.maxEntries, GLOB);
   }
   return output();
 }

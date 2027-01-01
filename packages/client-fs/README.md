@@ -194,6 +194,29 @@ Each hold gives a measurement of the histogram `procedure.root_hold.wait.duratio
 - `createFsModule({ root })` and `confineFsProcedures()` confine only the `fs.*` procedures and their nested calls. `confineToRoot()` also confines or refuses the other procedures.
 - The root does not replace the permissions of the operating system.
 
+## The limits of a host
+
+A caller selects how much one call reads. A host with callers that it does not trust sets its own limits with the option `limits`. The smaller of the two limits applies.
+
+```ts
+import { confineToRoot, createFsModule } from "@procedures/fs/module";
+
+const limits = { readBytes: 4 * 1024 * 1024, hashBytes: 1024 ** 3, writeBytes: 4 * 1024 * 1024, entries: 50_000 };
+const files = createFsModule({ root: "/work/project", limits });
+const result = confineToRoot(registry, "/work/project", { limits });
+```
+
+| Limit of the host | Procedures | Limit of the caller | Code of a call over the limit |
+| --- | --- | --- | --- |
+| `readBytes` | `fs.read`, `fs.read.json` | `maxBytes` (default 16 MiB) | `ERR_FS_FILE_TOO_LARGE` |
+| `hashBytes` | `fs.hash` | `maxBytes` | `ERR_FS_FILE_TOO_LARGE` |
+| `writeBytes` | `fs.write`, `fs.write.json` | None | `ERR_FS_CONTENT_TOO_LARGE` |
+| `entries` | `fs.readdir`, `fs.glob` | `maxEntries` | `ERR_FS_TOO_MANY_ENTRIES` |
+
+- The option `limits` operates with and without a root. A limit that is absent does not apply.
+- A nested call of another procedure has the same limits.
+- A limit that is not an integer of 0 or more, or that has an unknown name, is an error at the start of the host.
+
 ## The stop of a call
 
 Each file procedure ends at the abort of the signal of its call. The error has the code `ABORTED`. When a time limit stopped the signal, the code is `TIMEOUT`. The stream of `fs.watch` ends without an error.
@@ -203,7 +226,7 @@ Each file procedure ends at the abort of the signal of its call. The error has t
 - The call keeps the hold of its root until that operation ends.
 - A long work stops between two parts: a read, a hash, a walk, a copy or a delete of a folder. A stopped delete leaves the other entries. A stopped copy or move removes its part, and the destination stays as it was.
 - A stopped `fs.write` can leave a part of the content. `fs.write.json` leaves the old file or the new file.
-- `fs.glob` with `dot: true` and without a root stops only after its walk. The caller still gets the answer at the abort.
+- A search of `fs.glob` stops between two entries. It lets the other work of the process run each 10 milliseconds, so the abort arrives.
 
 ## A pipe, a socket and a device
 
@@ -558,6 +581,7 @@ interface ReaddirInput {
   path: string;
   recursive?: boolean;       // Default: false
   includeStats?: boolean;    // Default: false
+  maxEntries?: number;       // The most entries of the answer
 }
 ```
 
@@ -713,7 +737,17 @@ Find files matching a glob pattern. One search gives the matches for each combin
 - A wildcard of an `ignore` pattern matches each name, for both values of `dot`.
 - A pattern `x/**` also gives the folder `x`. An ignore pattern keeps the search out of a folder when it matches the folder or each entry in it.
 - On Windows and macOS, the case of the letters is not significant.
+- A group such as `+(a|b)`, a range such as `{1..9}`, a class such as `[[:alpha:]]` and a `..` after a wildcard are not in the language. They give the code `ERR_FS_BAD_PATTERN`.
+- To find a name with such characters, write one of them in a set: `a+[(]1).txt`.
 - A wildcard does not go through a symlink. A name of the pattern does. Under a root, only the names before the first wildcard do.
+
+**The limits of a search.** They hold for the pattern and for each `ignore` pattern.
+
+| Limit | Code |
+| --- | --- |
+| 4,096 letters, 64 stars and 1,024 alternatives of the braces in a pattern, and 256 patterns in `ignore` | `ERR_FS_PATTERN_TOO_LARGE` |
+| 100 milliseconds for one match, and 2 seconds for all the slow matches of a search | `ERR_FS_PATTERN_TOO_SLOW` |
+| `maxEntries` of the caller, or `entries` of the host | `ERR_FS_TOO_MANY_ENTRIES` |
 
 **The folders that the search cannot read.** A `cwd` that does not exist gives the error `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`. Another folder that the system does not let the search read is in `skipped`. Thus an empty list of matches with no `skipped` is the whole answer.
 
@@ -740,6 +774,7 @@ interface GlobInput {
   absolute?: boolean;        // Return absolute paths (default: false)
   dot?: boolean;             // Include dotfiles (default: false)
   ignore?: string[];         // Patterns of the paths to leave out
+  maxEntries?: number;       // The most entries of the answer
 }
 ```
 
@@ -831,7 +866,7 @@ await client.exec(["fs", "write", "json"], { path: "./data.json", value: { a: 1 
 
 #### `fs.hash`
 
-The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file in parts, so a large file does not fill the memory.
+The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file in parts, so a large file does not fill the memory. With `maxBytes`, a larger file gives the code `ERR_FS_FILE_TOO_LARGE`.
 
 ```typescript
 const { hash, size } = await client.exec(["fs", "hash"], { path: "./archive.tgz" });
@@ -1163,6 +1198,7 @@ client-fs/
 │   ├── root-hold.ts              # The hold of a root: the lock, its wait and its limit
 │   ├── handlers.ts               # The handlers with a root
 │   ├── stop.ts                   # The end of a call at the abort of its signal
+│   ├── limits.ts                 # The limits of a host
 │   ├── confine.ts                # The root for the other procedures of a registry
 │   ├── files/                    # The file helpers (the ./files entry): atomic write, NDJSON tail, lock, edit
 │   ├── procedures/
@@ -1181,6 +1217,8 @@ client-fs/
 │   │       ├── glob.ts           # fs.glob
 │   │       ├── search.ts         # The search of fs.glob, with and without a root
 │   │       ├── pattern.ts        # The parts and the match of a pattern
+│   │       ├── pattern-limits.ts # The check of a pattern before its search
+│   │       ├── match-time.ts     # The time limit of a match
 │   │       └── json.ts           # fs.read.json
 ├── dist/                         # Compiled output
 ├── package.json

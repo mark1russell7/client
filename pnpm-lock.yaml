@@ -1546,6 +1546,9 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.8
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2

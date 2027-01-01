@@ -6,6 +6,7 @@
 import type { Dirent } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToKey, type ProcedurePath } from "@procedures/client";
 
 /** One entry of a walk. */
 export interface WalkEntry {
@@ -14,6 +15,16 @@ export interface WalkEntry {
   /** The names from the folder of the walk to the entry, with `/`. */
   readonly relative: string;
   readonly entry: Dirent;
+}
+
+/** The code of a list with more entries than its limit. */
+export const TOO_MANY_ENTRIES = "ERR_FS_TOO_MANY_ENTRIES";
+
+/** This function refuses a list with more entries than the limit `maxEntries`. */
+export function checkEntries(count: number, maxEntries: number | undefined, procedure: ProcedurePath): void {
+  if (maxEntries === undefined || count <= maxEntries) return;
+  const message = `${pathToKey(procedure)}: the answer has more than ${String(maxEntries)} entries, the limit of this call. Ask for a smaller folder or for fewer matches.`;
+  throw Object.assign(new RangeError(message), { code: TOO_MANY_ENTRIES });
 }
 
 /** The options of `entriesUnder()`. */

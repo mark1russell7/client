@@ -7,7 +7,7 @@
 import type { Dirent } from "node:fs";
 import { type ReaddirInput, type ReaddirOutput, type ReaddirEntry, type StatOutput, FileType } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
-import { entriesUnder } from "./entries.js";
+import { checkEntries, entriesUnder } from "./entries.js";
 import { statOf } from "./stat.js";
 
 /** The path of the procedure, for its errors. */
@@ -42,6 +42,7 @@ export async function listFolder(input: ReaddirInput, signal?: AbortSignal, read
   const entries: ReaddirEntry[] = [];
   for await (const { path, entry } of entriesUnder(folder, { enter: (_relative, _path, entry) => recursive === true && entry.isDirectory() })) {
     throwIfStopped(signal, READDIR);
+    checkEntries(entries.length + 1, input.maxEntries, READDIR);
     const item: ReaddirEntry = { name: entry.name, path, type: typeOf(entry) };
     const stats = includeStats ? await statsOf(path, readsStats) : undefined;
     if (stats !== undefined) item.stats = stats;

@@ -23,14 +23,14 @@ import { statOutput } from "./stat.js";
 export const READ: ProcedurePath = ["fs", "read"];
 
 /** The largest count of bytes that a read loads when the input gives no `maxBytes`: 16 MiB. */
-const DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
+export const DEFAULT_MAX_BYTES: number = 16 * 1024 * 1024;
 
 /** The largest piece in bytes of one read of the file. */
 const CHUNK_BYTES = 1024 * 1024;
 
 /** This function gives the error of a part over the limit `maxBytes`. */
 function tooLarge(path: string, maxBytes: number): RangeError {
-  const message = `fs.read: the part of ${JSON.stringify(path)} to read has more than ${String(maxBytes)} bytes, the limit maxBytes. Give a larger maxBytes, or offset and length for a smaller part.`;
+  const message = `fs.read: the part of ${JSON.stringify(path)} to read has more than ${String(maxBytes)} bytes, the limit of this read. Give offset and length for a smaller part, or a larger maxBytes if the host permits it.`;
   return Object.assign(new RangeError(message), { code: "ERR_FS_FILE_TOO_LARGE" });
 }
 
