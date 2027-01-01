@@ -82,7 +82,7 @@ export class MatchTime {
   #script: { readonly run: Script; readonly context: { match?: () => boolean } } | undefined;
 
   /** `stop` throws when the search must end. Each turn calls it. */
-  constructor(stop: () => void = () => {}) {
+  constructor(stop: () => void) {
     this.#stop = stop;
   }
 
