@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { copy, glob, mkdir, move, read, readdir, rm, write } from "./index.js";
 import { rootedHandlers } from "./handlers.js";
 import { readOpenFile } from "./procedures/fs/read.js";
@@ -14,15 +14,20 @@ import { listFolder } from "./procedures/fs/readdir.js";
 import { ReaddirOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
-const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "", rival: "", gone: "" }));
+const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "", file: "", rival: "", gone: "" }));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
+  // Windows gives ENOENT, and not ENOTDIR, for a path below a file
+  const refuseBelowFile = (path: unknown): void => {
+    if (calls.file !== "" && String(path).startsWith(join(calls.file, sep))) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+  };
   const realpath = ((...args: Parameters<typeof actual.realpath>) => {
     calls.realpath += 1;
     return actual.realpath(...args);
   }) as typeof actual.realpath;
   const stat = (async (...args: Parameters<typeof actual.stat>) => {
+    refuseBelowFile(args[0]);
     calls.stats += 1;
     calls.together = Math.max(calls.together, calls.stats);
     try {
@@ -41,6 +46,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const make = (async (...args: Parameters<typeof actual.mkdir>) => {
     // Windows refuses a recursive mkdir of the root of a drive
     if (args[0] === calls.drive) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+    refuseBelowFile(args[0]);
     const made = await actual.mkdir(...args);
     // Another process makes this folder directly after the first folder of the call
     if (calls.rival !== "") await actual.mkdir(calls.rival, { recursive: true });
@@ -53,7 +59,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "client-fs-functions-"));
-  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [], drive: "", rival: "", gone: "" });
+  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [], drive: "", file: "", rival: "", gone: "" });
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -83,6 +89,19 @@ describe("fs.mkdir", () => {
     calls.drive = root;
     const path = join(root, "build");
     expect(await mkdir({ path, recursive: true })).toEqual({ path, created: true });
+  });
+
+  it("gives ENOTDIR for a path below a file, also when the system gives ENOENT as Windows does", async () => {
+    calls.file = join(root, "file.txt");
+    writeFileSync(calls.file, "text");
+    const path = join(calls.file, "below");
+    await expect(mkdir({ path, recursive: true })).rejects.toMatchObject({ code: "ENOTDIR", syscall: "mkdir", path });
+    expect(readFileSync(calls.file, "utf8")).toBe("text");
+  });
+
+  it("gives the error of a parent that the system refuses", async () => {
+    calls.drive = join(root, "refused");
+    await expect(mkdir({ path: join(calls.drive, "below"), recursive: true })).rejects.toMatchObject({ code: "EPERM" });
   });
 });
 
