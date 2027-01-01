@@ -13,7 +13,6 @@
         "packages/collections-summary-tree",
         "packages/collections-testing",
         "packages/conventions",
-        "packages/files",
         "packages/generators",
         "packages/market",
         "packages/optional",
@@ -94,6 +93,7 @@
       "eventlog",
       "exif",
       "ffmpeg",
+      "files",
       "fs",
       "geo",
       "gh",
@@ -148,6 +148,7 @@
       "sqlite",
       "store",
       "strategy-search",
+      "structures",
       "systemctl",
       "systems",
       "tailscale",
@@ -273,7 +274,9 @@
       "datastore.open-10": 18.1,
       "datastore.define-proofs": 17.9,
       "datastore.document-proofs": 18.5,
-      "access-rest": 11
+      "access-rest": 11,
+      "files": 0.5,
+      "structures": 0.5
     }
   }
 }
