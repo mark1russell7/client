@@ -150,6 +150,7 @@ spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
+stripAnsi: .#stripAnsi
 withinLimit: .#withinLimit
 
 ## ./module (dist/module.d.ts): names
@@ -224,6 +225,7 @@ spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
+stripAnsi: .#stripAnsi
 withinLimit: .#withinLimit
 
 ## ./lock (dist/lock.d.ts): names
@@ -1200,6 +1202,9 @@ export declare function stopWords(end: CommandOutcome): string | undefined;
 
 ### .#streamCommand
 export declare function streamCommand(command: string, options?: StreamCommandOptions): AsyncGenerator<CommandStreamItem, void, undefined>;
+
+### .#stripAnsi
+export declare function stripAnsi(text: string): string;
 
 ### .#withinLimit
 export declare function withinLimit<Run extends {

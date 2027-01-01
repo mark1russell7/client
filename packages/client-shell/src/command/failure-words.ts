@@ -13,8 +13,8 @@
  */
 
 import type { Readable } from "node:stream";
-import { stripVTControlCharacters } from "node:util";
 import { truncate } from "@mark1russell7/text/length";
+import { stripAnsi } from "./ansi.js";
 import { CONTEXT_SHAPES, findSecretShapes, isSecretName, redactHomeFolders, redactSecrets, redactSecretShapes, REFUSE_SHAPES, SECRET_SHAPES, type SecretShape } from "@mark1russell7/text/redact";
 
 /** The most characters of the words of a failed command. */
@@ -97,7 +97,7 @@ export function knownSecrets({ command = "", args = [], env = {}, input, secrets
 /** This function gives a text with the known secrets and the names of home folders removed, and with no codes of a terminal. */
 function safeText(output: string, sources: CommandSecrets): string {
   // A colour code can divide a secret, so the codes go first
-  return redactHomeFolders(redactSecretShapes(redactSecrets(stripVTControlCharacters(output), knownSecrets(sources)), { shapes: SHAPES }));
+  return redactHomeFolders(redactSecretShapes(redactSecrets(stripAnsi(output), knownSecrets(sources)), { shapes: SHAPES }));
 }
 
 /**
@@ -115,7 +115,7 @@ export function lastWords(output: string, sources: CommandSecrets = {}, count = 
  */
 export function failureWords(output: string, sources: CommandSecrets = {}): string | undefined {
   // A secret can go over a line, so the cut of the line is last
-  if (stripVTControlCharacters(output).trim() === "") return undefined;
+  if (stripAnsi(output).trim() === "") return undefined;
   const line = safeText(output, sources).split(/[\r\n]+/).find((each) => each.trim() !== "");
   return line === undefined ? undefined : truncate(line.trim(), FAILURE_WORDS_MAX);
 }

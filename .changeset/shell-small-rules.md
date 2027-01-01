@@ -24,4 +24,4 @@ These changes are new:
 - `parseNdjson` reads an output with one JSON document on each line.
 - `shell.run`, `shell.exec` and `shell.stream` take `inheritEnv`. `shell.stream` also takes `stdin`.
 
-`node.logs` removes each escape code that Node knows, not only the colors and the links.
+`node.logs` also removes the short escape codes, for example the choice of a character set. The function is the new export `stripAnsi` of `@procedures/shell/command`.

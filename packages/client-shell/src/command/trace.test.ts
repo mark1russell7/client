@@ -192,6 +192,11 @@ describe("the span of a command, with an SDK", () => {
     expect((await commandSpans()).map((span) => span.attributes[COMMAND_SPAN_ATTRIBUTES.operation])).toEqual(["probe", "watch"]);
   });
 
+  it.each(["", "fetch branch user-4711 for ticket 99", "x".repeat(65), "a\nb"])("does not use the operation %j, which is no short name", async (operation) => {
+    await runCommand("git", { args: ["check-ref-format", "refs/heads/a"], operation });
+    expect((await commandSpans()).map((span) => span.name)).toEqual(["git check-ref-format"]);
+  });
+
   it("takes the operation of the caller, for a program with no list and for a known one", async () => {
     await runCommand(process.execPath, { args: ["-e", ""], operation: "probe" });
     await runCommand("git", { args: ["check-ref-format", "refs/heads/a"], operation: "check" });

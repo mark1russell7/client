@@ -21,7 +21,7 @@ const answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>> = z
 const operation: z.ZodOptional<z.ZodString> = z
   .string()
   .optional()
-  .describe("The operation of the command for its telemetry, for example install. It comes from a small set of words and is never a secret. Without it, the span has the subcommand of a known program.");
+  .describe("The operation of the command for its telemetry, for example install. It comes from a small set of words and is never a secret: one to three names, with at most 64 characters. Without it, or with another form, the span has the subcommand of a known program.");
 
 /** The environment of the host for the program, for each procedure that runs a command */
 const inheritEnv: z.ZodOptional<z.ZodBoolean> = z

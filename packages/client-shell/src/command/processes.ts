@@ -15,8 +15,8 @@
 
 import type { ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
-import { stripVTControlCharacters } from "node:util";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
+import { stripAnsi } from "./ansi.js";
 import { byteLimitFault } from "./byte-limit.js";
 import { MAX_DELAY_MS } from "./time-limit.js";
 import { lastWords, type CommandSecrets } from "./failure-words.js";
@@ -102,11 +102,6 @@ export const FOLLOW_BUFFER_BYTES: number = 1024 * 1024;
 
 /** The end of the output that the registry keeps for each process. */
 const OUTPUT_TAIL_BYTES = 64 * 1024;
-
-/** This function removes the ANSI escape sequences from a text. It is `stripVTControlCharacters` of Node. */
-export function stripAnsi(text: string): string {
-  return stripVTControlCharacters(text);
-}
 
 /** This function gives a copy of a record. A change of the copy does not change the registry. */
 const copyOf = (info: ManagedProcessInfo): ManagedProcessInfo => ({ ...info, args: [...info.args] });

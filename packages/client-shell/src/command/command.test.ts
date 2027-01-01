@@ -7,7 +7,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
-import { ProcessRegistry, runCommand, streamCommand, type CommandStreamItem } from "./index.js";
+import { ProcessRegistry, runCommand, streamCommand, stripAnsi, type CommandStreamItem } from "./index.js";
 import { alive, settled, tempFolder, until } from "../../test/support.js";
 
 /**
@@ -347,6 +347,12 @@ describe("runCommand", () => {
     expect(result.success).toBe(false);
     expect(result.exitCode).not.toBe(0);
     expect(result.error).toMatch(/ENOENT/);
+  });
+});
+
+describe("stripAnsi", () => {
+  it.each(["\x1b[1;31m", "\x1b[38:2::255:0:0m", "\x1b[s", "\x1b[?25l", "\x1b]0;my long title\x07", "\x1b]8;;https://example.com/a b\x1b\\", "\x1bM", "\x9b31m"])("removes the code %j", (code) => {
+    expect(stripAnsi(`a${code}b`)).toBe("ab");
   });
 });
 
