@@ -633,6 +633,125 @@ withMongo("ViewMaterializer with a target in a stored form", { timeout: TEST_TIM
   }, LOCK_WAIT_MS + 30_000);
 });
 
+describe("ViewMaterializer and a small change of a large view, without a server", () => {
+  /** The last part of a stored `_id` `<partition>:<generation>:<id>`: the id of the row. */
+  const rowOf = (storedId: unknown): string => String(storedId).split(":")[2]!;
+
+  /**
+   * Two runs of a view with the same result on a fake database. `change` edits the stored rows
+   * between them (by the id of the row). It gives the writes, the hints and the ends of the
+   * transactions of the second run.
+   */
+  async function secondRun(rows: readonly Document[], change: (stored: Map<string, Document>, generation: ObjectId) => void, maxTransactionRows: number) {
+    const stored = new Map<string, Document>();
+    const writes: Array<{ readonly kind: string; readonly rows: string[]; readonly inTransaction: boolean }> = [];
+    const hints: CollectionChangeEvent[] = [];
+    const ends: string[] = [];
+    let generation: ObjectId | undefined;
+    const cursorOf = (docs: readonly Document[]) => {
+      const left = [...docs];
+      return {
+        next: async () => left.shift() ?? null,
+        close: async () => undefined,
+        toArray: async () => left,
+        async *[Symbol.asyncIterator]() {
+          yield* left;
+        },
+      };
+    };
+    const session = { startTransaction: () => undefined, commitTransaction: async () => void ends.push("commit"), abortTransaction: async () => void ends.push("abort"), endSession: async () => undefined };
+    type Options = { readonly session?: unknown };
+    const collections: Record<string, unknown> = {
+      items: { aggregate: () => cursorOf(rows) },
+      sums: {
+        countDocuments: async () => stored.size,
+        find: (filter: { _id?: { $in: unknown[] } }) => cursorOf([...stored.values()].filter((doc) => !filter._id || filter._id.$in.includes(doc["_id"]))),
+        bulkWrite: async (operations: Array<{ replaceOne: { replacement: Document } }>, options: Options) => {
+          const docs = operations.map(({ replaceOne }) => replaceOne.replacement);
+          for (const doc of docs) stored.set(rowOf(doc["_id"]), doc);
+          writes.push({ kind: "replace", rows: docs.map((doc) => rowOf(doc["_id"])), inTransaction: options.session === session });
+        },
+        deleteMany: async (filter: { _id?: { $in: unknown[] } }, options: Options = {}) => {
+          if (filter._id) writes.push({ kind: "delete", rows: filter._id.$in.map(rowOf), inTransaction: options.session === session });
+        },
+      },
+      _aggregations: {
+        aggregate: () => cursorOf([{ status: { generation }, now: new Date() }]),
+        find: () => cursorOf([{ _materializerStatus: { generation } }]),
+        findOne: async () => ({ _materializerStatus: { generation } }),
+        findOneAndUpdate: async () => ({}),
+        updateOne: async (_filter: unknown, [{ $set }]: [{ $set: Record<string, { $literal?: ObjectId }> }]) => {
+          generation = $set["_materializerStatus.generation"]?.$literal ?? generation;
+          return { matchedCount: 1 };
+        },
+      },
+    };
+    const db = { client: { startSession: () => session }, collection: (name: string) => collections[name] } as unknown as Db;
+    const views = new ViewMaterializer({
+      db: () => db,
+      log: () => undefined,
+      targetId: (id, partition, of) => `${partition}:${of.toHexString()}:${String(id)}`,
+      rowIdOf: rowOf,
+      publish: (_topic, event) => void hints.push(event),
+      maxTransactionRows,
+    });
+    const internals = views as unknown as { db: Db; run: (view: MaterializedView, partition: string) => Promise<boolean> };
+    internals.db = db;
+    await internals.run(sumsView(), "t1");
+    for (const list of [writes, hints, ends]) list.length = 0;
+    change(stored, generation!);
+    const changed = await internals.run(sumsView(), "t1");
+    return { changed, writes, hints, ends };
+  }
+
+  const result = ["a", "b", "c", "d", "e"].map((_id) => ({ _id, total: 1 }));
+
+  it("writes one changed row and one removed row in one transaction, with their ids in the hint", async () => {
+    const run = await secondRun(
+      result,
+      (stored, generation) => {
+        stored.set("b", { ...stored.get("b")!, _viewHash: "old" });
+        stored.set("x", { ...stored.get("b")!, _id: `t1:${generation.toHexString()}:x` });
+      },
+      2
+    );
+    expect(run).toEqual({
+      changed: true,
+      writes: [
+        { kind: "replace", rows: ["b"], inTransaction: true },
+        { kind: "delete", rows: ["x"], inTransaction: true },
+      ],
+      hints: [{ changed: ["b"], deleted: ["x"] }],
+      ends: ["commit"],
+    });
+  });
+
+  it("writes nothing and publishes nothing when the result did not change", async () => {
+    expect(await secondRun(result, () => undefined, 2)).toEqual({ changed: false, writes: [], hints: [], ends: [] });
+  });
+
+  it("writes a new generation in groups when the changes, or the changes with the removals, are more than the limit", async () => {
+    const old = (stored: Map<string, Document>, ids: readonly string[]): void => {
+      for (const id of ids) stored.set(id, { ...stored.get(id)!, _viewHash: "old" });
+    };
+    for (const change of [
+      (stored: Map<string, Document>) => old(stored, ["a", "b", "c"]),
+      (stored: Map<string, Document>, generation: ObjectId) => {
+        old(stored, ["a", "b"]);
+        stored.set("x", { ...stored.get("a")!, _id: `t1:${generation.toHexString()}:x` });
+      },
+    ]) {
+      const run = await secondRun(result, change, 2);
+      expect(run).toEqual({
+        changed: true,
+        writes: [{ kind: "replace", rows: ["a", "b", "c", "d", "e"], inTransaction: false }],
+        hints: [{ changed: [], deleted: [], reset: true }],
+        ends: [],
+      });
+    }
+  });
+});
+
 withMongo("ViewMaterializer hints of a target not in a stored form", { timeout: TEST_TIMEOUT_MS }, () => {
   it("publishes one hint for each run with the ids of the run, and a reset hint at a new generation of a pass in groups", async (context) => {
     if (!replicaSet) return context.skip?.("change streams need a replica set");
@@ -652,19 +771,66 @@ withMongo("ViewMaterializer hints of a target not in a stored form", { timeout: 
       await eventually(() => expect(hints).toHaveLength(2));
       expect(hints[1]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: ["c"], deleted: [] } });
       const generation = ((await statusOf(db, "sums"))!["generation"] as ObjectId).toHexString();
-      // The target has three rows now, over the limit of two: the next run writes a new generation in groups, and the change of generation is a gap
+      // The target has three rows now, over the limit of two. A run that changes one row, or removes one, still writes one transaction in the same generation
       await db.collection("items").updateOne({ _id: "0" as never }, { $set: { n: 2 } });
       await eventually(() => expect(hints).toHaveLength(3));
-      expect(hints[2]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: [], deleted: [], reset: true } });
+      expect(hints[2]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: ["a"], deleted: [] } });
+      await db.collection("items").updateOne({ _id: "0" as never }, { $set: { kind: "b" } });
+      await eventually(() => expect(hints).toHaveLength(4));
+      expect(hints[3]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: ["b"], deleted: ["a"] } });
+      expect(((await statusOf(db, "sums"))!["generation"] as ObjectId).toHexString()).toBe(generation);
+      // Three changes are over the limit: the next run writes a new generation in groups, and the change of generation is a gap
+      await db.collection("items").insertMany(["d", "e", "f"].map((kind, index) => ({ _id: String(index + 3) as never, _part: "t1", kind, n: 1 })));
+      await eventually(() => expect(hints).toHaveLength(5));
+      expect(hints[4]).toEqual({ topic: collectionChangeTopic("sums"), event: { changed: [], deleted: [], reset: true } });
       expect(((await statusOf(db, "sums"))!["generation"] as ObjectId).toHexString()).not.toBe(generation);
       // A reader of the current generation reads the whole new result
       const current = (await db.collection("_aggregations").findOne({ _id: "sums" as never })) as unknown as MaterializedView;
       const totals = (await db.collection("sums").find(viewFilter(current)).toArray()).map((row) => row["total"] as number).sort();
-      expect(totals).toEqual([1, 1, 2]);
+      expect(totals).toEqual([1, 1, 1, 1, 3]);
     } finally {
       await views.stop();
     }
   });
+
+  it("writes one changed row of a view of more than 10000 rows in one transaction, with a hint of its id and no reset", async (context) => {
+    if (!replicaSet) return context.skip?.("change streams need a replica set");
+    const db = newDb();
+    const hints: CollectionChangeEvent[] = [];
+    const { views, logs } = materializer(db, { publish: (_topic, event) => void hints.push(event) });
+    const count = 10_001;
+    await db.collection("items").insertMany(Array.from({ length: count }, (_, index) => ({ _id: `i${index}` as never, _part: "t1", kind: `k${index}`, n: 1 })));
+    await db.collection("_aggregations").insertOne(sumsView() as never);
+    const stream = db.collection("sums").watch([], { fullDocument: "updateLookup" });
+    const writes: Document[] = [];
+    try {
+      await views.start();
+      await eventually(async () => expect(await db.collection("sums").countDocuments({})).toBe(count));
+      const generation = (await statusOf(db, "sums"))!["generation"] as ObjectId;
+      hints.length = 0;
+      stream.on("change", (change) => void writes.push(change as Document));
+      await new Promise((resolve) => stream.once("resumeTokenChanged", resolve));
+      await db.collection("items").updateOne({ _id: "i7" as never }, { $set: { n: 5 } });
+      await eventually(() => expect(hints).toHaveLength(1));
+      expect(hints).toEqual([{ changed: ["k7"], deleted: [] }]);
+      // The same generation, and one write of the target with the number of a transaction
+      expect(((await statusOf(db, "sums"))!["generation"] as ObjectId).equals(generation)).toBe(true);
+      expect(await db.collection("sums").countDocuments({})).toBe(count);
+      await eventually(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toMatchObject({ operationType: "replace", fullDocument: { total: 5 } });
+      expect(writes[0]!["txnNumber"]).toBeDefined();
+      // A change of the source that gives the same result writes nothing
+      const at = (await statusOf(db, "sums"))!["at"] as number;
+      await db.collection("items").insertOne({ _id: "zero" as never, _part: "t1", kind: "k7", n: 0 });
+      await eventually(async () => expect((await statusOf(db, "sums"))!["at"]).toBeGreaterThan(at));
+      expect(writes).toHaveLength(1);
+      expect(hints).toHaveLength(1);
+      expect(logs.filter((line) => !line.startsWith("info"))).toEqual([]);
+    } finally {
+      await stream.close();
+      await views.stop();
+    }
+  }, 60_000);
 
   it("publishes the removed rows of a run in one hint, on the topic of hintTopic, and nothing for a run that changes no row", async (context) => {
     if (!replicaSet) return context.skip?.("change streams need a replica set");

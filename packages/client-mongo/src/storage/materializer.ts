@@ -15,9 +15,12 @@
  *   generation.
  * - A run writes in one transaction: the rows that changed, in the current generation, and the
  *   removal of the rows that the result does not have. A view with more rows than
- *   `maxTransactionRows`, or whose transaction fails (for example over the limits of MongoDB),
- *   writes a whole new generation in groups instead. Then the status names it, and the previous
- *   generation stays for `generationGrace` (on the time of the server), so a reader of it can finish.
+ *   `maxTransactionRows` is large. Its run first finds the changes with no transaction open, and
+ *   then writes at most `maxTransactionRows` changes in one transaction.
+ * - A large view with more changes, or a view whose transaction fails (for example over the limits
+ *   of MongoDB), writes a whole new generation in groups instead. Then the status names it, and the
+ *   previous generation stays for `generationGrace` (on the time of the server), so a reader of it
+ *   can finish. The pipeline of a large view with too many changes runs a second time.
  * - A pass in groups holds a lease on its view (`passLease`, on the time of the server), and renews
  *   it after each group. Another process leaves the view and the rows of that generation alone while
  *   the lease holds. The change to the new generation is a compare-and-set: it needs the lease, and
@@ -30,7 +33,8 @@
  *   the documents of its partition, in its sources, and only the current generation of a target
  *   of another view. The materializer writes the rows.
  * - A pass keeps in memory the key of each row of the result (at most `maxRows`) and one group of
- *   1000 rows. It keeps nothing between passes.
+ *   1000 rows. A pass of a large view also keeps its changed rows (at most `maxTransactionRows`
+ *   rows, and about 64 MiB). It keeps nothing between passes.
  * - Each source has one change stream, for all views of all partitions (roadmap CLI-92). A stream at
  *   rest holds one connection of the pool for its `getMore`, so the count of streams must not grow
  *   with the partitions. The handler of the stream gives a change to the views of its partition.
@@ -155,7 +159,10 @@ export interface ViewMaterializerOptions {
    * change the `_id`.
    */
   targetId?: ViewTargetId | undefined;
-  /** A view with more rows than this writes a new generation in groups, not in one transaction (default 10000). */
+  /**
+   * The most rows that a run of a large view changes in one transaction (default 10000). A view is
+   * large when it has more rows than this. A run with more changes writes a new generation in groups.
+   */
   maxTransactionRows?: number | undefined;
   /**
    * The time that the previous generation stays after a change of generation (default 60 s). The
@@ -312,6 +319,9 @@ const CONFLICT_RETRIES = 3;
  * next try. The jitter keeps two processes that conflict apart.
  */
 export const CONFLICT_BACKOFF: Backoff = { base: 100, factor: 2, jitter: { kind: "subtract", fraction: 0.5 } };
+
+/** The most bytes of the changed rows that a run of a large view keeps in memory for its transaction. */
+const MAX_CHANGE_BYTES = 64 * 1024 * 1024;
 
 /** The most ids of a hint of a target not in a stored form. More ids give a reset hint. */
 const MAX_HINT_IDS = 10_000;
@@ -1290,12 +1300,16 @@ export class ViewMaterializer {
       : current
         ? await target.countDocuments({ [this.partitionField]: partition, [VIEW_GENERATION_FIELD]: current })
         : 0;
-    if (size <= this.maxTransactionRows) {
+    const small = size <= this.maxTransactionRows;
+    // A large view in a stored form writes its changed rows in groups, in place
+    if (small || !storage) {
       for (let attempt = 1; ; attempt++) {
         try {
-          return storage
-            ? await this.runStorageInTransaction(view, partition, target, storage, current, generations)
-            : await this.runInTransaction(view, partition, target, current, generations);
+          if (storage) return await this.runStorageInTransaction(view, partition, target, storage, current, generations);
+          if (small || !current) return await this.runInTransaction(view, partition, target, current, generations);
+          const changed = await this.runSmallChange(view, partition, target, current, generations);
+          if (changed !== undefined) return changed;
+          break;
         } catch (error) {
           if (error instanceof ViewRunError || error instanceof PassSuperseded) throw error;
           if (isWriteConflict(error)) {
@@ -1516,27 +1530,16 @@ export class ViewMaterializer {
    */
   private async runInTransaction(view: MaterializedView, partition: string, target: Collection, current: ObjectId | undefined, generations: readonly ObjectId[]): Promise<boolean> {
     const generation = current ?? new ObjectId();
-    const session = this.db!.client.startSession();
     let changed = current === undefined;
     const hint = { changed: [] as unknown[], deleted: [] as unknown[] };
-    try {
-      session.startTransaction();
-      // In the transaction: a change of generation by another process since the start supersedes this pass
-      const fresh = await this.db!.collection(this.viewsName).findOne({ _id: view._id, [this.partitionField]: partition } as Document, { projection: { [this.statusField]: 1 }, session });
-      const now = (fresh?.[this.statusField] as Partial<MaterializedViewStatus> | undefined)?.generation;
-      if (!(now === undefined ? current === undefined : current !== undefined && now.equals(current))) throw new PassSuperseded("another process changed the generation of the view");
+    await this.inGeneration(view, partition, current, async (session) => {
       const seen = new Set<string>();
       for await (const group of this.resultGroups(view, partition, generations, generation)) {
-        const stored = await target
-          .find({ _id: { $in: group.map((row) => row.doc["_id"]) }, [this.partitionField]: partition } as Document, { projection: { [VIEW_HASH_FIELD]: 1 }, session })
-          .toArray();
-        const hashes = new Map(stored.map((doc) => [idKey(doc["_id"]), doc[VIEW_HASH_FIELD]]));
-        const rows = group.filter((row) => hashes.get(row.key) !== row.hash);
-        const writes = rows.map((row) => this.replaceOf(row, partition));
+        const rows = await this.changedRows(target, partition, group, session);
         for (const row of group) seen.add(row.key);
         for (const row of rows) hint.changed.push(row.id);
-        if (writes.length > 0) {
-          await target.bulkWrite(writes as never, { ordered: false, session });
+        if (rows.length > 0) {
+          await target.bulkWrite(rows.map((row) => this.replaceOf(row, partition)) as never, { ordered: false, session });
           changed = true;
         }
       }
@@ -1548,12 +1551,82 @@ export class ViewMaterializer {
         stale.push(doc["_id"]);
         if (stale.length > this.maxTransactionRows) throw new Error(`more than ${this.maxTransactionRows} rows to remove`);
       }
-      for (const group of chunk(stale, WRITE_GROUP)) await target.deleteMany({ [this.partitionField]: partition, _id: { $in: group } } as Document, { session });
+      await this.removeRows(target, partition, stale, session);
       if (stale.length > 0) changed = true;
       for (const storedId of stale) hint.deleted.push(this.rowIdOf(storedId));
       if (!current && !(await this.setGeneration(view, partition, generation, { expected: undefined, session }))) {
         throw new PassSuperseded("another process named the first generation of the view");
       }
+    });
+    if (hint.changed.length > 0 || hint.deleted.length > 0) this.publishHint(view, partition, hint);
+    return changed;
+  }
+
+  /**
+   * A run of a large view in its current generation. It first finds the changes of the result with
+   * no transaction open, because a long read does not fit in the lifetime of a transaction. Then
+   * one transaction writes them, and the hint has their ids. It gives undefined, and writes
+   * nothing, for more than `maxTransactionRows` changes or too many bytes: the pass then goes in
+   * groups. It gives false for a result with no change.
+   *
+   * Only a pass of another process can change the rows between the read and the transaction. The
+   * rule of convergence of `runInTransaction` holds for that pass.
+   */
+  private async runSmallChange(view: MaterializedView, partition: string, target: Collection, current: ObjectId, generations: readonly ObjectId[]): Promise<boolean | undefined> {
+    const changes: StoredRow[] = [];
+    let bytes = 0;
+    const seen = new Set<string>();
+    for await (const group of this.resultGroups(view, partition, generations, current)) {
+      const rows = await this.changedRows(target, partition, group);
+      for (const row of group) seen.add(row.key);
+      if (changes.length + rows.length > this.maxTransactionRows) return undefined;
+      for (const row of rows) {
+        bytes += BSON.calculateObjectSize(row.doc);
+        changes.push(row);
+      }
+      if (bytes > MAX_CHANGE_BYTES) return undefined;
+    }
+    const stale: unknown[] = [];
+    for await (const doc of target.find({ [this.partitionField]: partition, [VIEW_GENERATION_FIELD]: current }, { projection: { _id: 1 } })) {
+      if (seen.has(idKey(doc["_id"]))) continue;
+      stale.push(doc["_id"]);
+      if (changes.length + stale.length > this.maxTransactionRows) return undefined;
+    }
+    if (changes.length === 0 && stale.length === 0) return false;
+    await this.inGeneration(view, partition, current, async (session) => {
+      for (const group of chunk(changes, WRITE_GROUP)) await target.bulkWrite(group.map((row) => this.replaceOf(row, partition)) as never, { ordered: false, session });
+      await this.removeRows(target, partition, stale, session);
+    });
+    this.publishHint(view, partition, { changed: changes.map((row) => row.id), deleted: stale.map((storedId) => this.rowIdOf(storedId)) });
+    return true;
+  }
+
+  /** The rows of a group whose stored row is absent or has another hash. */
+  private async changedRows(target: Collection, partition: string, group: readonly StoredRow[], session?: ClientSession): Promise<StoredRow[]> {
+    const stored = await target
+      .find({ _id: { $in: group.map((row) => row.doc["_id"]) }, [this.partitionField]: partition } as Document, { projection: { [VIEW_HASH_FIELD]: 1 }, ...(session && { session }) })
+      .toArray();
+    const hashes = new Map(stored.map((doc) => [idKey(doc["_id"]), doc[VIEW_HASH_FIELD]]));
+    return group.filter((row) => hashes.get(row.key) !== row.hash);
+  }
+
+  /** This method removes rows by their stored `_id`, in the transaction of the session. */
+  private async removeRows(target: Collection, partition: string, storedIds: readonly unknown[], session: ClientSession): Promise<void> {
+    for (const group of chunk([...storedIds], WRITE_GROUP)) await target.deleteMany({ [this.partitionField]: partition, _id: { $in: group } } as Document, { session });
+  }
+
+  /**
+   * This method does the work in one transaction, and commits it. In the transaction, it reads the
+   * generation of the view: a change by another process since the start supersedes this pass.
+   */
+  private async inGeneration(view: MaterializedView, partition: string, current: ObjectId | undefined, work: (session: ClientSession) => Promise<void>): Promise<void> {
+    const session = this.db!.client.startSession();
+    try {
+      session.startTransaction();
+      const fresh = await this.db!.collection(this.viewsName).findOne({ _id: view._id, [this.partitionField]: partition } as Document, { projection: { [this.statusField]: 1 }, session });
+      const now = (fresh?.[this.statusField] as Partial<MaterializedViewStatus> | undefined)?.generation;
+      if (!(now === undefined ? current === undefined : current !== undefined && now.equals(current))) throw new PassSuperseded("another process changed the generation of the view");
+      await work(session);
       await session.commitTransaction();
     } catch (error) {
       await session.abortTransaction().catch(() => undefined);
@@ -1561,8 +1634,6 @@ export class ViewMaterializer {
     } finally {
       await session.endSession().catch(() => undefined);
     }
-    if (hint.changed.length > 0 || hint.deleted.length > 0) this.publishHint(view, partition, hint);
-    return changed;
   }
 
   /**
@@ -1606,7 +1677,7 @@ export class ViewMaterializer {
           checked = true;
           const first = group[0]!;
           if (idKey(this.targetId(first.id, partition, new ObjectId())) === first.key) {
-            throw new ViewRunError("targetId gives the same _id in each generation: the view is too large for one transaction");
+            throw new ViewRunError("targetId gives the same _id in each generation: the view has too many changes for one transaction");
           }
         }
         try {

@@ -310,8 +310,8 @@ withMongo("MongoViewStorage on MongoDB", { timeout: TEST_TIMEOUT_MS }, () => {
     // its change of generation. The gate changes nothing on the server: no failpoint, no parameter.
     const gate: { wait?: Promise<void> } = {};
     let open: () => void = () => undefined;
-    // 3 rows is more than 1: the second pass writes a new generation in groups
-    const views = new ViewMaterializer({ db: () => gated(db, gate), debounce: ms(20), rewatch: ms(100), maxTransactionRows: 1, log: () => undefined });
+    // One change is more than 0: the second pass writes a new generation in groups
+    const views = new ViewMaterializer({ db: () => gated(db, gate), debounce: ms(20), rewatch: ms(100), maxTransactionRows: 0, log: () => undefined });
     try {
       await db.collection("items").insertMany(["a", "b", "c"].map((kind, index) => ({ _id: String(index) as never, _part: "t1", kind, n: 1 })));
       await db.collection("_aggregations").insertOne(sumsView as never);
