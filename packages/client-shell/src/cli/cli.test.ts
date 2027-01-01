@@ -23,9 +23,17 @@ import {
   nodeScript,
   parseJsonDocument,
   parseJsonOutput,
+  parseNdjson,
 } from "./index.js";
 
 describe("the argument helpers", () => {
+  it("read NDJSON as a list for each count of lines, and count the lines that are no JSON", () => {
+    expect(parseNdjson('{"a":1}\n')).toEqual({ items: [{ a: 1 }], bad: 0 });
+    expect(parseNdjson('{"a":1}\r\n\n{"a":2}\n{"a":')).toEqual({ items: [{ a: 1 }, { a: 2 }], bad: 1 });
+    expect(parseNdjson("[1]\n")).toEqual({ items: [[1]], bad: 0 });
+    expect(parseNdjson("")).toEqual({ items: [], bad: 0 });
+  });
+
   it("refuse a value that starts with -", () => {
     expect(cliArg("package", "zod")).toBe("zod");
     expect(() => cliArg("package", "--global")).toThrow('Invalid package (starts with "-"): --global');
@@ -110,6 +118,11 @@ describe("defineCliTool", () => {
     const tool = defineCliTool({ name: "tool" });
     expect((await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "[1]" }).client })).data).toEqual([1]);
     expect((await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "text" }).client })).data).toBeUndefined();
+    const broken = await tool.runJson(["x"], {}, { client: fakeShell({ stdout: "text" }).client }, () => {
+      throw new Error("the parser of the caller");
+    });
+    expect(broken).toMatchObject({ success: true, stdout: "text" });
+    expect(broken).not.toHaveProperty("data");
   });
 
   it("throws the error of the tool for a failed command and for output that is not JSON", async () => {

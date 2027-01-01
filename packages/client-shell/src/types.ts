@@ -4,9 +4,9 @@
 
 import * as z from "zod";
 import type { CommandOutcome } from "./command/outcome.js";
-import type { CommandLineRead } from "./command/parse.js";
+import { COMMAND_LINE_REASONS, type CommandLineRead } from "./command/parse.js";
 import type { ProgramCalls, StartEstimate } from "./estimate.js";
-import type { LockFreeReason, LockOwner } from "./lock.js";
+import { LOCK_FREE_REASONS, type LockFreeReason, type LockOwner } from "./lock.js";
 import { commandOutcomeFields } from "./outcome-schema.js";
 
 /** The exit codes that are an answer, for each procedure that runs a command */
@@ -14,6 +14,15 @@ const answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>> = z
   .array(z.number().int())
   .optional()
   .describe("The exit codes that are an answer of the command, and no failure. The telemetry then records no error, and the result stays the same.");
+
+/** The environment of the host for the program, for each procedure that runs a command */
+const inheritEnv: z.ZodOptional<z.ZodBoolean> = z
+  .boolean()
+  .optional()
+  .describe("When false, the program gets only the variables of env and the trace context, and no other variable of the host (default: true). A command with no folder then needs PATH in env.");
+
+/** The most characters of a command text that a procedure reads: 1 MiB. A command line of the system is shorter. */
+export const MAX_COMMAND_TEXT: number = 1024 * 1024;
 
 // =============================================================================
 // shell.run Types
@@ -27,6 +36,7 @@ export const ShellRunInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
   encoding: z.ZodDefault<z.ZodString>;
   stdin: z.ZodOptional<z.ZodString>;
+  inheritEnv: z.ZodOptional<z.ZodBoolean>;
   answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   /** Command to run */
@@ -50,6 +60,8 @@ export const ShellRunInputSchema: z.ZodObject<{
     .describe("Encoding for output (default: utf8)"),
   /** Text to write to stdin. Without it, stdin is empty. */
   stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
+  /** When false, the program gets no variable of the host */
+  inheritEnv,
   /** The exit codes that are an answer of the command, and no failure */
   answerExitCodes,
 });
@@ -82,6 +94,7 @@ export const ShellExecInputSchema: z.ZodObject<{
   shell: z.ZodDefault<z.ZodUnion<readonly [z.ZodBoolean, z.ZodString]>>;
   maxBuffer: z.ZodOptional<z.ZodNumber>;
   stdin: z.ZodOptional<z.ZodString>;
+  inheritEnv: z.ZodOptional<z.ZodBoolean>;
   answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   /** Full command string to execute via shell */
@@ -98,6 +111,8 @@ export const ShellExecInputSchema: z.ZodObject<{
   maxBuffer: z.number().optional().describe("The most bytes kept of each output stream (default: 64 MiB). The procedure drops the rest."),
   /** Text to write to stdin. Without it, stdin is empty. */
   stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
+  /** When false, the program gets no variable of the host */
+  inheritEnv,
   /** The exit codes that are an answer of the command, and no failure */
   answerExitCodes,
 });
@@ -143,6 +158,8 @@ export const ShellStreamInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   timeout: z.ZodOptional<z.ZodNumber>;
+  stdin: z.ZodOptional<z.ZodString>;
+  inheritEnv: z.ZodOptional<z.ZodBoolean>;
   answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   command: z.string().describe("The program to start (no shell: arguments go in args)"),
@@ -150,6 +167,8 @@ export const ShellStreamInputSchema: z.ZodObject<{
   cwd: z.string().optional().describe("Working directory"),
   env: z.record(z.string(), z.string()).optional().describe("Environment variables (added to the environment of the host)"),
   timeout: z.number().min(0).optional().describe("Timeout in milliseconds. At the timeout, the program and its children end. 0 is no limit."),
+  stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
+  inheritEnv,
   answerExitCodes,
 });
 
@@ -167,7 +186,7 @@ export type ShellStreamItem =
 export const ShellParseInputSchema: z.ZodObject<{
   command: z.ZodString;
 }> = z.object({
-  command: z.string().describe("The command line of a POSIX shell, for example a script of a package.json. It does not run."),
+  command: z.string().max(MAX_COMMAND_TEXT).describe("The command line of a POSIX shell, for example a script of a package.json. It does not run."),
 });
 
 export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
@@ -182,7 +201,7 @@ export type ShellParseOutput = CommandLineRead;
 export const ShellEstimateInputSchema: z.ZodObject<{
   command: z.ZodString;
 }> = z.object({
-  command: z.string().describe("The text of a bash command. It does not run."),
+  command: z.string().max(MAX_COMMAND_TEXT).describe("The text of a bash command. It does not run."),
 });
 
 export type ShellEstimateInput = z.infer<typeof ShellEstimateInputSchema>;
@@ -205,7 +224,7 @@ export const ShellWordsInputSchema: z.ZodObject<{
   command: z.ZodString;
   program: z.ZodString;
 }> = z.object({
-  command: z.string().describe("The text of a bash command. It does not run."),
+  command: z.string().max(MAX_COMMAND_TEXT).describe("The text of a bash command. It does not run."),
   program: z.string().min(1).describe("The base name of the program, for example git"),
 });
 
@@ -272,7 +291,7 @@ export const ShellParseOutputSchema: z.ZodType<ShellParseOutput> = z.discriminat
   z.looseObject({
     read: z.literal(false).describe("False when the line has a form that the reader refuses"),
     reason: z
-      .enum(["expansion", "glob", "operator", "redirect", "assignment", "reserved-word", "comment", "line-end", "open-quote", "escape", "empty-command", "character"])
+      .enum(COMMAND_LINE_REASONS)
       .describe("The form that stopped the reader"),
     at: z.number().describe("The index of the first character of that form"),
     message: z.string().describe("The reason as a sentence, with no part of the line"),
@@ -298,7 +317,7 @@ export const ShellLockReadOutputSchema: z.ZodType<ShellLockReadOutput> = z.discr
     state: z.literal("free").describe("A waiter removes the lock at once"),
     ageMs: lockAge,
     owner: lockOwner,
-    reason: z.enum(["owner-stopped", "stale", "pid-reused"]).describe("The class of the reason"),
+    reason: z.enum(LOCK_FREE_REASONS).describe("The class of the reason"),
     why: z.string().describe("The reason as a text"),
   }),
 ]);

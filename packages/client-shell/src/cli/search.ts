@@ -115,7 +115,7 @@ export class ProgramMissingError extends Error {
    */
   constructor(spec: ProgramSpec, searched: readonly string[], cause?: string, other?: string) {
     const variables = [...spec.env, ...(spec.folderEnv ?? [])].join(" or ");
-    const fix = `Install ${spec.install}, or set ${variables}.`;
+    const fix = variables === "" ? `Install ${spec.install}.` : `Install ${spec.install}, or set ${variables}.`;
     if (other !== undefined) {
       super(`The program ${spec.name} at ${searched[0] ?? "the path of the search"} is the program of ${other}, and this package cannot use it. ${fix}`);
     } else {

@@ -149,7 +149,7 @@ export function startCommandSpan(command: string, run: CommandSecrets = {}): Com
       const errorType = commandErrorType(end);
       if (errorType !== undefined) {
         span.setAttribute(COMMAND_SPAN_ATTRIBUTES.errorType, errorType);
-        const message = failureWords(end.startError instanceof Error ? end.startError.message : errors.text(), run);
+        const message = failureWords(end.startError instanceof Error ? end.startError.message : errors.text(), { command, ...run });
         span.setStatus({ code: SpanStatusCode.ERROR, ...(message === undefined ? {} : { message }) });
       }
       span.end();

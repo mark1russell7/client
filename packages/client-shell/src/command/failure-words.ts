@@ -3,6 +3,7 @@
  *
  * A program can write its arguments and its environment into an error. The known secrets are these:
  * - The value of each variable, flag and parameter with the name of a secret, for example `GH_TOKEN` or `--password`.
+ * - The password that a client of a database gets in one word with its option, for example `-pSECRET` of `mysql`.
  * - The password of a URL and of a `user:password` in the arguments and the environment.
  * - The same in a text of the standard input, and an input that is one word, for example the input of `--password-stdin`.
  * - Each text with the form of a token of a known service, and each long text with the form of a token.
@@ -32,6 +33,8 @@ const SHAPES: readonly SecretShape[] = [...SECRET_SHAPES, ...CONTEXT_SHAPES, ...
 
 /** The sources of the known secrets of a command. */
 export interface CommandSecrets {
+  /** The program. Its name tells which short options hold a password. */
+  readonly command?: string | undefined;
   /** The arguments of the command */
   readonly args?: readonly string[] | undefined;
   /** The variables that the caller gives to the command. The variables of the host are also a source. */
@@ -57,9 +60,19 @@ function inputSecrets(input: CommandSecrets["input"]): string[] {
   return [...shapeValues(text), ...quoted, ...(/\s/.test(text) ? [] : [text])];
 }
 
+/** The programs whose option `-p` has the password in the same word. Each name can have `.exe`. */
+const JOINED_PASSWORD = /(?:^|[\\/\s])(?:mysql|mysql(?:admin|binlog|check|dump|import|pump|sh|show|slap)|mariadb(?:-[a-z]+)?|mongo|mongosh|mongo(?:dump|export|import|restore|stat|top))(?:\.exe)?$/i;
+
+/** This function gives the passwords that a client of a database has in one word with `-p`. The client can come after other words, for example after `docker exec db`. */
+function joinedPasswords(command: string, args: readonly string[]): string[] {
+  const line = [command, ...args];
+  const client = line.findIndex((word) => JOINED_PASSWORD.test(word));
+  return client < 0 ? [] : line.slice(client + 1).flatMap((arg) => (/^-p./.test(arg) ? [arg.slice(2).replace(/^=/, "")] : []));
+}
+
 /** This function gives the known secrets of a command: from its arguments, its environment, its input and its caller. */
-export function knownSecrets({ args = [], env = {}, input, secrets = [] }: CommandSecrets): string[] {
-  const found: string[] = inputSecrets(input);
+export function knownSecrets({ command = "", args = [], env = {}, input, secrets = [] }: CommandSecrets): string[] {
+  const found: string[] = [...inputSecrets(input), ...joinedPasswords(command, args)];
   // The line has a flag next to its value, for example `-u user:password`
   found.push(...shapeValues(args.join(" ")));
   args.forEach((arg, at) => {

@@ -70,6 +70,18 @@ describe("the known secrets", () => {
     expect(failureWords("got " + "aB3d".repeat(10))).toBe("got [secret]");
   });
 
+  it("do not have the password that a database client has in one word with -p", () => {
+    const text = `Access denied, the arguments were -p${SECRET}`;
+    for (const command of ["mysql", "/usr/bin/mysqldump", "C:\\db\\mysql.exe", "mariadb-dump"]) {
+      expect(failureWords(text, { command, args: [`-p${SECRET}`, "app"] }), command).not.toContain(SECRET);
+    }
+    expect(failureWords(text, { command: "docker", args: ["exec", "db", "mysql", `-p${SECRET}`] })).not.toContain(SECRET);
+    expect(knownSecrets({ command: "mongodump", args: [`-p=${SECRET}`] })).toContain(SECRET);
+    // The same option of other programs is a port or a path
+    expect(knownSecrets({ command: "psql", args: ["-p54321"] })).not.toContain("54321");
+    expect(knownSecrets({ command: "mkdir", args: ["-parents"] })).not.toContain("arents");
+  });
+
   it("do not have a value of a few letters, but have each secret of the caller", () => {
     vi.stubEnv("FIXTURE_TOKEN", "128");
     expect(failureWords("exit 128")).toBe("exit 128");

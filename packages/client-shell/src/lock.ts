@@ -72,8 +72,11 @@ export type LockVerdict =
   | { readonly kind: "start"; readonly pid: number }
   | { readonly kind: "free"; readonly why: string; readonly reason: LockFreeReason };
 
-/** The class of the reason why a waiter removes a lock. The owner stopped, the lock is too old, or its process ID is in use again. */
-export type LockFreeReason = "owner-stopped" | "stale" | "pid-reused";
+/** The reasons why a waiter removes a lock: the owner stopped, the lock is too old, or its process ID is in use again. */
+export const LOCK_FREE_REASONS = ["owner-stopped", "stale", "pid-reused"] as const;
+
+/** The class of the reason why a waiter removes a lock. */
+export type LockFreeReason = (typeof LOCK_FREE_REASONS)[number];
 
 /** One step of a wait for a lock: a pause, or a question for the start time of a process. */
 export type LockStep = { readonly kind: "pause"; readonly ms: number } | { readonly kind: "start"; readonly pid: number };

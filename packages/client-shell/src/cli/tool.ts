@@ -131,7 +131,7 @@ export interface CliTool {
   call(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
   /** This function runs a command and gives its result. It does not throw: an error gives exit code 1 and its message as `stderr`. */
   run(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
-  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command and a cut output give no `data`. It does not throw. */
+  /** This function runs a command that writes JSON, and gives `data` when `parse` reads the output. A stopped command, a cut output and an output at which `parse` throws give no `data`. It does not throw. */
   runJson(args: readonly string[], options: CliRunOptions, ctx: CliToolContext, parse?: (stdout: string) => unknown): Promise<CliToolJsonOutput>;
   /** This function runs a command and gives its standard output. It throws the tool error for an exit code other than 0, for a stopped command and for a cut output. */
   output(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<string>;
@@ -223,8 +223,13 @@ export function defineCliTool(options: CliToolOptions): CliTool {
     async runJson(args, run, ctx, parse = parseJsonDocument) {
       const result: CliToolJsonOutput = await runCommand(args, run, ctx);
       // The output of a stopped command, and a cut output, are not whole
-      const data = stopWords(result) === undefined && result.truncated?.stdout !== true ? parse(result.stdout) : undefined;
-      if (data !== undefined) result.data = data;
+      if (stopWords(result) !== undefined || result.truncated?.stdout === true) return result;
+      try {
+        const data = parse(result.stdout);
+        if (data !== undefined) result.data = data;
+      } catch {
+        // An output that the function of the caller cannot read has no data, as an output that is not JSON
+      }
       return result;
     },
     output,
