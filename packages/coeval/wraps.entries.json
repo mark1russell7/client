@@ -1,0 +1,18 @@
+{
+  "homes": {
+    "@mark1russell7/coeval": {
+      "./reactions": {
+        "kind": "callback",
+        "reason": "The reactions take a target with methods, and `agreeReactions` takes the function that makes an engine. The result of `reactions` holds methods."
+      },
+      "./reactive": {
+        "kind": "object-output",
+        "reason": "Each function gives a schedule or a library of signals, an object with methods. It works only in the process of its caller."
+      },
+      "./tune": {
+        "kind": "object-output",
+        "reason": "`prepareTuned` gives a plan with methods, and `hotRegions` takes and gives a compiler with methods. `hotParts` reads the counts of such a plan, and no procedure gives these counts."
+      }
+    }
+  }
+}
