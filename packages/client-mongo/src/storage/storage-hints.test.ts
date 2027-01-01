@@ -586,6 +586,16 @@ describe("the rows of the hints for a subscriber with a row condition (CLI-78)",
     expect(carl).toEqual([]);
   });
 
+  it("keeps no row of a document after the delete of its tombstone", async (context) => {
+    const { changes, ann } = await rows(context, { rawWrites: "ignore", untoldRowLimit: 1 });
+    changes.emit("change", update(1, { owner: "bob", _seq: 2 }, undefined, { owner: "ann", _seq: 1 }));
+    changes.emit("change", { _id: { t: 2 }, operationType: "delete", documentKey: { _id: "n1" }, fullDocumentBeforeChange: { _id: "n1", _key: "n1", _tomb: true, _seq: 3 } });
+    // With the row of n1 still there, the row of n2 is over the limit of 1 and gives a reset hint
+    changes.emit("change", { ...update(3, { owner: "bob", _seq: 4 }, undefined), documentKey: { _id: "n2" }, fullDocumentBeforeChange: { _id: "n2", _key: "n2", owner: "ann", _seq: 1 } });
+    await turns();
+    expect(ann).toEqual([]);
+  });
+
   it("gives a reset hint when it cannot keep more rows, and a hint without ids for a document that it cannot read", async (context) => {
     const { changes, ann, logs } = await rows(context, { untoldRowLimit: 1 });
     changes.emit("change", update(1, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "ann", _seq: 1 }));

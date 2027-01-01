@@ -995,6 +995,8 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   /** An update whose document is gone has no hint: the delete event follows. The watcher keeps the row before the update for the hint of that delete. */
   const keepGone = (change: Document, storedId: unknown): void => {
     const before = asDocument(change["fullDocumentBeforeChange"]);
+    // The delete of a tombstone is the end of the document: no hint takes its rows
+    if (change["operationType"] === "delete") return void pastRows.delete(idKey(storedId) ?? "");
     // A document that is there but has no id is no item, so no hint of it follows
     if (change["operationType"] !== "update" || asDocument(change["fullDocument"])) return;
     if (!before) {

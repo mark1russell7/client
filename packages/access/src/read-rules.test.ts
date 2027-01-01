@@ -105,6 +105,15 @@ describe("accessRightsKey", () => {
     );
   });
 
+  it("gives another key when an implicit result of the policy turns the conditions off", async () => {
+    // The role of the group is not in the access lists: a suspended member has no right
+    const roles = new Access({ evaluate: () => true, implicit: (_scope, subject) => (subject.groups?.some((group) => group.role === "suspended") ? [] : undefined) });
+    const lists = (): AccessLists => new Map([["space", { access: [{ principal: "group:g1", rights: ["read"], when: { kind: "memo" } }] }]]);
+    const keyOf = (role: string) => accessRightsKey({ access: roles, lists, scopesOf: () => ["space"], subjectOf: () => ({ user: "u_ana", groups: [{ id: "g1", role }] }) })(call(ana), undefined);
+    expect(await keyOf("suspended")).not.toBe(await keyOf("member"));
+    expect(await keyOf("lead")).toBe(await keyOf("member"));
+  });
+
   it("keeps the key at a change of the rights of another caller, and with the scopes in another order", async () => {
     const mine: AccessEntry = { principal: "user:u_ana", rights: ["read"], when: { kind: "memo" } };
     const before: AccessLists = new Map([["space", { access: [mine] }]]);

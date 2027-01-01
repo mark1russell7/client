@@ -198,12 +198,14 @@ export class Access {
   /**
    * The `when` conditions that can give the subject the right on some documents of the scope, in the
    * order of the list. They come from the list of the scope, or from the first list of its parents.
+   * A defined `implicit` result before that list is final, so it gives no condition.
    */
   conditionsOn(right: Right, scope: string, subject: AccessSubject, lists: AccessLists): unknown[] {
     const seen = new Set<string>();
     let list: AccessList | undefined;
     for (let current: string | undefined = scope; current !== undefined && !seen.has(current) && !list; current = this.#policy.parent?.(current)) {
       seen.add(current);
+      if (this.#policy.implicit?.(current, subject) !== undefined) return [];
       list = lists.get(current);
     }
     return (list?.access ?? [])
