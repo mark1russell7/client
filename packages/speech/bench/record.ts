@@ -16,6 +16,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { isSpecialToken, parseWhisperJson, whisperArgs } from "@procedures/speech";
+import { readWavHeader } from "../src/wav.ts";
 import { NOISE, RATE, SILENT, wavOf } from "../test/recordings.ts";
 
 /** The format of the record. */
@@ -75,9 +76,11 @@ const folder = values.speech === undefined ? undefined : resolve(values.speech);
 const spoken = (folder === undefined ? [] : readdirSync(folder).filter((name) => name.endsWith(".wav")).sort()).map((name) => {
   const file = join(folder!, name);
   const bytes = readFileSync(file);
-  if (bytes.readUInt32LE(24) !== RATE || bytes.readUInt16LE(22) !== 1 || bytes.readUInt16LE(34) !== 16) throw new Error(`record: ${name} is not mono with 16-bit samples at ${RATE} Hz`);
-  const at = bytes.indexOf("data", 12, "latin1") + 8;
-  const samples = Int16Array.from({ length: Math.floor((bytes.length - at) / 2) }, (_, index) => bytes.readInt16LE(at + index * 2));
+  const header = readWavHeader(bytes);
+  // One channel has two bytes for each 16-bit sample
+  if (header?.format !== 1 || header.bitsPerSample !== 16 || header.sampleRate !== RATE || header.byteRate !== RATE * 2) throw new Error(`record: ${name} is not mono with 16-bit samples at ${RATE} Hz`);
+  const end = Math.min(bytes.length, header.start + header.size);
+  const samples = Int16Array.from({ length: Math.floor((end - header.start) / 2) }, (_, index) => bytes.readInt16LE(header.start + index * 2));
   return { name: basename(name, ".wav"), speech: true, slug: `speech-${basename(name, ".wav")}`, file, samples };
 });
 
