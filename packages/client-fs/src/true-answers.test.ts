@@ -114,6 +114,14 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       expect(readdirSync(root)).toEqual(["file"]);
     });
 
+    it("puts a new file in the place of a file that no program holds open", async () => {
+      writeFileSync(at("file"), "old content");
+      const before = statSync(at("file"), { bigint: true }).ino;
+      await call("fs.write", { path: at("file"), content: "new" });
+      expect(statSync(at("file"), { bigint: true }).ino).not.toBe(before);
+      expect(readFileSync(at("file"), "utf8")).toBe("new");
+    });
+
     it.skipIf(WINDOWS)("keeps the permissions, a link and the other names of the file", async () => {
       writeFileSync(at("file"), "old");
       chmodSync(at("file"), 0o640);
