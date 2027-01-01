@@ -1,5 +1,26 @@
 # @procedures/mark
 
+## 0.77.6
+
+### Patch Changes
+
+- Updated dependencies [e1c092a]
+  - @procedures/client@0.77.6
+  - @procedures/mcp-dev-tools@0.77.4
+  - @procedures/crawler@0.77.6
+  - @procedures/highways@0.77.6
+  - @procedures/ireko@0.77.6
+  - @procedures/layout-contract@0.77.6
+  - @procedures/market-sources@0.77.6
+  - @procedures/optional-schema@0.77.6
+  - @procedures/packing@0.77.6
+  - @procedures/render-dsl@0.77.6
+  - @procedures/typeset@0.77.6
+  - @procedures/vex@0.77.6
+  - @procedures/vex-compiler@0.77.6
+  - @procedures/peer@0.77.0
+  - @procedures/netdiag@0.77.2
+
 ## 0.77.5
 
 ### Patch Changes
