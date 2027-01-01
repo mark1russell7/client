@@ -4,7 +4,7 @@
  * answer, so no test uses the network. A test clock moves at each rest, so no test waits.
  */
 
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readlink, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startScriptedServer, type ScriptedReply, type ScriptedServer } from "@mark1russell7/rigor-testkit/http";
@@ -13,7 +13,7 @@ import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { createRegistry, HandleScope, invokePath, isHandleRef, outputValue, tracingInterceptor, type HandleRef, type ProcedureModule } from "@procedures/client";
 import { openCrawler } from "polite-crawler";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { createCrawlerModule, crawlerModule, CRAWLER_HANDLE } from "./module.js";
 
 const page = (title: string, text: string, links: readonly string[] = []): ScriptedReply => ({
@@ -30,17 +30,36 @@ function testClock() {
   return { now, sleep: async (ms: number) => void (moved += ms), move: (ms: number) => void (moved += ms) };
 }
 
+/** This function gives the files below a folder that this process has open. Only Linux shows them, so another system gives none. */
+async function openFilesIn(dir: string): Promise<string[]> {
+  if (process.platform !== "linux") return [];
+  const links = (await readdir("/proc/self/fd")).map((fd) => readlink(`/proc/self/fd/${fd}`).catch(() => ""));
+  return (await Promise.all(links)).filter((path) => path.startsWith(`${dir}/`));
+}
+
+/**
+ * This function makes a folder for one test. Windows does not remove a file that is open (`EBUSY`), and Linux does. Thus
+ * an open file fails the test on Linux too.
+ */
 async function folder(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "procedures-crawler-"));
-  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  onTestFinished(async () => {
+    const open = await openFilesIn(dir);
+    await rm(dir, { recursive: true, force: true });
+    expect(open, "a crawler is open at the removal of its folder").toEqual([]);
+  });
   return dir;
 }
+
+/** The handle scopes of the test. Vitest starts `afterEach` before each `onTestFinished`, so a crawler closes before its folder goes. */
+const scopes: HandleScope[] = [];
+afterEach(async () => void (await Promise.all(scopes.splice(0).map((scope) => scope.end()))));
 
 /** This function gives a caller of the procedures of a module, in one handle scope. */
 function callerOf(module: ProcedureModule) {
   const registry = createRegistry(module);
   const handles = new HandleScope();
-  onTestFinished(async () => void (await handles.end()));
+  scopes.push(handles);
   const call = async (name: string, input: object, signal?: AbortSignal): Promise<Record<string, any>> => {
     const path = ["crawler", name];
     return (await outputValue(await invokePath(path, input, { registry, handles, signal, interceptors: [tracingInterceptor({ onSpan: () => undefined })] }), path)) as Record<string, any>;

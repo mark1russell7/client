@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate as tick } from "node:timers/promises";
@@ -75,8 +75,9 @@ describe("editFile", () => {
   it("does not write the same text", async () => {
     const path = join(folder, "same.txt");
     await writeFile(path, "same");
+    // An old time: a write gives the file the time of today, also on a disk that keeps full seconds only
+    await utimes(path, 1_000_000_000, 1_000_000_000);
     const before = await stat(path);
-    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(await editFile(path, (current) => current)).toEqual({ changed: false, content: "same" });
     const after = await stat(path);
     // A write replaces the file: a new inode and a new time
@@ -119,7 +120,7 @@ describe("editFile", () => {
     expect(await readFile(path, "utf8")).toBe("A=1\nB=2\n");
   });
 
-  it("ignores the case of the letters of a path on Windows", async () => {
+  it("ignores the case of the letters of a path on Windows", { timeout: limitOf(3) }, async () => {
     const original = Object.getOwnPropertyDescriptor(process, "platform")!;
     Object.defineProperty(process, "platform", { ...original, value: "win32" });
     try {

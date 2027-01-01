@@ -20,7 +20,7 @@ import type { CLIMeta, CommandLike } from "./fields.js";
 const RUNS = Number(process.env["FC_RUNS"] ?? 300);
 
 /** The parameters of each property: a seed from the name of the test, and the number of runs. */
-const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`cli-kit argv: ${name}`), numRuns: RUNS });
+const params = <T>(name: string, numRuns = RUNS): fc.Parameters<T> => ({ seed: seedOf(`cli-kit argv: ${name}`), numRuns });
 
 function procedure(path: string[], schema: z.ZodTypeAny, meta: CLIMeta): AnyProcedure {
   return createProcedure()
@@ -114,7 +114,8 @@ describe("the parse of the command line of an input gives the input", () => {
     );
   });
 
-  it("gives the same input for each order of the fields and each form of the arguments", () => {
+  // Three tests share the runs: one test of all the runs took 0.3 to 1.5 s in CI, and one time it passed the limit of 5 s
+  it.each([1, 2, 3])("gives the same input for each order of the fields and each form of the arguments, part %i", (part) => {
     type Case = { value: Input; opts: CommandLineOptions };
     const parsedInput = ({ value, opts }: Case): unknown => asJson(parse(commandLineOf(command, value, opts), opts.readsFiles ?? true).input);
     checkRelations<Case, unknown>(
@@ -130,7 +131,7 @@ describe("the parse of the command line of an input gives the input", () => {
         }),
       ],
       fc.record({ value: input, opts: options }),
-      { parameters: params("relations") },
+      { parameters: params(`relations ${part}`, Math.ceil(RUNS / 3)) },
     );
   });
 

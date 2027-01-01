@@ -5,9 +5,8 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, posix, resolve } from "node:path";
+import { join, posix } from "node:path";
 import { matchesGlob } from "@mark1russell7/files";
 import { glob } from "./glob.js";
 import { GlobInputSchema } from "../../types.js";
@@ -83,24 +82,42 @@ describe("fs.glob with dot: true, after the move", () => {
   });
 });
 
-/** The old walk of `fs.glob` with `dot: true`, before its move to `findEntries`, kept as a fixture. */
-async function oldWalkWithDots(root: string, pattern: string, ignore: readonly string[]): Promise<string[]> {
+/** The entries of each folder of a tree: the path of a folder, and the names in it with `true` for a folder. The root is `""`. */
+type Tree = ReadonlyMap<string, ReadonlyMap<string, boolean>>;
+
+/** This function gives the tree of a list of files. */
+function treeOf(files: readonly string[]): Tree {
+  const tree = new Map<string, Map<string, boolean>>([["", new Map()]]);
+  for (const file of files) {
+    const names = file.split("/");
+    names.forEach((name, depth) => {
+      const isFolder = depth < names.length - 1;
+      tree.get(names.slice(0, depth).join("/"))!.set(name, isFolder);
+      const path = names.slice(0, depth + 1).join("/");
+      if (isFolder && !tree.has(path)) tree.set(path, new Map());
+    });
+  }
+  return tree;
+}
+
+/** The old walk of `fs.glob` with `dot: true`, before its move to `findEntries`, kept as a fixture. It reads a tree in memory. */
+function oldWalkWithDots(tree: Tree, pattern: string, ignore: readonly string[]): string[] {
   const isIgnored = (path: string): boolean => ignore.some((glob) => newMatch(path, glob));
   const folderIgnored = (path: string): boolean => isIgnored(path) || isIgnored(`${path}/`);
   const matches: string[] = [];
-  async function visit(relative: string): Promise<void> {
-    for (const entry of await readdir(relative ? resolve(root, relative) : root, { withFileTypes: true })) {
-      const path = relative ? `${relative}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) {
+  function visit(relative: string): void {
+    for (const [name, isFolder] of tree.get(relative)!) {
+      const path = relative ? `${relative}/${name}` : name;
+      if (isFolder) {
         if (folderIgnored(path)) continue;
         if (newMatch(path, pattern)) matches.push(path);
-        await visit(path);
+        visit(path);
       } else if (newMatch(path, pattern) && !isIgnored(path)) {
         matches.push(path);
       }
     }
   }
-  await visit("");
+  visit("");
   return matches.sort();
 }
 
@@ -120,19 +137,16 @@ describe("the dot walk of fs.glob moves to findEntries of @mark1russell7/files (
     rmSync(root, { recursive: true, force: true });
   });
 
-  // The test makes 297 pairs of walks of the folder. A Windows runner of the nightly run takes 5.0 to 5.1 s for them, over the default limit of 5 s.
-  it("gives the old matches for each pattern and ignore list", { timeout: 30_000 }, async () => {
-    const ignores: string[][] = [[], ["**/.*"], ["a/**"], ["a/*"], ["**/node_modules/**"], [".git/**", "b/?"], ["a/b", "**/*.js"], ["a/[!b]"], ["a/q.ts"]];
-    const literals = [".", "a", "a/q.ts", "a/b", ".git", "node_modules/m", "b/.d/t", "missing"];
-    const differences: string[] = [];
-    for (const pattern of [...patterns, ...literals]) {
-      for (const ignore of ignores) {
-        const before = await oldWalkWithDots(root, pattern, ignore);
-        const after = (await glob(GlobInputSchema.parse({ pattern, cwd: root, dot: true, ignore }))).matches;
-        if (JSON.stringify(before) !== JSON.stringify(after)) differences.push(`${pattern} [${ignore.join(",")}] ${JSON.stringify(before)} ${JSON.stringify(after)}`);
-      }
+  const ignores: string[][] = [[], ["**/.*"], ["a/**"], ["a/*"], ["**/node_modules/**"], [".git/**", "b/?"], ["a/b", "**/*.js"], ["a/[!b]"], ["a/q.ts"]];
+  const literals = [".", "a", "a/q.ts", "a/b", ".git", "node_modules/m", "b/.d/t", "missing"];
+
+  // One test for each pattern, so a test reads the disk nine times and not 297 times. The default limit then stops only a walk that hangs.
+  it.each([...patterns, ...literals])("gives the old matches of %s for each ignore list", async (pattern) => {
+    const tree = treeOf(files);
+    for (const ignore of ignores) {
+      const { matches } = await glob(GlobInputSchema.parse({ pattern, cwd: root, dot: true, ignore }));
+      expect(matches, `the matches with the ignore list [${ignore.join(", ")}]`).toEqual(oldWalkWithDots(tree, pattern, ignore));
     }
-    expect(differences).toEqual([]);
   });
 
   it("matches a pattern that starts with ./ or that is absolute", async () => {

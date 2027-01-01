@@ -31,6 +31,18 @@ async function waitFor(check: () => boolean, time = 5000): Promise<void> {
   }
 }
 
+/**
+ * This function waits until `check` holds in 50 turns of the event loop, one after the other. The two ends of a connection
+ * are in this process, so a turn gives each of them its events. The time of a turn has no effect.
+ */
+async function waitForStable(check: () => boolean): Promise<void> {
+  let turns = 0;
+  await vi.waitUntil(async () => {
+    for (turns = 0; turns < 50 && check(); turns++) await new Promise((resolve) => setImmediate(resolve));
+    return turns === 50 && check();
+  }, { timeout: 10_000, interval: 5 });
+}
+
 /** This function starts a server transport on a free port. `sockets` holds the server side of each connection. */
 async function startServer(options: Omit<WebSocketServerTransportOptions, "server" | "path" | "onConnection">) {
   const http: HttpServer = createServer();
@@ -74,16 +86,26 @@ describe("the flow of the frames of a connection", () => {
       if ((JSON.parse(String(data)) as { type: string }).type === "pong") pongs += 1;
     });
     const count = 1500;
-    sendPings(client, count, 16 * KIB);
-    await waitFor(() => server.sockets[0]?.isPaused === true);
-    await sleep(200);
+    await waitFor(() => server.sockets.length === 1);
     const socket = server.sockets[0]!;
-    // The pause keeps the buffer near the mark, also with 24 MB of frames sent
-    expect(socket.bufferedAmount).toBeLessThan(highWaterMark + 512 * KIB);
-    expect(socket.isPaused).toBe(true);
+    // The largest buffer after each frame that the server read, through the full test
+    let largest = 0;
+    let read = 0;
+    socket.on("message", () => {
+      read += 1;
+      largest = Math.max(largest, socket.bufferedAmount);
+    });
+    sendPings(client, count, 16 * KIB);
+    // The kernel takes a part of the answers, and then the server reads again for a short time. It stops when the kernel is full.
+    await waitForStable(() => socket.isPaused);
+    const readBefore = read;
+    expect(readBefore).toBeLessThan(count);
     client.resume();
     await waitFor(() => pongs === count, 15_000);
-    expect(socket.isPaused).toBe(false);
+    expect(read).toBe(count);
+    // The pause keeps the buffer near the mark, also with 24 MB of frames sent
+    expect(largest).toBeLessThan(highWaterMark + 512 * KIB);
+    await waitFor(() => !socket.isPaused);
     expect(server.disconnects()).toBe(0);
   }, 30_000);
 
@@ -109,14 +131,14 @@ describe("the flow of the frames of a connection", () => {
     });
     sendPings(client, 1500, 16 * KIB);
     await waitFor(() => server.sockets[0]?.isPaused === true);
-    await sleep(100);
     const socket = server.sockets[0]!;
     /** The count of the frames that the socket of the server wrote. The transport keeps it for each connection. */
     const written = (): number => (server.transport as unknown as { flows: WeakMap<WebSocket, { written: number }> }).flows.get(socket)?.written ?? 0;
     /**
      * The client reads until the socket of the server wrote 4 more frames, then it stops until the
-     * server pauses again. A count of the messages that the client read is not sufficient: the
-     * client can read them from its own buffers, and then the server writes no frame.
+     * server pauses again. The caller gives its beat in the same turn, so the server is paused at the beat.
+     * A count of the messages that the client read is not sufficient. The client can read them from its
+     * own buffers, and then the server writes no frame.
      */
     const readSome = async (): Promise<void> => {
       // New pings in each round: the server has frames to read and answers to write
@@ -127,7 +149,6 @@ describe("the flow of the frames of a connection", () => {
       await waitFor(() => written() >= target && client.isPaused);
       stop = () => false;
       await waitFor(() => socket.isPaused);
-      await sleep(100);
     };
     beat(); // 1 missed pong
     // Five beats, more than misses: the socket wrote frames before each one, so the count starts again at 1
@@ -175,13 +196,13 @@ describe("the flow of the frames of a connection", () => {
     const socket = server.sockets[0]!;
     // Each frame is larger than the limit. The kernel keeps a part of the bytes that the peer does
     // not read, and the size of that part changes with the platform: on Windows, 8 MiB fit in it.
-    // The test sends frames until the buffer of the server holds more than the limit.
+    // The test sends frames until the buffer of the server holds more than the limit. All frames go in
+    // one turn of the event loop. When the kernel is full, the buffer gets smaller only in a later turn.
     const data = "x".repeat(2 * 1024 * KIB);
     let frames = 0;
     while (socket.bufferedAmount <= maxBufferedBytes && frames < 32) {
       server.transport.broadcast({ id: `large-${frames}`, type: "event", data });
       frames += 1;
-      await sleep(50);
       // The buffer held at most the limit before the frame, so the server sent the frame
       expect(socket.readyState).toBe(WsClient.OPEN);
       expect(error).not.toHaveBeenCalled();

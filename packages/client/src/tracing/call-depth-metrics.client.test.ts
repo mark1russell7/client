@@ -286,6 +286,8 @@ describe("the retries and the queue wait of a client", () => {
 
   it("records the wait of a call in the queue of the rate limit, on the clock of the limit", async () => {
     const clock = fakeClock();
+    // The calls do not start at the time 0 of the clock: the wait is a difference of two times
+    await clock.advance(7000);
     const client = new Client(transportOf(async function* (message) { yield success(message, 1); })).use(
       createRateLimitMiddleware({ maxRequests: 1, window: ms(1000), strategy: "queue", clock }),
     );
