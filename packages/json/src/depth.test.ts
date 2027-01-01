@@ -6,7 +6,7 @@
  */
 
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { diffJson } from "./diff.js";
 import { equality } from "./equality.js";
 import { mergePatch } from "./merge.js";
@@ -47,15 +47,23 @@ describe("the work does not grow with the square of the depth", () => {
     expect(readsAt(DEEP)).toBe(readsAt(SHALLOW));
   });
 
-  it("mergePatch", () => {
-    const readsAt = (depth: number): number => {
-      const target = watched(depth, {});
+  it("mergePatch: the number of visits of an object is a straight line over the depth", () => {
+    // A copy of a copy does not read the watched member again, so this test counts the lists of keys and members
+    const visitsAt = (depth: number): number => {
+      const target = watched(depth, {}).value;
       let patch: JsonInput = { a: 1 };
       for (let level = 0; level < depth; level++) patch = { in: patch };
-      mergePatch(target.value, patch);
-      return target.reads();
+      const keys = vi.spyOn(Object, "keys");
+      const entries = vi.spyOn(Object, "entries");
+      mergePatch(target, patch);
+      const visits = keys.mock.calls.length + entries.mock.calls.length;
+      keys.mockRestore();
+      entries.mockRestore();
+      return visits;
     };
-    expect(readsAt(DEEP)).toBe(readsAt(SHALLOW));
+    const [one, two, four] = [visitsAt(50), visitsAt(100), visitsAt(200)];
+    expect(two).toBeGreaterThan(one);
+    expect(four - two).toBe(2 * (two - one));
   });
 
   it("mergeThreeWay", () => {

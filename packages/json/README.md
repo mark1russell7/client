@@ -156,7 +156,7 @@ The text of `stringifyCsv`:
 
 - The rows are all arrays or all objects. A field is a string, a finite number, a boolean or null. Null gives an empty field.
 - A field gets quotes when it has the delimiter, a quote or a line break. A row with one empty field gets quotes, so that the parse keeps the row.
-- A byte order mark at the start of the first field gets quotes too, because the parse removes a mark at the start of the text.
+- A byte order mark at the start of the first field gets quotes too. Without them, the parse removes the mark.
 - A row with no field is an error. In a text with a row of names, a row with more fields than names is an error. An equal name two times is an error too.
 - For objects, the first row has the names of the columns. The default columns are the keys, in the order that the rows first give them.
 - `columns` selects the keys and gives their order. For arrays, `columns` is the first row. `header: false` removes the row of names.
