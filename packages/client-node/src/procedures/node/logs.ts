@@ -12,11 +12,9 @@
  * the subscription of the stream from the process registry.
  */
 
+import { stripVTControlCharacters } from "node:util";
 import type { NodeLogItem, NodeLogsInput, NodeLogsOutput } from "../../types.js";
 import { processManager } from "../../process-manager.js";
-
-// The CSI and OSC escape sequences of terminals (colors, styles, links), as client-shell removes them
-const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 
 /** The last `count` lines of a text. A line end at the end of the text does not count as a line. */
 export function lastLines(text: string, count: number): string {
@@ -48,7 +46,7 @@ export async function nodeLogs(input: NodeLogsInput, ctx: NodeLogsContext = {}):
   }
   if (input.follow) return followLogs(input, ctx.signal);
   let output = processManager.output(input.processId);
-  if (input.stripAnsi) output = output.replace(ANSI, "");
+  if (input.stripAnsi) output = stripVTControlCharacters(output);
   if (input.lines !== undefined) output = lastLines(output, input.lines);
   const result: NodeLogsOutput = { processId: info.processId, status: info.status, output };
   if (info.exitCode !== undefined) result.exitCode = info.exitCode;
@@ -57,7 +55,7 @@ export async function nodeLogs(input: NodeLogsInput, ctx: NodeLogsContext = {}):
 
 /** The lines of a process: the kept output, the new lines and the exit. */
 async function* followLogs(input: NodeLogsInput, signal: AbortSignal | undefined): AsyncGenerator<NodeLogItem, void, undefined> {
-  const clean = (line: string): string => (input.stripAnsi ? line.replace(ANSI, "") : line);
+  const clean = (line: string): string => (input.stripAnsi ? stripVTControlCharacters(line) : line);
   // The start of a line that has no line end yet, for each stream
   const partial = { stdout: "", stderr: "" };
   for await (const item of processManager.follow(input.processId, { backlog: true, signal })) {
