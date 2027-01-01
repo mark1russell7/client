@@ -1,15 +1,17 @@
 /**
  * The child process of the HTTP heap test: a host and four clients in one process, over loopback.
  *
- * `node --expose-gc --import tsx bench/http-heap-arm.ts --calls <n> --windows <n> [--leak <object|pointer>] [--gate]`
+ * `node --expose-gc --import tsx bench/http-heap-arm.ts --calls <n> --windows <n> [--leak <object|pointer|table>] [--gate]`
  *
- * It sends `calls` calls as a warm-up, then `calls` calls in each window. Before the first window, in the middle
+ * It sends `calls` calls as a warm-up, then `calls` calls in each window. Before the first window, after `middleWindow`
  * and after the last window, the process is at rest and it takes a heap snapshot. The line of the result has the bytes
- * for each call in each half of the windows, and `objectsPerCall` is the least of the two. The steps are the steps of the soak (`src/soak.test.ts`): values, streams that the reader stops,
- * calls that the caller aborts, and quiet streams. With `--leak object`, the handler keeps one small object for each
- * call, and with `--leak pointer` it keeps only one pointer, so a test can show that the gate finds a leak. With `--gate`, the exit code is 1 when the run is above a limit of
- * `http-heap-limit.ts`: the growth of the objects, and, in a long run, the growth after the engine has its lists.
- * The field `failures` names each such limit.
+ * for each call in each of the two parts, and `objectsPerCall` is the least of the two. The steps are the steps of the
+ * soak (`src/soak.test.ts`): values, streams that the reader stops, calls that the caller aborts, and quiet streams.
+ *
+ * With `--leak`, the handler keeps something for each call, so a test can show that the gate finds a leak: a small
+ * `object`, a `pointer` in a list, or a number in a `table`. With `--gate`, the exit code is 1 when the run is above a
+ * limit of `http-heap-limit.ts`: the growth of the objects, and, in a long run, the growth after the engine has its
+ * lists. The field `failures` names each such limit.
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -29,13 +31,13 @@ import { createRegistry } from "../src/procedures/module.js";
 import { pathToMethod } from "../src/server/method.js";
 import { ProcedureServer } from "../src/server/procedure-server.js";
 import { heapGrowth, heapSizes, type HeapSizes, type HeapSnapshot } from "./heap-growth.js";
-import { heapFailures, leakPerCall, tailPerCall } from "./http-heap-limit.js";
+import { heapFailures, leakPerCall, middleWindow, tailPerCall } from "./http-heap-limit.js";
 
-const { values } = parseArgs({ options: { calls: { type: "string", default: "10000" }, windows: { type: "string", default: "2" }, leak: { type: "string" }, gate: { type: "boolean", default: false } } });
+const { values } = parseArgs({ options: { calls: { type: "string", default: "10000" }, windows: { type: "string", default: "4" }, leak: { type: "string" }, gate: { type: "boolean", default: false } } });
 const calls = Number(values.calls);
 const windows = Number(values.windows);
-if (!Number.isInteger(calls) || calls < 1 || !Number.isInteger(windows) || windows < 2) throw new RangeError("--calls is a whole number from 1, and --windows is a whole number from 2");
-if (values.leak !== undefined && values.leak !== "object" && values.leak !== "pointer") throw new RangeError("--leak is object or pointer");
+if (!Number.isInteger(calls) || calls < 1 || !Number.isInteger(windows) || windows < 3) throw new RangeError("--calls is a whole number from 1, and --windows is a whole number from 3");
+if (values.leak !== undefined && !["object", "pointer", "table"].includes(values.leak)) throw new RangeError("--leak is object, pointer or table");
 const gc = (globalThis as { gc?: () => void }).gc;
 if (gc === undefined) throw new Error("this process needs --expose-gc");
 
@@ -45,8 +47,7 @@ process.setSourceMapsEnabled(false);
 
 const CLIENTS = 4;
 const kept: object[] = [];
-/** True when the next call reads one error stack. The first window does it, so a run always shows a source map that Node.js keeps. */
-let stackDue = false;
+const table = new Set<number>();
 const sleep = (time: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, time));
 
 /** This function waits `time` milliseconds, or until the signal aborts. */
@@ -72,11 +73,9 @@ const registry = createRegistry({
       .output(z.number())
       .meta({ effects })
       .handler(async ({ n }) => {
-        if (values.leak !== undefined) kept.push(values.leak === "object" ? { n } : effects);
-        if (stackDue) {
-          stackDue = false;
-          void new Error("One stack in the window").stack;
-        }
+        if (values.leak === "object") kept.push({ n });
+        if (values.leak === "pointer") kept.push(effects);
+        if (values.leak === "table") table.add(table.size);
         return n;
       })
       .build(),
@@ -158,14 +157,12 @@ const sizesIn = (file: string): HeapSizes => heapSizes(JSON.parse(readFileSync(f
 
 await send();
 await rest();
-/** The snapshots before the windows, in the middle and after the windows. */
+/** The snapshots before the windows, after the middle window and after the last one. */
 const files = [writeHeapSnapshot(join(folder, "0.heapsnapshot"))];
-/** The number of windows before the middle. */
-const middle = Math.floor(windows / 2);
+const middle = middleWindow(windows);
 let used = await rest();
 /** The growth of `heapUsed` in each window, in bytes for each call */
 const perWindow: number[] = [];
-stackDue = true;
 for (let window = 0; window < windows; window++) {
   await send();
   const now = await rest();
@@ -179,11 +176,11 @@ for (let window = 0; window < windows; window++) {
 }
 const [before, between, after] = files.map(sizesIn) as [HeapSizes, HeapSizes, HeapSizes];
 const growth = heapGrowth(before, after);
-const objectsPerHalf = [heapGrowth(before, between).objects / (calls * middle), heapGrowth(between, after).objects / (calls * (windows - middle))] as const;
+const objectsPerPart = [heapGrowth(before, between).objects / (calls * middle), heapGrowth(between, after).objects / (calls * (windows - middle))] as const;
 rmSync(folder, { recursive: true, force: true });
 const total = calls * windows;
-const objectsPerCall = leakPerCall(objectsPerHalf);
+const objectsPerCall = leakPerCall(objectsPerPart);
 const run = { calls, objectsPerCall, perWindow };
 const failures = heapFailures(run);
-console.log(`http-heap ${JSON.stringify({ calls, windows, objectsPerCall, objectsPerHalf, enginePerCall: growth.engine / total, tailPerCall: tailPerCall(run), perWindow, failures, top: growth.top })}`);
+console.log(`http-heap ${JSON.stringify({ calls, windows, objectsPerCall, objectsPerPart, enginePerCall: growth.engine / total, tailPerCall: tailPerCall(run), perWindow, failures, top: growth.top })}`);
 process.exit(values.gate && failures.length > 0 ? 1 : 0);

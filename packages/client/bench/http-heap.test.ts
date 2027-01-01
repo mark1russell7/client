@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { readTwice, type TwiceRead } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { heapGrowth, heapSizes, type HeapSnapshot } from "./heap-growth.js";
-import { HEAP_WINDOW_CALLS, HEAP_WINDOWS, heapFailures, leakPerCall, OBJECT_BYTES_PER_CALL, TAIL_BYTES_PER_CALL, tailPerCall } from "./http-heap-limit.js";
+import { HEAP_WINDOW_CALLS, HEAP_WINDOWS, heapFailures, leakPerCall, middleWindow, OBJECT_BYTES_PER_CALL, TAIL_BYTES_PER_CALL, tailPerCall } from "./http-heap-limit.js";
 
 /** This function gives a snapshot with these nodes: the type, the name and the size of each one. */
 function snapshotOf(nodes: ReadonlyArray<readonly [type: string, name: string, size: number]>): HeapSnapshot {
@@ -40,7 +40,7 @@ describe("heapGrowth", () => {
 
 /**
  * This function reads the growth of the objects with `readTwice` of rigor-bench. Two tables can double in one run, one in each
- * half, and they give the same bytes for each number of calls. An object of each call grows with the calls. So a first read
+ * part, and they give the same bytes for each number of calls. An object of each call grows with the calls. So a first read
  * above the limit has no outcome: it gets one second read with two times the calls, and the limit stays the same.
  */
 function objectsRead<Run extends { readonly objectsPerCall: number }>(read: (windows: number) => Promise<Run>): Promise<TwiceRead<Run>> {
@@ -60,32 +60,53 @@ describe("the second read of the heap gate", () => {
   });
 });
 
-describe("the two halves of the heap gate", () => {
-  const half = (HEAP_WINDOW_CALLS * HEAP_WINDOWS) / 2;
-  const perCall = (bytes: number): number => heapGrowth(heapSizes(snapshotOf([])), heapSizes(snapshotOf([["array", "", bytes]]))).objects / half;
+describe("the two parts of the heap gate", () => {
+  /** This function gives the calls of each part of a run, without the warm-up. */
+  const callsOf = (windows: number): [number, number] => [middleWindow(windows) * HEAP_WINDOW_CALLS, (windows - middleWindow(windows)) * HEAP_WINDOW_CALLS];
+  const bytesOf = (bytes: number): number => heapGrowth(heapSizes(snapshotOf([])), heapSizes(snapshotOf([["array", "", bytes]]))).objects;
 
   it.each([
     ["the first read", 139_264],
     ["the second read", 200_704],
-  ])("pass a table that doubles in one half, with the bytes of %s of the red run of 2027-01-01", (_name, bytes) => {
-    expect(perCall(bytes)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
-    expect(leakPerCall([perCall(bytes), 0])).toBe(0);
-    expect(leakPerCall([0, perCall(bytes)])).toBe(0);
+  ])("pass a table that doubles in one part, with the bytes of %s of the red run of 2027-01-01", (_name, bytes) => {
+    const [first, second] = callsOf(HEAP_WINDOWS);
+    for (const parts of [[bytesOf(bytes) / first, 0], [0, bytesOf(bytes) / second]] as const) {
+      expect(Math.max(...parts)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
+      expect(leakPerCall(parts)).toBe(0);
+    }
   });
 
-  /** This function gives the bytes of a list with one pointer for each call. V8 gives a full list room for half of its length more, and 16. */
-  function listBytes(calls: number): number {
-    let room = 0;
-    while (room < calls) room += 1 + Math.floor((room + 1) / 2) + 16;
-    return 8 * room;
-  }
+  it("make the number of calls two times as large or more in each part", () => {
+    for (let windows = 3; windows <= 12; windows++) {
+      const middle = middleWindow(windows) + 1;
+      expect([windows, middle >= 2, windows + 1 >= 2 * middle]).toEqual([windows, true, true]);
+    }
+  });
 
-  it.each([HEAP_WINDOWS, 2 * HEAP_WINDOWS])("fail for a list that keeps one pointer of 8 bytes for each call, with %i windows", (windows) => {
+  /** The bytes of a list of pointers. V8 gives a full list room for half of its length more, and 16. */
+  const listBytes = (entries: number): number => {
+    let room = 0;
+    while (room < entries) room += 1 + Math.floor((room + 1) / 2) + 16;
+    return 8 * room;
+  };
+  /** The bytes of a `Set`. V8 gives a full table two times the room: two words for each entry, and one bucket for two entries. */
+  const tableBytes = (entries: number): number => {
+    let room = 4;
+    while (room < entries) room *= 2;
+    return 20 * room;
+  };
+
+  it.each([
+    ["a list of pointers of 8 bytes", listBytes, HEAP_WINDOWS],
+    ["a list of pointers of 8 bytes", listBytes, 2 * HEAP_WINDOWS],
+    ["a table", tableBytes, HEAP_WINDOWS],
+    ["a table", tableBytes, 2 * HEAP_WINDOWS],
+  ])("fail for %s with one entry or more for each call (%#)", (_name, sizeOf, windows) => {
+    const [first, second] = callsOf(windows);
     // A part of the calls of the arm are streams and aborted calls, which do not reach the handler that leaks
-    for (const part of [1, 0.96]) {
-      const at = [1, 1 + windows / 2, 1 + windows].map((window) => listBytes(Math.floor(part * window * HEAP_WINDOW_CALLS))) as [number, number, number];
-      const calls = (windows / 2) * HEAP_WINDOW_CALLS;
-      expect(leakPerCall([(at[1] - at[0]) / calls, (at[2] - at[1]) / calls])).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
+    for (const perCall of [0.96, 1, 2, 3, 5]) {
+      const [start, middle, end] = [HEAP_WINDOW_CALLS, HEAP_WINDOW_CALLS + first, HEAP_WINDOW_CALLS + first + second].map((calls) => sizeOf(Math.floor(perCall * calls))) as [number, number, number];
+      expect(leakPerCall([(middle - start) / first, (end - middle) / second]), `${perCall} entries`).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
     }
   });
 });
@@ -122,11 +143,11 @@ describe.runIf(process.env["CI"])("the heap of the HTTP path", () => {
     return JSON.parse(stdout.split("http-heap ").at(-1)!) as { objectsPerCall: number; top: unknown };
   };
 
-  it("keeps no object of a call, and the same gate finds a handler that keeps an object or one pointer", async () => {
-    // Each process measures its own heap at rest, so the three can run at the same time
-    const [run, object, pointer] = await Promise.all([objectsRead((windows) => child(windows)), child(HEAP_WINDOWS, "--leak", "object"), child(HEAP_WINDOWS, "--leak", "pointer")]);
+  it("keeps no object of a call, and the same gate finds a handler that keeps an object, a pointer or a number", async () => {
+    // Each process measures its own heap at rest, so they can run at the same time
+    const kinds = ["object", "pointer", "table"];
+    const [run, ...leaks] = await Promise.all([objectsRead((windows) => child(windows)), ...kinds.map((kind) => child(HEAP_WINDOWS, "--leak", kind))]);
     expect(run.read.objectsPerCall, JSON.stringify(run)).toBeLessThan(OBJECT_BYTES_PER_CALL);
-    expect(object.objectsPerCall, JSON.stringify(object)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
-    expect(pointer.objectsPerCall, JSON.stringify(pointer)).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
+    for (const [index, leak] of leaks.entries()) expect(leak.objectsPerCall, `${kinds[index]} ${JSON.stringify(leak)}`).toBeGreaterThan(OBJECT_BYTES_PER_CALL);
   }, 300_000);
 });

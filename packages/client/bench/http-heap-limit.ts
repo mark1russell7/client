@@ -3,27 +3,30 @@ import { gateLimit } from "../test/failure-limit.js";
 /**
  * The most growth of the objects of the program for each HTTP call, in bytes. One pointer takes 8 bytes, so a structure
  * that keeps one entry for each call is above the limit. The limit is for the value of `leakPerCall`.
- *
- * Runs of `HEAP_WINDOWS` windows on Node.js 26 (2027-01-01): 10 runs with no leak gave -0.81 to 0.22 bytes, 10 runs with
- * `--leak pointer` gave 8.09 to 9.31, and two runs with `--leak object` gave 39.2 and 39.6.
  */
 export const OBJECT_BYTES_PER_CALL = 4;
 
 /** The calls of one window of the test, and of its warm-up. */
 export const HEAP_WINDOW_CALLS = 8000;
 
-/**
- * The windows of a run before its verdict, two in each half. A half of one window is too short: a list of pointers takes
- * room for half of its length at each growth, so a full window can pass with no growth of a list that leaks.
- */
+/** The windows of a run before its verdict. The middle is after the first window, thus the parts have one window and three. */
 export const HEAP_WINDOWS = 4;
 
 /**
- * This function gives the growth of the objects that a leak explains, in bytes for each call: the least growth of the two
- * halves of one run. A leak grows in each half. A table that doubles one time grows in one half only.
+ * This function gives the number of windows before the middle snapshot. There, a run has half of its calls or a little less, with the
+ * warm-up, so the number of calls becomes two times as large or more in each of the two parts. A list or a table that leaks takes
+ * more room than it needs, a `Map` up to two times. Thus a shorter part can pass with no growth of a structure that leaks.
  */
-export function leakPerCall(halves: readonly [first: number, second: number]): number {
-  return Math.min(...halves);
+export function middleWindow(windows: number): number {
+  return Math.floor((windows + 1) / 2) - 1;
+}
+
+/**
+ * This function gives the growth of the objects that a leak explains, in bytes for each call: the least growth of the two
+ * parts of one run. A leak grows in each part. A table that doubles one time grows in one part only.
+ */
+export function leakPerCall(parts: readonly [first: number, second: number]): number {
+  return Math.min(...parts);
 }
 
 /** The growth of the engine ends after this number of calls, with the warm-up. */
