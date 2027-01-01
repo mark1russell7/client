@@ -458,7 +458,7 @@ describe("the rows of the hints for a subscriber with a row condition (CLI-78)",
     expect(carl).toEqual([]);
   });
 
-  it("gives the delete again at the adoption of a raw write that had a hint already", async (context) => {
+  it("gives a hint without ids at the adoption of another process, for a raw write that had a hint already", async (context) => {
     // Another process adopts: a client that pulls by number sees the write after the adoption only
     const { changes, ann, bob, carl } = await rows(context, { rawWrites: "ignore" });
     changes.emit("change", update(1, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "ann", _seq: 1 }));
@@ -466,13 +466,53 @@ describe("the rows of the hints for a subscriber with a row condition (CLI-78)",
     expect(ann).toMatchObject([gone]);
     changes.emit("change", update(2, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
     await turns();
-    expect(ann).toMatchObject([gone, gone]);
+    expect(ann).toMatchObject([gone, noIds]);
     expect(bob).toEqual([{ changed: ["n1"], deleted: [] }, { changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
-    expect(carl).toEqual([]);
-    // The hint with the version ends the past rows
+    expect(carl).toEqual([noIds]);
     changes.emit("change", update(3, { text: "new", _seq: 3 }, { owner: "bob", text: "new", _seq: 3 }, { owner: "bob", _seq: 2 }));
     await turns();
     expect(ann).toHaveLength(2);
+  });
+
+  it("gives the delete again at the adoption of a raw write that did not fit in the queue", async (context) => {
+    const { storage, changes, ann, carl } = await rows(context, { adoptQueueLimit: 1 });
+    let end = (): void => undefined;
+    vi.spyOn(storage as unknown as { adoptRawAll: (raws: readonly unknown[]) => Promise<unknown[]> }, "adoptRawAll").mockImplementation(async (raws) => {
+      await new Promise<void>((resolve) => (end = resolve));
+      return raws.map(() => "adopted");
+    });
+    const other = (id: string, at: number): Document => ({ ...update(at, { owner: "bob" }, { _id: id, _key: id, owner: "bob", _seq: 1 }, { _id: id, _key: id, owner: "bob", _seq: 1 }), documentKey: { _id: id } });
+    // One adoption runs and one waits: the raw write of n1 gets its hint now
+    changes.emit("change", other("n2", 1));
+    await turns();
+    changes.emit("change", other("n3", 2));
+    changes.emit("change", update(3, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    changes.emit("change", update(4, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone, gone]);
+    expect(carl).toEqual([]);
+    end();
+  });
+
+  it("gives a hint without ids at the tombstone of a raw delete that another process adopts", async (context) => {
+    const { changes, ann } = await rows(context, { rawWrites: "ignore" });
+    changes.emit("change", { _id: { t: 1 }, operationType: "delete", documentKey: { _id: "n1" }, fullDocumentBeforeChange: { _id: "n1", _key: "n1", owner: "ann", _seq: 1 } });
+    changes.emit("change", { _id: { t: 2 }, operationType: "insert", documentKey: { _id: "n1" }, fullDocument: { _id: "n1", _key: "n1", _tomb: true, _seq: 2 } });
+    await turns();
+    expect(ann).toMatchObject([gone, noIds]);
+  });
+
+  it("skips an own write after a raw write with rawWrites: ignore, and keeps no row of a document without an id", async (context) => {
+    const { db, changes, bob } = await rows(context, { rawWrites: "ignore", untoldRowLimit: 1 });
+    noteOwnNumbers(db, "fake_notes", 2, 2);
+    changes.emit("change", update(1, { text: "raw" }, { owner: "bob", text: "raw", _seq: 1 }, { owner: "bob", _seq: 1 }));
+    changes.emit("change", update(2, { text: "own", _seq: 2 }, { owner: "bob", text: "own", _seq: 2 }, { owner: "bob", text: "raw", _seq: 1 }));
+    // Two documents that are no items: with a kept row for each one, the limit of 1 gives a reset hint
+    for (const id of [7, 8]) changes.emit("change", { _id: { t: id }, operationType: "update", documentKey: { _id: id }, updateDescription: { updatedFields: { a: 1 }, removedFields: [] }, fullDocument: { _id: id, a: 1 }, fullDocumentBeforeChange: { _id: id } });
+    await turns();
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [] }]);
   });
 
   it("gives the ids of each raw write with rawWrites: ignore, also after more than 8 of them", async (context) => {

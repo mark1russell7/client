@@ -62,11 +62,11 @@
  * - The hint of an adopted raw write is the event of the adoption, and the image before that event
  *   has the raw write already. So the watcher keeps each row of the document since its last hint
  *   with a version, and the next one carries them: a reader of the collection can have each one.
- *   A hint without a version does not end them, because `changes(since)` does not have that write
- *   yet. The row before a document of the sweep is unknown. Over 8 rows of a document, they are
- *   unknown. When an own write comes before the adoption, the watcher does not skip its event. The
- *   watcher keeps the rows of at most 10,000 documents. Over that limit, it drops them all, and
- *   each of their partitions gets one reset hint.
+ *   Over 8 rows of a document, they are unknown. When an own write comes before the adoption, the
+ *   watcher does not skip its event. The watcher keeps the rows of at most 10,000 documents. Over
+ *   that limit, it drops them all, and each of their partitions gets one reset hint.
+ * - The event of an adoption with no kept row has an unknown row before it: the sweep, a refused
+ *   adoption, or the adoption of another process with `rawWrites: "ignore"`.
  * - After an error of the stream, the watcher opens the stream again after a backoff, from the
  *   resume token of the last event: it loses no change. When the server does not have the token
  *   any more, or the collection was dropped or renamed, the watcher cannot know what it missed: it
@@ -280,10 +280,9 @@ interface AdoptJob {
  */
 type RowBefore = Document | null | undefined;
 
-/** The past rows of one document that its next hints need. */
+/** The rows that a document had before its raw writes, until the hint with their version. */
 interface PastRows {
   readonly rows: RowBefore[];
-  readonly told: RowBefore[];
   readonly partition: string | undefined;
 }
 
@@ -302,11 +301,15 @@ interface ChangeRows {
   /** The document after the change, or undefined for a deleted document. */
   readonly after: Document | undefined;
   readonly before: RowBefore;
+  /** True for the event of an adoption: its row before has the raw write already. */
+  readonly adoption?: boolean;
 }
 
 /** The fields of the storage that the change of an item reads. */
 const SEQ = "_seq";
 const KEY = "_key";
+/** The storage fields that an adoption sets. It can set the partition fields too. */
+const ADOPTION_FIELDS: ReadonlySet<string> = new Set([SEQ, KEY, "_kid", "_ord", "_kpf"]);
 
 /** The codes of the errors after which the server does not know the resume token: the watcher opens a new stream and publishes a gap. */
 export const LOST_TOKEN_CODES: ReadonlySet<number> = new Set([260, 280, 286]);
@@ -364,6 +367,22 @@ function seqOf(doc: Document | undefined): number | undefined {
 /** The row before a change event: an insert has none, and the other events tell it with the image only. */
 function rowBefore(change: Document): RowBefore {
   return change["operationType"] === "insert" ? null : asDocument(change["fullDocumentBeforeChange"]);
+}
+
+/**
+ * True when a write of the storage looks as the adoption of a raw write: an update that sets only the fields that an adoption
+ * sets, or a new tombstone with no document before it. The row before the raw write is then not in the event.
+ */
+function isAdoption(change: Document, item: StorageChange, form: StoredForm): boolean {
+  if (change["operationType"] === "insert") return item.deleted;
+  const update = asDocument(change["updateDescription"]);
+  if (change["operationType"] !== "update" || !update) return false;
+  const removed = update["removedFields"];
+  if (Array.isArray(removed) && removed.length > 0) return false;
+  const others = Object.keys(asDocument(update["updatedFields"]) ?? {}).filter((path) => !ADOPTION_FIELDS.has(path));
+  if (others.length === 0) return true;
+  const partitionFields = form.partitionFields(item.partition);
+  return others.every((path) => Object.hasOwn(partitionFields, path));
 }
 
 /** The new `_seq` of a write of the storage, read from the event, or undefined for a raw write. */
@@ -599,9 +618,8 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   /** True after the set of the redo was full, until it is empty: the log tells it once. */
   let redoFull = false;
   /**
-   * The past rows of each document with a raw write, by the key of the stored id. `rows` has the rows that no hint told.
-   * `told` has the rows that a hint without a version told: a reader that pulls by number does not see that write yet.
-   * A hint without a version takes `rows`. A hint with a version takes the two, and ends them.
+   * The rows of each document with a raw write that waits for its adoption, by the key of the stored id. The next hint of
+   * the document takes them. A hint that goes out before the adoption leaves them for the hint with the version.
    */
   const pastRows = new Map<string, PastRows>();
   /** The keys of the documents that the sweep cannot place: the next sweeps leave them. */
@@ -632,34 +650,22 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     }
   };
 
-  /** This function gives the past rows of a document. Over the limit of documents, the old ones end with one reset hint for each partition. */
-  const pastRowsOf = (key: string, partition: string | undefined): PastRows => {
-    const known = pastRows.get(key);
-    if (known) return known;
+  /**
+   * This function keeps the row before a change that gets no hint of its own, after the older rows of the document. Over the
+   * limit of documents, the old rows end with one reset hint for each partition.
+   */
+  const keepUntold = (storedId: unknown, before: RowBefore, partition: string | undefined): void => {
+    const key = idKey(storedId);
+    if (key === undefined) return;
+    const past = pastRows.get(key);
+    if (past) return addRow(past.rows, before);
     if (pastRows.size >= untoldLimit) {
-      const ended = new Set([...pastRows.values()].map((past) => past.partition));
+      const ended = new Set([...pastRows.values()].map((one) => one.partition));
       pastRows.clear();
       // Each subscriber reads the rows again after these writes, so it needs no past row of them
       for (const one of ended) send(one, resetHint());
     }
-    const past: PastRows = { rows: [], told: [], partition };
-    pastRows.set(key, past);
-    return past;
-  };
-
-  /** This function keeps the row before a change that gets no hint of its own, after the older rows of the document. */
-  const keepUntold = (storedId: unknown, before: RowBefore, partition: string | undefined): void => {
-    const key = idKey(storedId);
-    if (key !== undefined) addRow(pastRowsOf(key, partition).rows, before);
-  };
-
-  /** This function keeps a row that the next hint with a version tells again, or for the first time. */
-  const keepTold = (storedId: unknown, rows: readonly RowBefore[], partition: string | undefined): void => {
-    const key = idKey(storedId);
-    if (key === undefined) return;
-    const past = pastRowsOf(key, partition);
-    for (const row of rows) addRow(past.told, row);
-    past.rows.length = 0;
+    pastRows.set(key, { rows: [before], partition });
   };
 
   /** The image of one row: an empty map for an unknown row. The filter of a subscriber reads it, so a hint with no such subscriber decodes nothing. */
@@ -673,15 +679,14 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     }
   };
 
-  /** The hint of a change of an item, with its rows. A raw write that the storage does not adopt has no version. */
-  const publishItem = (item: StorageChange, rows: ChangeRows): void => {
+  /** The hint of a change of an item, with its rows. A raw write that the storage does not adopt has no version. With `adoptedLater`, the past rows stay for the hint of the adoption. */
+  const publishItem = (item: StorageChange, rows: ChangeRows, adoptedLater = false): void => {
     if (stopped) return;
     if (partitions.size < MAX_GAP_PARTITIONS) partitions.add(item.partition);
     const key = idKey(rows.storedId);
     const past = key === undefined ? undefined : pastRows.get(key);
-    const [before, ...later] = [...(item.raw || !past ? [] : past.told), ...(past?.rows ?? []), rows.before];
-    if (item.raw) keepTold(rows.storedId, [before, ...later], item.partition);
-    else if (key !== undefined) pastRows.delete(key);
+    const [before, ...later] = past ? [...past.rows, rows.before] : rows.adoption ? [undefined, rows.before] : [rows.before];
+    if (key !== undefined && !adoptedLater) pastRows.delete(key);
     let afterImage: ReadonlyMap<string, HintRowState> | undefined;
     let beforeImage: ReadonlyMap<string, HintRowState> | undefined;
     let betweenImages: readonly ReadonlyMap<string, HintRowState>[] | undefined;
@@ -703,7 +708,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   };
 
   /** The hint of a raw write that the storage does not adopt now. */
-  const publishRaw = ({ item, raw, before }: AdoptJob): void => publishItem(item, { storedId: raw.storedId, after: raw.after, before });
+  const publishRaw = ({ item, raw, before }: AdoptJob, adoptedLater = false): void => publishItem(item, { storedId: raw.storedId, after: raw.after, before }, adoptedLater);
 
   /** The partitions of the subscribed topics of the bus and of `gapPartitions`. */
   const extraPartitions = (into: Set<string | undefined>): void => {
@@ -864,7 +869,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
       full = true;
       if (remember(job)) {
         // The hint of a raw write of a change event goes out now, without a version. Its adoption gives the version.
-        if (job.kind === undefined) publishRaw(job);
+        if (job.kind === undefined) publishRaw(job, true);
       } else {
         // The sweep finds the documents without _seq. A write of the sweep had no hint.
         sweepWanted = true;
@@ -920,8 +925,6 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
           if (!item.raw) continue;
           count++;
           const job: AdoptJob = { item, raw: { storedId: doc["_id"], seq: undefined, after: doc }, tries: 0, kind: "sweep" };
-          // No event tells the row before this write, so the event of its adoption cannot tell who lost the row
-          keepTold(doc["_id"], [undefined], item.partition);
           waits.push(new Promise<void>((resolve) => enqueue({ ...job, done: resolve })));
         }
         await Promise.all(waits);
@@ -992,7 +995,8 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   /** An update whose document is gone has no hint: the delete event follows. The watcher keeps the row before the update for the hint of that delete. */
   const keepGone = (change: Document, storedId: unknown): void => {
     const before = asDocument(change["fullDocumentBeforeChange"]);
-    if (change["operationType"] !== "update") return;
+    // A document that is there but has no id is no item, so no hint of it follows
+    if (change["operationType"] !== "update" || asDocument(change["fullDocument"])) return;
     if (!before) {
       // No image: only the document that waits for a hint needs to know that one of its rows is unknown
       const waits = pastRows.get(idKey(storedId) ?? "");
@@ -1020,7 +1024,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     const storedId = asDocument(change["documentKey"])?.["_id"];
     if (!item) return keepGone(change, storedId);
     if (source.partition !== undefined && item.partition !== source.partition) return;
-    const rows: ChangeRows = { storedId, after: type === "delete" ? undefined : asDocument(change["fullDocument"]), before: rowBefore(change) };
+    const rows: ChangeRows = { storedId, after: type === "delete" ? undefined : asDocument(change["fullDocument"]), before: rowBefore(change), adoption: !item.raw && isAdoption(change, item, source.form) };
     if (!item.raw) {
       // The event of a write of this process: the collection procedures publish it. They do not know the row before a raw write that no hint told.
       const known = skipOwn && own !== undefined && item.seq !== undefined && own.take(item.seq, item.partition);
