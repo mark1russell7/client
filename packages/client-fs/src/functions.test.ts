@@ -11,7 +11,7 @@ import { copy, glob, mkdir, move, read, readdir, rm, write } from "./index.js";
 import { rootedHandlers } from "./handlers.js";
 import { readOpenFile } from "./procedures/fs/read.js";
 import { listFolder } from "./procedures/fs/readdir.js";
-import { ReaddirOutputSchema } from "./types.js";
+import { ReaddirOutputSchema, StatOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
 const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "", rival: "", gone: "" }));
@@ -128,6 +128,9 @@ describe("fs.readdir", () => {
       ["link", "symlink", "file", 5],
     ]);
     expect(ReaddirOutputSchema.parse(output)).toEqual(output);
+    // Only an entry of a list has the type symlink, so the contract of fs.stat does not change
+    expect(StatOutputSchema.safeParse({ ...output.entries[1]?.stats, type: "other" }).success).toBe(true);
+    expect(StatOutputSchema.safeParse({ ...output.entries[1]?.stats, type: "symlink" }).success).toBe(false);
   });
 
   it("keeps an entry with no stats when its target is gone, and gives the other entries", async () => {

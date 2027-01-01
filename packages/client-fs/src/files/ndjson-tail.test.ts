@@ -321,10 +321,10 @@ describe.each(forms)("%s and maxLineBytes", (_name, heal) => {
     expect((await heal(path, { maxLineBytes: 1024 })).action).toBe("truncated");
   });
 
-  it.each([Number.NaN, -1, -5])("refuses the limit %s, and the file does not change", async (maxLineBytes) => {
+  it.each([Number.NaN, -1, -5, -Infinity])("refuses the limit %s, and the file does not change", async (maxLineBytes) => {
     const text = `${line(1)}{"n":2`;
     await writeFile(path, text);
-    await expect(heal(path, { maxLineBytes })).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG });
+    await expect(heal(path, { maxLineBytes })).rejects.toMatchObject({ code: NDJSON_LINE_TOO_LONG, lineBytes: 0 });
     expect(await readFile(path, "utf8")).toBe(text);
   });
 
