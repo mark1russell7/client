@@ -40,9 +40,12 @@ type ValidationResult: .#ValidationResult
 YamlParseInput: .#YamlParseInput
 type YamlParseOptions: .#YamlParseOptions
 YamlParseOutput: .#YamlParseOutput
+YamlParseWarning: .#YamlParseWarning
 YamlStringifyInput: .#YamlStringifyInput
 type YamlStringifyOptions: .#YamlStringifyOptions
 YamlStringifyOutput: .#YamlStringifyOutput
+type YamlWarning: .#YamlWarning
+type YamlWarningCode: .#YamlWarningCode
 applyPatch: .#applyPatch
 arrayIndex: .#arrayIndex
 assertJson: .#assertJson
@@ -329,11 +332,23 @@ export interface YamlParseInput {
 ### .#YamlParseOptions
 export interface YamlParseOptions {
     readonly all?: boolean | undefined;
+    readonly onWarning?: ((warning: YamlWarning) => void) | undefined;
 }
 
 ### .#YamlParseOutput
 export interface YamlParseOutput {
     value?: unknown;
+    warnings?: YamlParseWarning[] | undefined;
+    warningCount?: number | undefined;
+}
+
+### .#YamlParseWarning
+export interface YamlParseWarning {
+    code: "NUMBER_CHANGED" | "TAG_DROPPED" | "DIRECTIVE_IGNORED";
+    message: string;
+    line: number;
+    column: number;
+    document?: number | undefined;
 }
 
 ### .#YamlStringifyInput
@@ -355,6 +370,21 @@ export interface YamlStringifyOptions {
 export interface YamlStringifyOutput {
     text: string;
 }
+
+### .#YamlWarning
+export interface YamlWarning {
+    readonly code: YamlWarningCode;
+    readonly message: string;
+    readonly line: number;
+    readonly column: number;
+    readonly document?: number | undefined;
+}
+
+### .#YamlWarningCode
+export type YamlWarningCode =
+"NUMBER_CHANGED"
+ | "TAG_DROPPED"
+ | "DIRECTIVE_IGNORED";
 
 ### .#applyPatch
 export declare function applyPatch(value: JsonValue, operations: readonly PatchOperation[]): JsonValue;

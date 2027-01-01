@@ -104,7 +104,22 @@ const YamlParseInputSchema = z.object({
   all: z.boolean().optional().describe("True: the text can have more than one document, and value is the list of documents"),
 });
 
-const YamlParseOutputSchema: z.ZodType<YamlParseOutput> = z.object({ value: json("The JSON value of the text") });
+const YamlParseOutputSchema: z.ZodType<YamlParseOutput> = z.object({
+  value: json("The JSON value of the text"),
+  warnings: z
+    .array(
+      z.object({
+        code: z.enum(["NUMBER_CHANGED", "TAG_DROPPED", "DIRECTIVE_IGNORED"]).describe("The kind of the change"),
+        message: z.string().describe("The change"),
+        line: z.number().describe("The line of the value, from 1"),
+        column: z.number().describe("The column of the value, from 1"),
+        document: z.number().optional().describe("With all: the number of the document, from 0"),
+      }),
+    )
+    .optional()
+    .describe("The values that JSON could not keep: the first 100. Absent: JSON has each value"),
+  warningCount: z.number().optional().describe("The number of all warnings, when there are more than 100"),
+});
 
 const YamlStringifyInputSchema = z.object({
   value: json("The JSON value to write"),

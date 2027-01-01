@@ -106,17 +106,27 @@ function notJson(value: unknown): string | undefined {
  * Pointer of the part. `label` starts the message: the procedure and the field.
  */
 export function assertJson(value: unknown, label: string): asserts value is JsonValue {
-  const stack: Array<{ value: unknown; tokens: (string | number)[] }> = [{ value, tokens: [] }];
-  const seen = new Set<object>();
+  // An entry with `leave` comes after the parts of its object. Only an object that is still open is a cycle.
+  const stack: Array<{ value: unknown; tokens: (string | number)[]; leave?: boolean }> = [{ value, tokens: [] }];
+  const open = new Set<object>();
+  const done = new Set<object>();
   while (stack.length > 0) {
-    const { value: current, tokens } = stack.pop()!;
+    const { value: current, tokens, leave } = stack.pop()!;
+    if (leave === true) {
+      open.delete(current as object);
+      done.add(current as object);
+      continue;
+    }
     const problem = notJson(current);
     if (problem !== undefined) {
       throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" is ${problem}, which JSON does not have`);
     }
     if (current === null || typeof current !== "object") continue;
-    if (seen.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
-    seen.add(current);
+    // One object can be at more than one place. Its parts are JSON already.
+    if (done.has(current)) continue;
+    if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
+    open.add(current);
+    stack.push({ value: current, tokens, leave: true });
     if (Array.isArray(current)) {
       for (let index = current.length - 1; index >= 0; index--) stack.push({ value: current[index], tokens: [...tokens, index] });
     } else {

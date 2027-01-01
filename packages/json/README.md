@@ -98,11 +98,20 @@ The check ignores `format` and the other annotations, as the standard tells. The
 
 - The parse uses YAML 1.2 with the core schema of the [`yaml`](https://www.npmjs.com/package/yaml) package.
 - The parse gives only JSON values. `.inf` and `.nan` are errors. A map or a list as a key is an error.
-- A key that is a number, a boolean or null becomes its text.
+- A key that is a number, a boolean or null becomes its text in the document: `3.10` stays `3.10`, and `0777` stays `0777`. An empty key becomes `null`.
+- Two keys with the same text are an error, for example `1` and `"1"`. In a JSON object, the second value takes the place of the first value.
+- The merge key `<<` of YAML 1.1 stays a key with the name `<<`. The parse does not merge the map.
+- A value that JSON cannot keep gives an entry in the output field `warnings`, with a code, a message, a line and a column. The field is absent when JSON has each value.
+  - `NUMBER_CHANGED`: the number type of JavaScript cannot hold the digits. An integer is exact up to 9007199254740991. Put a longer identifier in quotes.
+  - `TAG_DROPPED`: the value lost a tag, for example `!Ref`.
+  - `DIRECTIVE_IGNORED`: the parse does not know a directive of the document.
+- `warnings` has the first 100 entries. With more entries, `warningCount` gives their number. The function `parseYaml` gives each warning to its option `onWarning`.
 - The explicit YAML 1.1 tags (`!!binary`, `!!timestamp`) give their text.
 - The parse refuses more than 100 aliases, because many aliases can fill the memory. It also refuses a duplicate key.
 - `all: true` reads more than one document and gives the list of documents.
 - The text of `yaml.stringify` is YAML 1.2, and a YAML 1.1 reader reads the same value. A string that YAML 1.1 reads as another type is in double quotes, for example `yes`, `no`, `on`, a date or `0777`.
+- A character that a YAML 1.1 reader refuses or changes is an escape in double quotes, for example U+0085 or U+007F. A tab in a text of one line is an escape too.
+- A long text in double quotes stays on one line, because a fold can change its spaces. A text with more than one line is a literal block (`|`) or is in double quotes.
 - `yaml.parse` of the text of `yaml.stringify` gives the value again. A property test with random JSON values examines this rule.
 - A strict YAML 1.1 reader reads a number with an exponent and without a fraction as a string, for example `1e+21`.
 
