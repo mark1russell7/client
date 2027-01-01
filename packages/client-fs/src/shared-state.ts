@@ -10,7 +10,6 @@
  */
 
 import type { AsyncLocalStorage } from "node:async_hooks";
-import type { RunningEdit } from "./files/edit.js";
 import type { KeyedLock } from "./files/lock.js";
 import type { Hold, HoldLock } from "./root-hold.js";
 
@@ -24,8 +23,6 @@ interface SharedState {
   keys: KeyedLock;
   /** The paths of `editFile()`. */
   paths: KeyedLock;
-  /** The edit whose transform runs now, through its async work. */
-  edits: AsyncLocalStorage<RunningEdit>;
 }
 
 /** The place of the state on `globalThis`. */

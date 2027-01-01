@@ -105,8 +105,6 @@ export type ExistsInput = z.infer<typeof ExistsInputSchema>;
 export const FileType = {
   File: "file",
   Directory: "directory",
-  /** A symlink in the list of `fs.readdir`. `fs.stat` gives the type of the target. */
-  Symlink: "symlink",
   Other: "other",
 } as const;
 
@@ -188,7 +186,7 @@ export interface ReaddirEntry {
   name: string;
   /** Full path */
   path: string;
-  /** Type of the entry: file, directory, symlink, or other */
+  /** Type of the entry: file, directory, or other. A symlink has the type other. */
   type: FileType;
   /** Stats if includeStats was true. For a symlink, they are the stats of its target. An entry that is gone has no stats. */
   stats?: StatOutput | undefined;
@@ -361,7 +359,7 @@ export interface ReadJsonOutput {
 // Loose objects: a field that a schema does not name stays in the result (a strict schema would
 // remove it when the output is validated).
 
-const fileType = z.enum(FileType).describe("file, directory, symlink (only in the list of a folder) or other");
+const fileType = z.enum(FileType).describe("file, directory or other");
 
 export const StatOutputSchema: z.ZodType<StatOutput> = z.looseObject({
   path: z.string().describe("The path"),

@@ -3,7 +3,6 @@
  * the text and writes it with `writeFileAtomic()`, while it holds the lock of the path.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathKey } from "@mark1russell7/files";
@@ -30,30 +29,6 @@ export interface EditFileResult {
 
 /** The function that changes the text. It gives the new text, or `undefined` to write nothing. */
 export type EditTransform<Current> = (current: Current) => string | undefined | PromiseLike<string | undefined>;
-
-/** The error code of an edit in the transform of an edit of the same path. */
-const NESTED_EDIT = "ERR_FS_NESTED_EDIT";
-
-/** An edit that runs, and the edit whose transform started it. */
-export interface RunningEdit {
-  readonly key: string;
-  readonly outer: RunningEdit | undefined;
-  /** This flag is false after the end of the edit, so work that its transform left behind can edit the path. */
-  active: boolean;
-}
-
-/** This function gives the keys of the active edits, from `edit` to the first one. */
-function activeKeys(edit: RunningEdit | undefined): string[] {
-  const keys: string[] = [];
-  for (let at = edit; at !== undefined; at = at.outer) if (at.active) keys.push(at.key);
-  return keys;
-}
-
-/** This function gives the error of an edit in the transform of an edit of the same path. Each of the two waits for the other. */
-function nestedEdit(path: string): Error {
-  const message = `editFile: an edit of ${JSON.stringify(path)} runs in the transform of an edit of the same file. Return the new text from the transform.`;
-  return Object.assign(new Error(message), { code: NESTED_EDIT, path });
-}
 
 /**
  * The key of the lock of a path. The key is absolute, with the real path of the folder. On Windows and
@@ -89,8 +64,7 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
  * - The function reads the file. A missing file gives `options.initial`, or `undefined`.
  * - Then it waits for `transform` and writes its text with `writeFileAtomic()`.
  * - A transform that gives the same text, or `undefined`, writes nothing. For a missing file, the text `initial` is new, so the function makes the file.
- * - An edit of the same path in `transform` waits for its own end, so it is an error with the code `ERR_FS_NESTED_EDIT`.
- *   This is also true when `transform` does not wait for it. Start such an edit after the end of this one.
+ * - Do not wait for an edit of the same path in `transform`. Each of the two edits then waits for the other.
  * - Two paths of the same file share the lock, also when the case of the letters is not the same on Windows or macOS.
  *
  * The lock is in the process. It does not stop another process. The options of `writeFileAtomic()` apply to the write,
@@ -116,23 +90,15 @@ export async function editFile(
   const { initial, signal, ...write } = options;
   const target = resolve(path);
   const pathLock = sharedState("paths", () => new KeyedLock());
-  const running = sharedState("edits", () => new AsyncLocalStorage<RunningEdit>());
-  // The start of the call decides, because the outer edit can end while the key waits for the disk
-  const outer = running.getStore();
-  const outerKeys = activeKeys(outer);
-  const key = await lockKeyOf(target);
-  if (outerKeys.includes(key)) throw nestedEdit(target);
-  const edit: RunningEdit = { key, outer, active: true };
-  const release = await pathLock.acquire(key, { signal });
+  const release = await pathLock.acquire(await lockKeyOf(target), { signal });
   try {
     const encoding = write.encoding ?? "utf8";
     const current = await readOrUndefined(target, encoding);
-    const next = await running.run(edit, () => change(current ?? initial));
+    const next = await change(current ?? initial);
     if (next === undefined || next === current) return { changed: false, content: current };
     await writeFileAtomic(target, next, { ...write, encoding });
     return { changed: true, content: next };
   } finally {
-    edit.active = false;
     release();
   }
 }

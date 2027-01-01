@@ -279,10 +279,10 @@ const nextSeq = lastLine === undefined ? 0 : JSON.parse(lastLine).seq + 1;
 - Without `lastLine`, the function reads one byte of a file that ends in a newline. With `lastLine`, it also reads the last line.
 - `healNdjsonTailSync()` makes the same repairs, with the same options, the same result and the same errors.
 
-A last line that is longer than `maxLineBytes` stops the function, and the file does not change. The error is a `RangeError` with the code `ERR_NDJSON_LINE_TOO_LONG`, also the export `NDJSON_LINE_TOO_LONG`. Its fields `maxLineBytes` and `path` give the limit and the file. The function stops at the limit, so the field `lineBytes` is only a lower bound of the length.
+A last line that is longer than `maxLineBytes` stops the function, and the file does not change. The error is a `RangeError` with the code `ERR_NDJSON_LINE_TOO_LONG`, also the export `NDJSON_LINE_TOO_LONG`. Its fields `lineBytes`, `maxLineBytes` and `path` give the length, the limit and the file.
 
 ```text
-A line at the end of ./ledger.ndjson has at least 1048577 bytes, more than the limit maxLineBytes (1048576 bytes). Set the option maxLineBytes to a larger number, or to Infinity for no limit. The file did not change.
+A line at the end of ./ledger.ndjson has 15728640 bytes, more than the limit maxLineBytes (1048576 bytes). Set the option maxLineBytes to 15728640 or more, or to Infinity for no limit. The file did not change.
 ```
 
 The function does not cut or skip a long line, because that removes data from the file. For records of more than 16 MiB, set a larger `maxLineBytes`. The value `Infinity` turns the limit off. Then the function keeps all of the last line in memory.
@@ -315,7 +315,7 @@ await editFile("./.env", (text) => `${text}TOKEN=abc\n`, { initial: "" });
 
 - A missing file gives `initial`, or `undefined` without it.
 - A transform that gives the same text or `undefined` writes nothing. For a missing file, the text of `initial` is new, so the function makes the file.
-- An edit of the same file in the transform gives the code `ERR_FS_NESTED_EDIT`, because it waits for its own end. This is also true when the transform does not wait for it: start such an edit after the outer edit.
+- Do not wait for an edit of the same file in the transform. Each of the two edits then waits for the other.
 - The options of `writeFileAtomic()` apply to the write, also `tempName`.
 - On Windows and macOS, the lock ignores the case of the letters of the path.
 
@@ -460,7 +460,6 @@ interface StatOutput {
 const FileType = {
   File: "file",
   Directory: "directory",
-  Symlink: "symlink",        // Only in the list of fs.readdir
   Other: "other"
 } as const;
 ```
@@ -577,7 +576,7 @@ interface ReaddirOutput {
 interface ReaddirEntry {
   name: string;              // Entry name
   path: string;              // Full path
-  type: FileType;            // "file" | "directory" | "symlink" | "other"
+  type: FileType;            // "file" | "directory" | "other". A symlink has the type "other"
   stats?: StatOutput;        // If includeStats=true
 }
 ```
