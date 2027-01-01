@@ -3,7 +3,8 @@
  *
  * Find files matching glob pattern
  *
- * The matches are relative to `cwd` (or absolute with `absolute: true`), with "/" separators.
+ * The matches are relative to `cwd`, with "/" separators. With `absolute: true`, they are absolute paths
+ * with the separator of the system, as the paths of the other procedures.
  * `ignore` removes the matches of its patterns and does not enter the folders that they match.
  *
  * Before, `ignore` was stripped by the input schema, and `absolute` and `dot` had no effect:
@@ -63,8 +64,7 @@ async function findMatches(input: GlobInput, signal?: AbortSignal): Promise<Glob
     for await (const match of nodeGlob(pattern, { cwd: root, exclude: [...ignore] })) {
       throwIfStopped(signal, GLOB);
       const path = toPosix(match);
-      // The exclude list of node:fs prunes folders. This check also covers the Node versions
-      // that ignore it.
+      // The exclude list of node:fs prunes folders. It does not remove each match of an ignore pattern.
       if (!ignored(path, ignore)) relative.push(path);
     }
   }

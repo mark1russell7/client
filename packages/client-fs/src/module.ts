@@ -1,10 +1,8 @@
 /**
  * Module (no side effects): the procedures of this package as data, for `createRegistry()`.
  *
- * Procedure Registration for filesystem operations
- *
- * Registers fs.* procedures with the client system.
- * This file is referenced by package.json's client.procedures field.
+ * An import of this file registers nothing. The `./register` entry registers the procedures, and the
+ * field `client.procedures` of package.json names that entry.
  *
  * `fsModule` operates on each path. `createFsModule({ root })` gives the same procedures, and
  * each path of their input must be in the root (roadmap R33, `root.ts`). `confineToRoot()` gives
@@ -271,7 +269,7 @@ const fsTempProcedure = createProcedure()
   .input(FsTempInputSchema)
   .output(FsTempOutputSchema)
   .meta({
-    description: "Make a temporary folder",
+    description: "Make a temporary folder. The caller removes it with fs.rm.",
     args: [],
     shorts: {},
     output: "json",

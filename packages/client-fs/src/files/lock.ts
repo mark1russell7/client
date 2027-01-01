@@ -37,8 +37,8 @@ interface Queue {
   /** The waiters, in the order of their calls. An aborted waiter leaves the set at once. */
   readonly waiters: Set<Waiter>;
   /**
-   * The next waiter. One iterator goes through the set one time, so a grant does not look at the waiters
-   * again, and a long queue costs the same for each waiter.
+   * The next waiter. One iterator goes through the set one time, so a grant does not look at the waiters again.
+   * Each waiter of a long queue costs the same.
    */
   readonly order: Iterator<Waiter, undefined>;
 }

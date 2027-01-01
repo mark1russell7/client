@@ -97,6 +97,7 @@ rootRulesOf: .#rootRulesOf
 ## ./root (dist/root.d.ts): names
 
 DEFAULT_ROOT_WAIT_MS: ./root#DEFAULT_ROOT_WAIT_MS
+EntryInRootOptions: ./root#EntryInRootOptions
 type HoldOptions: ./root#HoldOptions
 HoldRootOptions: ./root#HoldRootOptions
 type HoldWaitOptions: ./root#HoldWaitOptions
@@ -259,7 +260,7 @@ export declare function confineFsProcedures(registry: ProcedureRegistry, root: s
 export declare function confineToRoot(registry: ProcedureRegistry, root: string, options?: ConfineOptions): ConfinedRegistry;
 
 ### .#copy
-export declare function copy(input: CopyInput, ctx?: StopContext): Promise<CopyOutput>;
+export declare function copy(input: z.input<typeof CopyInputSchema>, ctx?: StopContext): Promise<CopyOutput>;
 
 ### .#createFsModule
 export declare function createFsModule(options?: FsModuleOptions): ProcedureModule;
@@ -289,7 +290,7 @@ export declare function fsWatch(input: FsWatchInput, signal?: AbortSignal): Asyn
 export declare function fsWriteJson(input: FsWriteJsonInput, ctx?: StopContext): Promise<FsWriteJsonOutput>;
 
 ### .#glob
-export declare function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput>;
+export declare function glob(input: z.input<typeof GlobInputSchema>, ctx?: StopContext): Promise<GlobOutput>;
 
 ### .#healNdjsonTail
 export declare function healNdjsonTail(path: string, options?: HealNdjsonTailOptions): Promise<NdjsonTailResult>;
@@ -301,25 +302,25 @@ export declare function healNdjsonTailSync(path: string, options?: HealNdjsonTai
 export declare function isOutsideRoot(error: unknown): boolean;
 
 ### .#mkdir
-export declare function mkdir(input: MkdirInput, ctx?: StopContext): Promise<MkdirOutput>;
+export declare function mkdir(input: z.input<typeof MkdirInputSchema>, ctx?: StopContext): Promise<MkdirOutput>;
 
 ### .#move
-export declare function move(input: MoveInput, ctx?: StopContext): Promise<MoveOutput>;
+export declare function move(input: z.input<typeof MoveInputSchema>, ctx?: StopContext): Promise<MoveOutput>;
 
 ### .#read
-export declare function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput>;
+export declare function read(input: z.input<typeof ReadInputSchema>, ctx?: StopContext): Promise<ReadOutput>;
 
 ### .#readJson
 export declare function readJson(input: ReadJsonInput, ctx?: StopContext): Promise<ReadJsonOutput>;
 
 ### .#readdir
-export declare function readdir(input: ReaddirInput, ctx?: StopContext): Promise<ReaddirOutput>;
+export declare function readdir(input: z.input<typeof ReaddirInputSchema>, ctx?: StopContext): Promise<ReaddirOutput>;
 
 ### .#registerFsProcedures
 export declare function registerFsProcedures(registry?: ProcedureRegistry, options?: FsModuleOptions): void;
 
 ### .#rm
-export declare function rm(input: RmInput, ctx?: StopContext): Promise<RmOutput>;
+export declare function rm(input: z.input<typeof RmInputSchema>, ctx?: StopContext): Promise<RmOutput>;
 
 ### .#rootDecisionOf
 export declare function rootDecisionOf(procedure: Pick<AnyProcedure, "path" | "metadata" | "handler">): RootDecision;
@@ -338,10 +339,15 @@ export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, o
 export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options: LockSkipOptions): Promise<LockOutcome<T>>;
 
 ### .#write
-export declare function write(input: WriteInput, ctx?: StopContext): Promise<WriteOutput>;
+export declare function write(input: z.input<typeof WriteInputSchema>, ctx?: StopContext): Promise<WriteOutput>;
 
 ### ./root#DEFAULT_ROOT_WAIT_MS
 export declare const DEFAULT_ROOT_WAIT_MS = 60000;
+
+### ./root#EntryInRootOptions
+export interface EntryInRootOptions {
+    readonly leadsOut?: boolean | undefined;
+}
 
 ### ./root#HoldOptions
 export interface HoldOptions extends HoldWaitOptions {
@@ -370,7 +376,7 @@ export interface ResolvedRoot {
 export type RootHoldMode = "shared" | "exclusive";
 
 ### ./root#entryInRoot
-export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string>;
+export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options?: EntryInRootOptions): Promise<string>;
 
 ### ./root#holdRoot
 export declare function holdRoot<T>(root: string, mode: RootHoldMode, work: (root: ResolvedRoot) => T | PromiseLike<T>, options?: HoldRootOptions): Promise<T>;

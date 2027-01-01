@@ -34,9 +34,9 @@ export type ReadInput = z.infer<typeof ReadInputSchema>;
 export interface ReadOutput {
   /** File content */
   content: string;
-  /** File path */
+  /** File path, as the input gives it. With a root, it is the absolute path. */
   path: string;
-  /** File size in bytes */
+  /** Stats of the file after the read */
   stats: StatOutput;
 }
 

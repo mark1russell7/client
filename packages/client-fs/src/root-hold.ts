@@ -111,6 +111,11 @@ export class HoldLock {
   private readonly held = new Set<Hold>();
   private waiters: Waiter[] = [];
 
+  /** The number of the calls that wait. A test uses it to know that a call waits. */
+  get waiting(): number {
+    return this.waiters.length;
+  }
+
   /**
    * This method tells if a hold can start now. A hold of a caller is not an obstacle. A waiter that
    * waits for such a caller is not an obstacle either, because the caller ends after this call.

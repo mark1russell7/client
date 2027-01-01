@@ -6,6 +6,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { pathKey } from "@mark1russell7/files";
 import { writeFileAtomic, type WriteFileAtomicOptions } from "@mark1russell7/files/atomic";
 import { isNoEntry } from "../path-error.js";
 import { sharedState } from "../shared-state.js";
@@ -41,7 +42,7 @@ export interface RunningEdit {
   active: boolean;
 }
 
-/** This function refuses an edit of a path in the transform of an edit of the same path: each of the two waits for the other. */
+/** This function refuses an edit of a path in the transform of an edit of the same path. Each of the two waits for the other. */
 function refuseNested(key: string, path: string, outer: RunningEdit | undefined): void {
   for (let edit = outer; edit !== undefined; edit = edit.outer) {
     if (!edit.active || edit.key !== key) continue;
@@ -51,8 +52,9 @@ function refuseNested(key: string, path: string, outer: RunningEdit | undefined)
 }
 
 /**
- * The key of the lock of a path. The key is absolute, with the real path of the folder. On Windows,
- * the case of the letters is not significant. The function does not follow a symlink of the file.
+ * The key of the lock of a path. The key is absolute, with the real path of the folder. On Windows and
+ * macOS, the case of the letters is not significant. On macOS, an accented letter can also be one
+ * character or two. The function does not follow a symlink of the file.
  */
 async function lockKeyOf(absolute: string): Promise<string> {
   let folder = dirname(absolute);
@@ -62,7 +64,9 @@ async function lockKeyOf(absolute: string): Promise<string> {
     // A folder that does not exist keeps its path. The write then fails.
   }
   const key = join(folder, basename(absolute));
-  return process.platform === "win32" ? key.toLowerCase() : key;
+  const { platform } = process;
+  if (platform !== "win32" && platform !== "darwin") return key;
+  return pathKey(platform === "darwin" ? key.normalize() : key, platform);
 }
 
 /** The text of the file, or `undefined` when the file does not exist. Another error is an error. */
@@ -80,9 +84,9 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
  *
  * - The function reads the file. A missing file gives `options.initial`, or `undefined`.
  * - Then it waits for `transform` and writes its text with `writeFileAtomic()`.
- * - A transform that gives the same text, or `undefined`, writes nothing.
- * - An edit of the same path in `transform` is an error with the code `ERR_FS_NESTED_EDIT`, because it waits for its own end.
- * - Two paths of the same file share the lock, also when the case of the letters is not the same on Windows.
+ * - A transform that gives the same text, or `undefined`, writes nothing. For a missing file, the text `initial` is new, so the function makes the file.
+ * - An edit of the same path in `transform` waits for its own end, so it is an error with the code `ERR_FS_NESTED_EDIT`.
+ * - Two paths of the same file share the lock, also when the case of the letters is not the same on Windows or macOS.
  *
  * The lock is in the process. It does not stop another process. The options of `writeFileAtomic()` apply to the write,
  * also `tempName` and the `0o600` temporary file of a secret file.

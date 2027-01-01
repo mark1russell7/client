@@ -13,7 +13,7 @@ import { readOpenFile } from "./procedures/fs/read.js";
 import { ReaddirOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
-const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false }));
+const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[] }));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -31,6 +31,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     }
   }) as typeof actual.stat;
   const list = (async (...args: Parameters<typeof actual.readdir>) => {
+    calls.folders.push(String(args[0]));
     const entries = await actual.readdir(...args);
     return calls.disorder ? [...entries].reverse() : entries;
   }) as unknown as typeof actual.readdir;
@@ -41,7 +42,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "client-fs-functions-"));
-  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false });
+  Object.assign(calls, { realpath: 0, stats: 0, together: 0, disorder: false, folders: [] });
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -138,6 +139,15 @@ describe("the memory of fs.read", () => {
 });
 
 describe("the search under a root", () => {
+  it("opens no folder that an ignore pattern matches", async () => {
+    for (const path of ["src/a", "skip/deep/deeper"]) mkdirSync(join(root, path), { recursive: true });
+    writeFileSync(join(root, "src", "a", "x.txt"), "");
+    writeFileSync(join(root, "skip", "deep", "x.txt"), "");
+    const { matches } = await rootedHandlers(root).glob({ pattern: "**/*.txt", absolute: false, dot: false, ignore: ["skip/**"] });
+    expect(matches).toEqual(["src/a/x.txt"]);
+    expect(calls.folders.map((path) => relative(root, path).replaceAll("\\", "/")).sort()).toEqual(["", "src", "src/a"]);
+  });
+
   it("reads no real path for an entry that is not a symlink", async () => {
     for (let index = 0; index < 50; index++) {
       mkdirSync(join(root, `d${index}`));
