@@ -104,7 +104,7 @@ describe.skipIf(process.platform === "win32")("speech.say", () => {
     const { settings, runs } = host({ version: "python" });
     const read = async (own: VoiceHostOptions, input: object): Promise<unknown> => all(await say({ ...settings, ...own }, { text: "a", ...input }));
     await expect(read({ voice: undefined }, {})).rejects.toThrow(/no voice of its own/);
-    await expect(read({}, { voice: "de_DE-no" })).rejects.toThrow(/voice de_DE-no is not on this host/);
+    await expect(read({}, { voice: "de_DE-no" })).rejects.toThrow(/voice is not on this host/);
     await expect(read({ executable: join(temp, "no-piper") }, {})).rejects.toThrow(/piper is not on this host/);
     expect(readdirSync(runs)).toEqual([]);
   });
@@ -116,6 +116,15 @@ describe("the sentences", () => {
     const lines = sentencesOf(words.join(" "));
     expect(lines).toHaveLength(3);
     expect(lines.join(" ").split(" ")).toEqual(words);
+  });
+
+  it("cuts a long text with no spaces, and one word that is too long, and keeps each character", () => {
+    for (const text of ["今日は天気がいいので、".repeat(200), "a".repeat(1000)]) {
+      const lines = sentencesOf(text);
+      expect(lines.length).toBeGreaterThan(2);
+      expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(400);
+      expect(lines.join("")).toBe(text);
+    }
   });
 
   it("puts each sentence on one line, and gives the engine no phonemes of a text", () => {
@@ -139,7 +148,7 @@ describe("the search of the voice engine", () => {
     expect(findVoiceEngine("x", files("/a/x.onnx", "/a/x.onnx.json"))).toBeUndefined();
     expect(findVoiceEngine("x", files("/bin/piper"))).toBeUndefined();
     expect(findVoiceEngine("x", { ...files("/a/x.onnx", "/a/x.onnx.json"), executable: "/no/piper" })).toBeUndefined();
-    expect(() => requireVoiceEngine({ file: "/v/y.onnx" }, files("/bin/piper", "/v/y.onnx"))).toThrow(/\/v\/y\.onnx is not on this host/);
+    expect(() => requireVoiceEngine({ file: "/v/y.onnx" }, files("/bin/piper", "/v/y.onnx"))).toThrow(expect.objectContaining({ voice: "/v/y.onnx", searched: ["/v/y.onnx"] }));
   });
 });
 

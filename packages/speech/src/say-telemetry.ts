@@ -1,6 +1,7 @@
 /**
  * The telemetry of an answer aloud. The spans of the call and of the engine come from `@procedures/client` and
- * `@procedures/shell`. No text and no name of a voice goes into it.
+ * `@procedures/shell`. This package puts no text and no name of a voice into it. The error of a
+ * failed run has the last lines of the engine, as the error of each other command.
  */
 
 import { metrics } from "@opentelemetry/api";

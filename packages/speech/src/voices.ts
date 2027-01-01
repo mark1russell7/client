@@ -41,19 +41,22 @@ export interface VoiceEngineFiles {
   readonly voice: string;
 }
 
-/** The error of a voice that is not on the host. */
+/** The error of a voice that is not on the host. A span records the message, so the name of the voice is only in `voice`. */
 export class VoiceMissingError extends Error {
   /** The code of the error, for a check without `instanceof`. */
   readonly code = "SPEECH_VOICE_MISSING" as const;
+  /** The name or the path of the voice. */
+  readonly voice: string;
   /** The paths that the search examined, in order. */
   readonly searched: readonly string[];
   override readonly name: string = "VoiceMissingError";
 
   constructor(voice: string, searched: readonly string[]) {
     super(
-      `The voice ${voice} is not on this host. The search examined ${searched.length} paths. A voice is two files: <name>.onnx and <name>.onnx.json. ` +
+      `The voice is not on this host. The search examined ${searched.length} paths. A voice is two files: <name>.onnx and <name>.onnx.json. ` +
         `Put them in the folder of ${VOICE_FOLDER_ENV}.`,
     );
+    this.voice = voice;
     this.searched = searched;
   }
 }

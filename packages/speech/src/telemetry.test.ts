@@ -57,6 +57,7 @@ describeCallTelemetry(
       { path: ["speech", "transcribe"], input: { file: `${SECRET}.wav`, speaker: SECRET, modelFile }, commands: ["whisper-cli"], secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },
       { path: ["speech", "say"], input: { text: SECRET, voiceFile }, commands: ["piper"], secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },
       { path: ["speech", "say"], input: { text: [SECRET] }, error: "VALIDATION_ERROR", secret: SECRET },
+      { path: ["speech", "say"], input: { text: "One.", voiceFile: join(folder, `no-${SECRET}.onnx`) }, error: "SPEECH_VOICE_MISSING", secret: SECRET },
       { path: ["speech", "transcribe"], input: { file: [SECRET] }, error: "VALIDATION_ERROR", secret: SECRET },
     ],
   },

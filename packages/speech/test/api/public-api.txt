@@ -285,6 +285,7 @@ export interface VoiceHostOptions extends FindVoiceEngineOptions {
 ### .#VoiceMissingError
 export declare class VoiceMissingError extends Error {
     readonly code: "SPEECH_VOICE_MISSING";
+    readonly voice: string;
     readonly searched: readonly string[];
     readonly name: string;
     constructor(voice: string, searched: readonly string[]);

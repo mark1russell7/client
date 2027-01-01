@@ -74,6 +74,23 @@ export function piperArgs(run: PiperRun): string[] {
 /** The most words of one sound. A longer sentence makes a person wait too long for its sound. */
 const MAX_WORDS = 50;
 
+/** The most characters of one sound. Chinese and Japanese have no space between words, so the count of words does not limit them. */
+const MAX_CHARACTERS = 400;
+
+/** This function cuts a long line between two words, also in a language with no spaces. One word that is too long gets cuts inside it. */
+function cutLong(line: string): string[] {
+  if (line.length <= MAX_CHARACTERS) return [line];
+  const parts = [""];
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "word" }).segment(line)) {
+    const pieces = segment.length <= MAX_CHARACTERS ? [segment] : [...new Intl.Segmenter().segment(segment)].map((each) => each.segment);
+    for (const piece of pieces) {
+      if (parts.at(-1)!.length + piece.length > MAX_CHARACTERS) parts.push("");
+      parts[parts.length - 1] += piece;
+    }
+  }
+  return parts.map((part) => part.trim());
+}
+
 /**
  * This function gives the sentences of a text, each on one line. A part with no letter and no digit goes away, because the
  * engine makes no sound of it. A text in the format `[[x]]` is a list of phonemes for the engine, so a space goes between
@@ -84,7 +101,8 @@ export function sentencesOf(text: string): string[] {
   const sentences = paragraphs.flatMap((paragraph) => [...new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(paragraph.replace(/[\p{Cc}\s]+/gu, " "))]);
   return sentences
     .flatMap(({ segment }) => splitPassages(segment, { maxWords: MAX_WORDS }))
-    .map((part) => part.text.replace(/\[(?=\[)/g, "[ "))
+    .flatMap((part) => cutLong(part.text))
+    .map((part) => part.replace(/\[(?=\[)/g, "[ "))
     .filter((line) => /[\p{L}\p{N}]/u.test(line));
 }
 
@@ -142,7 +160,8 @@ export function createSpeechVoice(options: VoiceHostOptions = {}): SpeechVoice {
           index += 1;
         }
       } finally {
-        await rm(folder, { recursive: true, force: true });
+        // An engine that gets a stop can hold a file open for a moment, and Windows then refuses the removal
+        await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
       }
     },
   };
