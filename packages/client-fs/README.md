@@ -804,7 +804,7 @@ interface GlobInput {
 interface GlobOutput {
   pattern: string;
   matches: string[];         // Matching file paths, sorted
-  skipped?: string[];        // The folders that the system did not let the search read
+  skipped?: string[];        // The folders that the system did not let the search read, and the links into them
 }
 ```
 
