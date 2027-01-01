@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import type { FileHandle } from "node:fs/promises";
 import type { FsHashInput, FsHashOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { withCallPath } from "../../path-error.js";
 import { openRegularFile } from "./open-file.js";
 
 /** The path of the procedure, for its errors. */
@@ -41,6 +42,8 @@ export async function hashOpenFile(handle: FileHandle, input: FsHashInput, signa
       hash.update(part.subarray(0, bytesRead));
     }
     return { path: input.path, algorithm, hash: hash.digest("hex"), size };
+  } catch (error) {
+    throw withCallPath(error, input.path);
   } finally {
     await handle.close();
   }
