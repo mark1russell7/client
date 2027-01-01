@@ -50,10 +50,7 @@ export interface HealNdjsonTailOptions {
   lastLine?: boolean | undefined;
 }
 
-/**
- * The code of the error of a last line that is longer than `maxLineBytes`. The exact length in the field
- * `lineBytes` is deprecated: a later release gives a lower bound there.
- */
+/** The code of the error of a last line that is longer than `maxLineBytes`. */
 export const NDJSON_LINE_TOO_LONG = "ERR_NDJSON_LINE_TOO_LONG";
 
 const NEWLINE = 0x0a;
