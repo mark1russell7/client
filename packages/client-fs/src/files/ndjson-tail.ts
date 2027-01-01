@@ -99,8 +99,8 @@ function lineTooLong(path: string, lineBytes: number, maxLineBytes: number): Ran
  * chunk at a time, and no more than `maxLineBytes` and one byte. A longer line is an error.
  */
 function* lineBefore(path: string, end: number, maxLineBytes: number): Steps<Line> {
-  // No line is in a limit that is not a number. Without this check, the function reads nothing and removes each line.
-  if (Number.isNaN(maxLineBytes)) throw lineTooLong(path, 0, maxLineBytes);
+  // No line is in a limit below zero, or in one that is not a number. Without this check, the function reads nothing and removes each line.
+  if (!(maxLineBytes >= 0)) throw lineTooLong(path, 0, maxLineBytes);
   const lowest = Math.max(0, end - maxLineBytes - 1);
   const parts: Buffer[] = [];
   for (let to = end; to > lowest; ) {
