@@ -62,6 +62,13 @@ describe.each(ENGINES)("a pattern that the search refuses, with %s", (_name, sea
     if (_name === "no root") expect((await search(`${folder}/sub/../*.ts`)).matches).toEqual(["a.ts"]);
   });
 
+  it("takes an absolute pattern that goes up from a folder whose name has a wildcard", async () => {
+    makeFiles("[slug]/page.ts", "a.ts");
+    const cwd = join(folder, "[slug]");
+    for (const text of ["../*.ts", `${cwd}/../*.ts`]) expect((await glob({ ...input(text), cwd })).matches).toEqual(["../a.ts"]);
+    expect((await glob({ ...input("../*.ts", { ignore: [`${cwd}/../a.ts`] }), cwd })).matches).toEqual([]);
+  });
+
   it.each([
     ["letters", "a".repeat(PATTERN_LIMITS.letters + 1)],
     ["stars", "a*".repeat(PATTERN_LIMITS.stars + 1)],
@@ -151,6 +158,24 @@ describe("the time of a match", () => {
 
 describe("the turns of a search", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it("ends at the abort between two ignore patterns of one entry", async () => {
+    makeFiles("a");
+    let reads = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (reads += 1) * 10);
+    const stop = new AbortController();
+    const ignore = Array.from({ length: PATTERN_LIMITS.ignore }, (_, index) => `b${String(index)}`);
+    // The other work of the process stops the search after some of the patterns
+    setImmediate(function look() {
+      if (reads >= 20) stop.abort(new Error("enough"));
+      else setImmediate(look);
+    });
+    await expect(rootedHandlers(folder).glob(input("*", { ignore }), { signal: stop.signal })).rejects.toThrow();
+    // The caller has its answer, so the search can only continue behind it. Each turn of the process gives it one pattern.
+    for (let turn = 0; turn < PATTERN_LIMITS.ignore * 2; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    // A search that looks at the signal only between two entries tests each pattern first
+    expect(reads).toBeLessThan(PATTERN_LIMITS.ignore);
+  });
 
   it("gives a turn between two ignore patterns, and the abort ends the search there", async () => {
     // A clock that goes 10 ms at each read, so each look finds that a turn is due

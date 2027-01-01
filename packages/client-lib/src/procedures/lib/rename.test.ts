@@ -88,7 +88,7 @@ describe("lib.rename", () => {
     chmodSync(closed, 0o000);
     try {
       const before = readFileSync(join(root, "packages", "old", "package.json"), "utf8");
-      const errors = [`The system did not let the search read the folder ${closed}`];
+      const errors = [`The system did not let the search read ${closed}`];
       const input = { oldName: "old-lib", newName: "new-lib", rootPath: root };
       expect(await rename({ ...input, dryRun: false })).toMatchObject({ success: false, changes: [], errors });
       expect(readFileSync(join(root, "packages", "old", "package.json"), "utf8")).toBe(before);

@@ -303,7 +303,7 @@ describe("workspace lib procedures", () => {
       const result = await libNew({ name: "demo", preset: "lib", rootPath: root, dryRun: false }, context);
 
       expect(result.success).toBe(false);
-      expect(result.errors).toEqual(["The system did not let the search read the folder packages/closed"]);
+      expect(result.errors).toEqual(["The system did not let the search read packages/closed"]);
     });
 
     it("gives the error of a cue-config run that fails", async () => {

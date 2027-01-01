@@ -113,13 +113,17 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       writeFileSync(at("sub", "a.ts"), "");
       symlinkSync(at("closed", "sub"), at("link"));
       chmodSync(at("closed"), 0o000);
+      // The system stops in the middle of this target, and not at its last name
+      mkdirSync(at("links"));
+      symlinkSync(at("closed", "sub", "deep"), at("links", "far"));
       const search = (pattern: string, ignore: string[] = []): Promise<GlobOutput> => call("fs.glob", { pattern, cwd: root, ignore });
+      expect(await search("links/far/")).toEqual({ pattern: "links/far/", matches: [], skipped: ["links/far"] });
       expect(await search("link/")).toEqual({ pattern: "link/", matches: [], skipped: ["link"] });
       expect(await search("{link,sub}/")).toEqual({ pattern: "{link,sub}/", matches: ["sub"], skipped: ["link"] });
       expect(await search("link/", ["link"])).toEqual({ pattern: "link/", matches: [] });
       // A wildcard goes through no link. With a root, the search must know that the target of a match is in the root.
-      const all = { pattern: "*", matches: ["closed", "sub"], skipped: ["link"] };
-      expect(await search("*")).toEqual(kind === "with a root" ? all : { pattern: "*", matches: ["closed", "link", "sub"] });
+      const all = { pattern: "*", matches: ["closed", "links", "sub"], skipped: ["link"] };
+      expect(await search("*")).toEqual(kind === "with a root" ? all : { pattern: "*", matches: ["closed", "link", "links", "sub"] });
       // With no root, a name in braces goes through a link. The ignore pattern keeps the walk out of the closed folder itself.
       const inBraces = { pattern: "{link,sub}/*", matches: ["sub/a.ts"] };
       expect(await search("{link,sub}/*", ["closed"])).toEqual(kind === "with a root" ? inBraces : { ...inBraces, skipped: ["link"] });
