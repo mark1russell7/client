@@ -34,19 +34,11 @@ export type EditTransform<Current> = (current: Current) => string | undefined | 
 /** The error code of an edit in the transform of an edit of the same path. */
 const NESTED_EDIT = "ERR_FS_NESTED_EDIT";
 
-/** An edit that runs, and the edit whose transform started it. */
+/** An edit that runs. */
 export interface RunningEdit {
   readonly key: string;
-  readonly outer: RunningEdit | undefined;
   /** This flag is false after the end of the edit, so work that its transform left behind can edit the path. */
   active: boolean;
-}
-
-/** This function gives the keys of the active edits, from `edit` to the first one. */
-function activeKeys(edit: RunningEdit | undefined): string[] {
-  const keys: string[] = [];
-  for (let at = edit; at !== undefined; at = at.outer) if (at.active) keys.push(at.key);
-  return keys;
 }
 
 /** This function gives the error of an edit in the transform of an edit of the same path. Each of the two waits for the other. */
@@ -116,18 +108,19 @@ export async function editFile(
   const { initial, signal, ...write } = options;
   const target = resolve(path);
   const pathLock = sharedState("paths", () => new KeyedLock());
-  const running = sharedState("edits", () => new AsyncLocalStorage<RunningEdit>());
+  const running = sharedState("edits", () => new AsyncLocalStorage<readonly RunningEdit[]>());
   // The start of the call decides, because the outer edit can end while the key waits for the disk
-  const outer = running.getStore();
-  const outerKeys = activeKeys(outer);
+  // An edit that ended does not stay in the list, so a transform that starts its next edit makes no long list
+  const outer = (running.getStore() ?? []).filter((edit) => edit.active);
   const key = await lockKeyOf(target);
-  if (outerKeys.includes(key)) throw nestedEdit(target);
-  const edit: RunningEdit = { key, outer, active: true };
+  if (outer.some((edit) => edit.key === key)) throw nestedEdit(target);
+  const edit: RunningEdit = { key, active: true };
   const release = await pathLock.acquire(key, { signal });
   try {
     const encoding = write.encoding ?? "utf8";
     const current = await readOrUndefined(target, encoding);
-    const next = await running.run(edit, () => change(current ?? initial));
+    // The `await` is in the context too, because a transform can give an object whose `then()` starts an edit
+    const next = await running.run([...outer, edit], async () => await change(current ?? initial));
     if (next === undefined || next === current) return { changed: false, content: current };
     await writeFileAtomic(target, next, { ...write, encoding });
     return { changed: true, content: next };
