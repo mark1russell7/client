@@ -72,9 +72,11 @@
       "generated-files": {
         "ignore": [
           ".changeset/first-publish-order.json",
-          ".changeset/held-packages.json"
+          ".changeset/held-packages.json",
+          "mutation.json",
+          "mutation-gaps.json"
         ],
-        "reason": "a person writes the two lists. scripts/first-publish.ts only removes a package from one, and adds the day of a publish to the other"
+        "reason": "a person writes the four files, and a script only changes a part. scripts/first-publish.ts removes a package from one list and adds the day of a publish to the other. scripts/mutation-nights.ts writes only a higher gate into mutation.json and removes its lane from the list noGate of mutation-gaps.json"
       },
       "no-console": {
         "baseline": 19,

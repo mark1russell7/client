@@ -85,22 +85,6 @@
     },
     {
       "kind": "record",
-      "path": "mutation.json",
-      "writer": "node scripts/mutation-nights.ts floors --write <logs of the gate job>",
-      "scope": "repository",
-      "reason": "A person writes the lanes and their parts, and the script writes only a higher gate. A person reviews each new gate.",
-      "end": "rigor-mutation reads the lane of a package from a file in the folder of that package. The lanes then move to these files."
-    },
-    {
-      "kind": "record",
-      "path": "mutation-gaps.json",
-      "writer": "node scripts/mutation-nights.ts floors --write <logs of the gate job>",
-      "scope": "repository",
-      "reason": "A person writes each reason, and the script removes a lane from noGate when the lane gets a gate.",
-      "end": "Each lane has a gate, so the list noGate goes away. The reasons then move to the lane file of each package, when rigor-mutation reads such files."
-    },
-    {
-      "kind": "record",
       "path": ".changeset/npm-locks.json",
       "writer": "node scripts/npm-bootstrap.ts --lock",
       "scope": "repository",
