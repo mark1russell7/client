@@ -30,8 +30,8 @@ describe("the noise of the records", () => {
   });
 });
 
-// Each limit needs approximately 20 simulations, so these tests take some seconds
-describe("the limit from the noise", { timeout: 60_000 }, () => {
+// Each limit needs approximately 20 simulations and 1,200 rank tests of 20,000 splits. That is 7 s alone, and more than 60 s in the coverage job
+describe("the limit from the noise", { timeout: 240_000 }, () => {
   it("blocks almost no equal stores and finds the slowdown that it names", () => {
     for (const name of PARTITION_GATE_CASES) {
       const limit = limitFrom(noise, name, TRIALS)!;
