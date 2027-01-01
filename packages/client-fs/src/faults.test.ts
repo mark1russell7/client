@@ -258,6 +258,7 @@ describe("the errors of a call", () => {
   it("name the path of the call for a file over the limit", async () => {
     writeFileSync(join(root, "big.txt"), "12345");
     expect(await failure("fs.read", { path: join(root, "big.txt"), maxBytes: 2 })).toMatchObject({ code: "ERR_FS_FILE_TOO_LARGE", path: join(root, "big.txt") });
+    expect(await failure("fs.hash", { path: join(root, "big.txt"), maxBytes: 2 })).toMatchObject({ code: "ERR_FS_FILE_TOO_LARGE", path: join(root, "big.txt") });
   });
 
   it.skipIf(WINDOWS || SUPERUSER)("name the file of fs.write.json, and not its temporary file", async () => {
