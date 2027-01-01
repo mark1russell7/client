@@ -362,7 +362,7 @@ describe("a program that a wrapper starts", () => {
     for (const depth of [18, 60, 2_000]) {
       const text = `${open.repeat(depth)}git a${close.repeat(depth)}`;
       const calls = readProgramCalls(text, "git").calls;
-      expect(calls.length, String(depth)).toBeLessThanOrEqual(150_000);
+      expect(calls.length, String(depth)).toBeLessThanOrEqual(15_000);
       expect(readProgramCalls(`git b; ${text}`, "git").calls[0]).toEqual(["b"]);
     }
   });

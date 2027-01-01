@@ -216,7 +216,7 @@ function isWordsEnd(raw: string, i: number): boolean {
  * - a program that a script, an alias, a function, a hook or a tool starts: `./push.sh`, `npm run push`, `git -c alias.x='!git push' x`,
  * - a program in the arguments of a tool with its own rule: `find . -exec git`, `parallel git`, `watch git`, `npx`, `ssh host git`, `runuser`, `script -c`,
  * - a text that comes from a file or a pipe: `echo git push | sh`, `bash <<< "git push"`,
- * - a wrapper with more than 8 wrappers around it, or after 1,000,000 characters of nested commands. The result is then not exact.
+ * - a wrapper with more than 8 wrappers around it, or after 100,000 characters of nested commands (or 8 times the text, when that is more). The result is then not exact.
  */
 export function programCalls(cmd: string, program: string): string[][] {
   return readProgramCalls(cmd, program).calls;
@@ -235,7 +235,7 @@ const MAX_WRAPPERS = 8;
  * The most characters that the reads of the commands in wrappers share, or `MAX_WRAPPERS` times the text when that is more.
  * A substitution in the text of `sh -c` is a command of two texts, so `sh -c "$(sh -c "$(...)")"` doubles the work at each level.
  */
-const READ_TEXT = 1_000_000;
+const READ_TEXT = 100_000;
 
 /** The place of a text in the first text, and the limits of the reads. */
 interface Nesting {
