@@ -28,6 +28,7 @@ export async function* shellStream(
     cwd: input.cwd,
     env: input.env,
     timeout: input.timeout,
+    input: input.stdin,
     answerExitCodes: input.answerExitCodes,
     signal: ctx?.signal,
   })) {

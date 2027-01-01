@@ -42,7 +42,7 @@ npm install @procedures/shell
 - **shell.run** - Spawn processes with arguments (no shell interpretation, safer)
 - **shell.exec** - Execute command strings via shell (supports pipes, redirects)
 - **shell.which** - Find command paths cross-platform
-- **shell.stream** - Run a command with arguments, and give each output line while it runs
+- **shell.stream** - Run a command with arguments, and give each output line while it runs. `stdin` is the text that the program reads
 - **shell.parse** - Read a command line into argument lists, with no shell
 - **shell.estimate** - Estimate the process starts of a command text
 - **shell.words** - Read the words of each call of a program in a command text
@@ -612,6 +612,7 @@ const result = await docker.run(["ps", "--filter", docker.arg("filter", input.fi
 ```
 
 - `run` and `runJson` give a failed result and do not throw. `output` and `json` throw the error of the tool.
+- `stream` gives each output line while the program runs, then one `exit` item with the exit code. It uses `shell.stream`, and the program ends when the reader stops.
 - `output` and `json` also throw for a command that something stopped, when it exited with 0 or gave a part of its JSON. They throw for an output that `shell.run` cut at its limit too. Their `CliToolError` has the cause in `end`, for example `end.timedOut`.
 - `answerCode(result)` gives the exit code only for a program that ended by itself. `commandFailure(what, result)` makes a `CliToolError` with the cause in its words.
 - `resolve` finds the program at each command. `nodeScript()`, `execPathProgram()` and `findInPath()` help to find a script of a `.cmd` file.

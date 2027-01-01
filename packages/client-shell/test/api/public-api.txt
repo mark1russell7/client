@@ -406,6 +406,7 @@ export interface CliTool {
     run(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput>;
     runJson(args: readonly string[], options: CliRunOptions, ctx: CliToolContext, parse?: (stdout: string) => unknown): Promise<CliToolJsonOutput>;
     output(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<string>;
+    stream(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): AsyncGenerator<ShellStreamItem, void, undefined>;
     json<T>(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): Promise<T>;
 }
 
@@ -860,6 +861,7 @@ export declare const ShellStreamInputSchema: z.ZodObject<{
     cwd: z.ZodOptional<z.ZodString>;
     env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     timeout: z.ZodOptional<z.ZodNumber>;
+    stdin: z.ZodOptional<z.ZodString>;
     answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }>;
 
