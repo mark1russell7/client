@@ -117,7 +117,8 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       const reader = await open(at("file"));
       try {
         await call("fs.write", { path: at("file"), content: "new" });
-        expect(await reader.readFile("utf8")).toBe("old content");
+        // On Windows, the open file blocks the rename, so the bytes go into the file itself
+        expect(await reader.readFile("utf8")).toBe(WINDOWS ? "new" : "old content");
       } finally {
         await reader.close();
       }
