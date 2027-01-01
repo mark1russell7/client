@@ -29,6 +29,11 @@ runs:
         PORT: ${{ inputs.port }}
         MEMORY_FILES: ${{ inputs.memory-files }}
       run: |
+        # A registry can refuse one pull. Three tries, and the run below uses the image that is there.
+        for wait in 5 20 0; do
+          docker pull --quiet mongo:7 && break
+          sleep "$wait"
+        done
         if [ "$TOPOLOGY" = "replica-set" ]; then
           args=(--replSet rs0 --bind_ip_all)
           if [ "$TEST_COMMANDS" = "1" ]; then args+=(--setParameter enableTestCommands=1); fi
