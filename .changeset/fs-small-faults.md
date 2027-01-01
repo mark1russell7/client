@@ -16,3 +16,8 @@ Small faults of the file procedures and the file helpers:
 - The hold of a root stays until the last nested call ends. A lock with many waiters gives each turn in the same time.
 - `entryInRoot()` of `@procedures/fs/root` has the option `leadsOut`.
 - Deprecated: `confineFsProcedures()`. Use `confineToRoot()`.
+- Deprecated behaviour, which this release does not change. A later MINOR changes each one:
+  - `fs.readdir` gives the type `other` for a symlink. The new type is `symlink`.
+  - `editFile()` accepts an edit of the same file in its transform. Start that edit after the end of the outer edit.
+  - `healNdjsonTail()` gives the exact length of a long line in `lineBytes`, and a line that starts the file can have one byte more than `maxLineBytes`. Do not use `lineBytes` as the next limit.
+  - With a root, `fs.rm` removes a file whose path ends with a slash. Remove the slash.
