@@ -9,6 +9,8 @@
  * - A signal whose relay call fails goes to the relay again after a short wait (`SIGNAL_WAITS`), before the signals after it.
  * - A connection that loses its path, for example at a change of the network, gets an ICE restart (`negotiation.ts`). The tracks and
  *   the streams stay, so the page changes nothing.
+ * - A connection that stays in the state `new` (its offer, its answer or its candidates are lost) gets one more offer after `newWait()`, with
+ *   new ICE names. The offers of a side have numbers, so a late answer to an old offer changes nothing.
  * - The local tracks go to each connection. The remote tracks of each member go to the state, so the page can play them.
  * - A lost relay (for example a new start of the host) gives the status `reconnecting`. The call closes its connections, joins
  *   again with a new peer id after a short wait, and connects again. The page shows the status.
@@ -21,6 +23,7 @@ import {
   NEW_NEGOTIATION,
   NO_RESTART,
   isPolite,
+  newWait,
   offerEnded,
   offerStarted,
   onCandidateError,
@@ -36,6 +39,7 @@ import {
 } from "./negotiation.js";
 import type { JoinAnswer, WaitAnswer } from "./relay-mailbox.js";
 import { applyEvents, joinView, type RoomAction, type RoomView } from "./room.js";
+import { recordFailure, recordSecondOffer } from "./telemetry.js";
 import { decodeCandidate, decodeEvent, type IceCandidate, type PeerId, type RoomEvent, type RoomMember, type SessionDescription, type SignalBody } from "./signal.js";
 
 /** The part of a media track that the call uses. */
@@ -159,7 +163,17 @@ interface Link {
   /** The end of the wait before a restart. */
   restartWait: Cancel | undefined;
   /** The last description from the member. A sender whose reply was lost sends the same description again. */
-  heard: SessionDescription | undefined;
+  heard: { readonly description: SessionDescription; readonly offer: number | undefined } | undefined;
+  /** The end of the wait in the state `new`. */
+  newWait: Cancel | undefined;
+  /** The number of the last offer of this side. */
+  offers: number;
+  /** The number of the last offer of the member that this side took. The answer has it. */
+  answers: number | undefined;
+  /** The count of the signals that the relay does not have yet. */
+  unsent: number;
+  /** The words of the last failed step. They go when the connection is there. */
+  failed: string | undefined;
 }
 
 /** This function gives the factory of the page: `new RTCPeerConnection(config)`. */
@@ -217,7 +231,8 @@ export function startCall(options: CallOptions): Call {
     const link = links.get(to);
     if (me === undefined || link === undefined) return;
     const isCurrent = (): boolean => view?.me === me && links.get(to) === link;
-    link.sends = link.sends.then(async () => {
+    link.unsent += 1;
+    const go = async (): Promise<void> => {
       let words: string | undefined;
       for (let failures = 0; isCurrent(); failures += 1) {
         try {
@@ -231,19 +246,54 @@ export function startCall(options: CallOptions): Call {
           if (!isCurrent()) return;
           words = `A signal to ${link.member.label} failed: ${wordsOf(cause)}`;
           fail(words);
+          recordFailure("rtc.signal.failed", cause);
           if (REFUSED.has(codeOf(cause))) return;
           await pause(SIGNAL_WAITS[Math.min(failures, SIGNAL_WAITS.length - 1)]!);
         }
       }
+    };
+    link.sends = link.sends.then(go).finally(() => {
+      link.unsent -= 1;
     });
   };
   const step = (link: Link, run: () => Promise<void>): void => {
-    link.tail = link.tail.then(run).catch((cause: unknown) => fail(`The connection to ${link.member.label} failed: ${wordsOf(cause)}`));
+    link.tail = link.tail.then(run).catch((cause: unknown) => {
+      if (links.get(link.member.peer) !== link) return;
+      link.failed = `The connection to ${link.member.label} failed: ${wordsOf(cause)}`;
+      fail(link.failed);
+      recordFailure("rtc.connection.failed", cause);
+    });
   };
   const sendLocal = (link: Link): void => {
     const local = link.pc.localDescription;
     if (local === null || (local.type !== "offer" && local.type !== "answer")) return;
-    send(link.member.peer, { kind: "description", description: { type: local.type, sdp: local.sdp } });
+    send(link.member.peer, { kind: "description", description: { type: local.type, sdp: local.sdp }, offer: local.type === "offer" ? link.offers : link.answers });
+  };
+  /** This function makes an offer and sends it. With `isSecond`, the offer has new ICE names, so the browser gathers its candidates again. */
+  const offer = (link: Link, isSecond = false): void =>
+    step(link, async () => {
+      if (isSecond) link.pc.restartIce?.();
+      link.negotiation = offerStarted(link.negotiation);
+      link.offers += 1;
+      try {
+        await link.pc.setLocalDescription();
+        sendLocal(link);
+      } finally {
+        link.negotiation = offerEnded(link.negotiation);
+      }
+    });
+  /** This function makes one more offer when the connection stays in the state `new`. While a signal still goes to the relay, it waits again. */
+  const watchNew = (link: Link): void => {
+    link.newWait?.();
+    link.newWait = clock.after(newWait(link.polite), () => {
+      link.newWait = undefined;
+      if (link.pc.connectionState !== "new") return;
+      if (link.unsent === 0) {
+        recordSecondOffer(link.polite);
+        offer(link, true);
+      }
+      watchNew(link);
+    });
   };
 
   /** This function does the decision about a restart. */
@@ -265,24 +315,14 @@ export function startCall(options: CallOptions): Call {
     const me = view?.me;
     if (me === undefined || links.has(member.peer)) return;
     const pc = connect({ iceServers });
-    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, restart: NO_RESTART, restartWait: undefined, heard: undefined };
+    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, restart: NO_RESTART, restartWait: undefined, heard: undefined, newWait: undefined, offers: 0, answers: undefined, unsent: 0, failed: undefined };
     links.set(member.peer, link);
-    const offer = (): void =>
-      step(link, async () => {
-        link.negotiation = offerStarted(link.negotiation);
-        try {
-          await pc.setLocalDescription();
-          sendLocal(link);
-        } finally {
-          link.negotiation = offerEnded(link.negotiation);
-        }
-      });
     // The answer to the first offer has the local tracks too. The browser gives the event again when it needs one more offer.
     pc.onnegotiationneeded = () => {
-      if (!link.polite || link.heard !== undefined) return offer();
+      if (!link.polite || link.heard !== undefined) return offer(link);
       link.offerWait ??= clock.after(OFFER_WAIT, () => {
         link.offerWait = undefined;
-        offer();
+        offer(link);
       });
     };
     pc.onicecandidate = (event) => {
@@ -297,10 +337,12 @@ export function startCall(options: CallOptions): Call {
     pc.onconnectionstatechange = () => {
       // The browser can give an event of a link that is closed. Such an event starts no wait.
       if (links.get(member.peer) === link) restart(link, onConnectionState(link.restart, link.polite, pc.connectionState));
+      if (pc.connectionState === "connected" && link.failed !== undefined && error === link.failed) error = undefined;
       tell();
     };
     for (const track of options.local.getTracks()) pc.addTrack(track, options.local);
     send(member.peer, { kind: "hello" });
+    watchNew(link);
     tell();
   };
 
@@ -310,6 +352,7 @@ export function startCall(options: CallOptions): Call {
     links.delete(peer);
     link.offerWait?.();
     link.restartWait?.();
+    link.newWait?.();
     link.pc.close();
     tell();
   };
@@ -324,13 +367,16 @@ export function startCall(options: CallOptions): Call {
         return close(from);
       case "description":
         // A second answer fails in the state `stable`, and a second offer gives a second answer. So a copy does nothing.
-        if (link.heard?.type === body.description.type && link.heard.sdp === body.description.sdp) return;
-        link.heard = body.description;
+        if (link.heard?.description.type === body.description.type && link.heard.description.sdp === body.description.sdp && link.heard.offer === body.offer) return;
+        link.heard = { description: body.description, offer: body.offer };
         link.offerWait?.();
         return step(link, async () => {
-          const decided = onDescription(link.negotiation, link.polite, link.pc.signalingState as SignalingState, body.description);
+          const decided = onDescription(link.negotiation, link.polite, link.pc.signalingState as SignalingState, { type: body.description.type, offer: body.offer }, link.offers);
           link.negotiation = decided.state;
           if (decided.decision.action === "ignore") return;
+          if (body.description.type === "offer") link.answers = body.offer;
+          // The member is there, so this side gives the connection the whole wait again.
+          if (link.newWait !== undefined) watchNew(link);
           if (body.description.type === "offer" && links.get(from) === link) restart(link, onRemoteOffer(link.restart, link.polite));
           try {
             await link.pc.setRemoteDescription(body.description);
@@ -365,12 +411,13 @@ export function startCall(options: CallOptions): Call {
     for (const peer of [...links.keys()]) close(peer);
   };
 
-  const rejoinLater = (cause: string): void => {
+  const rejoinLater = (words: string, cause: unknown): void => {
+    recordFailure("rtc.relay.lost", cause);
     if (isClosed()) return;
     closeAll();
     view = undefined;
     status = "reconnecting";
-    error = cause;
+    error = words;
     tell();
     const wait = REJOIN_WAITS[Math.min(rejoins, REJOIN_WAITS.length - 1)]!;
     rejoins += 1;
@@ -399,7 +446,7 @@ export function startCall(options: CallOptions): Call {
         if (mine !== epoch || isClosed()) return;
         failures += 1;
         if (codeOf(cause) === "NOT_FOUND" || codeOf(cause) === "FORBIDDEN" || failures >= WAIT_FAILURES_BEFORE_REJOIN) {
-          return rejoinLater(`The call lost its relay: ${wordsOf(cause)}`);
+          return rejoinLater(`The call lost its relay: ${wordsOf(cause)}`, cause);
         }
       }
     }
@@ -427,7 +474,7 @@ export function startCall(options: CallOptions): Call {
         status = "closed";
         return fail(`You cannot join this call: ${wordsOf(cause)}`);
       }
-      rejoinLater(`The join failed: ${wordsOf(cause)}`);
+      rejoinLater(`The join failed: ${wordsOf(cause)}`, cause);
     }
   };
 

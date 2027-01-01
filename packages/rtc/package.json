@@ -44,7 +44,12 @@
     "typescript": "^7.0.2",
     "@mark1russell7/cue": "^2.1.0",
     "@mark1russell7/rigor-chaos": "^0.5.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.0.3",
+    "@mark1russell7/rigor-testkit": "^0.3.0",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/sdk-logs": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1"
   },
   "engines": {
     "node": ">=22"
@@ -60,7 +65,8 @@
     "@mark1russell7/algebra": "^0.9.6",
     "@mark1russell7/optional": "^1.10.1",
     "@procedures/client": "workspace:^",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "@opentelemetry/api": "^1.10.0"
   },
   "description": "Real-time calls in the browser: the signal model, perfect negotiation, a relay with a long poll and an RTCPeerConnection mesh",
   "keywords": [
