@@ -10,7 +10,7 @@ import { z } from "zod";
 import { useTelemetry } from "../test/telemetry.js";
 import type { EngineEvent } from "./broker.js";
 import { claudeEngine, claudeEnvironment, startToolServer } from "./claude.js";
-import { copilotTracer } from "./scope.js";
+import { COPILOT_SCOPE, copilotTracer } from "./scope.js";
 import { COPILOT_STAGE_NAMES } from "./stages.js";
 import type { CopilotTool } from "./tool.js";
 
@@ -168,16 +168,18 @@ describe("the Claude engine", () => {
   });
 
   it("gives a warning with the error output of a process that ended by itself, and none for a stop", async () => {
+    // `@procedures/shell` has its own record for the end of each program, also for a stop.
+    const copilotRecords = async () => (await capture.logRecords()).filter((record) => record.instrumentationScope.name === COPILOT_SCOPE);
     const stopped = await engine.start({ system: "S", tools: [] });
     await streamedText(stopped.ask("args"));
     await stopped.stop();
-    expect(await capture.logRecords()).toEqual([]);
+    expect(await copilotRecords()).toEqual([]);
     const crashed = await engine.start({ system: "S", tools: [] });
     const error = await streamedText(crashed.ask("crash")).catch((caught: unknown) => caught as Error);
     await crashed.ended;
     // The words of the process go to the record of the host, and not to the reader.
     expect(String(error)).not.toContain("STDERRWORD");
-    const [record, ...more] = await capture.logRecords();
+    const [record, ...more] = await copilotRecords();
     expect(more).toEqual([]);
     expect(record).toMatchObject({ severityText: "WARN", body: "copilot: the process of a session ended (exit 3)", attributes: { "process.stderr": "STDERRWORD" } });
   });
