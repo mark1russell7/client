@@ -577,7 +577,7 @@ interface ReaddirOutput {
 interface ReaddirEntry {
   name: string;              // Entry name
   path: string;              // Full path
-  type: EntryType;           // "file" | "directory" | "symlink" | "other"
+  type: FileType | "symlink"; // "file" | "directory" | "symlink" | "other"
   stats?: StatOutput;        // If includeStats=true
 }
 ```
