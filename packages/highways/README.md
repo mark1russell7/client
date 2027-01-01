@@ -86,15 +86,15 @@ No signal holds an id of the graph. The library itself has no telemetry.
 
 ## The speed of a call
 
-A test of the package times `highways.route` against the router of the library, on a graph with 10 boxes and on one with 40 boxes. A call can take at most 1.5 times the time of the library. `@mark1russell7/rigor-bench` gives the verdict, with a second run of the library as the noise.
+The command `bench/route-gate.ts` times `highways.route` against the router of the library. It uses a graph with 10 boxes and one with 40 boxes. A call can take at most 1.5 times the time of the library. `@mark1russell7/rigor-bench` gives the verdict, with a second run of the library as the noise.
 
-The test reads a clock, so only CI starts it. To start it on one computer, use this command in `packages/highways`:
+The command reads a clock, so start it on a computer with no other work. Build the package and its dependencies first. Then use this command in `packages/highways`:
 
 ```bash
-CI=1 pnpm exec vitest run bench
+node --import tsx bench/route-gate.ts
 ```
 
-A second test gives the gate a call that routes the graph two times. It passes only when the gate fails.
+With `--times 2`, each call routes the graph two times, and the command must fail. The tests of the package give the gate made-up times, and read no clock.
 
 ## The functions with no procedure
 
