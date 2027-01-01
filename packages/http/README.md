@@ -112,7 +112,7 @@ The API of OpenTelemetry gets each lookup of such a name. The scope is `@procedu
 | Signal | Name | Content |
 |---|---|---|
 | Counter | `http.host.lookups` | The lookups by `http.host.lookup.outcome`: `again`, `recovered`, `refused` or `failed` |
-| Event of the active span | `http.host.lookup` | The host (`server.address`), the outcome, the number of the lookup, the addresses and the time from the first answer |
+| Event of the active span | `http.host.lookup` | The host (`server.address`), the outcome, the number of the lookup, the addresses, the time from the first answer and the fault (`loopback`) |
 | WARN log record | none | The same attributes, for each loopback answer |
 
 ### The host policy in other packages
