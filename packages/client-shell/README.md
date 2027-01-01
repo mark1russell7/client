@@ -218,6 +218,7 @@ With an SDK of OpenTelemetry, each helper that starts a program makes one span f
 - The span never holds the list of the arguments, the environment, the working folder or the standard output. An argument can hold a secret.
 - The child gets `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that reads them continues the trace.
 - A variable of the option `env` wins over them. The `TRACEPARENT` that the host got at its own start does not, because it is of another trace.
+- A `TRACEPARENT` of another trace removes the `TRACESTATE` of the host. Give the two variables together to set the state.
 - With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
 - Each command is one point of the histogram `shell.command.duration` (`COMMAND_DURATION`), in seconds. A failure has `error.type`.
 - The span of `spawnProgram` and of `processes` tells the start. The end of the program is the point and one log record with the trace link.

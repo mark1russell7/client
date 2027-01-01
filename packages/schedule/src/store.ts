@@ -12,7 +12,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { writeFileAtomic } from "@procedures/fs/files";
-import { isLockContention, readLock, selfOwner, withFileLock } from "@procedures/shell/lock";
+import { isLockContention, type LockFound, readLock, selfOwner, withFileLock } from "@procedures/shell/lock";
 import { checkTimeZone } from "./cron.js";
 import { ScheduleError } from "./errors.js";
 import type { Schedule } from "./types.js";
@@ -260,7 +260,8 @@ export class FileScheduleStore implements ScheduleStore {
           // Another process can take the lock while this one sleeps: its change stays. The lock file itself tells it, because
           // the timer that sets `lost` can come later
           if (lost.aborted || !this.holdsLock()) {
-            throw new ScheduleError("LOCKED", `Another process took the lock file ${this.lockPath} before the write, and this change is not stored`);
+            const error = new ScheduleError("LOCKED", `The lock file ${this.lockPath} was lost before the write, and this change is not stored`);
+            throw lost.aborted ? Object.assign(error, { cause: lost.reason as unknown }) : error;
           }
           await this.write(file);
         },
@@ -272,9 +273,18 @@ export class FileScheduleStore implements ScheduleStore {
     return run;
   }
 
-  /** This method reads the lock file and tells if this process is its owner. */
+  /**
+   * This method reads the lock file and tells if this process is its owner. A lock file that Windows holds for a moment tells
+   * nothing, and no other process can take it at that time.
+   */
   private holdsLock(): boolean {
-    const found = readLock(this.lockPath);
+    let found: LockFound;
+    try {
+      found = readLock(this.lockPath);
+    } catch (error) {
+      if (isLockContention(error)) return true;
+      throw error;
+    }
     const owner = found.kind === "owner" ? found.owner : undefined;
     const self = selfOwner();
     return owner !== undefined && owner.pid === self.pid && owner.start === self.start && owner.host === self.host;

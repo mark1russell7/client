@@ -170,10 +170,15 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       expect(statSync(at("file")).ino).not.toBe(ino);
     });
 
-    it.skipIf(process.platform !== "linux" || OTHER_GROUP === undefined)("keeps the group of a file in a folder that gives a different group to each new file", async () => {
+    it.skipIf(process.platform !== "linux" || OTHER_GROUP === undefined)("keeps the group of a file in a folder that gives a different group to each new file", async (test) => {
       writeFileSync(at("file"), "old");
       const { ino, gid } = statSync(at("file"));
-      chownSync(root, -1, OTHER_GROUP!);
+      try {
+        chownSync(root, -1, OTHER_GROUP!);
+      } catch {
+        // A user namespace can show a group that it does not let the user give
+        test.skip();
+      }
       chmodSync(root, 0o2700);
       await call("fs.write", { path: at("file"), content: "new" });
       expect([readFileSync(at("file"), "utf8"), statSync(at("file")).ino, statSync(at("file")).gid]).toEqual(["new", ino, gid]);

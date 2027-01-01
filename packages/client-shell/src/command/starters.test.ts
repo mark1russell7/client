@@ -165,6 +165,9 @@ describe("tracedEnv", () => {
     // A copy of the environment of the host has the state of the host, which is no choice of the caller
     const copy = { ...process.env, TRACEPARENT };
     expect(JSON.parse(spawnProgramSync(process.execPath, TELLS, { env: copy, encoding: "utf8" }).stdout)).toEqual([TRACEPARENT, null]);
+    // A new parent in the trace of the host keeps the state of that trace
+    const next = { TRACEPARENT: PARENT_OF_HOST.replace("2222222222222222", "7777777777777777"), TRACESTATE: STATE_OF_HOST };
+    expect(tracedEnv(next, {})).toBe(next);
     const tell = async () => JSON.parse((await runCommand(process.execPath, { args: TELLS, env: { TRACEPARENT } })).stdout) as unknown;
     expect(await tell()).toEqual([TRACEPARENT, null]);
     unregister();

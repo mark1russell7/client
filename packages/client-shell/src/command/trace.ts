@@ -127,17 +127,24 @@ export function traceEnv(span: SpanContext): Record<string, string> {
   return { [TRACE_ENV.traceparent]: `00-${span.traceId}-${span.spanId}-${flags}`, ...(state === undefined || state === "" ? {} : { [TRACE_ENV.tracestate]: state }) };
 }
 
+/** This function gives the id of the trace of a `TRACEPARENT`: the second of its four parts. */
+const traceIdOf = (parent: string | undefined): string | undefined => parent?.split("-")[1];
+
 /**
  * This function gives the environment of a child from its whole environment `env` (default: the environment of the host) and
  * the trace variables of its span. A `TRACEPARENT` that the caller chose wins. The `TRACEPARENT` of the host is no choice: the
  * host got it at its own start, so it is of another trace. The child does not get the `TRACESTATE` of the host, also when the
- * caller chose a `TRACEPARENT` with no `TRACESTATE` of its own.
+ * caller chose a `TRACEPARENT` with no `TRACESTATE` of its own. A copy of the state of the host counts as its own only in the trace
+ * of the host.
  */
 export function tracedEnv(env: NodeJS.ProcessEnv | undefined, trace: Readonly<Record<string, string>>): NodeJS.ProcessEnv | undefined {
   const chosen = env?.[TRACE_ENV.traceparent];
-  if (chosen !== undefined && chosen !== process.env[TRACE_ENV.traceparent]) {
+  const parent = process.env[TRACE_ENV.traceparent];
+  if (chosen !== undefined && chosen !== parent) {
     const state = env?.[TRACE_ENV.tracestate];
-    return state !== undefined && state !== process.env[TRACE_ENV.tracestate] ? env : { ...env, [TRACE_ENV.tracestate]: undefined };
+    // The state of the host is right for a new parent in the trace of the host
+    const own = state !== undefined && (state !== process.env[TRACE_ENV.tracestate] || traceIdOf(chosen) === traceIdOf(parent));
+    return own ? env : { ...env, [TRACE_ENV.tracestate]: undefined };
   }
   if (Object.keys(trace).length === 0) return env;
   return { ...(env ?? process.env), [TRACE_ENV.tracestate]: undefined, ...trace };
