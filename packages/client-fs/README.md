@@ -421,6 +421,7 @@ interface WriteInput {
 
 - The mode `write` replaces the file in one step. A reader sees the old file or the whole new file.
 - The bytes go into the file itself for a device, for a file with more than one hard link, and for a file whose folder takes no new file.
+- On Windows, a file that a program holds open blocks the replacement. After about two seconds, the bytes go into the file itself.
 - The mode `create` makes a new file, and an existing name gives the error `EEXIST`. Of two calls at the same time, only one makes the file.
 - The mode `append` writes at the end of the file.
 - A content that is not correct `hex`, `base64` or `base64url` gives the code `ERR_FS_BAD_CONTENT`, and the file does not change.
