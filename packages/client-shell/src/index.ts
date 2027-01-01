@@ -42,17 +42,32 @@ export type {
   ShellStreamItem,
   ShellParseInput,
   ShellParseOutput,
+  ShellEstimateInput,
+  ShellEstimateOutput,
+  ShellWordsInput,
+  ShellWordsOutput,
   ShellLockReadInput,
   ShellLockReadOutput,
 } from "./types.js";
 
 export {
+  MAX_COMMAND_TEXT,
   ShellRunInputSchema,
+  ShellRunOutputSchema,
   ShellExecInputSchema,
+  ShellExecOutputSchema,
   ShellWhichInputSchema,
+  ShellWhichOutputSchema,
   ShellStreamInputSchema,
+  ShellStreamItemSchema,
   ShellParseInputSchema,
+  ShellParseOutputSchema,
+  ShellEstimateInputSchema,
+  ShellEstimateOutputSchema,
+  ShellWordsInputSchema,
+  ShellWordsOutputSchema,
   ShellLockReadInputSchema,
+  ShellLockReadOutputSchema,
 } from "./types.js";
 
 // Procedures

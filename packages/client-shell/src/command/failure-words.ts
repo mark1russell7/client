@@ -3,6 +3,7 @@
  *
  * A program can write its arguments and its environment into an error. The known secrets are these:
  * - The value of each variable, flag and parameter with the name of a secret, for example `GH_TOKEN` or `--password`.
+ * - The password that a client of a database gets in one word with its option, for example `-pSECRET` of `mysql`.
  * - The password of a URL and of a `user:password` in the arguments and the environment.
  * - The same in a text of the standard input, and an input that is one word, for example the input of `--password-stdin`.
  * - Each text with the form of a token of a known service, and each long text with the form of a token.
@@ -12,8 +13,8 @@
  */
 
 import type { Readable } from "node:stream";
-import { stripVTControlCharacters } from "node:util";
 import { truncate } from "@mark1russell7/text/length";
+import { stripAnsi } from "./ansi.js";
 import { CONTEXT_SHAPES, findSecretShapes, isSecretName, redactHomeFolders, redactSecrets, redactSecretShapes, REFUSE_SHAPES, SECRET_SHAPES, type SecretShape } from "@mark1russell7/text/redact";
 
 /** The most characters of the words of a failed command. */
@@ -32,6 +33,8 @@ const SHAPES: readonly SecretShape[] = [...SECRET_SHAPES, ...CONTEXT_SHAPES, ...
 
 /** The sources of the known secrets of a command. */
 export interface CommandSecrets {
+  /** The program. Its name tells which short options hold a password. */
+  readonly command?: string | undefined;
   /** The arguments of the command */
   readonly args?: readonly string[] | undefined;
   /** The variables that the caller gives to the command. The variables of the host are also a source. */
@@ -57,9 +60,25 @@ function inputSecrets(input: CommandSecrets["input"]): string[] {
   return [...shapeValues(text), ...quoted, ...(/\s/.test(text) ? [] : [text])];
 }
 
+/** The programs whose option `-p` has the password in the same word. Each name can have `.exe`. */
+const JOINED_PASSWORD = /(?:^|[\\/\s])(?:mysql|mysql(?:admin|binlog|check|dump|import|pump|sh|show|slap)|mariadb(?:-[a-z]+)?|mongo|mongosh|mongo(?:dump|export|import|restore|stat|top))(?:\.exe)?$/i;
+
+/** This function gives the passwords that a client of a database has in one word with `-p`. The client can come after other words, for example after `docker exec db`. */
+function joinedPasswords(command: string, args: readonly string[]): string[] {
+  const line = [command, ...args];
+  const client = line.findIndex((word) => JOINED_PASSWORD.test(word));
+  // A command in one text, for example of `sh -c`: the words of the text, with no quotes
+  const texts = line.filter((word) => /\s/.test(word)).flatMap((word) => {
+    const text = word.slice(0, SCAN_MAX);
+    if (!text.split(/[\s;&|()"'\x60]+/).some((each) => JOINED_PASSWORD.test(each))) return [];
+    return [...text.matchAll(/(?<=\s)["']?-p=?(?:'([^'\n]+)'|"([^"\n]+)"|([^\s;&|)"']+))/g)].map(([, single, double, plain]) => (single ?? double ?? plain)!);
+  });
+  return client < 0 ? texts : [...texts, ...line.slice(client + 1).flatMap((arg) => (/^-p./.test(arg) ? [arg.slice(2).replace(/^=/, "")] : []))];
+}
+
 /** This function gives the known secrets of a command: from its arguments, its environment, its input and its caller. */
-export function knownSecrets({ args = [], env = {}, input, secrets = [] }: CommandSecrets): string[] {
-  const found: string[] = inputSecrets(input);
+export function knownSecrets({ command = "", args = [], env = {}, input, secrets = [] }: CommandSecrets): string[] {
+  const found: string[] = [...inputSecrets(input), ...joinedPasswords(command, args)];
   // The line has a flag next to its value, for example `-u user:password`
   found.push(...shapeValues(args.join(" ")));
   args.forEach((arg, at) => {
@@ -75,15 +94,28 @@ export function knownSecrets({ args = [], env = {}, input, secrets = [] }: Comma
   return [...new Set([...found.filter((secret) => secret.length >= SECRET_MIN), ...secrets])];
 }
 
+/** This function gives a text with the known secrets and the names of home folders removed, and with no codes of a terminal. */
+function safeText(output: string, sources: CommandSecrets): string {
+  // A colour code can divide a secret, so the codes go first
+  return redactHomeFolders(redactSecretShapes(redactSecrets(stripAnsi(output), knownSecrets(sources)), { shapes: SHAPES }));
+}
+
+/**
+ * This function gives the last lines of an output that are not empty, at most `count`, with the known secrets and the names of
+ * home folders removed. It gives undefined for an output with no words. An error of a process that did not get ready has them.
+ */
+export function lastWords(output: string, sources: CommandSecrets = {}, count = 5): string | undefined {
+  const lines = safeText(output, sources).split(/[\r\n]+/).filter((each) => each.trim() !== "");
+  return lines.length === 0 ? undefined : lines.slice(-count).map((line) => truncate(line.trimEnd(), FAILURE_WORDS_MAX)).join("\n");
+}
+
 /**
  * This function gives the words of an error output: its first line that is not empty, with the known secrets and the
  * names of home folders removed. It gives undefined for an output with no words.
  */
 export function failureWords(output: string, sources: CommandSecrets = {}): string | undefined {
-  // A colour code can divide a secret, so the codes go first. A secret can go over a line, so the cut of the line is last.
-  const plain = stripVTControlCharacters(output);
-  if (plain.trim() === "") return undefined;
-  const safe = redactHomeFolders(redactSecretShapes(redactSecrets(plain, knownSecrets(sources)), { shapes: SHAPES }));
-  const line = safe.split(/[\r\n]+/).find((each) => each.trim() !== "");
+  // A secret can go over a line, so the cut of the line is last
+  if (stripAnsi(output).trim() === "") return undefined;
+  const line = safeText(output, sources).split(/[\r\n]+/).find((each) => each.trim() !== "");
   return line === undefined ? undefined : truncate(line.trim(), FAILURE_WORDS_MAX);
 }

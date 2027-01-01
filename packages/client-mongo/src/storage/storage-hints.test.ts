@@ -7,7 +7,19 @@
 import { EventEmitter } from "node:events";
 import { afterAll, beforeAll, describe, expect, it, vi, type TestContext } from "vitest";
 import { MongoClient, ObjectId, type Db, type Document } from "mongodb";
-import { collectionChangeTopic, createEventBus, ms, type Clock } from "@procedures/client";
+import {
+  collectionChangeTopic,
+  createCollectionProcedures,
+  createEventBus,
+  EventPublisher,
+  invokeProcedure,
+  ms,
+  ProcedureRegistry,
+  type Clock,
+  type CollectionAdmission,
+  type CollectionStorage,
+  type EventItem,
+} from "@procedures/client";
 import { DEFAULT_STORED_FORM, MongoDocumentStorage, storageChangeSource, versionOfStored, type MongoDocumentStorageOptions, type StoredForm } from "./document-storage.js";
 import { backoffOf, storageChangeOf, watchStorageChanges, type StorageChangeHint } from "./storage-hints.js";
 import { noteOwnNumbers, notePrunedIds, trackOwnNumbers } from "./own-writes.js";
@@ -325,6 +337,292 @@ function fakeWatch(collections: { counters?: Document; items?: Document; hello?:
 
 /** The error of a server, with its code. */
 const serverError = (code: number, message: string): Error => Object.assign(new Error(message), { code });
+
+/** The rule of the rows of the tests (CLI-78): a note is for its owner, and root reads each note. */
+const ownerRows: CollectionAdmission = {
+  admit: (row, invocation) => (row as { value: { owner?: unknown } }).value.owner === invocation.principal?.id,
+  admitsAll: (invocation) => invocation.principal?.id === "root",
+};
+
+/**
+ * This function gives `subscribe`: a subscription of a principal to the topic of a collection with
+ * the rule `ownerRows`, through the publisher of the events.
+ */
+function rowSubscribers(context: TestContext, bus: ReturnType<typeof createEventBus>, collection: string, storage: unknown) {
+  const registry = new ProcedureRegistry();
+  registry.registerAll(createCollectionProcedures(collection, { admission: ownerRows }));
+  const publisher = new EventPublisher({ bus, topics: ["collections.*"] });
+  const repository = { getStorage: <T>() => storage as CollectionStorage<T>, hasCollection: (name: string) => name === collection };
+  return async (id: string): Promise<StorageChangeHint[]> => {
+    const controller = new AbortController();
+    context.onTestFinished(() => controller.abort());
+    const output = await invokeProcedure(publisher.procedure, { topics: [collectionChangeTopic(collection)] }, { bus, repository, registry, signal: controller.signal, principal: { id, via: "test" } });
+    if (output.kind !== "stream") throw new Error("events.subscribe gives a stream");
+    const items = output.items as AsyncGenerator<EventItem, void, undefined>;
+    await items.next();
+    const received: StorageChangeHint[] = [];
+    void (async () => {
+      for await (const item of items) if (item.type === "event") received.push(item.data as StorageChangeHint);
+    })().catch(() => undefined);
+    return received;
+  };
+}
+
+/** A few turns of the event loop: each event on the bus reaches its subscriber. */
+const turns = async (): Promise<void> => {
+  for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setImmediate(resolve));
+};
+
+describe("the rows of the hints for a subscriber with a row condition (CLI-78)", () => {
+  /** An update event of the note n1. The raw update does not write `_seq`. */
+  const update = (at: number, fields: Document, after: Document | undefined, before?: Document): Document => ({
+    _id: { t: at },
+    operationType: "update",
+    documentKey: { _id: "n1" },
+    updateDescription: { updatedFields: fields, removedFields: [] },
+    ...(after && { fullDocument: { _id: "n1", _key: "n1", ...after } }),
+    ...(before && { fullDocumentBeforeChange: { _id: "n1", _key: "n1", ...before } }),
+  });
+
+  /** A watcher on a fake stream with the subscribers ann, bob, carl and root. Each adoption gives `adopted`. */
+  const rows = async (context: TestContext, options: Parameters<typeof watchStorageChanges>[2] = {}, swept: readonly Document[] = []) => {
+    const fake = fakeWatch();
+    if (swept.length > 0) vi.spyOn(fake.storage as unknown as { rawDocuments: () => Promise<readonly Document[]> }, "rawDocuments").mockResolvedValue(swept);
+    vi.spyOn(fake.storage as unknown as { adoptRawAll: (raws: readonly unknown[]) => Promise<unknown[]> }, "adoptRawAll").mockImplementation(async (raws) => raws.map(() => "adopted"));
+    const bus = createEventBus();
+    const subscribe = rowSubscribers(context, bus, "fake_notes", fake.storage);
+    const [ann, bob, carl, root] = [await subscribe("ann"), await subscribe("bob"), await subscribe("carl"), await subscribe("root")];
+    const watch = watchStorageChanges(fake.storage, bus, { clock: fake.clock, log: fake.log, ...options });
+    context.onTestFinished(() => watch.stop());
+    return { ...fake, changes: await fake.stream(), ann, bob, carl, root };
+  };
+  const gone = { changed: [], deleted: ["n1"] };
+  const noIds = { changed: [], deleted: [] };
+
+  it("gives each subscriber the ids of its rows when the event has the image before the change", async (context) => {
+    const { changes, ann, bob, carl, root } = await rows(context);
+    changes.emit("change", update(1, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    const changed = { changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] };
+    expect(ann).toMatchObject([gone]);
+    expect(bob).toEqual([changed]);
+    expect(carl).toEqual([]);
+    expect(root).toEqual([changed]);
+  });
+
+  it("gives a hint without ids to a subscriber that the row after the change refuses, without the image", async (context) => {
+    const { changes, ann, bob, carl } = await rows(context);
+    changes.emit("change", update(1, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 2 }));
+    await turns();
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
+    expect(ann).toEqual([noIds]);
+    expect(carl).toEqual([noIds]);
+  });
+
+  it("gives the delete of an insert and of a tombstone to the subscribers that read the row", async (context) => {
+    const { changes, ann, carl } = await rows(context);
+    changes.emit("change", { _id: { t: 1 }, operationType: "insert", documentKey: { _id: "n1" }, fullDocument: { _id: "n1", _key: "n1", owner: "ann", _seq: 1 } });
+    changes.emit("change", update(2, { _tomb: true, _seq: 2 }, { _tomb: true, _seq: 2 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    expect(ann).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "1" }] }, gone]);
+    // An insert has no row before it, so its hint is no hint for Carl, also without an image
+    expect(carl).toEqual([]);
+  });
+
+  it("carries the row before a raw write to the hint of its adoption", async (context) => {
+    const { changes, ann, bob, carl } = await rows(context);
+    changes.emit("change", update(1, { owner: "carl" }, { owner: "carl", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    changes.emit("change", update(2, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "carl", _seq: 1 }));
+    await turns();
+    expect([ann, bob, carl]).toEqual([[], [], []]);
+    // The image of the adoption has the owner of the raw write already
+    changes.emit("change", update(3, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
+    // No hint told Carl the row, but a read of the collection between the two raw writes gave it
+    expect(carl).toMatchObject([gone]);
+    // The hint took the row: the next event has its own image
+    changes.emit("change", update(4, { owner: "carl", _seq: 3 }, { owner: "carl", _seq: 3 }, { owner: "bob", _seq: 2 }));
+    await turns();
+    expect(ann).toHaveLength(1);
+    expect(bob).toHaveLength(2);
+  });
+
+  it("gives no hint of a raw insert to a subscriber that cannot read it, when the server refuses the adoption", async (context) => {
+    const { storage, changes, ann, carl } = await rows(context);
+    vi.spyOn(storage as unknown as { adoptRawAll: () => Promise<unknown[]> }, "adoptRawAll").mockRejectedValue(serverError(13, "not authorized"));
+    changes.emit("change", { _id: { t: 1 }, operationType: "insert", documentKey: { _id: "n1" }, fullDocument: { _id: "n1", _key: "n1", owner: "ann" } });
+    await turns();
+    expect(ann).toEqual([{ changed: ["n1"], deleted: [] }]);
+    expect(carl).toEqual([]);
+  });
+
+  it("gives a hint without ids at the adoption of another process, for a raw write that had a hint already", async (context) => {
+    // Another process adopts: a client that pulls by number sees the write after the adoption only
+    const { changes, ann, bob, carl } = await rows(context, { rawWrites: "ignore" });
+    changes.emit("change", update(1, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    changes.emit("change", update(2, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone, noIds]);
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [] }, { changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
+    expect(carl).toEqual([noIds]);
+    changes.emit("change", update(3, { text: "new", _seq: 3 }, { owner: "bob", text: "new", _seq: 3 }, { owner: "bob", _seq: 2 }));
+    await turns();
+    expect(ann).toHaveLength(2);
+  });
+
+  it("gives the delete again at the adoption of a raw write that did not fit in the queue", async (context) => {
+    const { storage, changes, ann, carl } = await rows(context, { adoptQueueLimit: 1 });
+    let end = (): void => undefined;
+    vi.spyOn(storage as unknown as { adoptRawAll: (raws: readonly unknown[]) => Promise<unknown[]> }, "adoptRawAll").mockImplementation(async (raws) => {
+      await new Promise<void>((resolve) => (end = resolve));
+      return raws.map(() => "adopted");
+    });
+    const other = (id: string, at: number): Document => ({ ...update(at, { owner: "bob" }, { _id: id, _key: id, owner: "bob", _seq: 1 }, { _id: id, _key: id, owner: "bob", _seq: 1 }), documentKey: { _id: id } });
+    // One adoption runs and one waits: the raw write of n1 gets its hint now
+    changes.emit("change", other("n2", 1));
+    await turns();
+    changes.emit("change", other("n3", 2));
+    changes.emit("change", update(3, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    changes.emit("change", update(4, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone, gone]);
+    expect(carl).toEqual([]);
+    end();
+  });
+
+  it("gives a hint without ids at the tombstone of a raw delete that another process adopts", async (context) => {
+    const { changes, ann } = await rows(context, { rawWrites: "ignore" });
+    changes.emit("change", { _id: { t: 1 }, operationType: "delete", documentKey: { _id: "n1" }, fullDocumentBeforeChange: { _id: "n1", _key: "n1", owner: "ann", _seq: 1 } });
+    changes.emit("change", { _id: { t: 2 }, operationType: "insert", documentKey: { _id: "n1" }, fullDocument: { _id: "n1", _key: "n1", _tomb: true, _seq: 2 } });
+    await turns();
+    expect(ann).toMatchObject([gone, noIds]);
+  });
+
+  it("skips an own write after a raw write with rawWrites: ignore, and keeps no row of a document without an id", async (context) => {
+    const { db, changes, bob } = await rows(context, { rawWrites: "ignore", untoldRowLimit: 1 });
+    noteOwnNumbers(db, "fake_notes", 2, 2);
+    changes.emit("change", update(1, { text: "raw" }, { owner: "bob", text: "raw", _seq: 1 }, { owner: "bob", _seq: 1 }));
+    changes.emit("change", update(2, { text: "own", _seq: 2 }, { owner: "bob", text: "own", _seq: 2 }, { owner: "bob", text: "raw", _seq: 1 }));
+    // Two documents that are no items: with a kept row for each one, the limit of 1 gives a reset hint
+    for (const id of [7, 8]) changes.emit("change", { _id: { t: id }, operationType: "update", documentKey: { _id: id }, updateDescription: { updatedFields: { a: 1 }, removedFields: [] }, fullDocument: { _id: id, a: 1 }, fullDocumentBeforeChange: { _id: id } });
+    await turns();
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [] }]);
+  });
+
+  it("gives the ids of each raw write with rawWrites: ignore, also after more than 8 of them", async (context) => {
+    const { changes, ann, bob, carl } = await rows(context, { rawWrites: "ignore" });
+    for (let at = 1; at < 12; at++) changes.emit("change", update(at, { text: String(at) }, { owner: "bob", text: String(at), _seq: 1 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect(bob).toHaveLength(11);
+    expect([ann, carl]).toEqual([[], []]);
+  });
+
+  it("gives a hint without ids at the adoption of a document of the sweep, because nobody knows its row before", async (context) => {
+    const raw = { _id: "n1", _key: "n1", owner: "bob" };
+    const { changes, ann, bob } = await rows(context, { sweepAtOpen: true }, [raw]);
+    // The sweep starts when the stream is live: at its first token
+    changes.emit("resumeTokenChanged", { _data: "1" });
+    await turns();
+    changes.emit("change", update(1, { _seq: 1 }, { owner: "bob", _seq: 1 }, { owner: "bob" }));
+    await turns();
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "1" }] }]);
+    expect(ann).toEqual([noIds]);
+  });
+
+  it("gives the delete to a subscriber that read the row after a raw write, when another process writes before the adoption", async (context) => {
+    const { changes, ann, bob, carl } = await rows(context);
+    changes.emit("change", update(1, { owner: "carl" }, { owner: "carl", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    changes.emit("change", update(2, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "carl", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    expect(carl).toMatchObject([gone]);
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
+  });
+
+  it("gives a hint without ids when one of the rows since the last hint is unknown, or when there are more than 8", async (context) => {
+    const { changes, ann, carl } = await rows(context);
+    const raw = (at: number, before?: Document) => changes.emit("change", update(at, { text: String(at) }, { owner: "bob", text: String(at), _seq: 1 }, before));
+    raw(1, { owner: "bob", _seq: 1 });
+    raw(2);
+    raw(3, { owner: "bob", _seq: 1 });
+    changes.emit("change", update(4, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect([ann, carl]).toEqual([[noIds], [noIds]]);
+    for (let at = 5; at < 13; at++) raw(at, { owner: "bob", _seq: 2 });
+    changes.emit("change", update(13, { _seq: 3 }, { owner: "bob", _seq: 3 }, { owner: "bob", _seq: 2 }));
+    await turns();
+    // Each of the 8 rows is for Bob only
+    expect([ann, carl]).toEqual([[noIds], [noIds]]);
+    for (let at = 14; at < 23; at++) raw(at, { owner: "bob", _seq: 3 });
+    changes.emit("change", update(23, { _seq: 4 }, { owner: "bob", _seq: 4 }, { owner: "bob", _seq: 3 }));
+    await turns();
+    expect([ann, carl]).toEqual([[noIds, noIds], [noIds, noIds]]);
+  });
+
+  it("publishes an own write that comes before the adoption of a raw write, and skips the other own writes", async (context) => {
+    const { db, changes, ann, bob } = await rows(context);
+    noteOwnNumbers(db, "fake_notes", 2, 2);
+    changes.emit("change", update(1, { owner: "carl" }, { owner: "carl", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    changes.emit("change", update(2, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "carl", _seq: 1 }));
+    changes.emit("change", update(3, { text: "new", _seq: 3 }, { owner: "bob", text: "new", _seq: 3 }, { owner: "bob", _seq: 2 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
+  });
+
+  it("carries the row before an update whose document is gone to the hint of the delete", async (context) => {
+    const { changes, ann, carl } = await rows(context, { rawWrites: "ignore" });
+    changes.emit("change", update(1, { owner: "bob", _seq: 2 }, undefined, { owner: "ann", _seq: 1 }));
+    changes.emit("change", { _id: { t: 2 }, operationType: "delete", documentKey: { _id: "n1" }, fullDocumentBeforeChange: { _id: "n1", _key: "n1", owner: "bob", _seq: 2 } });
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    expect(carl).toEqual([]);
+  });
+
+  it("keeps no row of a document after the delete of its tombstone", async (context) => {
+    const { changes, ann } = await rows(context, { rawWrites: "ignore", untoldRowLimit: 1 });
+    changes.emit("change", update(1, { owner: "bob", _seq: 2 }, undefined, { owner: "ann", _seq: 1 }));
+    changes.emit("change", { _id: { t: 2 }, operationType: "delete", documentKey: { _id: "n1" }, fullDocumentBeforeChange: { _id: "n1", _key: "n1", _tomb: true, _seq: 3 } });
+    // With the row of n1 still there, the row of n2 is over the limit of 1 and gives a reset hint
+    changes.emit("change", { ...update(3, { owner: "bob", _seq: 4 }, undefined), documentKey: { _id: "n2" }, fullDocumentBeforeChange: { _id: "n2", _key: "n2", owner: "ann", _seq: 1 } });
+    await turns();
+    expect(ann).toEqual([]);
+  });
+
+  it("gives a reset hint when it cannot keep more rows, and a hint without ids for a document that it cannot read", async (context) => {
+    const { changes, ann, logs } = await rows(context, { untoldRowLimit: 1 });
+    changes.emit("change", update(1, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    changes.emit("change", { ...update(2, { owner: "bob" }, { _id: "n2", _key: "n2", owner: "bob", _seq: 1 }), documentKey: { _id: "n2" } });
+    await turns();
+    expect(ann).toEqual([{ changed: [], deleted: [], reset: true }]);
+    changes.emit("change", { _id: { t: 3 }, operationType: "insert", documentKey: { _id: "n3" }, fullDocument: { _id: "n3", _key: "n3", _seq: 2, _json: "{" } });
+    await turns();
+    expect(ann.slice(1)).toEqual([noIds]);
+    expect(logs.filter((line) => line.includes("its row is unknown"))).toHaveLength(1);
+    const { storage } = fakeWatch();
+    expect(() => watchStorageChanges(storage, () => undefined, { untoldRowLimit: 0 })).toThrow(RangeError);
+  });
+
+  it("decodes no document when no subscriber has a row condition", async (context) => {
+    const { storage, stream, clock, log } = fakeWatch();
+    const bus = createEventBus();
+    const root = await rowSubscribers(context, bus, "fake_notes", storage)("root");
+    const watch = watchStorageChanges(storage, bus, { clock, log });
+    context.onTestFinished(() => watch.stop());
+    const decode = vi.spyOn(storage as unknown as { withVersion: () => unknown }, "withVersion");
+    (await stream()).emit("change", update(1, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    expect(root).toHaveLength(1);
+    expect(decode).not.toHaveBeenCalled();
+  });
+});
 
 describe("watchStorageChanges without a server (CLI-77)", () => {
   it("rejects ready and stops when the first open fails with an error that does not go away", async () => {
@@ -1201,6 +1499,34 @@ withMongo("watchStorageChanges on MongoDB (CLI-77)", { timeout: TEST_TIMEOUT_MS 
       await admin.command({ configureFailPoint: "failCommand", mode: "off" });
       await watch.stop();
       await own.close();
+    }
+  });
+
+  it("gives a subscriber with a row condition the ids of its rows, for a raw write and a write of another process (CLI-78)", async (context) => {
+    if (!replicaSet) return context.skip?.("change streams need a replica set");
+    const { collection, storage, bus, log } = setup<{ owner: string }>();
+    await withImages(collection);
+    const other = new MongoDocumentStorage<{ owner: string }>({ collection, db: async () => client!.db(db.databaseName), client: () => client! });
+    await other.set("n1", { owner: "ann" });
+    await other.set("n2", { owner: "ann" });
+    const subscribe = rowSubscribers(context, bus, collection, storage);
+    const [ann, bob, carl] = [await subscribe("ann"), await subscribe("bob"), await subscribe("carl")];
+    const watch = watchStorageChanges(storage, bus, { log, ownWrites: "publish" });
+    try {
+      await watch.ready;
+      // A raw write: the hint is the event of its adoption
+      await db.collection(collection).updateOne({ _id: "n1" as never }, { $set: { owner: "bob" } });
+      await eventually(() => expect(ann).toMatchObject([{ changed: [], deleted: ["n1"] }]));
+      await eventually(async () => expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: await storage.versionOf("n1") }] }]));
+      await other.set("n2", { owner: "bob" });
+      await eventually(() => expect(ann.slice(1)).toMatchObject([{ changed: [], deleted: ["n2"] }]));
+      // A raw delete: the adoption writes the tombstone
+      await db.collection(collection).deleteOne({ _id: "n2" as never });
+      await eventually(() => expect(bob[bob.length - 1]).toEqual({ changed: [], deleted: ["n2"] }));
+      expect(ann).toHaveLength(2);
+      expect(carl).toEqual([]);
+    } finally {
+      await watch.stop();
     }
   });
 });

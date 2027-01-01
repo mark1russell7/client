@@ -54,7 +54,10 @@ export function parseJsonDocument(stdout: string): unknown {
   }
 }
 
-/** This function reads JSON output: one document, or one document on each line (NDJSON). */
+/**
+ * This function reads JSON output: one document, or one document on each line. One line gives its value, and more lines give a
+ * list. For a program that writes one document on each line (NDJSON), use `parseNdjson`, which always gives a list.
+ */
 export function parseJsonOutput(stdout: string): unknown {
   const text = stdout.trim();
   if (text.length === 0) return undefined;
@@ -68,4 +71,27 @@ export function parseJsonOutput(stdout: string): unknown {
       return undefined;
     }
   }
+}
+
+/** The documents of an output with one JSON document on each line. */
+export interface NdjsonRead {
+  /** The value of each line that is JSON, in order. */
+  readonly items: readonly unknown[];
+  /** The count of the lines that are not JSON, for example the last line of a cut output. An empty line does not count. */
+  readonly bad: number;
+}
+
+/** This function reads an output with one JSON document on each line (NDJSON). One line also gives a list. */
+export function parseNdjson(stdout: string): NdjsonRead {
+  const items: unknown[] = [];
+  let bad = 0;
+  for (const line of stdout.split("\n")) {
+    if (line.trim() === "") continue;
+    try {
+      items.push(JSON.parse(line));
+    } catch {
+      bad++;
+    }
+  }
+  return { items, bad };
 }

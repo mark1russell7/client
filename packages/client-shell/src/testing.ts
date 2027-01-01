@@ -3,7 +3,7 @@
  *
  * `fakeShell(results)` gives the shell procedures with their real schemas, effects and rules of
  * the root, and handlers that record each input and answer with a scripted result. No program
- * starts. It gives the same fake in two forms:
+ * starts. Each form refuses an input that the schema of the real procedure refuses. It gives the same fake in two forms:
  * - `module`: put it before the module of the wrapper in `createRegistry()`. The first module of
  *   a name counts, so the fake takes the place of the real shell.
  * - `client`: give it as `ctx.client` to a handler that a test calls directly.
@@ -14,7 +14,7 @@
 import { defineModule, pathToKey, type AnyProcedure, type ProcedureContext, type ProcedureModule } from "@procedures/client";
 import { outcomeOf, stopWords, type CommandOutcome } from "./command/outcome.js";
 import { shellModule } from "./module.js";
-import type { ShellRunOutput, ShellStreamItem } from "./types.js";
+import { ShellRunInputSchema, ShellStreamInputSchema, type ShellRunOutput, type ShellStreamItem, type ShellWhichInput, type ShellWhichOutput } from "./types.js";
 
 /**
  * The scripted result of one call of the fake shell. Each field has a default. A field of `CommandOutcome` tells how the
@@ -51,6 +51,11 @@ export type FakeShellResults = FakeShellResult | readonly FakeShellResult[] | ((
 export interface FakeShellOptions {
   /** The result after the end of a list of results (default: exit code 0 and no output) */
   fallback?: FakeShellResult | undefined;
+  /**
+   * The answers of `shell.which`: the path of each program by its name. A program that is not in the record is not found.
+   * Without the record, the fake `shell.which` throws, because an answer of the real host makes a test depend on that host.
+   */
+  which?: Readonly<Record<string, string>> | undefined;
 }
 
 /** The fake shell that `fakeShell()` gives. */
@@ -59,7 +64,7 @@ export interface FakeShell {
   readonly calls: FakeShellInput[];
   /** The input of each `shell.stream` call, in order */
   readonly streams: FakeShellInput[];
-  /** The shell procedures with the fake handlers. `shell.which` is the real one. */
+  /** The shell procedures with the fake handlers. The procedures that start no program are the real ones, for example `shell.parse`. */
   readonly procedures: AnyProcedure[];
   /** The module `@procedures/shell` with the fake procedures */
   readonly module: ProcedureModule;
@@ -117,6 +122,15 @@ export function fakeShell(results: FakeShellResults = {}, options: FakeShellOpti
         return { ...procedure, handler: async (input: FakeShellInput) => run(input) } as AnyProcedure;
       case "shell.stream":
         return { ...procedure, handler: stream } as AnyProcedure;
+      case "shell.which":
+        return {
+          ...procedure,
+          handler: async ({ command }: ShellWhichInput): Promise<ShellWhichOutput> => {
+            if (options.which === undefined) throw new Error("fakeShell: shell.which needs its answers in the option `which`");
+            const path = Object.hasOwn(options.which, command) ? options.which[command]! : null;
+            return { path, found: path !== null };
+          },
+        } as AnyProcedure;
       case "shell.exec":
         return {
           ...procedure,
@@ -130,19 +144,24 @@ export function fakeShell(results: FakeShellResults = {}, options: FakeShellOpti
   });
 
   const refuse = (path: readonly string[]): Error => new Error(`fakeShell: the fake client answers only shell.run and shell.stream, not ${path.join(".")}`);
+  // The client form has no registry, so it examines the input itself. The record keeps the input of the caller, with no other default than `args`
+  const checked = (schema: typeof ShellRunInputSchema | typeof ShellStreamInputSchema, input: unknown): FakeShellInput => {
+    const { args } = schema.parse(input);
+    return { ...(input as FakeShellInput), args };
+  };
   const client = {
     async call(path: readonly string[], input: unknown): Promise<unknown> {
       const key = pathToKey(path);
-      if (key === "shell.run") return run(input as FakeShellInput);
+      if (key === "shell.run") return run(checked(ShellRunInputSchema, input));
       if (key === "shell.stream") {
         let last: ShellStreamItem | undefined;
-        for await (const item of stream(input as FakeShellInput)) last = item;
+        for await (const item of stream(checked(ShellStreamInputSchema, input))) last = item;
         return last;
       }
       throw refuse(path);
     },
     stream(path: readonly string[], input: unknown): AsyncIterable<unknown> {
-      if (pathToKey(path) === "shell.stream") return stream(input as FakeShellInput);
+      if (pathToKey(path) === "shell.stream") return stream(checked(ShellStreamInputSchema, input));
       throw refuse(path);
     },
   } as unknown as ProcedureContext["client"];

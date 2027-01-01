@@ -1,12 +1,17 @@
 {
   "@mark1russell7/files": {
-    "procedures": 20,
-    "functions": 25,
+    "procedures": 24,
+    "functions": 29,
     "undescribed": 0
   },
   "@mark1russell7/files/archive": {
+    "procedures": 6,
+    "functions": 11,
+    "undescribed": 0
+  },
+  "@mark1russell7/files/path": {
     "procedures": 4,
-    "functions": 5,
+    "functions": 4,
     "undescribed": 0
   }
 }

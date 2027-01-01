@@ -50,6 +50,18 @@ export function storedBytesOf(value: unknown, id: string): StoredBytes | undefin
   return size === value["size"] ? { id, size, chunks } : undefined;
 }
 
+/** This function gives the record of a file, or the state of a record that is not there or not correct. */
+export async function readStoredBytes(blobs: BlobStore, id: string): Promise<StoredBytes | "missing" | "bad"> {
+  const bytes = await blobs.refs.get(fileRef(id));
+  if (bytes === undefined) return "missing";
+  try {
+    return storedBytesOf(parseJson(bytes), id) ?? "bad";
+  } catch {
+    // The bytes are not UTF-8 or not JSON. An error of the store itself came from the read above.
+    return "bad";
+  }
+}
+
 /** This function writes the record of a complete file. The caller wrote each chunk before it. */
 export async function writeStoredBytes(blobs: BlobStore, record: StoredBytes): Promise<void> {
   const chunks: ChunkRef[] = record.chunks.map((chunk) => ({ id: chunk.id, size: chunk.size }));

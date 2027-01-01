@@ -55,6 +55,18 @@
  *   watcher publishes each change. Use it when the writes of this process do not go through the
  *   procedures, or when the procedures publish no events (`changeEvents: false`). An adoption is
  *   never an own write.
+ * - Each hint of an item carries its rows (`withHintImages()`), for the row filter of each
+ *   subscriber (roadmap CLI-78): the document after the change, and the image before it. Without
+ *   the image (no `changeStreamPreAndPostImages` on the collection), the row before is unknown. A
+ *   subscriber whose row condition refuses the row after the change then gets a hint without ids.
+ * - The hint of an adopted raw write is the event of the adoption, and the image before that event
+ *   has the raw write already. So the watcher keeps each row of the document since its last hint
+ *   with a version, and the next one carries them: a reader of the collection can have each one.
+ *   Over 8 rows of a document, they are unknown. When an own write comes before the adoption, the
+ *   watcher does not skip its event. The watcher keeps the rows of at most 10,000 documents. Over
+ *   that limit, it drops them all, and each of their partitions gets one reset hint.
+ * - The event of an adoption with no kept row has an unknown row before it: the sweep, a refused
+ *   adoption, or the adoption of another process with `rawWrites: "ignore"`.
  * - After an error of the stream, the watcher opens the stream again after a backoff, from the
  *   resume token of the last event: it loses no change. When the server does not have the token
  *   any more, or the collection was dropped or renamed, the watcher cannot know what it missed: it
@@ -79,9 +91,12 @@ import {
   type Cancel,
   type Clock,
   type CollectionChangeEvent,
+  type HintImages,
+  type HintRowState,
   type LogFields,
   type Logger,
   type ResubscribeBackoff,
+  withHintImages,
   writeLog,
 } from "@procedures/client";
 import {
@@ -197,6 +212,12 @@ export interface WatchStorageChangesOptions {
    */
   adoptRedoLimit?: number | undefined;
   /**
+   * The most rows before a raw write that the watcher keeps for the next hint. Internal: for the tests.
+   * @internal
+   * @default 10_000
+   */
+  untoldRowLimit?: number | undefined;
+  /**
    * The backoff before the stream opens again after an error.
    * @default { initialDelay: ms(250), maxDelay: seconds(30), backoffMultiplier: 2, jitter: 1 }
    */
@@ -246,14 +267,49 @@ export interface StorageChangesWatch {
 interface AdoptJob {
   readonly item: StorageChange;
   readonly raw: RawStorageWrite;
+  /** The row before the raw write, for a hint with no adoption. The sweep does not know it. */
+  readonly before?: RowBefore;
   readonly tries: number;
   readonly kind?: "sweep" | "redo" | undefined;
   readonly done?: (() => void) | undefined;
 }
 
+/**
+ * The row of an item before a change: its stored document, `null` for no document, or undefined
+ * when the event does not tell it.
+ */
+type RowBefore = Document | null | undefined;
+
+/** The rows that a document had before its raw writes, until the hint with their version. */
+interface PastRows {
+  readonly rows: RowBefore[];
+  readonly partition: string | undefined;
+}
+
+/** This function adds a row to the past rows of a document. Over the limit, the rows are unknown. */
+function addRow(rows: RowBefore[], row: RowBefore): void {
+  // One unknown row makes the hint a hint without ids: more rows add nothing. The hint of a raw write gives its last row again.
+  if (rows.includes(undefined) || (rows.length > 0 && rows[rows.length - 1] === row)) return;
+  if (rows.length < MAX_UNTOLD_STATES) rows.push(row);
+  else rows.splice(0, rows.length, undefined);
+}
+
+/** The documents of a change of an item, for the images of its hint. */
+interface ChangeRows {
+  /** The stored `_id`. */
+  readonly storedId: unknown;
+  /** The document after the change, or undefined for a deleted document. */
+  readonly after: Document | undefined;
+  readonly before: RowBefore;
+  /** True for the event of an adoption: its row before has the raw write already. */
+  readonly adoption?: boolean;
+}
+
 /** The fields of the storage that the change of an item reads. */
 const SEQ = "_seq";
 const KEY = "_key";
+/** The storage fields that an adoption sets. It can set the partition fields too. */
+const ADOPTION_FIELDS: ReadonlySet<string> = new Set([SEQ, KEY, "_kid", "_ord", "_kpf"]);
 
 /** The codes of the errors after which the server does not know the resume token: the watcher opens a new stream and publishes a gap. */
 export const LOST_TOKEN_CODES: ReadonlySet<number> = new Set([260, 280, 286]);
@@ -282,6 +338,12 @@ const SWEEP_PAGE = 500;
 /** The most raw writes that the watcher keeps to adopt again. Over the limit, the partition gets a reset hint. */
 const MAX_ADOPT_REDO = 10_000;
 
+/** The most documents whose past rows the watcher keeps. Over the limit, it drops them all, and each of their partitions gets one reset hint. */
+const MAX_UNTOLD_ROWS = 10_000;
+
+/** The most rows of one document that wait for its next hint. Over the limit, its rows are unknown. */
+const MAX_UNTOLD_STATES = 8;
+
 /** The most documents that the sweep cannot place and that the next sweeps leave. */
 const MAX_UNPLACED = 10_000;
 
@@ -300,6 +362,27 @@ function asDocument(value: unknown): Document | undefined {
 function seqOf(doc: Document | undefined): number | undefined {
   const seq = doc?.[SEQ];
   return typeof seq === "number" ? seq : undefined;
+}
+
+/** The row before a change event: an insert has none, and the other events tell it with the image only. */
+function rowBefore(change: Document): RowBefore {
+  return change["operationType"] === "insert" ? null : asDocument(change["fullDocumentBeforeChange"]);
+}
+
+/**
+ * True when a write of the storage looks as the adoption of a raw write: an update that sets only the fields that an adoption
+ * sets, or a new tombstone with no document before it. The row before the raw write is then not in the event.
+ */
+function isAdoption(change: Document, item: StorageChange, form: StoredForm): boolean {
+  if (change["operationType"] === "insert") return item.deleted;
+  const update = asDocument(change["updateDescription"]);
+  if (change["operationType"] !== "update" || !update) return false;
+  const removed = update["removedFields"];
+  if (Array.isArray(removed) && removed.length > 0) return false;
+  const others = Object.keys(asDocument(update["updatedFields"]) ?? {}).filter((path) => !ADOPTION_FIELDS.has(path));
+  if (others.length === 0) return true;
+  const partitionFields = form.partitionFields(item.partition);
+  return others.every((path) => Object.hasOwn(partitionFields, path));
 }
 
 /** The new `_seq` of a write of the storage, read from the event, or undefined for a raw write. */
@@ -494,6 +577,8 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   if (!Number.isInteger(queueLimit) || queueLimit < 1) throw new RangeError("adoptQueueLimit must be a whole number of 1 or more");
   const redoLimit = options.adoptRedoLimit ?? MAX_ADOPT_REDO;
   if (!Number.isInteger(redoLimit) || redoLimit < 0) throw new RangeError("adoptRedoLimit must be a whole number of 0 or more");
+  const untoldLimit = options.untoldRowLimit ?? MAX_UNTOLD_ROWS;
+  if (!Number.isInteger(untoldLimit) || untoldLimit < 1) throw new RangeError("untoldRowLimit must be a whole number of 1 or more");
   const sweepPage = Math.min(SWEEP_PAGE, queueLimit);
   const redoChunk = Math.min(ADOPT_BATCH, queueLimit);
 
@@ -532,6 +617,11 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   let redoing = false;
   /** True after the set of the redo was full, until it is empty: the log tells it once. */
   let redoFull = false;
+  /**
+   * The rows of each document with a raw write that waits for its adoption, by the key of the stored id. The next hint of
+   * the document takes them. A hint that goes out before the adoption leaves them for the hint with the version.
+   */
+  const pastRows = new Map<string, PastRows>();
   /** The keys of the documents that the sweep cannot place: the next sweeps leave them. */
   const unplaced = new Set<string>();
   /** The partitions that got a hint: the topics of a gap. */
@@ -560,13 +650,65 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     }
   };
 
-  /** The hint of a change of an item. A raw write that the storage does not adopt has no version. */
-  const publishItem = (item: StorageChange): void => {
+  /**
+   * This function keeps the row before a change that gets no hint of its own, after the older rows of the document. Over the
+   * limit of documents, the old rows end with one reset hint for each partition.
+   */
+  const keepUntold = (storedId: unknown, before: RowBefore, partition: string | undefined): void => {
+    const key = idKey(storedId);
+    if (key === undefined) return;
+    const past = pastRows.get(key);
+    if (past) return addRow(past.rows, before);
+    if (pastRows.size >= untoldLimit) {
+      const ended = new Set([...pastRows.values()].map((one) => one.partition));
+      pastRows.clear();
+      // Each subscriber reads the rows again after these writes, so it needs no past row of them
+      for (const one of ended) send(one, resetHint());
+    }
+    pastRows.set(key, { rows: [before], partition });
+  };
+
+  /** The image of one row: an empty map for an unknown row. The filter of a subscriber reads it, so a hint with no such subscriber decodes nothing. */
+  const imageOf = (item: StorageChange, row: RowBefore): ReadonlyMap<string, HintRowState> => {
+    if (row === undefined) return new Map();
+    try {
+      return new Map([[item.id, row === null ? { found: false } : source.rowOf(row, item.id, item.partition)]]);
+    } catch (error) {
+      log("warn", "A document of a change cannot be read: its row is unknown", { collection: source.collection, partition: item.partition, error }, `a document of a change of ${source.collection} cannot be read (${messageOf(error)}): its row is unknown`);
+      return new Map();
+    }
+  };
+
+  /** The hint of a change of an item, with its rows. A raw write that the storage does not adopt has no version. With `adoptedLater`, the past rows stay for the hint of the adoption. */
+  const publishItem = (item: StorageChange, rows: ChangeRows, adoptedLater = false): void => {
     if (stopped) return;
     if (partitions.size < MAX_GAP_PARTITIONS) partitions.add(item.partition);
-    if (item.deleted) return send(item.partition, { changed: [], deleted: [item.id] });
-    send(item.partition, item.version === undefined ? { changed: [item.id], deleted: [] } : { changed: [item.id], deleted: [], versions: [{ id: item.id, version: item.version }] });
+    const key = idKey(rows.storedId);
+    const past = key === undefined ? undefined : pastRows.get(key);
+    const [before, ...later] = past ? [...past.rows, rows.before] : rows.adoption ? [undefined, rows.before] : [rows.before];
+    if (key !== undefined && !adoptedLater) pastRows.delete(key);
+    let afterImage: ReadonlyMap<string, HintRowState> | undefined;
+    let beforeImage: ReadonlyMap<string, HintRowState> | undefined;
+    let betweenImages: readonly ReadonlyMap<string, HintRowState>[] | undefined;
+    const images: HintImages = {
+      get after() {
+        return (afterImage ??= imageOf(item, rows.after ?? null));
+      },
+      get before() {
+        return (beforeImage ??= imageOf(item, before));
+      },
+      get between() {
+        return (betweenImages ??= later.map((row) => imageOf(item, row)));
+      },
+    };
+    const event: StorageChangeHint = item.deleted
+      ? { changed: [], deleted: [item.id] }
+      : { changed: [item.id], deleted: [], ...(item.version !== undefined && { versions: [{ id: item.id, version: item.version }] }) };
+    send(item.partition, withHintImages(event, images));
   };
+
+  /** The hint of a raw write that the storage does not adopt now. */
+  const publishRaw = ({ item, raw, before }: AdoptJob, adoptedLater = false): void => publishItem(item, { storedId: raw.storedId, after: raw.after, before }, adoptedLater);
 
   /** The partitions of the subscribed topics of the bus and of `gapPartitions`. */
   const extraPartitions = (into: Set<string | undefined>): void => {
@@ -633,7 +775,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     const key = idKey(job.raw.storedId);
     if (key === undefined) return false;
     if (redo.has(key) || redo.size < redoLimit) {
-      redo.set(key, { item: job.item, raw: job.raw, tries: 0 });
+      redo.set(key, { item: job.item, raw: job.raw, before: job.before, tries: 0 });
       return true;
     }
     if (!redoFull) log("warn", "The set of the raw writes to adopt again is full: the next ones get a reset hint, and a sweep runs", { collection: source.collection, limit: redoLimit }, `more than ${redoLimit} raw writes of ${source.collection} wait to be adopted again: the partitions of the next ones get a reset hint, and a sweep runs`);
@@ -659,7 +801,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
         if (job.kind === "sweep") leave(job.raw.storedId, "neither its id nor its partition");
         else {
           log("warn", "A raw write tells neither its id nor its partition: the storage leaves it", { collection: source.collection, storedId: describeId(job.raw.storedId) }, `the raw write of ${describeId(job.raw.storedId)} in ${source.collection} tells neither its id nor its partition: the storage leaves it`);
-          publishItem(job.item);
+          publishRaw(job);
         }
       }
       return job.done?.();
@@ -668,7 +810,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     if (isRefused(error)) {
       if (!refused) log("error", "The adoption of a raw write was refused: the hints of raw writes go out without a version", { collection: source.collection, error }, `the adoption of a raw write of ${source.collection} was refused (${messageOf(error)}): the watcher needs write access, or set rawWrites: "ignore". The hints of raw writes go out without a version`);
       refused = true;
-      publishItem(job.item);
+      publishRaw(job);
       return job.done?.();
     }
     if (isPermanent(error) || job.tries + 1 >= ADOPT_TRIES) {
@@ -727,7 +869,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
       full = true;
       if (remember(job)) {
         // The hint of a raw write of a change event goes out now, without a version. Its adoption gives the version.
-        if (job.kind === undefined) publishItem(job.item);
+        if (job.kind === undefined) publishRaw(job, true);
       } else {
         // The sweep finds the documents without _seq. A write of the sweep had no hint.
         sweepWanted = true;
@@ -742,10 +884,11 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   /** The adoption of a raw write, through the queue. */
   const adopt = (item: StorageChange, change: Document, before: Document | undefined): void => {
     const after = change["operationType"] === "delete" ? undefined : asDocument(change["fullDocument"]);
-    // A hard delete without the image before the change: the storage cannot write its tombstone
-    if (!after && !before) return publishItem(item);
     const storedId = asDocument(change["documentKey"])?.["_id"];
-    enqueue({ item, raw: { storedId, seq: item.seq, after, before }, tries: 0 });
+    // A hard delete without the image before the change: the storage cannot write its tombstone
+    if (!after && !before) return publishItem(item, { storedId, after, before });
+    keepUntold(storedId, rowBefore(change), item.partition);
+    enqueue({ item, raw: { storedId, seq: item.seq, after, before }, before: rowBefore(change), tries: 0 });
   };
 
   /** The sweep: each document without `_seq` goes to the queue of the adoptions, one page at a time. */
@@ -820,7 +963,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
         if (!doc) raw = job.raw.after === undefined ? job.raw : undefined;
         else raw = seqOf(doc) === job.raw.seq ? { ...job.raw, after: doc } : undefined;
         if (!raw) continue;
-        const again: AdoptJob = { item: job.item, raw, tries: 0, kind: "redo" };
+        const again: AdoptJob = { item: job.item, raw, before: job.before, tries: 0, kind: "redo" };
         waits.push(new Promise<void>((resolve) => enqueue({ ...again, done: resolve })));
       }
       await Promise.all(waits);
@@ -849,6 +992,22 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
       });
   };
 
+  /** An update whose document is gone has no hint: the delete event follows. The watcher keeps the row before the update for the hint of that delete. */
+  const keepGone = (change: Document, storedId: unknown): void => {
+    const before = asDocument(change["fullDocumentBeforeChange"]);
+    // The delete of a tombstone is the end of the document: no hint takes its rows
+    if (change["operationType"] === "delete") return void pastRows.delete(idKey(storedId) ?? "");
+    // A document that is there but has no id is no item, so no hint of it follows
+    if (change["operationType"] !== "update" || asDocument(change["fullDocument"])) return;
+    if (!before) {
+      // No image: only the document that waits for a hint needs to know that one of its rows is unknown
+      const waits = pastRows.get(idKey(storedId) ?? "");
+      return waits && keepUntold(storedId, undefined, waits.partition);
+    }
+    const partition = source.form.partitionOf(before);
+    if (source.partition === undefined || source.partition === partition) keepUntold(storedId, before, partition);
+  };
+
   const onChange = (change: Document): void => {
     setToken(change["_id"]);
     attempt = 0;
@@ -864,17 +1023,20 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
       log("warn", "A change has no item", { collection: source.collection, operationType: type, error }, `a change of ${source.collection} has no item: ${messageOf(error)}`);
       return;
     }
-    if (!item) return;
+    const storedId = asDocument(change["documentKey"])?.["_id"];
+    if (!item) return keepGone(change, storedId);
     if (source.partition !== undefined && item.partition !== source.partition) return;
+    const rows: ChangeRows = { storedId, after: type === "delete" ? undefined : asDocument(change["fullDocument"]), before: rowBefore(change), adoption: !item.raw && isAdoption(change, item, source.form) };
     if (!item.raw) {
-      // The event of a write of this process: the collection procedures publish it
-      if (skipOwn && own && item.seq !== undefined && own.take(item.seq, item.partition)) return;
-      return publishItem(item);
+      // The event of a write of this process: the collection procedures publish it. They do not know the row before a raw write that no hint told.
+      const known = skipOwn && own !== undefined && item.seq !== undefined && own.take(item.seq, item.partition);
+      if (known && !pastRows.has(idKey(storedId) ?? "")) return;
+      return publishItem(item, rows);
     }
     const before = asDocument(change["fullDocumentBeforeChange"]);
     // The delete of a tombstone that this process pruned: no item. With the image, storageChangeOf() tells it.
-    if (type === "delete" && !before && own?.takePruned(asDocument(change["documentKey"])?.["_id"])) return;
-    if (!adoptRaw) return publishItem(item);
+    if (type === "delete" && !before && own?.takePruned(storedId)) return;
+    if (!adoptRaw) return publishItem(item, rows);
     adopt(item, change, before);
   };
 
@@ -899,6 +1061,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     retries.clear();
     for (const job of queue.splice(0)) job.done?.();
     redo.clear();
+    pastRows.clear();
   };
 
   /** The end of a watcher whose first open failed with an error that does not go away. */

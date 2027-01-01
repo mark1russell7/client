@@ -57,8 +57,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Views of the build: CI writes them from the built packages. scripts/generated-files.ts lists
-# each file that a script writes, and the rule: git does not keep a view.
+# Views of the build: CI writes them from the built packages. generated-files.json lists each file
+# that a script writes. The rule generated-files of the conventions check: git does not keep a view.
 packages/documentation/PROCEDURES.md
 packages/documentation/PACKAGES.md
 

@@ -38,6 +38,10 @@
         "kind": "callback",
         "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
       },
+      "checkProcedure": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
       "checkWorld": {
         "kind": "callback",
         "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
@@ -54,15 +58,15 @@
         "kind": "callback",
         "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
       },
-      "decodeValue": {
-        "kind": "callback",
-        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
-      },
       "defineLanguage": {
         "kind": "object-output",
         "reason": "The result holds `code: (prev: Machine) => LanguageCode`. JSON cannot carry it."
       },
       "durable": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
+      "effectConflicts": {
         "kind": "callback",
         "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
       },
@@ -95,6 +99,10 @@
       "formulaMachine": {
         "kind": "object-output",
         "reason": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      },
+      "generateTreeKinds": {
+        "kind": "object-output",
+        "reason": "The options and the result hold functions, for example the field `data` of the options. JSON cannot carry them."
       },
       "ifRunner": {
         "kind": "object-output",
@@ -172,6 +180,10 @@
         "kind": "callback",
         "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
       },
+      "stepsOf": {
+        "kind": "callback",
+        "reason": "It takes a machine, and a machine holds the functions of a language. The procedures of coeval.formula use the standard machine."
+      },
       "syntaxFormat": {
         "kind": "object-output",
         "reason": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
@@ -215,6 +227,14 @@
       "evaluateQuery": {
         "kind": "callback",
         "reason": "It needs a function in its input: `filters.compileSelector: (selector: QueryFilter, policy: FilterPolicy) => (item: unknown) => boolean`."
+      },
+      "liveQuery": {
+        "kind": "callback",
+        "reason": "It takes a filter language, and its field `compileSelector` is a function."
+      },
+      "startIncremental": {
+        "kind": "callback",
+        "reason": "It takes a filter language, and its field `compileSelector` is a function."
       }
     }
   }

@@ -2,7 +2,7 @@
  * A GraphQL request over one open store.
  *
  * - Each list, and each step along a link, is one `query/1` document for all the parents. So one planner and one check of
- *   rights serve GraphQL and SQL, and a list in a list does not read row by row.
+ *   rights serve GraphQL and SQL, and a list in a list does not read row by row. A collection has `document-query/1` in its place.
  * - The request has limits: its depth, its fields, its tokens and the rows that it reads. A request above a limit is
  *   refused with a code, and no list is cut in silence.
  * - The answer has the form of the GraphQL specification: `data` and `errors`. Each error has a code in `extensions`.
@@ -14,14 +14,9 @@ import { isRecord } from "@mark1russell7/optional/read";
 import {
   execute,
   getArgumentValues,
-  getDirectiveValues,
   getNamedType,
   getOperationAST,
   GraphQLError,
-  GraphQLIncludeDirective,
-  GraphQLSkipDirective,
-  isInputObjectType,
-  Kind,
   OperationTypeNode,
   parse,
   printSchema,
@@ -31,11 +26,13 @@ import {
   type GraphQLFieldResolver,
   type GraphQLInputObjectType,
   type GraphQLResolveInfo,
-  type SelectionNode,
 } from "graphql";
 import { DatastoreRefusal, isDatastoreRefusal } from "../contract/refusal.js";
 import { serial } from "../serial.js";
 import { thrownAs } from "../thrown.js";
+import type { FaceCollection } from "./collections.js";
+import { readDocuments } from "./read-documents.js";
+import { checkedLimit, chunksOf, filterOf, refused, rowsOf, selectedFields, whereType, type ListArguments, type Run } from "./run.js";
 import { graphqlSchemaOf, type FaceResolvers, type FaceTable, type GraphqlLimits, type GraphqlStore } from "./schema.js";
 import { sizeOfRequest } from "./size.js";
 
@@ -77,28 +74,6 @@ export interface GraphqlRun {
   readonly rows: number;
 }
 
-/** The longest list of `$in` in the filter language of `query/1`. */
-const LIST = 256;
-
-/** The state of one request. */
-interface Run {
-  readonly store: GraphqlStore;
-  /** The rows that the request can still read. */
-  left: number;
-  readonly most: number;
-  /** The faults of the store. */
-  readonly faults: unknown[];
-  /** One list at a time: thus the count of the rows is correct before each read. */
-  readonly inOrder: <T>(task: () => Promise<T>) => Promise<T>;
-}
-
-/** The arguments of a list, after GraphQL checked them against the schema. */
-interface ListArguments {
-  readonly where?: Readonly<Record<string, unknown>> | null;
-  readonly order?: readonly { readonly column: string; readonly direction: string | null }[] | null;
-  readonly limit?: number | null;
-}
-
 /** The parents of a list: the column that has their ids, and the ids. A step from many to many has the join table too. */
 interface Parents {
   readonly column: string;
@@ -113,53 +88,6 @@ interface Found {
   readonly node: Record<string, unknown>;
 }
 
-/** This function makes an error with a code. */
-const refused = (code: string, message: string, more: Readonly<Record<string, unknown>> = {}): GraphQLError => new GraphQLError(message, { extensions: { code, ...more } });
-
-/** This function gives the parts of a list with `LIST` values at most. */
-const chunksOf = (ids: readonly string[]): string[][] => Array.from({ length: Math.ceil(ids.length / LIST) }, (_, index) => ids.slice(index * LIST, (index + 1) * LIST));
-
-/** This function gives the fields of selections by their names in the answer. Two fields with one name are one field with the parts of the two. */
-function selectedFields(info: GraphQLResolveInfo, nodes: readonly FieldNode[]): Map<string, FieldNode[]> {
-  const found = new Map<string, FieldNode[]>();
-  const visit = (selections: readonly SelectionNode[]): void => {
-    for (const one of selections) {
-      if (getDirectiveValues(GraphQLSkipDirective, one, info.variableValues)?.["if"] === true || getDirectiveValues(GraphQLIncludeDirective, one, info.variableValues)?.["if"] === false) continue;
-      // Each type is an object, and the validation refuses a fragment of a different type.
-      if (one.kind === Kind.FRAGMENT_SPREAD) visit(info.fragments[one.name.value]!.selectionSet.selections);
-      else if (one.kind === Kind.INLINE_FRAGMENT) visit(one.selectionSet.selections);
-      else {
-        const name = one.alias?.value ?? one.name.value;
-        found.set(name, [...(found.get(name) ?? []), one]);
-      }
-    }
-  };
-  for (const node of nodes) visit(node.selectionSet?.selections ?? []);
-  return found;
-}
-
-/** This function changes the filter of a caller to a filter of `query/1`. */
-function filterOf(type: GraphQLInputObjectType, where: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const fields = type.getFields();
-  const parts = Object.entries(where).flatMap(([name, condition]): Record<string, unknown>[] => {
-    const { column, logic } = fields[name]!.extensions as { readonly column?: string; readonly logic?: string };
-    if (condition === null || condition === undefined) throw refused("BAD_REQUEST", `The filter ${name} is null. For an empty cell, give { eq: null }`);
-    if (logic !== undefined) return [{ [logic]: (condition as Readonly<Record<string, unknown>>[]).map((one) => filterOf(type, one)) }];
-    const operators = Object.entries(condition).map(([operator, value]) => [`$${operator}`, value]);
-    return operators.length === 0 ? [] : [{ [`t.${column}`]: Object.fromEntries(operators) }];
-  });
-  return parts.length === 1 ? parts[0]! : parts.length === 0 ? {} : { $and: parts };
-}
-
-/** This function sends one document to the store, and counts its rows. */
-async function rowsOf(run: Run, query: Readonly<Record<string, unknown>>): Promise<readonly Readonly<Record<string, unknown>>[]> {
-  const answer = await run.store.query(query);
-  if (!answer.ok) throw refused(answer.stopped === "rows" ? "TOO_MANY_ROWS" : "BAD_REQUEST", `The store cannot answer this field: ${answer.problems.map(({ problem }) => problem).join(" ")}`);
-  if (answer.rows.length > run.left) throw refused("TOO_MANY_ROWS", `The request reads more than ${run.most} rows. Give a filter or a limit`);
-  run.left -= answer.rows.length;
-  return answer.rows;
-}
-
 /** This function reads the rows of a table with the selected fields. Then it reads each selected link, with one document for all the rows. */
 async function readRows(run: Run, info: GraphQLResolveInfo, table: FaceTable, nodes: readonly FieldNode[], args: ListArguments, filter: GraphQLInputObjectType | undefined, parents?: Parents): Promise<readonly Found[]> {
   const picks = [...selectedFields(info, nodes)].flatMap(([name, own]) => {
@@ -168,8 +96,8 @@ async function readRows(run: Run, info: GraphQLResolveInfo, table: FaceTable, no
   });
   const aliases = new Map<string, string>();
   for (const { field } of picks) if ((field.kind === "cell" || field.kind === "ref") && !aliases.has(field.column.name)) aliases.set(field.column.name, `c${aliases.size}`);
-  const { where, order, limit } = args;
-  if (typeof limit === "number" && (limit < 1 || limit > MAX_QUERY_ROWS)) throw refused("BAD_REQUEST", `The limit is a number from 1 to ${MAX_QUERY_ROWS}`);
+  const { where, order } = args;
+  const limit = checkedLimit(args);
   const through = parents?.through;
   const parent = parents === undefined ? undefined : `${through === undefined ? "t" : "j"}.${parents.column}`;
   const own = isRecord(where) ? [filterOf(filter!, where)] : [];
@@ -179,7 +107,7 @@ async function readRows(run: Run, info: GraphQLResolveInfo, table: FaceTable, no
     const conditions = [...(ids === undefined ? [] : [{ [parent!]: { $in: ids } }]), ...own];
     // The limit is for each parent, so the store can use it for one parent only.
     const most = Math.min(run.left + 1, ids === undefined || ids.length === 1 ? (limit ?? MAX_QUERY_ROWS) : MAX_QUERY_ROWS);
-    const rows = await rowsOf(run, {
+    const rows = await rowsOf(run, (query) => run.store.query(query), {
       format: "query/1",
       ...(through === undefined ? { from: target } : { from: { table: through.table, as: "j" }, joins: [{ ...target, on: [{ left: `j.${through.other}`, right: `t.${ROW_ID_COLUMN}` }] }] }),
       ...(conditions.length > 0 && { where: conditions.length === 1 ? conditions[0] : { $and: conditions } }),
@@ -220,14 +148,8 @@ async function readRows(run: Run, info: GraphQLResolveInfo, table: FaceTable, no
   return found;
 }
 
-/** This function gives the type of the argument `where` of a list. */
-function whereType(args: readonly { readonly name: string; readonly type: unknown }[]): GraphQLInputObjectType | undefined {
-  const type = getNamedType(args.find(({ name }) => name === "where")?.type as GraphQLInputObjectType | undefined);
-  return isInputObjectType(type) ? type : undefined;
-}
-
 /** This function gives an error of the store as an error of the answer. A fault goes to `faults`, and then the request throws it. */
-function errorOf(run: Run, table: FaceTable, error: unknown): unknown {
+function errorOf(run: Run, table: FaceTable | FaceCollection, error: unknown): unknown {
   if (error instanceof GraphQLError) return error;
   if (!isDatastoreRefusal(error)) {
     run.faults.push(error);
@@ -235,7 +157,7 @@ function errorOf(run: Run, table: FaceTable, error: unknown): unknown {
   }
   if (!(error instanceof DatastoreRefusal)) return refused("VERSION_CONFLICT", "A different write changed the row at the same time. Read the row again");
   // A problem names a column only when the caller can read it.
-  const names = new Map([...table.fields].flatMap(([name, field]) => (field.kind === "cell" || field.kind === "ref" ? [[field.column.id, name] as const] : [])));
+  const names = new Map([...table.fields].flatMap(([name, field]) => ("column" in field ? [[field.column.id, name] as const] : [])));
   const problems = error.problems.map(({ column, problem }) => ({ problem, ...(column !== undefined && names.has(column) && { field: names.get(column) }) }));
   return refused(error.code, error.message, { ...(error.capability !== undefined && { capability: error.capability }), ...(problems.length > 0 && { problems }) });
 }
@@ -250,7 +172,7 @@ interface WriteArguments {
 function resolversOf(): FaceResolvers<Run> {
   type Answer = (run: Run, info: GraphQLResolveInfo, args: never) => Promise<unknown>;
   const guarded =
-    (table: FaceTable, answer: Answer): GraphQLFieldResolver<unknown, Run> =>
+    (table: FaceTable | FaceCollection, answer: Answer): GraphQLFieldResolver<unknown, Run> =>
     (_source, args, run, info) =>
       run.inOrder(async () => {
         try {
@@ -267,6 +189,7 @@ function resolversOf(): FaceResolvers<Run> {
   };
   return {
     list: (table) => guarded(table, async (run, info, args: ListArguments) => (await readRows(run, info, table, info.fieldNodes, args, whereType(info.parentType.getFields()[info.fieldName]!.args))).map(({ node }) => node)),
+    documents: (collection) => guarded(collection, (run, info, args: ListArguments) => readDocuments(run, info, collection, args, whereType(info.parentType.getFields()[info.fieldName]!.args))),
     add: (table) =>
       guarded(table, async (run, info, { [ROW_ID_COLUMN]: id, values }: WriteArguments) => {
         if (id === "") throw refused("BAD_ROWS", "The id of a row is a text with one character or more");
@@ -289,8 +212,8 @@ function resolversOf(): FaceResolvers<Run> {
 
 const RESOLVERS: FaceResolvers<Run> = resolversOf();
 
-/** This function gives the text of the GraphQL schema of a caller. It gives nothing when the caller can read no table. */
-export function graphqlSchemaText(store: Pick<GraphqlStore, "catalog" | "may">): string | undefined {
+/** This function gives the text of the GraphQL schema of a caller. It gives nothing when the caller can read no table and no collection. */
+export function graphqlSchemaText(store: Pick<GraphqlStore, "catalog" | "may" | "collections">): string | undefined {
   const schema = graphqlSchemaOf(store, RESOLVERS);
   return schema && printSchema(schema);
 }
@@ -334,7 +257,7 @@ export async function runGraphql(store: GraphqlStore, request: GraphqlRequest, p
   if (fields > mostFields) return fail("TOO_LARGE", `The request has ${fields} fields, and ${mostFields} is the most`, depth);
 
   const schema = graphqlSchemaOf(store, RESOLVERS);
-  if (schema === undefined) return fail("NO_TABLE", "The caller can read no table of the store", depth);
+  if (schema === undefined) return fail("NO_TABLE", "The caller can read no table and no collection of the store", depth);
   if (permitted === "mutation" && !schema.getMutationType()) return fail("BAD_REQUEST", "The caller can write no table of the store", depth);
   const wrong = validate(schema, document);
   if (wrong.length > 0) return stop(depth, wrong.map((error) => problemOf(error, "BAD_REQUEST")));

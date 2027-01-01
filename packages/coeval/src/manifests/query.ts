@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/coeval 0.39.9, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/coeval 0.43.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/coeval",
-  "version": "0.39.9",
+  "version": "0.43.1",
   "entry": "./query",
   "namespace": [
     "coeval",
@@ -89,6 +89,152 @@ export const manifest: ExportsManifest = {
         "place"
       ]
     },
+    "IncrementalFit": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "part": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "part"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            }
+          },
+          "required": [
+            "ok"
+          ]
+        }
+      ]
+    },
+    "IncrementalRowChange": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "row": {
+          "$ref": "#/$defs/QueryRow"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "LivePatch": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "at": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "key",
+              "at"
+            ]
+          },
+          "description": "The rows that leave their place, each with its index before the change, from the first to the last."
+        },
+        "inserted": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The key of the row: the id of its table row. A join has its ids as a JSON list, and `unwind` adds the place of each element to that list. A group has the values of `by` as a JSON list, and a row of `distinct` has its cells as a JSON list."
+              },
+              "row": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                }
+              },
+              "at": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "key",
+              "row",
+              "at"
+            ]
+          },
+          "description": "The rows that get a place, each with its index after the change, from the first to the last. A changed or moved row is in the two lists."
+        }
+      },
+      "required": [
+        "removed",
+        "inserted"
+      ]
+    },
+    "LiveRow": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "The key of the row: the id of its table row. A join has its ids as a JSON list, and `unwind` adds the place of each element to that list. A group has the values of `by` as a JSON list, and a row of `distinct` has its cells as a JSON list."
+        },
+        "row": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "key",
+        "row"
+      ]
+    },
     "NamedQuery": {
       "type": "object",
       "properties": {
@@ -118,6 +264,13 @@ export const manifest: ExportsManifest = {
         "format": {
           "const": "query/1"
         },
+        "with": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryPart"
+          },
+          "description": "The named parts, in their order. A part reads the parts before it."
+        },
         "order": {
           "type": "array",
           "items": {
@@ -130,6 +283,12 @@ export const manifest: ExportsManifest = {
         "from": {
           "$ref": "#/$defs/QueryTable"
         },
+        "unwind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryUnwind"
+          }
+        },
         "compute": {
           "type": "array",
           "items": {
@@ -141,6 +300,12 @@ export const manifest: ExportsManifest = {
         },
         "group": {
           "$ref": "#/$defs/QueryGroup"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryWindow"
+          }
         },
         "select": {
           "type": "array",
@@ -190,6 +355,12 @@ export const manifest: ExportsManifest = {
         "from": {
           "$ref": "#/$defs/QueryTable"
         },
+        "unwind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryUnwind"
+          }
+        },
         "compute": {
           "type": "array",
           "items": {
@@ -201,6 +372,12 @@ export const manifest: ExportsManifest = {
         },
         "group": {
           "$ref": "#/$defs/QueryGroup"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryWindow"
+          }
         },
         "select": {
           "type": "array",
@@ -383,6 +560,12 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/QueryJoin"
           }
         },
+        "unwind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryUnwind"
+          }
+        },
         "compute": {
           "type": "array",
           "items": {
@@ -394,6 +577,12 @@ export const manifest: ExportsManifest = {
         },
         "group": {
           "$ref": "#/$defs/QueryGroup"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryWindow"
+          }
         },
         "select": {
           "type": "array",
@@ -451,7 +640,11 @@ export const manifest: ExportsManifest = {
         },
         "type": {
           "type": "string",
-          "description": "One of `QUERY_COLUMN_TYPES`, or the type of a column that a query cannot read."
+          "description": "One of `QUERY_COLUMN_TYPES`, `QUERY_LIST_TYPE`, or the type of a column that a query cannot read."
+        },
+        "items": {
+          "type": "string",
+          "description": "The type of the elements of a list, one of `QUERY_COLUMN_TYPES`."
         },
         "order": {
           "type": "number",
@@ -615,6 +808,13 @@ export const manifest: ExportsManifest = {
         "format": {
           "const": "query/1"
         },
+        "with": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryPart"
+          },
+          "description": "The named parts, in their order. A part reads the parts before it."
+        },
         "sets": {
           "type": "array",
           "items": {
@@ -640,6 +840,12 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/QueryJoin"
           }
         },
+        "unwind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryUnwind"
+          }
+        },
         "compute": {
           "type": "array",
           "items": {
@@ -651,6 +857,12 @@ export const manifest: ExportsManifest = {
         },
         "group": {
           "$ref": "#/$defs/QueryGroup"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryWindow"
+          }
         },
         "select": {
           "type": "array",
@@ -687,6 +899,7 @@ export const manifest: ExportsManifest = {
             "op": {
               "enum": [
                 "add",
+                "bucket",
                 "concat",
                 "divide",
                 "multiply",
@@ -726,11 +939,15 @@ export const manifest: ExportsManifest = {
         },
         "type": {
           "type": "string",
-          "description": "One of `QUERY_COLUMN_TYPES`, or the type of a field that a query cannot read."
+          "description": "One of `QUERY_COLUMN_TYPES`, `QUERY_LIST_TYPE`, or the type of a field that a query cannot read."
         },
         "table": {
           "type": "string",
-          "description": "The id of the table whose rows a field of the type `ref` links to. A join of the field with the `_id` of that table follows the link."
+          "description": "The id of the table whose rows a field of the type `ref`, or a list of them, links to. A join of the field with the `_id` of that table follows the link."
+        },
+        "items": {
+          "type": "string",
+          "description": "The type of the elements of a list, one of `QUERY_COLUMN_TYPES`."
         }
       },
       "required": [
@@ -788,6 +1005,26 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "QueryIndex": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "description": "The id of the table."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of the fields, in the order of the index. `_id` is the column of the ids."
+        }
+      },
+      "required": [
+        "table",
+        "columns"
+      ]
+    },
     "QueryJoin": {
       "type": "object",
       "properties": {
@@ -820,11 +1057,16 @@ export const manifest: ExportsManifest = {
           "description": "`left` is a column of a table before this one, and `right` is a column of this table. Each pair must agree."
         },
         "table": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of a table or the name of a part. With `query`, the name of the rows of that query."
         },
         "as": {
           "type": "string",
           "description": "The short name of the table in the query. The default is the id of the table."
+        },
+        "query": {
+          "$ref": "#/$defs/QueryBody",
+          "description": "The query whose rows are the table. The query has no `as` next to it, because `table` is its name."
         }
       },
       "required": [
@@ -874,6 +1116,26 @@ export const manifest: ExportsManifest = {
         "column"
       ]
     },
+    "QueryPart": {
+      "type": "object",
+      "properties": {
+        "as": {
+          "type": "string"
+        },
+        "query": {
+          "$ref": "#/$defs/QueryBody",
+          "description": "The rows of the part. For a recursive part, its first rows."
+        },
+        "recursive": {
+          "$ref": "#/$defs/QueryRecursion",
+          "description": "The step that a recursive part does again and again, until it gives no new row."
+        }
+      },
+      "required": [
+        "as",
+        "query"
+      ]
+    },
     "QueryProblem": {
       "type": "object",
       "properties": {
@@ -887,6 +1149,77 @@ export const manifest: ExportsManifest = {
       "required": [
         "path",
         "problem"
+      ]
+    },
+    "QueryRead": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "columns",
+            "links",
+            "tables"
+          ],
+          "description": "The list of the catalog that has the record."
+        },
+        "id": {
+          "type": "string",
+          "description": "The id of the record. A document with names has the name here."
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "description": "The place of the read, from the root of the document. For a filter, the last part is the key of the column."
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "path"
+      ]
+    },
+    "QueryRecursion": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "enum": [
+            "union",
+            "union-all"
+          ]
+        },
+        "query": {
+          "$ref": "#/$defs/QueryBody"
+        }
+      },
+      "required": [
+        "op",
+        "query"
+      ]
+    },
+    "QueryRow": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "id",
+        "values"
       ]
     },
     "QuerySelect": {
@@ -968,11 +1301,16 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "table": {
-          "type": "string"
+          "type": "string",
+          "description": "The id of a table or the name of a part. With `query`, the name of the rows of that query."
         },
         "as": {
           "type": "string",
           "description": "The short name of the table in the query. The default is the id of the table."
+        },
+        "query": {
+          "$ref": "#/$defs/QueryBody",
+          "description": "The query whose rows are the table. The query has no `as` next to it, because `table` is its name."
         }
       },
       "required": [
@@ -1032,6 +1370,64 @@ export const manifest: ExportsManifest = {
         "percent": {
           "type": "number",
           "description": "The place of a `percentile`, from 0 to 100. Only `percentile` has it, and it must have it."
+        }
+      },
+      "required": [
+        "as",
+        "fn"
+      ]
+    },
+    "QueryUnwind": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string",
+          "description": "A field of the type `list` of a table of the query."
+        },
+        "as": {
+          "type": "string",
+          "description": "The name of the column with the element."
+        },
+        "keep": {
+          "type": "boolean",
+          "description": "With true, a row with no element stays, with no value in `as`."
+        }
+      },
+      "required": [
+        "column",
+        "as"
+      ]
+    },
+    "QueryWindow": {
+      "type": "object",
+      "properties": {
+        "as": {
+          "type": "string"
+        },
+        "fn": {
+          "enum": [
+            "lag",
+            "rank",
+            "sum"
+          ]
+        },
+        "column": {
+          "type": "string",
+          "description": "The column that `sum` adds and `lag` reads. `rank` has none."
+        },
+        "by": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The columns whose equal values make a partition. The default is one partition with all the rows."
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryOrder"
+          },
+          "description": "The order of the rows in a partition. `rank` and `lag` must have it."
         }
       },
       "required": [
@@ -1147,6 +1543,252 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "SqliteExplanation": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SqliteStep"
+          }
+        },
+        "whole": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The ids of the tables that a step reads as a whole. With no table here, each table has a good index."
+        },
+        "proposals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryIndex"
+          },
+          "description": "A good index for each table of `whole` with a condition, a join or an order. The host makes one, and reads the plan again. A table with an `$or` only has one index for each part of it, and SQLite uses them when all of them exist."
+        }
+      },
+      "required": [
+        "steps",
+        "whole",
+        "proposals"
+      ]
+    },
+    "SqliteParameter": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "SqlitePlanFacts": {
+      "type": "object",
+      "properties": {
+        "indexes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryIndex"
+          },
+          "description": "The indexes that the host made with `sqliteIndexText`."
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "x-procedures-codec": "map",
+          "description": "The count of the rows of each table, by the id of the table."
+        },
+        "statistics": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "x-procedures-codec": "map",
+          "description": "The column `stat` of the table `sqlite_stat1`, by the name of the index. `ANALYZE` makes that table."
+        }
+      }
+    },
+    "SqlitePlanRow": {
+      "type": "object",
+      "properties": {
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail"
+      ]
+    },
+    "SqliteQuery": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The SQL text. It has no value and no name of the document."
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SqliteParameter"
+          },
+          "description": "The values of the parameters `?` of the text, in their order."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryColumn"
+          },
+          "description": "The columns of the result, in the order of the columns of SQLite."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SqliteSource"
+          },
+          "description": "The tables that the text reads, in their order. `explainSqlite` reads a plan with them."
+        }
+      },
+      "required": [
+        "text",
+        "parameters",
+        "columns",
+        "sources"
+      ]
+    },
+    "SqliteSource": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The short name in the text and in the plan of SQLite, for example `t0`."
+        },
+        "table": {
+          "type": "string",
+          "description": "The id of the table in the query."
+        },
+        "filter": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The columns of a good index for the filter: each column with an equality, and then one column with a range or the order."
+        },
+        "either": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "The columns of a good index for each part of an `$or`, when each part has one. SQLite reads one index for each part."
+        },
+        "join": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The columns of a good index for the join. The first table of a query has none."
+        },
+        "stops": {
+          "type": "boolean",
+          "description": "This value is true when the limit of the text can end the read of the table before its last row."
+        }
+      },
+      "required": [
+        "name",
+        "table",
+        "filter",
+        "join",
+        "stops"
+      ]
+    },
+    "SqliteStep": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/SqliteStepKind"
+        },
+        "table": {
+          "type": "string",
+          "description": "The id of the table that the step reads. A sort has none."
+        },
+        "index": {
+          "$ref": "#/$defs/QueryIndex",
+          "description": "The index of the step, when it is one of the indexes of the host."
+        },
+        "rows": {
+          "type": "number",
+          "description": "The count of the rows that the step reads, when the host gives the counts. For a `search`, it is the mean count for one value from the statistics of SQLite."
+        },
+        "text": {
+          "type": "string",
+          "description": "The step in plain words, with the names of the query."
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ]
+    },
+    "SqliteStepKind": {
+      "enum": [
+        "index-scan",
+        "own-index",
+        "scan",
+        "search",
+        "sort"
+      ]
+    },
+    "SqliteTableNames": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "description": "The stored name of the table."
+        },
+        "id": {
+          "type": "string",
+          "description": "The stored name of the column with the id of each row."
+        },
+        "fields": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The stored name of each field, by the name of the field in the query."
+        }
+      },
+      "required": [
+        "table",
+        "id",
+        "fields"
+      ]
+    },
     "StoredQuery": {
       "type": "object",
       "properties": {
@@ -1179,6 +1821,13 @@ export const manifest: ExportsManifest = {
         "format": {
           "const": "query/1"
         },
+        "with": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryPart"
+          },
+          "description": "The named parts, in their order. A part reads the parts before it."
+        },
         "order": {
           "type": "array",
           "items": {
@@ -1191,6 +1840,12 @@ export const manifest: ExportsManifest = {
         "from": {
           "$ref": "#/$defs/QueryTable"
         },
+        "unwind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryUnwind"
+          }
+        },
         "compute": {
           "type": "array",
           "items": {
@@ -1202,6 +1857,12 @@ export const manifest: ExportsManifest = {
         },
         "group": {
           "$ref": "#/$defs/QueryGroup"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryWindow"
+          }
         },
         "select": {
           "type": "array",
@@ -1252,6 +1913,12 @@ export const manifest: ExportsManifest = {
         "from": {
           "$ref": "#/$defs/QueryTable"
         },
+        "unwind": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryUnwind"
+          }
+        },
         "compute": {
           "type": "array",
           "items": {
@@ -1263,6 +1930,12 @@ export const manifest: ExportsManifest = {
         },
         "group": {
           "$ref": "#/$defs/QueryGroup"
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryWindow"
+          }
         },
         "select": {
           "type": "array",
@@ -1347,6 +2020,48 @@ export const manifest: ExportsManifest = {
     }
   },
   "procedures": [
+    {
+      "name": "applyLivePatch",
+      "path": [
+        "coeval",
+        "query",
+        "applyLivePatch"
+      ],
+      "description": "This function applies a patch to a list of shown rows, and gives the new list. A page or a table that keeps the rows of a live query uses it.",
+      "params": [
+        "rows",
+        "arg1"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LiveRow"
+            }
+          },
+          "arg1": {
+            "$ref": "#/$defs/LivePatch"
+          }
+        },
+        "required": [
+          "rows",
+          "arg1"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/LiveRow"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
     {
       "name": "bindProgram",
       "path": [
@@ -1466,6 +2181,55 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "crossingsOf",
+      "path": [
+        "coeval",
+        "query",
+        "crossingsOf"
+      ],
+      "description": "This function gives the keys that a patch brings into the shown rows, and the keys that leave them. A row that only moves or changes is in none of the two.",
+      "params": [
+        "arg0"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "arg0": {
+            "$ref": "#/$defs/LivePatch"
+          }
+        },
+        "required": [
+          "arg0"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "entered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "entered",
+          "left"
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "expandQuery",
       "path": [
         "coeval",
@@ -1496,6 +2260,99 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/ParsedQuery"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "explainSqlite",
+      "path": [
+        "coeval",
+        "query",
+        "explainSqlite"
+      ],
+      "description": "This function gives the plan of a query in plain words, from the rows that SQLite gives for `sqlitePlanText`. `names` is the name map of the compile, and `facts` has the indexes and the counts of the host.",
+      "params": [
+        "sql",
+        "plan",
+        "names",
+        "facts"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "$ref": "#/$defs/SqliteQuery"
+          },
+          "plan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/SqlitePlanRow"
+            }
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/SqliteTableNames"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "x-procedures-codec": "map"
+          },
+          "facts": {
+            "$ref": "#/$defs/SqlitePlanFacts"
+          }
+        },
+        "required": [
+          "sql",
+          "plan",
+          "names"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/SqliteExplanation"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "incrementalFit",
+      "path": [
+        "coeval",
+        "query",
+        "incrementalFit"
+      ],
+      "description": "This function tells if a query fits the plan. Such a query has a `group`. It reads only tables of the store, and it has only inner and left joins. A query that does not fit gives its first part that does not fit. The caller then evaluates it in full.",
+      "params": [
+        "query"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "$ref": "#/$defs/QueryDocument"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/IncrementalFit"
       },
       "effects": {
         "reads": [],
@@ -2130,6 +2987,130 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "readsOfProgram",
+      "path": [
+        "coeval",
+        "query",
+        "readsOfProgram"
+      ],
+      "description": "This function gives each column that a stored formula reads, in the order of the document. A literal is data, and it has no read, also when it has the form of a node. The function uses a stack, not recursion. Thus a program of each depth has an answer.",
+      "params": [
+        "program"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "program": {
+            "description": "The program with ids. `bindProgram` gives it."
+          }
+        },
+        "required": [
+          "program"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/QueryRead"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "readsOfQuery",
+      "path": [
+        "coeval",
+        "query",
+        "readsOfQuery"
+      ],
+      "description": "This function gives each table, link and column that a stored query reads, in the order of the parts of a query. The queries of `sets` come last.",
+      "params": [
+        "query"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "A `StoredQuery` as data. `bindQuery` gives it."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/QueryRead"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "rowChangesOf",
+      "path": [
+        "coeval",
+        "query",
+        "rowChangesOf"
+      ],
+      "description": "This function gives the changes from the kept rows of a table to its current rows. They are the new rows, the changed rows and the removed rows. A row with equal values is not a change. For two rows with one id, the last one applies.",
+      "params": [
+        "before",
+        "after"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/QueryRow"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "x-procedures-codec": "map"
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/QueryRow"
+            }
+          }
+        },
+        "required": [
+          "before",
+          "after"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/IncrementalRowChange"
+        }
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "sqliteCellOf",
       "path": [
         "coeval",
@@ -2173,6 +3154,207 @@ export const manifest: ExportsManifest = {
           {
             "type": "number"
           }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sqliteIndexName",
+      "path": [
+        "coeval",
+        "query",
+        "sqliteIndexName"
+      ],
+      "description": "This function gives the name of an index in SQLite. A rename of a table or a field does not change it, because it comes from the stored names.",
+      "params": [
+        "index",
+        "names"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "$ref": "#/$defs/QueryIndex"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/SqliteTableNames"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "x-procedures-codec": "map"
+          }
+        },
+        "required": [
+          "index",
+          "names"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sqliteIndexText",
+      "path": [
+        "coeval",
+        "query",
+        "sqliteIndexText"
+      ],
+      "description": "This function gives the SQL that makes an index. The SQL does nothing when the index exists.",
+      "params": [
+        "index",
+        "names"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "$ref": "#/$defs/QueryIndex"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/SqliteTableNames"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "x-procedures-codec": "map"
+          }
+        },
+        "required": [
+          "index",
+          "names"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sqliteListOf",
+      "path": [
+        "coeval",
+        "query",
+        "sqliteListOf"
+      ],
+      "description": "This function gives the stored cell of a list: its JSON text. A value that is not a list is `null`.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sqlitePlanText",
+      "path": [
+        "coeval",
+        "query",
+        "sqlitePlanText"
+      ],
+      "description": "This function gives the SQL that asks SQLite for the plan of a query. Its parameters are those of the query.",
+      "params": [
+        "sql"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "$ref": "#/$defs/SqliteQuery"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "string"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "sqliteStopOf",
+      "path": [
+        "coeval",
+        "query",
+        "sqliteStopOf"
+      ],
+      "description": "This function gives the limit that an error of SQLite tells about. A recursive part with too many rows gives `rows`. Each other error gives undefined. The text of `compileSqlite` makes the error `integer overflow` for this limit only, because its other arithmetic is on `REAL` values.",
+      "params": [
+        "error"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "error": {}
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "enum": [
+          "rows",
+          "steps",
+          "time",
+          null
         ]
       },
       "effects": {
@@ -2242,7 +3424,7 @@ export const manifest: ExportsManifest = {
         "query",
         "tablesOfQuery"
       ],
-      "description": "This function gives the ids of the tables that a document names, each one time.",
+      "description": "This function gives the ids of the tables of the store that a good document names, each one time. The names of its parts are not in it.",
       "params": [
         "query"
       ],
@@ -2285,11 +3467,23 @@ export const manifest: ExportsManifest = {
       "name": "evaluateQuery",
       "reason": "function-parameter",
       "detail": "filters.compileSelector: (selector: QueryFilter, policy: FilterPolicy) => (item: unknown) => boolean"
+    },
+    {
+      "name": "liveQuery",
+      "reason": "function-parameter",
+      "detail": "filters.compileSelector: (selector: QueryFilter, policy: FilterPolicy) => (item: unknown) => boolean"
+    },
+    {
+      "name": "startIncremental",
+      "reason": "function-parameter",
+      "detail": "filters.compileSelector: (selector: QueryFilter, policy: FilterPolicy) => (item: unknown) => boolean"
     }
   ],
   "others": {
-    "classes": [],
-    "values": 22,
-    "types": 65
+    "classes": [
+      "LiveQuery"
+    ],
+    "values": 34,
+    "types": 93
   }
 };

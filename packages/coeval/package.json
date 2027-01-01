@@ -71,7 +71,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/coeval": "^0.39.9",
+    "@mark1russell7/coeval": "^0.43.1",
     "@procedures/client": "workspace:^",
     "@procedures/compiler": "workspace:^",
     "zod": "^4.6.5"

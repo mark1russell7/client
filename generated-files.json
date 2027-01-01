@@ -1,0 +1,95 @@
+{
+  "$schema": "https://unpkg.com/@mark1russell7/conventions/schema/generated-files.schema.json",
+  "files": [
+    {
+      "kind": "view",
+      "path": "packages/documentation/PROCEDURES.md",
+      "writer": "node packages/documentation/scripts/generate-procedures.ts",
+      "readAt": "https://mark1russell7.github.io/client/catalog/"
+    },
+    {
+      "kind": "view",
+      "path": "packages/documentation/PACKAGES.md",
+      "writer": "node packages/documentation/scripts/generate-packages.ts",
+      "readAt": "https://mark1russell7.github.io/client/catalog/"
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/test/api/public-api.txt",
+      "writer": "pnpm exec api-report update",
+      "scope": "package",
+      "reason": "A person reviews each change of a public API in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/src/manifest.ts",
+      "writer": "node scripts/wraps.ts generate",
+      "scope": "package",
+      "reason": "The build of a wrap package imports its manifest, and a person reviews each change of the home in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/src/manifests/*.ts",
+      "writer": "node scripts/wraps.ts generate",
+      "scope": "package",
+      "reason": "A wrap of many entries of a home has one manifest for each more entry, with the same rule as its first manifest."
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/wraps.coverage.json",
+      "writer": "node scripts/wraps.ts generate",
+      "scope": "package",
+      "reason": "The ratchet of the wraps only goes up, so a person reviews each change."
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/wraps.programs.json",
+      "writer": "node scripts/wraps.ts generate",
+      "scope": "package",
+      "reason": "A person writes the programs, and the generator records their results."
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/wraps.unwrapped.json",
+      "writer": "node scripts/wraps.ts generate",
+      "scope": "package",
+      "reason": "A person writes each entry with its reason, and the generator removes the stale entries."
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/wraps.entries.json",
+      "writer": "node scripts/wraps.ts generate",
+      "scope": "package",
+      "reason": "A person writes each decision of an entry of a wrapped home with its reason, and the generator removes the stale decisions."
+    },
+    {
+      "kind": "record",
+      "path": "packages/*/coverage-floor.json",
+      "writer": "node scripts/coverage.ts --out <folder> (CI), then a copy of the files of a green run",
+      "scope": "package",
+      "reason": "The coverage floors only go up, so a person reviews each change."
+    },
+    {
+      "kind": "record",
+      "path": "packages/client-mongo/bench/partition-limits.json",
+      "writer": "node --import tsx bench/partition-candidates.ts --freeze (in packages/client-mongo)",
+      "scope": "package",
+      "reason": "The speed gate reads these limits, so a person reviews each change and its reason."
+    },
+    {
+      "kind": "record",
+      "path": "packages/site/worker-sizes.json",
+      "writer": "node scripts/worker-sizes.ts --write (in packages/site)",
+      "scope": "package",
+      "reason": "The build fails when a worker grows over this record, so a person reviews each new size."
+    },
+    {
+      "kind": "record",
+      "path": ".changeset/npm-locks.json",
+      "writer": "node scripts/npm-bootstrap.ts --lock",
+      "scope": "repository",
+      "reason": "npm has no command that reads the lock of a package, so this record keeps the day of each lock.",
+      "end": "npm gets a command that reads the setting. The script then reads npm, and the record goes away."
+    }
+  ]
+}

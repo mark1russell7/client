@@ -5,6 +5,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
+import { fakeClock } from "@mark1russell7/service/testing";
 import { createCollectionProcedures, type CollectionProceduresOptions } from "./procedures.js";
 import type { CollectionAdmission } from "./admission.js";
 import { collectionChangeTopic, type CollectionChangeEvent } from "./changes.js";
@@ -18,6 +19,7 @@ import { createEventBus } from "../../events/bus.js";
 import { EventPublisher, type EventPublisherOptions } from "../../events/publisher.js";
 import type { EventItem } from "../../events/remote.js";
 import type { EventBus } from "../../events/types.js";
+import { minutes } from "../../duration.js";
 
 /** A storage of a Map with a change log (`v:<number>`). It counts the reads of `getBatch`. */
 class LogStorage implements CollectionStorage<unknown> {
@@ -301,6 +303,23 @@ describe("the row filter of the change events (CLI-78)", () => {
     expect(annSub.received).toEqual([{ since: "v:0", version: "v:7", changed: ["a9"], deleted: [], versions: [{ id: "a9", version: "1" }] }]);
   });
 
+  it("gives the delete of a row that the rule admitted between two events, and no ids for an unknown row", async () => {
+    const h = host(notes());
+    const annSub = await h.subscribe(ann);
+    const row = (owner: string) => new Map([["b9", { found: true as const, value: { owner } }]]);
+    const publish = (between: ReadonlyArray<ReadonlyMap<string, { found: true; value: unknown }>>) =>
+      h.publisher.publish("collections.notes", withHintImages({ changed: ["b9"], deleted: [] }, { after: row("bob"), before: row("bob"), between }));
+    publish([row("bob")]);
+    await settle();
+    expect(annSub.received).toEqual([]);
+    publish([row("bob"), row("ann")]);
+    // One admitted row is enough, also next to an unknown row
+    publish([new Map(), row("ann")]);
+    publish([row("bob"), new Map()]);
+    await settle();
+    expect(annSub.received).toMatchObject([{ changed: [], deleted: ["b9"] }, { changed: [], deleted: ["b9"] }, { changed: [], deleted: [] }]);
+  });
+
   it("passes a reset hint without its ids", async () => {
     const h = host(notes());
     const annSub = await h.subscribe(ann);
@@ -447,6 +466,63 @@ describe("the row filter of the change events (CLI-78)", () => {
       { changed: [], deleted: [], reset: true },
       { since: "v:1", version: "v:3", changed: ["a3"], deleted: [] },
     ]);
+  });
+
+  it("gives a reset hint at the check after maxAge when the rows of a subscriber became fewer with no signal", async () => {
+    shared = { ann: ["bob"] };
+    const clock = fakeClock();
+    const rightsKey = vi.fn((invocation: { principal?: Principal | undefined }) => JSON.stringify(shared[invocation.principal?.id ?? ""] ?? []));
+    const h = host(notes(), { admission: { ...rules, rightsKey } }, { clock, recheck: { maxAge: minutes(1) } });
+    const annSub = await h.subscribe(ann);
+    const rootSub = await h.subscribe(root);
+    await h.run("changes", {});
+    // The same rights at the check: no reset hint
+    await clock.advance(60_000);
+    await settle();
+    expect(annSub.received).toEqual([]);
+    // Bob stops with no call of rightsChanged(): the next check tells Ann
+    shared = {};
+    await clock.advance(59_999);
+    await settle();
+    expect(annSub.received).toEqual([]);
+    await clock.advance(1);
+    await settle();
+    expect(annSub.received).toEqual([{ changed: [], deleted: [], reset: true }]);
+    // One reset hint for one change, and the next events obey the new rights
+    await clock.advance(60_000);
+    await h.run("set", { id: "b2", value: { owner: "bob" } });
+    await settle();
+    expect(annSub.received).toHaveLength(1);
+    // A subscriber with full rights gets no reset hint, and the publisher asks no key for it
+    expect(rootSub.received.some((event) => event.reset === true)).toBe(false);
+    expect(rightsKey.mock.calls.every(([invocation]) => invocation.principal?.id === "ann")).toBe(true);
+  });
+
+  it("gives a reset hint at each check when the key of the rows is not known", async () => {
+    const clock = fakeClock();
+    let answer: () => string | undefined = () => "k1";
+    const h = host(notes(), { admission: { admit: ownRows, rightsKey: () => answer() } }, { clock, recheck: { maxAge: minutes(1) } });
+    const annSub = await h.subscribe(ann);
+    const resets = (): number => annSub.received.filter((event) => event.reset === true).length;
+    await clock.advance(60_000);
+    await settle();
+    expect(resets()).toBe(0);
+    answer = () => {
+      throw new Error("the access lists are not available");
+    };
+    await clock.advance(60_000);
+    await settle();
+    expect(resets()).toBe(1);
+    answer = () => undefined;
+    await clock.advance(60_000);
+    await settle();
+    expect(resets()).toBe(2);
+    // The key after an unknown key: the rights between the two checks are not known
+    answer = () => "k1";
+    await clock.advance(60_000);
+    await clock.advance(60_000);
+    await settle();
+    expect(resets()).toBe(3);
   });
 
   it("gives a hint without ids when the rule fails", async () => {

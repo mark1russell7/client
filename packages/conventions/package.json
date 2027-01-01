@@ -68,7 +68,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@mark1russell7/conventions": "^0.69.1",
+    "@mark1russell7/conventions": "^0.75.7",
     "@procedures/client": "workspace:^",
     "@procedures/compiler": "workspace:^"
   },

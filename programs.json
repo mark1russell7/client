@@ -226,6 +226,11 @@
       "start": "defineCliTool"
     },
     {
+      "program": "piper",
+      "package": "@procedures/speech",
+      "start": "defineCliTool"
+    },
+    {
       "program": "chrome",
       "package": "@procedures/browser",
       "start": "runCommand",

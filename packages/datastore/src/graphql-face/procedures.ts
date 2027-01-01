@@ -77,7 +77,7 @@ export function graphqlProcedures(graphqlOf: GraphqlHost | undefined): AnyProced
       .input(GraphqlSchemaInputSchema)
       .output(GraphqlSchemaOutputSchema)
       .meta({
-        description: "Give the GraphQL schema of a store: a type for each table, with its columns, its links, filters and mutations. It has only the tables and the columns that the caller can read. It reads no row",
+        description: "Give the GraphQL schema of a store: a type for each table, with its columns, its links, filters and mutations, and a type for each collection of documents that the host gives. It has only the fields that the caller can read. It reads no row",
         tags: ["datastore", "graphql", "schema"],
         args: ["store"],
         shorts: {},
@@ -98,7 +98,7 @@ export function graphqlProcedures(graphqlOf: GraphqlHost | undefined): AnyProced
         ),
       )
       .build(),
-    requestProcedure("query", "query", "read", READ_EFFECTS, "Answer a GraphQL query over the tables of a store. Each list is one query document, so GraphQL and SQL give the same rows. A request that is too deep or reads too many rows is refused with a code. It refuses a mutation"),
+    requestProcedure("query", "query", "read", READ_EFFECTS, "Answer a GraphQL query over the tables and the collections of a store. Each list is one query document, so GraphQL and SQL give the same rows. A request that is too deep or reads too many rows is refused with a code. It refuses a mutation"),
     requestProcedure("mutate", "mutation", "write", WRITE_EFFECTS, "Start a GraphQL mutation on the tables of a store: add, change or delete a row by its id. Each mutation of the text is a write of its own, in order. A refused write is an error with a code. It refuses a query"),
   ];
 }

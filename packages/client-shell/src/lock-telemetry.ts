@@ -3,6 +3,7 @@
  *
  * - Each wait is one point of the histogram `procedure.file_lock.wait.duration`, in seconds. The attribute
  *   `procedure.file_lock.outcome` has the end of the wait: `held`, `timeout`, `abandoned` or `error`.
+ * - A lock that its holder lost while its work ran is a log record of severity WARN.
  * - A wait with a pause is one span. A lock that is free gives no span, because its wait is a few file calls.
  * - The removal of the lock of another holder is a log record of severity WARN. The record has the reason and the age.
  * - The span and the record have the base name of the lock file. Nothing has its folder or the owner record.
@@ -58,6 +59,21 @@ function waitHistogram(): Histogram {
     histograms.set(provider, histogram);
   }
   return histogram;
+}
+
+/** The event name of the log record of a holder that lost its lock while its work ran */
+export const FILE_LOCK_LOST_EVENT = "procedure.file_lock.lost";
+
+/** This function records that this process lost its lock while its work ran. Another process can do the same work now. */
+export function lockLost(file: string): void {
+  logs.getLogger(FILE_LOCK_SCOPE).emit({
+    eventName: FILE_LOCK_LOST_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: "The holder lost its lock while its work ran",
+    attributes: { [FILE_LOCK_ATTRIBUTES.name]: basename(file) },
+    context: context.active(),
+  });
 }
 
 /** The telemetry of one wait for a lock file */

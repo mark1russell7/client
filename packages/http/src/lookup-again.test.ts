@@ -1,5 +1,5 @@
 /**
- * The next lookups after a loopback answer (`lookup-again.ts`), through `checkHost` and through the procedure `http.request`.
+ * The next lookups after a loopback answer (`polite-crawler/lookup`), through `checkHost` and through the procedure `http.request`.
  *
  * A false resolver gives a list of answers, and a fake clock moves the waits. Thus no DNS runs, and no test waits for real time.
  */
@@ -13,11 +13,11 @@ import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import fc from "fast-check";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { HOST_LOOKUP_ATTRIBUTES as KEYS, HOST_LOOKUP_EVENT, HOST_LOOKUP_METRIC } from "polite-crawler/lookup";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createHostFetch } from "./host-fetch.js";
-import { HOST_LOOKUP_ATTRIBUTES as KEYS, HOST_LOOKUP_EVENT, HOST_LOOKUP_METRIC, HOST_LOOKUP_SCOPE } from "./lookup-again.js";
 import { createHttpModule } from "./module.js";
-import { checkHost, createHostPolicy, HOST_NOT_ALLOWED, MAX_LOOPBACK_WAIT_MS, type HostCheckOptions, type HostPolicyOptions, type HostResolver } from "./policy.js";
+import { checkHost, createHostPolicy, HOST_LOOKUP_SCOPE, HOST_NOT_ALLOWED, MAX_LOOPBACK_WAIT_MS, type HostCheckOptions, type HostPolicyOptions, type HostResolver } from "./policy.js";
 import type { HttpRequestOutput } from "./types.js";
 
 const PATH = ["http", "request"];
@@ -71,7 +71,7 @@ const forbidden = { code: "FORBIDDEN", reason: HOST_NOT_ALLOWED };
 
 beforeAll(async () => {
   // The module is in the cache for each test
-  await import("./lookup-again.js");
+  await import("polite-crawler/lookup");
 });
 
 describe("a public name with a loopback answer", () => {
@@ -245,9 +245,9 @@ describe("the telemetry of the lookups", () => {
   it("has an event, a count and a record for a name that recovers", async () => {
     const { events, counts, keys, records } = await observed([LOOP, LOOP, GOOD]);
     expect(events).toEqual([
-      { [KEYS.host]: HOST, [KEYS.outcome]: "again", [KEYS.number]: 1, [KEYS.addresses]: LOOP, [KEYS.elapsed]: 0 },
-      { [KEYS.host]: HOST, [KEYS.outcome]: "again", [KEYS.number]: 2, [KEYS.addresses]: LOOP, [KEYS.elapsed]: 1 },
-      { [KEYS.host]: HOST, [KEYS.outcome]: "recovered", [KEYS.number]: 3, [KEYS.addresses]: GOOD, [KEYS.elapsed]: 3 },
+      { [KEYS.host]: HOST, [KEYS.outcome]: "again", [KEYS.number]: 1, [KEYS.addresses]: LOOP, [KEYS.elapsed]: 0, [KEYS.fault]: "loopback" },
+      { [KEYS.host]: HOST, [KEYS.outcome]: "again", [KEYS.number]: 2, [KEYS.addresses]: LOOP, [KEYS.elapsed]: 1, [KEYS.fault]: "loopback" },
+      { [KEYS.host]: HOST, [KEYS.outcome]: "recovered", [KEYS.number]: 3, [KEYS.addresses]: GOOD, [KEYS.elapsed]: 3, [KEYS.fault]: "loopback" },
     ]);
     expect(counts).toEqual({ again: 2, recovered: 1 });
     // A host name is an attribute with many values, so the metric does not have it
@@ -264,7 +264,7 @@ describe("the telemetry of the lookups", () => {
     expect(events).toHaveLength(7);
     expect(counts).toEqual({ again: 6, refused: 1 });
     expect(records).toHaveLength(7);
-    expect(records.at(-1)!.body).toContain("the check refuses it");
+    expect(records.at(-1)!.body).toContain("the client refuses it");
   });
 
   it.each<[string, Answer]>([

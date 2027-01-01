@@ -8,6 +8,8 @@
  *   event for each subscriber (roadmap CLI-78). Thus the reads and the events obey one rule.
  * - `admitsAll` tells that `admit` admits each row of a partition for a call. The events of such a
  *   subscriber then pass without the filter of each row.
+ * - `rightsKey` names the rows that `admit` admits for a call. A re-check of a subscription that
+ *   gets another key gives the subscriber a `reset` hint.
  * - `guard` examines each write `{ op, id, doc, prev }` before the storage changes. A refused write
  *   gets `FORBIDDEN` with the reason `write-not-allowed`.
  * - `versionOf` gives the version of a stored item (roadmap CLI-55). With it, a guarded write
@@ -88,6 +90,20 @@ export interface CollectionAdmission {
    * - Without it, the publisher examines each row of each event for each subscriber.
    */
   admitsAll?: ((invocation: Invocation, partition: string | undefined) => boolean | Promise<boolean>) | undefined;
+  /**
+   * This function names the rows of a partition that the rule `admit` admits for a call: a text that
+   * changes when the rule admits other rows of the same data. It gets the invocation and the
+   * partition, as `admitsAll` does. The publisher asks at the start of a subscription and at each
+   * re-check, also after `recheck.maxAge`. Another key gives the subscriber a `reset` hint, so it
+   * drops the rows that it no longer reads.
+   *
+   * - Put all that `admit` reads in the key, except the row: the entries of the access lists, the
+   *   conditions and the groups of the caller. `accessRightsKey()` of `@procedures/access` does it.
+   * - An error, and the value undefined, give an unknown key. Each re-check then gives a `reset` hint.
+   * - The publisher does not ask for a subscriber that `admitsAll` admits.
+   * - Without it, a re-check after `maxAge` sees only a change of `admitsAll`.
+   */
+  rightsKey?: ((invocation: Invocation, partition: string | undefined) => string | undefined | Promise<string | undefined>) | undefined;
   /** The guard of each `set`, `patch` and `delete`, also of the batches and of `clear`. */
   guard?: CollectionWriteGuard | undefined;
   /**
