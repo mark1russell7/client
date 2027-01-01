@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
-index 0fabe1e34..967a413ed 100644
+index 9aabb7914..b13eac38e 100644
 --- a/.github/workflows/nightly.yml
 +++ b/.github/workflows/nightly.yml
 @@ -18,7 +18,7 @@ on:
@@ -42,3 +42,12 @@ index 0fabe1e34..967a413ed 100644
    # The tests of these packages import the build of other packages of this repository. Thus the
    # input build builds each package and the packages that it imports before Stryker starts.
    lane:
+@@ -233,7 +231,7 @@ jobs:
+         env:
+           SOAK_MINUTES: "10"
+           NODE_OPTIONS: --expose-gc
+-      # The objects that stay after 300,000 HTTP calls, from two heap snapshots. The step fails when a call
++      # The objects that stay after 300,000 HTTP calls, from three heap snapshots. The step fails when a call
+       # keeps an object. The field perWindow shows that the growth of the engine ends.
+       - if: ${{ !cancelled() }}
+         working-directory: packages/client

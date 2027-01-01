@@ -3,6 +3,9 @@ import { gateLimit } from "../test/failure-limit.js";
 /**
  * The most growth of the objects of the program for each HTTP call, in bytes. One pointer takes 8 bytes, so a structure
  * that keeps one entry for each call is above the limit. The limit is for the value of `leakPerCall`.
+ *
+ * Runs of `HEAP_WINDOWS` windows on Node.js 26 (2027-01-01): 10 runs with no leak gave -0.81 to 0.22 bytes, 10 runs with
+ * `--leak pointer` gave 8.09 to 9.31, and two runs with `--leak object` gave 39.2 and 39.6.
  */
 export const OBJECT_BYTES_PER_CALL = 4;
 
