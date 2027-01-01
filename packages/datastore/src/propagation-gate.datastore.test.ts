@@ -2,7 +2,7 @@
  * The propagation gate of rigor-testkit on each transport of the procedures `datastore.capabilities`, `datastore.catalog.fromRows`, `datastore.catalog.fromSchemas`,
  * `datastore.catalog.toSchemas`, `datastore.catalog.fromText`, `datastore.catalog.toText`, `datastore.data.get`, `datastore.data.stream`, `datastore.explain`,
  * `datastore.file.list`, `datastore.file.read`, `datastore.store.*`, `datastore.migration.*`, `datastore.search`, `datastore.document.search`,
- * `datastore.document.query`, `datastore.document.toNames`, `datastore.document.toStored`, `datastore.catalog.part`, `datastore.fault.list`, `datastore.catalog.tables`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set`, `datastore.key.set`,
+ * `datastore.document.query`, `datastore.document.toNames`, `datastore.document.toStored`, `datastore.catalog.part`, `datastore.access.*`, `datastore.fault.list`, `datastore.catalog.tables`, `datastore.document.map`, `datastore.document.unmap`, `datastore.graph.set`, `datastore.key.set`,
  * `datastore.bucket.read`, `datastore.bucket.put`, `datastore.entries.*` and `datastore.graphql.*`.
  * One context id goes from the caller to the spans, the log records and the metrics. The SDK is
  * the one of otel-ts, as in a service. The gate also sends a call on a broken copy of each transport, and that call
@@ -87,6 +87,9 @@ const CALLS = {
   "datastore.catalog.toSchemas": { input: { catalog: MOVED.catalog }, answer: { ok: true, documents: FULL_DOCUMENTS } },
   "datastore.catalog.fromText": { input: { language: "sql", text: "DROP TABLE people;", catalog: CONTRACT_CATALOG }, answer: { ok: false, problems: [{ line: 1 }] } },
   "datastore.catalog.toText": { input: { language: "graphql", catalog: CONTRACT_CATALOG }, answer: { ok: true } },
+  "datastore.access.check": { input: { catalog: WORDS, rules: [{ container: DOCS, access: [] }] }, answer: { ok: true, rules: [{ container: DOCS, access: [] }] } },
+  "datastore.access.name": { input: { catalog: WORDS, rules: [{ container: "ctr-gone000000", access: [] }] }, answer: { ok: true, rules: [{ container: "ctr-gone000000", access: [], gone: true }] } },
+  "datastore.access.reach": { input: { catalog: WORDS, rules: [{ container: DOCS, access: [] }], person: { holders: ["member"], most: ["read"] } }, answer: { ok: true, bound: true, hidden: expect.arrayContaining([DOCS]) } },
   "datastore.catalog.part": { input: { catalog: WORDS, hidden: [DOCS] }, answer: { ok: true } },
   "datastore.catalog.tables": { input: { catalog: WORDS, hidden: [DOCS] }, answer: { ok: true, tables: [] } },
   "datastore.fault.list": { input: { effect: "nothing" }, answer: { reasons: expect.arrayContaining([expect.objectContaining({ reason: "busy", retryable: true })]) } },
@@ -223,7 +226,7 @@ const datastore = createDatastoreModule({
 const interceptors = [
   tracingInterceptor({ onSpan: () => {} }),
   async (invocation: { path: readonly string[] }, next: () => Promise<unknown>) => {
-    if (/Schemas$|Rows$|Text$|map$|^part$|^tables$|^toNames$|^toStored$/.test(invocation.path.at(-1) ?? "") || invocation.path[1] === "fault") await reached();
+    if (/Schemas$|Rows$|Text$|map$|^part$|^tables$|^toNames$|^toStored$/.test(invocation.path.at(-1) ?? "") || ["access", "fault"].includes(invocation.path[1] ?? "")) await reached();
     return next();
   },
 ] as NonNullable<ConstructorParameters<typeof ProcedureServer>[0]>["interceptors"] & object;
@@ -340,7 +343,7 @@ describe("the propagation gate on each transport of the datastore", () => {
     const text = formatPropagationReport(report);
     if (process.env["GITHUB_STEP_SUMMARY"]) appendFileSync(process.env["GITHUB_STEP_SUMMARY"], `${text}\n\n`);
     expect(report.lines.map((line) => [line.transport, line.verdict, line.faults])).toEqual(transports.map((transport) => [transport.name, "pass", []]));
-    expect(report.lines).toHaveLength(186);
+    expect(report.lines).toHaveLength(201);
     expect(report.ok).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ A datastore as data: its catalog, and the contract of a store. The catalog tells
 
 | Entry | What it has |
 | --- | --- |
+| `./access` | The access rules of a store: the rights of a person in the store, in a container and in a field. It operates in a browser. |
 | `./blob` | The common part of the adapters that keep files, and the bridge from an upload to a file. It operates in Node.js, and it needs `@mark1russell7/backup`. |
 | `./catalog` | The records of a catalog, the checks of its rules, and its typed changes with undo. |
 | `./contract` | The capability list, the interface of an adapter, `openDatastore`, and the live queries: their format, their apply rule and their transports. |
@@ -1486,6 +1487,33 @@ const saved = storedDocument(names, edited, stored);
 
 The procedures `datastore.catalog.part`, `datastore.document.toNames` and `datastore.document.toStored` do the same for a caller with no import.
 
+### The access rules of a store
+
+A rule gives rights to holders on the store, on a container or on a field. The rights are `read`, `write`, `define` and `connect`, and each right includes `read`. A holder is a word of the host, for example the name of a role.
+
+```ts
+import { draftReachOf, keyedRules, reachInCatalog, readsOfReach, readStoreRules, ruleContainers, storeReach } from "@procedures/datastore/access";
+
+// A save: the person writes names, and the host keeps ids.
+const made = keyedRules(ruleContainers(catalog), [{ container: "people", field: "salary", access: [{ who: "person:ada", rights: ["read"] }] }]);
+
+// A read: the host gives the holders of the person and the most rights.
+const reach = storeReach(readStoreRules(kept), { holders: ["member", "person:eva"], most: ["read", "write"] });
+reachInCatalog(catalog, reach).can("read", people.id, salary.id); // false
+const part = readablePart(catalog, readsOfReach(reach));
+const draft = checkDraft(catalog, changes, { reach: draftReachOf(reach) });
+```
+
+- A part with a rule takes only its rule. A part with no rule takes the rule of its parent. With no rule at all, the rights of the host decide.
+- A rule narrows, and it does not widen. A right in a field also needs the same right in its container.
+- The right `connect` is for a full store. A direct connection does not see the rules of a part. So a person has the right only when no such rule takes a right of the store from the person.
+- An owner has each right. Rules with a problem are `broken`, and they close the store to each other person.
+- `storeReach` reads the rules only. `reachInCatalog` also closes a formula, a link or a view that reads a hidden field. Use it before you give a value to a person. `readablePart` removes the same parts.
+- The host keeps the ids, so a rename opens nothing. `namedRules` gives the names of today, and `gone` marks a rule of a dropped part. `keyedRules` keeps the ids of such a rule.
+- `keyedRules` gives each problem with its place, for example `rules/0/access/1/who`. A name that two parts have is a problem.
+
+These functions open no store, and they do not know who the person is. The host decides that, and it lets only an owner save the rules. The procedures `datastore.access.check`, `datastore.access.name` and `datastore.access.reach` do the same for a caller with no import.
+
 ### The plan of a query in words
 
 ```ts
@@ -1726,6 +1754,9 @@ Each run also has an arm with a planted delay. A gate that does not see the dela
 | `datastore.catalog.toText` | `{ language, catalog }` | It gives `{ ok, text, kept }`: the catalog as a text. |
 | `datastore.catalog.part` | `{ catalog, hidden }` | It gives `{ ok, catalog }`: the part of a catalog with no hidden container or field, or `{ ok, problems }`. |
 | `datastore.catalog.tables` | `{ catalog, hidden }` | It gives `{ ok, tables }`: the tables that a query reads from the containers of the other shapes, or `{ ok, problems }`. |
+| `datastore.access.check` | `{ catalog, rules, holders }` | It gives `{ ok, rules }`: the access rules with the ids of their parts, or `{ ok, problems }`, each with a path. |
+| `datastore.access.name` | `{ catalog, rules }` | It gives `{ ok, rules }`: the access rules with the names of today. |
+| `datastore.access.reach` | `{ catalog, rules, person }` | It gives `{ ok, bound, rights, containers, hidden }`: the rights of one person in each part, and the ids that the person does not see. It opens no store. |
 | `datastore.fault.list` | `{ effect }` | It gives `{ reasons }`: each reason for which a store does not answer, its words, and if the same call can be done again. |
 | `datastore.document.toNames` | `{ catalog, hidden, container, document }` | It gives `{ ok, document }`: a stored document with the names of today. |
 | `datastore.document.toStored` | `{ catalog, hidden, container, document, current }` | It gives `{ ok, document }`: the document with its stored names. A name with no field gives `{ ok, problems }`, with a path. |
@@ -1853,7 +1884,7 @@ The span of `datastore.graphql.*` has the kind of the operation and its depth. I
 
 The span of `datastore.catalog.fromText` has the language of the text. It also has the count and the kinds of the changes, or the count of the problems.
 
-The span of `datastore.catalog.part` has the count of the containers of the part. The span of `datastore.fault.list` has the outcome. The span of `datastore.catalog.tables` has the outcome and the count of the problems. The spans of `datastore.document.toNames` and `datastore.document.toStored` have the count of the problems.
+The span of `datastore.catalog.part` has the count of the containers of the part. The spans of `datastore.access.check`, `datastore.access.name` and `datastore.access.reach` have the count of the problems, and the last one has the count of the containers. The span of `datastore.fault.list` has the outcome. The span of `datastore.catalog.tables` has the outcome and the count of the problems. The spans of `datastore.document.toNames` and `datastore.document.toStored` have the count of the problems.
 
 The span of `datastore.store.drift` has the count of the differences. The span of `datastore.migration.run` has the outcome of the run, the count of its steps and the codes of its failures.
 
