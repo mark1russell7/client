@@ -7,6 +7,7 @@
 import type { Dirent } from "node:fs";
 import { lstat, readdir, rm as fsRm, rmdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { isNoEntry } from "../../path-error.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import type * as z from "zod";
@@ -50,11 +51,20 @@ async function removeFolder(folder: string, signal: AbortSignal): Promise<void> 
   await rmdir(folder);
 }
 
+/**
+ * This function gives the path of the entry itself. A slash at the end of the path of a link names its target.
+ * An empty path stays empty, because its absolute path is the working folder. On POSIX, the other parts stay:
+ * the system finds `link/..` from the target of the link.
+ */
+function entryPath(path: string): string {
+  if (path === "" || process.platform !== "win32") return withoutEndSlash(path);
+  return resolve(path);
+}
+
 /** This function removes an entry. With a signal, a stop can come between the entries of a folder. */
 export async function removeEntry(input: RmInput, signal?: AbortSignal): Promise<RmOutput> {
   const { path, recursive, force } = input;
-  // A slash at the end of the path of a link names its target. The absolute path names the link.
-  const entry = resolve(path);
+  const entry = entryPath(path);
   // Always call with force:false so Node reports a missing path via ENOENT
   // (letting us distinguish "removed" from "didn't exist"). Node's `force`
   // option only suppresses ENOENT anyway, so replicating it here keeps the

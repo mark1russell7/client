@@ -5,7 +5,7 @@
  */
 
 import { mkdir as fsMkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import type * as z from "zod";
 import { MKDIR_DEFAULTS, withDefaults } from "../../defaults.js";
 import { FileType, type MkdirInput, type MkdirInputSchema, type MkdirOutput, type StatOutput } from "../../types.js";
@@ -39,6 +39,9 @@ export async function makeFolder(input: MkdirInput, signal?: AbortSignal): Promi
   const { path, recursive } = input;
   if (await isFolderThere(path)) return { path, created: false };
   throwIfStopped(signal, MKDIR);
+  // The last name `.` or `..` is no new folder, so one call makes the folders and tells if it made one
+  const last = basename(path);
+  if (recursive && (last === "." || last === "..")) return { path, created: (await fsMkdir(path, { recursive })) !== undefined };
   if (recursive) await fsMkdir(dirname(path), { recursive });
   try {
     await fsMkdir(path);

@@ -10,6 +10,7 @@ import { join, relative } from "node:path";
 import { copy, glob, mkdir, move, read, readdir, rm, write } from "./index.js";
 import { rootedHandlers } from "./handlers.js";
 import { readOpenFile } from "./procedures/fs/read.js";
+import { listFolder } from "./procedures/fs/readdir.js";
 import { ReaddirOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
@@ -85,6 +86,23 @@ describe("fs.readdir", () => {
       ["link", "symlink", "file", 5],
     ]);
     expect(ReaddirOutputSchema.parse(output)).toEqual(output);
+  });
+
+  it("keeps an entry with no stats when its target is gone, and gives the other entries", async () => {
+    for (const name of ["a", "gone", "z"]) writeFileSync(join(root, name), name);
+    // The entry goes away after the walk and before its stats
+    const output = await listFolder({ path: root, recursive: false, includeStats: true }, undefined, async (path) => {
+      if (path.endsWith("gone")) rmSync(path);
+      return true;
+    });
+    expect(output.entries.map((entry) => [entry.name, entry.stats?.size])).toEqual([["a", 1], ["gone", undefined], ["z", 1]]);
+    expect(ReaddirOutputSchema.parse(output)).toEqual(output);
+  });
+
+  it("gives each other error of the stats", async () => {
+    writeFileSync(join(root, "a"), "");
+    const broken = Object.assign(new Error("EACCES"), { code: "EACCES" });
+    await expect(listFolder({ path: root, recursive: false, includeStats: true }, undefined, () => Promise.reject(broken))).rejects.toBe(broken);
   });
 
   it("reads the stats of some entries together, and keeps the order", async () => {

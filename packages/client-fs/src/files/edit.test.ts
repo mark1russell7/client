@@ -229,6 +229,18 @@ describe("an edit in the transform of an edit", () => {
     expect(await readFile(other, "utf8")).toBe("other");
   });
 
+  it("is an error for an edit that the transform does not wait for, and it works after the outer edit", async () => {
+    const path = join(folder, "a.txt");
+    let inner: Promise<unknown> = Promise.resolve();
+    await editFile(path, () => {
+      inner = editFile(path, () => "inner").catch((error: unknown) => error);
+      return "outer";
+    });
+    expect(await inner).toMatchObject({ code: "ERR_FS_NESTED_EDIT", path });
+    await editFile(path, (text) => `${text} and later`);
+    expect(await readFile(path, "utf8")).toBe("outer and later");
+  });
+
   it("works for the same path after the end of the outer edit", async () => {
     const path = join(folder, "a.txt");
     let later: Promise<unknown> | undefined;

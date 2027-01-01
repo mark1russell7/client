@@ -7,6 +7,7 @@
 import type * as z from "zod";
 import { READDIR_DEFAULTS, withDefaults } from "../../defaults.js";
 import { type ReaddirInput, type ReaddirInputSchema, type ReaddirOutput, type ReaddirEntry } from "../../types.js";
+import { isNoEntry } from "../../path-error.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import { entriesUnder } from "./entries.js";
 import { fileTypeOf, statOf } from "./stat.js";
@@ -20,6 +21,7 @@ const STATS_PER_STEP = 16;
 /**
  * This function gives the entries of a folder, sorted by name. It stops between two entries, or between two
  * groups of stats, at the abort of the signal. `readsStats` tells for each entry if the output has its stats.
+ * An entry has no stats when it goes away after the walk, or when it is a symlink with no target.
  */
 export async function listFolder(input: ReaddirInput, signal?: AbortSignal, readsStats: (path: string) => Promise<boolean> = async () => true): Promise<ReaddirOutput> {
   const { path: folder, recursive, includeStats } = input;
@@ -29,7 +31,11 @@ export async function listFolder(input: ReaddirInput, signal?: AbortSignal, read
     entries.push({ name: entry.name, path, type: fileTypeOf(entry) });
   }
   const addStats = async (item: ReaddirEntry): Promise<void> => {
-    if (await readsStats(item.path)) item.stats = await statOf(item.path);
+    try {
+      if (await readsStats(item.path)) item.stats = await statOf(item.path);
+    } catch (error) {
+      if (!isNoEntry(error)) throw error;
+    }
   };
   for (let start = 0; includeStats && start < entries.length; start += STATS_PER_STEP) {
     throwIfStopped(signal, READDIR);

@@ -190,7 +190,7 @@ export interface ReaddirEntry {
   path: string;
   /** Type of the entry: file, directory, symlink, or other */
   type: FileType;
-  /** Stats if includeStats was true. For a symlink, they are the stats of its target. */
+  /** Stats if includeStats was true. For a symlink, they are the stats of its target. An entry that is gone has no stats. */
   stats?: StatOutput | undefined;
 }
 

@@ -314,7 +314,7 @@ await editFile("./.env", (text) => `${text}TOKEN=abc\n`, { initial: "" });
 
 - A missing file gives `initial`, or `undefined` without it.
 - A transform that gives the same text or `undefined` writes nothing. For a missing file, the text of `initial` is new, so the function makes the file.
-- An edit of the same file in the transform gives the code `ERR_FS_NESTED_EDIT`, because it waits for its own end.
+- An edit of the same file in the transform gives the code `ERR_FS_NESTED_EDIT`, because it waits for its own end. This is also true when the transform does not wait for it: start such an edit after the outer edit.
 - The options of `writeFileAtomic()` apply to the write, also `tempName`.
 - On Windows and macOS, the lock ignores the case of the letters of the path.
 
@@ -581,7 +581,7 @@ interface ReaddirEntry {
 }
 ```
 
-The entries of each folder come in the order of their names, and a folder comes before its own entries. The list does not enter a symlink. The `stats` of a symlink are the stats of its target.
+The entries of each folder come in the order of their names, and a folder comes before its own entries. The list does not enter a symlink. The `stats` of a symlink are the stats of its target. An entry has no `stats` when it goes away during the call, or when it is a symlink with no target.
 
 #### `fs.copy`
 

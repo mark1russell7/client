@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, InvocationError, invokePath, outputItems, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineFsProcedures, createFsModule, fsModule } from "./module.js";
+import { rm } from "./procedures/fs/rm.js";
 import { isOtherShare, isOutsideRoot, OUTSIDE_ROOT, type ResolvedRoot } from "./root.js";
 import type { FsWatchOutput, MkdirOutput, ReadJsonOutput, RmOutput } from "./types.js";
 
@@ -84,6 +85,40 @@ describe("fs.mkdir", () => {
       const results = await Promise.all(Array.from({ length: 4 }, () => call<MkdirOutput>("fs.mkdir", { path, recursive })));
       expect(results.filter((result) => result.created)).toHaveLength(1);
     }
+  });
+
+  it.each(["build/.", "build/x/.."])("gives created: true for the new folder %s", async (name) => {
+    const path = `${root}/${name}`;
+    expect(await call<MkdirOutput>("fs.mkdir", { path, recursive: true })).toEqual({ path, created: true });
+    expect(await call<MkdirOutput>("fs.mkdir", { path, recursive: true })).toEqual({ path, created: false });
+  });
+});
+
+describe("fs.rm with no root", () => {
+  it.each([true, false])("removes nothing for an empty path, with force: %s", async (force) => {
+    const before = process.cwd();
+    process.chdir(root);
+    try {
+      // The working folder of the process is the temporary folder, so a fault removes only that one
+      expect(process.cwd()).toMatch(/client-fs-faults-/);
+      const removal = call<RmOutput>("fs.rm", { path: "", recursive: true, force });
+      if (force) expect(await removal).toEqual({ path: "", removed: false });
+      else await expect(removal).rejects.toThrow("ENOENT");
+      expect(await rm({ path: "", recursive: true, force: true })).toEqual({ path: "", removed: false });
+    } finally {
+      process.chdir(before);
+    }
+    expect(existsSync(join(root, "sub"))).toBe(true);
+  });
+
+  it.skipIf(WINDOWS)("removes the entry that the system finds behind a link and two dots", async () => {
+    mkdirSync(join(outside, "target"));
+    mkdirSync(join(outside, "old"));
+    mkdirSync(join(root, "old"));
+    linkFolder(join(outside, "target"), join(root, "link"));
+    await call<RmOutput>("fs.rm", { path: `${root}/link/../old`, recursive: true });
+    expect(existsSync(join(outside, "old"))).toBe(false);
+    expect(existsSync(join(root, "old"))).toBe(true);
   });
 });
 
