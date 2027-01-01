@@ -170,6 +170,7 @@ The entry `@procedures/fs/root` has the rules of the root without the procedures
 - `fs.rm`, `fs.move` and the destination of `fs.copy` refuse a symlink outside the root, also when it goes into the root.
 - `fs.rm` can remove a symlink in the root that goes out of the root, because a delete does not open the target. The target stays.
 - With a root, the procedures read `..` as text, before the system sees the path. Thus `a/b/..` is `a`, also when `a/b` is a file or does not exist. `fs.rm` of `a/b/..` then removes `a`.
+- A path that ends with `/` or `/.` names a folder. `fs.rm` of a file with such a path gives `ENOTDIR`, with and without a root, and the file stays.
 - `fs.watch` gives no change of a place outside the root that a symlink goes to. With `recursive`, it also does not tell that such a symlink is new.
 - `fs.readdir` with `includeStats` gives no stats for an entry that goes out of the root.
 - The procedures get the absolute path, so the paths of the output are absolute.

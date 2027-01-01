@@ -128,11 +128,12 @@ describe("fs.rm with no root", () => {
 });
 
 describe("fs.rm of a path with a slash at its end", () => {
-  it.skipIf(WINDOWS)("keeps a file with no root, because the path names a folder", async () => {
+  it.skipIf(WINDOWS).each(["plain", "rooted"] as const)("keeps a file, because the path names a folder: %s", async (kind) => {
+    const registry = kind === "plain" ? plain : rooted;
     const file = join(root, "notes");
     writeFileSync(file, "kept");
     for (const end of ["/", "//", "/.", "/./"]) {
-      await expect(call<RmOutput>("fs.rm", { path: `${file}${end}`, recursive: true, force: true }), end).rejects.toThrow("ENOTDIR");
+      await expect(call<RmOutput>("fs.rm", { path: `${file}${end}`, recursive: true, force: true }, registry), end).rejects.toThrow("ENOTDIR");
     }
     expect(readFileSync(file, "utf8")).toBe("kept");
   });

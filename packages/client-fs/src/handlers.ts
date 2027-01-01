@@ -8,7 +8,7 @@
 
 import type { FileHandle } from "node:fs/promises";
 import { platform } from "node:process";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute, resolve, sep } from "node:path";
 import type { ProcedurePath } from "@procedures/client";
 import { hashOpenFile, HASH } from "./procedures/fs/hash.js";
 import { copyEntry } from "./procedures/fs/copy.js";
@@ -19,7 +19,7 @@ import { moveEntry } from "./procedures/fs/move.js";
 import { openRegularFile } from "./procedures/fs/open-file.js";
 import { openForRead, readOpenFile } from "./procedures/fs/read.js";
 import { listFolder } from "./procedures/fs/readdir.js";
-import { removeEntry } from "./procedures/fs/rm.js";
+import { namesFolder, removeEntry } from "./procedures/fs/rm.js";
 import { searchInRoot } from "./procedures/fs/search.js";
 import { statOf } from "./procedures/fs/stat.js";
 import { makeTemp } from "./procedures/fs/temp.js";
@@ -206,7 +206,12 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
     exists: held(["fs", "exists"], "shared", async (input, { inside }) => existsAt(await inside(input.path))),
     mkdir: held(["fs", "mkdir"], "shared", async (input, { inside, signal }) => makeFolder({ ...input, path: await inside(input.path) }, signal)),
     // A delete does not open the target of a link, so a link that leads out of the root can go away
-    rm: held(["fs", "rm"], "shared", async (input, { entry, signal }) => removeEntry({ ...input, path: await entry(input.path, { leadsOut: true }) }, signal)),
+    rm: held(["fs", "rm"], "shared", async (input, { entry, signal }) => {
+      const path = await entry(input.path, { leadsOut: true });
+      // The check removes a slash or a `.` at the end. The system needs it to refuse a file whose path names a folder.
+      const output = await removeEntry({ ...input, path: namesFolder(input.path) ? `${path}${sep}` : path }, signal);
+      return { ...output, path };
+    }),
     stat: held(["fs", "stat"], "shared", async (input, { inside }) => statOf(await inside(input.path))),
     writeJson: held(["fs", "write", "json"], "shared", async (input, { root: resolved, inside, signal }) => {
       const path = await inside(input.path);
