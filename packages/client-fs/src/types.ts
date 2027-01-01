@@ -186,7 +186,7 @@ export interface ReaddirEntry {
   name: string;
   /** Full path */
   path: string;
-  /** Type of the entry: file, directory, or other. A symlink has the type other. */
+  /** Type of the entry: file, directory, or other. A symlink has the type other. This is deprecated: a later release gives it the type symlink. */
   type: FileType;
   /** Stats if includeStats was true. For a symlink, they are the stats of its target. An entry that is gone has no stats. */
   stats?: StatOutput | undefined;

@@ -65,6 +65,7 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
  * - Then it waits for `transform` and writes its text with `writeFileAtomic()`.
  * - A transform that gives the same text, or `undefined`, writes nothing. For a missing file, the text `initial` is new, so the function makes the file.
  * - Do not wait for an edit of the same path in `transform`. Each of the two edits then waits for the other.
+ *   An edit that `transform` does not wait for is deprecated: a later release gives an error for it.
  * - Two paths of the same file share the lock, also when the case of the letters is not the same on Windows or macOS.
  *
  * The lock is in the process. It does not stop another process. The options of `writeFileAtomic()` apply to the write,
