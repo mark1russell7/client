@@ -3522,6 +3522,7 @@ export interface HiddenCall {
 export interface HintImages {
     readonly after?: ReadonlyMap<string, HintRowState> | undefined;
     readonly before?: ReadonlyMap<string, HintRowState> | undefined;
+    readonly between?: readonly ReadonlyMap<string, HintRowState>[] | undefined;
     readonly admission?: CollectionAdmission | undefined;
 }
 

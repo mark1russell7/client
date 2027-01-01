@@ -11,7 +11,8 @@
  * - The rule examines the rows of the images of the event (`withHintImages()`): the row after the
  *   changes, and the row before them. The publisher does not read a storage.
  * - A changed row that the rule admits stays in `changed`. A changed row that the rule refuses, or
- *   a deleted row, goes to `deleted` only when the rule admitted its row before the changes.
+ *   a deleted row, goes to `deleted` only when the rule admitted its row before the changes, or a
+ *   row between two events (`between`).
  *   Otherwise the subscriber does not get its id.
  * - When an image is missing, or the rule fails, the subscriber gets a hint without ids and
  *   without `since`. It then reads the changes, through the rule of the reads.
@@ -42,6 +43,11 @@ export interface HintImages {
   readonly after?: ReadonlyMap<string, HintRowState> | undefined;
   /** The rows before the changes of the event (at its `since`), by id. */
   readonly before?: ReadonlyMap<string, HintRowState> | undefined;
+  /**
+   * The rows between `before` and `after`, by id: a change that got no event of its own gives one map. A reader of the
+   * collection can have such a row. So a row that leaves the rule is a delete also for a subscriber that one of these rows admits.
+   */
+  readonly between?: readonly ReadonlyMap<string, HintRowState>[] | undefined;
   /**
    * The rules of the rows of the collection. The publisher uses the rules from its registry
    * first, and these rules only when the registry has none.
@@ -350,7 +356,11 @@ export class RowHintFilter {
         return undefined;
       }
     };
-    const before = (id: string): Promise<Verdict> => verdict(id, images?.before?.get(id));
+    // The subscriber can have each row since the last event: one admitted row is enough for a delete
+    const before = async (id: string): Promise<Verdict> => {
+      const verdicts = await Promise.all([images?.before, ...(images?.between ?? [])].map((rows) => verdict(id, rows?.get(id))));
+      return verdicts.includes(true) ? true : verdicts.includes(undefined) ? undefined : false;
+    };
     const changed = await Promise.all(
       event.changed.map(async (id): Promise<"changed" | "deleted" | "none" | undefined> => {
         const now = await verdict(id, images?.after?.get(id));

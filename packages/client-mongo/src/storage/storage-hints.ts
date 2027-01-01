@@ -60,10 +60,11 @@
  *   the image (no `changeStreamPreAndPostImages` on the collection), the row before is unknown. A
  *   subscriber whose row condition refuses the row after the change then gets a hint without ids.
  * - The hint of an adopted raw write is the event of the adoption, and the image before that event
- *   has the raw write already. So the watcher keeps the row before the first raw write that no
- *   hint told, and the next hint of the document carries it. When an own write comes before the
- *   adoption, the watcher does not skip its event. The watcher keeps at most 10,000 such rows. Over
- *   that limit, the partition of the oldest one gets a reset hint.
+ *   has the raw write already. So the watcher keeps each row of the document since its last hint,
+ *   and the next hint of the document carries them: a reader of the collection can have each one.
+ *   Over 8 rows of a document, they are unknown. When an own write comes before the
+ *   adoption, the watcher does not skip its event. The watcher keeps the rows of at most 10,000
+ *   documents. Over that limit, the partition of the oldest one gets a reset hint.
  * - After an error of the stream, the watcher opens the stream again after a backoff, from the
  *   resume token of the last event: it loses no change. When the server does not have the token
  *   any more, or the collection was dropped or renamed, the watcher cannot know what it missed: it
@@ -315,8 +316,11 @@ const SWEEP_PAGE = 500;
 /** The most raw writes that the watcher keeps to adopt again. Over the limit, the partition gets a reset hint. */
 const MAX_ADOPT_REDO = 10_000;
 
-/** The most rows before a raw write that wait for the next hint of their document. Over the limit, the partition of the oldest gets a reset hint. */
+/** The most documents whose rows wait for their next hint. Over the limit, the partition of the oldest gets a reset hint. */
 const MAX_UNTOLD_ROWS = 10_000;
+
+/** The most rows of one document that wait for its next hint. Over the limit, its rows are unknown. */
+const MAX_UNTOLD_STATES = 8;
 
 /** The most documents that the sweep cannot place and that the next sweeps leave. */
 const MAX_UNPLACED = 10_000;
@@ -575,8 +579,8 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   let redoing = false;
   /** True after the set of the redo was full, until it is empty: the log tells it once. */
   let redoFull = false;
-  /** The row before the first change that no hint told, by the key of the stored id. The next hint of the document takes it. */
-  const untold = new Map<string, { readonly before: RowBefore; readonly partition: string | undefined }>();
+  /** The row before each change that no hint told, by the key of the stored id. The next hint of the document takes them. */
+  const untold = new Map<string, { readonly rows: RowBefore[]; readonly partition: string | undefined }>();
   /** The keys of the documents that the sweep cannot place: the next sweeps leave them. */
   const unplaced = new Set<string>();
   /** The partitions that got a hint: the topics of a gap. */
@@ -605,16 +609,24 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     }
   };
 
-  /** This function keeps the row before a change that gets no hint of its own. An older row of the document stays. */
+  /** This function keeps the row before a change that gets no hint of its own, after the older rows of the document. */
   const keepUntold = (storedId: unknown, before: RowBefore, partition: string | undefined): void => {
     const key = idKey(storedId);
-    if (key === undefined || untold.has(key)) return;
+    if (key === undefined) return;
+    const rows = untold.get(key)?.rows;
+    if (rows) {
+      // One unknown row makes the hint a hint without ids: more rows add nothing
+      if (rows.includes(undefined)) return;
+      if (rows.length < MAX_UNTOLD_STATES) rows.push(before);
+      else rows.splice(0, rows.length, undefined);
+      return;
+    }
     const oldest = untold.size >= untoldLimit ? untold.entries().next().value : undefined;
     if (oldest) {
       untold.delete(oldest[0]);
       send(oldest[1].partition, resetHint());
     }
-    untold.set(key, { before, partition });
+    untold.set(key, { rows: [before], partition });
   };
 
   /** The image of one row: an empty map for an unknown row. The filter of a subscriber reads it, so a hint with no such subscriber decodes nothing. */
@@ -635,15 +647,19 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     const key = idKey(rows.storedId);
     const kept = key === undefined ? undefined : untold.get(key);
     if (key !== undefined) untold.delete(key);
-    const before = kept ? kept.before : rows.before;
+    const [before, ...later] = kept ? [...kept.rows, rows.before] : [rows.before];
     let afterImage: ReadonlyMap<string, HintRowState> | undefined;
     let beforeImage: ReadonlyMap<string, HintRowState> | undefined;
+    let betweenImages: readonly ReadonlyMap<string, HintRowState>[] | undefined;
     const images: HintImages = {
       get after() {
         return (afterImage ??= imageOf(item, rows.after ?? null));
       },
       get before() {
         return (beforeImage ??= imageOf(item, before));
+      },
+      get between() {
+        return (betweenImages ??= later.map((row) => imageOf(item, row)));
       },
     };
     const event: StorageChangeHint = item.deleted
@@ -940,7 +956,12 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   /** An update whose document is gone has no hint: the delete event follows. The watcher keeps the row before the update for the hint of that delete. */
   const keepGone = (change: Document, storedId: unknown): void => {
     const before = asDocument(change["fullDocumentBeforeChange"]);
-    if (change["operationType"] !== "update" || !before) return;
+    if (change["operationType"] !== "update") return;
+    if (!before) {
+      // No image: only the document that waits for a hint needs to know that one of its rows is unknown
+      const waits = untold.get(idKey(storedId) ?? "");
+      return waits && keepUntold(storedId, undefined, waits.partition);
+    }
     const partition = source.form.partitionOf(before);
     if (source.partition === undefined || source.partition === partition) keepUntold(storedId, before, partition);
   };

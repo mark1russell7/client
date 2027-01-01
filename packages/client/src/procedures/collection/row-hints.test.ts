@@ -303,6 +303,23 @@ describe("the row filter of the change events (CLI-78)", () => {
     expect(annSub.received).toEqual([{ since: "v:0", version: "v:7", changed: ["a9"], deleted: [], versions: [{ id: "a9", version: "1" }] }]);
   });
 
+  it("gives the delete of a row that the rule admitted between two events, and no ids for an unknown row", async () => {
+    const h = host(notes());
+    const annSub = await h.subscribe(ann);
+    const row = (owner: string) => new Map([["b9", { found: true as const, value: { owner } }]]);
+    const publish = (between: ReadonlyArray<ReadonlyMap<string, { found: true; value: unknown }>>) =>
+      h.publisher.publish("collections.notes", withHintImages({ changed: ["b9"], deleted: [] }, { after: row("bob"), before: row("bob"), between }));
+    publish([row("bob")]);
+    await settle();
+    expect(annSub.received).toEqual([]);
+    publish([row("bob"), row("ann")]);
+    // One admitted row is enough, also next to an unknown row
+    publish([new Map(), row("ann")]);
+    publish([row("bob"), new Map()]);
+    await settle();
+    expect(annSub.received).toMatchObject([{ changed: [], deleted: ["b9"] }, { changed: [], deleted: ["b9"] }, { changed: [], deleted: [] }]);
+  });
+
   it("passes a reset hint without its ids", async () => {
     const h = host(notes());
     const annSub = await h.subscribe(ann);

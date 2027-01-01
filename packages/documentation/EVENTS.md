@@ -594,7 +594,7 @@ await server.publisher?.rightsChanged(undefined, { collection: "notes", partitio
 
 - The cost: the rule examines each id of each event for each subscriber with a filter. Give `admitsAll` for the principals with full rights, so that they cost nothing.
 
-A publisher of change events outside the procedures, for example a watcher of a change stream, can give the images with `withHintImages(event, { after, before })`. Each map gives the state of a row by id: `{ found: true, value }` or `{ found: false }`. A missing id is unknown. Without images, a subscriber with a filter gets a hint without ids. `hintImagesOf(event)` reads the images. They stay in the process, because JSON does not take a symbol key. `watchStorageChanges()` of `@procedures/mongo` gives the images of each hint.
+A publisher of change events outside the procedures, for example a watcher of a change stream, can give the images with `withHintImages(event, { after, before })`. Each map gives the state of a row by id: `{ found: true, value }` or `{ found: false }`. A missing id is unknown. The optional list `between` has one map for each change that got no event of its own. A subscriber that one of these rows admits gets the delete too. Without images, a subscriber with a filter gets a hint without ids. `hintImagesOf(event)` reads the images. They stay in the process, because JSON does not take a symbol key. `watchStorageChanges()` of `@procedures/mongo` gives the images of each hint.
 
 The guard reads the stored item before the write. The option `versionOf` closes the gap between that read and the write (roadmap CLI-55):
 

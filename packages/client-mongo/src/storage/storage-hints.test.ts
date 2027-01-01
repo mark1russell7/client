@@ -439,13 +439,44 @@ describe("the rows of the hints for a subscriber with a row condition (CLI-78)",
     await turns();
     expect(ann).toMatchObject([gone]);
     expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
-    // Carl had the row between two hints only: no hint told it
-    expect(carl).toEqual([]);
+    // No hint told Carl the row, but a read of the collection between the two raw writes gave it
+    expect(carl).toMatchObject([gone]);
     // The hint took the row: the next event has its own image
     changes.emit("change", update(4, { owner: "carl", _seq: 3 }, { owner: "carl", _seq: 3 }, { owner: "bob", _seq: 2 }));
     await turns();
     expect(ann).toHaveLength(1);
     expect(bob).toHaveLength(2);
+  });
+
+  it("gives the delete to a subscriber that read the row after a raw write, when another process writes before the adoption", async (context) => {
+    const { changes, ann, bob, carl } = await rows(context);
+    changes.emit("change", update(1, { owner: "carl" }, { owner: "carl", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    changes.emit("change", update(2, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "carl", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    expect(carl).toMatchObject([gone]);
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
+  });
+
+  it("gives a hint without ids when one of the rows since the last hint is unknown, or when there are more than 8", async (context) => {
+    const { changes, ann, carl } = await rows(context);
+    const raw = (at: number, before?: Document) => changes.emit("change", update(at, { text: String(at) }, { owner: "bob", text: String(at), _seq: 1 }, before));
+    raw(1, { owner: "bob", _seq: 1 });
+    raw(2);
+    raw(3, { owner: "bob", _seq: 1 });
+    changes.emit("change", update(4, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect([ann, carl]).toEqual([[noIds], [noIds]]);
+    for (let at = 5; at < 13; at++) raw(at, { owner: "bob", _seq: 2 });
+    changes.emit("change", update(13, { _seq: 3 }, { owner: "bob", _seq: 3 }, { owner: "bob", _seq: 2 }));
+    await turns();
+    // Each of the 8 rows is for Bob only
+    expect([ann, carl]).toEqual([[noIds], [noIds]]);
+    for (let at = 14; at < 23; at++) raw(at, { owner: "bob", _seq: 3 });
+    changes.emit("change", update(23, { _seq: 4 }, { owner: "bob", _seq: 4 }, { owner: "bob", _seq: 3 }));
+    await turns();
+    expect([ann, carl]).toEqual([[noIds, noIds], [noIds, noIds]]);
   });
 
   it("publishes an own write that comes before the adoption of a raw write, and skips the other own writes", async (context) => {
