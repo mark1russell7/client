@@ -22,6 +22,7 @@ These points are deprecated, and a later version changes each of them:
 
 - A working folder that does not exist gives ENOENT, as a program that is not there. A later version gives the code `ERR_NO_WORKING_FOLDER`.
 - `programNotFound` reads the text of a result that has no `errorCode`. A later version reads only the code.
+- Each value of the `env` of a `CommandSpan` is a text. In a later version, a value can be undefined, which removes the variable of the host.
 - The second argument of `shellWhich` has no effect. A later version does not have it.
 
 PATCH: repairs and new optional exports, before 1.0.0.

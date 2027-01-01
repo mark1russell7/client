@@ -18,4 +18,6 @@ The packages use the shared functions of `@procedures/shell` for the start of a 
 - The span of a git push or fetch has the code of the start error.
 - `@procedures/client/observed` has the function `createDurationHistograms`.
 
+One point is deprecated: each value of the `env` of a `NetworkGitCommand` is a text. In a later version, a value can be undefined, which removes the variable of the host.
+
 PATCH: repairs and one new optional export, before 1.0.0.

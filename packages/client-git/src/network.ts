@@ -82,7 +82,11 @@ function commandOf(call: NetworkGitCall, limitMs: number): NetworkGitCommand {
   };
 }
 
-/** The options of `runCommand` that a worker thread can take */
+/**
+ * The options of `runCommand` that a worker thread can take.
+ *
+ * Deprecated: each value of `env` is a text. In a later version, a value can be undefined, which removes the variable of the host.
+ */
 export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOutputBytes"> & { env: Record<string, string>; input?: string };
 
 /** This function starts a network git command. At the time limit, the whole tree of git stops. */

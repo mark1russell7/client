@@ -96,7 +96,11 @@ export interface CommandEnd {
 
 /** The span of one command */
 export interface CommandSpan {
-  /** The variables `TRACEPARENT` and `TRACESTATE` for the environment of the child. It is empty when no span is active. */
+  /**
+   * The variables `TRACEPARENT` and `TRACESTATE` for the environment of the child. It is empty when no span is active.
+   *
+   * Deprecated: each value is a text. In a later version, a value can be undefined, which removes the variable of the host.
+   */
   readonly env: Readonly<Record<string, string>>;
   /** This method records the process id of the child. */
   started(pid: number | undefined): void;
