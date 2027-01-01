@@ -1251,9 +1251,7 @@ export declare function shellStream(input: ShellStreamInput, ctx?: {
 }): AsyncGenerator<ShellStreamItem, void, undefined>;
 
 ### .#shellWhich
-export declare function shellWhich(input: ShellWhichInput, _ctx?: {
-    signal?: AbortSignal | undefined;
-}): Promise<ShellWhichOutput>;
+export declare function shellWhich(input: ShellWhichInput): Promise<ShellWhichOutput>;
 
 ### .#spawnProgram
 export declare function spawnProgram(command: string, args: readonly string[], options?: ProgramSpawnOptions): ChildProcess;
