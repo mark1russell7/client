@@ -208,7 +208,7 @@ export const DEFAULT_FIND_LIMIT: number = 1000;
 /**
  * The fields of a patch. A patch has one of two forms:
  *
- * - A JSON Merge Patch (RFC 7386): each field replaces the field of the item, an object merges
+ * - A JSON Merge Patch (RFC 7396): each field replaces the field of the item, an object merges
  *   into an object field, and `null` removes the field.
  * - Operations (`StoragePatchOperations`): each key starts with `$`. `$set` can set `null` and
  *   nested field paths, and `$unset` removes field paths. `$remove` and `$insert` remove and add
@@ -954,7 +954,7 @@ function copyOf(value: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * This function applies a JSON Merge Patch (RFC 7386) to a value, and gives the new value. It does
+ * This function applies a JSON Merge Patch (RFC 7396) to a value, and gives the new value. It does
  * not change the value or the patch, but the new value can share parts with them.
  *
  * - Each field of the patch replaces the field of the value.

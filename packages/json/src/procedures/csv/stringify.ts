@@ -12,15 +12,7 @@ import type { CsvStringifyInput, CsvStringifyOutput } from "../../types.js";
  * Write rows as CSV text
  */
 export async function csvStringify(input: CsvStringifyInput): Promise<CsvStringifyOutput> {
+  const { rows, ...options } = input;
   // stringifyCsv examines each row and each field
-  const rows = input.rows as readonly (readonly CsvCell[])[];
-  return {
-    text: stringifyCsv(rows, {
-      delimiter: input.delimiter,
-      columns: input.columns,
-      header: input.header,
-      lineBreak: input.lineBreak,
-      formulas: input.formulas,
-    }),
-  };
+  return { text: stringifyCsv(rows as readonly (readonly CsvCell[])[], options) };
 }

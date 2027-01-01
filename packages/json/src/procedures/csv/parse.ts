@@ -12,13 +12,6 @@ import type { CsvParseInput, CsvParseOutput } from "../../types.js";
  * Parse CSV text into rows
  */
 export async function csvParse(input: CsvParseInput): Promise<CsvParseOutput> {
-  return {
-    rows: parseCsv(input.text, {
-      header: input.header,
-      delimiter: input.delimiter,
-      trim: input.trim,
-      skipEmptyLines: input.skipEmptyLines,
-      quote: input.quote,
-    }),
-  };
+  const { text, ...options } = input;
+  return { rows: parseCsv(text, options) };
 }

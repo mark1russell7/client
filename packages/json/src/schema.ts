@@ -19,7 +19,7 @@
  */
 
 import { checkShape } from "@procedures/compiler";
-import { isPlainObject, JsonError, type JsonValue } from "./value.js";
+import { isPlainObject, JsonError, type JsonInput } from "./value.js";
 
 /** One problem of a value. */
 export interface ValidationIssue {
@@ -94,7 +94,7 @@ function uncheckedKeywords(schema: unknown): string[] {
 }
 
 /** This function examines a JSON value against a JSON Schema. A schema that is not an object or a boolean throws. */
-export function validateJson(value: JsonValue, schema: unknown): ValidationResult {
+export function validateJson(value: JsonInput, schema: unknown): ValidationResult {
   if (typeof schema !== "boolean" && !isPlainObject(schema)) {
     throw new JsonError("INVALID_SCHEMA", "json.validate: the schema is not an object or a boolean");
   }
