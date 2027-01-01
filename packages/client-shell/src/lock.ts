@@ -329,9 +329,9 @@ function takeRemoval(file: string): boolean {
         continue;
       }
     } catch (error) {
-      // The other removal ended between the write and the stat: try again at once.
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
+      // The other removal ended between the write and the stat. A link that leads to no file gives this answer each time, so
+      // the time limit applies here too.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     if (Date.now() >= until) return false;
     sleepSync(1);

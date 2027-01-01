@@ -309,6 +309,21 @@ describe("acquireLock", () => {
     expect(JSON.parse(result.stdout)).toEqual({ text: null, steps: ["pause", "pause", "pause"] });
   });
 
+  it.skipIf(process.platform === "win32")("does not block the process when the removal lock is a link that leads to no file", () => {
+    const dir = temp();
+    const file = join(dir, "x.lock");
+    writeFileSync(file, lockText(owner({})));
+    symlinkSync(join(dir, "nothing"), removalLock(file));
+    const script = [
+      `import { removeIfSame } from ${JSON.stringify(new URL("../dist/lock.js", import.meta.url).href)};`,
+      `console.log(removeIfSame(${JSON.stringify(file)}, ${JSON.stringify(readFileSync(file, "utf8"))}));`,
+    ].join("\n");
+    const result = spawnProgramSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 5000 });
+    expect(result.error).toBeUndefined();
+    expect(result.stdout).toBe("false\n");
+    expect(existsSync(file)).toBe(true);
+  });
+
   it("asks one time for the start time of an old live owner, and removes the lock of a new process with its ID", () => {
     const file = join(temp(), "x.lock");
     writeFileSync(file, lockText(owner({ at: new Date(Date.now() - 3_600_000).toISOString() })));
