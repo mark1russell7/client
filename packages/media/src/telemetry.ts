@@ -15,12 +15,15 @@
  *   the outcome `stopped`: it is no failure.
  * - Each copy, verify and repair of the entry `./copy` is one span too, and one point of `procedures.media.copy.duration`.
  *   A copy that lost a file or a chunk is a failure with the `error.type` `COPY_BROKEN`. The counts are on the span only.
+ * - A call at the limit of `limitCalls()` is one point of the counter `procedures.media.upload.timeouts`, and a log record of
+ *   severity WARN. The upload makes a new try, so it is no failure of the upload.
  * - A journal of open uploads that fails is a log record of severity WARN, because the upload goes on without it.
  * - No span, point or record holds the id of a document, the id of a file, a name, a path, a word or a byte. They can tell what a
  *   person has. The count of the bytes is on the span only.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Counter, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Context, type Counter, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { pathToKey } from "@procedures/client";
 
 /** The name of the tracer, the meter and the logger of the procedures `media.*`. */
 export const MEDIA_SCOPE = "@procedures/media";
@@ -36,6 +39,12 @@ export const MEDIA_COPY_DURATION = "procedures.media.copy.duration";
 
 /** The name of the counter of the bytes that a client sent and the store took. */
 export const MEDIA_UPLOAD_BYTES = "procedures.media.upload.bytes";
+
+/** The name of the counter of the calls of an upload that got no answer in their time limit. */
+export const MEDIA_UPLOAD_TIMEOUTS = "procedures.media.upload.timeouts";
+
+/** The event name of the log record of a call of an upload that got no answer in its time limit. */
+export const MEDIA_TIMEOUT_EVENT = "procedures.media.upload.timeout";
 
 /** The event name of the log record of a failed call. */
 export const MEDIA_FAILURE_EVENT = "procedures.media.failure";
@@ -63,6 +72,8 @@ export const MEDIA_ATTRIBUTES = {
   uploadStart: "procedures.media.upload.start",
   /** The count of the new tries of an upload after a failed call. Only the span has it. */
   uploadRetries: "procedures.media.upload.retries",
+  /** The time limit of a call of an upload, in milliseconds. Only the log record has it. */
+  limitMs: "procedures.media.upload.limit_ms",
   /** The copy that a repair writes: `first` or `second`. */
   copy: "procedures.media.copy",
   /** The count of the files that a copy or a verify check examined. Only the span has it. */
@@ -90,6 +101,7 @@ interface Instruments {
   readonly uploads: Histogram;
   readonly copies: Histogram;
   readonly uploadBytes: Counter;
+  readonly uploadTimeouts: Counter;
 }
 
 const instruments = new WeakMap<MeterProvider, Instruments>();
@@ -117,6 +129,7 @@ function instrumentsOf(): Instruments {
         advice: { explicitBucketBoundaries: [...MEDIA_UPLOAD_BUCKETS] },
       }),
       uploadBytes: meter.createCounter(MEDIA_UPLOAD_BYTES, { unit: "By", description: "The bytes of the chunks of the uploads that got an answer of the store." }),
+      uploadTimeouts: meter.createCounter(MEDIA_UPLOAD_TIMEOUTS, { unit: "{call}", description: "The calls of the uploads that got no answer in their time limit." }),
     };
     instruments.set(provider, found);
   }
@@ -126,6 +139,27 @@ function instrumentsOf(): Instruments {
 /** This function counts the bytes of one chunk of an upload that the store took. */
 export function countUploadBytes(bytes: number, attributes: Attributes): void {
   instrumentsOf().uploadBytes.add(bytes, { [MEDIA_ATTRIBUTES.method]: "media.upload", ...attributes });
+}
+
+/** The procedures of an upload. Another path has the method `_OTHER`, so a path of a caller makes no new series. */
+const UPLOAD_METHODS: ReadonlySet<string> = new Set(["media.put", "media.status", "media.chunk"]);
+
+/**
+ * This function records a call of an upload that got no answer in its time limit: a point of the counter and a log record.
+ * The caller gives the context of the start of the call, because a timer can lose it.
+ */
+export function noteCallTimeout(path: readonly string[], limitMs: number, started: Context): void {
+  const name = pathToKey(path);
+  const method = UPLOAD_METHODS.has(name) ? name : "_OTHER";
+  instrumentsOf().uploadTimeouts.add(1, { [MEDIA_ATTRIBUTES.method]: method }, started);
+  logs.getLogger(MEDIA_SCOPE).emit({
+    eventName: MEDIA_TIMEOUT_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: `The call ${method} of an upload got no answer in ${String(limitMs)} ms`,
+    attributes: { [MEDIA_ATTRIBUTES.method]: method, [MEDIA_ATTRIBUTES.errorType]: "timeout", [MEDIA_ATTRIBUTES.limitMs]: limitMs },
+    context: started,
+  });
 }
 
 /** This function gives the time in milliseconds from the clock of the host. */

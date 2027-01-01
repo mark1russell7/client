@@ -11,6 +11,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { SEARCH_LIMIT, SEARCH_MAX_LIMIT, searchDocuments, type SearchDocument } from "@procedures/client";
 import { toToolDefinition, type McpTool } from "@procedures/mcp";
+import { taskSupportOn, withTaskSupport, type McpTasksOptions } from "../tasks.js";
 
 /** How the server lists its tools: `"each"` lists each tool, `"search"` lists the three search tools. */
 export type McpToolListing = "each" | "search";
@@ -124,15 +125,14 @@ export function searchToolsResult(tools: Iterable<McpTool>, args: Record<string,
 export function describeToolResult(
   tools: ReadonlyMap<string, McpTool>,
   args: Record<string, unknown> | undefined,
-  options: { readonly tasks: boolean; readonly json?: "pretty" | "compact" | undefined },
+  options: { readonly tasks: McpTasksOptions | undefined; readonly json?: "pretty" | "compact" | undefined },
 ): CallToolResult {
   const name = nameOf(args);
   if (typeof name !== "string") return name;
   const tool = tools.get(name);
   if (!tool) return toolNotFound(name);
   const definition = toToolDefinition(tool) as Tool & Record<string, unknown>;
-  if (!options.tasks) delete definition.execution;
-  return valueResult(definition, options.json);
+  return valueResult(withTaskSupport(definition, taskSupportOn(tool, options.tasks)), options.json);
 }
 
 /** The target of a `call_tool` call: its tool and input, or the result that refuses its arguments. */

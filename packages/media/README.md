@@ -197,6 +197,26 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 - While the browser has no network, a failed step waits for the network and does not count as a try. The option `network` replaces the network state of the browser.
 - Each upload gives a span `media.upload`, a point of the histogram `procedures.media.upload.duration` and a count of `procedures.media.upload.bytes`. A failure gives a log record with the trace context. No signal holds a name, an id or a token.
 
+### A time limit for each call
+
+A browser puts no time limit on a call. On a phone that changes its network, a call can get no answer and no error. `limitCalls()` ends such a call, and `uploadMedia()` then sends the same bytes again.
+
+```ts
+import { limitCalls, uploadMedia } from "@procedures/media/upload";
+
+const call = limitCalls((path, input, signal: AbortSignal) => send(path, input, signal));
+await uploadMedia(call, { name: "shelf-3", document, bytesOf });
+```
+
+- `send` is a function of the host. It gives the signal to `fetch`. Use one `call` for all the uploads of a page.
+- The limit of a chunk and of a status starts at 60 seconds (`firstMs`). Each lost call doubles it. Thus a slow network sends its chunk at a later try.
+- The longest limit is 240 seconds (`maxMs`) for each open chunk, because these chunks share the network. Three files at the same time have at most 720 seconds.
+- A chunk that ends in less than `firstMs` puts the first limit back, when it is as large as the largest lost chunk.
+- The first limit is for chunks of 512 KiB. For larger chunks (`chunkBytes`), give a longer `firstMs` and `maxMs`.
+- Each other call has at least 150 seconds (`otherMs`).
+- A call at its limit fails with a `MediaCallTimeout`, and `isRetryableUploadError` gives true for it.
+- Each such call is a point of the counter `procedures.media.upload.timeouts`, with its procedure in `rpc.method`. It also gives a WARN log record in the trace of the upload.
+
 ### An upload that goes on after a reload
 
 The entry `./resume` keeps each open upload in IndexedDB: its name, its owner token, its document and its files. It operates in a browser.

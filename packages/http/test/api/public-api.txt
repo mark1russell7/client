@@ -65,6 +65,7 @@ httpSse: .#httpSse
 isHostNotAllowed: .#isHostNotAllowed
 isLocalName: .#isLocalName
 isPublicAddress: .#isPublicAddress
+longFetch: .#longFetch
 ndjsonLines: .#ndjsonLines
 parseAddress: .#parseAddress
 parseCsp: .#parseCsp
@@ -421,6 +422,9 @@ export declare function isLocalName(hostname: string): boolean;
 
 ### .#isPublicAddress
 export declare function isPublicAddress(address: string | AddressBytes): boolean;
+
+### .#longFetch
+export declare const longFetch: typeof fetch;
 
 ### .#ndjsonLines
 export declare function ndjsonLines(chunks: AsyncIterable<Uint8Array | string>, maxLineBytes: number, label?: string): AsyncGenerator<NdjsonLine, void, undefined>;

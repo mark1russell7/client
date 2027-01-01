@@ -10,7 +10,8 @@
 
 import { pathToKey, type AnyProcedure, type ProcedureContext, type ProcedureModule, type ProcedurePath } from "./types.js";
 import type { JsonSchema, JsonSchemaSource, StandardSchemaV1 } from "./schema.js";
-import type { ProcedureEntry, ProcedureManifest } from "./manifest.js";
+import type { ProcedureEntry, ProcedureManifest, ToolDescription } from "./manifest.js";
+import { cautiousHintsOf } from "./hints.js";
 
 /**
  * The namespaces of each host: a forwarded module leaves them out, unless `namespaces` names them.
@@ -47,9 +48,43 @@ function forwards(entry: ProcedureEntry, namespaces: readonly string[] | undefin
   return namespaces ? namespaces.includes(namespace) : !HOST_NAMESPACES.includes(namespace);
 }
 
-/** The stub of one entry. Its handler sends the call to the path of the entry on the peer. */
+/** This function tells if a value of a manifest is a list of field names. */
+function isFieldList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((field) => typeof field === "string");
+}
+
+/** This function tells if the untrusted fields of an entry are readable: absent, or a list of names in a record. */
+function isReadable(tool: unknown): boolean {
+  if (tool === undefined) return true;
+  if (tool === null || typeof tool !== "object" || Array.isArray(tool)) return false;
+  const { untrusted } = tool as { untrusted?: unknown };
+  return untrusted === undefined || isFieldList(untrusted);
+}
+
+/**
+ * The tool metadata of an entry. The manifest is data of another process, possibly of a newer
+ * version. Thus a field with a wrong form stays out, and one bad entry does not stop the host.
+ */
+function toolOf(tool: ToolDescription | undefined): ToolDescription {
+  if (tool === null || typeof tool !== "object") return {};
+  const { title, taskSupport, untrusted } = tool;
+  const toolHints = cautiousHintsOf(tool.toolHints);
+  return {
+    ...(typeof title === "string" ? { title } : {}),
+    ...(taskSupport === "optional" || taskSupport === "required" ? { taskSupport } : {}),
+    ...(untrusted !== undefined && isFieldList(untrusted) ? { untrusted } : {}),
+    ...(toolHints !== undefined ? { toolHints } : {}),
+  };
+}
+
+/**
+ * The stub of one entry. Its handler sends the call to the path of the entry on the peer. Without
+ * its untrusted fields, text from outside has no envelope. Thus each call of an entry
+ * whose list of them is unreadable is an error, and the other entries of the peer work.
+ */
 function stubOf(entry: ProcedureEntry, call: ForwardCall, prefix: ProcedurePath): AnyProcedure {
   const remote = [...entry.path];
+  const readable = isReadable(entry.tool);
   return {
     path: [...prefix, ...remote],
     input: forwardedSchema(entry.input),
@@ -60,17 +95,22 @@ function stubOf(entry: ProcedureEntry, call: ForwardCall, prefix: ProcedurePath)
       ...(entry.effects !== undefined ? { effects: entry.effects } : {}),
       ...(entry.deprecated === true ? { deprecated: true } : {}),
       ...(entry.cli ?? {}),
+      // The title, the task support, the untrusted fields and the hints: the tool is the same tool on this host
+      ...toolOf(entry.tool),
       forwarded: pathToKey(remote),
     },
-    handler: (input: unknown, ctx?: ProcedureContext) => call(remote, input, ctx?.signal),
+    handler: async (input: unknown, ctx?: ProcedureContext) => {
+      if (!readable) throw new Error(`The manifest entry ${pathToKey(remote)} has untrusted fields that this version cannot read`);
+      return call(remote, input, ctx?.signal);
+    },
   } as AnyProcedure;
 }
 
 /**
  * This function makes a module of stubs from the manifest of a peer. A stub has the description, the
- * schemas, the effects and the command-line metadata of its entry. Its metadata `forwarded` gives the
- * key of the entry on the peer. The module leaves out each stream without an end and each entry
- * without a handler.
+ * schemas, the effects, the command-line metadata and the tool metadata of its entry. Its metadata
+ * `forwarded` gives the key of the entry on the peer. The module leaves out each stream without an
+ * end and each entry without a handler.
  */
 export function forwardedModule(manifest: ProcedureManifest, call: ForwardCall, options: ForwardOptions): ProcedureModule {
   const prefix = [...(options.prefix ?? [])];

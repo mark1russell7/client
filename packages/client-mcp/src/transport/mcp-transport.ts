@@ -48,7 +48,7 @@ import { optionalMs } from "@procedures/client";
 import { createPrinter } from "@mark1russell7/text/print";
 import { createUntrustedEnvelopes, type UntrustedEnvelopes } from "../untrusted.js";
 import { separateUntrusted } from "./untrusted-sites.js";
-import { taskStoreOf, type McpTaskStore } from "../tasks.js";
+import { taskStoreOf, taskSupportOn, withTaskSupport, type McpTaskStore } from "../tasks.js";
 import { SEARCH_LISTING_NAMES, SEARCH_LISTING_TOOLS, callTarget, describeToolResult, searchToolsResult, toolNotFound } from "./search-listing.js";
 
 /**
@@ -333,11 +333,7 @@ export class McpServerTransport implements ServerTransport {
       if (this.options.listing === "search") return { tools: [...SEARCH_LISTING_TOOLS] };
 
       // Without a task store, no tool runs as a task: the list does not say that it can
-      const tools = Array.from(this.tools.values(), (tool) => {
-        const definition = toToolDefinition(tool);
-        if (!this.taskStore) delete definition.execution;
-        return definition;
-      });
+      const tools = Array.from(this.tools.values(), (tool) => withTaskSupport(toToolDefinition(tool), taskSupportOn(tool, this.options.tasks)));
 
       this.log(`Returning ${tools.length} tools`);
 
@@ -355,7 +351,7 @@ export class McpServerTransport implements ServerTransport {
       let tool = this.tools.get(name);
       if (this.options.listing === "search") {
         if (name === SEARCH_LISTING_NAMES.search) return searchToolsResult(this.tools.values(), args, this.options.json);
-        if (name === SEARCH_LISTING_NAMES.describe) return describeToolResult(this.tools, args, { tasks: this.taskStore !== undefined, json: this.options.json });
+        if (name === SEARCH_LISTING_NAMES.describe) return describeToolResult(this.tools, args, { tasks: this.options.tasks, json: this.options.json });
         if (name === SEARCH_LISTING_NAMES.call) {
           const target = callTarget(this.tools, args);
           if ("refused" in target) return target.refused;
@@ -373,7 +369,7 @@ export class McpServerTransport implements ServerTransport {
 
       // MCP tasks (CLI-35): a call as a task needs a tool that can run as one, and a call of a
       // tool that runs only as a task needs a task. Without a task store each call is a request.
-      const support = this.taskStore ? tool.execution?.taskSupport : undefined;
+      const support = taskSupportOn(tool, this.options.tasks);
       const callExtra = extra as CallExtra;
       if (task !== undefined) {
         if (!this.taskStore || (support !== "optional" && support !== "required")) {

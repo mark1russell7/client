@@ -7,7 +7,7 @@
  * each redirect itself and examines each new host. Each request gets its own connection.
  */
 
-import { request as plainRequest, type IncomingHttpHeaders, type IncomingMessage, type RequestOptions } from "node:http";
+import { request as plainRequest, type IncomingHttpHeaders, type ClientRequest, type IncomingMessage, type RequestOptions } from "node:http";
 import { request as tlsRequest } from "node:https";
 import type { LookupFunction } from "node:net";
 import { PassThrough, pipeline, type Readable } from "node:stream";
@@ -57,6 +57,14 @@ const DEFAULT_HEADERS: Readonly<Record<string, string>> = {
 /** What to do with a redirect. */
 export type RedirectMode = "follow" | "manual" | "error";
 
+/** How a request finds a dead host when its call has no time limit. */
+export interface ConnectionChecks {
+  /** The longest time to open the connection, with its TLS handshake, in milliseconds. */
+  readonly connectTimeoutMs: number;
+  /** The time without data before the first TCP keep-alive probe, in milliseconds. */
+  readonly keepAliveMs: number;
+}
+
 /** A request before the first exchange. */
 export interface PreparedRequest {
   readonly url: URL;
@@ -66,6 +74,8 @@ export interface PreparedRequest {
   readonly body?: Buffer | undefined;
   readonly redirect: RedirectMode;
   readonly maxRedirects: number;
+  /** Without this field, only the limits of the scope end a request to a dead host. */
+  readonly checks?: ConnectionChecks | undefined;
 }
 
 /** The parts of a request that the procedures share. */
@@ -195,8 +205,22 @@ export function pinnedLookup(target: AllowedTarget): LookupFunction {
   };
 }
 
+/** This function ends a request whose connection does not open in time, and starts the keep-alive probes of its socket. */
+function checkConnection(outgoing: ClientRequest, secure: boolean, origin: string, checks: ConnectionChecks): void {
+  outgoing.once("socket", (socket) => {
+    const late = (): void => {
+      outgoing.destroy(Object.assign(new Error(`the connection to ${origin} did not open in ${checks.connectTimeoutMs} ms`), { code: "ETIMEDOUT" }));
+    };
+    const timer = setTimeout(late, checks.connectTimeoutMs);
+    const open = (): void => clearTimeout(timer);
+    socket.once(secure ? "secureConnect" : "connect", open);
+    socket.once("close", open);
+    socket.setKeepAlive(true, checks.keepAliveMs);
+  });
+}
+
 /** This function sends one request to the checked target, and gives the response. */
-function send(request: { url: URL; method: string; headers: Record<string, string>; body?: Buffer | undefined }, target: AllowedTarget, scope: CallScope): Promise<IncomingMessage> {
+function send(request: { url: URL; method: string; headers: Record<string, string>; body?: Buffer | undefined; checks?: ConnectionChecks | undefined }, target: AllowedTarget, scope: CallScope): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
     const options: RequestOptions = {
       method: request.method,
@@ -209,7 +233,9 @@ function send(request: { url: URL; method: string; headers: Record<string, strin
       // A connection of its own: a pooled socket could belong to another check
       agent: false,
     };
-    const outgoing = (request.url.protocol === "https:" ? tlsRequest : plainRequest)(options, resolve);
+    const secure = request.url.protocol === "https:";
+    const outgoing = (secure ? tlsRequest : plainRequest)(options, resolve);
+    if (request.checks !== undefined) checkConnection(outgoing, secure, request.url.origin, request.checks);
     outgoing.on("error", reject);
     outgoing.end(request.body);
   });
@@ -283,7 +309,7 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
     if (scope.reason !== undefined) throw scope.error();
     let response: IncomingMessage;
     try {
-      response = await send({ url, method, headers, body }, target, scope);
+      response = await send({ url, method, headers, body, checks: request.checks }, target, scope);
     } catch (error) {
       if (scope.reason !== undefined) throw scope.error();
       const code = (error as NodeJS.ErrnoException | undefined)?.code;
