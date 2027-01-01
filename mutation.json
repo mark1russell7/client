@@ -120,6 +120,7 @@
         "src/collection.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/people.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/procedures.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/rights.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/changes.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/joins.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/pipeline.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
