@@ -6,41 +6,40 @@
  * pointer that names `__proto__`, `constructor` or `prototype` is refused (roadmap R6).
  */
 
+import { parsePointer as readPointerText } from "@mark1russell7/optional/read";
 import { hasOwn, JsonError, PROTOTYPE_KEYS, type JsonValue } from "./value.js";
 
 /** This function gives the reference tokens of a pointer. A bad pointer throws `INVALID_POINTER`. */
 export function parsePointer(pointer: string, label = "pointer"): string[] {
-  let text = pointer;
-  let fragment = false;
-  if (text.startsWith("#")) {
-    fragment = true;
-    text = text.slice(1);
+  const text = pointer.startsWith("#") ? decodeFragment(pointer.slice(1), label, pointer) : pointer;
+  if (text !== "" && !text.startsWith("/")) {
+    throw new JsonError("INVALID_POINTER", `The ${label} is not a JSON Pointer: it must be "" or start with "/"`, { pointer });
   }
-  if (text === "") return [];
-  if (!text.startsWith("/")) {
-    throw new JsonError("INVALID_POINTER", `The ${label} ${JSON.stringify(pointer)} is not a JSON Pointer: it must be "" or start with "/"`);
+  const tokens = readPointerText(text);
+  if (tokens === undefined) {
+    const index = text.slice(1).split("/").findIndex((token) => /~(?![01])/.test(token));
+    throw new JsonError("INVALID_POINTER", `The ${label} has a "~" that is not "~0" or "~1" in token ${index}`, { pointer, text: text.slice(1).split("/")[index] });
   }
-  return text
-    .slice(1)
-    .split("/")
-    .map((raw) => {
-      let token = raw;
-      if (fragment) {
-        try {
-          token = decodeURIComponent(raw);
-        } catch {
-          throw new JsonError("INVALID_POINTER", `The ${label} ${JSON.stringify(pointer)} has a bad percent escape`);
-        }
+  const index = tokens.findIndex((token) => PROTOTYPE_KEYS.has(token));
+  if (index >= 0) throw new JsonError("PROTOTYPE_KEY", `The ${label} reaches a prototype with token ${index}`, { pointer, key: tokens[index] });
+  return [...tokens];
+}
+
+/** This function decodes the percent escapes of a pointer in the URI fragment form, before the split into tokens (RFC 6901, section 6). */
+function decodeFragment(text: string, label: string, pointer: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    const raw = text.replace(/^\//, "").split("/");
+    const index = raw.findIndex((token) => {
+      try {
+        return decodeURIComponent(token) === undefined;
+      } catch {
+        return true;
       }
-      if (/~[^01]|~$/.test(token)) {
-        throw new JsonError("INVALID_POINTER", `The ${label} ${JSON.stringify(pointer)} has a "~" that is not "~0" or "~1"`);
-      }
-      token = token.replace(/~1/g, "/").replace(/~0/g, "~");
-      if (PROTOTYPE_KEYS.has(token)) {
-        throw new JsonError("PROTOTYPE_KEY", `The ${label} ${JSON.stringify(pointer)} has the token "${token}", which reaches a prototype`);
-      }
-      return token;
     });
+    throw new JsonError("INVALID_POINTER", `The ${label} has a bad percent escape in token ${index}`, { pointer, text: raw[index] });
+  }
 }
 
 /** The index of an array token (`0`, or a digit 1 to 9 and more digits), or undefined. */

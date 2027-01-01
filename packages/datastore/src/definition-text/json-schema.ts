@@ -15,6 +15,7 @@
  * A keyword that is not in this table is a problem, because the catalog does not keep it.
  */
 
+import { formatPointer, parsePointer } from "@mark1russell7/optional/read";
 import { parseTree, printParseErrorCode, type Node, type ParseError } from "jsonc-parser";
 import { DELETE_RULES, type Catalog, type DeleteRule } from "../catalog/records.js";
 import { checkDraft, draftOf, matchDraft, placesOf, START, type Draft, type DraftColumn, type DraftLink, type DraftTable, type TextProblem } from "./draft.js";
@@ -74,10 +75,9 @@ export function draftOfJsonSchema(catalog: Catalog, text: string): Draft {
   /** This function gives the name of the table that a `$ref` points to. */
   const targetOf = (value: string): string | undefined => {
     if (!value.startsWith(REF)) return undefined;
-    const part = value.slice(REF.length);
-    if (part.includes("/")) return undefined;
     try {
-      return decodeURIComponent(part).replaceAll("~1", "/").replaceAll("~0", "~");
+      const names = parsePointer(`/${decodeURIComponent(value.slice(REF.length))}`);
+      return names?.length === 1 ? names[0] : undefined;
     } catch {
       return undefined;
     }
@@ -162,7 +162,7 @@ export function jsonSchemaOfCatalog(catalog: Catalog): string {
       const { link, type } = column;
       if (link === undefined) return [column.name, JSON.stringify(FORMS.get(type) ?? { "x-type": type })] as const;
       const { table, back, one, onDelete } = link;
-      const target = encodeURIComponent(table.replaceAll("~", "~0").replaceAll("/", "~1"));
+      const target = encodeURIComponent(formatPointer([table]).slice(1));
       return [column.name, JSON.stringify({ "$ref": `${REF}${target}`, "x-link": { back, ...(one && { one }), onDelete } })] as const;
     });
     const parts: (readonly [string, string])[] = [["type", '"object"'], ["properties", objectText(properties, "      ")]];

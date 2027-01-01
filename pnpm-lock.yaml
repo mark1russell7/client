@@ -4168,6 +4168,9 @@ importers:
 
   packages/json:
     dependencies:
+      '@mark1russell7/optional':
+        specifier: ^1.10.1
+        version: 1.10.1
       '@procedures/client':
         specifier: workspace:^
         version: link:../client
@@ -6388,6 +6391,9 @@ importers:
       '@mark1russell7/optional':
         specifier: ^1.10.1
         version: 1.10.1
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@procedures/client':
         specifier: workspace:^
         version: link:../client
@@ -6401,6 +6407,21 @@ importers:
       '@mark1russell7/rigor-chaos':
         specifier: ^0.5.0
         version: 0.5.2
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.3.0
+        version: 0.3.10(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.2.0(@opentelemetry/api@1.10.0)
       typescript:
         specifier: ^7.0.2
         version: 7.1.2
@@ -7204,6 +7225,12 @@ importers:
 
   packages/speech:
     dependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.6
+        version: 0.9.24(zod@4.6.7)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@procedures/client':
         specifier: workspace:^
         version: link:../client
@@ -7220,9 +7247,6 @@ importers:
       '@mark1russell7/rigor-testkit':
         specifier: ^0.3.0
         version: 0.3.10(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
-      '@opentelemetry/api':
-        specifier: ^1.10.0
-        version: 1.10.0
       '@opentelemetry/api-logs':
         specifier: ^0.223.0
         version: 0.223.0
@@ -7241,6 +7265,9 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.8
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.1
       typescript:
         specifier: ^7.0.2
         version: 7.1.2

@@ -62,6 +62,7 @@ describe("applyPatch: the examples of RFC 6902, appendix A", () => {
     ["a remove of the whole value", "[1]", '[{"op":"remove","path":""}]', "INVALID_PATCH"],
     ["a remove of a key that does not exist", "{}", '[{"op":"remove","path":"/a"}]', "INVALID_PATCH"],
     ["a replace of a key that does not exist", "{}", '[{"op":"replace","path":"/a","value":1}]', "INVALID_PATCH"],
+    ["a move of a key that does not exist to its own place", "{}", '[{"op":"move","from":"/a","path":"/a"}]', "INVALID_PATCH"],
     ["a move into itself", '{"a":{"b":1}}', '[{"op":"move","from":"/a","path":"/a/c"}]', "INVALID_PATCH"],
     ["an add without a value", "{}", '[{"op":"add","path":"/a"}]', "INVALID_PATCH"],
     ["a copy without from", "{}", '[{"op":"copy","path":"/a"}]', "INVALID_PATCH"],
@@ -93,7 +94,7 @@ describe("applyPatch: the examples of RFC 6902, appendix A", () => {
         { op: "add", path: "/a/-", value: 3 },
         { op: "test", path: "/a/0", value: 9 },
       ]),
-    ).toThrow(/Operation 1 \(test \/a\/0\)/);
+    ).toThrow(/Operation 1 \(test\)/);
     expect(value).toEqual({ a: [1, 2], b: { c: 1 } });
   });
 
@@ -280,5 +281,17 @@ describe("jsonEqual and cloneJson", () => {
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe("a move to its own place", () => {
+  it("is not a move to a deeper place that shares the first keys", () => {
+    expect(applyPatch({ a: { b: 1, c: {} } }, [{ op: "move", from: "/a/b", path: "/a/c/d" }])).toEqual({ a: { c: { d: 1 } } });
+  });
+
+  it("keeps the order of the keys, and takes the whole value too", () => {
+    const value = { a: 1, b: 2 };
+    expect(Object.keys(applyPatch(value, [{ op: "move", from: "/a", path: "/a" }]) as object)).toEqual(["a", "b"]);
+    expect(applyPatch(value, [{ op: "move", from: "", path: "" }])).toEqual(value);
   });
 });

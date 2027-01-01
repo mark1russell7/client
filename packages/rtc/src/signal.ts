@@ -43,13 +43,14 @@ export interface IceCandidate {
 /**
  * The body of a signal.
  * - `hello`: the sender is in the room and wants a connection.
- * - `description`: an offer or an answer.
+ * - `description`: an offer or an answer. `offer` is the number of the offer of its sender, from 1. An answer has the number of the
+ *   offer that it answers, so the sender of two offers knows an answer to the first one. An older page gives no number.
  * - `candidate`: one ICE candidate. `null` tells that the sender has no more candidates.
  * - `bye`: the sender closes its connection to the receiver.
  */
 export type SignalBody =
   | { readonly kind: "hello" }
-  | { readonly kind: "description"; readonly description: SessionDescription }
+  | { readonly kind: "description"; readonly description: SessionDescription; readonly offer?: number | undefined }
   | { readonly kind: "candidate"; readonly candidate: IceCandidate | null }
   | { readonly kind: "bye" };
 
@@ -126,7 +127,11 @@ export function decodeBody(value: unknown): Result<SignalBody, string> {
       return ok({ kind: "bye" });
     case "description": {
       const description = decodeDescription(value["description"]);
-      return description.tag === "ok" ? ok({ kind: "description", description: description.value }) : description;
+      if (description.tag !== "ok") return description;
+      if (value["offer"] === undefined) return ok({ kind: "description", description: description.value });
+      const offer = readNumber(value["offer"]);
+      if (offer === undefined || !Number.isSafeInteger(offer) || offer < 1) return err("body.offer: not a positive integer");
+      return ok({ kind: "description", description: description.value, offer });
     }
     case "candidate": {
       if (value["candidate"] === null) return ok({ kind: "candidate", candidate: null });

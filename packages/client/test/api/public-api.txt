@@ -20,6 +20,7 @@ BatchExecutor: .#BatchExecutor
 type BatchItem: .#BatchItem
 type BatchStrategy: .#BatchStrategy
 type BrowserGuardOptions: .#BrowserGuardOptions
+CALLER_STATUS_METADATA_KEY: .#CALLER_STATUS_METADATA_KEY
 CIRCUIT_BREAKER_MACHINE: .#CIRCUIT_BREAKER_MACHINE
 CONSOLE_LOGGER: .#CONSOLE_LOGGER
 type CacheOverride: .#CacheOverride
@@ -500,6 +501,7 @@ builtSchema: .#builtSchema
 callMatches: .#callMatches
 callShape: .#callShape
 callerOf: .#callerOf
+callerStatusOf: .#callerStatusOf
 capabilityRefusal: .#capabilityRefusal
 chainProcedure: .#chainProcedure
 checkBrowserRequest: .#checkBrowserRequest
@@ -809,6 +811,7 @@ type BatchExecutionResult: .#BatchExecutionResult
 BatchExecutor: .#BatchExecutor
 type BatchItem: .#BatchItem
 type BatchStrategy: .#BatchStrategy
+CALLER_STATUS_METADATA_KEY: .#CALLER_STATUS_METADATA_KEY
 CIRCUIT_BREAKER_MACHINE: .#CIRCUIT_BREAKER_MACHINE
 CONSOLE_LOGGER: .#CONSOLE_LOGGER
 type CacheOverride: .#CacheOverride
@@ -1285,6 +1288,7 @@ builtSchema: .#builtSchema
 callMatches: .#callMatches
 callShape: .#callShape
 callerOf: .#callerOf
+callerStatusOf: .#callerStatusOf
 capabilityRefusal: .#capabilityRefusal
 chainProcedure: .#chainProcedure
 checkEffects: .#checkEffects
@@ -2525,6 +2529,9 @@ export interface BrowserGuardOptions {
     allowGet?: boolean | undefined;
 }
 
+### .#CALLER_STATUS_METADATA_KEY
+export declare const CALLER_STATUS_METADATA_KEY = "caller-status";
+
 ### .#CIRCUIT_BREAKER_MACHINE
 export declare const CIRCUIT_BREAKER_MACHINE: MachineDocument;
 
@@ -3338,6 +3345,7 @@ export interface ExposedError {
     readonly message: string;
     readonly retryable?: boolean | undefined;
     readonly retryAfterMs?: number | undefined;
+    readonly callerStatus?: number | undefined;
 }
 
 ### .#FaceRules
@@ -5899,6 +5907,9 @@ export declare function callShape(edge: CallEdge, policy?: readonly CallShapeRul
 
 ### .#callerOf
 export declare function callerOf(...modules: ModuleInput[]): Caller;
+
+### .#callerStatusOf
+export declare function callerStatusOf(error: unknown): number | undefined;
 
 ### .#capabilityRefusal
 export declare function capabilityRefusal(procedure: AnyProcedure, capability: Capability<unknown> | undefined, now?: number): CapabilityRefusal | undefined;

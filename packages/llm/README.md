@@ -28,9 +28,9 @@ A language model as procedures: a completion, a stream of the answer, and a stru
 ```ts
 import "@procedures/llm/register";
 
-const { text, usage } = await client.call(["llm", "complete"], { prompt: "Name three prime numbers.", effort: "low" });
+const { text, usage } = await client.exec(["llm", "complete"], { prompt: "Name three prime numbers.", effort: "low" });
 
-const { value } = await client.call(["llm", "structured"], {
+const { value } = await client.exec(["llm", "structured"], {
   prompt: "Ada Lovelace, born 1815",
   schema: { type: "object", properties: { name: { type: "string" }, born: { type: "integer" } }, required: ["name", "born"] },
 });
@@ -112,7 +112,7 @@ for await (const item of client.stream(["llm", "stream"], { prompt: "Write a hai
 With `procedures`, `llm.complete` and `llm.stream` start the tools themselves. The input names the keys of the procedures, for example `weather.current`.
 
 ```ts
-const { text, toolCalls, rounds } = await client.call(["llm", "complete"], {
+const { text, toolCalls, rounds } = await client.exec(["llm", "complete"], {
   prompt: "What is the weather in Paris?",
   procedures: ["weather.current"],
   maxRounds: 4,

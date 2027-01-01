@@ -25,11 +25,20 @@ Transforms of JSON values as procedures: a query, a patch, a diff, a merge and a
 Each procedure declares `PURE_EFFECTS`, so a read-only host can start it. The MCP server of `@procedures/bundle-mcp` does not show the `csv` procedures as tools.
 
 ```ts
+import { Client, LocalTransport, PROCEDURE_REGISTRY } from "@procedures/client";
 import "@procedures/json/register";
 
-await client.call(["json", "query"], { value: config, path: "services[*].image" });
-await client.call(["json", "patch"], { value: config, patch: [{ op: "replace", path: "/version", value: 2 }] });
-await client.call(["yaml", "parse"], { text: "name: app\nports: [80, 443]" });
+const client = new Client(new LocalTransport({ registry: PROCEDURE_REGISTRY }));
+const config = { version: 1, services: [{ image: "web:1.0" }] };
+
+await client.exec(["json", "query"], { value: config, path: "services[*].image" });
+// { found: true, value: "web:1.0", matches: [{ pointer: "/services/0/image", value: "web:1.0" }] }
+
+await client.exec(["json", "patch"], { value: config, patch: [{ op: "replace", path: "/version", value: 2 }] });
+// { value: { version: 2, services: [{ image: "web:1.0" }] } }
+
+await client.exec(["yaml", "parse"], { text: "name: app\nports: [80, 443]" });
+// { value: { name: "app", ports: [80, 443] } }
 ```
 
 ## Pointers and paths
@@ -98,13 +107,36 @@ The check ignores `format` and the other annotations, as the standard tells. The
 
 - The parse uses YAML 1.2 with the core schema of the [`yaml`](https://www.npmjs.com/package/yaml) package.
 - The parse gives only JSON values. `.inf` and `.nan` are errors. A map or a list as a key is an error.
-- A key that is a number, a boolean or null becomes its text.
+- A key that is a number, a boolean or null becomes its text in the document: `3.10` stays `3.10`, and `0777` stays `0777`. An empty key becomes `null`.
+- Two keys with the same text are an error, for example `1` and `"1"`. In a JSON object, the second value takes the place of the first value.
+- The merge key `<<` of YAML 1.1 stays a key with the name `<<`. The parse does not merge the map.
+- A value that JSON cannot keep gives an entry in the output field `warnings`, with a code, a message, a line and a column. The field is absent when JSON has each value.
+  - `NUMBER_CHANGED`: the number type of JavaScript cannot hold the digits. An integer is exact up to 9007199254740991. Put a longer identifier in quotes.
+  - `TAG_DROPPED`: the value lost a tag, for example `!Ref`.
+  - `DIRECTIVE_IGNORED`: the parse does not know a directive, or the document names YAML 1.1 and the parse reads YAML 1.2.
+- `warnings` has the first 100 entries. With more entries, `warningCount` gives their number. The function `parseYaml` gives each warning to its option `onWarning`.
 - The explicit YAML 1.1 tags (`!!binary`, `!!timestamp`) give their text.
 - The parse refuses more than 100 aliases, because many aliases can fill the memory. It also refuses a duplicate key.
 - `all: true` reads more than one document and gives the list of documents.
 - The text of `yaml.stringify` is YAML 1.2, and a YAML 1.1 reader reads the same value. A string that YAML 1.1 reads as another type is in double quotes, for example `yes`, `no`, `on`, a date or `0777`.
+- A character that a YAML 1.1 reader refuses or changes is an escape in double quotes, for example U+0085 or U+007F. A tab in a text of one line is an escape too.
+- A long text in double quotes stays on one line, because a fold can change its spaces. A text with more than one line is a literal block (`|`) or is in double quotes.
 - `yaml.parse` of the text of `yaml.stringify` gives the value again. A property test with random JSON values examines this rule.
-- A strict YAML 1.1 reader reads a number with an exponent and without a fraction as a string, for example `1e+21`.
+- A number with an exponent has a point, for example `1.0e+21`. PyYAML reads `1e+21` as a string.
+
+## The light entries
+
+The root loads `@procedures/client`, `zod`, `yaml` and the check of a schema. A program that needs only the plain functions imports a light entry. Each one exports the same functions as the root, and `JsonError`.
+
+| Entry | Functions | Packages |
+| --- | --- | --- |
+| `@procedures/json/value` | `assertJson`, `cloneJson`, `jsonEqual`, `isPlainObject`, `parseJsonOrUndefined` | `@mark1russell7/optional` |
+| `@procedures/json/pointer` | `parsePointer`, `formatPointer`, `lookup`, `parsePath`, `queryPath` | `@mark1russell7/optional` |
+| `@procedures/json/patch` | `applyPatch`, `diffJson`, `mergePatch`, `mergeThreeWay` | `@mark1russell7/optional` |
+| `@procedures/json/yaml` | `parseYaml`, `stringifyYaml` | `yaml`, `@mark1russell7/optional` |
+| `@procedures/json/csv` | `parseCsv`, `stringifyCsv`, `formulaSafe` | `@mark1russell7/optional` |
+
+A test holds the packages and the size of each entry. The entry for patches has less than 13 kB of minified code, with its package.
 
 ## CSV
 
@@ -120,7 +152,7 @@ stringifyCsv([{ date: "2026-10-01", amount: -4.5 }]);
 // "date,amount\r\n2026-10-01,-4.5\r\n"
 ```
 
-The entry `@procedures/json/csv` exports the same CSV functions and types, and `JsonError`. Its imports reach no other package, so a program that only reads CSV starts faster.
+The entry `@procedures/json/csv` exports the same CSV functions and types, and `JsonError`. Its imports reach only `@mark1russell7/optional`.
 
 The parse:
 
@@ -150,11 +182,33 @@ The function `formulaSafe(text)` gives the same guard for one text. Use it for t
 
 ## Errors
 
-Each error is a `JsonError`. A server sends it with its code and its message, and HTTP gives it the status 500. The field `code` tells the kind:
+Each error is a `JsonError`: a mistake of the caller, not a fault of the server. A server sends it with its code and its message.
+
+- Its field `callerStatus` is the HTTP status: 409 for `TEST_FAILED`, and 400 for each other code. The server writes no failure log for it.
+- The message has no text of the caller, because a message goes into the trace. It tells the place: a line, a row or the index of an operation.
+- The field `details` has the text of the caller, and stays in the process: `pointer`, `path`, `key`, `text` and `expected`.
+
+```ts
+import { JsonError, applyPatch } from "@procedures/json";
+
+const messageOf = (run: () => unknown) => {
+  try {
+    return run();
+  } catch (error) {
+    if (!(error instanceof JsonError)) throw error;
+    return [error.code, error.callerStatus, error.details];
+  }
+};
+
+messageOf(() => applyPatch({ stock: 3 }, [{ op: "test", path: "/stock", value: 4 }]));
+// ["TEST_FAILED", 409, { pointer: "/stock", expected: 4 }]
+```
+
+The field `code` tells the kind:
 
 | Code | Cause |
 |---|---|
-| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. The message has the pointer of the value. |
+| `NOT_JSON` | A value is not JSON: `undefined`, `NaN`, a date or a value that refers to itself. A value whose shared parts have more than 1,000,000 values is not JSON too. `details.pointer` has the pointer of the value. |
 | `INVALID_POINTER` | A pointer or a path is not correct. |
 | `PROTOTYPE_KEY` | A pointer, a path or a patch names a prototype key. |
 | `INVALID_PATCH` | An operation is not correct, or its location does not exist. |

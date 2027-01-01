@@ -18,4 +18,7 @@ export {
   type SpeechEngineFiles,
 } from "./programs.js";
 export { createSpeechRunner, DEFAULT_TIMEOUT_MS, type SpeechHostOptions, type SpeechRunner, type TranscribeRun, type TranscribeResult } from "./run.js";
+export * from "./live-types.js";
+export { createLiveSpeech, type LiveSpeech, type LiveSpeechOptions } from "./live.js";
+export { LIVE_DELAY, LIVE_FAILED, LIVE_OUTCOME } from "./live-telemetry.js";
 export { speechTranscribe, DEFAULT_MODEL } from "./procedures/speech/transcribe.js";

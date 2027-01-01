@@ -3,10 +3,11 @@
  * and the refusal of the prototype keys (roadmap R6).
  */
 
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { lookup, parsePointer } from "./pointer.js";
 import { parsePath, queryPath } from "./path.js";
-import { formatPointer, JsonError, type JsonValue } from "./value.js";
+import { formatPointer, JsonError, PROTOTYPE_KEYS, type JsonValue } from "./value.js";
 
 const RFC_DOCUMENT: JsonValue = JSON.parse('{"foo":["bar","baz"],"":0,"a/b":1,"c%d":2,"e^f":3,"g|h":4,"i\\\\j":5,"k\\"l":6," ":7,"m~n":8}') as JsonValue;
 
@@ -59,6 +60,28 @@ describe("JSON Pointer", () => {
   it("reads only own keys", () => {
     expect(lookup({ a: 1 }, ["toString"])).toEqual({ found: false });
     expect(lookup([1, 2], ["length"])).toEqual({ found: false });
+  });
+
+  // RFC 6901, section 6: the percent escapes of a fragment are decoded first. Only "~1" keeps a "/" in a token
+  it.each([
+    ["#/a%2Fb", ["a", "b"]],
+    ["#%2Ffoo", ["foo"]],
+    ["#/a%7E1b", ["a/b"]],
+    ["#/%7E0", ["~"]],
+    ["/a%2Fb", ["a%2Fb"]],
+  ])("reads the tokens of %j", (pointer, tokens) => {
+    expect(parsePointer(pointer)).toEqual(tokens);
+  });
+
+  it("reads each pointer that formatPointer and encodeURIComponent write", () => {
+    fc.assert(
+      fc.property(fc.array(fc.string({ unit: "grapheme" }).filter((key) => !PROTOTYPE_KEYS.has(key)), { maxLength: 5 }), (tokens) => {
+        const text = formatPointer(tokens);
+        expect(parsePointer(text)).toEqual(tokens);
+        expect(parsePointer(`#${encodeURIComponent(text)}`)).toEqual(tokens);
+      }),
+      { seed: 151, numRuns: 300 },
+    );
   });
 
   it.each(["foo", "/~2", "/a~", "#/%E0%A4%A"])("refuses the bad pointer %j", (pointer) => {

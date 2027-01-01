@@ -106,6 +106,23 @@ export interface YamlParseInput {
 
 export interface YamlParseOutput {
   value?: unknown;
+  /** The values that JSON could not keep, in the order of the text: the first 100. With no such value, the field is absent. */
+  warnings?: YamlParseWarning[] | undefined;
+  /** The number of all warnings. It is absent when `warnings` has each of them. */
+  warningCount?: number | undefined;
+}
+
+/** One value of the YAML text that is not the same in JSON. */
+export interface YamlParseWarning {
+  /** `NUMBER_CHANGED`: JSON has other digits. `TAG_DROPPED`: the value lost its tag. `DIRECTIVE_IGNORED`: the parse does not know or obey a directive. */
+  code: "NUMBER_CHANGED" | "TAG_DROPPED" | "DIRECTIVE_IGNORED";
+  message: string;
+  /** The line of the value, from 1. */
+  line: number;
+  /** The column of the value, from 1. */
+  column: number;
+  /** The number of the document, from 0. Only a parse with `all` has it. */
+  document?: number | undefined;
 }
 
 // =============================================================================

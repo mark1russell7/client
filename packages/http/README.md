@@ -23,8 +23,8 @@ HTTP requests as procedures. A host allowlist refuses loopback, private and link
 ```ts
 import "@procedures/http/register";
 
-await client.call(["http", "json"], { url: "https://api.github.com/repos/nodejs/node" });
-await client.call(["http", "request"], { url: "https://example.com/upload", method: "PUT", body: "text" });
+await client.exec(["http", "json"], { url: "https://api.github.com/repos/nodejs/node" });
+await client.exec(["http", "request"], { url: "https://example.com/upload", method: "PUT", body: "text" });
 ```
 
 ### The streams of a POST

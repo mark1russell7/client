@@ -41,7 +41,7 @@ import { optionalMs, type Duration } from "../duration.js";
 import type { CollectionStorage } from "../procedures/collection/storage.js";
 import { TIMER_DEFAULTS } from "../timers.js";
 import { realClock, type Clock } from "../clock.js";
-import { retryableOf } from "../protocol.js";
+import { CALLER_STATUS_METADATA_KEY, retryableOf } from "../protocol.js";
 import { getGlobalEventBus } from "../events/bus.js";
 import type { EventBus } from "../events/types.js";
 import type { NarrowingNote } from "../procedures/narrowing.js";
@@ -1389,7 +1389,7 @@ export class ServerEngine extends Server implements RepositoryProvider, StopPart
       recordIdempotencyHit(key, source, active);
       span?.addEvent(IDEMPOTENCY_HITS, { [IDEMPOTENCY_SOURCE]: source });
     }
-    if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined, SpanKind.SERVER);
+    if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code, callerStatus: response.metadata?.[CALLER_STATUS_METADATA_KEY] }) : undefined, SpanKind.SERVER);
     return response;
   }
 

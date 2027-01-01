@@ -7,6 +7,7 @@
  * A part that the compiler does not know agrees with each schema.
  */
 
+import { parsePointer } from "@mark1russell7/optional/read";
 import { isPlainObject } from "@procedures/client/browser";
 import { childPointer, type IRNode, type Pointer } from "./ir.js";
 
@@ -134,6 +135,16 @@ function typeMatches(actual: string, expected: unknown, value: unknown): boolean
   return types.some((type) => type === actual || (type === "integer" && actual === "number" && Number.isInteger(value)) || (type === "number" && actual === "integer"));
 }
 
+/** The keys of a `$ref` to a place in the same document (`#/$defs/name`). Another document, an anchor and a bad escape give undefined. */
+function fragmentSteps(ref: string): readonly string[] | undefined {
+  if (!ref.startsWith("#")) return undefined;
+  try {
+    return parsePointer(decodeURIComponent(ref.slice(1)));
+  } catch {
+    return undefined;
+  }
+}
+
 class Validator {
   private readonly root: Schema;
 
@@ -149,10 +160,10 @@ class Validator {
   }
 
   private resolve(ref: string): Schema | undefined {
-    if (!ref.startsWith("#")) return undefined;
+    const steps = fragmentSteps(ref);
+    if (steps === undefined) return undefined;
     let current: unknown = this.root;
-    for (const part of ref.slice(1).split("/").filter((segment) => segment !== "")) {
-      const key = decodeURIComponent(part).replace(/~1/g, "/").replace(/~0/g, "~");
+    for (const key of steps) {
       if (current === null || typeof current !== "object" || !Object.hasOwn(current, key)) return undefined;
       current = (current as Record<string, unknown>)[key];
     }

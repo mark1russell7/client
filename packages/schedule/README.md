@@ -25,8 +25,8 @@ A cron for stored programs. The procedures add, list and remove schedules. A `Sc
 - The time zone of `schedule.add` and `schedule.next` is `local` by default. It can be `utc` or an IANA name, for example `Europe/Berlin` (refer to [Time zones](#time-zones)).
 
 ```ts
-await client.call(["schedule", "add"], { cron: "0 9 * * mon-fri", program: "reports.daily", input: { team: "core" }, timeZone: "Europe/Berlin" });
-await client.call(["schedule", "next"], { cron: "*/15 * * * *", count: 3 });
+await client.exec(["schedule", "add"], { cron: "0 9 * * mon-fri", program: "reports.daily", input: { team: "core" }, timeZone: "Europe/Berlin" });
+await client.exec(["schedule", "next"], { cron: "*/15 * * * *", count: 3 });
 ```
 
 ## The scheduler

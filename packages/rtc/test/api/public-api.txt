@@ -13,6 +13,7 @@ MAX_CANDIDATE_CHARS: .#MAX_CANDIDATE_CHARS
 MAX_LABEL_CHARS: .#MAX_LABEL_CHARS
 MAX_SDP_CHARS: .#MAX_SDP_CHARS
 NEW_NEGOTIATION: .#NEW_NEGOTIATION
+NEW_WAIT: .#NEW_WAIT
 NO_RESTART: .#NO_RESTART
 NegotiationState: .#NegotiationState
 PEER_ID_PATTERN: .#PEER_ID_PATTERN
@@ -40,6 +41,7 @@ decodeMember: .#decodeMember
 isPeerId: .#isPeerId
 isPolite: .#isPolite
 joinView: .#joinView
+newWait: .#newWait
 offerEnded: .#offerEnded
 offerStarted: .#offerStarted
 onCandidateError: .#onCandidateError
@@ -120,6 +122,9 @@ export declare const MAX_SDP_CHARS = 65536;
 
 ### .#NEW_NEGOTIATION
 export declare const NEW_NEGOTIATION: NegotiationState;
+
+### .#NEW_WAIT
+export declare const NEW_WAIT = 5000;
 
 ### .#NO_RESTART
 export declare const NO_RESTART: RestartState;
@@ -226,6 +231,7 @@ export type SignalBody = {
 } | {
     readonly kind: "description";
     readonly description: SessionDescription;
+    readonly offer?: number | undefined;
 } | {
     readonly kind: "candidate";
     readonly candidate: IceCandidate | null;
@@ -266,6 +272,9 @@ export declare function isPolite(me: PeerId, other: PeerId): boolean;
 ### .#joinView
 export declare function joinView(me: PeerId, members: readonly RoomMember[], seq?: number): RoomStep;
 
+### .#newWait
+export declare function newWait(polite: boolean): number;
+
 ### .#offerEnded
 export declare function offerEnded(state: NegotiationState): NegotiationState;
 
@@ -279,7 +288,9 @@ export declare function onCandidateError(state: NegotiationState): "swallow" | "
 export declare function onConnectionState(state: RestartState, polite: boolean, connection: string): RestartStep;
 
 ### .#onDescription
-export declare function onDescription(state: NegotiationState, polite: boolean, signaling: SignalingState, description: Pick<SessionDescription, "type">): {
+export declare function onDescription(state: NegotiationState, polite: boolean, signaling: SignalingState, description: Pick<SessionDescription, "type"> & {
+    readonly offer?: number | undefined;
+}, offers?: number): {
     readonly state: NegotiationState;
     readonly decision: DescriptionDecision;
 };

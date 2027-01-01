@@ -6,6 +6,7 @@
  * - `isPolite()` gives the role of each side from the two peer ids. The two sides always agree, and exactly one side is polite.
  * - A connection that loses its path does not find a new one: it needs an ICE restart. `onConnectionState()`, `restartDue()` and
  *   `onRemoteOffer()` tell when. The impolite side starts first, so a restart has no collision in most cases.
+ * - A connection whose offer or answer is lost stays in the state `new`, with no event. `newWait()` tells when a side makes one more offer.
  * - The functions here only decide. The entry `/browser` does each step on an `RTCPeerConnection`.
  * This module has no browser and no Node import.
  */
@@ -28,7 +29,7 @@ export type SignalingState = "stable" | "have-local-offer" | "have-remote-offer"
 export interface NegotiationState {
   /** True from the start of an own offer until the send of that offer. */
   readonly makingOffer: boolean;
-  /** True when the last description from the other side was an offer that this side ignored. */
+  /** True when this side ignored the last description from the other side: an offer in a collision, or an answer to an old offer. */
   readonly ignoreOffer: boolean;
   /** True while this side sets a remote answer. */
   readonly settingRemoteAnswer: boolean;
@@ -49,7 +50,7 @@ export function offerEnded(state: NegotiationState): NegotiationState {
 
 /**
  * The decision for a description from the other side.
- * - `ignore`: the impolite side ignores an offer in a collision.
+ * - `ignore`: the impolite side ignores an offer in a collision. Each side ignores an answer to an old offer of its own.
  * - `accept`: set the remote description. When `answer` is true, then make an answer and send it.
  */
 export type DescriptionDecision = { readonly action: "ignore" } | { readonly action: "accept"; readonly answer: boolean };
@@ -57,13 +58,17 @@ export type DescriptionDecision = { readonly action: "ignore" } | { readonly act
 /**
  * This function decides what to do with a description from the other side.
  * It gives the next state and the decision. Call `remoteAnswerSet()` after the remote description is set.
+ * `offers` is the number of the last offer of this side. An answer with a different number belongs to an offer that a later one replaced.
  */
 export function onDescription(
   state: NegotiationState,
   polite: boolean,
   signaling: SignalingState,
-  description: Pick<SessionDescription, "type">,
+  description: Pick<SessionDescription, "type"> & { readonly offer?: number | undefined },
+  offers?: number,
 ): { readonly state: NegotiationState; readonly decision: DescriptionDecision } {
+  const isOldAnswer = description.type === "answer" && description.offer !== undefined && offers !== undefined && description.offer !== offers;
+  if (isOldAnswer) return { state: { ...state, ignoreOffer: true }, decision: { action: "ignore" } };
   const readyForOffer = !state.makingOffer && (signaling === "stable" || state.settingRemoteAnswer);
   const collision = description.type === "offer" && !readyForOffer;
   const ignoreOffer = !polite && collision;
@@ -81,7 +86,7 @@ export function remoteAnswerSet(state: NegotiationState): NegotiationState {
 
 /**
  * This function decides what to do when the add of a remote candidate fails.
- * A candidate of an offer that this side ignored fails as expected: `swallow`. Each other failure is an error: `raise`.
+ * A candidate of a description that this side ignored fails as expected: `swallow`. Each other failure is an error: `raise`.
  */
 export function onCandidateError(state: NegotiationState): "swallow" | "raise" {
   return state.ignoreOffer ? "swallow" : "raise";
@@ -92,6 +97,17 @@ export const DISCONNECTED_WAIT = 1_000;
 
 /** The polite side waits this time more than the impolite side before each restart, in milliseconds. */
 export const POLITE_RESTART_WAIT = 2_000;
+
+/** The time in the state `new` after which the impolite side makes one more offer, in milliseconds. */
+export const NEW_WAIT = 5_000;
+
+/**
+ * This function gives the time in the state `new` after which a side makes one more offer. The polite side waits longer, so the two
+ * sides do not make an offer at the same time.
+ */
+export function newWait(polite: boolean): number {
+  return NEW_WAIT + (polite ? POLITE_RESTART_WAIT : 0);
+}
 
 /** The waits after a restart before the next restart, in milliseconds. The last wait repeats while the member is in the call. */
 export const RESTART_WAITS: readonly number[] = [5_000, 8_000];

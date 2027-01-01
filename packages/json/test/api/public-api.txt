@@ -18,6 +18,7 @@ JsonDiffInput: .#JsonDiffInput
 JsonDiffOutput: .#JsonDiffOutput
 JsonError: .#JsonError
 type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
 JsonMergeInput: .#JsonMergeInput
 JsonMergeOutput: .#JsonMergeOutput
 JsonPatchInput: .#JsonPatchInput
@@ -40,9 +41,12 @@ type ValidationResult: .#ValidationResult
 YamlParseInput: .#YamlParseInput
 type YamlParseOptions: .#YamlParseOptions
 YamlParseOutput: .#YamlParseOutput
+YamlParseWarning: .#YamlParseWarning
 YamlStringifyInput: .#YamlStringifyInput
 type YamlStringifyOptions: .#YamlStringifyOptions
 YamlStringifyOutput: .#YamlStringifyOutput
+type YamlWarning: .#YamlWarning
+type YamlWarningCode: .#YamlWarningCode
 applyPatch: .#applyPatch
 arrayIndex: .#arrayIndex
 assertJson: .#assertJson
@@ -51,7 +55,7 @@ csvParse: .#csvParse
 csvStringify: .#csvStringify
 diffJson: .#diffJson
 escapeToken: .#escapeToken
-formatPointer: .#formatPointer
+formatPointer: @mark1russell7/optional/read#formatPointer (external)
 formulaSafe: .#formulaSafe
 isPlainObject: .#isPlainObject
 jsonDiff: .#jsonDiff
@@ -105,6 +109,63 @@ csvStringify: .#csvStringify
 formulaSafe: .#formulaSafe
 parseCsv: .#parseCsv
 stringifyCsv: .#stringifyCsv
+
+## ./patch (dist/patch-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+type PatchOperation: .#PatchOperation
+type ThreeWayConflict: .#ThreeWayConflict
+type ThreeWayResult: .#ThreeWayResult
+applyPatch: .#applyPatch
+diffJson: .#diffJson
+mergePatch: .#mergePatch
+mergeThreeWay: .#mergeThreeWay
+
+## ./pointer (dist/pointer-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+type Lookup: .#Lookup
+type PathMatch: .#PathMatch
+type PathStep: .#PathStep
+arrayIndex: .#arrayIndex
+escapeToken: .#escapeToken
+formatPointer: @mark1russell7/optional/read#formatPointer (external)
+lookup: .#lookup
+parsePath: .#parsePath
+parsePointer: .#parsePointer
+queryPath: .#queryPath
+
+## ./value (dist/value-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+PROTOTYPE_KEYS: .#PROTOTYPE_KEYS
+assertJson: .#assertJson
+cloneJson: .#cloneJson
+isPlainObject: .#isPlainObject
+jsonEqual: .#jsonEqual
+parseJsonOrUndefined: .#parseJsonOrUndefined
+
+## ./yaml (dist/yaml-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+type YamlParseOptions: .#YamlParseOptions
+type YamlStringifyOptions: .#YamlStringifyOptions
+type YamlWarning: .#YamlWarning
+type YamlWarningCode: .#YamlWarningCode
+parseYaml: .#parseYaml
+stringifyYaml: .#stringifyYaml
 
 ## Declarations
 
@@ -176,8 +237,10 @@ export interface JsonDiffOutput {
 ### .#JsonError
 export declare class JsonError extends Error {
     readonly code: JsonErrorCode;
+    readonly callerStatus: number;
     readonly name = "JsonError";
-    constructor(code: JsonErrorCode, message: string);
+    constructor(code: JsonErrorCode, message: string, details?: JsonErrorDetails);
+    get details(): JsonErrorDetails;
 }
 
 ### .#JsonErrorCode
@@ -190,6 +253,15 @@ export type JsonErrorCode =
  | "INVALID_YAML"
  | "INVALID_SCHEMA"
  | "INVALID_CSV";
+
+### .#JsonErrorDetails
+export interface JsonErrorDetails {
+    readonly pointer?: string | undefined;
+    readonly path?: string | undefined;
+    readonly key?: string | undefined;
+    readonly text?: string | undefined;
+    readonly expected?: JsonValue | undefined;
+}
 
 ### .#JsonMergeInput
 export interface JsonMergeInput {
@@ -329,11 +401,23 @@ export interface YamlParseInput {
 ### .#YamlParseOptions
 export interface YamlParseOptions {
     readonly all?: boolean | undefined;
+    readonly onWarning?: ((warning: YamlWarning) => void) | undefined;
 }
 
 ### .#YamlParseOutput
 export interface YamlParseOutput {
     value?: unknown;
+    warnings?: YamlParseWarning[] | undefined;
+    warningCount?: number | undefined;
+}
+
+### .#YamlParseWarning
+export interface YamlParseWarning {
+    code: "NUMBER_CHANGED" | "TAG_DROPPED" | "DIRECTIVE_IGNORED";
+    message: string;
+    line: number;
+    column: number;
+    document?: number | undefined;
 }
 
 ### .#YamlStringifyInput
@@ -355,6 +439,21 @@ export interface YamlStringifyOptions {
 export interface YamlStringifyOutput {
     text: string;
 }
+
+### .#YamlWarning
+export interface YamlWarning {
+    readonly code: YamlWarningCode;
+    readonly message: string;
+    readonly line: number;
+    readonly column: number;
+    readonly document?: number | undefined;
+}
+
+### .#YamlWarningCode
+export type YamlWarningCode =
+"NUMBER_CHANGED"
+ | "TAG_DROPPED"
+ | "DIRECTIVE_IGNORED";
 
 ### .#applyPatch
 export declare function applyPatch(value: JsonValue, operations: readonly PatchOperation[]): JsonValue;
@@ -380,14 +479,11 @@ export declare function diffJson(a: JsonValue, b: JsonValue): PatchOperation[];
 ### .#escapeToken
 export declare function escapeToken(token: string | number): string;
 
-### .#formatPointer
-export declare function formatPointer(tokens: readonly (string | number)[]): string;
-
 ### .#formulaSafe
 export declare function formulaSafe(text: string): string;
 
 ### .#isPlainObject
-export declare function isPlainObject(value: unknown): value is Record<string, unknown>;
+export declare const isPlainObject: (value: unknown) => value is Record<string, unknown>;
 
 ### .#jsonDiff
 export declare function jsonDiff(input: JsonDiffInput): Promise<JsonDiffOutput>;

@@ -50,24 +50,27 @@ export class FakeConnection implements ConnectionLike {
     } else {
       if (this.#newIce) this.#ice += 1;
       this.#newIce = false;
+      // The offer has the new ICE names of the restart, so a browser does not ask for one more offer.
+      this.#restartNeeded = false;
       this.localDescription = { type: "offer", sdp: `offer-${++this.#offers}-from-${this.owner} ${this.localIce}` };
       this.signalingState = "have-local-offer";
       this.#gather();
     }
   }
 
-  protected get localIce(): string {
+  get localIce(): string {
     return `ice-${String(this.#ice)}-of-${this.owner}`;
   }
 
   /** The ICE name of the other side, from its last description. */
-  protected get remoteIce(): string | undefined {
+  get remoteIce(): string | undefined {
     return this.remote?.sdp.split(" ").at(-1);
   }
 
   /** A browser gathers the candidates after setLocalDescription ends, in a later task. */
   #gather(): void {
-    task(() => this.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: `cand-${this.owner}`, sdpMid: "0", sdpMLineIndex: 0 }) } }));
+    const usernameFragment = this.localIce;
+    task(() => this.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: `cand-${this.owner}`, sdpMid: "0", sdpMLineIndex: 0, usernameFragment }) } }));
   }
 
   async setRemoteDescription(description: SessionDescription): Promise<void> {
@@ -138,8 +141,11 @@ export function localStream(hasTrack = true): StreamLike & { track: TrackLike } 
   return { track, getTracks: () => (hasTrack ? [track] : []) };
 }
 
-/** The fault of one send of a signal: it throws before the relay has the signal, or it answers `"after"` and the reply is lost. */
-export type SendFault = (person: string, body: SignalBody) => "after" | undefined;
+/**
+ * The fault of one send of a signal: it throws before the relay has the signal, or it answers `"after"` and the reply is lost.
+ * With `"drop"`, the sender gets a good reply, and the signal never comes to the relay.
+ */
+export type SendFault = (person: string, body: SignalBody) => "after" | "drop" | undefined;
 
 /** The calls of a relay in the same process, as one person. */
 export function calls(relay: () => RtcRelay, person: string, fault: SendFault = () => undefined): RelayCalls {
@@ -152,6 +158,7 @@ export function calls(relay: () => RtcRelay, person: string, fault: SendFault = 
     signal: (peer, to, body) =>
       step(() => {
         const when = fault(person, body);
+        if (when === "drop") return;
         relay().send(peer, person, to, body);
         if (when === "after") throw reset();
       }),

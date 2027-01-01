@@ -6,83 +6,16 @@
  * data stays data: it does not change the prototype of the object (roadmap R6).
  */
 
-/** A JSON value. */
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+import { formatPointer } from "@mark1russell7/optional/read";
+import { hasOwn, isPlainObject, JsonError, put, type JsonValue } from "./base.js";
 
-/** The keys that reach a prototype. A pointer, a path or a patch of this package refuses them. */
-export const PROTOTYPE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
-
-/** The kinds of `JsonError`. */
-export type JsonErrorCode =
-  /** A value is not JSON: `undefined`, `NaN`, a function, a date or a class instance. */
-  | "NOT_JSON"
-  /** A JSON Pointer or a path query is not valid. */
-  | "INVALID_POINTER"
-  /** A pointer, a path or a patch names `__proto__`, `constructor` or `prototype`. */
-  | "PROTOTYPE_KEY"
-  /** An operation of a patch is not valid, or its location does not exist. */
-  | "INVALID_PATCH"
-  /** A `test` operation of a patch found another value. */
-  | "TEST_FAILED"
-  /** The YAML text is not valid, or it has a value that JSON does not have. */
-  | "INVALID_YAML"
-  /** The JSON Schema is not a schema. */
-  | "INVALID_SCHEMA"
-  /** The CSV text is not valid, or a row or an option of the CSV writer is not valid. */
-  | "INVALID_CSV";
-
-/** An error of a procedure of this package. A server sends it with its own code, for example `NOT_JSON`. */
-export class JsonError extends Error {
-  readonly code: JsonErrorCode;
-
-  override readonly name = "JsonError";
-
-  constructor(
-    code: JsonErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.code = code;
-  }
-}
-
-/** This function gives true for an object whose prototype is `Object.prototype` or null. An array, a class instance and null give false. */
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-/**
- * This function reads a JSON text. It gives `undefined` when the text is not valid JSON, and it does not throw. A key
- * `__proto__` of the text stays data.
- */
-export function parseJsonOrUndefined(text: string): JsonValue | undefined {
-  try {
-    return JSON.parse(text) as JsonValue;
-  } catch {
-    return undefined;
-  }
-}
-
-/** This function sets an own data property: a key `__proto__` stays data. */
-export function put(target: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
-}
-
-/** True when the object has an own property with this key. */
-export function hasOwn(target: object, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(target, key);
-}
+export { hasOwn, isPlainObject, JsonError, parseJsonOrUndefined, PROTOTYPE_KEYS, put, type JsonErrorCode, type JsonErrorDetails, type JsonValue } from "./base.js";
+// The pointer of a list of keys comes from the home of the typed reads. This package has no copy of it
+export { formatPointer };
 
 /** The text of one reference token of a JSON Pointer (RFC 6901): `~` and `/` are escaped. */
 export function escapeToken(token: string | number): string {
-  return String(token).replace(/~/g, "~0").replace(/\//g, "~1");
-}
-
-/** The JSON Pointer of a list of tokens. */
-export function formatPointer(tokens: readonly (string | number)[]): string {
-  return tokens.map((token) => `/${escapeToken(token)}`).join("");
+  return formatPointer([token]).slice(1);
 }
 
 /** The description of a value that is not JSON, or undefined for a JSON value. */
@@ -101,22 +34,50 @@ function notJson(value: unknown): string | undefined {
   }
 }
 
+/** The most values that the shared parts of a value can add to its copy. */
+const MAX_SHARED_VALUES = 1_000_000;
+
 /**
- * This function throws `NOT_JSON` when a part of the value is not JSON. The message has the JSON
- * Pointer of the part. `label` starts the message: the procedure and the field.
+ * This function throws `NOT_JSON` when a part of the value is not JSON. The `details` of the error have
+ * the JSON Pointer of the part. `label` starts the message: the procedure and the field.
+ *
+ * One object can be at more than one place of the value. JSON has no such part, so a copy has the object
+ * at each place. A small value can thus have a very large copy, and this function refuses more than
+ * 1,000,000 such values.
  */
 export function assertJson(value: unknown, label: string): asserts value is JsonValue {
-  const stack: Array<{ value: unknown; tokens: (string | number)[] }> = [{ value, tokens: [] }];
-  const seen = new Set<object>();
+  // An entry with `leave` comes after the parts of its object. Only an object that is still open is a cycle.
+  const stack: Array<{ value: unknown; tokens: (string | number)[]; leave?: number }> = [{ value, tokens: [] }];
+  const open = new Set<object>();
+  /** The objects with a full check, and the count of the values in a copy of each one. */
+  const done = new Map<object, number>();
+  /** The count of the values in a copy of the parts before this one, and the count of the values from shared parts in it. */
+  let count = 0;
+  let shared = 0;
   while (stack.length > 0) {
-    const { value: current, tokens } = stack.pop()!;
+    const { value: current, tokens, leave } = stack.pop()!;
+    if (leave !== undefined) {
+      open.delete(current as object);
+      done.set(current as object, count - leave);
+      continue;
+    }
     const problem = notJson(current);
     if (problem !== undefined) {
-      throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" is ${problem}, which JSON does not have`);
+      throw new JsonError("NOT_JSON", `${label}: a value is ${problem}, which JSON does not have`, { pointer: formatPointer(tokens) });
     }
+    count += 1;
     if (current === null || typeof current !== "object") continue;
-    if (seen.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
-    seen.add(current);
+    // One object can be at more than one place. Its parts are JSON already.
+    const size = done.get(current);
+    if (size !== undefined) {
+      count += size - 1;
+      shared += size;
+      if (shared <= MAX_SHARED_VALUES) continue;
+      throw new JsonError("NOT_JSON", `${label}: the shared parts of the value have more than ${MAX_SHARED_VALUES} values`, { pointer: formatPointer(tokens) });
+    }
+    if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: a value refers to itself`, { pointer: formatPointer(tokens) });
+    open.add(current);
+    stack.push({ value: current, tokens, leave: count - 1 });
     if (Array.isArray(current)) {
       for (let index = current.length - 1; index >= 0; index--) stack.push({ value: current[index], tokens: [...tokens, index] });
     } else {

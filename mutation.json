@@ -149,6 +149,12 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
       "gate": 68
     },
+    "json": {
+      "dir": "packages/json",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
+      "vitestConfig": "vitest.mutation.config.ts",
+      "gate": 80
+    },
     "netdiag": {
       "dir": "packages/netdiag",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts", "!src/manifests/**"],

@@ -116,7 +116,7 @@ graph LR
     end
 
     subgraph "Procedure Call"
-        Call["client.call(['server', 'create'], {...})"]
+        Call["client.exec(['server', 'create'], {...})"]
     end
 
     subgraph "client-server"

@@ -12,7 +12,7 @@ const DEFAULT_RULES: readonly GhWorkflowRule[] = ["lock"];
 
 /** This function gives the faults of a workflow text against the rules of the input. The YAML parser loads at the first call. */
 export async function ghWorkflowFaults(input: GhWorkflowFaultsInput): Promise<GhWorkflowFaultsOutput> {
-  const { parseYaml } = await import("@procedures/json");
+  const { parseYaml } = await import("@procedures/json/yaml");
   const parse = (text: string): unknown => parseYaml(text);
   const check: Record<GhWorkflowRule, () => string[]> = {
     path: () => pathFilterFaults(input.text, input.paths ?? [], parse),

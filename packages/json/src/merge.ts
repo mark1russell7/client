@@ -16,7 +16,7 @@ function mergeAt(target: JsonValue | undefined, patch: JsonValue, tokens: string
   const result: Record<string, JsonValue> = isPlainObject(target) ? cloneJson(target as Record<string, JsonValue>) : {};
   for (const key of Object.keys(patch)) {
     if (PROTOTYPE_KEYS.has(key)) {
-      throw new JsonError("PROTOTYPE_KEY", `The merge patch has the key "${key}" at "${formatPointer([...tokens, key])}", which reaches a prototype`);
+      throw new JsonError("PROTOTYPE_KEY", `The merge patch has a key that reaches a prototype, ${tokens.length + 1} levels deep`, { pointer: formatPointer([...tokens, key]), key });
     }
     const value = patch[key] as JsonValue;
     if (value === null) {

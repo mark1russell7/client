@@ -163,11 +163,11 @@ describe("csv.parse and csv.stringify", () => {
 
 describe("values that are not JSON", () => {
   it.each([
-    ["json.query", { value: { a: Number.NaN }, pointer: "" }, '"/a" is the number NaN'],
-    ["json.diff", { from: [1, undefined], to: [] }, '"/1" is a value of the type undefined'],
-    ["json.merge", { target: { d: new Date(0) }, patch: {} }, '"/d" is an object of the class Date'],
+    ["json.query", { value: { a: Number.NaN }, pointer: "" }, "a value is the number NaN"],
+    ["json.diff", { from: [1, undefined], to: [] }, "a value is a value of the type undefined"],
+    ["json.merge", { target: { d: new Date(0) }, patch: {} }, "a value is an object of the class Date"],
     ["json.patch", { value: {}, patch: [{ op: "add", path: "/a", value: Number.POSITIVE_INFINITY }] }, "the value of operation 0"],
-    ["yaml.stringify", { value: { f: () => 1 } }, '"/f" is a value of the type function'],
+    ["yaml.stringify", { value: { f: () => 1 } }, "a value is a value of the type function"],
     ["json.validate", { value: 1n, schema: true }, "bigint"],
   ])("%s refuses them with NOT_JSON", async (key, input, message) => {
     const error = await failure(call(key, input));

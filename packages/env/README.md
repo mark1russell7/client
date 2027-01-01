@@ -24,7 +24,7 @@ Environment variables as procedures: one variable, the names, and the check of t
 ```ts
 import "@procedures/env/register";
 
-await client.call(["env", "check"], { required: ["DATABASE_URL", "GITHUB_TOKEN"] });
+await client.exec(["env", "check"], { required: ["DATABASE_URL", "GITHUB_TOKEN"] });
 // { ok: false, missing: ["DATABASE_URL"], present: ["GITHUB_TOKEN"] }
 ```
 

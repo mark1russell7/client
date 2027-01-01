@@ -43,6 +43,7 @@ import {
   resolve as kernelResolve,
   walk,
 } from "@mark1russell7/coeval";
+import { formatPointer } from "@mark1russell7/optional/read";
 import { errorMessage } from "@mark1russell7/text";
 import {
   LITERAL_KEY,
@@ -308,7 +309,7 @@ function headerName(name: unknown): string | undefined {
 
 /** This function gives the pointer of a child (RFC 6901). */
 function childPointer(pointer: string, key: string | number): string {
-  return `${pointer}/${String(key).replace(/~/g, "~0").replace(/\//g, "~1")}`;
+  return `${pointer}${formatPointer([key])}`;
 }
 
 // =============================================================================

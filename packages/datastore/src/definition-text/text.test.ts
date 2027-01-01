@@ -215,6 +215,14 @@ describe("the text of a catalog", () => {
     expect(links).toBeGreaterThan(20);
   });
 
+  it("reads the reference to a table as a JSON Pointer in the fragment form", () => {
+    const text = (ref: string): string => `{"$defs": {"a/b": {"type": "object"}, "c": {"type": "object", "properties": {"to": {"$ref": ${JSON.stringify(ref)}}}}}}`;
+    expect(good(planOfText("json-schema", text("#/$defs/a~1b"), EMPTY)).catalog.links).toHaveLength(1);
+    expect(good(planOfText("json-schema", text("#/$defs/a%7E1b"), EMPTY)).catalog.links).toHaveLength(1);
+    // The percent escape is decoded first, so this is the key "b" in the table "a"
+    for (const ref of ["#/$defs/a%2Fb", "#/$defs/a~2b", "#/$defs/a/b"]) expect(planOfText("json-schema", text(ref), EMPTY), ref).toMatchObject({ ok: false });
+  });
+
   it("changes nothing in a catalog with views, formulas and join tables", () => {
     fc.assert(
       fc.property(fullCatalogs, (catalog) => {

@@ -24,7 +24,7 @@ import type { ProcedurePath } from "../procedures/types.js";
 import { closableUnread } from "../procedures/invoke.js";
 // The codes only: the texts of ERROR_REGISTRY stay out of a bundle of the server (roadmap O95)
 import { isKnownCode as isKnownErrorCode } from "../client/errors/known-codes.js";
-import { errorCodeOf } from "../protocol.js";
+import { callerStatusOf, errorCodeOf } from "../protocol.js";
 import { errorResponse, realErrorOf } from "./error-response.js";
 import { methodToPath } from "./method.js";
 import { rawErrorOf } from "./last-resort.js";
@@ -44,6 +44,8 @@ export interface ExposedError {
   readonly retryable?: boolean | undefined;
   /** The wait before a retry, in milliseconds, as on an error of a handler (`Retry-After` on HTTP). */
   readonly retryAfterMs?: number | undefined;
+  /** The HTTP status from 400 to 499 of a code of the application, when the cause is a mistake of the caller. Without it, such a code gets 500. */
+  readonly callerStatus?: number | undefined;
 }
 
 /** The call of an error that leaves the server. */
@@ -145,12 +147,12 @@ export function isFailureCode(policy: ServerErrorPolicy | undefined, code: strin
 
 /**
  * This function gives a failure to the log one time: an error whose code `isFailureCode` names.
- * An error that a log got before does not go again.
+ * An error that a log got before does not go again. A mistake of the caller (`callerStatusOf`) is not a failure.
  *
  * @internal
  */
 export function logFailure(policy: ServerErrorPolicy | undefined, error: unknown, code: string, request: ServerRequest<unknown> | undefined, log: HiddenErrorLog): void {
-  if (isFailureCode(policy, code)) logOnce(log, error, request);
+  if (isFailureCode(policy, code) && callerStatusOf(error) === undefined) logOnce(log, error, request);
 }
 
 /** True when the policy can change a response: `"coded"`, or a `map` function. */

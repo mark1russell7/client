@@ -180,3 +180,14 @@ describe("mergeThreeWay: no value at the root", () => {
     expect(() => mergeThreeWay(1, new Date() as unknown as JsonValue, 1)).toThrow();
   });
 });
+
+describe("mergeThreeWay: the order of the keys", () => {
+  it("is the alphabetical order, in the value and in the conflicts, for the two orders of the sides", () => {
+    const ours = { d: 1, b: 2, a: { z: 1 } };
+    const theirs = { c: 3, b: 4, a: { z: 2 } };
+    for (const { merged, conflicts } of [mergeThreeWay({}, ours, theirs), mergeThreeWay({}, theirs, ours)]) {
+      expect(Object.keys(merged as object)).toEqual(["a", "b", "c", "d"]);
+      expect(conflicts.map(({ path }) => path)).toEqual(["/a/z", "/b"]);
+    }
+  });
+});

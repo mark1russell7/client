@@ -9,7 +9,7 @@
  * - Each object that the parse makes has own data properties only, so a column `__proto__` stays data.
  */
 
-import { hasOwn, isPlainObject, JsonError, put } from "./value.js";
+import { hasOwn, isPlainObject, JsonError, put } from "./base.js";
 
 /** A row of `parseCsv` with `header`: the fields by the names of the columns. */
 export type CsvRecord = Record<string, string>;
@@ -67,7 +67,7 @@ interface RawRow {
 function delimiterOf(delimiter: string | undefined, label: string, quote = '"'): string {
   if (delimiter === undefined) return ",";
   if (delimiter.length !== 1 || delimiter === quote || delimiter === "\r" || delimiter === "\n") {
-    throw new JsonError("INVALID_CSV", `${label}: the delimiter ${JSON.stringify(delimiter)} must be one character, and not a quote or a line break`);
+    throw new JsonError("INVALID_CSV", `${label}: the delimiter must be one character, and not a quote or a line break`, { text: delimiter });
   }
   return delimiter;
 }
@@ -76,7 +76,7 @@ function delimiterOf(delimiter: string | undefined, label: string, quote = '"'):
 function quoteOf(quote: string | undefined, label: string): string {
   if (quote === undefined) return '"';
   if (quote.length !== 1 || quote === "\r" || quote === "\n") {
-    throw new JsonError("INVALID_CSV", `${label}: the quote ${JSON.stringify(quote)} must be one character, and not a line break`);
+    throw new JsonError("INVALID_CSV", `${label}: the quote must be one character, and not a line break`, { text: quote });
   }
   return quote;
 }
@@ -121,7 +121,7 @@ function readRows(text: string, delimiter: string, trim: boolean, quoteChar: str
         if (trim) while (isBlank(text[from], delimiter)) from += 1;
         const after = text[from];
         if (after !== undefined && after !== delimiter && after !== "\r" && after !== "\n") {
-          throw new JsonError("INVALID_CSV", `csv.parse: line ${line} has the character ${JSON.stringify(after)} after the closing quote of a field`);
+          throw new JsonError("INVALID_CSV", `csv.parse: line ${line} has a character after the closing quote of field ${fields.length + 1}`, { text: after });
         }
         fields.push(trim ? value.trim() : value);
         quoted = true;
@@ -151,10 +151,10 @@ function records(rows: readonly RawRow[]): CsvRecord[] {
   if (head === undefined) return [];
   const names = head.fields;
   const seen = new Set<string>();
-  for (const name of names) {
-    if (seen.has(name)) throw new JsonError("INVALID_CSV", `csv.parse: the header has the column ${JSON.stringify(name)} two times`);
+  names.forEach((name, index) => {
+    if (seen.has(name)) throw new JsonError("INVALID_CSV", `csv.parse: column ${index + 1} of the header has the name of a column before it`, { key: name });
     seen.add(name);
-  }
+  });
   return body.map((row) => {
     if (row.fields.length > names.length) {
       throw new JsonError("INVALID_CSV", `csv.parse: the row at line ${row.line} has ${row.fields.length} fields, and the header has ${names.length}`);
@@ -195,12 +195,12 @@ export function formulaSafe(text: string): string {
 }
 
 /** The text of one field. The function `guard` changes a text field, and no number or boolean. */
-function cellText(value: unknown, where: string, guard: (text: string) => string = (text) => text): string {
+function cellText(value: unknown, where: string, guard: (text: string) => string = (text) => text, key?: string): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return guard(value);
   if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  throw new JsonError("INVALID_CSV", `csv.stringify: ${where} is not a string, a finite number, a boolean or null`);
+  throw new JsonError("INVALID_CSV", `csv.stringify: ${where} is not a string, a finite number, a boolean or null`, { key });
 }
 
 /** The CSV form of one row. A field gets quotes when it has the delimiter, a quote or a line break. */
@@ -242,7 +242,7 @@ export function stringifyCsv(rows: readonly (readonly CsvCell[])[] | readonly Re
   list.forEach((row, index) => {
     const cells = arrays
       ? (row as readonly unknown[]).map((value, column) => cellText(value, `field ${column + 1} of row ${index + 1}`, guard))
-      : (columns ?? []).map((name) => cellText(hasOwn(row as object, name) ? (row as Record<string, unknown>)[name] : undefined, `the field ${JSON.stringify(name)} of row ${index + 1}`, guard));
+      : (columns ?? []).map((name, column) => cellText(hasOwn(row as object, name) ? (row as Record<string, unknown>)[name] : undefined, `field ${column + 1} of row ${index + 1}`, guard, name));
     lines.push(rowText(cells, delimiter));
   });
   return lines.map((text) => text + lineBreak).join("");

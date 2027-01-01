@@ -10,6 +10,9 @@
  * scores were 90.13 and 100. `optional-read` has 4 mutants, so one survivor gives 75. Without the tests of that day, the
  * scores were 83.93 and 50, and both gates failed. Compare the two gates with the first nightly run.
  *
+ * The gate of `json` (80) comes from a run on one computer on 2027-01-01 with the score 83.13. Its bench gate counts the blocks of
+ * the code, and a mutant adds blocks. Thus `vitest.mutation.config.ts` names the tests of the lane.
+ *
  * The job stops a part after 110 minutes. The nightly run of 2026-12-25 stopped five parts of the datastore. From the share
  * that they ended, they need 106 to 366 minutes. Thus `cuts` divides four of them by the cost maps of `mutation-costs.json`,
  * and it also divides the wrap generator, which took 107 minutes. The tool cuts a file only after a function of the top level,

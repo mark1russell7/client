@@ -30,7 +30,7 @@ The section [The join](#the-join) tells about `pdf.join`.
 ```ts
 import "@procedures/pdf/register";
 
-const { path, bytes } = await client.call(["pdf", "render"], {
+const { path, bytes } = await client.exec(["pdf", "render"], {
   html: "<h1>Menu</h1><p>Soup of the day</p>",
   output: "menu.pdf",
 });
@@ -79,7 +79,7 @@ The browser starts with argv through `runCommand` of `@procedures/shell`, not th
 ```ts
 import "@procedures/pdf/register";
 
-const { path, bytes, files } = await client.call(["pdf", "join"], {
+const { path, bytes, files } = await client.exec(["pdf", "join"], {
   files: ["report-part-1.pdf", "report-part-2.pdf", "report-part-3.pdf"],
   output: "report.pdf",
 });

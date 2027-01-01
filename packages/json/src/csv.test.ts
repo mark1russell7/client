@@ -93,13 +93,13 @@ describe("parseCsv", () => {
 
   it.each([
     ['a,"b\nc', "the quote at line 1 has no closing quote"],
-    ['a\n"b"x,c', 'line 2 has the character "x" after the closing quote of a field'],
+    ['a\n"b"x,c', 'line 2 has a character after the closing quote of field 1'],
   ])("refuses bad text with INVALID_CSV: %j", (text, message) => {
     expect(() => parseCsv(text)).toThrow(expect.objectContaining({ code: "INVALID_CSV", message: expect.stringContaining(message) as unknown }));
   });
 
   it("refuses a header with a name two times, and a row with more fields than the header", () => {
-    expect(() => parseCsv("a,a\n1,2\n", { header: true })).toThrow(/the column "a" two times/);
+    expect(() => parseCsv("a,a\n1,2\n", { header: true })).toThrow(/column 2 of the header has the name of a column before it/);
     expect(() => parseCsv('a,b\n"1\n2",3\n4,5,6\n', { header: true })).toThrow(/the row at line 4 has 3 fields, and the header has 2/);
   });
 
@@ -153,7 +153,7 @@ describe("stringifyCsv", () => {
     expect(() => stringifyCsv([["a"], { a: 1 }] as never)).toThrow(/all arrays or all objects/);
     expect(() => stringifyCsv([[{ a: 1 }]] as never)).toThrow(/field 1 of row 1 is not a string/);
     expect(() => stringifyCsv([[Number.NaN]])).toThrow(expect.objectContaining({ code: "INVALID_CSV" }));
-    expect(() => stringifyCsv([{ a: [1] }] as never)).toThrow(/the field "a" of row 1/);
+    expect(() => stringifyCsv([{ a: [1] }] as never)).toThrow(/field 1 of row 1/);
   });
 
   it("gives the rows again through parseCsv", () => {

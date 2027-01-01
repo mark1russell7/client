@@ -5,7 +5,7 @@ export { jsonQuery, jsonPatch, jsonDiff, jsonMerge, jsonValidate } from "./proce
 export { yamlParse, yamlStringify } from "./procedures/yaml/index.js";
 export { csvParse, csvStringify } from "./procedures/csv/index.js";
 // The functions behind the procedures, for a program in the same process
-export { assertJson, cloneJson, jsonEqual, JsonError, PROTOTYPE_KEYS, formatPointer, escapeToken, isPlainObject, parseJsonOrUndefined, type JsonErrorCode } from "./value.js";
+export { assertJson, cloneJson, jsonEqual, JsonError, PROTOTYPE_KEYS, formatPointer, escapeToken, isPlainObject, parseJsonOrUndefined, type JsonErrorCode, type JsonErrorDetails } from "./value.js";
 export { parsePointer, lookup, arrayIndex, type Lookup } from "./pointer.js";
 export { parsePath, queryPath, type PathMatch, type PathStep } from "./path.js";
 export { applyPatch } from "./patch.js";
@@ -14,4 +14,5 @@ export { mergePatch } from "./merge.js";
 export { mergeThreeWay, type ThreeWayConflict, type ThreeWayResult } from "./three-way.js";
 export { validateJson, NOT_EXAMINED, type ValidationIssue, type ValidationResult } from "./schema.js";
 export { parseYaml, stringifyYaml, type YamlParseOptions, type YamlStringifyOptions } from "./yaml.js";
+export { type YamlWarning, type YamlWarningCode } from "./yaml-keep.js";
 export { formulaSafe, parseCsv, stringifyCsv, type CsvCell, type CsvParseOptions, type CsvRecord, type CsvStringifyOptions } from "./csv.js";

@@ -5,7 +5,7 @@
  * dependents. Thus the count includes transitive use. The dependents need a version, and the package request
  * gives the default version.
  */
-import { isPlainObject, parseJsonOrUndefined } from "@procedures/json";
+import { isPlainObject, parseJsonOrUndefined } from "@procedures/json/value";
 import { ACCEPT_JSON, type Extracted, type MeasureRequest, assertExistingPackageName, pathAfter, shapeError } from "./shared.js";
 
 /** One version of a package, as deps.dev knows it. */

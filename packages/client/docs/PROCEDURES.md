@@ -59,7 +59,7 @@ Procedures are organized hierarchically by path:
 Execute procedures sequentially, passing output to next input.
 
 ```typescript
-await client.call(["client", "chain"], {
+await client.exec(["client", "chain"], {
   steps: [
     proc(["client", "constant"]).input({ value: 5 }),
     proc(["client", "add"]).input({ a: "$prev", b: 10 }),
@@ -75,7 +75,7 @@ Run the steps of a chain one at a time, and give one row for each step. A step t
 The steps have the same rules as `client.chain`: `$ref`, `$last`, `$name`, `$when`, `initialInput` and `passThrough`. The output of a row equals the result of its step in `client.chain`. The procedure runs the steps with the chain runner of the kernel, through its hook `onStep`.
 
 ```typescript
-await client.call(["client", "trace"], {
+await client.exec(["client", "trace"], {
   steps: [
     { $proc: ["client", "range"], input: { start: 0, end: 5 }, $name: "items" },
     { $proc: ["client", "arrLength"], input: { items: { $ref: "items" } } },
@@ -102,7 +102,7 @@ await client.call(["client", "trace"], {
 Execute procedures concurrently.
 
 ```typescript
-await client.call(["client", "parallel"], {
+await client.exec(["client", "parallel"], {
   procedures: [
     proc(["fs", "read"]).input({ path: "a.txt" }),
     proc(["fs", "read"]).input({ path: "b.txt" }),
@@ -115,7 +115,7 @@ await client.call(["client", "parallel"], {
 If/then/else branching.
 
 ```typescript
-await client.call(["client", "conditional"], {
+await client.exec(["client", "conditional"], {
   condition: proc(["client", "gt"]).input({ a: "$input.value", b: 100 }),
   then: proc(["client", "multiply"]).input({ a: "$input.value", b: 0.9 }),
   else: proc(["client", "identity"]).input({ value: "$input.value" })
@@ -126,7 +126,7 @@ await client.call(["client", "conditional"], {
 Error handling with fallback.
 
 ```typescript
-await client.call(["client", "tryCatch"], {
+await client.exec(["client", "tryCatch"], {
   try: proc(["fs", "read"]).input({ path: "config.json" }),
   catch: proc(["client", "constant"]).input({ value: {} })
 });
@@ -412,7 +412,7 @@ const client = createClient({
 });
 
 // Call executes on server
-await client.call(["fs", "read"], { path: "/data/file.txt" });
+await client.exec(["fs", "read"], { path: "/data/file.txt" });
 ```
 
 ---

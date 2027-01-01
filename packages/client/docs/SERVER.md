@@ -284,6 +284,7 @@ The option `errors` tells what an error tells the caller (roadmap CLI-80). `hand
 - `expose: "all"` is the default. Each error goes to the caller with its code and its message.
 - `expose: "coded"` sends an error with a known code (`isKnownErrorCode`) as it is. Each other error goes to the caller as `INTERNAL_ERROR` with the message `internal error` and its real retryable flag. `onError` gets the real error one time.
 - `codes` adds the codes of the application that go out as they are under `"coded"`.
+- An error with a code of the application gives HTTP 500. For a mistake of the caller, give the error the field `callerStatus`, for example `400`. HTTP sends this status, and the error is not a failure for the log and the span.
 - The server applies `map(error, { path, transport })` first. Its result goes to the caller as it is, with its wait.
 - The last-resort catch of each face applies the same policy, for example when `handle()` throws.
 

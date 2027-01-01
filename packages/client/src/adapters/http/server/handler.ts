@@ -32,7 +32,7 @@ import { capacityFieldsOf } from "../../../client/middleware/items.js";
 import { assertNamedOrigins, checkBrowserRequest, needsNamedOrigin, type BrowserGuardOptions } from "../../../server/browser-guard.js";
 import { isUnboundedStream } from "../../../server/stream-metadata.js";
 import { headerNames, isSecretHeader, queryRecord, requestCredentials, urlParts, withoutSecretHeaders } from "../../../server/request-auth.js";
-import { PROTOCOL_HEADER, PROTOCOL_VERSION, httpStatusOf, protocolVersionOf, stoppedCallError } from "../../../protocol.js";
+import { CALLER_STATUS_METADATA_KEY, PROTOCOL_HEADER, PROTOCOL_VERSION, callerStatusIn, httpStatusOf, protocolVersionOf, stoppedCallError } from "../../../protocol.js";
 import { realClock, type Cancel, type Clock } from "../../../clock.js";
 import { ms, type Duration } from "../../../duration.js";
 import { NDJSON_MEDIA_TYPE as NDJSON, defaultNdjsonError as errorOf, keepAliveMsOf, readLastItem, writeNdjsonStream } from "./ndjson.js";
@@ -606,11 +606,11 @@ export function createProcedureHandler(server: RequestHandler, options: Procedur
     const { status, payload, metadata } = serverResponse;
 
     // A symbolic code maps to its HTTP status: the protocol list, then the error registry
-    // (BUGS-2026-07 M7). A number is the status.
+    // (BUGS-2026-07 M7), then the status that the error of the handler asked for. A number is the status.
     let httpStatusCode: number;
     if (typeof status.code === "string") {
       const mapped = httpStatusOf(status.code) ?? (ERROR_REGISTRY as Record<string, { httpStatus?: number }>)[status.code]?.httpStatus;
-      httpStatusCode = mapped ?? (status.type === "success" ? 200 : 500);
+      httpStatusCode = mapped ?? (status.type === "success" ? 200 : (callerStatusIn(metadata[CALLER_STATUS_METADATA_KEY]) ?? 500));
     } else if (typeof status.code === "number") {
       httpStatusCode = status.code;
     } else {

@@ -32,7 +32,7 @@ A host registers the procedures with `createRegistry(claudeCliModule)`, or with 
 ```ts
 import "@procedures/claude-cli/register";
 
-const turn = await client.call(["claude", "start"], { prompt: "Summarise the open issues", cwd: "/work/project" });
+const turn = await client.exec(["claude", "start"], { prompt: "Summarise the open issues", cwd: "/work/project" });
 for await (const { event } of client.stream({ service: "claude", operation: "follow" }, { outputFile: turn.outputFile, pid: turn.pid })) {
   if (event.type === "text") console.log(event.text);
   if (event.type === "result") console.log(event.sessionId, event.costUsd);

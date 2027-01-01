@@ -68,6 +68,17 @@ await call.leave();
 - The impolite side makes the first offer, so a join has no collision of offers. When no offer comes for `OFFER_WAIT`, the polite side makes it.
 - When the relay call of a signal fails, the call sends the signal again after the waits of `SIGNAL_WAITS`. A refused signal does not go again.
 - The state shows the error of a failed signal until the relay has the signal.
+- A connection that stays in the state `new` for `NEW_WAIT` gets one more offer, with new ICE names. The polite side waits for `POLITE_RESTART_WAIT` more.
+- The offers of a side have numbers. The call ignores a late answer to an offer that a later offer replaced.
 - When a connection loses its path, the call restarts ICE on the same connection. The tracks and the streams stay.
 - A connection from your own `connect` needs the method `restartIce()` for this. The connection of the browser has it.
 - When the call loses its relay, the status is `reconnecting`. The call joins again after a short wait.
+
+### The telemetry of a call
+
+The entry `./browser` uses the API of OpenTelemetry. The page registers the providers.
+
+- The counter `procedures.rtc.second_offers` counts the offers of connections that stayed `new`.
+- Each second offer is a log record `rtc.connection.second_offer` of severity WARN.
+- The log records `rtc.signal.failed`, `rtc.connection.failed` and `rtc.relay.lost` have severity ERROR and the type of the error.
+- No record has the text of an error or the name of a person.
