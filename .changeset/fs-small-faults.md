@@ -15,4 +15,4 @@ Small faults of the file procedures and the file helpers:
 - On macOS, two spellings of one path have one lock in `editFile()`.
 - The hold of a root stays until the last nested call ends. A lock with many waiters gives each turn in the same time.
 - `entryInRoot()` of `@procedures/fs/root` has the option `leadsOut`.
-- Deprecated: `confineFsProcedures()` (use `confineToRoot()`), `FileTypeInputSchema`, `FileTypeInput` and `FileTypeOutput` (use the types of `fs.stat`).
+- Deprecated: `confineFsProcedures()`. Use `confineToRoot()`.
