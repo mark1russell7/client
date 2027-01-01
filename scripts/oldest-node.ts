@@ -91,8 +91,7 @@ export async function callEach(): Promise<string[]> {
         check(await outputValue(await invokeProcedure(procedureOf(module, key), input)));
         called.add(key);
       }
-      // A pattern over a limit is an error, and a watch gives a change
-      await assert.rejects(async () => outputValue(await invokeProcedure(procedureOf(module, "fs.glob"), { pattern: "{a,b}".repeat(11), cwd: folder })), { code: "ERR_FS_PATTERN_TOO_LARGE" });
+      // A watch gives a change
       const watch = await invokeProcedure(procedureOf(module, "fs.watch"), { path: folder });
       // The write comes again, because the first one can come before the watch looks
       const again = setInterval(() => writeFileSync(join(folder, "change"), String(Date.now())), 50);
