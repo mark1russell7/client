@@ -19,6 +19,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { SpanStatusCode, trace, type Tracer } from "@opentelemetry/api";
 import { SHELL_TRACER_NAME } from "./command/trace.js";
+import { parseProcStat, procEnded } from "./process-facts.js";
 
 /** The time from SIGTERM to SIGKILL, in milliseconds. */
 export const SWEEP_GRACE_MS = 3000;
@@ -95,11 +96,6 @@ export interface ProcessesOfRunOptions {
   readonly hasOwner?: (cgroup: string, live: ReadonlySet<number>, own: string) => boolean;
 }
 
-/** This function gives the id of the parent from the text of `/proc/<pid>/stat`. The name in parentheses can hold spaces. */
-function parentOf(stat: string | null): number {
-  return stat === null ? 0 : Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
-}
-
 /**
  * This function gives the processes of the run `mark`: each process with the mark, and each descendant of such a process.
  * A browser can write its title over its variables, so the descendants count too.
@@ -115,7 +111,7 @@ export function processesOfRun(mark: RunMark, options: ProcessesOfRunOptions = {
   const line = `${mark.variable}=${mark.value}`;
   const found = new Set(pids.filter((pid) => pid !== self && (reads.read(pid, "environ") ?? "").split("\0").includes(line)));
   if (found.size === 0) return [];
-  const parents = new Map(pids.map((pid) => [pid, parentOf(reads.read(pid, "stat"))]));
+  const parents = new Map(pids.map((pid) => [pid, parseProcStat(reads.read(pid, "stat"))?.parent ?? 0]));
   for (let size = 0; size !== found.size; ) {
     size = found.size;
     for (const [pid, parent] of parents) if (pid !== self && found.has(parent)) found.add(pid);
@@ -167,11 +163,9 @@ export interface SweepOptions {
  * This function gives the start time from the text of `/proc/<pid>/stat`, in clock ticks after the boot. It gives null for a
  * process that ended, also for one that its parent did not read yet (a zombie). The id and the start time name one process.
  */
-function startTimeOf(stat: string | null): number | null {
-  if (stat === null) return null;
-  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-  const time = Number(fields[19]);
-  return fields[0] === "Z" || fields[0] === "X" || !Number.isFinite(time) ? null : time;
+function startTimeOf(text: string | null): number | null {
+  const stat = parseProcStat(text);
+  return stat === null || procEnded(stat) || !Number.isFinite(stat.startTicks) ? null : stat.startTicks;
 }
 
 const realSweep: SweepIo = {

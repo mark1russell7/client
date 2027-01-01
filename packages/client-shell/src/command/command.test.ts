@@ -4,29 +4,11 @@
  */
 
 import { afterEach, describe, it, expect } from "vitest";
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
 import { ProcessRegistry, runCommand, streamCommand, type CommandStreamItem } from "./index.js";
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function until(check: () => boolean, ms = 5000): Promise<boolean> {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    if (check()) return true;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return check();
-}
+import { alive, settled, tempFolder, until } from "../../test/support.js";
 
 /**
  * A script that starts a grandchild that runs for ever, prints the grandchild's pid, then waits.
@@ -172,7 +154,7 @@ describe("runCommand", () => {
   it("does not start a program when the signal has already aborted", async () => {
     const controller = new AbortController();
     controller.abort();
-    const marker = join(mkdtempSync(join(tmpdir(), "run-command-")), "ran");
+    const marker = join(tempFolder("run-command-"), "ran");
     const result = await runCommand(process.execPath, {
       args: ["-e", `require('node:fs').writeFileSync(${JSON.stringify(marker)}, '')`],
       signal: controller.signal,
@@ -221,7 +203,7 @@ describe("runCommand", () => {
   }, 20_000);
 
   it("does not read the pipe while the stream of stdoutTo is full, so the program waits", async () => {
-    const marker = join(mkdtempSync(join(tmpdir(), "run-command-")), "done");
+    const marker = join(tempFolder("run-command-"), "done");
     // The script writes 16 MiB and respects back-pressure: it writes the marker only when the pipe took all the data
     const script = [
       "const b = Buffer.alloc(65536, 120); let n = 0;",
@@ -244,7 +226,8 @@ describe("runCommand", () => {
     });
     const run = runCommand(process.execPath, { args: ["-e", script], stdoutTo: sink, maxOutputBytes: 32 * 1024 * 1024 });
     await until(() => gate.held !== undefined);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // The stream takes no more: the pipe is full, or the program wrote all its data
+    await settled(() => sink.writableLength);
     // A paused pipe holds the program back. The stream holds about one chunk past its limit, not 16 MiB.
     expect(existsSync(marker)).toBe(false);
     expect(sink.writableLength).toBeLessThan(1024 * 1024);
@@ -382,7 +365,9 @@ describe("streamCommand", () => {
   });
 
   it("stops reading the program when the reader is slow (deep dive WRP-9)", async () => {
-    const marker = join(mkdtempSync(join(tmpdir(), "stream-command-")), "done");
+    const folder = tempFolder("stream-command-");
+    const marker = join(folder, "done");
+    const progress = join(folder, "progress");
     // The script writes about 10 MB and respects back-pressure: it writes the marker only when
     // the pipe took all the data
     const script = [
@@ -390,7 +375,7 @@ describe("streamCommand", () => {
       "function go() {",
       "  while (i < 200000) {",
       "    const ok = process.stdout.write('x'.repeat(40) + ' ' + i + '\\n'); i++;",
-      "    if (!ok) { process.stdout.once('drain', go); return; }",
+      `    if (!ok) { require('node:fs').writeFileSync(${JSON.stringify(progress)}, String(i)); process.stdout.once('drain', go); return; }`,
       "  }",
       `  require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'done');`,
       "}",
@@ -400,7 +385,8 @@ describe("streamCommand", () => {
     let read = 0;
     for await (const item of stream) {
       if (item.type === "stdout" && ++read === 5) break;
-      if (read === 1) await new Promise((resolve) => setTimeout(resolve, 1000));
+      // The program writes its progress at each full pipe: it stops when the pipe stays full
+      if (read === 1) await settled(() => (existsSync(progress) ? Number(readFileSync(progress, "utf8")) : 0));
     }
     expect(read).toBe(5);
     // A paused pipe holds the program back. Before, the queue took all 10 MB.

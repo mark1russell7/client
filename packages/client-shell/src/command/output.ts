@@ -131,6 +131,11 @@ export class OutputCollector {
     this.blockTo = 0;
   }
 
+  /** This method gives the collected bytes of a UTF-8 output, with no part of a character at a cut of the start. */
+  wholeStart(): Buffer {
+    return this.truncated && this.keep === "tail" ? withoutCutStart(this.buffer()) : this.buffer();
+  }
+
   /** This method gives the collected bytes, as the program wrote them. A cut can be in the middle of a character. */
   buffer(): Buffer {
     return Buffer.concat(this.block === undefined ? this.chunks : [...this.chunks, this.block.subarray(this.blockFrom, this.blockTo)]);

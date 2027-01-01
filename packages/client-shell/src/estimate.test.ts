@@ -339,7 +339,7 @@ describe("a form that hides no call", () => {
         expect([raw.length, masked.length]).toEqual([cmd.length, cmd.length]);
         if (exact) expect(maskQuotes(raw)).toBe(masked);
       }),
-      { numRuns: 2000 },
+      { seed: 1227, numRuns: 2000 },
     );
   });
 

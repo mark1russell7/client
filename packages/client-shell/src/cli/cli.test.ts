@@ -4,10 +4,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
+import { tempFolder } from "../../test/support.js";
 import { fakeShell } from "../testing.js";
 import {
   answerCode,
@@ -72,7 +72,7 @@ describe("the output schemas", () => {
 describe("the program lookup", () => {
   it("runs a script with this Node, and reads npm_execpath and PATH", () => {
     expect(nodeScript("/x/cli.js")).toEqual({ command: process.execPath, prefix: ["/x/cli.js"] });
-    const folder = mkdtempSync(join(tmpdir(), "cli-tool-"));
+    const folder = tempFolder("cli-tool-");
     const script = join(folder, "tool.cjs");
     writeFileSync(script, "");
     const saved = process.env["npm_execpath"];

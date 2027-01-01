@@ -7,7 +7,7 @@
  * - A waiter removes at once a lock whose owner process stopped. It also removes a lock when a new process has the
  *   process ID of the record. The proof is the start time: the process started after the lock was written.
  * - A lock older than the stale time goes, as before. A lock of the old format (`<pid> <time>`, no owner record) and a
- *   lock of another computer keep only this rule.
+ *   lock of another computer keep only this rule. `withFileLock()` renews the time of its lock while its work runs.
  * - The holder removes its lock at the end of its work, and an exit handler removes it at the exit of the process.
  *   Each removal removes only a file that has the record of this process. Thus a holder does not remove the lock of
  *   another holder at any time.
@@ -26,7 +26,14 @@ import { execProgram, type ExecProgramError } from "./command/exec.js";
 import { spawnProgramSync } from "./command/spawn.js";
 import { startLockWait, type LockWaitEnd } from "./lock-telemetry.js";
 
-export { FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, type LockWaitEnd } from "./lock-telemetry.js";
+import { utimesSync } from "node:fs";
+import { resolve } from "node:path";
+import { setTimeout as pauseFor } from "node:timers/promises";
+import { MAX_DELAY_MS } from "./command/time-limit.js";
+import { lockLost } from "./lock-telemetry.js";
+import { lstartArgs, lstartEnv, parseLstart, procEnded, readProcStat } from "./process-facts.js";
+
+export { FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_LOST_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, type LockWaitEnd } from "./lock-telemetry.js";
 
 /** The owner record of a lock file. */
 export interface LockOwner {
@@ -49,7 +56,7 @@ export type LockFound =
 
 /** The rules of a lock. */
 export interface LockPolicy {
-  /** A lock older than this time goes, also when its owner runs. */
+  /** A lock older than this time goes, also when its owner runs. `withFileLock()` renews the time of its lock while its work runs. */
   readonly staleMs: number;
   /**
    * The age of a lock with a live owner before the waiter asks for the start time of the owner. A usual holder ends
@@ -62,8 +69,10 @@ export interface LockPolicy {
 export interface WaitPolicy extends LockPolicy {
   /** The time between two tries. */
   readonly pauseMs: number;
-  /** The number of tries before the waiter stops. */
+  /** The number of pauses before the waiter stops. The waiter tries one time before each pause, and one time after the last one. */
   readonly tries: number;
+  /** An abort ends the wait, and the function throws the reason of the abort. It does not stop work that started. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** What the waiter does with a lock. `start`: the waiter needs the start time of the process first. */
@@ -129,11 +138,16 @@ export function readLock(file: string, now: number = Date.now()): LockFound {
   return owner ? { kind: "owner", text, ageMs, owner } : { kind: "unknown", text, ageMs };
 }
 
-/** This function tells if a process with this ID runs. The check starts no process. */
+/**
+ * This function tells if a process with this ID runs. The check starts no process. On Linux, a process that ended and that its
+ * parent did not read yet (a zombie) does not run.
+ */
 export function processRuns(pid: number): boolean {
   try {
     process.kill(pid, 0);
-    return true;
+    if (process.platform !== "linux") return true;
+    const stat = readProcStat(pid);
+    return stat === null || !procEnded(stat);
   } catch (error) {
     // EPERM: the process runs, but it is a process of a different user.
     return (error as NodeJS.ErrnoException).code === "EPERM";
@@ -166,7 +180,7 @@ const startValue = (out: string | undefined, ok: boolean): number | null => {
 
 /**
  * This function gives the start time of a process, in ms after the epoch, or null when it cannot find it.
- * On Linux, it reads `/proc` and starts no process. On Windows, it starts one PowerShell.
+ * On Linux, it reads `/proc` and starts no process. On Windows, it starts one PowerShell. On each other system, it starts one `ps`.
  */
 export function processStart(pid: number): number | null {
   if (!Number.isInteger(pid) || pid <= 0) return null;
@@ -175,21 +189,26 @@ export function processStart(pid: number): number | null {
     const result = spawnProgramSync("powershell.exe", [...POWERSHELL_ARGS, startCommand(pid)], { encoding: "utf8", windowsHide: true, timeout: 30_000 });
     return startValue(result.stdout, result.status === 0);
   }
-  return null;
+  return parseLstart(spawnProgramSync("ps", lstartArgs(pid), { encoding: "utf8", env: lstartEnv(), timeout: 30_000 }).stdout);
 }
 
 /** This function does the same as `processStart`, but it does not block. A server uses it. */
 export function processStartAsync(pid: number): Promise<number | null> {
   if (!Number.isInteger(pid) || pid <= 0) return Promise.resolve(null);
   if (process.platform === "linux") return Promise.resolve(linuxStart(pid));
-  if (process.platform !== "win32") return Promise.resolve(null);
+  if (process.platform !== "win32") {
+    return execProgram("ps", lstartArgs(pid), { env: lstartEnv(), timeout: 30_000 }).then(
+      ({ stdout }) => parseLstart(stdout),
+      () => null,
+    );
+  }
   return execProgram("powershell.exe", [...POWERSHELL_ARGS, startCommand(pid)], { windowsHide: true, timeout: 30_000 }).then(
     ({ stdout }) => startValue(stdout, true),
     (error: ExecProgramError) => startValue(error.stdout, false),
   );
 }
 
-const minutes = (ms: number): string => `${Math.round(ms / 60_000)} min`;
+const minutes = (ms: number): string => (ms < 120_000 ? `${Math.round(ms / 100) / 10} s` : `${Math.round(ms / 60_000)} min`);
 
 /**
  * This function tells what a waiter does with a lock that it found.
@@ -265,8 +284,24 @@ function takeRemoval(file: string): boolean {
   }
 }
 
+/** A map with a file as its key. Two spellings of one path are one key, also after a change of the working folder. */
+class FileMap<V> extends Map<string, V> {
+  override get(file: string): V | undefined {
+    return super.get(resolve(file));
+  }
+  override has(file: string): boolean {
+    return super.has(resolve(file));
+  }
+  override set(file: string, value: V): this {
+    return super.set(resolve(file), value);
+  }
+  override delete(file: string): boolean {
+    return super.delete(resolve(file));
+  }
+}
+
 /** The locks that this process holds: the file and the text that this process wrote into it. */
-const held = new Map<string, string>();
+const held = new FileMap<string>();
 let exitHandler = false;
 
 /**
@@ -325,8 +360,15 @@ export const holds = (file: string): boolean => held.has(file);
 /**
  * The steps of a wait for a lock. The result is the text of the lock of this process, or null when the tries end.
  * A runner does each step: a pause, or the start time of a process (the runner gives the number or null back).
+ *
+ * @throws RangeError for a number of the policy that is negative or `NaN`. With `NaN`, a wait had no end.
  */
 export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: number) => boolean = processRuns): Generator<LockStep, string | null, unknown> {
+  for (const name of ["staleMs", "checkAfterMs", "pauseMs", "tries"] as const) {
+    if (!(policy[name] >= 0)) throw new RangeError(`The option ${name} of the lock is ${policy[name]}. Use a number of 0 or more.`);
+  }
+  // The exit handler removes this file, also after a change of the working folder
+  file = resolve(file);
   // The start time of the process of the record, for one text of the lock. A new text needs a new question.
   let asked: { readonly text: string; readonly started: number | null } | undefined;
   const wait = startLockWait(file);
@@ -389,48 +431,111 @@ export type LockWait = { readonly kind: "held"; readonly text: string } | { read
  * `done()`. When `done()` is true, the waiter has no need for the lock: the wait ends, and the result is `done`. For example,
  * the install of a lockfile waits for the lock of another install. When the other install records the same lockfile, the
  * wait ends before the other command releases the lock. The wait holds no lock at a pause, so the end leaves no lock.
+ *
+ * An abort of `policy.signal` ends the wait, and the function throws the reason of the abort. An error of `done()` or of
+ * `startOf()` ends the wait too.
  */
 export async function acquireLockUnless(file: string, policy: WaitPolicy, done: () => boolean, runs: (pid: number) => boolean = processRuns, startOf: (pid: number) => Promise<number | null> = processStartAsync): Promise<LockWait> {
+  const { signal } = policy;
+  signal?.throwIfAborted();
   const steps = acquireLock(file, policy, runs);
-  let next = steps.next();
-  while (!next.done) {
-    const step = next.value;
-    if (step.kind === "pause") {
-      if (done()) {
-        steps.return(null);
-        return { kind: "done" };
+  try {
+    let next = steps.next();
+    while (!next.done) {
+      const step = next.value;
+      let answer: number | null | undefined;
+      if (step.kind === "start") {
+        answer = await startOf(step.pid);
+      } else {
+        if (done()) {
+          steps.return(null);
+          return { kind: "done" };
+        }
+        await pauseFor(Math.min(step.ms, MAX_DELAY_MS), undefined, { signal });
       }
-      await new Promise((resolve) => setTimeout(resolve, step.ms));
-      next = steps.next();
-    } else {
-      next = steps.next(await startOf(step.pid));
+      signal?.throwIfAborted();
+      next = steps.next(answer);
     }
+    return next.value === null ? { kind: "timeout" } : { kind: "held", text: next.value };
+  } catch (error) {
+    // The wait ends with its telemetry. The waiter that aborts has no more need, so its end is no error.
+    if (signal?.aborted) {
+      steps.return(null);
+      throw signal.reason;
+    }
+    steps.throw(error);
+    throw error;
   }
-  return next.value === null ? { kind: "timeout" } : { kind: "held", text: next.value };
 }
 
 /** The last holder of each lock file in this process. */
-const lines = new Map<string, Promise<void>>();
+const lines = new FileMap<Promise<void>>();
+
+/**
+ * This function renews the time of a lock file while the work of its holder runs: three times in each stale time. Thus no
+ * waiter removes the lock of long work. When the file has another text, or is gone, another process can hold the lock: `lost`
+ * gets the error, and the renewal ends. The result ends the renewal. The timer does not hold the process.
+ */
+function renewLock(file: string, text: string, staleMs: number, lost: (error: Error) => void): () => void {
+  const timer = setInterval(() => {
+    try {
+      if (readFileSync(file, "utf8") === text) {
+        const now = new Date();
+        utimesSync(file, now, now);
+        return;
+      }
+    } catch (error) {
+      // Another error can go, for example a file that Windows holds for a moment: the next turn tries again
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return;
+    }
+    clearInterval(timer);
+    lockLost(file);
+    lost(new Error(`The lock ${file} is lost: its file does not have the record of this process any more`));
+  }, Math.min(Math.max(staleMs / 3, 10), MAX_DELAY_MS)).unref();
+  return () => clearInterval(timer);
+}
+
+/** This function waits for the work before this one in the line. An abort ends the wait. */
+async function myTurn(before: Promise<void>, signal: AbortSignal | undefined): Promise<void> {
+  if (signal === undefined) return before;
+  signal.throwIfAborted();
+  const over = new AbortController();
+  try {
+    await Promise.race([before, new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true, signal: over.signal }))]);
+  } finally {
+    over.abort();
+  }
+}
 
 /**
  * This function does `work` while this process holds the lock file. The callers of this process stand in one line, so only a
  * wait for another process does a pause. The work must not ask for the same lock.
  * The function throws `busy()` when another process keeps the lock.
+ *
+ * While the work runs, a timer renews the time of the file, so work that is longer than `staleMs` keeps its lock. Work that
+ * blocks the thread for longer than `staleMs` can lose it. The signal of `work` aborts when this process lost the lock.
  */
-export function withFileLock<T>(file: string, policy: WaitPolicy, work: () => Promise<T>, busy: () => Error): Promise<T> {
-  const done = (lines.get(file) ?? Promise.resolve()).then(async () => {
+export function withFileLock<T>(file: string, policy: WaitPolicy, work: (lost: AbortSignal) => Promise<T>, busy: () => Error): Promise<T> {
+  file = resolve(file);
+  const before = lines.get(file) ?? Promise.resolve();
+  const done = myTurn(before, policy.signal).then(async () => {
     const text = await acquireLockAsync(file, policy);
     if (text === null) throw busy();
+    const lost = new AbortController();
+    const stop = renewLock(file, text, policy.staleMs, (error) => lost.abort(error));
     try {
-      return await work();
+      return await work(lost.signal);
     } finally {
+      stop();
       releaseLock(file, text);
     }
   });
-  const tail = done.then(
+  // A caller that aborts leaves the line, and the next caller still waits for the work before it
+  const ended = done.then(
     () => undefined,
     () => undefined,
   );
+  const tail = before.then(() => ended);
   lines.set(file, tail);
   void tail.then(() => {
     if (lines.get(file) === tail) lines.delete(file);

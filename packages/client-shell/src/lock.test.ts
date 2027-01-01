@@ -1,11 +1,13 @@
 import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import fc from "fast-check";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { spawnProgram, spawnProgramSync } from "./command/spawn.js";
-import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, holds, judgeLock, lockText, parseOwner, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
+import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_LOST_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, holds, judgeLock, lockText, parseOwner, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
+import { SOURCE_HOST, until } from "../test/support.js";
 import { shellLockRead } from "./procedures/shell/lock/read.js";
 
 // readFileSync is a spy that calls the real function. A test of a race sets a step of another process into one read.
@@ -140,6 +142,16 @@ describe("judgeLock", () => {
   });
 });
 
+describe("the reason of a stale lock", () => {
+  it.each([
+    [500, "0.5 s"],
+    [20_000, "20 s"],
+    [120_000, "2 min"],
+  ])("names the stale time %d as %s", (staleMs, text) => {
+    expect(judgeLock(found("old", staleMs + 1), { ...POLICY, staleMs })).toMatchObject({ kind: "free", why: `it is older than ${text}` });
+  });
+});
+
 describe("acquireLock", () => {
   const policy: WaitPolicy = { staleMs: 120_000, checkAfterMs: 10_000, pauseMs: 1, tries: 3 };
 
@@ -203,6 +215,33 @@ describe("acquireLock", () => {
     const kept = run(file, () => true, Date.now() - 3_600_000);
     expect(kept.text).toBeNull();
     expect(kept.steps).toEqual(["start", "pause", "pause", "pause"]);
+  });
+});
+
+describe("the rules of a wait", () => {
+  const policy: WaitPolicy = { ...POLICY, pauseMs: 1, tries: 2 };
+
+  it("refuses a number that is no count, because NaN had no end", () => {
+    const file = join(temp(), "x.lock");
+    for (const name of ["staleMs", "checkAfterMs", "pauseMs", "tries"] as const) {
+      expect(() => acquireLock(file, { ...policy, [name]: Number.NaN }).next()).toThrow(`The option ${name} of the lock is NaN`);
+      expect(() => acquireLock(file, { ...policy, [name]: -1 }).next()).toThrow(RangeError);
+    }
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("holds the file of a relative path by its full path, so the exit handler finds it in another folder", () => {
+    const file = join(temp(), "x.lock");
+    expect(acquireLock(relative(process.cwd(), file), policy).next().done).toBe(true);
+    expect(holds(file)).toBe(true);
+    const folder = process.cwd();
+    const moved = vi.spyOn(process, "cwd").mockReturnValue(join(folder, "other", "folder"));
+    try {
+      releaseHeld();
+    } finally {
+      moved.mockRestore();
+    }
+    expect(existsSync(file)).toBe(false);
   });
 });
 
@@ -283,7 +322,7 @@ describe("the exit handler", () => {
     const taken = join(dir, "taken.lock");
     const other = lockText(owner({ pid: 4_000_005 }));
     const script = [
-      `import { acquireLock } from ${JSON.stringify(new URL("../dist/lock.js", import.meta.url).href)};`,
+      `import { acquireLock } from ${JSON.stringify(new URL("./lock.ts", import.meta.url).href)};`,
       `import { writeFileSync } from "node:fs";`,
       `const policy = { staleMs: 120000, checkAfterMs: 10000, pauseMs: 1, tries: 0 };`,
       `if (!acquireLock(${JSON.stringify(mine)}, policy).next().done || !acquireLock(${JSON.stringify(taken)}, policy).next().done) process.exit(3);`,
@@ -291,7 +330,7 @@ describe("the exit handler", () => {
       `writeFileSync(${JSON.stringify(taken)}, ${JSON.stringify(other)});`,
       `process.exit(0);`,
     ].join("\n");
-    const result = spawnProgramSync(process.execPath, ["--input-type=module", "-e", script], { windowsHide: false, encoding: "utf8" });
+    const result = spawnProgramSync(process.execPath, [...SOURCE_HOST, script], { windowsHide: false, encoding: "utf8" });
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
     expect(existsSync(mine)).toBe(false);
@@ -353,6 +392,154 @@ describe("a wait with real processes", () => {
     expect(holds(file)).toBe(false);
     expect(readFileSync(file, "utf8")).toBe(other);
   });
+});
+
+describe("the end of a wait", () => {
+  const policy: WaitPolicy = { ...POLICY, pauseMs: 60_000, tries: 2 };
+  const capture = captureTelemetry();
+  let unregister: () => void;
+  beforeEach(() => {
+    unregister = capture.register();
+  });
+  afterEach(async () => {
+    unregister();
+    await capture.reset();
+  });
+  afterAll(() => capture.shutdown());
+  /** This function gives the end of each wait, from the histogram. */
+  const ends = async (): Promise<unknown[]> => (await capture.metricPoints()).filter((point) => point.name === FILE_LOCK_WAIT).map((point) => point.attributes[FILE_LOCK_ATTRIBUTES.outcome]);
+
+  it("comes at once with an abort, and it is no error", async () => {
+    const file = join(temp(), "x.lock");
+    writeFileSync(file, lockText(owner({ pid: 4_000_008 })));
+    const stop = new AbortController();
+    const wait = acquireLockAsync(file, { ...policy, signal: stop.signal }, () => true);
+    stop.abort(new Error("no more need"));
+    await expect(wait).rejects.toThrow("no more need");
+    expect(await ends()).toEqual(["abandoned"]);
+    // A signal that aborted before the wait: no lock
+    const free = join(temp(), "y.lock");
+    await expect(acquireLockAsync(free, { ...policy, signal: stop.signal })).rejects.toThrow("no more need");
+    expect(existsSync(free)).toBe(false);
+  });
+
+  it("has a point of the histogram when a function of the caller throws", async () => {
+    const file = join(temp(), "x.lock");
+    writeFileSync(file, lockText(owner({ pid: 4_000_008 })));
+    const fail = (): never => {
+      throw new TypeError("a broken question");
+    };
+    await expect(acquireLockUnless(file, policy, fail, () => true)).rejects.toThrow("a broken question");
+    expect(await ends()).toEqual(["error"]);
+  });
+});
+
+describe("withFileLock with long work", () => {
+  const policy: WaitPolicy = { staleMs: 200, checkAfterMs: 100_000, pauseMs: 5, tries: 1000 };
+  const busy = (): Error => new Error("busy");
+
+  it("renews the time of its lock, so the lock does not go at the stale time", async () => {
+    const file = join(temp(), "x.lock");
+    let ages: number[] = [];
+    await withFileLock(file, policy, async () => {
+      age(file, 150);
+      expect(await until(() => readLock(file).kind === "owner" && (readLock(file) as { ageMs: number }).ageMs < 100)).toBe(true);
+      age(file, 150);
+      expect(await until(() => (readLock(file) as { ageMs: number }).ageMs < 100)).toBe(true);
+      ages = [(readLock(file) as { ageMs: number }).ageMs];
+    }, busy);
+    expect(ages).toHaveLength(1);
+    expect(existsSync(file)).toBe(false);
+  }, 20_000);
+
+  it("aborts the signal of the work when another holder took the lock, and leaves the lock of that holder", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const file = join(temp(), "x.lock");
+      const other = lockText(owner({ pid: 4_000_009 }));
+      const reason = await withFileLock(file, policy, async (lost) => {
+        writeFileSync(file, other);
+        await new Promise<void>((resolve) => lost.addEventListener("abort", () => resolve(), { once: true }));
+        return (lost.reason as Error).message;
+      }, busy);
+      expect(reason).toContain("is lost");
+      expect(readFileSync(file, "utf8")).toBe(other);
+      expect((await capture.logRecords()).map((record) => record.eventName)).toEqual([FILE_LOCK_LOST_EVENT]);
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
+  }, 20_000);
+
+  it("takes two spellings of one path as one lock", async () => {
+    const file = join(temp(), "x.lock");
+    const events: string[] = [];
+    const work = (name: string) => async (): Promise<void> => {
+      events.push(name);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      events.push(name);
+    };
+    await Promise.all([withFileLock(file, { ...policy, tries: 0 }, work("a"), busy), withFileLock(relative(process.cwd(), file), { ...policy, tries: 0 }, work("b"), busy)]);
+    expect(events).toEqual(["a", "a", "b", "b"]);
+  });
+
+  it("lets a caller leave the line at an abort, and the next caller still waits for the work", async () => {
+    const file = join(temp(), "x.lock");
+    const stop = new AbortController();
+    let finish: () => void = () => undefined;
+    const events: string[] = [];
+    const first = withFileLock(file, policy, async () => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      events.push("first ends");
+    }, busy);
+    const second = withFileLock(file, { ...policy, signal: stop.signal }, async () => void events.push("second"), busy);
+    const third = withFileLock(file, { ...policy, tries: 0 }, async () => void events.push("third"), busy);
+    await until(() => holds(file));
+    stop.abort(new Error("left"));
+    await expect(second).rejects.toThrow("left");
+    finish();
+    await Promise.all([first, third]);
+    expect(events).toEqual(["first ends", "third"]);
+  });
+});
+
+describe("the race of real processes", () => {
+  // Each process adds 1 to a number in a file, `rounds` times under the lock. The plan kills some of them while they hold the lock.
+  const HOST = (file: string, counter: string, rounds: number, killAt: number): string =>
+    [
+      `import { withFileLock } from ${JSON.stringify(new URL("./lock.ts", import.meta.url).href)};`,
+      `import { readFileSync, writeFileSync } from "node:fs";`,
+      `const policy = { staleMs: 120000, checkAfterMs: 10000, pauseMs: 1, tries: 100000 };`,
+      `for (let round = 0; round < ${rounds}; round++) await withFileLock(${JSON.stringify(file)}, policy, async () => {`,
+      `  const count = Number(readFileSync(${JSON.stringify(counter)}, "utf8"));`,
+      `  if (round === ${killAt}) process.kill(process.pid, "SIGKILL");`,
+      `  await new Promise((resolve) => setTimeout(resolve, count % 3));`,
+      `  writeFileSync(${JSON.stringify(counter)}, String(count + 1));`,
+      `}, () => new Error("busy"));`,
+    ].join("\n");
+
+  it("loses no addition, also when a holder is killed", async () => {
+    const plan = fc.array(fc.record({ rounds: fc.integer({ min: 5, max: 25 }), killAt: fc.integer({ min: -3, max: 10 }) }), { minLength: 3, maxLength: 4 });
+    await fc.assert(
+      fc.asyncProperty(plan, async (processesOf) => {
+        const dir = temp();
+        const counter = join(dir, "count");
+        writeFileSync(counter, "0");
+        const codes = await Promise.all(
+          processesOf.map(({ rounds, killAt }) => {
+            const child = spawnProgram(process.execPath, [...SOURCE_HOST, HOST(join(dir, "x.lock"), counter, rounds, killAt)], { windowsHide: true, stdio: ["ignore", "ignore", "inherit"] });
+            children.push(child);
+            return new Promise((resolve) => child.once("exit", (code) => resolve(code)));
+          }),
+        );
+        const killed = processesOf.map(({ rounds, killAt }) => killAt >= 0 && killAt < rounds);
+        expect(codes.map((code) => code === 0)).toEqual(killed.map((each) => !each));
+        expect(Number(readFileSync(counter, "utf8"))).toBe(processesOf.reduce((sum, { rounds, killAt }, at) => sum + (killed[at] ? killAt : rounds), 0));
+      }),
+      { seed: 1227, numRuns: 4, endOnFailure: true },
+    );
+  }, 60_000);
 });
 
 describe("withFileLock", () => {

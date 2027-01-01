@@ -88,15 +88,28 @@ export function knownSecrets({ command = "", args = [], env = {}, input, secrets
   return [...new Set([...found.filter((secret) => secret.length >= SECRET_MIN), ...secrets])];
 }
 
+/** This function gives a text with the known secrets and the names of home folders removed, and with no codes of a terminal. */
+function safeText(output: string, sources: CommandSecrets): string {
+  // A colour code can divide a secret, so the codes go first
+  return redactHomeFolders(redactSecretShapes(redactSecrets(stripVTControlCharacters(output), knownSecrets(sources)), { shapes: SHAPES }));
+}
+
+/**
+ * This function gives the last lines of an output that are not empty, at most `count`, with the known secrets and the names of
+ * home folders removed. It gives undefined for an output with no words. An error of a process that did not get ready has them.
+ */
+export function lastWords(output: string, sources: CommandSecrets = {}, count = 5): string | undefined {
+  const lines = safeText(output, sources).split(/[\r\n]+/).filter((each) => each.trim() !== "");
+  return lines.length === 0 ? undefined : lines.slice(-count).map((line) => truncate(line.trimEnd(), FAILURE_WORDS_MAX)).join("\n");
+}
+
 /**
  * This function gives the words of an error output: its first line that is not empty, with the known secrets and the
  * names of home folders removed. It gives undefined for an output with no words.
  */
 export function failureWords(output: string, sources: CommandSecrets = {}): string | undefined {
-  // A colour code can divide a secret, so the codes go first. A secret can go over a line, so the cut of the line is last.
-  const plain = stripVTControlCharacters(output);
-  if (plain.trim() === "") return undefined;
-  const safe = redactHomeFolders(redactSecretShapes(redactSecrets(plain, knownSecrets(sources)), { shapes: SHAPES }));
-  const line = safe.split(/[\r\n]+/).find((each) => each.trim() !== "");
+  // A secret can go over a line, so the cut of the line is last
+  if (stripVTControlCharacters(output).trim() === "") return undefined;
+  const line = safeText(output, sources).split(/[\r\n]+/).find((each) => each.trim() !== "");
   return line === undefined ? undefined : truncate(line.trim(), FAILURE_WORDS_MAX);
 }

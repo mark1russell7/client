@@ -4,7 +4,7 @@
 
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FAILURE_WORDS_MAX, failureWords, knownSecrets } from "./failure-words.js";
+import { FAILURE_WORDS_MAX, failureWords, knownSecrets, lastWords } from "./failure-words.js";
 
 const SECRET = "s3cr3t-fixture";
 
@@ -28,6 +28,14 @@ describe("the words of an error output", () => {
 
   it("have no name of a home folder", () => {
     expect(failureWords("fatal: cannot change to '/home/" + "someone/work'")).toBe("fatal: cannot change to '/home/<user>/work'");
+  });
+});
+
+describe("the last words of an output", () => {
+  it("are its last lines that are not empty, with no colour code and no secret", () => {
+    expect(lastWords("one\n\u001b[31mtwo\u001b[0m\n\n  three hunter2-hunter2 \n\n", { args: ["--token=hunter2-hunter2"] }, 2)).toBe("two\n  three [secret]");
+    expect(lastWords(" \n\n")).toBeUndefined();
+    expect(lastWords("x".repeat(2 * FAILURE_WORDS_MAX))?.length).toBeLessThanOrEqual(FAILURE_WORDS_MAX);
   });
 });
 
