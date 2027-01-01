@@ -248,7 +248,7 @@ export type ShellWordsOutput = ProgramCalls;
 
 export const ShellWordsOutputSchema: z.ZodType<ShellWordsOutput> = z.looseObject({
   calls: z.array(z.array(z.string())).describe("The words of each call after the name of the program, in the order of the text"),
-  exact: z.boolean().describe("False when the text has a form that the reader does not know, or a name that bash makes at run time. Some of the calls are then no call of the program"),
+  exact: z.boolean().describe("False when the text has a form that the reader does not know, or a name that bash makes at run time. Some of the calls are then no call of the program. It is also false after too many nested wrappers, and then a call can be absent"),
 });
 
 // =============================================================================

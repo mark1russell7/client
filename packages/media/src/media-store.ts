@@ -182,6 +182,22 @@ export interface HostMediaStore extends ManagedMediaStore {
   open(name: string): Promise<MediaStatusResult | undefined>;
 }
 
+/**
+ * A media store that tells its host if it holds a file. The store of the entry `./store` is one.
+ *
+ * A host uses `has` only for its own checks. No procedure of this package uses it, because the answer tells a caller
+ * that a file exists.
+ */
+export interface CheckedMediaStore extends HostMediaStore {
+  /**
+   * This method tells if the store has the record of the complete file and each of its chunks. It reads the record, and
+   * it asks the blob store for each chunk. It reads no chunk, so a check of many large files is cheap. It does not find
+   * a chunk with bad bytes: a `read` finds that. A missing or broken record gives false. The method writes nothing, so
+   * it also operates over a byte store that only reads, for example a snapshot of a backup.
+   */
+  has(id: string): Promise<boolean>;
+}
+
 /** The kinds of the faults of a media store. */
 export type MediaStoreErrorCode =
   /**

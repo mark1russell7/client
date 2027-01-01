@@ -885,6 +885,7 @@ readGraphqlSchema: ./graphql#readGraphqlSchema
 
 GRAPHQL_LIMITS: ./graphql-face#GRAPHQL_LIMITS
 type GraphqlAnswer: ./graphql-face#GraphqlAnswer
+type GraphqlCollections: ./graphql-face#GraphqlCollections
 type GraphqlLimits: ./graphql-face#GraphqlLimits
 type GraphqlOperation: ./graphql-face#GraphqlOperation
 type GraphqlProblem: ./graphql-face#GraphqlProblem
@@ -6213,6 +6214,12 @@ export interface GraphqlAnswer {
     readonly errors?: readonly GraphqlProblem[];
 }
 
+### ./graphql-face#GraphqlCollections
+export interface GraphqlCollections {
+    readonly documents: Datastore["documents"];
+    readonly may: (container: ContainerRecord, field?: FieldRecord) => boolean;
+}
+
 ### ./graphql-face#GraphqlLimits
 export interface GraphqlLimits {
     readonly depth?: number | undefined;
@@ -6254,11 +6261,12 @@ export interface GraphqlRun {
 ### ./graphql-face#GraphqlStore
 export type GraphqlStore = Pick<Datastore, "catalog" | "query" | "data" | "capabilities"> & {
     readonly may: (use: "read" | "write", table: TableRecord, column?: ColumnRecord) => boolean;
+    readonly collections?: GraphqlCollections | undefined;
     readonly limits?: GraphqlLimits | undefined;
 };
 
 ### ./graphql-face#graphqlSchemaText
-export declare function graphqlSchemaText(store: Pick<GraphqlStore, "catalog" | "may">): string | undefined;
+export declare function graphqlSchemaText(store: Pick<GraphqlStore, "catalog" | "may" | "collections">): string | undefined;
 
 ### ./graphql-face#runGraphql
 export declare function runGraphql(store: GraphqlStore, request: GraphqlRequest, permitted: GraphqlOperation): Promise<GraphqlRun>;

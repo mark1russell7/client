@@ -55,6 +55,9 @@ export type Wrapped =
 const REDIRECTION = /^(?:\d+|\{\w+\})?(?:<<<|<<-?|<>|>>|>\||<&|>&|&>>?|<|>)/;
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 
+/** This function tells if a word starts with an expansion with no quotes. Bash makes no word, one word or many words of it. */
+export const isOpenExpansion = (raw: string): boolean => /^(?:\$(?!['"])|`)/.test(raw);
+
 /** This function tells if the words of a call of this program can name one more program. */
 export const isWrapper = (name: string): boolean => WRAPPERS.has(name) || SHELLS.has(name) || name === "eval";
 
@@ -62,8 +65,9 @@ export const isWrapper = (name: string): boolean => WRAPPERS.has(name) || SHELLS
  * This function gives what the wrapper `name` starts with these words, or undefined when it starts nothing that the text names.
  * @param words The words after the name, as bash gives them to the program.
  * @param raws The same words as they are in the text, with their quotes. A redirection has no quote before its sign: `'>log git push'` is an argument.
+ * @param empty True when each word that starts with an expansion with no quotes, for example `$OPTS`, counts as no word and as options that are complete.
  */
-export function wrappedBy(name: string, words: readonly string[], raws: readonly string[]): Wrapped | undefined {
+export function wrappedBy(name: string, words: readonly string[], raws: readonly string[], empty = false): Wrapped | undefined {
   const program = (word: number): Wrapped | undefined => (word < words.length ? { kind: "program", word } : undefined);
   const text = (word: number, cut = 0, to = words.length): Wrapped | undefined => (word < words.length ? { kind: "text", word, to, cut } : undefined);
   // `eval > f git a` has the redirection in its text, and the read of the text finds the call
@@ -80,6 +84,8 @@ export function wrappedBy(name: string, words: readonly string[], raws: readonly
     if (redirection !== undefined) {
       // The target of `> file` is the next word
       if (redirection === raw) i++;
+    } else if (empty && isOpenExpansion(raw)) {
+      continue;
     } else if (options && word === "--") {
       options = false;
     } else if (options && /^[-+]./.test(word) && !(word.startsWith("+") && !shell)) {

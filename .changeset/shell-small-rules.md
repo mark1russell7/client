@@ -22,6 +22,6 @@ These changes are new:
 - `new ProcessRegistry(options)` takes the count of the records, the grace, the drain and the clock.
 - `shell.run` and `shell.stream` take `operation`, the name of the operation for the span. The runner of `defineCliTool` gives it.
 - `parseNdjson` reads an output with one JSON document on each line.
-- `shell.run`, `shell.exec` and `shell.stream` take `inheritEnv`. `shell.stream` also takes `stdin`.
+- `shell.run`, `shell.exec` and `shell.stream` take `inheritEnv`.
 
 `node.logs` also removes the short escape codes, for example the choice of a character set. The function is the new export `stripAnsi` of `@procedures/shell/command`.

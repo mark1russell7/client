@@ -91,9 +91,9 @@
   },
   "dependencies": {
     "@mark1russell7/algebra": "^0.9.24",
-    "@mark1russell7/service": "^0.15.8",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/client": "workspace:^",
+    "polite-crawler": "^0.8.11",
     "zod": "^4.6.5"
   }
 }

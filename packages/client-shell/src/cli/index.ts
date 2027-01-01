@@ -47,6 +47,7 @@ export {
   CliToolError,
   commandFailure,
   type CliTool,
+  type StreamingCliTool,
   type CliToolOptions,
   type CliToolContext,
   type CliRunOptions,

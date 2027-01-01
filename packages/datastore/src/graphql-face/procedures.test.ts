@@ -7,6 +7,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRegistry, type ProcedureRegistry } from "@procedures/client";
 import { callIn } from "../../test/open-store.js";
+import { documentCatalog, fieldRecord } from "../../test/documents.js";
 import { openDatastore } from "../contract/index.js";
 import { memoryAdapter } from "../memory/index.js";
 import { createDatastoreModule } from "../module.js";
@@ -86,6 +87,23 @@ describe("the procedures datastore.graphql.*", () => {
     expect(signals).not.toMatch(/Secret|Ada|people\b|"age"/);
     const points = (await capture.metricPoints()).filter(({ name }) => name === DATASTORE_DURATION);
     expect(points.map(({ attributes }) => [attributes[A.method], attributes[A.outcome]])).toEqual(expect.arrayContaining([["datastore.graphql.query", "problems"], ["datastore.graphql.mutate", "problems"]]));
+  });
+
+  it("read a collection of documents, and the span counts its documents and the items of its lists", async () => {
+    const store = openDatastore({ catalog: documentCatalog({ fields: [fieldRecord("title", { type: "string" }), fieldRecord("tags", { type: "array", items: { type: "string" } })] }), adapter: memoryAdapter() });
+    await store.documents("docs").set("a", { title: "Secret", tags: ["hidden", "word"] });
+    const open: GraphqlStore = { ...store, catalog: store.catalog, may: () => false };
+    const host = hostOf(({ store: id }) => ({ ...open, ...(id === "shop" && { collections: { documents: store.documents, may: () => true } }) }));
+    expect(await callIn<GraphqlSchemaOutput>(host, "datastore.graphql.schema", { store: "shop" })).toMatchObject({ ok: true, schema: expect.stringContaining("tags: [String]!") });
+    // A host that gives no rule for the collections shows none of them
+    expect(await callIn(host, "datastore.graphql.schema", { store: "other" })).toEqual({ ok: false, code: "NOT_FOUND" });
+
+    expect(await callIn(host, "datastore.graphql.query", { store: "shop", query: "{ docs { title tags } }" })).toEqual({ data: { docs: [{ title: "Secret", tags: ["hidden", "word"] }] } });
+    const span = await spanOf("datastore.graphql.query");
+    expect(span.attributes).toMatchObject({ [A.graphqlOperation]: "query", [A.graphqlDepth]: 2, [A.rows]: 3 });
+    const inner = (await capture.spans()).filter(({ name }) => name === "datastore.query");
+    expect(inner.map(({ parentSpanContext }) => parentSpanContext?.spanId)).toEqual([span.spanContext().spanId, span.spanContext().spanId]);
+    expect(JSON.stringify((await capture.spans()).map(({ name, attributes, events }) => [name, attributes, events]))).not.toMatch(/Secret|hidden|title|tags/);
   });
 
   it("give a fault of the store to the caller, and the span has the error", async () => {

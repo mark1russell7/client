@@ -43,7 +43,7 @@ npm install @procedures/shell
 - **shell.run** - Spawn processes with arguments (no shell interpretation, safer)
 - **shell.exec** - Execute command strings via shell (supports pipes, redirects)
 - **shell.which** - Find command paths cross-platform
-- **shell.stream** - Run a command with arguments, and give each output line while it runs
+- **shell.stream** - Run a command with arguments, and give each output line while it runs. `stdin` is the text that the program reads
 - **shell.parse** - Read a command line into argument lists, with no shell
 - **shell.estimate** - Estimate the process starts of a command text
 - **shell.words** - Read the words of each call of a program in a command text
@@ -131,7 +131,7 @@ A name that bash makes at run time, for example `$TOOL a`, reads as a call of ea
 
 A program that a wrapper starts is a call: `env git`, `sudo -u me git`, `timeout 5 git`, `xargs git`, `eval "git a"` and `sh -c 'git a'`. Some forms stay hidden, so a guard does not rely on this function alone. Examples are a script that starts `git`, `find . -exec git`, `ssh host git` and a text that a pipe gives to `sh`. The doc comment of `programCalls` has the full list.
 
-The readers know quotes, comments, arithmetic, substitutions, here-strings and here-documents. For another form, for example a quote with no end, they hide no text after it. Thus a guard sees too many calls, not too few. The field `exact` of `readCommandText`, `readProgramCalls` and `estimateStarts` is then `false`. `readProgramCalls(text, program)` gives `{ calls, exact }`.
+The readers know quotes, comments, arithmetic, substitutions, here-strings and here-documents. For another form, for example a quote with no end, they hide no text after it. Thus a guard sees too many calls, not too few. The field `exact` of `readCommandText`, `readProgramCalls` and `estimateStarts` is then `false`. After more than 8 nested wrappers, `exact` is also `false`, and a call can be absent. So a guard does not allow a command only because a result that is not exact has no call. `readProgramCalls(text, program)` gives `{ calls, exact }`.
 
 #### The end of a command
 
@@ -599,7 +599,7 @@ await client.exec(["shell", "words"], { command: "git log -3 | head", program: "
 // { calls: [["log", "-3"]], exact: true }
 ```
 
-A name that is an argument, or that is in the text of a quote, is no call. The field `exact` is `false` when some of the calls are not sure. The function `readProgramCalls` of `@procedures/shell/estimate` gives the same result without a client.
+A name that is an argument, or that is in the text of a quote, is no call. The field `exact` is `false` when some of the calls are not sure, or when too many nested wrappers end the read. The function `readProgramCalls` of `@procedures/shell/estimate` gives the same result without a client.
 
 ---
 
@@ -673,6 +673,7 @@ const result = await docker.run(["ps", "--filter", docker.arg("filter", input.fi
 ```
 
 - `run` and `runJson` give a failed result and do not throw. `output` and `json` throw the error of the tool.
+- `stream` gives each output line while the program runs, then one `exit` item with the exit code. It uses `shell.stream`, and the program ends when the reader stops.
 - `output` and `json` also throw for a command that something stopped, when it exited with 0 or gave a part of its JSON. They throw for an output that `shell.run` cut at its limit too. Their `CliToolError` has the cause in `end`, for example `end.timedOut`.
 - `answerCode(result)` gives the exit code only for a program that ended by itself. `commandFailure(what, result)` makes a `CliToolError` with the cause in its words.
 - `resolve` finds the program at each command. `nodeScript()`, `execPathProgram()` and `findInPath()` help to find a script of a `.cmd` file.

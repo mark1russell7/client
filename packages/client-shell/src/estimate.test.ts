@@ -432,8 +432,24 @@ describe("a program that a wrapper starts", () => {
   });
 
   it.each(["env $TOOL a", 'sh -c "$TOOL a"', "sudo 'git' \"$X\"; eval \"git a 'b\""])("is not sure of a run-time name or a text with no end in %j", (text) => {
-    const { calls } = readProgramCalls(text, "git");
+    const { calls, exact } = readProgramCalls(text, "git");
     expect(calls.length).toBeGreaterThan(0);
+    expect(exact).toBe(false);
+  });
+
+  it.each<[string, string[]]>([
+    ["timeout $OPTS 5 git a", ["a"]],
+    ["flock $(opts) x.lock git a", ["a"]],
+    ["bash $FLAGS -c 'git a'", ["a"]],
+    ["sudo $OPTS git a", ["a"]],
+  ])("finds the call after an expansion that can have no words or many words in %j, and it is not sure", (text, call) => {
+    const { calls, exact } = readProgramCalls(text, "git");
+    expect(calls).toContainEqual(call);
+    expect(exact).toBe(false);
+  });
+
+  it("is sure of a wrapper whose expansion is the value that it needs", () => {
+    expect(readProgramCalls('timeout $TIME git a; timeout "$TIME" git b; env X=1 git $ARGS', "git")).toEqual({ calls: [["a"], ["b"], ["$ARGS"]], exact: true });
   });
 
   it("tells that it stops after 8 wrappers", () => {

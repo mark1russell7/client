@@ -14,16 +14,16 @@
  * reason `host-not-allowed`.
  *
  * On some machines, a public name resolves to a loopback address for a time. After an answer with
- * only such addresses, the check looks the name up again for at most 30 seconds (`lookup-again.ts`).
+ * only such addresses, the check looks the name up again for at most 30 seconds (`polite-crawler/lookup`).
  * It does not connect to a loopback address, and a last answer with only such addresses is a refusal.
  * A name of `allow` keeps its loopback addresses. With `loopbackNames: false`, a public name of `allow` gets the new lookups too.
  */
 
 import { lookup } from "node:dns/promises";
-import type { Clock } from "@mark1russell7/algebra/clock";
+import { delay, realClock, type Clock } from "@mark1russell7/algebra/clock";
 import { InvocationError, type ProcedurePath } from "@procedures/client";
 import { formatAddress, isLocalName, parseAddress, parseRange, rangeHas, specialClass, type AddressBytes, type AddressRange } from "./address.js";
-import type { LookupAnswer } from "./lookup-again.js";
+import type { LookupAnswer } from "polite-crawler/lookup";
 
 /** The reason of the `FORBIDDEN` error for a host that the policy does not allow. */
 export const HOST_NOT_ALLOWED = "host-not-allowed";
@@ -67,6 +67,9 @@ export interface HostPolicyOptions {
   /** The random part of each wait: a number from 0 up to 1. The default is `Math.random`. */
   readonly random?: (() => number) | undefined;
 }
+
+/** The scope name of the metric and the records of the host check. */
+export const HOST_LOOKUP_SCOPE = "@procedures/http";
 
 /** The default and the largest value of `loopbackWaitMs`. */
 export const MAX_LOOPBACK_WAIT_MS = 30_000;
@@ -211,7 +214,7 @@ function isPublicName(hostname: string): boolean {
 function examineAnswer(policy: HostPolicy, hostname: string, port: number, resolved: readonly ResolvedAddress[]): HostAnswer {
   const addresses = resolved.map((entry) => entry.address);
   const named = nameAllowed(policy, hostname, port);
-  if (named && (policy.loopbackNames !== false || !isPublicName(hostname))) return { addresses, allowed: resolved, refusals: [], usable: true, loopback: false };
+  if (named && (policy.loopbackNames !== false || !isPublicName(hostname))) return { addresses, allowed: resolved, refusals: [], usable: true };
   const allowed: ResolvedAddress[] = [];
   const refusals: string[] = [];
   let loopback = true;
@@ -225,7 +228,7 @@ function examineAnswer(policy: HostPolicy, hostname: string, port: number, resol
     else refusals.push(refusal);
     if (refusal === undefined || !own) loopback = false;
   }
-  return { addresses, allowed, refusals, usable: allowed.length > 0, loopback };
+  return { addresses, allowed, refusals, usable: allowed.length > 0, wrong: loopback ? "loopback" : undefined };
 }
 
 /** The words of an error for the source of the addresses and the count of the lookups. */
@@ -270,11 +273,20 @@ export async function checkHost(policy: HostPolicy, url: URL, procedure: Procedu
   let answer = await lookUp();
   let lookups = 1;
   let elapsedMs = 0;
-  const { loopbackWaitMs: limitMs = MAX_LOOPBACK_WAIT_MS, clock, random } = policy;
-  if (answer.loopback && limitMs > 0 && (policy.publicHosts || nameAllowed(policy, hostname, port)) && isPublicName(hostname)) {
+  const { loopbackWaitMs: limitMs = MAX_LOOPBACK_WAIT_MS, clock = realClock, random } = policy;
+  if (answer.wrong === "loopback" && limitMs > 0 && (policy.publicHosts || nameAllowed(policy, hostname, port)) && isPublicName(hostname)) {
     // Only this path needs the retry and its telemetry
-    const { lookUpAgain } = await import("./lookup-again.js");
-    ({ answer, lookups, elapsedMs } = await lookUpAgain({ hostname, first: answer, lookUp, limitMs, clock, random, ...options }));
+    const { lookUpAgain } = await import("polite-crawler/lookup");
+    ({ answer, lookups, elapsedMs } = await lookUpAgain({
+      hostname,
+      first: answer,
+      lookUp,
+      limitMs,
+      clock: { now: () => clock.now(), sleep: (ms, signal) => delay(clock, ms, signal) },
+      random,
+      scope: HOST_LOOKUP_SCOPE,
+      ...options,
+    }));
   }
   if (!answer.usable) {
     throw hostNotAllowed(procedure, `the host ${hostname} of ${what} is not allowed: ${answer.refusals.join(", ")} (${lookupWords(policy, lookups, elapsedMs)})`);

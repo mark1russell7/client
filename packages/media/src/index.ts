@@ -77,6 +77,7 @@ export {
   isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
+  type CheckedMediaStore,
   type HostMediaStore,
   type ManagedMediaStore,
   type MediaChunkResult,

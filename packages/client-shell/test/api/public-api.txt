@@ -104,6 +104,7 @@ type SpawnOptions: .#SpawnOptions
 type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
+type StreamingCliTool: .#StreamingCliTool
 TRACE_ENV: .#TRACE_ENV
 answerCode: .#answerCode
 buildArgv: .#buildArgv
@@ -296,6 +297,7 @@ type OtherProgram: .#OtherProgram
 type ProgramEnv: .#ProgramEnv
 ProgramMissingError: .#ProgramMissingError
 type ProgramSpec: .#ProgramSpec
+type StreamingCliTool: .#StreamingCliTool
 answerCode: .#answerCode
 buildArgv: .#buildArgv
 cliArg: .#cliArg
@@ -1025,6 +1027,11 @@ export interface StreamCommandOptions extends SpawnOptions {
     encoding?: BufferEncoding | undefined;
 }
 
+### .#StreamingCliTool
+export interface StreamingCliTool extends CliTool {
+    stream(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): AsyncGenerator<ShellStreamItem, void, undefined>;
+}
+
 ### .#TRACE_ENV
 export declare const TRACE_ENV: {
     readonly traceparent: "TRACEPARENT";
@@ -1069,7 +1076,7 @@ export declare const commandOutcomeFields: CommandOutcomeFields;
 export declare function createLineSplitter(options?: LineSplitterOptions): LineSplitter;
 
 ### .#defineCliTool
-export declare function defineCliTool(options: CliToolOptions): CliTool;
+export declare function defineCliTool(options: CliToolOptions): StreamingCliTool;
 
 ### .#endCommand
 export declare function endCommand(child: ChildProcess, options?: EndCommandOptions): void;

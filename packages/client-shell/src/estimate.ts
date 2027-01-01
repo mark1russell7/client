@@ -11,14 +11,15 @@
  * not in the text.
  *
  * Each function reads the tokens of `command-text.ts`. For a form that the tokenizer does not know, the functions hide no text and
- * count too many calls, not too few. The field `exact` of a result is then false.
+ * count too many calls, not too few. The field `exact` of a result is then false. It is also false when the limit of the nested
+ * wrappers ends the read. Only then can a call be absent from a result that is not exact.
  *
  * This entry has no Node built-in and registers nothing. It reads text, and it starts no program.
  */
 
 import { escapeRegExp } from "@mark1russell7/text";
 import { ansiText, LEAD_WORDS, scanCommand, type CommandScan, type CommandWord } from "./command-text.js";
-import { isWrapper, wrappedBy } from "./wrapper-words.js";
+import { isOpenExpansion, isWrapper, wrappedBy } from "./wrapper-words.js";
 
 /** The bash builtins and keywords: a command with one of these names starts no program. */
 export const BASH_BUILTINS: ReadonlySet<string> = new Set([
@@ -53,7 +54,7 @@ export interface CommandText {
 export interface ProgramCalls {
   /** The words of each call after the name of the program, in the order of the text. */
   readonly calls: string[][];
-  /** False when the text has a form that the tokenizer does not know, or a name that bash makes at run time. Some of the calls are then no call of the program. */
+  /** False when the text has a form that the tokenizer does not know, or a name that bash makes at run time. Some of the calls are then no call of the program. It is also false after too many nested wrappers, and then a call can be absent. */
   readonly exact: boolean;
 }
 
@@ -283,16 +284,27 @@ interface InnerCommand {
   readonly from: number;
   /** True when the command is a part of the outer text, so an index in it has a place in the outer text. */
   readonly same: boolean;
+  /** True when the command is there only if an expansion before it has no words, for example `$OPTS` of `timeout $OPTS 5 git a`. */
+  readonly maybe: boolean;
 }
 
-/** This function gives the command in the arguments of a wrapper, or undefined. `at` is the index after the name of the wrapper. */
-function innerCommand(cmd: string, wrapperName: string, at: number, limit: number): InnerCommand | undefined {
+/**
+ * This function gives the command in the arguments of a wrapper. `at` is the index after the name of the wrapper. An expansion with
+ * no quotes can be the value that the wrapper needs, or only options. Then the function gives the command of each of the two cases.
+ */
+function innerCommands(cmd: string, wrapperName: string, at: number, limit: number): InnerCommand[] {
   const { words, end, froms } = wordsTo(cmd, at, limit);
-  const wrapped = wrappedBy(wrapperName, words.slice(0, froms.length), froms.map((from, i) => cmd.slice(from, froms[i + 1] ?? end)));
-  if (wrapped === undefined) return undefined;
-  const from = froms[wrapped.word]!;
-  if (wrapped.kind === "program") return { text: cmd.slice(from, end), from, same: true };
-  return { text: argumentText(cmd, from, froms[wrapped.to] ?? end).slice(wrapped.cut).trimEnd(), from, same: false };
+  const raws = froms.map((from, i) => cmd.slice(from, froms[i + 1] ?? end));
+  const commandOf = (empty: boolean): InnerCommand[] => {
+    const wrapped = wrappedBy(wrapperName, words.slice(0, froms.length), raws, empty);
+    if (wrapped === undefined) return [];
+    const from = froms[wrapped.word]!;
+    if (wrapped.kind === "program") return [{ text: cmd.slice(from, end), from, same: true, maybe: empty }];
+    return [{ text: argumentText(cmd, from, froms[wrapped.to] ?? end).slice(wrapped.cut).trimEnd(), from, same: false, maybe: empty }];
+  };
+  const first = commandOf(false);
+  if (!raws.some(isOpenExpansion)) return first;
+  return [...first, ...commandOf(true).filter(({ from }) => from !== first[0]?.from)];
 }
 
 /** This function gives the calls in the order of their places. */
@@ -315,8 +327,7 @@ function readCalls(cmd: string, name: string, { depth, base, seen, budget: reads
       const wrapperName = nameOf(word.text);
       // After a form that is not known, each name is a call already
       if (word.wildAt < 0 && word.to <= limit && isWrapper(wrapperName)) {
-        const command = innerCommand(cmd, wrapperName, word.to, limit);
-        if (command !== undefined) inner.push(command);
+        inner.push(...innerCommands(cmd, wrapperName, word.to, limit));
       }
       const sure = (word.wildAt < 0 && nameOf(word.text) === name) || nameOf(raw) === name;
       if (!sure && !canBe(word, name)) continue;
@@ -335,14 +346,14 @@ function readCalls(cmd: string, name: string, { depth, base, seen, budget: reads
     return [at, words];
   }));
   // The texts come last: `scanCommand` keeps the tokens of one text only
-  for (const { text, from, same } of inner) {
+  for (const { text, from, same, maybe } of inner) {
     if (depth >= MAX_WRAPPERS || reads.left < text.length) {
       exact = false;
       continue;
     }
     reads.left -= text.length;
     const result = readCalls(text, name, { depth: depth + 1, base: same ? base + from : 0, seen: same ? seen : new Set(), budget: reads });
-    if (!result.exact) exact = false;
+    if (!result.exact || (maybe && result.calls.length > 0)) exact = false;
     for (const [i, call] of result.calls.entries()) {
       // The calls of a text of its own have places between two indexes, in their order
       const at = from + (same ? call.at : (i + 1) / (result.calls.length + 1));
