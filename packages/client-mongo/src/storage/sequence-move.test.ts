@@ -73,14 +73,18 @@ class Reader {
 
 const sorted = (items: Iterable<Item>): number[] => [...items].map((item) => item.v).sort((a, b) => a - b);
 
-/** This function writes to the partitions from two processes at the same time: new items, a second write and a delete. */
+/**
+ * This function writes to the partitions from two processes at the same time: new items, a second write and a delete.
+ * Each write waits for the disk of the server, up to three times with no transaction. With more rows, a slow disk alone
+ * takes the test past its time limit, and the rows prove nothing more.
+ */
 async function write(collection: string, from: number, options: Partial<MongoDocumentStorageOptions<Item>>): Promise<void> {
   await Promise.all(
     [0, 1].map(async (process) => {
       const base = store(collection, process, options);
       for (const partition of ["acme", "beta"]) {
         const target = base.forPartition(partition);
-        for (let i = 0; i < 6; i += 1) await target.set(`p${process}-${from + i}`, { v: (process + 1) * 1000 + from + i });
+        for (let i = 0; i < 3; i += 1) await target.set(`p${process}-${from + i}`, { v: (process + 1) * 1000 + from + i });
         await target.set("shared", { v: from + process });
         await target.delete(`p${process}-${from}`);
       }

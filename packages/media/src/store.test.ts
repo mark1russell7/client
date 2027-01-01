@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { blobStore, folderBytes, memoryBytes, readChunks, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
+import { blobStore, folderBytes, memoryBytes, readChunks, type BlobStore, type ByteStore, type StoredBytes } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { createRegistry, effectsOf, invokePath, outputValue } from "@procedures/client";
 import { encodeBase64 } from "@mark1russell7/text/base64";
@@ -466,6 +466,78 @@ describe("the open of a host", () => {
     const store = mediaStore(await folderStore());
     expect(await store.open("nothing")).toBeUndefined();
     await expect(store.open("../shelf-7")).rejects.toThrow(RangeError);
+  });
+});
+
+describe("the check of a host", () => {
+  /** A byte store that only reads, as the view of a snapshot of a backup. It records each key that a caller gets. */
+  function readOnly(bytes: ByteStore, got: string[]): ByteStore {
+    const refuse = async (): Promise<never> => {
+      throw new Error("This byte store only reads");
+    };
+    return {
+      label: "view",
+      get: async (key) => {
+        got.push(key);
+        return bytes.get(key);
+      },
+      has: (key) => bytes.has(key),
+      keys: (prefix) => bytes.keys(prefix),
+      put: refuse,
+      delete: refuse,
+    };
+  }
+
+  /** A store with one complete file of three chunks, and the keys of its blobs. */
+  async function complete() {
+    const source = memoryBytes();
+    const bytes = bytesOf(25, 9);
+    const id = sha256Hex(bytes);
+    const store = mediaStore(blobStore(source), { chunkBytes: 10 });
+    const { token } = await store.putDocument("shelf-8", documentWith([{ path: "/photos/0", bytes }]));
+    const waiting = await store.has(id);
+    await store.putChunk(id, 0, bytes, token);
+    const blobs: string[] = [];
+    for await (const key of source.keys("blobs/")) blobs.push(key);
+    return { source, bytes, id, waiting, blobs };
+  }
+
+  it("tells that a file is there over a byte store that only reads, and gets no chunk", async () => {
+    const { source, bytes, id, waiting, blobs } = await complete();
+    expect(waiting).toBe(false);
+    expect(blobs).toHaveLength(3);
+    const got: string[] = [];
+    const view = mediaStore(blobStore(readOnly(source, got)));
+    expect(await view.has(id)).toBe(true);
+    expect(got).toEqual([`refs/media/files/${id}`]);
+    expect((await view.open("shelf-8"))?.missing).toEqual([]);
+    expect((await view.read(id)).bytes).toEqual(bytes);
+  });
+
+  it("gives false for each chunk that is not there, for a broken record and for an unknown file", async () => {
+    const { source, id, blobs } = await complete();
+    const store = mediaStore(blobStore(source));
+    for (const key of blobs) {
+      const chunk = (await source.get(key))!;
+      await source.delete(key);
+      expect(await store.has(id), key).toBe(false);
+      await source.put(key, chunk);
+    }
+    expect(await store.has(id)).toBe(true);
+    expect(await store.has(sha256Hex(bytesOf(3, 1)))).toBe(false);
+    for (const text of ["{", "{}", JSON.stringify({ id, size: 26, chunks: [] })]) {
+      await source.put(`refs/media/files/${id}`, new TextEncoder().encode(text));
+      expect(await store.has(id), text).toBe(false);
+    }
+  });
+
+  it("gives the error of the byte store, refuses a bad id, and no procedure reaches it", async () => {
+    const source = memoryBytes();
+    const down: ByteStore = { ...source, get: () => Promise.reject(new Error("The disk is away")) };
+    await expect(mediaStore(blobStore(down)).has(sha256Hex(bytesOf(3, 1)))).rejects.toThrow("The disk is away");
+    const store = mediaStore(blobStore(source));
+    await expect(store.has("../x")).rejects.toThrow(RangeError);
+    expect(createMediaModule({ store }).procedures.map(({ path }) => path.join("."))).not.toContain("media.has");
   });
 });
 

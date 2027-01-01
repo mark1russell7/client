@@ -7,6 +7,7 @@
 ## . (dist/index.d.ts): names
 
 type ByteRange: .#ByteRange
+type CheckedMediaStore: .#CheckedMediaStore
 DEFAULT_MAX_EMBEDDED_BYTES: .#DEFAULT_MAX_EMBEDDED_BYTES
 type EmbedOptions: .#EmbedOptions
 type FileText: .#FileText
@@ -276,6 +277,11 @@ officeXmlText: ./text#officeXmlText
 export interface ByteRange {
     readonly start: number;
     readonly end: number;
+}
+
+### .#CheckedMediaStore
+export interface CheckedMediaStore extends HostMediaStore {
+    has(id: string): Promise<boolean>;
 }
 
 ### .#DEFAULT_MAX_EMBEDDED_BYTES
@@ -1325,7 +1331,7 @@ export interface MediaStoreOptions {
 }
 
 ### ./store#mediaStore
-export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): HostMediaStore;
+export declare function mediaStore(blobs: BlobStore, options?: MediaStoreOptions): CheckedMediaStore;
 
 ### ./text#FileTextOptions
 export interface FileTextOptions {

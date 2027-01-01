@@ -143,6 +143,7 @@ export const ShellStreamInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   timeout: z.ZodOptional<z.ZodNumber>;
+  stdin: z.ZodOptional<z.ZodString>;
   answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }> = z.object({
   command: z.string().describe("The program to start (no shell: arguments go in args)"),
@@ -150,6 +151,8 @@ export const ShellStreamInputSchema: z.ZodObject<{
   cwd: z.string().optional().describe("Working directory"),
   env: z.record(z.string(), z.string()).optional().describe("Environment variables (added to the environment of the host)"),
   timeout: z.number().min(0).optional().describe("Timeout in milliseconds. At the timeout, the program and its children end. 0 is no limit."),
+  /** Text to write to stdin. Without it, stdin is empty. */
+  stdin: z.string().optional().describe("Text to write to stdin. Without it, stdin is empty."),
   answerExitCodes,
 });
 

@@ -22,8 +22,8 @@ export const GraphqlSchemaInputSchema: z.ZodType<GraphqlSchemaInput> = z.strictO
 
 /** The output schema of `datastore.graphql.schema`. */
 export const GraphqlSchemaOutputSchema: z.ZodType<GraphqlSchemaOutput> = z.discriminatedUnion("ok", [
-  z.object({ ok: z.literal(true), schema: z.string().describe("The schema in the GraphQL schema language. It has only the tables and the columns that the caller can read") }),
-  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the caller can read no table of it") }),
+  z.object({ ok: z.literal(true), schema: z.string().describe("The schema in the GraphQL schema language. It has only the tables, the collections and the fields that the caller can read") }),
+  z.object({ ok: z.literal(false), code: z.literal("NOT_FOUND").describe("The host gives no store with this id to this caller, or the caller can read no table and no collection of it") }),
 ]) as unknown as z.ZodType<GraphqlSchemaOutput>;
 
 /** The input schema of `datastore.graphql.query` and `datastore.graphql.mutate`. */

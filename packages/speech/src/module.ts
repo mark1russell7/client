@@ -1,7 +1,7 @@
 /**
  * The procedures of @procedures/speech as data. An import of this file registers nothing. The
  * module of `@procedures/shell` is necessary for this module: each procedure starts its program
- * through `shell.run`.
+ * through `shell.run` or `shell.stream`.
  *
  * Scaffold a procedure with: mark procedure new <name> --path packages/speech
  */
@@ -18,6 +18,7 @@ import {
   type ProcedureModule,
 } from "@procedures/client";
 import shellModule from "@procedures/shell/module";
+import { speechSayProcedure } from "./procedures/speech/say.js";
 import { speechTranscribe } from "./procedures/speech/transcribe.js";
 import { createSpeechRunner, type SpeechHostOptions } from "./run.js";
 import { SpeechTranscribeInputSchema, SpeechTranscribeOutputSchema, type SpeechTranscribeInput, type SpeechTranscribeOutput } from "./types.js";
@@ -53,7 +54,7 @@ export function createSpeechProcedures(options: SpeechHostOptions = {}): AnyProc
     })
     .handler(async (input: SpeechTranscribeInput, ctx: ProcedureContext): Promise<SpeechTranscribeOutput> => speechTranscribe(input, ctx, runner))
     .build();
-  return [transcribe];
+  return [transcribe, speechSayProcedure(options.say)];
 }
 
 /** The procedures with the default settings: the search finds the engine and the model at each call. */

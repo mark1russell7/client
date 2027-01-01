@@ -1,9 +1,37 @@
 {
   "homes": {
     "@mark1russell7/conventions": {
+      "./commit-gate": {
+        "item": "check-part-entries",
+        "reason": "Its functions are the parts of the gate of a commit. Two of them give a function, and the others give data. No procedure covers them yet, and a later wrap of the entry gives them."
+      },
+      "./home-shape-measure": {
+        "item": "check-part-entries",
+        "reason": "Its functions measure the rule of the home shapes on a list of changes, and each takes and gives data. No procedure covers them yet, and a later wrap of the entry gives them."
+      },
+      "./hot-spots": {
+        "item": "check-part-entries",
+        "reason": "Its functions rank the files that many pull requests change, and each takes and gives data. No procedure covers them yet, and a later wrap of the entry gives them."
+      },
+      "./import-closure": {
+        "kind": "callback",
+        "reason": "Its walk takes a reader of files, an object with two functions. A call of a procedure cannot give a function."
+      },
+      "./missing-package": {
+        "item": "check-part-entries",
+        "reason": "Its functions find the missing package in the text of an error, and each gives data. No procedure covers them yet, and a later wrap of the entry gives them."
+      },
       "./owners": {
         "kind": "root-entry",
         "reason": "The root entry exports each function of the entry."
+      },
+      "./procedures": {
+        "kind": "object-output",
+        "reason": "The entry has procedures of its own, with their modules and registries. A host registers these modules, so a second wrap gives nothing."
+      },
+      "./source-scan": {
+        "item": "check-part-entries",
+        "reason": "Its functions scan source files for the gates of a repository. The procedure of the home for the source gates starts four of these scans. No procedure covers them yet, and a later wrap of the entry gives them."
       }
     }
   }
