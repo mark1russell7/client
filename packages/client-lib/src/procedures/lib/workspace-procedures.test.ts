@@ -26,7 +26,8 @@ function fakeContext(calls: string[] = [], extra: Record<string, Handler> = {}):
         type: entry.isDirectory() ? "directory" : "file",
       })),
     }),
-    "fs.read.json": ({ path }) => ({ path, data: JSON.parse(readFileSync(path as string, "utf8")) }),
+    "fs.read.json": ({ path, allowMissing }) => ({ path, data: allowMissing === true && !existsSync(path as string) ? null : JSON.parse(readFileSync(path as string, "utf8")) }),
+    "fs.read": ({ path, allowMissing }) => ({ path, content: allowMissing === true && !existsSync(path as string) ? null : readFileSync(path as string, "utf8") }),
     "fs.exists": ({ path }) => ({ path, exists: existsSync(path as string) }),
     // The one pattern of these procedures: packages/*/package.json
     "fs.glob": ({ pattern, cwd }) => ({
@@ -196,6 +197,16 @@ describe("workspace lib procedures", () => {
       ]);
     });
 
+    it("gives the error of a path that the system does not let it examine, and repairs nothing", async () => {
+      const calls: string[] = [];
+      const refuse = (): never => {
+        throw Object.assign(new Error("EACCES: no access"), { code: "EACCES" });
+      };
+      makePackage(root, "a", { name: "@mark1russell7/a" });
+      await expect(libAudit({ rootPath: root, fix: true }, fakeContext(calls, { "fs.exists": refuse }))).rejects.toMatchObject({ code: "EACCES" });
+      expect(calls.filter((call) => call === "fs.write" || call === "fs.mkdir")).toEqual([]);
+    });
+
     it("skips packages/cli, the repository tool of the template", async () => {
       mkdirSync(join(root, "packages", "cli", "src"), { recursive: true });
       writeJson(join(root, "packages", "cli", "package.json"), { name: "@procedures/repo-cli" });
@@ -221,8 +232,8 @@ describe("workspace lib procedures", () => {
     function writingContext(runs: Array<{ command: string; args: string[]; cwd: string }>, fail = false): ProcedureContext {
       return fakeContext([], {
         "fs.mkdir": ({ path }) => ({ path, created: mkdirSync(path as string, { recursive: true }) !== undefined }),
-        "fs.write": ({ path, content }) => {
-          writeFileSync(path as string, content as string);
+        "fs.write": ({ path, content, mode }) => {
+          writeFileSync(path as string, content as string, { flag: mode === "create" ? "wx" : "w" });
           return { path, bytesWritten: (content as string).length };
         },
         "shell.run": (input) => {

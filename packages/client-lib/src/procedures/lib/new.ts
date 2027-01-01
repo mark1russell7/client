@@ -127,9 +127,7 @@ async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<Wor
 /** This function reads the fixed group of the client. It gives undefined when each package has a version of its own. */
 async function groupOf(rootPath: string, packageName: string, ctx: ProcedureContext): Promise<Group | undefined> {
   const configPath = join(rootPath, ".changeset", "config.json");
-  const { exists } = await ctx.client.call<{ path: string }, { exists: boolean }>(["fs", "exists"], { path: configPath });
-  if (!exists) return undefined;
-  const { data } = await ctx.client.call<{ path: string }, { data: unknown }>(["fs", "read", "json"], { path: configPath });
+  const { data } = await ctx.client.call<{ path: string; allowMissing: true }, { data: unknown }>(["fs", "read", "json"], { path: configPath, allowMissing: true });
   const config = (data ?? {}) as Record<string, unknown>;
   const joined = joinGroup(config["fixed"], packageName);
   return joined === undefined ? undefined : { configPath, config, joined };
@@ -330,9 +328,10 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
       [join(packagePath, "src", "register.ts"), registerTs(input.name, packageName)],
       [join(packagePath, "src", "types.ts"), TYPES_TS],
     ] as const) {
-      await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(
+      // The folder is new, so a file that is there belongs to another writer
+      await ctx.client.call<{ path: string; content: string; mode: "create" }, { path: string; bytesWritten: number }>(
         ["fs", "write"],
-        { path: file, content }
+        { path: file, content, mode: "create" }
       );
       created.push(file);
     }
@@ -382,10 +381,12 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
       Object.assign(pkgJson, publishFieldsOf(source.manifest, `packages/${input.name}`));
       operations.push(`Copying the publish fields of ${GROUP_PACKAGE}`);
       const licensePath = join(dirname(source.path), "LICENSE");
-      const { exists: hasLicense } = await ctx.client.call<{ path: string }, { exists: boolean }>(["fs", "exists"], { path: licensePath });
-      if (hasLicense) {
-        const { content } = await ctx.client.call<{ path: string }, { content: string }>(["fs", "read"], { path: licensePath });
-        await ctx.client.call<{ path: string; content: string }, { path: string; bytesWritten: number }>(["fs", "write"], { path: join(packagePath, "LICENSE"), content });
+      const { content } = await ctx.client.call<{ path: string; allowMissing: true }, { content: string | null }>(["fs", "read"], { path: licensePath, allowMissing: true });
+      if (content !== null) {
+        await ctx.client.call<{ path: string; content: string; mode: "create" }, { path: string; bytesWritten: number }>(
+          ["fs", "write"],
+          { path: join(packagePath, "LICENSE"), content, mode: "create" }
+        );
         created.push(join(packagePath, "LICENSE"));
       }
     }

@@ -82,7 +82,7 @@ const fsReadProcedure = createProcedure()
   .input(ReadInputSchema)
   .output(ReadOutputSchema)
   .meta({
-    description: "Read file contents",
+    description: "Read file contents. With allowMissing, a missing file gives null and no error.",
     args: ["path"],
     shorts: { encoding: "e" },
     output: "json",
@@ -96,7 +96,7 @@ const fsWriteProcedure = createProcedure()
   .input(WriteInputSchema)
   .output(WriteOutputSchema)
   .meta({
-    description: "Write content to file",
+    description: "Write content to a file. The mode write replaces the file in one step, and the mode create refuses an existing file (EEXIST).",
     args: ["path", "content"],
     shorts: { encoding: "e", mode: "m" },
     output: "json",
@@ -111,7 +111,7 @@ const fsExistsProcedure = createProcedure()
   .input(ExistsInputSchema)
   .output(ExistsOutputSchema)
   .meta({
-    description: "Check if file or directory exists",
+    description: "Check if a file or directory exists. A path that the system does not let it examine is an error, and not false.",
     args: ["path"],
     shorts: {},
     output: "json",
@@ -212,7 +212,7 @@ const fsGlobProcedure = createProcedure()
   .input(GlobInputSchema)
   .output(GlobOutputSchema)
   .meta({
-    description: "Find files matching glob pattern",
+    description: "Find files matching a glob pattern. The output names the folders that it could not read in skipped.",
     args: ["pattern"],
     shorts: { cwd: "c", absolute: "a", dot: "d" },
     output: "json",

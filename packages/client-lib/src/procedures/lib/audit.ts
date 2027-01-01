@@ -45,19 +45,10 @@ export const PACKAGE_TEMPLATE: { files: string[]; dirs: string[] } = {
  */
 const NOT_CLIENT_PACKAGES = new Set(["cli"]);
 
-/**
- * Check if path exists
- */
+/** This function tells if a path exists. A path that the system does not let it examine is an error, and not a missing path. */
 async function pathExists(pathStr: string, ctx: ProcedureContext): Promise<boolean> {
-  try {
-    const result = await ctx.client.call<{ path: string }, FsExistsOutput>(
-      ["fs", "exists"],
-      { path: pathStr }
-    );
-    return result.exists;
-  } catch {
-    return false;
-  }
+  const result = await ctx.client.call<{ path: string }, FsExistsOutput>(["fs", "exists"], { path: pathStr });
+  return result.exists;
 }
 
 /**
@@ -174,10 +165,12 @@ async function auditPackage(
         // Only fix certain files with sensible defaults
         try {
           if (file === "dependencies.json") {
-            await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(
+            // The mode create keeps a file that another writer made after the check
+            await ctx.client.call<{ path: string; content: string; mode: "create" }, FsWriteOutput>(
               ["fs", "write"],
               {
                 path: filePath,
+                mode: "create",
                 content: JSON.stringify(
                   { $schema: "./node_modules/@mark1russell7/cue/dependencies/schema.json", dependencies: ["ts", "node"] },
                   null,
@@ -187,9 +180,9 @@ async function auditPackage(
             );
             fixedFiles.push(file);
           } else if (file === ".gitignore") {
-            await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(
+            await ctx.client.call<{ path: string; content: string; mode: "create" }, FsWriteOutput>(
               ["fs", "write"],
-              { path: filePath, content: "node_modules/\ndist/\n.tsbuildinfo\n" }
+              { path: filePath, mode: "create", content: "node_modules/\ndist/\n.tsbuildinfo\n" }
             );
             fixedFiles.push(file);
           }

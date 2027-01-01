@@ -96,7 +96,7 @@ const ROWS: Record<string, Row> = {
   "fs.exists path":     { start: (path) => handlers.exists({ path }),                        answers: "ok    ok     ok      ok     refused refused ok      refused refused refused ok ok ok ok ok error" },
   "fs.readdir path":    { start: (path) => handlers.readdir({ path, recursive: false, includeStats: false }), answers: "error ok error ok refused refused ok refused refused refused ok ok ok ok error error" },
   "fs.watch path":      { start: firstChange,                                                answers: "ok    ok     error   ok     refused refused ok      refused refused refused ok ok ok ok ok error" },
-  "fs.glob cwd":        { start: (cwd) => handlers.glob({ pattern: "*", cwd, absolute: false, dot: false }), answers: "none ok none ok refused refused ok refused refused refused ok ok ok ok none error" },
+  "fs.glob cwd":        { start: (cwd) => handlers.glob({ pattern: "*", cwd, absolute: false, dot: false }), answers: "error ok error ok refused refused ok refused refused refused ok ok ok ok error error" },
   "fs.glob pattern":    { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: false }), answers: "ok ok none ok none none none refused refused refused none none refused refused refused none" },
   "fs.glob dot":        { start: (pattern) => handlers.glob({ pattern, absolute: false, dot: true }),  answers: "ok ok none ok none none none refused refused refused none none refused refused refused none" },
   "fs.write path":      { start: (path) => handlers.write({ path, content: "x", encoding: "utf8", mode: "write" }), answers: "ok error ok error refused refused error refused refused refused error error error error ok error" },

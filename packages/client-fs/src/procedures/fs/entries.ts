@@ -18,28 +18,29 @@ export interface WalkEntry {
 
 /** The options of `entriesUnder()`. */
 export interface WalkOptions {
-  /** This function tells if the walk opens a folder. Its argument is the relative path of the folder. */
-  readonly enter: (relative: string) => boolean;
-  /** With `true`, a folder that cannot be read has no entries. Without it, the walk fails. */
-  readonly skipUnreadable?: boolean;
+  /** This function tells if the walk opens a folder or a symlink. Its first argument is the relative path of the entry. */
+  readonly enter: (relative: string, path: string, entry: Dirent) => boolean | Promise<boolean>;
+  /** This function gets each folder that cannot be read, and its error. The walk then goes on. Without it, the walk fails. */
+  readonly onUnreadable?: (relative: string, error: unknown) => void;
 }
 
 /**
- * This function gives each entry under a folder, depth first. A folder comes before its entries. The
- * walk does not follow a symlink that it finds. It follows the path of the first folder.
+ * This function gives each entry under a folder, depth first. A folder comes before its entries. It
+ * follows the path of the first folder, and it follows a symlink only when `enter` tells it.
  */
 export async function* entriesUnder(folder: string, options: WalkOptions, above = ""): AsyncGenerator<WalkEntry, void, undefined> {
   let entries: Dirent[];
   try {
     entries = await readdir(folder, { withFileTypes: true });
   } catch (error) {
-    if (options.skipUnreadable === true) return;
-    throw error;
+    if (options.onUnreadable === undefined) throw error;
+    options.onUnreadable(above, error);
+    return;
   }
   for (const entry of entries) {
     const path = join(folder, entry.name);
     const relative = above === "" ? entry.name : `${above}/${entry.name}`;
     yield { path, relative, entry };
-    if (entry.isDirectory() && options.enter(relative)) yield* entriesUnder(path, options, relative);
+    if ((entry.isDirectory() || entry.isSymbolicLink()) && (await options.enter(relative, path, entry))) yield* entriesUnder(path, options, relative);
   }
 }

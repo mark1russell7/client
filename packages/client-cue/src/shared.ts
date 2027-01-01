@@ -37,7 +37,7 @@ interface FsExistsOutput {
 
 interface FsReadOutput {
   path: string;
-  content: string;
+  content: string | null;
 }
 
 interface FsWriteOutput {
@@ -64,10 +64,10 @@ export async function fileExists(path: string, ctx: ProcedureContext): Promise<b
 
 /** The content of a file, or null when the file does not exist. Other failures throw. */
 export async function readFile(path: string, ctx: ProcedureContext): Promise<string | null> {
-  if (!(await fileExists(path, ctx))) return null;
-  const result = await ctx.client.call<{ path: string; encoding?: string }, FsReadOutput>(
+  // One call, so the file cannot go away between a check and the read
+  const result = await ctx.client.call<{ path: string; encoding?: string; allowMissing: true }, FsReadOutput>(
     ["fs", "read"],
-    { path, encoding: "utf-8" }
+    { path, encoding: "utf-8", allowMissing: true }
   );
   return result.content;
 }

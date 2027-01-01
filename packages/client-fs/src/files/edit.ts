@@ -3,9 +3,10 @@
  * the text and writes it with `writeFileAtomic()`, while it holds the lock of the path.
  */
 
-import { readFile, realpath } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { writeFileAtomic, type WriteFileAtomicOptions } from "@mark1russell7/files/atomic";
+import { realPathOf } from "../root.js";
 import { sharedState } from "../shared-state.js";
 import { KeyedLock } from "./lock.js";
 
@@ -28,29 +29,48 @@ export interface EditFileResult {
 /** The function that changes the text. It gives the new text, or `undefined` to write nothing. */
 export type EditTransform<Current> = (current: Current) => string | undefined | PromiseLike<string | undefined>;
 
+/** The error code of a file whose bytes are not correct UTF-8. */
+export const NOT_UTF8 = "ERR_FS_NOT_UTF8";
+
 /**
- * The key of the lock of a path. The key is absolute, with the real path of the folder. On Windows,
- * the case of the letters is not significant. The function does not follow a symlink of the file.
+ * The key of the lock of a path: the real path of the file that a write changes. So a symlink and its file have one key, also
+ * when the file does not exist. On Windows, the case of the letters is not significant.
  */
 async function lockKeyOf(absolute: string): Promise<string> {
-  let folder = dirname(absolute);
+  let key = absolute;
   try {
-    folder = await realpath(folder);
+    key = await realPathOf(absolute);
   } catch {
-    // A folder that does not exist keeps its path. The write then fails.
+    // For example a symlink that leads to itself. The read then gives the error of the path.
   }
-  const key = join(folder, basename(absolute));
   return process.platform === "win32" ? key.toLowerCase() : key;
+}
+
+/**
+ * This function decodes the bytes of a file. Bytes that are not correct UTF-8 give an error with the code `ERR_FS_NOT_UTF8`.
+ * Without the error, the write of the edit stores a replacement character for each of them, and the old bytes are lost.
+ */
+function textOf(bytes: Buffer, encoding: BufferEncoding, path: string): string {
+  if (!/^utf-?8$/i.test(encoding)) return bytes.toString(encoding);
+  try {
+    // The byte order mark stays in the text, so the write keeps it
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch (error) {
+    const message = `editFile: the file ${JSON.stringify(path)} is not correct UTF-8. Give its encoding in the options, for example latin1.`;
+    throw Object.assign(new TypeError(message, { cause: error }), { code: NOT_UTF8, path });
+  }
 }
 
 /** The text of the file, or `undefined` when the file does not exist. Another error is an error. */
 async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<string | undefined> {
+  let bytes: Buffer;
   try {
-    return await readFile(path, { encoding });
+    bytes = await readFile(path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
   }
+  return textOf(bytes, encoding, path);
 }
 
 /**
@@ -59,7 +79,8 @@ async function readOrUndefined(path: string, encoding: BufferEncoding): Promise<
  * - The function reads the file. A missing file gives `options.initial`, or `undefined`.
  * - Then it waits for `transform` and writes its text with `writeFileAtomic()`.
  * - A transform that gives the same text, or `undefined`, writes nothing.
- * - Two paths of the same file share the lock, also when the case of the letters is not the same on Windows.
+ * - Two paths of the same file share the lock: a symlink and its file, and two spellings of the letters on Windows.
+ * - A file that is not correct UTF-8 is an error, and the file does not change. `options.encoding` gives another encoding.
  *
  * The lock is in the process. It does not stop another process. The options of `writeFileAtomic()` apply to the write,
  * also `tempName` and the `0o600` temporary file of a secret file.

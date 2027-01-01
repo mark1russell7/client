@@ -26,4 +26,4 @@ export {
   type LockSkipOptions,
   type LockWaitOptions,
 } from "./lock.js";
-export { editFile, type EditFileOptions, type EditFileResult, type EditTransform } from "./edit.js";
+export { editFile, NOT_UTF8, type EditFileOptions, type EditFileResult, type EditTransform } from "./edit.js";

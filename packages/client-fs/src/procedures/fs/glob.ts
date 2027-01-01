@@ -5,76 +5,19 @@
  *
  * The matches are relative to `cwd` (or absolute with `absolute: true`), with "/" separators.
  * `ignore` removes the matches of its patterns and does not enter the folders that they match.
+ * A `cwd` that does not exist gives `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`.
  *
- * Before, `ignore` was stripped by the input schema, and `absolute` and `dot` had no effect:
- * `node:fs` glob has no such options (deep dive DATA-7).
+ * The search is in `search.ts`, and the language of the patterns is in `pattern.ts`.
  */
 
-import type { ProcedurePath } from "@procedures/client";
-import { glob as nodeGlob } from "node:fs/promises";
-import { posix, relative as relativePath, resolve } from "node:path";
-import { findEntriesAsync, matchesGlob, toPosix } from "@mark1russell7/files";
+import { resolve } from "node:path";
 import type { GlobInput, GlobOutput } from "../../types.js";
-import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
-
-/** The path of the procedure, for its errors. */
-export const GLOB: ProcedurePath = ["fs", "glob"];
-
-/** This function tells if an ignore pattern matches `path`, with the rules of `node:fs` glob. */
-function ignored(path: string, ignore: readonly string[]): boolean {
-  return ignore.some((pattern) => posix.matchesGlob(path, pattern));
-}
-
-/**
- * This function gives all the matches of `pattern` under `root`, dot entries included. The walk is
- * `findEntriesAsync` of `@mark1russell7/files` with `dot: true`, and it does not block the event loop.
- * It enters `node_modules` and `.git`, and it does not enter an ignored folder. Thus `a/**` also
- * matches the folder `a`, as the `node:fs` glob does.
- * `findEntriesAsync` does not apply the ignore patterns to a pattern with no glob character, so this
- * function applies them to each match again.
- */
-async function walkWithDots(root: string, pattern: string, ignore: readonly string[]): Promise<string[]> {
-  const isIgnored = (path: string): boolean => ignore.some((glob) => matchesGlob(path, glob, { dot: true }));
-  // A folder is ignored when each path inside it is ignored: "a/" matches "a/**" and "a/*".
-  const folderIgnored = (path: string): boolean => isIgnored(path) || isIgnored(`${path}/`);
-  const insideIgnored = (names: readonly string[]): boolean =>
-    names.slice(0, -1).some((_, index) => folderIgnored(names.slice(0, index + 1).join("/")));
-  const entries = await findEntriesAsync({ root, include: [pattern], ignore, skip: [], dot: true });
-  return entries.flatMap((entry) => {
-    const path = toPosix(relativePath(root, entry.path));
-    const ownIgnored = entry.kind === "directory" ? folderIgnored(path) : isIgnored(path);
-    return path === "" || ownIgnored || insideIgnored(path.split("/")) ? [] : [path];
-  });
-}
-
-/** This function gives the matches of a pattern with no root. It stops between two matches at the abort of the signal. */
-async function findMatches(input: GlobInput, signal?: AbortSignal): Promise<GlobOutput> {
-  const { pattern, absolute, dot } = input;
-  const ignore = input.ignore ?? [];
-  const root = resolve(input.cwd ?? process.cwd());
-
-  let relative: string[];
-  if (dot) {
-    relative = await walkWithDots(root, toPosix(pattern), ignore);
-  } else {
-    relative = [];
-    for await (const match of nodeGlob(pattern, { cwd: root, exclude: [...ignore] })) {
-      throwIfStopped(signal, GLOB);
-      const path = toPosix(match);
-      // The exclude list of node:fs prunes folders. This check also covers the Node versions
-      // that ignore it.
-      if (!ignored(path, ignore)) relative.push(path);
-    }
-  }
-
-  relative.sort();
-  const matches = absolute ? relative.map((path) => resolve(root, path)) : relative;
-  return { pattern, matches };
-}
+import { endAtStop, type StopContext } from "../../stop.js";
+import { GLOB, search } from "./search.js";
 
 /**
  * Find files matching glob pattern
  */
 export function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput> {
-  return endAtStop(ctx?.signal, GLOB, () => findMatches(input, ctx?.signal));
+  return endAtStop(ctx?.signal, GLOB, () => search(input, resolve(input.cwd ?? process.cwd()), undefined, ctx?.signal));
 }

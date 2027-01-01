@@ -13,7 +13,7 @@ File system operations as RPC procedures. Read, write, copy, move, glob files an
 `client-fs` provides comprehensive file system access through the client procedure ecosystem with:
 - **File operations**: Read, write, stat, exists, remove
 - **Directory operations**: Create, list, copy, move
-- **Pattern matching**: Glob file search via the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22)
+- **Pattern matching**: Glob file search with one match rule for each option
 - **JSON utilities**: Read and parse JSON files
 - **Zod validation**: Runtime type safety on all inputs
 
@@ -43,7 +43,7 @@ graph TB
     subgraph "Node.js Modules"
         NodeFs["node:fs/promises"]
         NodePath["node:path"]
-        NodeGlob["node:fs/promises glob<br/>(Node >= 22)"]
+        NodeGlob["@mark1russell7/files<br/>(the match of a pattern)"]
     end
 
     subgraph "File System"
@@ -77,7 +77,7 @@ graph LR
     ClientFs["@procedures/fs"]
     Client["@procedures/client"]
     Zod["zod"]
-    NodeModules["node:fs/promises<br/>(glob: Node >= 22)"]
+    NodeModules["node:fs/promises"]
 
     App --> ClientFs
     ClientFs --> Client
@@ -301,6 +301,8 @@ await editFile("./.env", (text) => `${text}TOKEN=abc\n`, { initial: "" });
 - A transform that gives the same text or `undefined` writes nothing.
 - The options of `writeFileAtomic()` apply to the write, also `tempName`.
 - On Windows, the lock ignores the case of the letters of the path.
+- The lock is for the file, and not for its name: two edits through a symlink and through its target wait for each other.
+- A file that is not UTF-8 text gives the code `ERR_FS_NOT_UTF8`, and the file does not change.
 
 ## API Reference
 
@@ -331,17 +333,20 @@ interface ReadInput {
   offset?: number;           // The first byte of the part. Default: 0
   length?: number;           // The bytes of the part. Default: to the end of the file
   maxBytes?: number;         // The largest count of bytes to load. Default: 16 MiB
+  allowMissing?: boolean;    // A missing file gives content null and no error. Default: false
 }
 ```
+
+With `allowMissing: true`, a file that does not exist gives `content: null` and `stats: null`. Use it in place of a call of `fs.exists` before the read, because the file can go away between the two calls. Each other failure is an error.
 
 A part larger than `maxBytes` gives a `RangeError` with the code `ERR_FS_FILE_TOO_LARGE`. The default of `maxBytes` is 16 MiB. To read a larger file, give a larger `maxBytes`.
 
 **Output:**
 ```typescript
 interface ReadOutput {
-  content: string;           // File contents
+  content: string;           // File contents, or null for a missing file with allowMissing
   path: string;              // Resolved absolute path
-  stats: StatOutput;         // File statistics
+  stats: StatOutput;         // The statistics of the file that was read, or null for a missing file with allowMissing
 }
 ```
 
@@ -355,7 +360,7 @@ await client.exec(
   {
     path: "./output.txt",
     content: "Hello, World!",
-    mode: "write"  // or "append"
+    mode: "write"  // or "append" or "create"
   }
 );
 ```
@@ -366,9 +371,16 @@ interface WriteInput {
   path: string;              // File path
   content: string;           // Content to write
   encoding?: string;         // Default: "utf8"
-  mode?: "write" | "append"; // Default: "write"
+  mode?: "write" | "append" | "create"; // Default: "write"
 }
 ```
+
+- The mode `write` replaces the file in one step. A reader sees the old file or the whole new file.
+- The bytes go into the file itself for a device, for a file with more than one hard link, and for a file whose folder takes no new file.
+- The mode `create` makes a new file, and an existing name gives the error `EEXIST`. Of two calls at the same time, only one makes the file.
+- The mode `append` writes at the end of the file.
+- A content that is not correct `hex`, `base64` or `base64url` gives the code `ERR_FS_BAD_CONTENT`, and the file does not change.
+- A write through a symlink changes the file where the link leads, also when that file does not exist yet.
 
 **Output:**
 ```typescript
@@ -380,7 +392,7 @@ interface WriteOutput {
 
 #### `fs.exists`
 
-Check if a path exists and get its type.
+Check if a path exists and get its type. The answer `false` tells that nothing is at the path, or that the path is a symlink that leads nowhere. When the system does not let the procedure examine the path, the call gives the error of the system, for example `EACCES` or `ELOOP`.
 
 ```typescript
 const result = await client.exec(
@@ -684,11 +696,26 @@ When the process itself stops at once, an entry with such a name can stay. **Exa
 
 #### `fs.glob`
 
-Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22). With a root, the procedure uses its own walk with the same matches, because the walk of Node.js enters symlinks.
+Find files matching a glob pattern. One search gives the matches for each combination of the options, with and without a root. Its match rule is that of `@mark1russell7/files`.
 
-With `dot: true`, the walk uses the glob matcher of `@mark1russell7/files`. Each wildcard matches a name that starts with `.`, and a brace group can hold a dot name, for example `{.github,docs}/**`. The matcher knows `*`, `**`, `?`, sets and brace groups.
+**The language of a pattern:**
 
-A pattern `x/**` also gives the folder `x`, as without `dot`. An ignore pattern keeps the walk out of a folder only when it matches the folder or each entry in it. A pattern can start with `./`.
+| Part | Matches |
+| --- | --- |
+| `*`, `?` | Characters, or one character, of one name |
+| `**` | Zero or more names, when it is a whole name of the pattern |
+| `[abc]`, `[!abc]` | One character of the set, or one character that is not in the set |
+| `{a,b}` | Each of the alternatives |
+| `/` at the end | Only folders |
+
+- `\\` and `/` are the same. Thus a pattern cannot escape a character.
+- Without `dot`, a wildcard does not match a name that starts with a dot. A name of the pattern that starts with a dot matches it, also in braces: `{.github,docs}/**`.
+- A wildcard of an `ignore` pattern matches each name, for both values of `dot`.
+- A pattern `x/**` also gives the folder `x`. An ignore pattern keeps the search out of a folder when it matches the folder or each entry in it.
+- On Windows and macOS, the case of the letters is not significant.
+- A wildcard does not go through a symlink. A name of the pattern does. Under a root, only the names before the first wildcard do.
+
+**The folders that the search cannot read.** A `cwd` that does not exist gives the error `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`. Another folder that the system does not let the search read is in `skipped`. Thus an empty list of matches with no `skipped` is the whole answer.
 
 ```typescript
 const result = await client.exec(
@@ -712,6 +739,7 @@ interface GlobInput {
   cwd?: string;              // Base directory (default: process.cwd())
   absolute?: boolean;        // Return absolute paths (default: false)
   dot?: boolean;             // Include dotfiles (default: false)
+  ignore?: string[];         // Patterns of the paths to leave out
 }
 ```
 
@@ -719,7 +747,8 @@ interface GlobInput {
 ```typescript
 interface GlobOutput {
   pattern: string;
-  matches: string[];         // Matching file paths
+  matches: string[];         // Matching file paths, sorted
+  skipped?: string[];        // The folders that the system did not let the search read
 }
 ```
 
@@ -734,8 +763,8 @@ interface GlobOutput {
 // TypeScript and JavaScript files
 "**/*.{ts,js}"
 
-// Note: node:fs/promises glob does NOT exclude node_modules by default;
-// pass an `exclude` pattern or scope the pattern (e.g. "src/**/*.ts")
+// The search also enters node_modules. Give `ignore: ["**/node_modules/**"]`,
+// or a pattern that starts in a folder
 "src/**/*.ts"
 
 // Include test files
@@ -760,6 +789,7 @@ console.log(result.data);  // Parsed JSON object
 interface ReadJsonInput {
   path: string;
   maxBytes?: number;         // The largest count of bytes to load. Default: 16 MiB
+  allowMissing?: boolean;    // A missing file gives data null and stats null, and no error. Default: false
 }
 ```
 
@@ -793,7 +823,7 @@ console.log(pkg.name, pkg.version);
 
 #### `fs.write.json`
 
-The procedure writes a value as a JSON file, with 2 spaces of indent and a line break at the end. It writes a file next to the target first, then renames it. Thus a reader sees the old file or the whole new file.
+The procedure writes a value as a JSON file, with 2 spaces of indent and a line break at the end. It writes a file next to the target first, then renames it. Thus a reader sees the old file or the whole new file. With `mode: "create"`, an existing file gives the error `EEXIST`.
 
 ```typescript
 await client.exec(["fs", "write", "json"], { path: "./data.json", value: { a: 1 }, indent: 2 });
@@ -820,6 +850,8 @@ for await (const change of client.execStream(["fs", "watch"], { path: "./src", r
   console.log(change.event, change.filename);
 }
 ```
+
+The watch of a file continues after another file takes its name. Thus it tells each change that an editor, `fs.write` or `fs.write.json` makes with a rename. When the watched folder goes away, the stream ends with the code `ERR_FS_WATCH_GONE`.
 
 ## Usage Examples
 
@@ -1111,7 +1143,6 @@ import "@procedures/cli-run/register"; // registers its procedures
 
 - **node:fs/promises** - Node.js file system promises API
 - **node:path** - Node.js path utilities
-- **node:fs/promises `glob`** - Glob pattern matching (used by the `fs.glob` procedure; requires Node >= 22)
 
 ### Development Dependencies
 
@@ -1148,6 +1179,8 @@ client-fs/
 │   │       ├── copy.ts           # fs.copy
 │   │       ├── move.ts           # fs.move
 │   │       ├── glob.ts           # fs.glob
+│   │       ├── search.ts         # The search of fs.glob, with and without a root
+│   │       ├── pattern.ts        # The parts and the match of a pattern
 │   │       └── json.ts           # fs.read.json
 ├── dist/                         # Compiled output
 ├── package.json

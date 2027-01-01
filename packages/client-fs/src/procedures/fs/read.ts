@@ -7,14 +7,16 @@
  *   larger part gives the error `ERR_FS_FILE_TOO_LARGE`. The error comes before the read. For a file
  *   of the system with no size, it comes when the count goes over the limit.
  * - A pipe, a socket and a device give the error `ERR_FS_NOT_A_FILE` at once (`open-file.ts`).
+ * - With `allowMissing`, a file that does not exist gives `content: null` and `stats: null`, and no error.
+ * - The stats are those of the open file, so they belong to the content also when another file takes the name.
  * - The abort of the signal stops the read between two pieces.
  */
 
 import type { FileHandle } from "node:fs/promises";
 import type { ProcedurePath } from "@procedures/client";
-import type { ReadInput, ReadOutput } from "../../types.js";
+import type { MissingFileOutput, ReadInput, ReadOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
-import { openRegularFile } from "./open-file.js";
+import { openIfPresent, openRegularFile } from "./open-file.js";
 import { statOutput } from "./stat.js";
 
 /** The path of the procedure, for its errors. */
@@ -77,10 +79,20 @@ export async function readOpenFile(handle: FileHandle, input: ReadInput, signal?
   }
 }
 
+/** This function gives the output of a read with `allowMissing` when the file does not exist. */
+export function missingFile(path: string): MissingFileOutput {
+  return { path, content: null, stats: null };
+}
+
 /**
  * This function reads a file, or the part that `offset` and `length` give, and decodes it with
  * `encoding`. It loads `maxBytes` at most, or 16 MiB when the input gives no `maxBytes`.
  */
-export function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput> {
-  return endAtStop(ctx?.signal, READ, async () => readOpenFile(await openForRead(input.path, input.encoding), input, ctx?.signal));
+export function read(input: ReadInput & { allowMissing?: false | undefined }, ctx?: StopContext): Promise<ReadOutput>;
+export function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput | MissingFileOutput>;
+export function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput | MissingFileOutput> {
+  return endAtStop(ctx?.signal, READ, async () => {
+    const handle = await openIfPresent(() => openForRead(input.path, input.encoding), input.allowMissing);
+    return handle === undefined ? missingFile(input.path) : readOpenFile(handle, input, ctx?.signal);
+  });
 }

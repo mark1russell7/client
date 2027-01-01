@@ -23,35 +23,25 @@ import { PROCEDURE_REGISTRY, type ProcedureContext } from "@procedures/client";
 import type { ProcedureNewInput, ProcedureNewOutput } from "../../types.js";
 
 interface FsExistsOutput { exists: boolean; path: string; }
-interface FsReadOutput { path: string; content: string; }
+interface FsReadOutput { path: string; content: string | null; }
 interface FsWriteOutput { path: string; bytesWritten: number; }
 interface FsMkdirOutput { path: string; created: boolean; }
 
-/**
- * Check if path exists
- */
+/** This function tells if a path exists. A path that the system does not let it examine is an error, and not a missing path. */
 async function pathExists(pathStr: string, ctx: ProcedureContext): Promise<boolean> {
-  try {
-    const result = await ctx.client.call<{ path: string }, FsExistsOutput>(
-      ["fs", "exists"],
-      { path: pathStr }
-    );
-    return result.exists;
-  } catch {
-    return false;
-  }
+  const result = await ctx.client.call<{ path: string }, FsExistsOutput>(["fs", "exists"], { path: pathStr });
+  return result.exists;
 }
 
+/** This function gives the text of a file, or undefined when the file does not exist. Each other failure is an error. */
 async function readText(pathStr: string, ctx: ProcedureContext): Promise<string | undefined> {
-  if (!(await pathExists(pathStr, ctx))) {
-    return undefined;
-  }
-  const result = await ctx.client.call<{ path: string }, FsReadOutput>(["fs", "read"], { path: pathStr });
-  return result.content;
+  const result = await ctx.client.call<{ path: string; allowMissing: true }, FsReadOutput>(["fs", "read"], { path: pathStr, allowMissing: true });
+  return result.content ?? undefined;
 }
 
-async function writeText(pathStr: string, content: string, ctx: ProcedureContext): Promise<void> {
-  await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(["fs", "write"], { path: pathStr, content });
+/** This function writes a file. With the mode `create`, a file that another writer made after the check is an error and stays as it is. */
+async function writeText(pathStr: string, content: string, ctx: ProcedureContext, mode: "write" | "create" = "write"): Promise<void> {
+  await ctx.client.call<{ path: string; content: string; mode: "write" | "create" }, FsWriteOutput>(["fs", "write"], { path: pathStr, content, mode });
 }
 
 /**
@@ -776,7 +766,7 @@ export async function procedureNew(input: ProcedureNewInput, ctx: ProcedureConte
       created.push(procedureDir);
     }
     operations.push(`Creating procedure file: ${procedureFile}`);
-    await writeText(procedureFile, generateProcedureFile(layout, description), ctx);
+    await writeText(procedureFile, generateProcedureFile(layout, description), ctx, "create");
     created.push(procedureFile);
 
     // Step 2: Create/update namespace index.ts
@@ -790,7 +780,7 @@ export async function procedureNew(input: ProcedureNewInput, ctx: ProcedureConte
       }
     } else {
       operations.push(`Creating index: ${namespaceIndex}`);
-      await writeText(namespaceIndex, indexExport, ctx);
+      await writeText(namespaceIndex, indexExport, ctx, "create");
       created.push(namespaceIndex);
     }
 
@@ -798,7 +788,7 @@ export async function procedureNew(input: ProcedureNewInput, ctx: ProcedureConte
     const newTypes = generateTypes(layout, description);
     if (existingTypes === undefined) {
       operations.push(`Creating types: ${typesFile}`);
-      await writeText(typesFile, TYPES_HEADER + Z_IMPORT + newTypes, ctx);
+      await writeText(typesFile, TYPES_HEADER + Z_IMPORT + newTypes, ctx, "create");
       created.push(typesFile);
     } else {
       operations.push(`Appending types to: ${typesFile}`);
@@ -809,7 +799,7 @@ export async function procedureNew(input: ProcedureNewInput, ctx: ProcedureConte
 
     // Step 4: Register the procedure
     operations.push(`${existingRegister === undefined ? "Creating" : "Updating"} registration: ${registerFile}`);
-    await writeText(registerFile, newRegister, ctx);
+    await writeText(registerFile, newRegister, ctx, existingRegister === undefined ? "create" : "write");
     (existingRegister === undefined ? created : modified).push(registerFile);
     if (existingRegister === undefined) {
       operations.push(`Export the procedures from src/index.ts, and give the package a "./register" entry (see lib new)`);

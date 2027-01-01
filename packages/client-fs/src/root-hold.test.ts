@@ -258,7 +258,7 @@ describe("the hold of a confined procedure", () => {
 describe("openWatch", () => {
   it("opens the watcher at once, so a change before the first read reaches the stream", async () => {
     const controller = new AbortController();
-    const changes = openWatch({ path: root }, controller.signal);
+    const changes = await openWatch({ path: root }, controller.signal);
     writeFileSync(join(root, "new.txt"), "new");
     const first = await Promise.race([changes.next(), delay(5000)]);
     controller.abort();

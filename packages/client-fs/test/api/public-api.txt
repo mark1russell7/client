@@ -20,6 +20,7 @@ type LockRelease: .#LockRelease
 type LockSkipOptions: .#LockSkipOptions
 type LockWaitOptions: .#LockWaitOptions
 NDJSON_LINE_TOO_LONG: .#NDJSON_LINE_TOO_LONG
+NOT_UTF8: .#NOT_UTF8
 type NdjsonTailAction: .#NdjsonTailAction
 type NdjsonTailResult: .#NdjsonTailResult
 OUTSIDE_ROOT: .#OUTSIDE_ROOT
@@ -128,6 +129,7 @@ type LockRelease: .#LockRelease
 type LockSkipOptions: .#LockSkipOptions
 type LockWaitOptions: .#LockWaitOptions
 NDJSON_LINE_TOO_LONG: .#NDJSON_LINE_TOO_LONG
+NOT_UTF8: .#NOT_UTF8
 type NdjsonTailAction: .#NdjsonTailAction
 type NdjsonTailResult: .#NdjsonTailResult
 type WriteFileAtomicOptions: @mark1russell7/files/atomic#WriteFileAtomicOptions (external)
@@ -224,6 +226,9 @@ export interface LockWaitOptions {
 ### .#NDJSON_LINE_TOO_LONG
 export declare const NDJSON_LINE_TOO_LONG = "ERR_NDJSON_LINE_TOO_LONG";
 
+### .#NOT_UTF8
+export declare const NOT_UTF8 = "ERR_FS_NOT_UTF8";
+
 ### .#NdjsonTailAction
 export type NdjsonTailAction = "none" | "truncated" | "newline";
 
@@ -307,10 +312,16 @@ export declare function mkdir(input: MkdirInput, ctx?: StopContext): Promise<Mkd
 export declare function move(input: MoveInput, ctx?: StopContext): Promise<MoveOutput>;
 
 ### .#read
-export declare function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput>;
+export declare function read(input: ReadInput & {
+    allowMissing?: false | undefined;
+}, ctx?: StopContext): Promise<ReadOutput>;
+export declare function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput | MissingFileOutput>;
 
 ### .#readJson
-export declare function readJson(input: ReadJsonInput, ctx?: StopContext): Promise<ReadJsonOutput>;
+export declare function readJson(input: ReadJsonInput & {
+    allowMissing?: false | undefined;
+}, ctx?: StopContext): Promise<ReadJsonOutput>;
+export declare function readJson(input: ReadJsonInput, ctx?: StopContext): Promise<ReadJsonOutput | MissingJsonOutput>;
 
 ### .#readdir
 export declare function readdir(input: ReaddirInput, ctx?: StopContext): Promise<ReaddirOutput>;
