@@ -7,7 +7,7 @@
  * - The abbreviated document gives the tags, the count of versions and the time of the last change.
  * - The full document gives the publish time of each version.
  */
-import { isPlainObject, parseJsonOrUndefined } from "@procedures/json";
+import { isPlainObject, parseJsonOrUndefined } from "@procedures/json/value";
 import { type Extracted, type MeasureRequest, nameSegment, pathAfter, shapeError } from "./shared.js";
 
 /** The `Accept` header of the abbreviated document of a package. */

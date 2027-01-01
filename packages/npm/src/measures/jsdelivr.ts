@@ -4,7 +4,7 @@
  * A hit is one request of a file of the package to the CDN. Many pages load a browser client from a CDN, not from a
  * bundle. The hits measure this use, and the npm downloads do not count it.
  */
-import { isPlainObject, parseJsonOrUndefined } from "@procedures/json";
+import { isPlainObject, parseJsonOrUndefined } from "@procedures/json/value";
 import { ACCEPT_JSON, type Extracted, type MeasureRequest, assertExistingPackageName, pathAfter, shapeError } from "./shared.js";
 
 /** A period of the jsDelivr data API. Each period ends on the last full day. */

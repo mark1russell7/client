@@ -4,7 +4,7 @@
  * The count includes each install that comes through another package, so it includes transitive use. A bulk request
  * gives the counts of up to 128 packages without a scope. A package with a scope needs a request of its own.
  */
-import { isPlainObject, parseJsonOrUndefined } from "@procedures/json";
+import { isPlainObject, parseJsonOrUndefined } from "@procedures/json/value";
 import { ACCEPT_JSON, type Extracted, type MeasureRequest, assertExistingPackageName, pathAfter, shapeError } from "./shared.js";
 
 /** The most packages of one bulk request of the npm downloads API. */

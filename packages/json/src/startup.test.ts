@@ -5,10 +5,14 @@
  * static imports of the entry and collects the packages that they name. A dynamic `import()` does
  * not count: the YAML procedures load `yaml` when they first start. The root still loads `yaml`,
  * because it exports the synchronous functions `parseYaml` and `stringifyYaml`.
+ *
+ * The light entries `./csv`, `./value`, `./pointer`, `./patch` and `./yaml` have the plain functions. They reach no
+ * `@procedures/client` and no `zod`. A limit holds the minified size of each one, with its packages.
  */
 
 import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
+import manifest from "../package.json" with { type: "json" };
 
 /** This function gives the package of an import: `@scope/name` or `name`, without a subpath. */
 function packageOf(specifier: string): string {
@@ -39,6 +43,30 @@ async function staticImports(entry: string): Promise<{ packages: Set<string>; fi
   return { packages, files: seen.size };
 }
 
+/** The modules of the light entries. */
+const ENTRIES = {
+  csv: () => import("./csv-entry.js"),
+  value: () => import("./value-entry.js"),
+  pointer: () => import("./pointer-entry.js"),
+  patch: () => import("./patch-entry.js"),
+  yaml: () => import("./yaml-entry.js"),
+} as const;
+
+/** The light entries: the packages that each one reaches, and the limit of its minified size in bytes, without `yaml`. */
+const LIGHT: readonly { name: keyof typeof ENTRIES; packages: string[]; limit: number }[] = [
+  { name: "csv", packages: [], limit: 4_600 },
+  { name: "value", packages: ["@mark1russell7/optional"], limit: 6_400 },
+  { name: "pointer", packages: ["@mark1russell7/optional"], limit: 8_200 },
+  { name: "patch", packages: ["@mark1russell7/optional"], limit: 12_700 },
+  { name: "yaml", packages: ["@mark1russell7/optional", "yaml"], limit: 11_100 },
+];
+
+/** This function gives the size of an entry in bytes: one minified file with its packages. The package `yaml` stays outside, because its size is not ours. */
+async function bundleSize(entry: string): Promise<number> {
+  const { outputFiles } = await build({ entryPoints: [entry], bundle: true, write: false, minify: true, platform: "node", format: "esm", external: ["yaml"], logLevel: "silent" });
+  return outputFiles[0]!.contents.length;
+}
+
 describe("the start of @procedures/json (O50)", () => {
   it.each(["src/module.ts", "src/register.ts"])("%s does not load yaml at import", async (entry) => {
     const { packages, files } = await staticImports(entry);
@@ -51,18 +79,31 @@ describe("the start of @procedures/json (O50)", () => {
     expect((await staticImports("src/yaml.ts")).packages.has("yaml")).toBe(true);
   });
 
-  // The entry ./csv reaches no package: thus also no zod through @procedures/client
-  it("./csv (src/csv-entry.ts) reaches no package: no yaml and no zod", async () => {
-    const { packages, files } = await staticImports("src/csv-entry.ts");
-    expect(files, "the check follows the imports of the entry").toBeGreaterThan(1);
-    expect([...packages]).toEqual([]);
+  it.each(LIGHT)("./$name reaches only the packages $packages", async ({ name, packages }) => {
+    const reached = await staticImports(`src/${name}-entry.ts`);
+    expect(reached.files, "the check follows the imports of the entry").toBeGreaterThan(1);
+    expect([...reached.packages].sort()).toEqual(packages);
   });
 
-  it("./csv exports the CSV functions of the root", async () => {
-    const [root, csv] = await Promise.all([import("./index.js"), import("./csv-entry.js")]);
-    for (const name of ["parseCsv", "stringifyCsv", "csvParse", "csvStringify", "JsonError"] as const) {
-      expect(csv[name], name).toBe(root[name]);
-    }
-    expect(csv.parseCsv("a,b\n1,2\n", { header: true })).toEqual([{ a: "1", b: "2" }]);
+  it.each(LIGHT)("./$name has at most $limit bytes", async ({ name, limit }) => {
+    const size = await bundleSize(`src/${name}-entry.ts`);
+    expect(size, "the bundle has the functions of the entry").toBeGreaterThan(limit / 2);
+    expect(size).toBeLessThanOrEqual(limit);
+  });
+
+  it("the limits are far below the size of the root", async () => {
+    expect(await bundleSize("src/index.ts")).toBeGreaterThan(5 * Math.max(...LIGHT.map(({ limit }) => limit)));
+  });
+
+  it.each(LIGHT)("./$name exports only functions of the root", async ({ name }) => {
+    const root = (await import("./index.js")) as Record<string, unknown>;
+    const entry = Object.entries((await ENTRIES[name]()) as Record<string, unknown>);
+    expect(entry.length).toBeGreaterThan(1);
+    for (const [key, value] of entry) expect(value, key).toBe(root[key]);
+  });
+
+  it("the package gives each light entry, and no entry without a gate", () => {
+    const entries = Object.entries(manifest.exports).filter(([, target]) => target.default.endsWith("-entry.js"));
+    expect(entries.map(([path, target]) => [path, target.default]).sort()).toEqual(LIGHT.map(({ name }) => [`./${name}`, `./dist/${name}-entry.js`]).sort());
   });
 });

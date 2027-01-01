@@ -10,7 +10,8 @@
  * new document and does not change its input.
  */
 
-import { applyPatch, arrayIndex, formatPointer, lookup, parsePointer } from "@procedures/json";
+import { applyPatch } from "@procedures/json/patch";
+import { arrayIndex, formatPointer, lookup, parsePointer } from "@procedures/json/pointer";
 import { decodeBase64, encodeBase64 } from "@mark1russell7/text/base64";
 import { assertMediaDocument, isMediaId, isMediaUrl, type MediaDocument, type MediaEntry, type MediaEntryBase, type MediaTable } from "./document.js";
 

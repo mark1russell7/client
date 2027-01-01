@@ -165,6 +165,23 @@ describe("validateJson", () => {
     expect(validateJson({ list: [1, 1] }, partial).unchecked).toEqual(["$ref https://example.com/schema.json", "minProperties", "not", "oneOf (examined as anyOf)", "uniqueItems"]);
   });
 
+  // The `$ref` of a schema is a JSON Pointer in the fragment form. An empty token is the key ""
+  it.each([
+    ["#/$defs/", 1],
+    ["#/$defs/a~1b", 2],
+    ["#/$defs/c%25d", 3],
+    ["#/$defs//x", 4],
+  ])("follows the reference %j", (ref, value) => {
+    const $defs = { "": { const: 1, x: { const: 4 } }, "a/b": { const: 2 }, "c%d": { const: 3 } };
+    const schema = { $defs, properties: { at: { $ref: ref } } };
+    expect(validateJson({ at: value }, schema)).toMatchObject({ valid: true, errors: [] });
+    expect(validateJson({ at: 0 }, schema)).toMatchObject({ valid: false, errors: [{ pointer: "/at" }] });
+  });
+
+  it.each(["#/$defs/%E0%A4%A", "#/$defs/~2", "#name", "#/$defs/none"])("does not throw for the reference %j, which has no target", (ref) => {
+    expect(validateJson({ at: 0 }, { $defs: {}, name: { const: 1 }, properties: { at: { $ref: ref } } })).toMatchObject({ valid: true, errors: [] });
+  });
+
   it("refuses a schema that is not an object or a boolean", () => {
     expect(() => validateJson(1, "string")).toThrow(expect.objectContaining({ code: "INVALID_SCHEMA" }));
     expect(() => validateJson(1, [{}])).toThrow(expect.objectContaining({ code: "INVALID_SCHEMA" }));

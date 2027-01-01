@@ -55,7 +55,7 @@ csvParse: .#csvParse
 csvStringify: .#csvStringify
 diffJson: .#diffJson
 escapeToken: .#escapeToken
-formatPointer: .#formatPointer
+formatPointer: @mark1russell7/optional/read#formatPointer (external)
 formulaSafe: .#formulaSafe
 isPlainObject: .#isPlainObject
 jsonDiff: .#jsonDiff
@@ -109,6 +109,63 @@ csvStringify: .#csvStringify
 formulaSafe: .#formulaSafe
 parseCsv: .#parseCsv
 stringifyCsv: .#stringifyCsv
+
+## ./patch (dist/patch-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+type PatchOperation: .#PatchOperation
+type ThreeWayConflict: .#ThreeWayConflict
+type ThreeWayResult: .#ThreeWayResult
+applyPatch: .#applyPatch
+diffJson: .#diffJson
+mergePatch: .#mergePatch
+mergeThreeWay: .#mergeThreeWay
+
+## ./pointer (dist/pointer-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+type Lookup: .#Lookup
+type PathMatch: .#PathMatch
+type PathStep: .#PathStep
+arrayIndex: .#arrayIndex
+escapeToken: .#escapeToken
+formatPointer: @mark1russell7/optional/read#formatPointer (external)
+lookup: .#lookup
+parsePath: .#parsePath
+parsePointer: .#parsePointer
+queryPath: .#queryPath
+
+## ./value (dist/value-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+PROTOTYPE_KEYS: .#PROTOTYPE_KEYS
+assertJson: .#assertJson
+cloneJson: .#cloneJson
+isPlainObject: .#isPlainObject
+jsonEqual: .#jsonEqual
+parseJsonOrUndefined: .#parseJsonOrUndefined
+
+## ./yaml (dist/yaml-entry.d.ts): names
+
+JsonError: .#JsonError
+type JsonErrorCode: .#JsonErrorCode
+type JsonErrorDetails: .#JsonErrorDetails
+type JsonValue: .#JsonValue
+type YamlParseOptions: .#YamlParseOptions
+type YamlStringifyOptions: .#YamlStringifyOptions
+type YamlWarning: .#YamlWarning
+type YamlWarningCode: .#YamlWarningCode
+parseYaml: .#parseYaml
+stringifyYaml: .#stringifyYaml
 
 ## Declarations
 
@@ -421,9 +478,6 @@ export declare function diffJson(a: JsonValue, b: JsonValue): PatchOperation[];
 
 ### .#escapeToken
 export declare function escapeToken(token: string | number): string;
-
-### .#formatPointer
-export declare function formatPointer(tokens: readonly (string | number)[]): string;
 
 ### .#formulaSafe
 export declare function formulaSafe(text: string): string;

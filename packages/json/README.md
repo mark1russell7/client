@@ -124,6 +124,20 @@ The check ignores `format` and the other annotations, as the standard tells. The
 - `yaml.parse` of the text of `yaml.stringify` gives the value again. A property test with random JSON values examines this rule.
 - A strict YAML 1.1 reader reads a number with an exponent and without a fraction as a string, for example `1e+21`.
 
+## The light entries
+
+The root loads `@procedures/client`, `zod`, `yaml` and the check of a schema. A program that needs only the plain functions imports a light entry. Each one exports the same functions as the root, and `JsonError`.
+
+| Entry | Functions | Packages |
+| --- | --- | --- |
+| `@procedures/json/value` | `assertJson`, `cloneJson`, `jsonEqual`, `isPlainObject`, `parseJsonOrUndefined` | `@mark1russell7/optional` |
+| `@procedures/json/pointer` | `parsePointer`, `formatPointer`, `lookup`, `parsePath`, `queryPath` | `@mark1russell7/optional` |
+| `@procedures/json/patch` | `applyPatch`, `diffJson`, `mergePatch`, `mergeThreeWay` | `@mark1russell7/optional` |
+| `@procedures/json/yaml` | `parseYaml`, `stringifyYaml` | `yaml`, `@mark1russell7/optional` |
+| `@procedures/json/csv` | `parseCsv`, `stringifyCsv`, `formulaSafe` | none |
+
+A test holds the packages and the size of each entry. The entry for patches has less than 13 kB of minified code, with its package.
+
 ## CSV
 
 The functions `parseCsv(text, options)` and `stringifyCsv(rows, options)` read and write CSV text (RFC 4180). The procedures `csv.parse` and `csv.stringify` use them.
@@ -138,7 +152,7 @@ stringifyCsv([{ date: "2026-10-01", amount: -4.5 }]);
 // "date,amount\r\n2026-10-01,-4.5\r\n"
 ```
 
-The entry `@procedures/json/csv` exports the same CSV functions and types, and `JsonError`. Its imports reach no other package, so a program that only reads CSV starts faster.
+The entry `@procedures/json/csv` exports the same CSV functions and types, and `JsonError`. Its imports reach no other package.
 
 The parse:
 

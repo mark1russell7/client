@@ -19,7 +19,8 @@
 
 import { ok, err, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
-import { assertJson, formatPointer, lookup, parsePointer, type JsonValue } from "@procedures/json";
+import { formatPointer, lookup, parsePointer } from "@procedures/json/pointer";
+import { assertJson, type JsonValue } from "@procedures/json/value";
 import { errorMessage } from "@mark1russell7/text";
 import { base64Size, decodeBase64 } from "@mark1russell7/text/base64";
 import { urlProtocol } from "./web.js";

@@ -1,6 +1,6 @@
 // The rules of a workflow file: a start only by path, the lock file in each path filter, and the runs that cost paid minutes.
 import assert from "node:assert/strict";
-import { parseYaml } from "@procedures/json";
+import { parseYaml } from "@procedures/json/yaml";
 import { test } from "vitest";
 import { filterMatches, lockFilterFaults, paidRunFaults, pathFilterFaults, startsOnNoPullRequest, type WorkflowYaml } from "./workflow-rules.js";
 

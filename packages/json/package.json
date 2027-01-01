@@ -48,6 +48,26 @@
       "types": "./dist/csv-entry.d.ts",
       "import": "./dist/csv-entry.js",
       "default": "./dist/csv-entry.js"
+    },
+    "./patch": {
+      "types": "./dist/patch-entry.d.ts",
+      "import": "./dist/patch-entry.js",
+      "default": "./dist/patch-entry.js"
+    },
+    "./pointer": {
+      "types": "./dist/pointer-entry.d.ts",
+      "import": "./dist/pointer-entry.js",
+      "default": "./dist/pointer-entry.js"
+    },
+    "./value": {
+      "types": "./dist/value-entry.d.ts",
+      "import": "./dist/value-entry.js",
+      "default": "./dist/value-entry.js"
+    },
+    "./yaml": {
+      "types": "./dist/yaml-entry.d.ts",
+      "import": "./dist/yaml-entry.js",
+      "default": "./dist/yaml-entry.js"
     }
   },
   "files": [
@@ -90,9 +110,17 @@
     "provenance": true
   },
   "client": {
-    "procedures": "./dist/register.js"
+    "procedures": "./dist/register.js",
+    "browser": [
+      "./csv",
+      "./patch",
+      "./pointer",
+      "./value",
+      "./yaml"
+    ]
   },
   "dependencies": {
+    "@mark1russell7/optional": "^1.10.1",
     "@procedures/client": "workspace:^",
     "@procedures/compiler": "workspace:^",
     "yaml": "^2.9.1",

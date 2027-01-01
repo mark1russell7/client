@@ -9,7 +9,7 @@
  * - Each object that the parse makes has own data properties only, so a column `__proto__` stays data.
  */
 
-import { hasOwn, isPlainObject, JsonError, put } from "./value.js";
+import { hasOwn, isPlainObject, JsonError, put } from "./base.js";
 
 /** A row of `parseCsv` with `header`: the fields by the names of the columns. */
 export type CsvRecord = Record<string, string>;

@@ -13,7 +13,7 @@
 
 import { ok, err, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
-import { formatPointer, lookup, parsePointer } from "@procedures/json";
+import { formatPointer, lookup, parsePointer } from "@procedures/json/pointer";
 import { isMediaId, isMediaType } from "./document.js";
 
 /** The key of a reference value. A record with this key is a reference value. */

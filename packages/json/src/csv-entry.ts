@@ -10,4 +10,4 @@ export { formulaSafe, parseCsv, stringifyCsv, type CsvCell, type CsvParseOptions
 export { csvParse, csvStringify } from "./procedures/csv/index.js";
 export type { CsvParseInput, CsvParseOutput, CsvStringifyInput, CsvStringifyOutput } from "./types.js";
 // The error of the CSV functions: the code `INVALID_CSV`
-export { JsonError, type JsonErrorCode } from "./value.js";
+export { JsonError, type JsonErrorCode } from "./base.js";
