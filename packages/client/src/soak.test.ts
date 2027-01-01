@@ -35,7 +35,7 @@
  *   grows by approximately 3 bytes for each call. No object of a call stays: the growth is in the
  *   engine, in the lists of the compiled code that depends on each shape. It ends after
  *   approximately 200,000 calls, and a soak of 10 minutes sends approximately 180,000. `bench/http-heap-arm.ts`
- *   shows it with two heap snapshots, and `bench/http-heap.test.ts` is the gate of the objects.
+ *   shows it with three heap snapshots, and `bench/http-heap.test.ts` is the gate of the objects.
  * - The limit of the second half of HTTP stays 0.4 MB. Six nightly runs from 12-19 to 12-28 gave 0.05 to 0.32 MB, and the
  *   rule gives 0.6 MB for them. A soak of 10 minutes stops before the growth ends, so a lower limit has no support.
  *   The nightly run of 350,000 calls has the stricter gate: after 200,000 calls, the heap grows by less than

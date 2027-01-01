@@ -2,7 +2,7 @@ import { gateLimit } from "../test/failure-limit.js";
 
 /**
  * The most growth of the objects of the program for each HTTP call, in bytes. One pointer takes 8 bytes, so a structure
- * that keeps one entry for each call is above the limit. Three runs of 10,000 calls gave -0.43 to 0.44 bytes.
+ * that keeps one entry for each call is above the limit. The limit is for the value of `leakPerCall`.
  */
 export const OBJECT_BYTES_PER_CALL = 4;
 
@@ -10,11 +10,18 @@ export const OBJECT_BYTES_PER_CALL = 4;
 export const HEAP_WINDOW_CALLS = 8000;
 
 /**
- * The windows of the run with no leak before its verdict. A table that doubles one time is not a leak, but in one window
- * it can go above the limit. One run on Node.js 22 gave 41,376 bytes in 8,000 calls, and 32,768 of them were one table.
- * More windows make the part of such a table small. A leak grows in each window, so its bytes for each call stay the same.
+ * The windows of a run before its verdict, two in each half. A half of one window is too short: a list of pointers takes
+ * room for half of its length at each growth, so a full window can pass with no growth of a list that leaks.
  */
-export const HEAP_WINDOWS = 3;
+export const HEAP_WINDOWS = 4;
+
+/**
+ * This function gives the growth of the objects that a leak explains, in bytes for each call: the least growth of the two
+ * halves of one run. A leak grows in each half. A table that doubles one time grows in one half only.
+ */
+export function leakPerCall(halves: readonly [first: number, second: number]): number {
+  return Math.min(...halves);
+}
 
 /** The growth of the engine ends after this number of calls, with the warm-up. */
 export const GROWTH_END_CALLS = 200_000;
@@ -36,6 +43,7 @@ export const TAIL_BYTES_PER_CALL = gateLimit([0.59, 0.92, -0.2, 0.33, 0.51], "ce
 export interface HeapRun {
   /** The calls of the warm-up, and of each window. */
   readonly calls: number;
+  /** The growth of the objects that `leakPerCall` gives, in bytes for each call. */
   readonly objectsPerCall: number;
   /** The growth of `heapUsed` in each window, in bytes for each call. */
   readonly perWindow: readonly number[];
