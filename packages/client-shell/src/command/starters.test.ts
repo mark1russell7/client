@@ -20,6 +20,7 @@ import {
   spawnProgramSync,
   startCommandSpan,
 } from "./index.js";
+import { runCommand } from "./run.js";
 import { tracedEnv } from "./trace.js";
 
 const capture = captureTelemetry();
@@ -155,9 +156,27 @@ describe("tracedEnv", () => {
     expect(tracedEnv(chosen, own)).toBe(chosen);
     expect(tracedEnv(undefined, {})).toBeUndefined();
   });
+
+  it("removes the trace state of the host for a parent that the caller chose, with a span and with no span", async () => {
+    process.env["TRACEPARENT"] = PARENT_OF_HOST;
+    process.env["TRACESTATE"] = STATE_OF_HOST;
+    const TRACEPARENT = "00-55555555555555555555555555555555-6666666666666666-01";
+    expect(tracedEnv({ TRACEPARENT }, {})).toStrictEqual({ TRACEPARENT, TRACESTATE: undefined });
+    const tell = async () => JSON.parse((await runCommand(process.execPath, { args: TELLS, env: { TRACEPARENT } })).stdout) as unknown;
+    expect(await tell()).toEqual([TRACEPARENT, null]);
+    unregister();
+    expect(await tell()).toEqual([TRACEPARENT, null]);
+  }, 20_000);
 });
 
 describe("a start of the registry that fails", () => {
+  it("tells its reason to a caller that waits for the output", async () => {
+    const registry = new ProcessRegistry();
+    const { id, status } = registry.start("no-such-program-of-the-tests");
+    expect(status).toBe("error");
+    await expect(registry.waitFor(id, /ready/)).rejects.toThrow("exited (spawn no-such-program-of-the-tests ENOENT)");
+  });
+
   it("has the status error at once, and the reason in the record", async () => {
     const registry = new ProcessRegistry();
     for (const [command, args, error] of [

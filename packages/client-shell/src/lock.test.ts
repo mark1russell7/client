@@ -300,10 +300,10 @@ describe("acquireLock", () => {
     const file = join(dir, "link.lock");
     symlinkSync(join(dir, "nothing"), file);
     const script = [
-      `import { acquireLock } from ${JSON.stringify(new URL("../dist/lock.js", import.meta.url).href)};`,
+      `import { acquireLock } from ${JSON.stringify(new URL("./lock.ts", import.meta.url).href)};`,
       `try { console.log(JSON.stringify(acquireLock(${JSON.stringify(file)}, ${JSON.stringify(policy)}).next())); } catch (error) { console.log(error.code); }`,
     ].join("\n");
-    const result = spawnProgramSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 5000 });
+    const result = spawnProgramSync(process.execPath, [...SOURCE_HOST, script], { encoding: "utf8", timeout: 5000 });
     expect(result.error).toBeUndefined();
     expect(result.stdout).toBe(`${LOCK_NO_FILE_CODE}\n`);
     expect(() => readLock(file)).toThrow(expect.objectContaining({ code: LOCK_NO_FILE_CODE }));
@@ -315,10 +315,10 @@ describe("acquireLock", () => {
     writeFileSync(file, lockText(owner({})));
     symlinkSync(join(dir, "nothing"), removalLock(file));
     const script = [
-      `import { removeIfSame } from ${JSON.stringify(new URL("../dist/lock.js", import.meta.url).href)};`,
+      `import { removeIfSame } from ${JSON.stringify(new URL("./lock.ts", import.meta.url).href)};`,
       `console.log(removeIfSame(${JSON.stringify(file)}, ${JSON.stringify(readFileSync(file, "utf8"))}));`,
     ].join("\n");
-    const result = spawnProgramSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 5000 });
+    const result = spawnProgramSync(process.execPath, [...SOURCE_HOST, script], { encoding: "utf8", timeout: 5000 });
     expect(result.error).toBeUndefined();
     expect(result.stdout).toBe("false\n");
     expect(existsSync(file)).toBe(true);

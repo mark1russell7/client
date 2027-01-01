@@ -1,5 +1,5 @@
 /**
- * The end of a host at a signal. Each host is a real process that loads the build output, so these tests need a build first.
+ * The end of a host at a signal. Each host is a real process that loads the source, so these tests need no build.
  *
  * A host ends at SIGTERM also when it has two copies of the package, or when it has the package `signal-exit`. Before, each
  * handler took the other one as the owner of the signal. No handler acted, and the host did not end.
@@ -10,9 +10,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { SOURCE_HOST } from "../../test/support.js";
 
-const build = (module: string): string => new URL(`../../dist/command/${module}.js`, import.meta.url).href;
-const COPY = JSON.stringify(build("tree-kill"));
+const source = (module: string): string => new URL(`./${module}.ts`, import.meta.url).href;
+const COPY = JSON.stringify(source("tree-kill"));
 
 const hosts: ChildProcess[] = [];
 const sleepers: number[] = [];
@@ -49,7 +50,7 @@ async function until(what: string, check: () => boolean): Promise<void> {
 
 /** This function starts a host with a script. It gives the host after the script wrote the process ids of its programs. */
 async function startHost(script: string): Promise<{ host: ChildProcess; pids: number[] }> {
-  const host = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "inherit"] });
+  const host = spawn(process.execPath, [...SOURCE_HOST, script], { stdio: ["ignore", "pipe", "inherit"] });
   hosts.push(host);
   let text = "";
   host.stdout.on("data", (chunk: Buffer) => (text += chunk.toString()));
@@ -114,7 +115,7 @@ describe.skipIf(process.platform === "win32")("a host with no free file descript
       script,
       `
 import { closeSync, openSync } from "node:fs";
-import { execProgram, ProcessRegistry, runCommand, streamCommand } from ${JSON.stringify(build("index"))};
+import { execProgram, ProcessRegistry, runCommand, streamCommand } from ${JSON.stringify(source("index"))};
 const registry = new ProcessRegistry();
 const open = [];
 try {
@@ -133,7 +134,7 @@ for (const fd of open) closeSync(fd);
 console.log(codes.join(" "));
 `,
     );
-    const host = spawn("sh", ["-c", 'ulimit -n 128; exec "$0" "$1"', process.execPath, script], { stdio: ["ignore", "pipe", "pipe"] });
+    const host = spawn("sh", ["-c", 'ulimit -n 128; exec "$0" "$@"', process.execPath, ...SOURCE_HOST.slice(0, 2), script], { stdio: ["ignore", "pipe", "pipe"] });
     hosts.push(host);
     let text = "";
     for (const stream of [host.stdout, host.stderr]) stream.on("data", (chunk: Buffer) => (text += chunk.toString()));

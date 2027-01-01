@@ -187,8 +187,9 @@ export class ProcessRegistry {
 
   /**
    * This function starts a program and records it. The program inherits no stdin. A program that did not start gives a
-   * record with the status `error` at once, and its field `error` has the reason. The start is a span, and the end is a
-   * duration point and a log record (`startCommandSpan`).
+   * record with the status `error` at once. Its field `error` has the reason at the end of the record (`exited`), because
+   * the system tells the reason later. The start is a span, and the end is a duration point and a log record
+   * (`startCommandSpan`).
    */
   start(command: string, options: StartProcessOptions = {}): ManagedProcessInfo {
     const span = startCommandSpan(command, options);
@@ -431,7 +432,7 @@ export class ProcessRegistry {
         if (match) {
           stop();
           resolve(match);
-        } else if (entry.info.status !== "running" || entry.info.exitedAt) {
+        } else if (entry.info.exitedAt) {
           stop();
           const code = entry.info.exitCode ?? entry.info.signal ?? entry.info.error;
           reject(failed(`Process ${id} exited (${code}) before its output matched ${pattern}`));

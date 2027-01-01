@@ -125,7 +125,7 @@ function endStream(stream: Writable): Promise<string | undefined> {
  * of a command. A `TRACEPARENT` that the caller chose in the option `env` wins over them (`tracedEnv`).
  */
 export function withTraceEnv<T extends SpawnOptions>(options: T, span: CommandSpan): T {
-  return Object.keys(span.env).length === 0 ? options : { ...options, env: tracedEnv(options.env ?? {}, span.env) };
+  return options.env === undefined && Object.keys(span.env).length === 0 ? options : { ...options, env: tracedEnv(options.env ?? {}, span.env) };
 }
 
 /**

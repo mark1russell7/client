@@ -172,4 +172,14 @@ describe.skipIf(!POSIX)("the queue of streamCommand", () => {
     expect(written).toBeLessThan(20);
     expect(lines).toEqual(Array.from({ length: LINES }, () => LINE - 1));
   }, 30_000);
+
+  it.each([Number.NaN, 0, -1])("refuses the limit of characters %d", async (highWaterLength) => {
+    await expect(streamCommand("echo", { args: ["x"], highWaterLength }).next()).rejects.toThrow("The option highWaterLength is");
+  });
+
+  it("gives each line when the limit of lines is NaN and the limit of characters stops the read", async () => {
+    let lines = 0;
+    for await (const item of streamCommand("seq", { args: ["5000"], highWaterMark: Number.NaN, highWaterLength: 100 })) if (item.type === "stdout") lines++;
+    expect(lines).toBe(5000);
+  }, 10_000);
 });

@@ -385,6 +385,23 @@ describe("the lock of the file store", () => {
     expect(existsSync(lock)).toBe(false);
   });
 
+  it("does not write when another process took the lock", async () => {
+    const { path, lock } = files();
+    const store = new FileScheduleStore(path, { staleMs: 150 });
+    await store.put(schedule("a"));
+    const before = readFileSync(path, "utf8");
+    const read = store["read"].bind(store);
+    store["read"] = async () => {
+      const file = await read();
+      writeFileSync(lock, "the record of another process");
+      // The renewal of the lock sees the other record after a third of the age
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return file;
+    };
+    await expect(store.update("a", (each) => ({ ...each, runs: 1 }))).rejects.toThrow("is lost");
+    expect(readFileSync(path, "utf8")).toBe(before);
+  });
+
   it("reads the file again under the lock: a change of another store stays", async () => {
     const { path } = files();
     const first = new FileScheduleStore(path);

@@ -7,8 +7,9 @@
  * absolute path from `startFile()`, which searches only the folders of `PATH`. The functions take
  * the operating system, the environment and the file test as inputs, so each system tests them.
  *
- * Each search of this package over `PATH` uses `pathFolders()` and `isProgram()`: the start of a command, `shell.which`,
- * `findProgram()` and `findInPath()`. Thus they give the same file.
+ * Each search of this package over `PATH` uses `pathFolders()` and `isProgram()`: `shell.which`, `findProgram()`,
+ * `findInPath()` and, on Windows, the start of a command. On POSIX, the system itself searches `PATH` at a start. It also
+ * uses the relative folders of `PATH`, and the searches of this package ignore them.
  */
 
 import { accessSync, constants, statSync } from "node:fs";

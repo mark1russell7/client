@@ -254,9 +254,12 @@ export class FileScheduleStore implements ScheduleStore {
       await withFileLock(
         this.lockPath,
         policy,
-        async () => {
+        async (lost) => {
           const file = await this.read();
-          if (edit(file)) await this.write(file);
+          if (!edit(file)) return;
+          // Another process took the lock, for example after a sleep of the computer: its change stays
+          lost.throwIfAborted();
+          await this.write(file);
         },
         busy,
       );

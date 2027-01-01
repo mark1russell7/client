@@ -2,7 +2,8 @@
  * The procedure `fs.write` writes text, or the bytes that a hex or base64 text has, to a file.
  *
  * - The mode `write` replaces a file in one step: a reader sees the old file or the whole new file. The write goes in
- *   place, as before, for a device, for a file with more than one hard link, and for a file whose folder takes no new file.
+ *   place, as before, for a device, for a file with more than one hard link, for a file of another owner or group, and for a
+ *   file whose folder takes no new file.
  * - The mode `create` makes a file, and an existing name gives `EEXIST`. The system refuses the name, so of two calls only
  *   one makes the file.
  * - The mode `append` writes at the end of the file.
@@ -10,8 +11,8 @@
  */
 
 import { constants, type Stats } from "node:fs";
-import { access, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { access, stat, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import { pathToKey, type ProcedurePath } from "@procedures/client";
 import type { WriteInput, WriteOutput } from "../../types.js";
@@ -69,13 +70,26 @@ export async function createFile(path: string, bytes: Buffer, procedure: Procedu
   }
 }
 
+/** The bit of a folder that gives its group to each new file. macOS and the BSD systems do so in each folder. */
+const GROUP_OF_FOLDER = 0o2000;
+
+/** This function tells if a new file next to the file has the same owner and group. Windows has no such numbers. */
+async function keepsOwner(path: string, stats: Stats): Promise<boolean> {
+  if (process.geteuid === undefined || process.getegid === undefined) return true;
+  if (stats.uid !== process.geteuid()) return false;
+  if (stats.gid === process.getegid()) return true;
+  const folder = await stat(dirname(await realPathOf(resolve(path))));
+  return folder.gid === stats.gid && ((folder.mode & GROUP_OF_FOLDER) !== 0 || process.platform !== "linux");
+}
+
 /**
  * This function replaces a file in one step, or it gives false when the bytes must go into the file itself: a device, a
- * folder (the write gives its error), a file with more than one hard link, or a file whose folder refuses a new file.
+ * folder (the write gives its error), a file with more than one hard link, a file of another owner or group, or a file whose
+ * folder refuses a new file.
  */
 async function replaceFile(path: string, bytes: Buffer, stats: Stats | undefined): Promise<boolean> {
   if (stats !== undefined) {
-    if (!stats.isFile() || stats.nlink > 1) return false;
+    if (!stats.isFile() || stats.nlink > 1 || !(await keepsOwner(path, stats))) return false;
     // A rename also replaces a file that this user cannot write, so the file itself must take a write
     await access(path, constants.W_OK);
   }

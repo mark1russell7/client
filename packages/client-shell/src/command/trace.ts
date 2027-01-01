@@ -130,11 +130,15 @@ export function traceEnv(span: SpanContext): Record<string, string> {
 /**
  * This function gives the environment of a child from its whole environment `env` (default: the environment of the host) and
  * the trace variables of its span. A `TRACEPARENT` that the caller chose wins. The `TRACEPARENT` of the host is no choice: the
- * host got it at its own start, so it is of another trace. The child does not get the `TRACESTATE` of the host.
+ * host got it at its own start, so it is of another trace. The child does not get the `TRACESTATE` of the host, also when the
+ * caller chose a `TRACEPARENT` with no `TRACESTATE`.
  */
 export function tracedEnv(env: NodeJS.ProcessEnv | undefined, trace: Readonly<Record<string, string>>): NodeJS.ProcessEnv | undefined {
   const chosen = env?.[TRACE_ENV.traceparent];
-  if (Object.keys(trace).length === 0 || (chosen !== undefined && chosen !== process.env[TRACE_ENV.traceparent])) return env;
+  if (chosen !== undefined && chosen !== process.env[TRACE_ENV.traceparent]) {
+    return env !== undefined && TRACE_ENV.tracestate in env ? env : { ...env, [TRACE_ENV.tracestate]: undefined };
+  }
+  if (Object.keys(trace).length === 0) return env;
   return { ...(env ?? process.env), [TRACE_ENV.tracestate]: undefined, ...trace };
 }
 

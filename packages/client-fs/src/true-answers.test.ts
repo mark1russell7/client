@@ -3,7 +3,7 @@
  * and without a root.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { open } from "node:fs/promises";
@@ -139,6 +139,33 @@ describe.each(["with no root", "with a root"])("%s", (kind) => {
       writeFileSync(at("closed"), "old", { mode: 0o400 });
       await expect(call("fs.write", { path: at("closed"), content: "new" })).rejects.toMatchObject({ code: "EACCES" });
       expect(readFileSync(at("closed"), "utf8")).toBe("old");
+    });
+
+    it.skipIf(WINDOWS).each(["geteuid", "getegid"] as const)("writes in place to a file that is not of the %s of the process, so it keeps its owner", async (name) => {
+      // A folder that gives its own group to a new file has the right group for each process
+      if (name === "getegid" && process.platform !== "linux") return;
+      writeFileSync(at("file"), "old and longer");
+      const { ino } = statSync(at("file"));
+      const other = vi.spyOn(process as Required<NodeJS.Process>, name).mockReturnValue(process[name]!() + 1);
+      try {
+        await call("fs.write", { path: at("file"), content: "new" });
+      } finally {
+        other.mockRestore();
+      }
+      expect([readFileSync(at("file"), "utf8"), statSync(at("file")).ino]).toEqual(["new", ino]);
+    });
+
+    it.skipIf(WINDOWS)("replaces a file in one step in a folder that gives its group to each new file", async () => {
+      chmodSync(root, 0o2700);
+      writeFileSync(at("file"), "old");
+      const { ino, gid } = statSync(at("file"));
+      const other = vi.spyOn(process as Required<NodeJS.Process>, "getegid").mockReturnValue(gid + 1);
+      try {
+        await call("fs.write", { path: at("file"), content: "new" });
+      } finally {
+        other.mockRestore();
+      }
+      expect(statSync(at("file")).ino).not.toBe(ino);
     });
 
     it("appends to a file, and writes the bytes of the encoding", async () => {

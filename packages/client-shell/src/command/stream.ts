@@ -75,12 +75,14 @@ export async function* streamCommand(
   options: StreamCommandOptions = {},
 ): AsyncGenerator<CommandStreamItem, void, undefined> {
   const started = Date.now();
-  const highWaterMark = Math.max(1, options.highWaterMark ?? DEFAULT_HIGH_WATER_MARK);
-  const highWaterLength = Math.max(1, options.highWaterLength ?? DEFAULT_HIGH_WATER_LENGTH);
+  // A mark that is NaN is no limit, as before the limit of the characters. A comparison with NaN never lets the program go on
+  const mark = options.highWaterMark ?? DEFAULT_HIGH_WATER_MARK;
+  const highWaterMark = Number.isNaN(mark) ? Infinity : Math.max(1, mark);
+  const highWaterLength = options.highWaterLength ?? DEFAULT_HIGH_WATER_LENGTH;
   const encoding = options.encoding ?? "utf8";
   // An unknown encoding starts nothing: the decoders below are made after the start of the program
   if (!Buffer.isEncoding(encoding)) throw new TypeError(unknownEncoding(encoding));
-  const fault = timeLimitFault("timeout", options.timeout) ?? timeLimitFault("killGraceMs", options.killGraceMs) ?? byteLimitFault("maxLineLength", options.maxLineLength, 1);
+  const fault = timeLimitFault("timeout", options.timeout) ?? timeLimitFault("killGraceMs", options.killGraceMs) ?? byteLimitFault("maxLineLength", options.maxLineLength, 1) ?? byteLimitFault("highWaterLength", options.highWaterLength, 1);
   if (fault !== undefined) throw new RangeError(fault);
 
   if (options.signal?.aborted) {
