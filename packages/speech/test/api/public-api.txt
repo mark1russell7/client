@@ -11,11 +11,38 @@ DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
 type FindModelOptions: .#FindModelOptions
 type FindSpeechEngineOptions: .#FindSpeechEngineOptions
 LANGUAGE_PATTERN: .#LANGUAGE_PATTERN
+LIVE_DELAY: .#LIVE_DELAY
+LIVE_FAILED: .#LIVE_FAILED
+LIVE_OUTCOME: .#LIVE_OUTCOME
+LIVE_SAMPLE_RATE: .#LIVE_SAMPLE_RATE
+LONGEST_CHUNK_SECONDS: .#LONGEST_CHUNK_SECONDS
+type LiveSpeech: .#LiveSpeech
+type LiveSpeechOptions: .#LiveSpeechOptions
 MODEL_FOLDER_ENV: .#MODEL_FOLDER_ENV
 MODEL_NAME_PATTERN: .#MODEL_NAME_PATTERN
 ParseWhisperOptions: .#ParseWhisperOptions
+SegmentSchema: .#SegmentSchema
+type SentenceCutter: .#SentenceCutter
+type SentenceEvent: .#SentenceEvent
+type SentenceOptions: .#SentenceOptions
 type SpeechEngineFiles: .#SpeechEngineFiles
 type SpeechHostOptions: .#SpeechHostOptions
+SpeechLiveEvent: .#SpeechLiveEvent
+SpeechLiveEventSchema: .#SpeechLiveEventSchema
+SpeechLiveFollowInput: .#SpeechLiveFollowInput
+SpeechLiveFollowInputSchema: .#SpeechLiveFollowInputSchema
+SpeechLivePushInput: .#SpeechLivePushInput
+SpeechLivePushInputSchema: .#SpeechLivePushInputSchema
+SpeechLivePushOutput: .#SpeechLivePushOutput
+SpeechLivePushOutputSchema: .#SpeechLivePushOutputSchema
+SpeechLiveStartInput: .#SpeechLiveStartInput
+SpeechLiveStartInputSchema: .#SpeechLiveStartInputSchema
+SpeechLiveStartOutput: .#SpeechLiveStartOutput
+SpeechLiveStartOutputSchema: .#SpeechLiveStartOutputSchema
+SpeechLiveStopInput: .#SpeechLiveStopInput
+SpeechLiveStopInputSchema: .#SpeechLiveStopInputSchema
+SpeechLiveStopOutput: .#SpeechLiveStopOutput
+SpeechLiveStopOutputSchema: .#SpeechLiveStopOutputSchema
 SpeechModelMissingError: .#SpeechModelMissingError
 type SpeechRunner: .#SpeechRunner
 SpeechTranscribeInput: .#SpeechTranscribeInput
@@ -29,6 +56,8 @@ type TranscriptSegment: .#TranscriptSegment
 WHISPER_CLI: .#WHISPER_CLI
 WhisperOutputError: .#WhisperOutputError
 type WhisperRun: .#WhisperRun
+createLiveSpeech: .#createLiveSpeech
+createSentenceCutter: .#createSentenceCutter
 createSpeechModule: .#createSpeechModule
 createSpeechProcedures: .#createSpeechProcedures
 createSpeechRunner: .#createSpeechRunner
@@ -45,6 +74,7 @@ speechModule: .#speechModule
 speechProcedures: .#speechProcedures
 speechTranscribe: .#speechTranscribe
 transcriptText: .#transcriptText
+wavOfSamples: .#wavOfSamples
 whisperArgs: .#whisperArgs
 
 ## ./module (dist/module.d.ts): names
@@ -66,14 +96,20 @@ speechProcedures: .#speechProcedures
 
 ## ./parse (dist/parse.d.ts): names
 
+LIVE_SAMPLE_RATE: .#LIVE_SAMPLE_RATE
 ParseWhisperOptions: .#ParseWhisperOptions
+type SentenceCutter: .#SentenceCutter
+type SentenceEvent: .#SentenceEvent
+type SentenceOptions: .#SentenceOptions
 type Transcript: .#Transcript
 type TranscriptSegment: .#TranscriptSegment
 WhisperOutputError: .#WhisperOutputError
+createSentenceCutter: .#createSentenceCutter
 isSpecialToken: .#isSpecialToken
 mergeTracks: .#mergeTracks
 parseWhisperJson: .#parseWhisperJson
 transcriptText: .#transcriptText
+wavOfSamples: .#wavOfSamples
 
 ## Declarations
 
@@ -98,6 +134,39 @@ export interface FindSpeechEngineOptions extends FindProgramOptions {
 ### .#LANGUAGE_PATTERN
 export declare const LANGUAGE_PATTERN: RegExp;
 
+### .#LIVE_DELAY
+export declare const LIVE_DELAY = "procedures.speech.live.delay";
+
+### .#LIVE_FAILED
+export declare const LIVE_FAILED = "procedures.speech.live.failed";
+
+### .#LIVE_OUTCOME
+export declare const LIVE_OUTCOME = "procedures.speech.live.outcome";
+
+### .#LIVE_SAMPLE_RATE
+export declare const LIVE_SAMPLE_RATE = 16000;
+
+### .#LONGEST_CHUNK_SECONDS
+export declare const LONGEST_CHUNK_SECONDS = 5;
+
+### .#LiveSpeech
+export interface LiveSpeech {
+    start(input: SpeechLiveStartInput): SpeechLiveStartOutput;
+    push(id: string, chunk: number, audio: Uint8Array): SpeechLivePushOutput;
+    follow(id: string, after: number, ctx: Pick<ProcedureContext, "client" | "signal">): AsyncGenerator<SpeechLiveEvent, void, undefined>;
+    stop(id: string): boolean;
+}
+
+### .#LiveSpeechOptions
+export interface LiveSpeechOptions {
+    readonly sentence?: SentenceOptions | undefined;
+    readonly maxSounds?: number | undefined;
+    readonly idleMs?: number | undefined;
+    readonly maxWaitingSeconds?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly clock?: Clock | undefined;
+}
+
 ### .#MODEL_FOLDER_ENV
 export declare const MODEL_FOLDER_ENV = "WHISPER_MODEL_DIR";
 
@@ -109,6 +178,33 @@ export interface ParseWhisperOptions {
     readonly speaker?: string | undefined;
 }
 
+### .#SegmentSchema
+export declare const SegmentSchema: z.ZodType<TranscriptSegment>;
+
+### .#SentenceCutter
+export interface SentenceCutter {
+    push(samples: Int16Array): SentenceEvent[];
+    end(): SentenceEvent[];
+}
+
+### .#SentenceEvent
+export type SentenceEvent = {
+    readonly kind: "speech";
+    readonly start: number;
+} | {
+    readonly kind: "sentence";
+    readonly start: number;
+    readonly end: number;
+    readonly samples: Int16Array;
+};
+
+### .#SentenceOptions
+export interface SentenceOptions {
+    readonly pauseMs?: number | undefined;
+    readonly longestSeconds?: number | undefined;
+    readonly lowestLevel?: number | undefined;
+}
+
 ### .#SpeechEngineFiles
 export interface SpeechEngineFiles {
     readonly program: string;
@@ -118,7 +214,102 @@ export interface SpeechEngineFiles {
 ### .#SpeechHostOptions
 export interface SpeechHostOptions extends FindSpeechEngineOptions {
     readonly tempFolder?: string | undefined;
+    readonly live?: LiveSpeechOptions | undefined;
 }
+
+### .#SpeechLiveEvent
+export type SpeechLiveEvent =
+{
+    seq: number;
+    type: "speech";
+    start: number;
+}
+ | {
+    seq: number;
+    type: "text";
+    start: number;
+    end: number;
+    text: string;
+    segments: TranscriptSegment[];
+}
+ | {
+    seq: number;
+    type: "failed";
+    start: number;
+    end: number;
+    code: string;
+}
+ | {
+    seq: number;
+    type: "end";
+    reason: "stopped" | "idle";
+};
+
+### .#SpeechLiveEventSchema
+export declare const SpeechLiveEventSchema: z.ZodType<SpeechLiveEvent>;
+
+### .#SpeechLiveFollowInput
+export interface SpeechLiveFollowInput {
+    id: string;
+    after?: number | undefined;
+}
+
+### .#SpeechLiveFollowInputSchema
+export declare const SpeechLiveFollowInputSchema: z.ZodType<SpeechLiveFollowInput>;
+
+### .#SpeechLivePushInput
+export interface SpeechLivePushInput {
+    id: string;
+    chunk: number;
+    audio: string;
+}
+
+### .#SpeechLivePushInputSchema
+export declare const SpeechLivePushInputSchema: z.ZodType<SpeechLivePushInput>;
+
+### .#SpeechLivePushOutput
+export interface SpeechLivePushOutput {
+    next: number;
+}
+
+### .#SpeechLivePushOutputSchema
+export declare const SpeechLivePushOutputSchema: z.ZodType<SpeechLivePushOutput>;
+
+### .#SpeechLiveStartInput
+export interface SpeechLiveStartInput {
+    model?: string | undefined;
+    language?: string | undefined;
+    speaker?: string | undefined;
+    prompt?: string | undefined;
+}
+
+### .#SpeechLiveStartInputSchema
+export declare const SpeechLiveStartInputSchema: z.ZodType<SpeechLiveStartInput>;
+
+### .#SpeechLiveStartOutput
+export interface SpeechLiveStartOutput {
+    id: string;
+    sampleRate: number;
+}
+
+### .#SpeechLiveStartOutputSchema
+export declare const SpeechLiveStartOutputSchema: z.ZodType<SpeechLiveStartOutput>;
+
+### .#SpeechLiveStopInput
+export interface SpeechLiveStopInput {
+    id: string;
+}
+
+### .#SpeechLiveStopInputSchema
+export declare const SpeechLiveStopInputSchema: z.ZodType<SpeechLiveStopInput>;
+
+### .#SpeechLiveStopOutput
+export interface SpeechLiveStopOutput {
+    stopped: boolean;
+}
+
+### .#SpeechLiveStopOutputSchema
+export declare const SpeechLiveStopOutputSchema: z.ZodType<SpeechLiveStopOutput>;
 
 ### .#SpeechModelMissingError
 export declare class SpeechModelMissingError extends Error {
@@ -215,6 +406,12 @@ export interface WhisperRun {
     readonly prompt?: string | undefined;
 }
 
+### .#createLiveSpeech
+export declare function createLiveSpeech(runner: SpeechRunner, host?: SpeechHostOptions): LiveSpeech;
+
+### .#createSentenceCutter
+export declare function createSentenceCutter(options?: SentenceOptions): SentenceCutter;
+
 ### .#createSpeechModule
 export declare function createSpeechModule(options?: SpeechHostOptions): ProcedureModule;
 
@@ -262,6 +459,9 @@ export declare function speechTranscribe(input: SpeechTranscribeInput, ctx: Pick
 
 ### .#transcriptText
 export declare function transcriptText(transcript: Transcript): string;
+
+### .#wavOfSamples
+export declare function wavOfSamples(samples: Int16Array): Uint8Array;
 
 ### .#whisperArgs
 export declare function whisperArgs(run: WhisperRun): string[];

@@ -49,7 +49,8 @@ export interface SpeechTranscribeOutput {
   segments: TranscriptSegment[];
 }
 
-const SegmentSchema = z.object({
+/** The schema of one segment of a transcript. */
+export const SegmentSchema: z.ZodType<TranscriptSegment> = z.object({
   speaker: z.string().describe("The label of the speaker"),
   start: z.number().min(0).describe("The start, in seconds from the start of the recording"),
   end: z.number().min(0).describe("The end, in seconds from the start of the recording"),

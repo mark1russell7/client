@@ -18,7 +18,9 @@ import {
   type ProcedureModule,
 } from "@procedures/client";
 import shellModule from "@procedures/shell/module";
+import { createLiveSpeech } from "./live.js";
 import { speechTranscribe } from "./procedures/speech/transcribe.js";
+import { speechLiveProcedures } from "./procedures/speech/live.js";
 import { createSpeechRunner, type SpeechHostOptions } from "./run.js";
 import { SpeechTranscribeInputSchema, SpeechTranscribeOutputSchema, type SpeechTranscribeInput, type SpeechTranscribeOutput } from "./types.js";
 
@@ -53,7 +55,7 @@ export function createSpeechProcedures(options: SpeechHostOptions = {}): AnyProc
     })
     .handler(async (input: SpeechTranscribeInput, ctx: ProcedureContext): Promise<SpeechTranscribeOutput> => speechTranscribe(input, ctx, runner))
     .build();
-  return [transcribe];
+  return [transcribe, ...speechLiveProcedures(createLiveSpeech(runner, options))];
 }
 
 /** The procedures with the default settings: the search finds the engine and the model at each call. */

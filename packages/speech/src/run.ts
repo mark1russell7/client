@@ -20,6 +20,7 @@ import {
   type FindProgramOptions,
 } from "@procedures/shell/cli";
 import { whisperArgs } from "./engine.js";
+import type { LiveSpeechOptions } from "./live.js";
 import { parseWhisperJson } from "./parse.js";
 import { requireModel, WHISPER_CLI, type FindSpeechEngineOptions } from "./programs.js";
 import type { Transcript } from "./transcript.js";
@@ -31,6 +32,8 @@ export const DEFAULT_TIMEOUT_MS = 600_000;
 export interface SpeechHostOptions extends FindSpeechEngineOptions {
   /** The folder of the temporary folders (default: the temporary folder of the system). */
   readonly tempFolder?: string | undefined;
+  /** The limits and the cut of the live sounds (`speech.live.start`). */
+  readonly live?: LiveSpeechOptions | undefined;
 }
 
 /** One transcription for the runner. */
