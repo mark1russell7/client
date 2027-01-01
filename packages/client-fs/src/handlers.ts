@@ -208,7 +208,7 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
     // A delete does not open the target of a link, so a link that leads out of the root can go away
     rm: held(["fs", "rm"], "shared", async (input, { entry, signal }) => {
       const path = await entry(input.path, { leadsOut: true });
-      // The check removes a slash, a `.` or a `..` at the end. The system needs it to refuse a file whose path names a folder.
+      // The check removes a slash or a `.` at the end. The system needs it to refuse a file whose path names a folder.
       const output = await removeEntry({ ...input, path: namesFolder(input.path) ? `${path}${sep}` : path }, signal);
       return { ...output, path };
     }),
