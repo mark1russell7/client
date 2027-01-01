@@ -385,8 +385,9 @@ describe("the rows of the hints for a subscriber with a row condition (CLI-78)",
   });
 
   /** A watcher on a fake stream with the subscribers ann, bob, carl and root. Each adoption gives `adopted`. */
-  const rows = async (context: TestContext, options: Parameters<typeof watchStorageChanges>[2] = {}) => {
+  const rows = async (context: TestContext, options: Parameters<typeof watchStorageChanges>[2] = {}, swept: readonly Document[] = []) => {
     const fake = fakeWatch();
+    if (swept.length > 0) vi.spyOn(fake.storage as unknown as { rawDocuments: () => Promise<readonly Document[]> }, "rawDocuments").mockResolvedValue(swept);
     vi.spyOn(fake.storage as unknown as { adoptRawAll: (raws: readonly unknown[]) => Promise<unknown[]> }, "adoptRawAll").mockImplementation(async (raws) => raws.map(() => "adopted"));
     const bus = createEventBus();
     const subscribe = rowSubscribers(context, bus, "fake_notes", fake.storage);
@@ -455,6 +456,43 @@ describe("the rows of the hints for a subscriber with a row condition (CLI-78)",
     await turns();
     expect(ann).toEqual([{ changed: ["n1"], deleted: [] }]);
     expect(carl).toEqual([]);
+  });
+
+  it("gives the delete again at the adoption of a raw write that had a hint already", async (context) => {
+    // Another process adopts: a client that pulls by number sees the write after the adoption only
+    const { changes, ann, bob, carl } = await rows(context, { rawWrites: "ignore" });
+    changes.emit("change", update(1, { owner: "bob" }, { owner: "bob", _seq: 1 }, { owner: "ann", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone]);
+    changes.emit("change", update(2, { _seq: 2 }, { owner: "bob", _seq: 2 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect(ann).toMatchObject([gone, gone]);
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [] }, { changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "2" }] }]);
+    expect(carl).toEqual([]);
+    // The hint with the version ends the past rows
+    changes.emit("change", update(3, { text: "new", _seq: 3 }, { owner: "bob", text: "new", _seq: 3 }, { owner: "bob", _seq: 2 }));
+    await turns();
+    expect(ann).toHaveLength(2);
+  });
+
+  it("gives the ids of each raw write with rawWrites: ignore, also after more than 8 of them", async (context) => {
+    const { changes, ann, bob, carl } = await rows(context, { rawWrites: "ignore" });
+    for (let at = 1; at < 12; at++) changes.emit("change", update(at, { text: String(at) }, { owner: "bob", text: String(at), _seq: 1 }, { owner: "bob", _seq: 1 }));
+    await turns();
+    expect(bob).toHaveLength(11);
+    expect([ann, carl]).toEqual([[], []]);
+  });
+
+  it("gives a hint without ids at the adoption of a document of the sweep, because nobody knows its row before", async (context) => {
+    const raw = { _id: "n1", _key: "n1", owner: "bob" };
+    const { changes, ann, bob } = await rows(context, { sweepAtOpen: true }, [raw]);
+    // The sweep starts when the stream is live: at its first token
+    changes.emit("resumeTokenChanged", { _data: "1" });
+    await turns();
+    changes.emit("change", update(1, { _seq: 1 }, { owner: "bob", _seq: 1 }, { owner: "bob" }));
+    await turns();
+    expect(bob).toEqual([{ changed: ["n1"], deleted: [], versions: [{ id: "n1", version: "1" }] }]);
+    expect(ann).toEqual([noIds]);
   });
 
   it("gives the delete to a subscriber that read the row after a raw write, when another process writes before the adoption", async (context) => {

@@ -60,11 +60,13 @@
  *   the image (no `changeStreamPreAndPostImages` on the collection), the row before is unknown. A
  *   subscriber whose row condition refuses the row after the change then gets a hint without ids.
  * - The hint of an adopted raw write is the event of the adoption, and the image before that event
- *   has the raw write already. So the watcher keeps each row of the document since its last hint,
- *   and the next hint of the document carries them: a reader of the collection can have each one.
- *   Over 8 rows of a document, they are unknown. When an own write comes before the
- *   adoption, the watcher does not skip its event. The watcher keeps the rows of at most 10,000
- *   documents. Over that limit, the partition of the oldest one gets a reset hint.
+ *   has the raw write already. So the watcher keeps each row of the document since its last hint
+ *   with a version, and the next one carries them: a reader of the collection can have each one.
+ *   A hint without a version does not end them, because `changes(since)` does not have that write
+ *   yet. The row before a document of the sweep is unknown. Over 8 rows of a document, they are
+ *   unknown. When an own write comes before the adoption, the watcher does not skip its event. The
+ *   watcher keeps the rows of at most 10,000 documents. Over that limit, it drops them all, and
+ *   each of their partitions gets one reset hint.
  * - After an error of the stream, the watcher opens the stream again after a backoff, from the
  *   resume token of the last event: it loses no change. When the server does not have the token
  *   any more, or the collection was dropped or renamed, the watcher cannot know what it missed: it
@@ -278,6 +280,21 @@ interface AdoptJob {
  */
 type RowBefore = Document | null | undefined;
 
+/** The past rows of one document that its next hints need. */
+interface PastRows {
+  readonly rows: RowBefore[];
+  readonly told: RowBefore[];
+  readonly partition: string | undefined;
+}
+
+/** This function adds a row to the past rows of a document. Over the limit, the rows are unknown. */
+function addRow(rows: RowBefore[], row: RowBefore): void {
+  // One unknown row makes the hint a hint without ids: more rows add nothing. The hint of a raw write gives its last row again.
+  if (rows.includes(undefined) || (rows.length > 0 && rows[rows.length - 1] === row)) return;
+  if (rows.length < MAX_UNTOLD_STATES) rows.push(row);
+  else rows.splice(0, rows.length, undefined);
+}
+
 /** The documents of a change of an item, for the images of its hint. */
 interface ChangeRows {
   /** The stored `_id`. */
@@ -318,7 +335,7 @@ const SWEEP_PAGE = 500;
 /** The most raw writes that the watcher keeps to adopt again. Over the limit, the partition gets a reset hint. */
 const MAX_ADOPT_REDO = 10_000;
 
-/** The most documents whose rows wait for their next hint. Over the limit, the partition of the oldest gets a reset hint. */
+/** The most documents whose past rows the watcher keeps. Over the limit, it drops them all, and each of their partitions gets one reset hint. */
 const MAX_UNTOLD_ROWS = 10_000;
 
 /** The most rows of one document that wait for its next hint. Over the limit, its rows are unknown. */
@@ -581,8 +598,12 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   let redoing = false;
   /** True after the set of the redo was full, until it is empty: the log tells it once. */
   let redoFull = false;
-  /** The row before each change that no hint told, by the key of the stored id. The next hint of the document takes them. */
-  const untold = new Map<string, { readonly rows: RowBefore[]; readonly partition: string | undefined }>();
+  /**
+   * The past rows of each document with a raw write, by the key of the stored id. `rows` has the rows that no hint told.
+   * `told` has the rows that a hint without a version told: a reader that pulls by number does not see that write yet.
+   * A hint without a version takes `rows`. A hint with a version takes the two, and ends them.
+   */
+  const pastRows = new Map<string, PastRows>();
   /** The keys of the documents that the sweep cannot place: the next sweeps leave them. */
   const unplaced = new Set<string>();
   /** The partitions that got a hint: the topics of a gap. */
@@ -611,24 +632,34 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     }
   };
 
+  /** This function gives the past rows of a document. Over the limit of documents, the old ones end with one reset hint for each partition. */
+  const pastRowsOf = (key: string, partition: string | undefined): PastRows => {
+    const known = pastRows.get(key);
+    if (known) return known;
+    if (pastRows.size >= untoldLimit) {
+      const ended = new Set([...pastRows.values()].map((past) => past.partition));
+      pastRows.clear();
+      // Each subscriber reads the rows again after these writes, so it needs no past row of them
+      for (const one of ended) send(one, resetHint());
+    }
+    const past: PastRows = { rows: [], told: [], partition };
+    pastRows.set(key, past);
+    return past;
+  };
+
   /** This function keeps the row before a change that gets no hint of its own, after the older rows of the document. */
   const keepUntold = (storedId: unknown, before: RowBefore, partition: string | undefined): void => {
     const key = idKey(storedId);
+    if (key !== undefined) addRow(pastRowsOf(key, partition).rows, before);
+  };
+
+  /** This function keeps a row that the next hint with a version tells again, or for the first time. */
+  const keepTold = (storedId: unknown, rows: readonly RowBefore[], partition: string | undefined): void => {
+    const key = idKey(storedId);
     if (key === undefined) return;
-    const rows = untold.get(key)?.rows;
-    if (rows) {
-      // One unknown row makes the hint a hint without ids: more rows add nothing
-      if (rows.includes(undefined)) return;
-      if (rows.length < MAX_UNTOLD_STATES) rows.push(before);
-      else rows.splice(0, rows.length, undefined);
-      return;
-    }
-    const oldest = untold.size >= untoldLimit ? untold.entries().next().value : undefined;
-    if (oldest) {
-      untold.delete(oldest[0]);
-      send(oldest[1].partition, resetHint());
-    }
-    untold.set(key, { rows: [before], partition });
+    const past = pastRowsOf(key, partition);
+    for (const row of rows) addRow(past.told, row);
+    past.rows.length = 0;
   };
 
   /** The image of one row: an empty map for an unknown row. The filter of a subscriber reads it, so a hint with no such subscriber decodes nothing. */
@@ -647,9 +678,10 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     if (stopped) return;
     if (partitions.size < MAX_GAP_PARTITIONS) partitions.add(item.partition);
     const key = idKey(rows.storedId);
-    const kept = key === undefined ? undefined : untold.get(key);
-    if (key !== undefined) untold.delete(key);
-    const [before, ...later] = kept ? [...kept.rows, rows.before] : [rows.before];
+    const past = key === undefined ? undefined : pastRows.get(key);
+    const [before, ...later] = [...(item.raw || !past ? [] : past.told), ...(past?.rows ?? []), rows.before];
+    if (item.raw) keepTold(rows.storedId, [before, ...later], item.partition);
+    else if (key !== undefined) pastRows.delete(key);
     let afterImage: ReadonlyMap<string, HintRowState> | undefined;
     let beforeImage: ReadonlyMap<string, HintRowState> | undefined;
     let betweenImages: readonly ReadonlyMap<string, HintRowState>[] | undefined;
@@ -888,6 +920,8 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
           if (!item.raw) continue;
           count++;
           const job: AdoptJob = { item, raw: { storedId: doc["_id"], seq: undefined, after: doc }, tries: 0, kind: "sweep" };
+          // No event tells the row before this write, so the event of its adoption cannot tell who lost the row
+          keepTold(doc["_id"], [undefined], item.partition);
           waits.push(new Promise<void>((resolve) => enqueue({ ...job, done: resolve })));
         }
         await Promise.all(waits);
@@ -961,7 +995,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     if (change["operationType"] !== "update") return;
     if (!before) {
       // No image: only the document that waits for a hint needs to know that one of its rows is unknown
-      const waits = untold.get(idKey(storedId) ?? "");
+      const waits = pastRows.get(idKey(storedId) ?? "");
       return waits && keepUntold(storedId, undefined, waits.partition);
     }
     const partition = source.form.partitionOf(before);
@@ -990,7 +1024,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     if (!item.raw) {
       // The event of a write of this process: the collection procedures publish it. They do not know the row before a raw write that no hint told.
       const known = skipOwn && own !== undefined && item.seq !== undefined && own.take(item.seq, item.partition);
-      if (known && !untold.has(idKey(storedId) ?? "")) return;
+      if (known && !pastRows.has(idKey(storedId) ?? "")) return;
       return publishItem(item, rows);
     }
     const before = asDocument(change["fullDocumentBeforeChange"]);
@@ -1021,7 +1055,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     retries.clear();
     for (const job of queue.splice(0)) job.done?.();
     redo.clear();
-    untold.clear();
+    pastRows.clear();
   };
 
   /** The end of a watcher whose first open failed with an error that does not go away. */
