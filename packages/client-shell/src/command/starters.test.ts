@@ -137,12 +137,14 @@ describe("a program that the caller keeps", () => {
     expect(types).toEqual(["ENOENT", NO_FOLDER_CODE, "timeout"]);
   }, 20_000);
 
-  it("names a working folder that is a file in each form of the start", () => {
+  it("names a working folder that is a file in each form of the start", async () => {
     const folder = mkdtempSync(join(tmpdir(), "shell-start-"));
     const file = join(folder, "file");
     writeFileSync(file, "");
     try {
-      expect(() => spawnProgram(process.execPath, ["-e", ""], { cwd: file, stdio: "ignore" })).toThrow(expect.objectContaining({ code: NO_FOLDER_CODE, path: file }));
+      // POSIX throws the error from `spawn`, and Windows gives it as an event
+      const start = new Promise((_resolve, reject) => spawnProgram(process.execPath, ["-e", ""], { cwd: file, stdio: "ignore" }).once("error", reject));
+      await expect(start).rejects.toMatchObject({ code: NO_FOLDER_CODE, path: file });
       expect(spawnProgramSync(process.execPath, ["-e", ""], { cwd: file }).error).toMatchObject({ code: NO_FOLDER_CODE, path: file });
     } finally {
       rmSync(folder, { recursive: true, force: true });

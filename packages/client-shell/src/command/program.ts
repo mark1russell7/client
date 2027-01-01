@@ -183,6 +183,18 @@ export function nameStartError(error: StartError, command: string, file: string,
   if (error.stack !== undefined) error.stack = error.stack.replace(fileCall, () => commandCall);
 }
 
+/** This function tells if a folder is at `path`. It throws each error that does not tell it, for example EACCES. */
+function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch (error) {
+    // The option `throwIfNoEntry` of the early releases of Node 22 does not cover ENOTDIR
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" || code === "ENOTDIR") return false;
+    throw error;
+  }
+}
+
 /**
  * The operating system gives ENOENT for a missing program and also for a missing working folder. When the working folder
  * `cwd` does not exist, this function changes the start error to tell that, with the code `NO_FOLDER_CODE`. The field `path`
@@ -193,7 +205,7 @@ export function nameFolderError(error: StartError & { code?: unknown }, cwd: str
   let folder: string;
   try {
     folder = typeof cwd === "string" ? cwd : fileURLToPath(cwd);
-    if (statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true) return;
+    if (isFolder(folder)) return;
   } catch {
     // The system does not tell about the folder, so the error stays as it is
     return;
