@@ -122,6 +122,14 @@ describe("a value that JSON cannot keep", () => {
     });
   });
 
+  it("gives a warning for a document that names YAML 1.1, because the parse reads it by the rules of YAML 1.2", () => {
+    const warning = { code: "DIRECTIVE_IGNORED", message: "The document names YAML 1.1. The parse reads it by the rules of YAML 1.2" };
+    // YAML 1.1 reads 0777 as 511 and yes as true
+    expect(read("%YAML 1.1\n---\na: 0777\nb: yes\n")).toEqual({ value: { a: 777, b: "yes" }, warnings: [{ ...warning, line: 2, column: 1 }] });
+    expect(read("a: 1\n...\n%YAML 1.1\n---\nb: 2\n", true).warnings).toEqual([{ ...warning, line: 4, column: 1, document: 1 }]);
+    expect(read("%YAML 1.2\n---\na: 0777\n").warnings).toEqual([]);
+  });
+
   it("gives the number of the document with all", () => {
     expect(read("a: 1\n---\nb: 12345678901234567890\n", true).warnings).toMatchObject([{ code: "NUMBER_CHANGED", line: 3, column: 4, document: 1 }]);
   });

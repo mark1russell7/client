@@ -114,7 +114,7 @@ export interface YamlParseOutput {
 
 /** One value of the YAML text that is not the same in JSON. */
 export interface YamlParseWarning {
-  /** `NUMBER_CHANGED`: JSON has other digits. `TAG_DROPPED`: the value lost its tag. `DIRECTIVE_IGNORED`: the parse does not know a directive. */
+  /** `NUMBER_CHANGED`: JSON has other digits. `TAG_DROPPED`: the value lost its tag. `DIRECTIVE_IGNORED`: the parse does not know or obey a directive. */
   code: "NUMBER_CHANGED" | "TAG_DROPPED" | "DIRECTIVE_IGNORED";
   message: string;
   /** The line of the value, from 1. */

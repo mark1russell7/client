@@ -5,7 +5,7 @@
  * - Two keys with the same text in one map are an error. Without it, the second value takes the place of the first value.
  * - A key that is a map or a list, an alias with no anchor, and a number that is not finite are errors with their place.
  * - A value that JSON cannot keep is a warning: a number that loses digits, a tag that has no meaning in JSON, and a directive that the parse
- *   does not know.
+ *   does not know or does not obey (`%YAML 1.1`).
  */
 
 import { isAlias, isMap, isScalar, isSeq, Scalar, type Alias, type Document, type LineCounter, type Node, type YAMLMap } from "yaml";
@@ -17,7 +17,7 @@ export type YamlWarningCode =
   | "NUMBER_CHANGED"
   /** The value lost its tag, for example `!Ref`. */
   | "TAG_DROPPED"
-  /** The parse does not know a directive of the text. */
+  /** The parse does not know a directive of the text, or the directive names YAML 1.1 and the parse reads YAML 1.2. */
   | "DIRECTIVE_IGNORED";
 
 /** One value that the parse changed, with its place in the text. The first line and the first column are 1. */
@@ -169,6 +169,9 @@ export function keepValues(document: Document.Parsed, place: YamlPlace, warn?: (
 
   keep(document.contents as Node | null);
   if (warn === undefined) return;
+  // The library gives no warning for this directive. Its version is that of the document, and the parse has the schema of YAML 1.2
+  const { explicit, version } = document.directives.yaml;
+  if (explicit === true && version === "1.1") tell("DIRECTIVE_IGNORED", "The document names YAML 1.1. The parse reads it by the rules of YAML 1.2", document.range[0]);
   for (const { code, message, pos } of document.warnings) tell(...warningOf(code, message), pos[0]);
   found.sort((a, b) => a.line - b.line || a.column - b.column).forEach(warn);
 }

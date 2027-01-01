@@ -113,7 +113,7 @@ The check ignores `format` and the other annotations, as the standard tells. The
 - A value that JSON cannot keep gives an entry in the output field `warnings`, with a code, a message, a line and a column. The field is absent when JSON has each value.
   - `NUMBER_CHANGED`: the number type of JavaScript cannot hold the digits. An integer is exact up to 9007199254740991. Put a longer identifier in quotes.
   - `TAG_DROPPED`: the value lost a tag, for example `!Ref`.
-  - `DIRECTIVE_IGNORED`: the parse does not know a directive of the document.
+  - `DIRECTIVE_IGNORED`: the parse does not know a directive, or the document names YAML 1.1 and the parse reads YAML 1.2.
 - `warnings` has the first 100 entries. With more entries, `warningCount` gives their number. The function `parseYaml` gives each warning to its option `onWarning`.
 - The explicit YAML 1.1 tags (`!!binary`, `!!timestamp`) give their text.
 - The parse refuses more than 100 aliases, because many aliases can fill the memory. It also refuses a duplicate key.

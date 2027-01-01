@@ -8,7 +8,7 @@ The YAML procedures keep each value, or they tell of the change.
 
 - Two keys of a map with the same text are now an error, for example `1` and `"1"`. Before, the first value went away with no message.
 - A key that is not a string has its text in the document. `3.10` stays `3.10`, and before it was `3.1`.
-- The output has the field `warnings` for a value that JSON cannot keep: an integer with too many digits, a tag such as `!Ref`, an unknown directive. `parseYaml` has the option `onWarning`.
+- The output has the field `warnings` for a value that JSON cannot keep: an integer with too many digits, a tag such as `!Ref`, an unknown directive, or the directive `%YAML 1.1`. `parseYaml` has the option `onWarning`.
 
 `yaml.stringify`:
 
