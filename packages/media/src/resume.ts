@@ -25,7 +25,8 @@ import { createOwnerToken } from "./media-store.js";
 import { browserNetwork } from "./network.js";
 import { bytesOfFiles, isOpenMediaUpload, openUploadsOf, type MediaUploadJournal, type OpenMediaFile, type OpenMediaUpload } from "./open-uploads.js";
 import { noteJournalFailure } from "./telemetry.js";
-import { MediaUploadError, uploadMedia, type MediaCall, type MediaUploadResult, type MediaUploadSignal, type UploadMediaOptions } from "./upload.js";
+import { MediaUploadError, uploadMedia, type MediaCall, type MediaUploadResult, type UploadMediaOptions } from "./upload.js";
+import { abortController } from "./web.js";
 
 export {
   memoryUploadJournal,
@@ -267,11 +268,6 @@ export interface KeepUploadsOptions extends ResumeUploadsOptions {
   readonly onError?: ((error: unknown) => void) | undefined;
 }
 
-/** The part of the platform that stops a run. The package compiles with no library of the DOM. */
-interface BrowserStop {
-  readonly AbortController: new () => { readonly signal: MediaUploadSignal; abort(reason?: unknown): void };
-}
-
 /** The running uploads of `keepUploadsGoing()`. */
 export interface KeptUploads {
   /** This function starts the open uploads at once, for example after a sign-in. A start that runs is not started a second time. */
@@ -287,7 +283,7 @@ export interface KeptUploads {
 export function keepUploadsGoing(call: MediaCall, options: KeepUploadsOptions): KeptUploads {
   const { againMs = 60_000, onResumed, onError, signal, ...rest } = options;
   const clock = options.clock ?? realClock;
-  const stopper = new (globalThis as unknown as BrowserStop).AbortController();
+  const stopper = abortController();
   let cancel: (() => void) | undefined;
   let running: Promise<void> | undefined;
 
