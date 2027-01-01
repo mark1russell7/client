@@ -448,6 +448,15 @@ describe("the rows of the hints for a subscriber with a row condition (CLI-78)",
     expect(bob).toHaveLength(2);
   });
 
+  it("gives no hint of a raw insert to a subscriber that cannot read it, when the server refuses the adoption", async (context) => {
+    const { storage, changes, ann, carl } = await rows(context);
+    vi.spyOn(storage as unknown as { adoptRawAll: () => Promise<unknown[]> }, "adoptRawAll").mockRejectedValue(serverError(13, "not authorized"));
+    changes.emit("change", { _id: { t: 1 }, operationType: "insert", documentKey: { _id: "n1" }, fullDocument: { _id: "n1", _key: "n1", owner: "ann" } });
+    await turns();
+    expect(ann).toEqual([{ changed: ["n1"], deleted: [] }]);
+    expect(carl).toEqual([]);
+  });
+
   it("gives the delete to a subscriber that read the row after a raw write, when another process writes before the adoption", async (context) => {
     const { changes, ann, bob, carl } = await rows(context);
     changes.emit("change", update(1, { owner: "carl" }, { owner: "carl", _seq: 1 }, { owner: "ann", _seq: 1 }));

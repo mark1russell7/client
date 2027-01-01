@@ -265,6 +265,8 @@ export interface StorageChangesWatch {
 interface AdoptJob {
   readonly item: StorageChange;
   readonly raw: RawStorageWrite;
+  /** The row before the raw write, for a hint with no adoption. The sweep does not know it. */
+  readonly before?: RowBefore;
   readonly tries: number;
   readonly kind?: "sweep" | "redo" | undefined;
   readonly done?: (() => void) | undefined;
@@ -669,7 +671,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
   };
 
   /** The hint of a raw write that the storage does not adopt now. */
-  const publishRaw = ({ item, raw }: AdoptJob): void => publishItem(item, { storedId: raw.storedId, after: raw.after, before: raw.before });
+  const publishRaw = ({ item, raw, before }: AdoptJob): void => publishItem(item, { storedId: raw.storedId, after: raw.after, before });
 
   /** The partitions of the subscribed topics of the bus and of `gapPartitions`. */
   const extraPartitions = (into: Set<string | undefined>): void => {
@@ -736,7 +738,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     const key = idKey(job.raw.storedId);
     if (key === undefined) return false;
     if (redo.has(key) || redo.size < redoLimit) {
-      redo.set(key, { item: job.item, raw: job.raw, tries: 0 });
+      redo.set(key, { item: job.item, raw: job.raw, before: job.before, tries: 0 });
       return true;
     }
     if (!redoFull) log("warn", "The set of the raw writes to adopt again is full: the next ones get a reset hint, and a sweep runs", { collection: source.collection, limit: redoLimit }, `more than ${redoLimit} raw writes of ${source.collection} wait to be adopted again: the partitions of the next ones get a reset hint, and a sweep runs`);
@@ -849,7 +851,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
     // A hard delete without the image before the change: the storage cannot write its tombstone
     if (!after && !before) return publishItem(item, { storedId, after, before });
     keepUntold(storedId, rowBefore(change), item.partition);
-    enqueue({ item, raw: { storedId, seq: item.seq, after, before }, tries: 0 });
+    enqueue({ item, raw: { storedId, seq: item.seq, after, before }, before: rowBefore(change), tries: 0 });
   };
 
   /** The sweep: each document without `_seq` goes to the queue of the adoptions, one page at a time. */
@@ -924,7 +926,7 @@ export function watchStorageChanges<T>(storage: MongoDocumentStorage<T>, publish
         if (!doc) raw = job.raw.after === undefined ? job.raw : undefined;
         else raw = seqOf(doc) === job.raw.seq ? { ...job.raw, after: doc } : undefined;
         if (!raw) continue;
-        const again: AdoptJob = { item: job.item, raw, tries: 0, kind: "redo" };
+        const again: AdoptJob = { item: job.item, raw, before: job.before, tries: 0, kind: "redo" };
         waits.push(new Promise<void>((resolve) => enqueue({ ...again, done: resolve })));
       }
       await Promise.all(waits);
