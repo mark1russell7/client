@@ -10,10 +10,10 @@
 /** The functions of `./yaml.js`. */
 export type YamlFunctions = typeof import("./yaml.js");
 
-let loading: Promise<YamlFunctions> | undefined;
-
-/** This function gives the functions of `./yaml.js`. The first use loads the module, and each later use gets the same load. */
+/**
+ * This function gives the functions of `./yaml.js`. The first use loads the module, and the runtime gives the same module
+ * to each later use. The function keeps no promise of its own, because a kept promise makes a failed load last for the process.
+ */
 export function loadYaml(): Promise<YamlFunctions> {
-  loading ??= import("./yaml.js");
-  return loading;
+  return import("./yaml.js");
 }
