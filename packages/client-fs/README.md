@@ -582,7 +582,7 @@ interface ReaddirEntry {
 }
 ```
 
-The entries of each folder come in the order of their names, and a folder comes before its own entries. The list does not enter a symlink. The `stats` of a symlink are the stats of its target. An entry has no `stats` when it goes away during the call, or when it is a symlink with no target.
+The entries of each folder come in the order of their names, and a folder comes before its own entries. The list does not enter a symlink. The `stats` of a symlink are the stats of its target. An entry has no `stats` when it goes away during the call, or when it is a symlink with no target. A subfolder that goes away before the list opens it stays in the list, with no entries of its own.
 
 #### `fs.copy`
 
