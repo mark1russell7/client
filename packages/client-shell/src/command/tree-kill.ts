@@ -27,7 +27,7 @@
  * these two rules, no handler ended the host at a signal.
  */
 
-import { execFile, spawnSync, type ChildProcess } from "node:child_process";
+import { execFile, spawnSync, type ChildProcess, type SpawnSyncOptions } from "node:child_process";
 import { systemProgram } from "./program.js";
 import { MAX_DELAY_MS } from "./time-limit.js";
 
@@ -63,13 +63,26 @@ function groupLives(pid: number | undefined): boolean {
   }
 }
 
+/** True when a process with this id is in the process table, also a process of another user. */
+function processLives(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 /**
  * This function signals the group of a child that ended, while a process of the group lives. It
  * does nothing on Windows, where the tree of an ended process is not known.
+ *
+ * The system gives no new process the id of a group that lives. Node read the end of the child, so a process with the id of
+ * the child is a new process, and the group of this id is the group of that process. It gets no signal.
  */
-function signalOrphans(child: ChildProcess, signal: NodeJS.Signals | number): void {
+export function signalOrphans(child: ChildProcess, signal: NodeJS.Signals | number): void {
   const pid = child.pid;
-  if (pid === undefined || !groupLives(pid)) return;
+  if (pid === undefined || !groupLives(pid) || processLives(pid)) return;
   try {
     process.kill(-pid, signal);
   } catch {
@@ -102,6 +115,18 @@ export function killTree(child: ChildProcess, signal: NodeJS.Signals | number = 
   }
 }
 
+/** The time that `taskkill` gets at the end of the host, in milliseconds. */
+const TASKKILL_LIMIT_MS = 5000;
+
+/**
+ * This function ends the tree of `child` with `taskkill` on Windows, and it waits. `spawnSync` does not throw: a program that is
+ * missing, that failed or that passed its time is in the result. Then the function ends the child alone.
+ */
+export function taskkillSync(child: Pick<ChildProcess, "pid" | "kill">, run: (program: string, args: string[], options: SpawnSyncOptions) => { readonly error?: Error | undefined; readonly status: number | null } = spawnSync): void {
+  const { error, status } = run(TASKKILL, ["/T", "/F", "/PID", String(child.pid)], { windowsHide: true, stdio: "ignore", timeout: TASKKILL_LIMIT_MS });
+  if (error !== undefined || status !== 0) child.kill("SIGKILL");
+}
+
 /** The synchronous form, for the exit of the host, when callbacks do not run any more. */
 function killTreeSync(child: ChildProcess): void {
   if (!running(child)) {
@@ -111,7 +136,7 @@ function killTreeSync(child: ChildProcess): void {
   const pid = child.pid!;
   try {
     if (WINDOWS) {
-      spawnSync(TASKKILL, ["/T", "/F", "/PID", String(pid)], { windowsHide: true, stdio: "ignore" });
+      taskkillSync(child);
     } else {
       process.kill(-pid, "SIGKILL");
     }
@@ -152,6 +177,8 @@ export interface EndCommandOptions {
   readonly signal?: NodeJS.Signals | number | undefined;
   /** The time from the first signal to SIGKILL, in milliseconds (default: `END_GRACE_MS`). With 0, SIGKILL follows at once. */
   readonly graceMs?: number | undefined;
+  /** The time that the output pipes get after the end of the child, in milliseconds (default: 250). */
+  readonly drainMs?: number | undefined;
   /** This function runs when the child did not end after SIGKILL. No `close` event tells the end then, so the caller settles its call here. */
   readonly noEnd?: (() => void) | undefined;
 }
@@ -176,7 +203,7 @@ export function stopSignal(child: ChildProcess): NodeJS.Signals | undefined {
  * 1. The process tree gets the first signal.
  * 2. After the grace, each process of the tree that is alive gets SIGKILL. This is also true for a descendant that ignored
  *    the signal while the child ended.
- * 3. After the end of the child, the output pipes get `PIPE_DRAIN_MS`, then the function closes them. Thus a descendant that
+ * 3. After the end of the child, the output pipes get `drainMs`, then the function closes them. Thus a descendant that
  *    keeps the pipes (a process outside the group of the child) does not hold the command. The `close` event follows.
  * 4. When the child is alive after SIGKILL and one more grace, the function closes the pipes and calls `noEnd`. An example
  *    is a program of another user, which this process cannot signal.
@@ -188,7 +215,7 @@ export function stopSignal(child: ChildProcess): NodeJS.Signals | undefined {
  * are not known, so only step 3 applies to them.
  */
 export function endCommand(child: ChildProcess, options: EndCommandOptions = {}): void {
-  const { signal = "SIGTERM", graceMs = END_GRACE_MS, noEnd } = options;
+  const { signal = "SIGTERM", graceMs = END_GRACE_MS, drainMs = PIPE_DRAIN_MS, noEnd } = options;
   if (child.pid === undefined) return;
   if (typeof signal === "string" && !firstSignals.has(child)) firstSignals.set(child, signal);
   killTree(child, signal);
@@ -250,7 +277,7 @@ export function endCommand(child: ChildProcess, options: EndCommandOptions = {})
     return;
   }
   const exited = (): void => {
-    drain = setTimeout(closePipes, PIPE_DRAIN_MS);
+    drain = setTimeout(closePipes, Math.min(drainMs, MAX_DELAY_MS));
   };
   if (running(child)) child.once("exit", exited);
   else exited();

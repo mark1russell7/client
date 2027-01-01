@@ -156,7 +156,7 @@ describe("the round trip of a command line", () => {
           expect(readCommandLine(line), line).toEqual({ read: true, commands: commands.map((words) => words.map(({ word }) => word)) });
         },
       ),
-      { numRuns: 1000 },
+      { seed: 1227, numRuns: 1000 },
     );
   });
 });
@@ -195,7 +195,7 @@ describe.skipIf(process.platform === "win32")("readCommandLine against a real sh
         }
         expect(wordsOfSh(shell, known)).toEqual(expected);
       }),
-      { numRuns: 20 },
+      { seed: 1227, numRuns: 20 },
     );
     // The property says something only if both kinds of line come often
     expect(read).toBeGreaterThan(100);

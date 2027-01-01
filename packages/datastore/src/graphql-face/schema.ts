@@ -12,7 +12,7 @@
  * | A table that the caller can write | The fields `<table>_add`, `<table>_change` and `<table>_delete` of `Mutation`. |
  *
  * A column of a different type, for example `json`, a file or a formula, is not in the schema, because `query/1` does not
- * read it. A character that GraphQL does not permit in a name is `_`.
+ * read it. `collections.ts` has the parts of a collection of documents. A character that GraphQL does not permit in a name is `_`.
  */
 
 import { parseQuery, ROW_ID_COLUMN } from "@mark1russell7/coeval/query";
@@ -41,6 +41,7 @@ import {
 import { REF_TYPE, type ColumnRecord, type TableRecord } from "../catalog/records.js";
 import type { Datastore } from "../contract/datastore.js";
 import { isDay, schemaOf, type TableView } from "../contract/schema.js";
+import { collectionsOf, type FaceCollection, type GraphqlCollections } from "./collections.js";
 import { namesWithout } from "./names.js";
 
 /** The limits of one request. */
@@ -61,6 +62,8 @@ export interface GraphqlLimits {
  */
 export type GraphqlStore = Pick<Datastore, "catalog" | "query" | "data" | "capabilities"> & {
   readonly may: (use: "read" | "write", table: TableRecord, column?: ColumnRecord) => boolean;
+  /** The collections of documents that a request can read. Without it, the schema has the tables only. */
+  readonly collections?: GraphqlCollections | undefined;
   /** The limits of each request of the caller. A limit that is not there has its default. */
   readonly limits?: GraphqlLimits | undefined;
 };
@@ -86,6 +89,7 @@ export interface FaceTable {
 /** The functions that answer the fields of `Query` and `Mutation`. */
 export interface FaceResolvers<Context> {
   readonly list: (table: FaceTable) => GraphQLFieldResolver<unknown, Context>;
+  readonly documents: (collection: FaceCollection) => GraphQLFieldResolver<unknown, Context>;
   readonly add: (table: FaceTable) => GraphQLFieldResolver<unknown, Context>;
   readonly change: (table: FaceTable) => GraphQLFieldResolver<unknown, Context>;
   readonly remove: (table: FaceTable) => GraphQLFieldResolver<unknown, Context>;
@@ -126,8 +130,8 @@ const nonNull = <T extends GraphQLScalarType | GraphQLObjectType | GraphQLEnumTy
 /** The names of the types that each schema has. A table with one of these names gets one more `_`. */
 const OWN_TYPES = ["Query", "Mutation", "Subscription", "String", "Int", "Float", "Boolean", "ID", DAY.name];
 
-/** This function makes the schema of the caller of a store. It gives nothing when the caller can read no table. */
-export function graphqlSchemaOf<Context>(store: Pick<GraphqlStore, "catalog" | "may">, resolvers: FaceResolvers<Context>): GraphQLSchema | undefined {
+/** This function makes the schema of the caller of a store. It gives nothing when the caller can read no table and no collection. */
+export function graphqlSchemaOf<Context>(store: Pick<GraphqlStore, "catalog" | "may" | "collections">, resolvers: FaceResolvers<Context>): GraphQLSchema | undefined {
   const { may } = store;
   const schema = schemaOf(store.catalog);
   const typeName = namesWithout(OWN_TYPES);
@@ -145,7 +149,8 @@ export function graphqlSchemaOf<Context>(store: Pick<GraphqlStore, "catalog" | "
     const type = new GraphQLObjectType({ name: typeName(record.name), description: record.title, fields: () => outputFields(tables.get(record.id)!) });
     tables.set(record.id, { record, view, type, columns, fields: new Map() });
   }
-  if (tables.size === 0) return undefined;
+  const collections = store.collections === undefined ? [] : collectionsOf(store.catalog, store.collections, typeName, SCALARS);
+  if (tables.size === 0 && collections.length === 0) return undefined;
 
   for (const { record, view, columns, fields } of tables.values()) {
     const fieldName = namesWithout([ROW_ID_COLUMN]);
@@ -171,7 +176,7 @@ export function graphqlSchemaOf<Context>(store: Pick<GraphqlStore, "catalog" | "
 
   const filters = new Map([...new Set(SCALARS.values())].map((type) => [type, filterOf(typeName(`${type.name}_filter`), type)]));
   const direction = new GraphQLEnumType({ name: typeName("order_direction"), values: { asc: {}, desc: {} } });
-  const lists = new Map([...tables.values()].map((table) => [table, listArguments(table)]));
+  const lists = new Map([...tables.values()].map((table) => [table, listArguments(table.type.name, "row", cellFields(table))]));
 
   /** This function gives the name and the column of each field with a cell: an id, a cell or a `ref`. */
   function cellFields({ fields }: FaceTable): [name: string, column: string, type: GraphQLScalarType][] {
@@ -182,11 +187,10 @@ export function graphqlSchemaOf<Context>(store: Pick<GraphqlStore, "catalog" | "
   }
 
   /** This function makes the arguments of a list: a filter, an order and a limit. */
-  function listArguments(table: FaceTable): GraphQLFieldConfigArgumentMap {
-    const cells = cellFields(table);
+  function listArguments(owner: string, one: "row" | "document", cells: FaceCollection["cells"]): GraphQLFieldConfigArgumentMap {
     const where: GraphQLInputObjectType = new GraphQLInputObjectType({
-      name: typeName(`${table.type.name}_filter`),
-      description: "The conditions of a row. Each one must be true. A condition of a link is on the id of its row",
+      name: typeName(`${owner}_filter`),
+      description: `The conditions of a ${one}. Each one must be true.${one === "row" ? " A condition of a link is on the id of its row" : ""}`,
       fields: () => {
         const taken = namesWithout(cells.map(([name]) => name));
         const some = { type: new GraphQLList(nonNull(where)) };
@@ -197,9 +201,9 @@ export function graphqlSchemaOf<Context>(store: Pick<GraphqlStore, "catalog" | "
     // GraphQL permits no enum value with one of these three names.
     const valueName = namesWithout(["true", "false", "null"]);
     const values: GraphQLEnumValueConfigMap = Object.fromEntries(cells.map(([name, column]) => [valueName(name), { value: column }]));
-    const column = new GraphQLEnumType({ name: typeName(`${table.type.name}_column`), values });
-    const order = new GraphQLInputObjectType({ name: typeName(`${table.type.name}_order`), fields: { column: { type: nonNull(column) }, direction: { type: direction, defaultValue: "asc" } } });
-    return { where: { type: where }, order: { type: new GraphQLList(nonNull(order)), description: "The rows with equal cells have the order of their ids" }, limit: { type: GraphQLInt, description: "The most rows for each parent. Without it, the field gives all the rows" } };
+    const column = new GraphQLEnumType({ name: typeName(`${owner}_column`), values });
+    const order = new GraphQLInputObjectType({ name: typeName(`${owner}_order`), fields: { column: { type: nonNull(column) }, direction: { type: direction, defaultValue: "asc" } } });
+    return { where: { type: where }, order: { type: new GraphQLList(nonNull(order)), description: `The ${one}s with equal cells have the order of their ids` }, limit: { type: GraphQLInt, description: one === "row" ? "The most rows for each parent. Without it, the field gives all the rows" : "The most documents. Without it, the field gives all of them" } };
   }
 
   /** This function makes the fields of the type of a table. */
@@ -222,6 +226,10 @@ export function graphqlSchemaOf<Context>(store: Pick<GraphqlStore, "catalog" | "
 
   const reads: GraphQLFieldConfigMap<unknown, Context> = {};
   const writes: GraphQLFieldConfigMap<unknown, Context> = {};
+  for (const collection of collections) {
+    const { record, type, cells } = collection;
+    reads[type.name] = { type: new GraphQLNonNull(new GraphQLList(new GraphQLNonNull(type))), args: listArguments(type.name, "document", cells), description: record.title, resolve: resolvers.documents(collection) };
+  }
   for (const table of tables.values()) {
     const { record, type } = table;
     reads[type.name] = { type: rowsOf(table), args: lists.get(table)!, description: record.title, resolve: resolvers.list(table) };

@@ -7,6 +7,7 @@
  */
 
 import { finished, type Readable, type Writable } from "node:stream";
+import { byteLimitFault } from "./byte-limit.js";
 import { DEFAULT_MAX_OUTPUT_BYTES, OutputCollector } from "./output.js";
 import type { ProgramResult } from "./outcome.js";
 import { startChild, startError, startErrorCode, type SpawnOptions } from "./spawn.js";
@@ -156,6 +157,10 @@ export function runCommand(command: string, options: CommandOptions = {}): Promi
   }
   const limit = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const stdoutLimit = options.maxStdoutBytes ?? limit;
+  const limitFault = byteLimitFault("maxOutputBytes", limit) ?? byteLimitFault("maxStdoutBytes", stdoutLimit);
+  if (limitFault !== undefined) {
+    return early({ exitCode: 1, stdout: "", stderr: limitFault, success: false, duration: 0, error: limitFault });
+  }
   const stdout = new OutputCollector(stdoutLimit, options.keep);
   const stderr = new OutputCollector(limit, options.keep);
 

@@ -3,7 +3,7 @@
  *
  * - `defineCliTool()` gives the runner of a program: `run`, `runJson`, `output`, `json` and the
  *   argument guard. Each command goes as argv to the `shell.run` procedure, never as a shell string.
- * - `cliArg()`, `buildArgv()`, `parseJsonDocument()` and `parseJsonOutput()` build the argv and
+ * - `cliArg()`, `buildArgv()`, `parseJsonDocument()`, `parseJsonOutput()` and `parseNdjson()` build the argv and
  *   read the output.
  * - `CliToolOutput` and `cliToolOutputSchema()` are the shared result and its schema.
  * - `answerCode()` gives the exit code of a program that ended by itself, and `stopWords()` tells what stopped it (a time
@@ -17,7 +17,7 @@
  * This entry point has no side effects: it registers no procedures.
  */
 
-export { cliArg, buildArgv, parseJsonDocument, parseJsonOutput, FLAG_NAME, type ArgValue } from "./argv.js";
+export { cliArg, buildArgv, parseJsonDocument, parseJsonOutput, parseNdjson, FLAG_NAME, type ArgValue, type NdjsonRead } from "./argv.js";
 export {
   cliToolOutputFields,
   cliToolOutputSchema,
@@ -47,6 +47,7 @@ export {
   CliToolError,
   commandFailure,
   type CliTool,
+  type StreamingCliTool,
   type CliToolOptions,
   type CliToolContext,
   type CliRunOptions,

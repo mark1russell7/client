@@ -15,6 +15,8 @@
  *   the outcome `stopped`: it is no failure.
  * - Each copy, verify and repair of the entry `./copy` is one span too, and one point of `procedures.media.copy.duration`.
  *   A copy that lost a file or a chunk is a failure with the `error.type` `COPY_BROKEN`. The counts are on the span only.
+ * - Each `has(id)` of the store of `./store` is one span `media.has` too, and one point of `procedures.media.duration`. A file that
+ *   is not complete has the outcome `refused` and the code `NO_FILE` or `NOT_COMPLETE`. It is an answer, so it is no failure.
  * - A call at the limit of `limitCalls()` is one point of the counter `procedures.media.upload.timeouts`, and a log record of
  *   severity WARN. The upload makes a new try, so it is no failure of the upload.
  * - A journal of open uploads that fails is a log record of severity WARN, because the upload goes on without it.
@@ -28,7 +30,7 @@ import { pathToKey } from "@procedures/client";
 /** The name of the tracer, the meter and the logger of the procedures `media.*`. */
 export const MEDIA_SCOPE = "@procedures/media";
 
-/** The name of the histogram of the durations of the procedures `media.ref.*` and `media.text`. */
+/** The name of the histogram of the durations of the procedures `media.ref.*` and `media.text`, and of the check `media.has` of a host. */
 export const MEDIA_DURATION = "procedures.media.duration";
 
 /** The name of the histogram of the durations of the uploads of a client. */
@@ -78,7 +80,7 @@ export const MEDIA_ATTRIBUTES = {
   copy: "procedures.media.copy",
   /** The count of the files that a copy or a verify check examined. Only the span has it. */
   files: "procedures.media.files",
-  /** The count of the chunks that a copy wrote or a verify check read. Only the span has it. */
+  /** The count of the chunks that a copy wrote, a verify check read or a `has` of the store found. Only the span has it. */
   chunks: "procedures.media.chunks",
   /** The count of the files and chunks that a copy lost or that are bad. Only the span has it. */
   problems: "procedures.media.problems",
@@ -115,7 +117,7 @@ function instrumentsOf(): Instruments {
     found = {
       calls: meter.createHistogram(MEDIA_DURATION, {
         unit: "s",
-        description: "The duration of each call of a procedure media.ref.* or media.text. The count gives the rate, and the points with error.type give the errors.",
+        description: "The duration of each call of a procedure media.ref.* or media.text, and of each check media.has of a host. The count gives the rate, and the points with error.type give the errors.",
         advice: { explicitBucketBoundaries: [...MEDIA_DURATION_BUCKETS] },
       }),
       uploads: meter.createHistogram(MEDIA_UPLOAD_DURATION, {

@@ -34,6 +34,11 @@ export interface SpawnOptions {
    */
   inheritEnv?: boolean | undefined;
   /**
+   * The operation of the command for its span, for example `install`. It comes from a small set of words, and it is never a
+   * secret or a value of a user. Without it, the span has the subcommand of a known program (`subcommand.ts`).
+   */
+  operation?: string | undefined;
+  /**
    * On Windows, pass the arguments without quotes. Only `shell.exec` sets it, for the command
    * line of `cmd.exe`.
    */
@@ -162,7 +167,7 @@ export function spawnProgramSync(command: string, args: readonly string[], optio
   return result;
 }
 
-/** The text of an error that kept a program from starting, for example `spawn x ENOENT`. */
+/** The text of a thrown value, for example `spawn x ENOENT` of a program that did not start. */
 export function startError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

@@ -13,6 +13,7 @@ CLI_TOOL_DURATION_BUCKETS: .#CLI_TOOL_DURATION_BUCKETS
 CLI_TOOL_FAILURE_EVENT: .#CLI_TOOL_FAILURE_EVENT
 CLI_TOOL_SCOPE: .#CLI_TOOL_SCOPE
 COMMAND_DURATION: .#COMMAND_DURATION
+COMMAND_LINE_REASONS: .#COMMAND_LINE_REASONS
 COMMAND_SPAN_ATTRIBUTES: .#COMMAND_SPAN_ATTRIBUTES
 type CliProgram: .#CliProgram
 type CliRunOptions: .#CliRunOptions
@@ -51,15 +52,18 @@ type FollowOptions: .#FollowOptions
 HOMEBREW_FOLDERS: .#HOMEBREW_FOLDERS
 type LineSplitter: .#LineSplitter
 type LineSplitterOptions: .#LineSplitterOptions
+MAX_COMMAND_TEXT: .#MAX_COMMAND_TEXT
 type ManagedProcessInfo: .#ManagedProcessInfo
 NO_END_CODE: .#NO_END_CODE
 NO_FOLDER_CODE: .#NO_FOLDER_CODE
+type NdjsonRead: .#NdjsonRead
 type OtherProgram: .#OtherProgram
 OutputLimitError: .#OutputLimitError
 type ProcessFollowItem: .#ProcessFollowItem
 type ProcessOutputChunk: .#ProcessOutputChunk
 type ProcessOutputListener: .#ProcessOutputListener
 ProcessRegistry: .#ProcessRegistry
+type ProcessRegistryOptions: .#ProcessRegistryOptions
 type ProgramEnv: .#ProgramEnv
 type ProgramError: .#ProgramError
 ProgramMissingError: .#ProgramMissingError
@@ -70,28 +74,43 @@ type ProgramSpawnOptions: .#ProgramSpawnOptions
 type ProgramSpawnSyncOptions: .#ProgramSpawnSyncOptions
 type ProgramSpec: .#ProgramSpec
 SHELL_TRACER_NAME: .#SHELL_TRACER_NAME
+type ShellEstimateInput: .#ShellEstimateInput
+ShellEstimateInputSchema: .#ShellEstimateInputSchema
+type ShellEstimateOutput: .#ShellEstimateOutput
+ShellEstimateOutputSchema: .#ShellEstimateOutputSchema
 type ShellExecInput: .#ShellExecInput
 ShellExecInputSchema: .#ShellExecInputSchema
 type ShellExecOutput: .#ShellExecOutput
+ShellExecOutputSchema: .#ShellExecOutputSchema
 type ShellLockReadInput: .#ShellLockReadInput
 ShellLockReadInputSchema: .#ShellLockReadInputSchema
 type ShellLockReadOutput: .#ShellLockReadOutput
+ShellLockReadOutputSchema: .#ShellLockReadOutputSchema
 type ShellParseInput: .#ShellParseInput
 ShellParseInputSchema: .#ShellParseInputSchema
 type ShellParseOutput: .#ShellParseOutput
+ShellParseOutputSchema: .#ShellParseOutputSchema
 type ShellRunInput: .#ShellRunInput
 ShellRunInputSchema: .#ShellRunInputSchema
 type ShellRunOutput: .#ShellRunOutput
+ShellRunOutputSchema: .#ShellRunOutputSchema
 type ShellStreamInput: .#ShellStreamInput
 ShellStreamInputSchema: .#ShellStreamInputSchema
 type ShellStreamItem: .#ShellStreamItem
+ShellStreamItemSchema: .#ShellStreamItemSchema
 type ShellWhichInput: .#ShellWhichInput
 ShellWhichInputSchema: .#ShellWhichInputSchema
 type ShellWhichOutput: .#ShellWhichOutput
+ShellWhichOutputSchema: .#ShellWhichOutputSchema
+type ShellWordsInput: .#ShellWordsInput
+ShellWordsInputSchema: .#ShellWordsInputSchema
+type ShellWordsOutput: .#ShellWordsOutput
+ShellWordsOutputSchema: .#ShellWordsOutputSchema
 type SpawnOptions: .#SpawnOptions
 type StartProcessOptions: .#StartProcessOptions
 type StopResult: .#StopResult
 type StreamCommandOptions: .#StreamCommandOptions
+type StreamingCliTool: .#StreamingCliTool
 TRACE_ENV: .#TRACE_ENV
 type TraceVariables: .#TraceVariables
 type WhichOptions: .#WhichOptions
@@ -121,6 +140,7 @@ nodeScript: .#nodeScript
 outcomeOf: .#outcomeOf
 parseJsonDocument: .#parseJsonDocument
 parseJsonOutput: .#parseJsonOutput
+parseNdjson: .#parseNdjson
 pathFolders: .#pathFolders
 processes: .#processes
 programCandidates: .#programCandidates
@@ -143,6 +163,7 @@ spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
+stripAnsi: .#stripAnsi
 whichProgram: .#whichProgram
 withinLimit: .#withinLimit
 
@@ -160,6 +181,7 @@ shellModule: ./module#shellModule
 ## ./command (dist/command/index.d.ts): names
 
 COMMAND_DURATION: .#COMMAND_DURATION
+COMMAND_LINE_REASONS: .#COMMAND_LINE_REASONS
 COMMAND_SPAN_ATTRIBUTES: .#COMMAND_SPAN_ATTRIBUTES
 type CommandEnd: .#CommandEnd
 type CommandExitItem: .#CommandExitItem
@@ -191,6 +213,7 @@ type ProcessFollowItem: .#ProcessFollowItem
 type ProcessOutputChunk: .#ProcessOutputChunk
 type ProcessOutputListener: .#ProcessOutputListener
 ProcessRegistry: .#ProcessRegistry
+type ProcessRegistryOptions: .#ProcessRegistryOptions
 type ProgramError: .#ProgramError
 type ProgramResult: .#ProgramResult
 type ProgramSpanOption: .#ProgramSpanOption
@@ -226,6 +249,7 @@ spawnProgramSync: .#spawnProgramSync
 startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
+stripAnsi: .#stripAnsi
 whichProgram: .#whichProgram
 withinLimit: .#withinLimit
 
@@ -234,9 +258,11 @@ withinLimit: .#withinLimit
 FILE_LOCK_ATTRIBUTES: ./lock#FILE_LOCK_ATTRIBUTES
 FILE_LOCK_FREED_EVENT: ./lock#FILE_LOCK_FREED_EVENT
 FILE_LOCK_KEPT_EVENT: ./lock#FILE_LOCK_KEPT_EVENT
+FILE_LOCK_LOST_EVENT: ./lock#FILE_LOCK_LOST_EVENT
 FILE_LOCK_SCOPE: ./lock#FILE_LOCK_SCOPE
 FILE_LOCK_WAIT: ./lock#FILE_LOCK_WAIT
 LOCK_BYTES_MAX: ./lock#LOCK_BYTES_MAX
+LOCK_FREE_REASONS: ./lock#LOCK_FREE_REASONS
 LOCK_NO_FILE_CODE: ./lock#LOCK_NO_FILE_CODE
 LOCK_TOO_LARGE_CODE: ./lock#LOCK_TOO_LARGE_CODE
 LockFound: ./lock#LockFound
@@ -298,12 +324,14 @@ type CommandOutcomeFields: .#CommandOutcomeFields
 FLAG_NAME: .#FLAG_NAME
 type FindProgramOptions: .#FindProgramOptions
 HOMEBREW_FOLDERS: .#HOMEBREW_FOLDERS
+type NdjsonRead: .#NdjsonRead
 type OtherProgram: .#OtherProgram
 type ProgramEnv: .#ProgramEnv
 ProgramMissingError: .#ProgramMissingError
 type ProgramResult: .#ProgramResult
 type ProgramResultFields: .#ProgramResultFields
 type ProgramSpec: .#ProgramSpec
+type StreamingCliTool: .#StreamingCliTool
 answerCode: .#answerCode
 buildArgv: .#buildArgv
 cliArg: .#cliArg
@@ -323,6 +351,7 @@ nodeScript: .#nodeScript
 outcomeOf: .#outcomeOf
 parseJsonDocument: .#parseJsonDocument
 parseJsonOutput: .#parseJsonOutput
+parseNdjson: .#parseNdjson
 programCandidates: .#programCandidates
 programFilesFolders: .#programFilesFolders
 programNotFound: .#programNotFound
@@ -401,6 +430,9 @@ export declare const CLI_TOOL_SCOPE = "@procedures/shell/cli";
 ### .#COMMAND_DURATION
 export declare const COMMAND_DURATION = "shell.command.duration";
 
+### .#COMMAND_LINE_REASONS
+export declare const COMMAND_LINE_REASONS: readonly ["expansion", "glob", "operator", "redirect", "assignment", "reserved-word", "comment", "line-end", "open-quote", "escape", "empty-command", "character"];
+
 ### .#COMMAND_SPAN_ATTRIBUTES
 export declare const COMMAND_SPAN_ATTRIBUTES: {
     readonly executableName: "process.executable.name";
@@ -433,6 +465,7 @@ export interface CliShellInput {
     timeout?: number;
     env?: Record<string, string>;
     stdin?: string;
+    operation?: string;
     answerExitCodes?: number[];
 }
 
@@ -466,6 +499,7 @@ export declare class CliToolError extends Error {
 ### .#CliToolJsonOutput
 export interface CliToolJsonOutput extends CliToolOutput {
     data?: unknown;
+    dataError?: string;
 }
 
 ### .#CliToolOptions
@@ -516,7 +550,7 @@ export type CommandLineRead = {
 };
 
 ### .#CommandLineReason
-export type CommandLineReason = "expansion" | "glob" | "operator" | "redirect" | "assignment" | "reserved-word" | "comment" | "line-end" | "open-quote" | "escape" | "empty-command" | "character";
+export type CommandLineReason = (typeof COMMAND_LINE_REASONS)[number];
 
 ### .#CommandOptions
 export interface CommandOptions extends SpawnOptions {
@@ -574,6 +608,7 @@ export interface CommandResult extends ProgramResult {
 
 ### .#CommandSecrets
 export interface CommandSecrets {
+    readonly command?: string | undefined;
     readonly args?: readonly string[] | undefined;
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
     readonly input?: string | Buffer | Readable | undefined;
@@ -611,6 +646,7 @@ export declare const EXEC_MAX_BUFFER: number;
 export interface EndCommandOptions {
     readonly signal?: NodeJS.Signals | number | undefined;
     readonly graceMs?: number | undefined;
+    readonly drainMs?: number | undefined;
     readonly noEnd?: (() => void) | undefined;
 }
 
@@ -674,6 +710,9 @@ export interface LineSplitterOptions {
     encoding?: BufferEncoding | undefined;
 }
 
+### .#MAX_COMMAND_TEXT
+export declare const MAX_COMMAND_TEXT: number;
+
 ### .#ManagedProcessInfo
 export interface ManagedProcessInfo {
     id: string;
@@ -696,6 +735,12 @@ export declare const NO_END_CODE = "ERR_NO_END";
 
 ### .#NO_FOLDER_CODE
 export declare const NO_FOLDER_CODE = "ERR_NO_WORKING_FOLDER";
+
+### .#NdjsonRead
+export interface NdjsonRead {
+    readonly items: readonly unknown[];
+    readonly bad: number;
+}
 
 ### .#OtherProgram
 export interface OtherProgram {
@@ -743,9 +788,7 @@ export interface ProcessOutputListener {
 
 ### .#ProcessRegistry
 export declare class ProcessRegistry {
-    constructor(options?: {
-        keepExited?: number;
-    });
+    constructor(options?: ProcessRegistryOptions);
     start(command: string, options?: StartProcessOptions): ManagedProcessInfo;
     get(id: string): ManagedProcessInfo | undefined;
     list(filter?: {
@@ -762,6 +805,14 @@ export declare class ProcessRegistry {
     }): Promise<number>;
     forget(id: string): boolean;
     reap(): number;
+}
+
+### .#ProcessRegistryOptions
+export interface ProcessRegistryOptions {
+    readonly keepExited?: number;
+    readonly graceMs?: number;
+    readonly drainMs?: number;
+    readonly now?: () => number;
 }
 
 ### .#ProgramEnv
@@ -824,6 +875,20 @@ export interface ProgramSpec {
 ### .#SHELL_TRACER_NAME
 export declare const SHELL_TRACER_NAME = "@procedures/shell";
 
+### .#ShellEstimateInput
+export type ShellEstimateInput = z.infer<typeof ShellEstimateInputSchema>;
+
+### .#ShellEstimateInputSchema
+export declare const ShellEstimateInputSchema: z.ZodObject<{
+    command: z.ZodString;
+}>;
+
+### .#ShellEstimateOutput
+export type ShellEstimateOutput = StartEstimate;
+
+### .#ShellEstimateOutputSchema
+export declare const ShellEstimateOutputSchema: z.ZodType<ShellEstimateOutput>;
+
 ### .#ShellExecInput
 export type ShellExecInput = z.infer<typeof ShellExecInputSchema>;
 
@@ -836,11 +901,15 @@ export declare const ShellExecInputSchema: z.ZodObject<{
     shell: z.ZodDefault<z.ZodUnion<readonly [z.ZodBoolean, z.ZodString]>>;
     maxBuffer: z.ZodOptional<z.ZodNumber>;
     stdin: z.ZodOptional<z.ZodString>;
+    inheritEnv: z.ZodOptional<z.ZodBoolean>;
     answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }>;
 
 ### .#ShellExecOutput
 export type ShellExecOutput = ProgramResult;
+
+### .#ShellExecOutputSchema
+export declare const ShellExecOutputSchema: z.ZodType<ShellExecOutput>;
 
 ### .#ShellLockReadInput
 export type ShellLockReadInput = z.infer<typeof ShellLockReadInputSchema>;
@@ -866,6 +935,9 @@ export type ShellLockReadOutput = {
     why: string;
 };
 
+### .#ShellLockReadOutputSchema
+export declare const ShellLockReadOutputSchema: z.ZodType<ShellLockReadOutput>;
+
 ### .#ShellParseInput
 export type ShellParseInput = z.infer<typeof ShellParseInputSchema>;
 
@@ -876,6 +948,9 @@ export declare const ShellParseInputSchema: z.ZodObject<{
 
 ### .#ShellParseOutput
 export type ShellParseOutput = CommandLineRead;
+
+### .#ShellParseOutputSchema
+export declare const ShellParseOutputSchema: z.ZodType<ShellParseOutput>;
 
 ### .#ShellRunInput
 export type ShellRunInput = z.infer<typeof ShellRunInputSchema>;
@@ -889,11 +964,16 @@ export declare const ShellRunInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
     encoding: z.ZodDefault<z.ZodString>;
     stdin: z.ZodOptional<z.ZodString>;
+    inheritEnv: z.ZodOptional<z.ZodBoolean>;
+    operation: z.ZodOptional<z.ZodString>;
     answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }>;
 
 ### .#ShellRunOutput
 export type ShellRunOutput = ProgramResult;
+
+### .#ShellRunOutputSchema
+export declare const ShellRunOutputSchema: z.ZodType<ShellRunOutput>;
 
 ### .#ShellStreamInput
 export type ShellStreamInput = z.infer<typeof ShellStreamInputSchema>;
@@ -905,6 +985,9 @@ export declare const ShellStreamInputSchema: z.ZodObject<{
     cwd: z.ZodOptional<z.ZodString>;
     env: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     timeout: z.ZodOptional<z.ZodNumber>;
+    stdin: z.ZodOptional<z.ZodString>;
+    inheritEnv: z.ZodOptional<z.ZodBoolean>;
+    operation: z.ZodOptional<z.ZodString>;
     answerExitCodes: z.ZodOptional<z.ZodArray<z.ZodNumber>>;
 }>;
 
@@ -917,6 +1000,9 @@ export type ShellStreamItem = {
     exitCode: number;
     duration: number;
 } & CommandOutcome);
+
+### .#ShellStreamItemSchema
+export declare const ShellStreamItemSchema: z.ZodType<ShellStreamItem>;
 
 ### .#ShellWhichInput
 export type ShellWhichInput = z.infer<typeof ShellWhichInputSchema>;
@@ -932,12 +1018,31 @@ export interface ShellWhichOutput {
     found: boolean;
 }
 
+### .#ShellWhichOutputSchema
+export declare const ShellWhichOutputSchema: z.ZodType<ShellWhichOutput>;
+
+### .#ShellWordsInput
+export type ShellWordsInput = z.infer<typeof ShellWordsInputSchema>;
+
+### .#ShellWordsInputSchema
+export declare const ShellWordsInputSchema: z.ZodObject<{
+    command: z.ZodString;
+    program: z.ZodString;
+}>;
+
+### .#ShellWordsOutput
+export type ShellWordsOutput = ProgramCalls;
+
+### .#ShellWordsOutputSchema
+export declare const ShellWordsOutputSchema: z.ZodType<ShellWordsOutput>;
+
 ### .#SpawnOptions
 export interface SpawnOptions {
     args?: readonly string[] | undefined;
     cwd?: string | undefined;
     env?: Record<string, string | undefined> | undefined;
     inheritEnv?: boolean | undefined;
+    operation?: string | undefined;
     windowsVerbatimArguments?: boolean | undefined;
 }
 
@@ -966,6 +1071,11 @@ export interface StreamCommandOptions extends SpawnOptions {
     highWaterLength?: number | undefined;
     maxLineLength?: number | undefined;
     encoding?: BufferEncoding | undefined;
+}
+
+### .#StreamingCliTool
+export interface StreamingCliTool extends CliTool {
+    stream(args: readonly string[], options: CliRunOptions, ctx: CliToolContext): AsyncGenerator<ShellStreamItem, void, undefined>;
 }
 
 ### .#TRACE_ENV
@@ -1022,7 +1132,7 @@ export declare const commandOutcomeFields: CommandOutcomeFields;
 export declare function createLineSplitter(options?: LineSplitterOptions): LineSplitter;
 
 ### .#defineCliTool
-export declare function defineCliTool(options: CliToolOptions): CliTool;
+export declare function defineCliTool(options: CliToolOptions): StreamingCliTool;
 
 ### .#didNotStart
 export declare function didNotStart(end: CommandOutcome): boolean;
@@ -1080,6 +1190,9 @@ export declare function parseJsonDocument(stdout: string): unknown;
 
 ### .#parseJsonOutput
 export declare function parseJsonOutput(stdout: string): unknown;
+
+### .#parseNdjson
+export declare function parseNdjson(stdout: string): NdjsonRead;
 
 ### .#pathFolders
 export declare function pathFolders(env: Readonly<Record<string, string | undefined>>, platform?: NodeJS.Platform): string[];
@@ -1149,13 +1262,18 @@ export declare function spawnProgramSync(command: string, args: readonly string[
 export declare function spawnProgramSync(command: string, args: readonly string[], options?: ProgramSpawnSyncOptions): SpawnSyncReturns<string | Buffer>;
 
 ### .#startCommandSpan
-export declare function startCommandSpan(command: string, run?: CommandSecrets): CommandSpan;
+export declare function startCommandSpan(command: string, secrets?: CommandSecrets & {
+    readonly operation?: string | undefined;
+}): CommandSpan;
 
 ### .#stopWords
 export declare function stopWords(end: CommandOutcome): string | undefined;
 
 ### .#streamCommand
 export declare function streamCommand(command: string, options?: StreamCommandOptions): AsyncGenerator<CommandStreamItem, void, undefined>;
+
+### .#stripAnsi
+export declare function stripAnsi(text: string): string;
 
 ### .#whichProgram
 export declare function whichProgram(command: string, options?: WhichOptions): string | undefined;
@@ -1298,6 +1416,9 @@ export declare const FILE_LOCK_FREED_EVENT = "procedure.file_lock.freed";
 ### ./lock#FILE_LOCK_KEPT_EVENT
 export declare const FILE_LOCK_KEPT_EVENT = "procedure.file_lock.kept";
 
+### ./lock#FILE_LOCK_LOST_EVENT
+export declare const FILE_LOCK_LOST_EVENT = "procedure.file_lock.lost";
+
 ### ./lock#FILE_LOCK_SCOPE
 export declare const FILE_LOCK_SCOPE = "@procedures/shell/lock";
 
@@ -1306,6 +1427,9 @@ export declare const FILE_LOCK_WAIT = "procedure.file_lock.wait.duration";
 
 ### ./lock#LOCK_BYTES_MAX
 export declare const LOCK_BYTES_MAX: number;
+
+### ./lock#LOCK_FREE_REASONS
+export declare const LOCK_FREE_REASONS: readonly ["owner-stopped", "stale", "pid-reused"];
 
 ### ./lock#LOCK_NO_FILE_CODE
 export declare const LOCK_NO_FILE_CODE = "ERR_LOCK_NO_FILE";
@@ -1329,7 +1453,7 @@ export type LockFound = {
 };
 
 ### ./lock#LockFreeReason
-export type LockFreeReason = "owner-stopped" | "stale" | "pid-reused";
+export type LockFreeReason = (typeof LOCK_FREE_REASONS)[number];
 
 ### ./lock#LockOwner
 export interface LockOwner {
@@ -1406,6 +1530,7 @@ export declare const START_MARGIN_MS = 1000;
 export interface WaitPolicy extends LockPolicy {
     readonly pauseMs: number;
     readonly tries: number;
+    readonly signal?: AbortSignal | undefined;
 }
 
 ### ./lock#acquireLock
@@ -1459,13 +1584,13 @@ export declare function releaseLock(file: string, text: string): boolean;
 export declare const removalLock: (file: string) => string;
 
 ### ./lock#removeIfSame
-export declare function removeIfSame(file: string, text: string): boolean;
+export declare function removeIfSame(file: string, text: string, olderThanMs?: number): boolean;
 
 ### ./lock#selfOwner
 export declare function selfOwner(now?: Date): LockOwner;
 
 ### ./lock#withFileLock
-export declare function withFileLock<T>(file: string, policy: WaitPolicy, work: () => Promise<T>, busy: () => Error): Promise<T>;
+export declare function withFileLock<T>(file: string, policy: WaitPolicy, work: (lost: AbortSignal) => Promise<T>, busy: () => Error): Promise<T>;
 
 ### ./module#shellModule
 export declare const shellModule: ProcedureModule;
@@ -1493,6 +1618,7 @@ export interface FakeShellInput {
 ### ./testing#FakeShellOptions
 export interface FakeShellOptions {
     fallback?: FakeShellResult | undefined;
+    which?: Readonly<Record<string, string>> | undefined;
 }
 
 ### ./testing#FakeShellResult

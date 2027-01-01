@@ -1,6 +1,10 @@
 {
   "homes": {
     "@mark1russell7/files": {
+      "./atomic": {
+        "item": "other-entry-functions",
+        "reason": "The procedure fs.write.json of @procedures/fs writes a file in one step through this entry, and the root of a host applies to it. Two functions of the entry take an operation, a function."
+      },
       "./glob": {
         "kind": "root-entry",
         "reason": "The root entry exports each function of the entry."
@@ -12,6 +16,14 @@
       "./mode": {
         "kind": "root-entry",
         "reason": "The root entry exports each function of the entry."
+      },
+      "./structure": {
+        "kind": "object-output",
+        "reason": "The entry exports only objects: the type of a path with its laws. Each one holds functions."
+      },
+      "./text-cache": {
+        "kind": "object-output",
+        "reason": "The entry gives a cache of the text of files, an object of one process. Its two functions give the limit and the mark of that cache."
       },
       "./url-path": {
         "kind": "root-entry",

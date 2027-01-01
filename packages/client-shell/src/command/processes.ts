@@ -16,6 +16,10 @@
 import type { ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
+import { stripAnsi } from "./ansi.js";
+import { byteLimitFault } from "./byte-limit.js";
+import { MAX_DELAY_MS } from "./time-limit.js";
+import { lastWords, type CommandSecrets } from "./failure-words.js";
 import { OutputCollector } from "./output.js";
 import { startChild, startError, type SpawnOptions } from "./spawn.js";
 import { withTraceEnv } from "./run.js";
@@ -101,19 +105,20 @@ export const FOLLOW_BUFFER_BYTES: number = 1024 * 1024;
 /** The end of the output that the registry keeps for each process. */
 const OUTPUT_TAIL_BYTES = 64 * 1024;
 
-// The CSI and OSC escape sequences of terminals (colors, styles, links)
-const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
-
-/** This function removes the ANSI escape sequences from a text. */
-export function stripAnsi(text: string): string {
-  return text.replace(ANSI, "");
-}
+/** This function gives a copy of a record. A change of the copy does not change the registry. */
+const copyOf = (info: ManagedProcessInfo): ManagedProcessInfo => ({ ...info, args: [...info.args] });
 
 interface Entry {
   info: ManagedProcessInfo;
   /** The child. A program whose start threw has none. */
   child: ChildProcess | undefined;
   output: OutputCollector;
+  /** The stream of the last piece of the output. Its decoder gets the open bytes at the end of the backlog. */
+  last: { stream: "stdout" | "stderr" };
+  /** The secrets of the command, for an error with a part of the output */
+  secrets: CommandSecrets;
+  /** The count of the callers that wait for the process. With one or more, the process and its pipes hold the host. */
+  waits: number;
   /** Called after each output chunk and at the end. */
   watchers: Set<() => void>;
   /** The subscribers of `subscribe`. The end of the process removes them. */
@@ -135,13 +140,49 @@ function notify(run: () => void): void {
   }
 }
 
+/** This function lets a caller that waits for a process hold the host. The result ends the hold. Without it, the host ends with exit code 13. */
+function hold(entry: Entry): () => void {
+  const each = (act: "ref" | "unref"): void => {
+    entry.child?.[act]();
+    for (const stream of [entry.child?.stdout, entry.child?.stderr]) (stream as unknown as Partial<Record<typeof act, () => void>> | null)?.[act]?.();
+  };
+  if (entry.waits++ === 0) each("ref");
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    if (--entry.waits === 0) each("unref");
+  };
+}
+
+/** The options of a `ProcessRegistry`. */
+export interface ProcessRegistryOptions {
+  /** The count of the records of ended processes that the registry keeps (default: 50). */
+  readonly keepExited?: number;
+  /** The time from the signal of a stop to SIGKILL, in milliseconds (default: `END_GRACE_MS`). */
+  readonly graceMs?: number;
+  /** The time that the output pipes get after the end of a process that the registry stops, in milliseconds (default: 250). */
+  readonly drainMs?: number;
+  /** The clock of the records, in milliseconds after the epoch (default: `Date.now`). */
+  readonly now?: () => number;
+}
+
+/** The registry of the long-running processes of a host: each process has a record, its last output, a stop and an end with the host. */
 export class ProcessRegistry {
   private readonly entries = new Map<string, Entry>();
   private readonly keepExited: number;
+  private readonly graceMs: number;
+  private readonly drainMs: number | undefined;
+  private readonly now: () => number;
   private counter = 0;
 
-  constructor(options: { keepExited?: number } = {}) {
+  constructor(options: ProcessRegistryOptions = {}) {
+    const fault = timeLimitFault("graceMs", options.graceMs) ?? timeLimitFault("drainMs", options.drainMs) ?? byteLimitFault("keepExited", options.keepExited);
+    if (fault !== undefined) throw new RangeError(fault);
     this.keepExited = options.keepExited ?? 50;
+    this.graceMs = options.graceMs ?? END_GRACE_MS;
+    this.drainMs = options.drainMs;
+    this.now = options.now ?? Date.now;
   }
 
   /**
@@ -160,14 +201,14 @@ export class ProcessRegistry {
       fault = error;
       span.end({ code: null, startError: error });
     }
-    const id = `${options.group ?? "process"}-${Date.now().toString(36)}-${++this.counter}`;
+    const id = `${options.group ?? "process"}-${this.now().toString(36)}-${++this.counter}`;
     const info: ManagedProcessInfo = {
       id,
       pid: child?.pid ?? 0,
       command,
       args: [...(options.args ?? [])],
       status: child?.pid === undefined ? "error" : "running",
-      startedAt: new Date().toISOString(),
+      startedAt: new Date(this.now()).toISOString(),
     };
     if (options.cwd !== undefined) info.cwd = options.cwd;
     if (options.group !== undefined) info.group = options.group;
@@ -179,8 +220,10 @@ export class ProcessRegistry {
     const changed = (): void => {
       for (const watcher of [...watchers]) watcher();
     };
+    const last: Entry["last"] = { stream: "stdout" };
     const received = (stream: "stdout" | "stderr", chunk: Buffer): void => {
       output.add(chunk);
+      last.stream = stream;
       for (const listener of [...listeners]) notify(() => listener.output?.({ stream, data: chunk }));
       changed();
     };
@@ -189,13 +232,13 @@ export class ProcessRegistry {
       const finish = (): void => {
         if (finished) return;
         finished = true;
-        info.exitedAt = new Date().toISOString();
+        info.exitedAt = new Date(this.now()).toISOString();
         resolve();
         changed();
         // The end is the last call to a subscriber: the registry then forgets each subscriber
         const ending = [...listeners];
         listeners.clear();
-        for (const listener of ending) notify(() => listener.end?.({ ...info, args: [...info.args] }));
+        for (const listener of ending) notify(() => listener.end?.(copyOf(info)));
         this.reap();
       };
       if (child === undefined) {
@@ -224,15 +267,16 @@ export class ProcessRegistry {
       (stream as unknown as { unref?: () => void } | null)?.unref?.();
     }
 
-    this.entries.set(id, { info, child, output, watchers, listeners, done });
+    const { args, env } = options;
+    this.entries.set(id, { info, child, output, last, secrets: { command, args, env }, waits: 0, watchers, listeners, done });
     this.reap();
-    return { ...info };
+    return copyOf(info);
   }
 
   /** This function gives a copy of the record of a process. */
   get(id: string): ManagedProcessInfo | undefined {
     const entry = this.entries.get(id);
-    return entry ? { ...entry.info } : undefined;
+    return entry ? copyOf(entry.info) : undefined;
   }
 
   /** This function gives copies of the records, oldest first. */
@@ -240,7 +284,7 @@ export class ProcessRegistry {
     const result: ManagedProcessInfo[] = [];
     for (const entry of this.entries.values()) {
       if (filter.group !== undefined && entry.info.group !== filter.group) continue;
-      result.push({ ...entry.info });
+      result.push(copyOf(entry.info));
     }
     return result;
   }
@@ -261,7 +305,7 @@ export class ProcessRegistry {
     const entry = this.entries.get(id);
     if (!entry) return undefined;
     if (entry.info.exitedAt) {
-      notify(() => listener.end?.({ ...entry.info, args: [...entry.info.args] }));
+      notify(() => listener.end?.(copyOf(entry.info)));
       return () => undefined;
     }
     entry.listeners.add(listener);
@@ -304,7 +348,10 @@ export class ProcessRegistry {
     };
 
     if (signal?.aborted) return;
-    const backlog = options.backlog ? this.output(id) : "";
+    const entry = this.entries.get(id);
+    if (!entry) throw new Error(`No process ${id}`);
+    // The decoder keeps the open bytes at the end of the backlog for the first new piece
+    const backlog = options.backlog ? decoders[entry.last.stream].write(entry.output.wholeStart()) : "";
     const unsubscribe = this.subscribe(id, {
       output: ({ stream, data }) => {
         add(stream, decoders[stream].write(data), data.length);
@@ -319,7 +366,6 @@ export class ProcessRegistry {
         wakeUp();
       },
     });
-    if (!unsubscribe) throw new Error(`No process ${id}`);
     signal?.addEventListener("abort", wakeUp, { once: true });
     try {
       if (options.backlog) yield { type: "backlog", text: backlog };
@@ -341,10 +387,12 @@ export class ProcessRegistry {
           yield { type: "end", info: ended };
           return;
         }
+        const release = hold(entry);
         await new Promise<void>((resolve) => (wake = resolve));
+        release();
       }
     } finally {
-      unsubscribe();
+      unsubscribe?.();
       signal?.removeEventListener("abort", wakeUp);
     }
   }
@@ -353,21 +401,30 @@ export class ProcessRegistry {
   async exited(id: string): Promise<ManagedProcessInfo | undefined> {
     const entry = this.entries.get(id);
     if (!entry) return undefined;
+    const release = hold(entry);
     await entry.done;
-    return { ...entry.info };
+    release();
+    return copyOf(entry.info);
   }
 
   /**
    * This function waits until the output of the process matches `pattern`, and gives the match.
    * The pattern sees the output without ANSI escape codes: a program can color its output when
    * the environment has `FORCE_COLOR`. It rejects when the process ends first, or after
-   * `timeout` milliseconds. A `timeout` of 0 is no limit.
+   * `timeout` milliseconds. A `timeout` of 0 is no limit. The error has the last lines of the output, with the known secrets
+   * removed (`lastWords`).
    */
   waitFor(id: string, pattern: RegExp, timeout = 30_000): Promise<RegExpMatchArray> {
     const entry = this.entries.get(id);
     if (!entry) return Promise.reject(new Error(`No process ${id}`));
     const fault = timeLimitFault("timeout", timeout);
     if (fault !== undefined) return Promise.reject(new RangeError(fault));
+    const release = hold(entry);
+    /** This function gives the error with the last lines of the output. */
+    const failed = (text: string): Error => {
+      const words = lastWords(entry.output.text(), entry.secrets);
+      return new Error(words === undefined ? `${text}. The process wrote no output` : `${text}. The last lines of the output:\n${words}`);
+    };
     return new Promise((resolve, reject) => {
       const check = (): void => {
         const match = stripAnsi(entry.output.text()).match(pattern);
@@ -377,15 +434,16 @@ export class ProcessRegistry {
         } else if (entry.info.status !== "running" || entry.info.exitedAt) {
           stop();
           const code = entry.info.exitCode ?? entry.info.signal ?? entry.info.error;
-          reject(new Error(`Process ${id} exited (${code}) before its output matched ${pattern}`));
+          reject(failed(`Process ${id} exited (${code}) before its output matched ${pattern}`));
         }
       };
       const clearLimit = startTimeLimit(timeout, () => {
         stop();
-        reject(new Error(`Timeout after ${timeout} ms: the output of process ${id} did not match ${pattern}`));
+        reject(failed(`Timeout after ${timeout} ms: the output of process ${id} did not match ${pattern}`));
       });
       const stop = (): void => {
         clearLimit();
+        release();
         entry.watchers.delete(check);
       };
       entry.watchers.add(check);
@@ -403,16 +461,21 @@ export class ProcessRegistry {
     if (!entry || entry.info.exitedAt) {
       return entry ? this.stopResult(entry, false) : { stopped: false };
     }
-    if (entry.child?.pid !== undefined) endCommand(entry.child, { signal });
-    await this.endsWithin(entry, 2 * END_GRACE_MS);
+    if (entry.child !== undefined) endCommand(entry.child, { signal, graceMs: this.graceMs, drainMs: this.drainMs });
+    await this.endsWithin(entry, Math.min(this.graceMs + (this.drainMs ?? 0) + END_GRACE_MS, MAX_DELAY_MS));
     return this.stopResult(entry, entry.info.exitedAt !== undefined);
   }
 
-  /** This function stops every running process of the registry (or of one group). */
+  /**
+   * This function stops every running process of the registry (or of one group). It gives the count of the processes that ended.
+   * A log record has the ids of the processes that did not end.
+   */
   async stopAll(filter: { group?: string | undefined } = {}): Promise<number> {
     const running = this.list(filter).filter((info) => info.status === "running");
-    await Promise.all(running.map((info) => this.stop(info.id)));
-    return running.length;
+    const ends = await Promise.all(running.map(async ({ id }) => ({ id, stopped: (await this.stop(id)).stopped })));
+    const alive = ends.filter((end) => !end.stopped).map((end) => end.id);
+    if (alive.length > 0) log.warn("Some processes of the registry did not end", { "shell.processes.alive": alive.join(" ") });
+    return ends.length - alive.length;
   }
 
   /** This function removes the record of an ended process. It keeps the record of a running one. */

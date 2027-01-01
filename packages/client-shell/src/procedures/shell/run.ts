@@ -14,6 +14,9 @@ import type { ShellRunInput, ShellRunOutput } from "../../types.js";
  */
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
+/** This function tells if the output in this encoding is a text for a person, and not the bytes of the program. */
+const isText = (encoding: string): boolean => /^(?:utf-?8|utf-?16-?le|ucs-?2)$/i.test(encoding);
+
 /**
  * Run a command with its arguments and no shell. The timeout and `ctx.signal` kill the whole
  * process tree (deep dive WRP-10).
@@ -28,13 +31,16 @@ export async function shellRun(
     env: input.env,
     timeout: input.timeout,
     input: input.stdin,
+    inheritEnv: input.inheritEnv,
+    operation: input.operation,
     answerExitCodes: input.answerExitCodes,
     signal: ctx?.signal,
     maxOutputBytes: MAX_OUTPUT_BYTES,
     encoding: input.encoding as BufferEncoding,
   });
 
-  const note = `\n[output truncated at ${MAX_OUTPUT_BYTES} bytes]`;
+  // The field `truncated` tells of a cut in each encoding. Base64 and hex are data, so a note in them makes them wrong
+  const note = isText(input.encoding) ? `\n[output truncated at ${MAX_OUTPUT_BYTES} bytes]` : "";
   return {
     exitCode: result.exitCode,
     stdout: result.truncated?.stdout ? result.stdout + note : result.stdout,

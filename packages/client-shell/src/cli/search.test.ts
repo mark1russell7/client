@@ -39,6 +39,10 @@ describe("the program search", () => {
     expect((error as Error).message).toBe("The program engine is not on this host. The search examined 1 paths. Install the engine, or set ENGINE_EXE or ENGINE_DIR.");
   });
 
+  it("names no variable when the program has none", () => {
+    expect(new ProgramMissingError({ ...SPEC, env: [], folderEnv: undefined }, ["/a"]).message).toMatch(/Install the engine\.$/);
+  });
+
   it("names the cause of a failed start, or the other program with the same name", () => {
     expect(new ProgramMissingError(SPEC, ["/p/engine"], "spawn /p/engine ENOENT").message).toContain("It did not start: spawn /p/engine ENOENT.");
     expect(new ProgramMissingError(SPEC, ["/p/engine"], undefined, "Other").message).toMatch(/^The program engine at \/p\/engine is the program of Other/);
