@@ -197,13 +197,20 @@ describe("workspace lib procedures", () => {
       ]);
     });
 
-    it("gives the error of a path that the system does not let it examine, and repairs nothing", async () => {
+    it("gives the error of a package that the system does not let it examine, and the audit of the others", async () => {
       const calls: string[] = [];
-      const refuse = (): never => {
-        throw Object.assign(new Error("EACCES: no access"), { code: "EACCES" });
+      const closed = makePackage(root, "a", { name: "@mark1russell7/a" });
+      makePackage(root, "b", { name: "@mark1russell7/b" });
+      const exists: Handler = ({ path }) => {
+        if ((path as string).startsWith(closed)) throw Object.assign(new Error("EACCES: no access"), { code: "EACCES" });
+        return { path, exists: existsSync(path as string) };
       };
-      makePackage(root, "a", { name: "@mark1russell7/a" });
-      await expect(libAudit({ rootPath: root, fix: true }, fakeContext(calls, { "fs.exists": refuse }))).rejects.toMatchObject({ code: "EACCES" });
+      const result = await libAudit({ rootPath: root, fix: true }, fakeContext(calls, { "fs.exists": exists }));
+
+      expect(result.success).toBe(false);
+      expect(result.summary).toEqual({ total: 2, valid: 1, invalid: 1 });
+      expect(result.results.find(({ name }) => name === "@mark1russell7/a")).toMatchObject({ valid: false, error: "EACCES: no access", missingFiles: [], missingDirs: [] });
+      expect(result.results.find(({ name }) => name === "@mark1russell7/b")).not.toHaveProperty("error");
       expect(calls.filter((call) => call === "fs.write" || call === "fs.mkdir")).toEqual([]);
     });
 
@@ -264,6 +271,17 @@ describe("workspace lib procedures", () => {
       expect(pkg["name"]).toBe("@procedures/my-demo");
       expect(pkg["client"]).toEqual({ procedures: "./dist/register.js" });
       expect(pkg["dependencies"]).toEqual({ tslib: "^2.8.1", "@procedures/client": "workspace:^", zod: "^4.6.5" });
+    });
+
+    it("gives an error for a folder of the workspace that it cannot read", async () => {
+      const context = writingContext([]);
+      const client = context.client as unknown as { call: (path: string[], input: Record<string, unknown>) => Promise<object> };
+      const call = client.call.bind(client);
+      client.call = async (path, input) => ({ ...(await call(path, input)), ...(path.join(".") === "fs.glob" ? { skipped: ["packages/closed"] } : {}) });
+      const result = await libNew({ name: "demo", preset: "lib", rootPath: root, dryRun: false }, context);
+
+      expect(result.success).toBe(false);
+      expect(result.errors).toEqual(["The system did not let the search read the folder packages/closed"]);
     });
 
     it("gives the error of a cue-config run that fails", async () => {

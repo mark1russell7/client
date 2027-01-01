@@ -133,72 +133,81 @@ async function auditPackage(
   const fixedFiles: string[] = [];
   const fixedDirs: string[] = [];
 
-  // Check required directories
-  for (const dir of template.dirs) {
-    const dirPath = join(pkgPath, dir);
-    if (!(await pathExists(dirPath, ctx))) {
-      missingDirs.push(dir);
-      if (fix) {
-        try {
-          await filesOf(ctx).call(
-            ["fs", "mkdir"],
-            { path: dirPath, recursive: true }
-          );
-          fixedDirs.push(dir);
-        } catch {
-          // Could not fix
-        }
-      }
-    }
-  }
+  let pnpmIssues: PnpmIssue[] = [];
+  let error: string | undefined;
 
-  // Check required files
-  for (const file of template.files) {
-    const filePath = join(pkgPath, file);
-    if (!(await pathExists(filePath, ctx))) {
-      missingFiles.push(file);
-      if (fix) {
-        // Only fix certain files with sensible defaults
-        try {
-          if (file === "dependencies.json") {
-            // The mode create keeps a file that another writer made after the check
+  // The error of one package does not stop the audit of the others, and the result keeps the repairs before the error
+  try {
+    // Check required directories
+    for (const dir of template.dirs) {
+      const dirPath = join(pkgPath, dir);
+      if (!(await pathExists(dirPath, ctx))) {
+        missingDirs.push(dir);
+        if (fix) {
+          try {
             await filesOf(ctx).call(
-              ["fs", "write"],
-              {
-                path: filePath,
-                mode: "create",
-                content: JSON.stringify(
-                  { $schema: "./node_modules/@mark1russell7/cue/dependencies/schema.json", dependencies: ["ts", "node"] },
-                  null,
-                  2
-                ) + "\n"
-              }
+              ["fs", "mkdir"],
+              { path: dirPath, recursive: true }
             );
-            fixedFiles.push(file);
-          } else if (file === ".gitignore") {
-            await filesOf(ctx).call(
-              ["fs", "write"],
-              { path: filePath, mode: "create", content: "node_modules/\ndist/\n.tsbuildinfo\n" }
-            );
-            fixedFiles.push(file);
+            fixedDirs.push(dir);
+          } catch {
+            // Could not fix
           }
-          // Don't auto-create package.json or tsconfig.json - those need cue-config generate
-        } catch {
-          // Could not fix
         }
       }
     }
-  }
 
-  // Check pnpm configuration
-  const pnpmIssues = await checkPnpmIssues(pkgPath, workspacePackages, ctx);
+    // Check required files
+    for (const file of template.files) {
+      const filePath = join(pkgPath, file);
+      if (!(await pathExists(filePath, ctx))) {
+        missingFiles.push(file);
+        if (fix) {
+          // Only fix certain files with sensible defaults
+          try {
+            if (file === "dependencies.json") {
+              // The mode create keeps a file that another writer made after the check
+              await filesOf(ctx).call(
+                ["fs", "write"],
+                {
+                  path: filePath,
+                  mode: "create",
+                  content: JSON.stringify(
+                    { $schema: "./node_modules/@mark1russell7/cue/dependencies/schema.json", dependencies: ["ts", "node"] },
+                    null,
+                    2
+                  ) + "\n"
+                }
+              );
+              fixedFiles.push(file);
+            } else if (file === ".gitignore") {
+              await filesOf(ctx).call(
+                ["fs", "write"],
+                { path: filePath, mode: "create", content: "node_modules/\ndist/\n.tsbuildinfo\n" }
+              );
+              fixedFiles.push(file);
+            }
+            // Don't auto-create package.json or tsconfig.json - those need cue-config generate
+          } catch {
+            // Could not fix
+          }
+        }
+      }
+    }
+
+    // Check pnpm configuration
+    pnpmIssues = await checkPnpmIssues(pkgPath, workspacePackages, ctx);
+  } catch (thrown) {
+    ctx.signal?.throwIfAborted();
+    error = thrown instanceof Error ? thrown.message : String(thrown);
+  }
 
   // Remove fixed items from missing lists
   const stillMissingFiles = missingFiles.filter((f) => !fixedFiles.includes(f));
   const stillMissingDirs = missingDirs.filter((d) => !fixedDirs.includes(d));
 
-  // Package is valid only if no missing files/dirs AND no pnpm issues
-  const isValid = stillMissingFiles.length === 0 && stillMissingDirs.length === 0 && pnpmIssues.length === 0;
+  // Package is valid only if the audit ended, with no missing files/dirs AND no pnpm issues
+  const isValid = error === undefined && stillMissingFiles.length === 0 && stillMissingDirs.length === 0 && pnpmIssues.length === 0;
 
   return {
     name: pkgName,
@@ -209,6 +218,7 @@ async function auditPackage(
     pnpmIssues,
     ...(fix && fixedFiles.length > 0 ? { fixedFiles } : {}),
     ...(fix && fixedDirs.length > 0 ? { fixedDirs } : {}),
+    ...(error === undefined ? {} : { error }),
   };
 }
 

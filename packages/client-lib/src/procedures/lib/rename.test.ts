@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, LocalTransport, PROCEDURE_REGISTRY } from "@procedures/client";
@@ -78,5 +78,26 @@ describe("lib.rename", () => {
 
     expect(JSON.parse(readFileSync(join(root, "node_modules", "old-lib", "package.json"), "utf8")).name).toBe("old-lib");
     expect(readFileSync(join(root, "packages", "user", "dist", "index.ts"), "utf8")).toContain('"old-lib"');
+  });
+
+  // The super user reads each folder, and Windows has no such mode
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("changes nothing when it cannot read a folder, and names the folder", async () => {
+    const root = workspace();
+    const closed = join(root, "packages", "closed");
+    write(join(closed, "package.json"), json({ name: "closed", dependencies: { "old-lib": "workspace:*" } }));
+    chmodSync(closed, 0o000);
+    try {
+      const before = readFileSync(join(root, "packages", "old", "package.json"), "utf8");
+      const errors = [`The system did not let the search read the folder ${closed}`];
+      const input = { oldName: "old-lib", newName: "new-lib", rootPath: root };
+      expect(await rename({ ...input, dryRun: false })).toMatchObject({ success: false, changes: [], errors });
+      expect(readFileSync(join(root, "packages", "old", "package.json"), "utf8")).toBe(before);
+      // A dry run shows the changes and the errors
+      const plan = await rename({ ...input, dryRun: true });
+      expect(plan).toMatchObject({ success: false, errors });
+      expect(plan.summary.total).toBeGreaterThan(0);
+    } finally {
+      chmodSync(closed, 0o700);
+    }
   });
 });

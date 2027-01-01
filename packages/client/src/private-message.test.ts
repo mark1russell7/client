@@ -8,7 +8,7 @@ import { hasPrivateMessage, PRIVATE_MESSAGE_METADATA_KEY, privateMessageMetadata
 const SECRET = "zq-private";
 
 /** All that the telemetry reads from an error */
-const textOf = (error: unknown): string => {
+const telemetryText = (error: unknown): string => {
   const { name, message, stack, code } = error as Error & { code?: unknown };
   return JSON.stringify({ name, message, stack, code });
 };
@@ -62,7 +62,7 @@ describe("telemetryErrorOf", () => {
     const shown = telemetryErrorOf(withPrivateMessage(Object.assign(new TypeError(SECRET), { code: "ENOENT" }))) as Error & { code?: unknown };
     expect(shown).toMatchObject({ name: "TypeError", message: "ENOENT", code: "ENOENT" });
     expect(shown.stack).toMatch(/^TypeError: ENOENT\n {4}at .*private-message\.test\.ts/);
-    expect(textOf(shown)).not.toContain(SECRET);
+    expect(telemetryText(shown)).not.toContain(SECRET);
   });
 
   it("gives the name when there is no code, and _OTHER for a value of a remote call that is no error", () => {
@@ -75,7 +75,7 @@ describe("telemetryErrorOf", () => {
       fc.property(fc.array(fc.constantFrom("x", "\n", "    at ", "\n    at f (", ")", "Error: ", " "), { maxLength: 8 }), fc.boolean(), (parts, changes) => {
         const error = Object.assign(new Error(`${parts.join("")}${SECRET}${parts.join("")}`), { code: "ENOENT" });
         if (changes) error.message = error.message.slice(0, parts.join("").length);
-        expect(textOf(telemetryErrorOf(withPrivateMessage(error)))).not.toContain(SECRET);
+        expect(telemetryText(telemetryErrorOf(withPrivateMessage(error)))).not.toContain(SECRET);
       }),
     );
   });

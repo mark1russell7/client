@@ -10,7 +10,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import fc from "fast-check";
-import { createRegistry, invokePath, outputValue } from "@procedures/client";
+import { seedOf } from "@mark1russell7/rigor-generators";
+import { createRegistry, invokePath, outputValue, pathToKey } from "@procedures/client";
 import { createFsModule, fsModule } from "./module.js";
 
 const base = realpathSync.native(mkdtempSync(join(tmpdir(), "client-fs-properties-")));
@@ -81,7 +82,7 @@ describe("the root", () => {
         for (const fact of outsideFacts) expect(answer).not.toContain(fact);
         if (call[1] !== "glob" && leadsOut(one)) expect(answer).toBe('"FORBIDDEN"');
       }),
-      { numRuns: 300 },
+      { seed: seedOf(`fs/properties/${pathToKey(call)}`), numRuns: 300 },
     );
   });
 
@@ -106,7 +107,7 @@ describe("a write then a read", () => {
         const part = Buffer.from(bytes.subarray(offset, offset + length)).toString(encoding);
         expect(await call(["fs", "read"], { path: file, encoding, offset, length })).toMatchObject({ content: part });
       }),
-      { numRuns: 60 },
+      { seed: seedOf(`fs/properties/write/${encoding}`), numRuns: 60 },
     );
   });
 
@@ -120,7 +121,7 @@ describe("a write then a read", () => {
         const { data } = await call<{ data: unknown }>(["fs", "read", "json"], { path: file });
         expect(data).toEqual(JSON.parse(JSON.stringify(value)));
       }),
-      { numRuns: 60 },
+      { seed: seedOf("fs/properties/write/text"), numRuns: 60 },
     );
   });
 });

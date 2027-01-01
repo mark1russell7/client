@@ -306,8 +306,8 @@ describe("editFile", () => {
 });
 
 describe.skipIf(WINDOWS)("a pipe", () => {
-  it("gives a coded error for a write, and the write does not wait", async () => {
-    if (spawnSync("mkfifo", [at("pipe")]).status !== 0) return;
+  it("gives a coded error for a write, and the write does not wait", async (test) => {
+    test.skip(spawnSync("mkfifo", [at("pipe")]).status !== 0, "The system has no mkfifo");
     const write = fsModule.procedures.find((procedure) => pathToKey(procedure.path) === "fs.write")!;
     await expect(invokeProcedure(write, { path: at("pipe"), content: "x" }).then(outputValue)).rejects.toMatchObject({ code: "ERR_FS_NOT_A_FILE" });
   });

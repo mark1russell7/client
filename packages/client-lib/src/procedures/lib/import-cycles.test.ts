@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, Client, LocalTransport, pathToMethod } from "@procedures/client";
@@ -125,6 +125,18 @@ describe("lib.importCycles", () => {
       expect(out.skipped[0]!.path).toBe("large.ts");
       expect(out.skipped[0]!.bytes).toBeGreaterThan(100);
     } finally {
+      f.done();
+    }
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("names a folder that it cannot read", async () => {
+    const f = folder({ "a.ts": "export const a = 1;" });
+    try {
+      expect(await f.call({})).not.toHaveProperty("unreadFolders");
+      mkdirSync(join(f.dir, "closed"), { mode: 0o000 });
+      expect(await f.call({})).toMatchObject({ files: 1, acyclic: true, unreadFolders: ["closed"] });
+    } finally {
+      if (existsSync(join(f.dir, "closed"))) chmodSync(join(f.dir, "closed"), 0o700);
       f.done();
     }
   });

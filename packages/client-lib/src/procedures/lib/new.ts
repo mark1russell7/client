@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import type { LibNewInput, LibNewOutput } from "../../types.js";
 import { packagesDir, resolveWorkspaceRoot } from "../../workspace.js";
-import { filesOf } from "../../files.js";
+import { filesOf, unreadErrors } from "../../files.js";
 
 /** The package that gives the publish fields. A new package joins the fixed group of changesets with it, if there is one. */
 const GROUP_PACKAGE = "@procedures/client";
@@ -106,9 +106,9 @@ interface WorkspaceManifest {
   readonly manifest: Record<string, unknown>;
 }
 
-/** This function reads the package.json of each package of the workspace. */
-async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<WorkspaceManifest[]> {
-  const { matches } = await filesOf(ctx).call(
+/** This function reads the package.json of each package of the workspace. `errors` has each folder that the search could not read. */
+async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<{ manifests: WorkspaceManifest[]; errors: string[] }> {
+  const { matches, skipped } = await filesOf(ctx).call(
     ["fs", "glob"],
     { pattern: "packages/*/package.json", cwd: rootPath, absolute: true }
   );
@@ -117,7 +117,7 @@ async function manifestsOf(rootPath: string, ctx: ProcedureContext): Promise<Wor
     const { data } = await filesOf(ctx).call(["fs", "read", "json"], { path });
     manifests.push({ path, manifest: (data ?? {}) as Record<string, unknown> });
   }
-  return manifests;
+  return { manifests, errors: unreadErrors(skipped) };
 }
 
 /** This function reads the fixed group of the client. It gives undefined when each package has a version of its own. */
@@ -370,7 +370,9 @@ export async function libNew(input: LibNewInput, ctx: ProcedureContext): Promise
     // Step 4: the publish fields of the client. The package check and the conventions refuse a public package with no
     // license, repository, homepage or author. The package keeps the version of cue (0.1.0), because each package has
     // a version of its own. Only a package that joins a fixed group gets the version of that group.
-    const manifests = await manifestsOf(rootPath, ctx);
+    const { manifests, errors: unread } = await manifestsOf(rootPath, ctx);
+    // A package in such a folder can be the source of the publish fields, or a list that needs the new package
+    errors.push(...unread);
     const source = manifests.find(({ manifest }) => manifest["name"] === GROUP_PACKAGE);
     const group = source === undefined ? undefined : await groupOf(rootPath, packageName, ctx);
     if (source !== undefined) {

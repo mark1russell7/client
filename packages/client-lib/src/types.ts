@@ -230,6 +230,8 @@ export interface PackageAuditResult {
   fixedFiles?: string[] | undefined;
   /** Dirs that were fixed (if fix=true) */
   fixedDirs?: string[] | undefined;
+  /** The error that stopped the audit of this package, for example a folder with no permission. Such a package is not valid. */
+  error?: string | undefined;
 }
 
 /**
@@ -393,6 +395,7 @@ export const LibAuditOutputSchema: z.ZodType<LibAuditOutput> = z.looseObject({
           .describe("The pnpm configuration problems"),
         fixedFiles: z.array(z.string()).optional().describe("The files that fix made"),
         fixedDirs: z.array(z.string()).optional().describe("The folders that fix made"),
+        error: z.string().optional().describe("The error that stopped the audit of this package. Such a package is not valid."),
       })
     )
     .describe("The result of each package"),
@@ -436,7 +439,7 @@ export interface LibImportCyclesOutput {
   files: number;
   /** The number of import edges between the files */
   edges: number;
-  /** True when the graph has no cycle */
+  /** True when the graph of the files that the call read has no cycle. Refer to `skipped` and `unreadFolders`. */
   acyclic: boolean;
   /** Each cycle: the files of a strongly connected component, in name order. The largest cycle comes first. */
   components: string[][];
@@ -444,6 +447,8 @@ export interface LibImportCyclesOutput {
   filesInCycles: number;
   /** The files larger than limits.maxFileBytes: the call did not read them */
   skipped: Array<{ path: string; bytes: number }>;
+  /** The folders that the system did not let the call read. Absent when the call read each folder. */
+  unreadFolders?: string[] | undefined;
 }
 
 export interface LibGraphInput {
@@ -504,12 +509,16 @@ export const LibImportCyclesOutputSchema: z.ZodType<LibImportCyclesOutput> = z.l
   mode: z.enum(["runtime", "declared", "raw"]).describe("The edges that the call counted"),
   files: z.number().describe("The number of files"),
   edges: z.number().describe("The number of import edges between the files"),
-  acyclic: z.boolean().describe("True when the graph has no cycle"),
+  acyclic: z.boolean().describe("True when the graph of the files that the call read has no cycle. Refer to skipped and unreadFolders."),
   components: z.array(z.array(z.string())).describe("Each cycle: the files of a strongly connected component, in name order. The largest cycle comes first."),
   filesInCycles: z.number().describe("The number of files in a cycle"),
   skipped: z
     .array(z.object({ path: z.string().describe("The file, relative to the folder"), bytes: z.number().describe("The size of the file") }))
     .describe("The files larger than limits.maxFileBytes: the call did not read them"),
+  unreadFolders: z
+    .array(z.string())
+    .optional()
+    .describe("The folders that the system did not let the call read. Absent when the call read each folder."),
 });
 
 export const LibGraphInputSchema: z.ZodType<LibGraphInput> = z.object({

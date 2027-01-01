@@ -319,6 +319,7 @@ export interface LibImportCyclesOutput {
         path: string;
         bytes: number;
     }>;
+    unreadFolders?: string[] | undefined;
 }
 
 ### .#LibImportCyclesOutputSchema
@@ -408,6 +409,7 @@ export interface PackageAuditResult {
     pnpmIssues: PnpmIssue[];
     fixedFiles?: string[] | undefined;
     fixedDirs?: string[] | undefined;
+    error?: string | undefined;
 }
 
 ### .#PackageInfo

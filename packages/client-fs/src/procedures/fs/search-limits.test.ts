@@ -3,11 +3,12 @@
  * language of all the options.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { rootedHandlers } from "../../handlers.js";
 import { glob } from "./glob.js";
 import { starsOf, stepsOf } from "./match-time.js";
@@ -117,18 +118,23 @@ describe("the time of a match", () => {
     makeFiles(...Array.from({ length: 1500 }, (_, index) => name(index)));
     const pattern = "*a*a*b";
     expect(stepsOf(starsOf(pattern), name(1))).toBeLessThan(100_000);
+    // A clock that goes 10 ms at each read, so the test does not depend on the speed of the computer
+    let reads = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => (reads += 1) * 10);
     const stop = new AbortController();
-    let turns = 0;
-    const timer = setInterval(() => {
-      turns += 1;
-      // The first reads of the search give the timer some turns too, but not so many
-      if (turns === 8) stop.abort(new Error("enough"));
-    }, 1);
+    // The other work of the process: it stops the search when the search made some hundreds of its 1500 matches
+    let work = setImmediate(function look() {
+      if (reads >= 500) stop.abort(new Error("enough"));
+      else work = setImmediate(look);
+    });
     try {
       await expect(rootedHandlers(folder).glob(input(pattern), { signal: stop.signal })).rejects.toThrow();
-      expect(turns).toBe(8);
+      expect(stop.signal.aborted).toBe(true);
+      // A search that gives no turn makes each match before the other work runs
+      expect(reads).toBeLessThan(1000);
     } finally {
-      clearInterval(timer);
+      clearImmediate(work);
+      clock.mockRestore();
     }
   });
 });
@@ -155,7 +161,7 @@ describe("one language for all the options", () => {
         const absolute = await glob({ ...input(`${folder}/${text}`, { ignore }), absolute: true });
         expect(absolute.matches).toEqual(first.map((match) => join(folder, match)));
       }),
-      { numRuns: 300 },
+      { seed: seedOf("fs/search/dot-and-root"), numRuns: 300 },
     );
   });
 
@@ -170,7 +176,7 @@ describe("one language for all the options", () => {
         expect(kept.filter((match) => ignored.has(match))).toEqual([]);
         expect(all).toEqual(expect.arrayContaining(kept));
       }),
-      { numRuns: 300 },
+      { seed: seedOf("fs/search/ignore"), numRuns: 300 },
     );
   });
 });
