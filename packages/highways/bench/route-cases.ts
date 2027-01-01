@@ -33,13 +33,13 @@ export const BOARDS: readonly { readonly name: string; readonly graph: Graph }[]
   { name: "40 boxes", graph: boardOf("small-clustered", 1, { nodes: 40 }).graph },
 ];
 
-/** This function gives the cases of the gate. Each call starts `route` `times` times: 1 is a usual run, and 2 is the flip test. */
-export function routeCases(times = 1, route: (graph: Graph) => Promise<unknown> = callRoute): RouteCase[] {
+/** This function gives the cases of the gate. Each call starts the procedure `times` times: 1 is a usual run, and 2 is the flip test. */
+export function routeCases(times = 1): RouteCase[] {
   return BOARDS.map(({ name, graph }) => ({
     name,
     plain: () => plainRoute(graph),
     call: async () => {
-      for (let i = 0; i < times; i += 1) await route(graph);
+      for (let i = 0; i < times; i += 1) await callRoute(graph);
     },
   }));
 }

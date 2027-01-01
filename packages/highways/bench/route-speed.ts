@@ -9,8 +9,10 @@
  * - The harness has timed rounds for plain functions only, and a call gives a promise. Thus this file has the loop of the rounds.
  */
 
-import { armOrder, gateOf, limitVerdict, readTwice, type Gate, type LimitVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
+import { armOrder, gateLine, gateOf, limitVerdict, readTwice, type Gate, type LimitVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
 
+/** The name of the gate in its record and in its line. */
+export const TITLE = "The speed gate of highways.route";
 /** The largest ratio of a call over the plain function. A call that routes the graph two times is above it. */
 export const LIMIT = 1.5;
 /** The rounds of the first read. The order of three arms needs a multiple of 6. */
@@ -102,4 +104,12 @@ export async function routeGate(cases: readonly RouteCase[], { rounds = ROUNDS, 
     { rounds, outcomeOf: ({ gate }) => gate.outcome },
   );
   return read;
+}
+
+/** This function gives the line of a read with the outcome of each case, or undefined for a pass. A read with `enforced` fails its check. */
+export function routeLine({ gate, verdict }: RouteRead, enforced: boolean): ReturnType<typeof gateLine> {
+  return gateLine(
+    verdict.cases.map(({ case: name, outcome }) => ({ case: name, outcome: outcome === "cannot decide" ? "no read" : outcome })),
+    { title: TITLE, enforced, reason: gate.reason },
+  );
 }

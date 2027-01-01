@@ -94,7 +94,7 @@ The command reads a clock, so start it on a computer with no other work. Build t
 node --import tsx bench/route-gate.ts
 ```
 
-With `--times 2`, each call routes the graph two times, and the command must fail. The tests of the package give the gate made-up times. In CI, one test also reads the clock, and it fails only when a call is too slow.
+With `--times 2`, each call routes the graph two times, and the command must fail. The tests of the package give the gate made-up times. In CI, one test also reads the clock, and it fails only when a call is too slow. A read with too much noise writes a warning into the summary of the job. No workflow starts the command yet.
 
 ## The functions with no procedure
 
