@@ -460,7 +460,6 @@ interface StatOutput {
 const FileType = {
   File: "file",
   Directory: "directory",
-  Symlink: "symlink",        // Only in the list of fs.readdir
   Other: "other"
 } as const;
 ```
@@ -577,7 +576,7 @@ interface ReaddirOutput {
 interface ReaddirEntry {
   name: string;              // Entry name
   path: string;              // Full path
-  type: FileType;            // "file" | "directory" | "symlink" | "other"
+  type: EntryType;           // "file" | "directory" | "symlink" | "other"
   stats?: StatOutput;        // If includeStats=true
 }
 ```
