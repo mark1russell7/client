@@ -29,7 +29,7 @@ export async function hashOpenFile(handle: FileHandle, input: FsHashInput, signa
     const check = (bytes: number): void => {
       if (input.maxBytes === undefined || bytes <= input.maxBytes) return;
       const message = `fs.hash: the file has more than ${String(input.maxBytes)} bytes, the limit of this hash.`;
-      throw Object.assign(new RangeError(message), { code: "ERR_FS_FILE_TOO_LARGE" });
+      throw Object.assign(new RangeError(message), { code: "ERR_FS_FILE_TOO_LARGE", path: input.path });
     };
     check((await handle.stat()).size);
     for (;;) {
