@@ -17,7 +17,7 @@
  * - A missing root gives 404, and the files of a later build are served.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { frameRefusal } from "@procedures/http";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
@@ -32,6 +32,7 @@ import {
   contentTypeOf,
   staticFace,
   DEFAULT_STATIC_HEADERS,
+  IMMUTABLE_CACHE_CONTROL,
   LOCAL_LISTENER_KNOBS,
   type ProcedureHostFaces,
 } from "./index.js";
@@ -62,6 +63,8 @@ interface Got {
   readonly status: number;
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
   readonly body: string;
+  /** The names and the values of the headers in turn, as they came. */
+  readonly raw: readonly string[];
 }
 
 /** This function sends a request with a raw path. `fetch` normalizes `..` in a URL, so the tests use `node:http`. */
@@ -71,7 +74,7 @@ function send(origin: string, path: string, method = "GET", headers: Record<stri
     const req = request({ hostname, port, path, method, headers }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
-      res.on("end", () => done({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
+      res.on("end", () => done({ status: res.statusCode ?? 0, headers: res.headers, raw: res.rawHeaders, body: Buffer.concat(chunks).toString("utf8") }));
       res.on("error", fail);
     });
     req.on("error", fail);
@@ -171,7 +174,7 @@ describe("staticFace", () => {
     expect(got.headers["content-security-policy"]).toBe(CSP);
     expect(got.headers["cache-control"]).toBe("no-cache");
     expect(got.headers["content-length"]).toBe("15");
-    expect(got.headers["etag"]).toMatch(/^"[0-9a-z]+-[0-9a-z]+"$/);
+    expect(got.headers["etag"]).toMatch(/^"[\w-]{43}"$/);
   });
 
   it("gives application/octet-stream for an extension that it does not know", async () => {
@@ -332,6 +335,64 @@ describe("the hidden files and the root of staticFace", () => {
     const got = await send(origin, "/.well-known/security.txt");
     expect(got.status).toBe(200);
     expect(got.body).toContain("Contact:");
+  });
+
+  it("gives a new ETag for other content of the same size and the same time", async () => {
+    const root = join(folder, "fixed");
+    mkdirSync(root);
+    const file = join(root, "index.html");
+    const build = (text: string): void => {
+      writeFileSync(file, text);
+      utimesSync(file, 1_000, 1_000);
+    };
+    build("app-1111.js");
+    const at = await hostWith("static-face-fixed", { http: true, page: staticFace({ root }) });
+    const first = await send(at, "/index.html");
+    expect((await send(at, "/index.html", "GET", { "If-None-Match": String(first.headers["etag"]) })).status).toBe(304);
+    build("app-2222.js");
+    const second = await send(at, "/index.html", "GET", { "If-None-Match": String(first.headers["etag"]) });
+    expect([second.status, second.body]).toEqual([200, "app-2222.js"]);
+    expect(second.headers["etag"]).not.toBe(first.headers["etag"]);
+  });
+
+  it("gives the headers of the options one time in any case, also Cache-Control and Content-Type", async () => {
+    const root = join(folder, "dist");
+    const headers = { "cache-Control": "private", "content-type": "x/y", "x-content-type-options": "other" };
+    const at = await hostWith("static-face-headers", { http: true, page: staticFace({ root, headers }) });
+    const names = ["cache-control", "content-type", "x-content-type-options"];
+    const raw = (got: Got): string[][] => names.map((name) => got.raw.filter((_value, index) => index % 2 === 1 && got.raw[index - 1]!.toLowerCase() === name));
+    expect(raw(await send(at, "/"))).toEqual([["private"], ["x/y"], ["other"]]);
+    // The text of an error is a plain text, and no cache rule of the files is for it
+    expect(raw(await send(at, "/gone.js"))).toEqual([[], ["text/plain; charset=utf-8"], ["other"]]);
+    expect(() => staticFace({ root, headers: { etag: "x" } })).toThrow("etag");
+  });
+
+  it("gives the cache rule of a path, for example for the files with a hash in their names", async () => {
+    const root = join(folder, "dist");
+    const seen: string[] = [];
+    const cacheControl = (path: string): string | undefined => {
+      seen.push(path);
+      return path.startsWith("/assets/") ? IMMUTABLE_CACHE_CONTROL : undefined;
+    };
+    const at = await hostWith("static-face-cache", { http: true, page: staticFace({ root, basePath: "/app", cacheControl }) });
+    expect((await send(at, "/app/assets/app.js")).headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect((await send(at, "/app/route", "GET", PAGE)).headers["cache-control"]).toBe("no-cache");
+    expect(seen).toEqual(["/assets/app.js", "/index.html"]);
+  });
+
+  it("serves the new folder after a deploy moves the symbolic link of the root", async () => {
+    const link = join(folder, "current");
+    for (const version of ["v1", "v2"]) {
+      mkdirSync(join(folder, version));
+      writeFileSync(join(folder, version, "index.html"), version);
+    }
+    symlinkSync(join(folder, "v1"), link, "junction");
+    const at = await hostWith("static-face-link", { http: true, page: staticFace({ root: link }) });
+    expect((await send(at, "/")).body).toBe("v1");
+    rmSync(link);
+    symlinkSync(join(folder, "v2"), link, "junction");
+    rmSync(join(folder, "v1"), { recursive: true });
+    expect((await send(at, "/")).body).toBe("v2");
   });
 
   it("gives 404 for a missing root, and serves the files of a later build", async () => {

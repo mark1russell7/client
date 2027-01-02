@@ -33,6 +33,8 @@ export {
   wsFace,
   localFace,
   staticFace,
+  IMMUTABLE_CACHE_CONTROL,
+  urlHost,
   DEFAULT_STATIC_HEADERS,
   contentTypeOf,
   LOCAL_LISTENER_KNOBS,

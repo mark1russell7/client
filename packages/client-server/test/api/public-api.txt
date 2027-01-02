@@ -39,6 +39,7 @@ type HttpFaceOptions: .#HttpFaceOptions
 type HttpTracker: .#HttpTracker
 type HttpTrackerOptions: .#HttpTrackerOptions
 type HttpTransportConfig: .#HttpTransportConfig
+IMMUTABLE_CACHE_CONTROL: .#IMMUTABLE_CACHE_CONTROL
 LOCAL_LISTENER_KNOBS: .#LOCAL_LISTENER_KNOBS
 type LocalFace: .#LocalFace
 type LocalTransportConfig: .#LocalTransportConfig
@@ -97,6 +98,7 @@ serverConnectProcedure: .#serverConnectProcedure
 serverCreateProcedure: .#serverCreateProcedure
 serverDisconnectProcedure: .#serverDisconnectProcedure
 staticFace: .#staticFace
+urlHost: .#urlHost
 watchProcedures: .#watchProcedures
 wsFace: .#wsFace
 
@@ -428,6 +430,9 @@ export interface HttpTransportConfig {
     bodyLimit?: number | undefined;
 }
 
+### .#IMMUTABLE_CACHE_CONTROL
+export declare const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
 ### .#LOCAL_LISTENER_KNOBS
 export declare const LOCAL_LISTENER_KNOBS: HttpKnobs;
 
@@ -553,6 +558,7 @@ export interface ProcedureHostOptions {
     readonly controller?: HostControllerOptions | undefined;
     readonly listen?: readonly HostListener[] | undefined;
     readonly probes?: boolean | HostProbes | undefined;
+    readonly flushLimit?: Duration | undefined;
     readonly collections?: Readonly<Record<string, CollectionStorage<unknown> | HostCollection>> | undefined;
     readonly clock?: Clock | undefined;
     readonly logger?: Logger | false | undefined;
@@ -633,6 +639,7 @@ export interface StaticFaceOptions {
     readonly fallback?: string | false | undefined;
     readonly index?: string | undefined;
     readonly headers?: Readonly<Record<string, string>> | undefined;
+    readonly cacheControl?: ((path: string) => string | undefined) | undefined;
 }
 
 ### .#TransportConfig
@@ -761,6 +768,9 @@ export declare const serverDisconnectProcedure: Procedure<ServerDisconnectInput,
 
 ### .#staticFace
 export declare function staticFace(options: StaticFaceOptions): HostFaceFactory;
+
+### .#urlHost
+export declare function urlHost(host: string): string;
 
 ### .#watchProcedures
 export declare function watchProcedures(callback: (event: "register" | "unregister", info: ProcedureInfo) => void, registry?: ProcedureRegistry): () => void;
@@ -964,6 +974,7 @@ export interface PageFollowState {
     readonly opens: number;
     readonly reconnects: number;
     readonly lagMs: number | null;
+    readonly failedChanges: number;
     readonly heardAt: number | null;
 }
 

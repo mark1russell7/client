@@ -8,7 +8,13 @@
 import type { ProcedureInfo } from "../types.js";
 
 /**
- * Generate TypeScript declaration file content
+ * This function gives the text of a declaration file: the interface `Procedures`. Each key is the exact path of a procedure with
+ * dots, for example `"users.getUser"`, so no name changes and no two paths share a name.
+ *
+ * @example
+ * ```typescript
+ * type Input = Procedures["users.getUser"]["input"];
+ * ```
  */
 export function generateTypeScript(procedures: ProcedureInfo[]): string {
   const lines: string[] = [
@@ -17,50 +23,19 @@ export function generateTypeScript(procedures: ProcedureInfo[]): string {
     ` * Generated at: ${new Date().toISOString()}`,
     " */",
     "",
+    "export interface Procedures {",
   ];
-
-  // Group procedures by namespace (first path segment)
-  const namespaces = new Map<string, ProcedureInfo[]>();
-
   for (const proc of procedures) {
-    const namespace = proc.path[0] ?? "root";
-    const existing = namespaces.get(namespace) ?? [];
-    existing.push(proc);
-    namespaces.set(namespace, existing);
+    // The end of a comment in a description does not end the comment of the declaration
+    if (proc.description) lines.push(`  /** ${proc.description.replaceAll("*/", "*\\/")} */`);
+    // The types come from the JSON Schemas. A procedure without one has `unknown`
+    lines.push(`  ${JSON.stringify(proc.path.join("."))}: {`);
+    lines.push(`    path: ${JSON.stringify(proc.path)};`);
+    lines.push(`    input: ${jsonSchemaToTs(proc.inputSchema, "    ")};`);
+    lines.push(`    output: ${jsonSchemaToTs(proc.outputSchema, "    ")};`);
+    lines.push("  };");
   }
-
-  // Generate interface for each namespace
-  for (const [namespace, procs] of namespaces) {
-    lines.push(`export interface ${pascalCase(namespace)}Procedures {`);
-
-    for (const proc of procs) {
-      const path = proc.path.slice(1);
-      const methodName = path.join("_") || namespace;
-
-      if (proc.description) {
-        lines.push(`  /** ${proc.description} */`);
-      }
-
-      // The types come from the JSON Schemas; a procedure without one has `unknown`
-      lines.push(`  ${camelCase(methodName)}: {`);
-      lines.push(`    path: ${JSON.stringify(proc.path)};`);
-      lines.push(`    input: ${jsonSchemaToTs(proc.inputSchema, "    ")};`);
-      lines.push(`    output: ${jsonSchemaToTs(proc.outputSchema, "    ")};`);
-      lines.push(`  };`);
-    }
-
-    lines.push(`}`);
-    lines.push("");
-  }
-
-  // Generate combined type
-  lines.push("export interface RemoteProcedures {");
-  for (const namespace of namespaces.keys()) {
-    lines.push(`  ${camelCase(namespace)}: ${pascalCase(namespace)}Procedures;`);
-  }
-  lines.push("}");
-  lines.push("");
-
+  lines.push("}", "");
   return lines.join("\n");
 }
 
@@ -127,22 +102,4 @@ export function jsonSchemaToTs(schema: unknown, indent = ""): string {
     default:
       return "unknown";
   }
-}
-
-/**
- * Convert string to PascalCase
- */
-function pascalCase(str: string): string {
-  return str
-    .split(/[-_\s]+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join("");
-}
-
-/**
- * Convert string to camelCase
- */
-function camelCase(str: string): string {
-  const pascal = pascalCase(str);
-  return pascal.charAt(0).toLowerCase() + pascal.slice(1);
 }

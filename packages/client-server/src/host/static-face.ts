@@ -10,18 +10,22 @@
  *   request gets 404, so a probe or a client of data does not get a page.
  * - Each response has a strict frame policy by default: only a page of the same origin can show the
  *   files in a frame (`DEFAULT_STATIC_HEADERS`). A header of the options replaces the default header
- *   of the same name. Each response also has `X-Content-Type-Options: nosniff`. An `ETag` lets the
- *   browser keep a file until it changes.
+ *   of the same name. Each response also has `X-Content-Type-Options: nosniff`. An `ETag` from the
+ *   content lets the browser keep a file until it changes, also when a build gives each file one fixed time.
+ * - The browser asks again for each file (`Cache-Control: no-cache`). `cacheControl` gives another rule for a path, for example
+ *   `IMMUTABLE_CACHE_CONTROL` for the files with a hash in their names.
  * - A path with a segment that starts with `.` gets 404, so `.env` or `.git` of a root stay hidden.
  *   Only `.well-known` is served.
- * - A root that is missing gives 404. The next request reads the root again, so a later build serves.
+ * - Each request reads the real path of the root again. Thus a later build of a missing root serves, and a deploy that moves a
+ *   symbolic link serves the new folder at once.
  * - Each request goes through the request tracking of the host (`track`, CLI-54), so the drain waits for it.
  */
 
-import { createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, type Stats } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, join, relative, resolve } from "node:path";
+import { extname, join, relative, resolve, sep } from "node:path";
 import { isInside } from "@mark1russell7/files";
 import type { HostFaceFactory } from "./faces.js";
 
@@ -43,10 +47,27 @@ export interface StaticFaceOptions {
   readonly index?: string | undefined;
   /**
    * The headers of each response of the face, for example `Content-Security-Policy`. A header of
-   * this record replaces the header of `DEFAULT_STATIC_HEADERS` with the same name, in any case.
+   * this record replaces the default header of the face with the same name, in any case, also `Content-Type` and
+   * `Cache-Control` of a file. The text of an error keeps its own `Content-Type`, and it gets no `Cache-Control`. The face makes
+   * `ETag` and `Content-Length` from each file, so these names give an error.
    */
   readonly headers?: Readonly<Record<string, string>> | undefined;
+  /**
+   * This function gives the `Cache-Control` header of a file from its path in the root, for example `/assets/app-1a2b.js`.
+   * `undefined` gives the usual rule: the header of `headers`, or `no-cache`.
+   */
+  readonly cacheControl?: ((path: string) => string | undefined) | undefined;
 }
+
+/**
+ * The `Cache-Control` header for a file whose name has a hash of its content: the browser keeps the file, and it does not ask again.
+ *
+ * @example
+ * ```typescript
+ * staticFace({ root: "dist", cacheControl: (path) => (path.startsWith("/assets/") ? IMMUTABLE_CACHE_CONTROL : undefined) });
+ * ```
+ */
+export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 /**
  * The default headers of each response of the static face. Only a page of the same origin can show
@@ -58,11 +79,47 @@ export const DEFAULT_STATIC_HEADERS: Readonly<Record<string, string>> = Object.f
   "X-Frame-Options": "SAMEORIGIN",
 });
 
-/** This function gives the default headers with the headers of the options. A name of the options replaces the default name in any case. */
-function headersWith(given: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
-  const names = new Set(Object.keys(given).map((name) => name.toLowerCase()));
-  const kept = Object.entries(DEFAULT_STATIC_HEADERS).filter(([name]) => !names.has(name.toLowerCase()));
-  return { ...Object.fromEntries(kept), ...given };
+/** The headers of a response by their names in lower case. Each entry has the name as the response gives it, and the value. */
+type HeaderMap = ReadonlyMap<string, readonly [name: string, value: string]>;
+
+/** This function joins records of headers. A later record replaces the header of an earlier one with the same name, in any case. */
+function joined(...records: Readonly<Record<string, string>>[]): HeaderMap {
+  const all = new Map<string, readonly [string, string]>();
+  for (const record of records) for (const [name, value] of Object.entries(record)) all.set(name.toLowerCase(), [name, value]);
+  return all;
+}
+
+/** This function gives headers in the form that `writeHead` takes. */
+function written(headers: HeaderMap): Record<string, string> {
+  return Object.fromEntries(headers.values());
+}
+
+/** The headers that the face makes from each file, so the options cannot give them. */
+const OWN_HEADERS: ReadonlySet<string> = new Set(["etag", "content-length"]);
+
+/** The headers of a file that the text of an error does not take from the options. */
+const FILE_HEADERS: ReadonlySet<string> = new Set(["content-type", "cache-control"]);
+
+/** The headers of a face: the headers of each file, and the headers of each text of an error. */
+interface FaceHeaders {
+  readonly file: (path: string, etag: string) => Record<string, string>;
+  readonly error: Record<string, string>;
+}
+
+/** This function gives the headers of a face from its options. */
+function faceHeaders(given: Readonly<Record<string, string>>, cacheControl: StaticFaceOptions["cacheControl"]): FaceHeaders {
+  for (const name of Object.keys(given)) if (OWN_HEADERS.has(name.toLowerCase())) throw new Error(`The static face makes the header ${name} from each file, so the option headers cannot give it`);
+  const nosniff = { "X-Content-Type-Options": "nosniff" };
+  const shared = Object.fromEntries(Object.entries(given).filter(([name]) => !FILE_HEADERS.has(name.toLowerCase())));
+  return {
+    file: (path, etag) => {
+      const rule = cacheControl?.(path);
+      return written(
+        joined(DEFAULT_STATIC_HEADERS, nosniff, { "Content-Type": contentTypeOf(path), "Cache-Control": "no-cache" }, given, rule === undefined ? {} : { "Cache-Control": rule }, { ETag: etag }),
+      );
+    },
+    error: written(joined(DEFAULT_STATIC_HEADERS, nosniff, shared, { "Content-Type": "text/plain; charset=utf-8" })),
+  };
 }
 
 /** This function tells if a path has a hidden segment: a segment that starts with `.`, except `.well-known`. */
@@ -100,15 +157,46 @@ export function contentTypeOf(path: string): string {
   return CONTENT_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
 }
 
-/** A file to send: its real path, its size and its tag. */
+/** A file to send: its real path, its path in the root with `/`, its size and its tag. */
 interface Found {
   readonly path: string;
+  readonly name: string;
   readonly size: number;
   readonly etag: string;
 }
 
+/** The largest number of files whose tags a face keeps. */
+const TAGS_LIMIT = 10_000;
+
+/**
+ * This function makes the tags of the files of a face: the SHA-256 of the content. The face reads a file again only when its size,
+ * its times or its inode change. The system sets the change time (`ctime`) at each write, also when a build sets a fixed `mtime`.
+ */
+function contentTags(): (path: string, info: Stats) => Promise<string> {
+  const tags = new Map<string, { readonly state: string; readonly tag: Promise<string> }>();
+  return (path, info) => {
+    const state = `${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
+    const known = tags.get(path);
+    if (known?.state === state) return known.tag;
+    const tag = (async () => {
+      const hash = createHash("sha256");
+      for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+      return `"${hash.digest("base64url")}"`;
+    })();
+    tags.delete(path);
+    tags.set(path, { state, tag });
+    // A file that the face could not read has no tag: the next request reads it again
+    tag.catch(() => {
+      if (tags.get(path)?.tag === tag) tags.delete(path);
+    });
+    // The oldest tag goes first, so a root with very many files does not fill the memory
+    if (tags.size > TAGS_LIMIT) tags.delete(tags.keys().next().value!);
+    return tag;
+  };
+}
+
 /** This function gives the file at a path in the root, or `undefined`. A folder gives its file `index`. */
-async function fileIn(root: string, path: string, index: string): Promise<Found | undefined> {
+async function fileIn(root: string, path: string, index: string, tagOf: ReturnType<typeof contentTags>): Promise<Found | undefined> {
   try {
     let real = await realpath(resolve(root, `.${path}`));
     // A symbolic link can point out of the root, or to a hidden file in it: the real path must stay in it, and not hidden
@@ -120,7 +208,7 @@ async function fileIn(root: string, path: string, index: string): Promise<Found 
       info = await stat(real);
     }
     if (!info.isFile()) return undefined;
-    return { path: real, size: info.size, etag: `"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}"` };
+    return { path: real, name: `/${relative(root, real).split(sep).join("/")}`, size: info.size, etag: await tagOf(real, info) };
   } catch {
     return undefined;
   }
@@ -140,20 +228,14 @@ function acceptsPage(req: IncomingMessage): boolean {
 }
 
 /** This function writes a short text answer. */
-function answer(res: ServerResponse, status: number, text: string, headers: Readonly<Record<string, string>>): void {
-  res.writeHead(status, { ...headers, "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
+function answer(res: ServerResponse, status: number, text: string, headers: FaceHeaders): void {
+  res.writeHead(status, headers.error);
   res.end(text);
 }
 
 /** This function sends a file, or 304 when the browser has the same file. */
-function send(req: IncomingMessage, res: ServerResponse, file: Found, headers: Readonly<Record<string, string>>): Promise<void> {
-  const common = {
-    ...headers,
-    "Content-Type": contentTypeOf(file.path),
-    "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "no-cache",
-    ETag: file.etag,
-  };
+function send(req: IncomingMessage, res: ServerResponse, file: Found, headers: FaceHeaders): Promise<void> {
+  const common = headers.file(file.name, file.etag);
   if (req.headers["if-none-match"] === file.etag) {
     res.writeHead(304, common);
     res.end();
@@ -208,10 +290,9 @@ export function staticFace(options: StaticFaceOptions): HostFaceFactory {
   const basePath = basePathOf(options.basePath ?? "/");
   const fallback = options.fallback ?? "index.html";
   const index = options.index ?? "index.html";
-  const headers = headersWith(options.headers ?? {});
+  const headers = faceHeaders(options.headers ?? {}, options.cacheControl);
+  const tagOf = contentTags();
   const root = resolve(options.root);
-  /** The real path of the root, after its symbolic links. The first request reads it. */
-  let realRoot: Promise<string> | undefined;
 
   const serve = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<void> => {
     let decoded: string;
@@ -231,17 +312,17 @@ export function staticFace(options: StaticFaceOptions): HostFaceFactory {
     }
     let base: string;
     try {
-      base = await (realRoot ??= realpath(root));
+      // The root can be a symbolic link that a deploy moves, so each request reads its real path
+      base = await realpath(root);
     } catch {
-      // The root is missing, for example before the first build: the next request reads it again
-      realRoot = undefined;
+      // The root is missing, for example before the first build
       answer(res, 404, "No file has this path.", headers);
       return;
     }
     const file =
-      (await fileIn(base, decoded, index)) ??
+      (await fileIn(base, decoded, index, tagOf)) ??
       // A route of the page has no extension, and the browser asks for a page: the router of the page shows it
-      (fallback !== false && extname(decoded) === "" && acceptsPage(req) ? await fileIn(base, `/${fallback}`, index) : undefined);
+      (fallback !== false && extname(decoded) === "" && acceptsPage(req) ? await fileIn(base, `/${fallback}`, index, tagOf) : undefined);
     if (file === undefined) {
       answer(res, 404, "No file has this path.", headers);
       return;

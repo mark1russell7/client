@@ -165,6 +165,8 @@ const client = new Client({ transport: local.transport });
   - A policy can already have a tracing interceptor that makes spans. Then the host adds no second one.
   - `tracing: false` turns the default off. `createPeer()` has the same option.
   - With no SDK, the host makes no span.
+- **A client that does not read does not hold the stop.** The close of a listener waits for the unread answers for `flushLimit` (500 ms by default). Then it closes the connections, and one log record tells the number of the answers.
+- **The address of a listener is a valid URL.** An IPv6 address has its brackets, for example `http://[::1]:3000/api`. `urlHost(host)` gives this form.
 - **No `/health` route.** The probes come from the runner (`probeHandler` or `probeServer`). A client checks a lockfile with `host.info` and the token of the lockfile.
 - **The probes.** Each listener of the host answers the probes of the service under `/_probes` (CLI-9, decision D5). The handler is `probeHandler()` of `@mark1russell7/service/http`, and it mounts before the faces.
   - `GET /_probes/startup`, `/_probes/readiness` and `/_probes/liveness` answer 200, or 503 with `Retry-After`. `/_probes/readiness/<controller>` gives the readiness of one controller.
@@ -224,12 +226,13 @@ const host = createProcedureHost({
 - The face takes each `GET` and `HEAD` request under its `basePath` (default `/`). The face adds a `/` at the start of a base path that has none.
 - Each path stays in `root`. A path that leaves it, also through a symbolic link, gets 404.
 - A path with a segment that starts with `.` gets 404, so the `.env` or `.git` of a root stay hidden. Only `.well-known` is served.
-- A missing root gives 404. The next request reads the root again, so the files of a later build are served.
+- Each request reads the real path of the root again. A missing root gives 404, and the files of a later build are served. A deploy that moves a symbolic link is served at once.
 - A folder gives its `index.html`. A path with no file and no extension is a route of the page. A request that accepts `text/html` gets the `fallback` file (default `index.html`). Another request, for example a probe, gets 404. With `fallback: false`, each route gets 404.
 - A route with a dot in its last segment, for example `/u/john.doe`, has an extension. It gets 404, not the fallback.
 - By default, only a page of the same origin can show the files in a frame: `DEFAULT_STATIC_HEADERS` has `Content-Security-Policy: frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
-- A header of `headers` replaces the default header of the same name, in any case. A policy of your own replaces the default policy, so put a `frame-ancestors` rule in it.
-- Each response also has `X-Content-Type-Options: nosniff`. A file has an `ETag`, and the same tag in `If-None-Match` gets 304.
+- A header of `headers` replaces the default header of the same name, in any case. A policy of your own replaces the default policy, so put a `frame-ancestors` rule in it. `Content-Type` and `Cache-Control` of `headers` are for the files, not for the text of an error. `ETag` and `Content-Length` in `headers` are an error.
+- Each response also has `X-Content-Type-Options: nosniff`. A file has an `ETag` from its content, and the same tag in `If-None-Match` gets 304.
+- The browser asks again for each file (`Cache-Control: no-cache`). `cacheControl` gives another rule for a path. For files with a hash in their names, give `IMMUTABLE_CACHE_CONTROL`: `cacheControl: (path) => (path.startsWith("/assets/") ? IMMUTABLE_CACHE_CONTROL : undefined)`.
 - The request tracking of the host tracks each request, so the drain of a stop waits for it.
 
 ### Parts for a handler of your own
@@ -409,24 +412,21 @@ unwatch();
 Generate TypeScript declarations or JSON manifests from registered procedures:
 
 ```typescript
-import { generateTypeScript, generateJson, generateJsonString } from "@procedures/peer";
+import { generateTypeScript, generateJson, generateJsonString, getProcedureInfos } from "@procedures/peer";
 
 // Generate TypeScript declaration
-const tsDeclaration = generateTypeScript({
-  namespace: ["git"], // Only include git.* procedures
-});
+const procedures = getProcedureInfos(registry);
+const tsDeclaration = generateTypeScript(procedures);
 
 console.log(tsDeclaration);
 // export interface Procedures {
-//   "git.status": { input: { cwd?: string }, output: { ... } };
-//   "git.add": { input: { files: string[], all?: boolean }, output: { ... } };
+//   "git.status": { path: ["git","status"]; input: { cwd?: string }; output: { ... } };
+//   "git.add": { path: ["git","add"]; input: { files: Array<string>; all?: boolean }; output: { ... } };
 //   // ...
 // }
 
 // Generate JSON manifest
-const manifest = generateJson({
-  namespace: ["git"],
-});
+const manifest = generateJson(procedures);
 
 console.log(manifest);
 // {
@@ -444,7 +444,7 @@ console.log(manifest);
 // }
 
 // Generate JSON string
-const jsonString = generateJsonString({ namespace: ["git"] });
+const jsonString = generateJsonString(procedures);
 ```
 
 ### Using with Procedure Calls
@@ -581,19 +581,13 @@ Watch for procedure registration/unregistration events.
 
 ### Manifest Generation
 
-#### `generateTypeScript(options?): string`
+#### `generateTypeScript(procedures: ProcedureInfo[]): string`
 
-Generate TypeScript declaration from registered procedures.
+This function gives the text of a declaration file with the interface `Procedures`. Each key is the exact path of a procedure with dots, for example `"apps.rightsOfCall"`. So `Procedures["apps.rightsOfCall"]["input"]` is the type of its input.
 
-**Options:**
-- `namespace?: string[]` - Filter procedures by namespace
-
-#### `generateJson(options?): ProcedureManifest`
+#### `generateJson(procedures: ProcedureInfo[]): ProcedureManifest`
 
 Generate JSON manifest from registered procedures.
-
-**Options:**
-- `namespace?: string[]` - Filter procedures by namespace
 
 **Returns:**
 ```typescript
@@ -604,7 +598,7 @@ Generate JSON manifest from registered procedures.
 }
 ```
 
-#### `generateJsonString(options?): string`
+#### `generateJsonString(procedures: ProcedureInfo[]): string`
 
 Generate JSON manifest as string.
 
@@ -874,13 +868,15 @@ await privatePeer.start();
 Generate manifests for specific namespaces:
 
 ```typescript
-import { generateJson } from "@procedures/peer";
+import { generateJson, getProcedureInfos } from "@procedures/peer";
+
+const procedures = getProcedureInfos(registry);
 
 // Only git procedures
-const gitManifest = generateJson({ namespace: ["git"] });
+const gitManifest = generateJson(procedures.filter(({ path }) => path[0] === "git"));
 
 // Only fs procedures
-const fsManifest = generateJson({ namespace: ["fs"] });
+const fsManifest = generateJson(procedures.filter(({ path }) => path[0] === "fs"));
 ```
 
 ## Error Handling

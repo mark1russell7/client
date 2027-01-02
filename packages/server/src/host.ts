@@ -25,7 +25,7 @@
 import { daemon, localDev, service, type Lifecycle, type Profile, type RunOptions, type ServiceBuilder } from "@mark1russell7/service";
 import { probeServer, type ProbeKind } from "@mark1russell7/service/http";
 import { hostPolicy, realClock, seconds, type Duration, type HostPolicy, type Interceptor } from "@procedures/client";
-import { LOCAL_LISTENER_KNOBS, createProcedureHost, type ProcedureHost, type ProcedureHostOptions } from "@procedures/peer";
+import { LOCAL_LISTENER_KNOBS, createProcedureHost, urlHost, type ProcedureHost, type ProcedureHostOptions } from "@procedures/peer";
 import { lockfileHandle, writeLockfile, type LockfileData } from "@procedures/peer/lockfile";
 import { errorMessage } from "@mark1russell7/text";
 import { idleInterceptor, idleTimer, idleTimes, type HostIdle } from "./idle.js";
@@ -245,7 +245,7 @@ export async function runProcedureHost(config: ProcedureHostRunConfig): Promise<
     const address = probes?.server.address();
     if (typeof address !== "object" || address === null) return [];
     const bound = dedicated?.host ?? "127.0.0.1";
-    const shown = bound === "0.0.0.0" || bound === "::" ? "localhost" : bound;
+    const shown = urlHost(bound);
     return [`http://${shown}:${address.port}${dedicated?.prefix ?? ""}`];
   };
   return { host, service: svc, life, probes: () => (probes ? probeBase() : host.info.probes()) };

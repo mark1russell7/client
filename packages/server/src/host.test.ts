@@ -18,7 +18,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { Server } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeClock, fakeProcess, scriptedCheck, seeded } from "@mark1russell7/service/testing";
 import { httpTransport } from "@mark1russell7/service/http";
@@ -329,6 +329,13 @@ describe("runProcedureHost: the probes (CLI-9, decision D5)", () => {
     }
     // The service declares no health server: the listener is the one place of the probes
     expect((await probe(`${base}/report`)).status).toBe(404);
+  }, 20000);
+
+  const ipv6 = Object.values(networkInterfaces()).some((list) => list?.some((one) => one.address === "::1"));
+  it.skipIf(!ipv6)("gives a valid URL for a probe server on IPv6", async () => {
+    const running = await host.runProcedureHost({ name: "own-ipv6", mode: "background", host: hostOptions("peer-own-ipv6"), probes: { port: 0, host: "::1" }, run: { process: fakeProcess() } });
+    lives.push(running.life);
+    expect((await probe(`${running.probes()[0]}/readiness`)).status).toBe(200);
   }, 20000);
 
   it("moves the probes to a probe server on a port of its own: it answers the report, and the listeners answer no probe", async () => {

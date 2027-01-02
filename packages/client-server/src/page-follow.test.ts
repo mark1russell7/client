@@ -68,7 +68,7 @@ describe("the follow client of a page", () => {
   });
 
   it("opens again from the last cursor after a cut, after a wait that doubles to the limit, and counts each reconnect", async () => {
-    const { follow, opens, lives, timers, tick } = setup({ maxWaitMs: 4_000 });
+    const { follow, opens, lives, timers, tick, setWall } = setup({ maxWaitMs: 4_000 });
     follow.start();
     opens[0]!.push(change(3));
     opens[0]!.push({ kind: "caught-up", cursor: "e:3:3" });
@@ -83,8 +83,9 @@ describe("the follow client of a page", () => {
     expect(opens.slice(1).map((one) => one.input)).toEqual(Array.from({ length: 4 }, () => ({ cursor: "e:3:3", reason: "drop" })));
     expect(lives).toEqual([true, false]);
     expect(follow.state()).toMatchObject({ live: false, reconnects: 4, opens: 5 });
-    // A live stream sets the wait back to the first wait.
+    // A live stream that lived for the first wait sets the wait back to the first wait.
     opens.at(-1)!.push({ kind: "caught-up", cursor: "e:3:3" });
+    setWall(11_000);
     opens.at(-1)!.fail(cut);
     await flush();
     expect(timers.at(-1)?.ms).toBe(1_000);
@@ -110,10 +111,73 @@ describe("the follow client of a page", () => {
     expect(follow.state()).toMatchObject({ reconnects: 1, heardAt: 10_000 + 2 * WATCH_MS });
   });
 
+  it("gives a change again after an error of the page, so no change is lost", async () => {
+    let broken = true;
+    const applied: (number | undefined)[] = [];
+    const { follow, opens, lives, timers, tick } = setup({
+      change: (item) => {
+        if (broken && item.seq === 2) throw new Error("the page cannot show it");
+        applied.push(item.seq);
+      },
+    });
+    follow.start();
+    opens[0]!.push(change(1));
+    opens[0]!.push({ kind: "caught-up", cursor: "e:1:1" });
+    expect(() => opens[0]!.push(change(2))).toThrow("the page cannot show it");
+    // A transport that goes on after the error changes nothing: the helper gave this open up
+    opens[0]!.push(change(3));
+    expect(opens[0]!.aborted).toBe(true);
+    expect(follow.state()).toMatchObject({ cursor: "e:1:1", live: false, failedChanges: 1 });
+    expect(lives).toEqual([true, false]);
+    opens[0]!.fail(new Error("the page cannot show it"));
+    await flush();
+    expect(timers).toHaveLength(1);
+    broken = false;
+    tick();
+    expect(opens[1]?.input).toEqual({ cursor: "e:1:1", reason: "drop" });
+    for (const seq of [2, 3]) opens[1]!.push(change(seq));
+    expect(applied).toEqual([1, 2, 3]);
+  });
+
+  it.each([
+    ["with no item", []],
+    ["with items before caught-up", [change(1)]],
+  ])("opens again when an open is silent %s", (_name, items) => {
+    const { follow, opens, timers, tick, watch, setWall } = setup();
+    follow.start();
+    for (const item of items) opens[0]!.push(item);
+    setWall(10_000 + 2 * WATCH_MS);
+    watch();
+    expect(opens[0]!.aborted).toBe(false);
+    setWall(10_000 + 3 * WATCH_MS);
+    watch();
+    expect(opens[0]!.aborted).toBe(true);
+    expect(timers).toHaveLength(1);
+    tick();
+    expect(opens[1]?.input.reason).toBe("drop");
+    expect(follow.state()).toMatchObject({ opens: 2, reconnects: 1 });
+  });
+
+  it("waits longer and longer for a server that ends each stream directly after caught-up", async () => {
+    const { follow, opens, timers, tick } = setup();
+    follow.start();
+    const waits: number[] = [];
+    for (let index = 0; index < 4; index++) {
+      opens.at(-1)!.push({ kind: "caught-up", cursor: "e:0:0" });
+      opens.at(-1)!.end();
+      await flush();
+      expect(opens).toHaveLength(index + 1);
+      waits.push(timers[0]!.ms);
+      tick();
+    }
+    expect(waits).toEqual([1_000, 2_000, 4_000, 8_000]);
+  });
+
   it("renews at once from its cursor after a clean end, and counts no reconnect", async () => {
-    const { follow, opens } = setup();
+    const { follow, opens, setWall } = setup();
     follow.start();
     opens[0]!.push({ kind: "caught-up", cursor: "e:0:0" });
+    setWall(11_000);
     opens[0]!.end();
     await flush();
     expect(opens[1]?.input).toEqual({ cursor: "e:0:0", reason: "renew" });

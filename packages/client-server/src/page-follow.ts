@@ -4,15 +4,19 @@
  * It takes each stream with items `change`, `caught-up` and `beat`, and it knows no transport. For the log of
  * `@procedures/eventlog`, use `followLog` of that package.
  *
- * - `start()` opens the stream. Each item `change` goes to `change` and moves the cursor. The item `caught-up` tells that the
- *   stream is live: `live(true)`. The page can then stop its poll.
- * - A stream that ends with no error opens again at once from its cursor, with the reason `renew`.
+ * - `start()` opens the stream. Each item `change` goes to `change`, and then it moves the cursor. The item `caught-up` tells that
+ *   the stream is live: `live(true)`. The page can then stop its poll.
+ * - A `change` that throws is a cut: the cursor stays before that item, so the next open gives the item again. Thus the page can
+ *   get one change two times, and it never loses one. `state().failedChanges` counts these errors.
+ * - A stream that ends with no error opens again at once from its cursor, with the reason `renew`. A stream that ends with no item,
+ *   or sooner than the first wait, is a cut. Thus a server that ends each stream gets no loop of opens.
  * - A stream that fails calls `live(false)`, so the page polls again. After a wait, the stream opens again from its cursor, with
- *   the reason `drop`. The wait is 1 s, then twice the wait at each failure, to 30 s at most, with a random part. A live stream
- *   sets the wait back to 1 s. Each such open counts as one reconnect.
+ *   the reason `drop`. The wait is 1 s, then twice the wait at each failure, to 30 s at most, with a random part. A stream that
+ *   was live and lived for the first wait sets the wait back to 1 s. Each such open counts as one reconnect.
  * - A refusal (`refused`) stops the helper. The page then keeps its poll.
- * - Each item sets the time `heardAt`. A live stream with no item for `silentMs` counts as a cut: the helper closes it and opens it
- *   again. Thus a link that died with no error does not keep the page on old data. The server sends a beat in that time.
+ * - Each item sets the time `heardAt`. An open with no item for `silentMs` counts as a cut, also before its first item: the helper
+ *   closes it and opens it again. Thus a link that died with no error does not keep the page on old data. The server sends a beat in
+ *   that time.
  * - `stop()` closes the stream. A later `start()` opens it again from its cursor.
  * - `state()` gives the count of the reconnects, the cursor and the lag of the last item. The page records them as its metrics.
  *
@@ -42,7 +46,7 @@ export interface PageFollowAbort {
 export interface PageFollowOptions {
   /** This function opens one stream. It resolves when the stream ends, and rejects when it fails. */
   open(input: { readonly cursor?: string; readonly reason: PageFollowReason }, onItem: (item: unknown) => void, signal: unknown): Promise<void>;
-  /** This function gets each item `change`. */
+  /** This function gets each item `change`. When it throws, the helper opens the stream again from the item before, so an item can come two times. */
   change(item: PageFollowItem): void;
   /** This function gets the state of the stream: true after `caught-up`, false after a failure. */
   live(on: boolean): void;
@@ -59,7 +63,7 @@ export interface PageFollowOptions {
   firstWaitMs?: number;
   /** The longest wait after a failure, in ms. The default is 30000. */
   maxWaitMs?: number;
-  /** The longest time of a live stream with no line, in ms. The default is 15000: three beats of 5 seconds. */
+  /** The longest time of an open stream with no line, in ms. The default is 15000: three beats of 5 seconds. */
   silentMs?: number;
 }
 
@@ -72,6 +76,8 @@ export interface PageFollowState {
   readonly opens: number;
   readonly reconnects: number;
   readonly lagMs: number | null;
+  /** The number of the items whose `change` threw an error. */
+  readonly failedChanges: number;
   /** The wall time of the last line of the stream, or null before the first line. */
   readonly heardAt: number | null;
 }
@@ -98,6 +104,7 @@ export function createPageFollow(options: PageFollowOptions): PageFollow {
   let reconnects = 0;
   let lagMs: number | null = null;
   let failures = 0;
+  let failedChanges = 0;
   // Each open has a generation. A late item or end of an old open changes nothing.
   let generation = 0;
   let current: PageFollowAbort | null = null;
@@ -109,19 +116,24 @@ export function createPageFollow(options: PageFollowOptions): PageFollow {
     options.live(on);
   };
 
-  const take = (gen: number, raw: unknown): void => {
-    if (gen !== generation || raw === null || typeof raw !== "object") return;
+  const take = (gen: number, raw: unknown, cut: () => void): void => {
+    // The late items of an old open, or of an open that the helper gave up, change nothing
+    if (gen !== generation || gen === failedGen || raw === null || typeof raw !== "object") return;
     const item = raw as PageFollowItem;
     heardAt = options.now();
-    if (typeof item.cursor === "string") cursor = item.cursor;
-    if (item.kind === "caught-up") {
-      failures = 0;
-      setLive(true);
-      return;
+    if (item.kind === "change") {
+      if (typeof item.at === "number") lagMs = Math.max(0, options.now() - item.at);
+      try {
+        options.change(item);
+      } catch (error) {
+        // The cursor stays before this item, so the next open gives it again
+        failedChanges += 1;
+        cut();
+        throw error;
+      }
     }
-    if (item.kind !== "change") return;
-    if (typeof item.at === "number") lagMs = Math.max(0, options.now() - item.at);
-    options.change(item);
+    if (typeof item.cursor === "string") cursor = item.cursor;
+    if (item.kind === "caught-up") setLive(true);
   };
 
   const open = (): void => {
@@ -133,12 +145,23 @@ export function createPageFollow(options: PageFollowOptions): PageFollow {
     opens += 1;
     if (reason === "drop") reconnects += 1;
     let items = 0;
-    // The watch of the silence of this open: a live stream with no line for `silentMs` is a cut.
+    const openedAt = options.now();
+    let lastAt = openedAt;
+    // This function tells if the open lived for the first wait. Only a live stream of that age sets the wait back.
+    const lived = (): boolean => options.now() - openedAt >= firstWait;
+    const cutOff = (error: unknown): void => {
+      if (live && lived() && gen === generation && gen !== failedGen) failures = 0;
+      failed(gen, error);
+    };
+    const cut = (): void => {
+      control.abort();
+      cutOff(null);
+    };
+    // The watch of the silence of this open: a stream with no line for `silentMs` is a cut, also before its first line.
     const watch = (): void => {
-      if (gen !== generation || !running) return;
-      if (live && heardAt !== null && options.now() - heardAt >= silentMs) {
-        control.abort();
-        failed(gen, null);
+      if (gen !== generation || gen === failedGen || !running) return;
+      if (options.now() - lastAt >= silentMs) {
+        cut();
         return;
       }
       options.setTimeout(watch, silentMs / 3);
@@ -148,17 +171,20 @@ export function createPageFollow(options: PageFollowOptions): PageFollow {
     options
       .open(input, (raw) => {
         items += 1;
-        take(gen, raw);
+        lastAt = options.now();
+        take(gen, raw, cut);
       }, control.signal)
       .then(
         () => {
           if (gen !== generation || !running) return;
-          // An end with no item is a fault of the server, not a renew: wait as after a failure, so the page makes no loop of opens.
-          if (items === 0) return failed(gen, null);
+          // An end with no item, or soon after the open, is a fault of the server, not a renew: wait as after a failure, so the
+          // page makes no loop of opens.
+          if (items === 0 || !lived()) return cutOff(null);
+          if (live) failures = 0;
           reason = "renew";
           open();
         },
-        (error: unknown) => failed(gen, error),
+        (error: unknown) => cutOff(error),
       );
   };
 
@@ -198,6 +224,6 @@ export function createPageFollow(options: PageFollowOptions): PageFollow {
       setLive(false);
       control?.abort();
     },
-    state: () => ({ live, stopped: !running, refused, cursor, opens, reconnects, lagMs, heardAt }),
+    state: () => ({ live, stopped: !running, refused, cursor, opens, reconnects, lagMs, failedChanges, heardAt }),
   };
 }
