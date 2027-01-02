@@ -46,7 +46,8 @@
       { "name": "@procedures/electrical", "why": "No rank. It needs room-view." },
       { "name": "@procedures/stack-setup", "why": "No rank, and no package of this repository needs it." },
       { "name": "@procedures/vex-domains-quantity", "why": "No rank, and no package of this repository needs it." },
-      { "name": "@procedures/structures", "why": "No rank, and no package of this repository needs it." }
+      { "name": "@procedures/structures", "why": "No rank, and no package of this repository needs it." },
+      { "name": "@procedures/talk", "why": "No rank, and no package of this repository needs it." }
     ]
   }
 }

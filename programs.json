@@ -231,6 +231,11 @@
       "start": "defineCliTool"
     },
     {
+      "program": "sherpa-onnx-offline-tts",
+      "package": "@procedures/speech",
+      "start": "defineCliTool"
+    },
+    {
       "program": "chrome",
       "package": "@procedures/browser",
       "start": "runCommand",

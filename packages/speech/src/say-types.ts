@@ -27,10 +27,10 @@ export const SpeechSayInputSchema: z.ZodType<SpeechSayInput> = z
       .describe("The text to say"),
     voice: z
       .string()
-      .regex(MODEL_NAME_PATTERN, "a voice name, for example en_US-lessac-medium")
+      .regex(MODEL_NAME_PATTERN, "a voice name, for example en_US-joe-medium")
       .optional()
-      .describe("The name of the voice for the search, for example en_US-lessac-medium (default: the voice of the host)"),
-    voiceFile: z.string().min(1).optional().describe("The path of the voice file (.onnx). It replaces the search of voice"),
+      .describe("The name of the voice for the search, for example en_US-joe-medium (default: the voice of the host)"),
+    voiceFile: z.string().min(1).optional().describe("The path of the voice file (.onnx). Its other files are next to it. It replaces the search of voice"),
     speakerId: z.number().int().min(0).optional().describe("The number of the speaker, for a voice file with many speakers"),
     speed: z.number().min(0.5).max(2).optional().describe("The speed of the speech: 2 is two times as fast (default: 1)"),
     timeout: z.number().int().positive().optional().describe("The time limit of the engine, in milliseconds (default: 120000)"),

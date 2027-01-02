@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A talk with Sample Pizza</title>
+    <link rel="stylesheet" href="/page.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Talk to the shop</h1>
+        <label>Talk <select id="talk"><option value="pizza">Order a pizza</option><option value="meeting">Helper in a meeting (say "Ada")</option></select></label>
+      </header>
+      <p class="note">The shop, its menu and its prices are made up. No order goes to a shop.</p>
+      <div class="bar">
+        <button id="call" type="button">Start with the microphone</button>
+        <span id="state" role="status">Ready</span>
+      </div>
+      <div class="columns">
+        <section aria-label="The talk"><ol id="lines" aria-live="polite"></ol></section>
+        <section id="order" aria-label="The order" hidden>
+          <h2>Your order</h2>
+          <ul id="items"></ul>
+          <p class="total">Total <output id="total"></output></p>
+        </section>
+      </div>
+      <form id="type">
+        <input id="text" autocomplete="off" aria-label="Type in place of speech" placeholder="Or type: two large margheritas and a cola" />
+        <button>Send</button>
+      </form>
+    </main>
+    <script type="module" src="/page.js"></script>
+  </body>
+</html>

@@ -20,6 +20,7 @@ import {
   type FindProgramOptions,
 } from "@procedures/shell/cli";
 import { whisperArgs } from "./engine.js";
+import type { LiveSpeechOptions } from "./live.js";
 import { parseWhisperJson } from "./parse.js";
 import { requireModel, WHISPER_CLI, type FindSpeechEngineOptions } from "./programs.js";
 import type { VoiceHostOptions } from "./say.js";
@@ -36,6 +37,8 @@ export interface SpeechHostOptions extends FindSpeechEngineOptions {
   readonly tempFolder?: string | undefined;
   /** The settings of the voice (`speech.say`). Each setting that it does not name has its default, and not the setting of the transcription. */
   readonly say?: VoiceHostOptions | undefined;
+  /** The limits and the cut of the live sounds (`speech.live.start`). */
+  readonly live?: LiveSpeechOptions | undefined;
 }
 
 /** One transcription for the runner. */

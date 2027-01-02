@@ -1,0 +1,89 @@
+diff --git a/.github/workflows/speech-voices.yml b/.github/workflows/speech-voices.yml
+new file mode 100644
+index 0000000..540fa0e
+--- /dev/null
++++ b/.github/workflows/speech-voices.yml
+@@ -0,0 +1,83 @@
++name: Speech voices
++
++# The first sound and the real-time factor of three voice engines on one machine: Piper, Kokoro and Kitten.
++# The script packages/speech/bench/voices.ts says the same texts with each engine through the procedure speech.say.
++#
++# The workflow only measures: only a dispatch starts it, and no ruleset needs its checks.
++# Each download has a SHA-256 in this file. Piper has the GPL, so it runs only as a separate program, and no part of it
++# goes into a package. The artifact has the sounds, so a person can compare the voices by ear.
++on:
++  workflow_dispatch:
++    inputs:
++      rounds:
++        description: "The number of rounds"
++        required: false
++        default: "5"
++
++permissions:
++  contents: read
++
++concurrency:
++  group: speech-voices-${{ github.ref }}
++  cancel-in-progress: false
++
++jobs:
++  voices:
++    name: Speech voices
++    runs-on: ubuntu-latest
++    timeout-minutes: 30
++    defaults:
++      run:
++        shell: bash
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 26
++          cache: pnpm
++      - name: Install @procedures/speech
++        uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
++        with:
++          args: --frozen-lockfile --filter "@procedures/speech..."
++      - name: Build @procedures/speech
++        run: pnpm --filter "@procedures/speech..." run build
++      - name: Download and check the engines and the voices
++        run: |
++          mkdir -p "$RUNNER_TEMP/voices" && cd "$RUNNER_TEMP/voices"
++          get() {
++            curl -fsSL --retry 3 -o "$2" "https://github.com/$1/$2"
++            echo "$3  $2" | sha256sum --check
++          }
++          sherpa=k2-fsa/sherpa-onnx/releases/download
++          get OHF-Voice/piper1-gpl/releases/download/v1.9.3 piper_tts-1.9.3-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl f84d62c0135feead44764c4c01c4c16c6808dff6494318f77002213ed72d6002
++          get $sherpa/v1.12.33 sherpa-onnx-v1.12.33-linux-x64-shared.tar.bz2 3243a69e7f05eb57358403aeea8f029f91b98a1a6e07003fd5217fc0d4f08a7a
++          get $sherpa/tts-models vits-piper-en_US-joe-medium.tar.bz2 261b903a1fb2ce621e2b5b14233cd41223c3b9f9590f896c11daee4df22d9bd3
++          get $sherpa/tts-models kokoro-int8-en-v0_19.tar.bz2 c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd
++          get $sherpa/tts-models kitten-nano-en-v0_8-int8.tar.bz2 6fa5be852612ce761094ba74ee6123b4fc4acfefa79bf64dc63acae4a83af2fd
++          for archive in *.tar.bz2; do tar -xjf "$archive"; done
++          python3 -m venv piper
++          piper/bin/pip install --quiet ./*.whl
++          echo "VOICES=$PWD" >> "$GITHUB_ENV"
++          echo "LD_LIBRARY_PATH=$PWD/sherpa-onnx-v1.12.33-linux-x64-shared/lib" >> "$GITHUB_ENV"
++          ls -l vits-piper-en_US-joe-medium kokoro-int8-en-v0_19 kitten-nano-en-v0_8-int8
++      - name: The comparison
++        env:
++          ROUNDS: ${{ inputs.rounds }}
++        run: |
++          set -o pipefail
++          sherpa="$VOICES/sherpa-onnx-v1.12.33-linux-x64-shared/bin/sherpa-onnx-offline-tts"
++          node packages/speech/bench/voices.ts --out "$RUNNER_TEMP/record" --rounds "$ROUNDS" \
++            --engine "piper=$VOICES/piper/bin/piper=$VOICES/vits-piper-en_US-joe-medium/en_US-joe-medium.onnx" \
++            --engine "kokoro=$sherpa=$VOICES/kokoro-int8-en-v0_19/model.int8.onnx" \
++            --engine "kitten=$sherpa=$VOICES/kitten-nano-en-v0_8-int8/model.int8.onnx" \
++            | tee -a "$GITHUB_STEP_SUMMARY"
++      - if: always()
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: speech-voices
++          path: ${{ runner.temp }}/record
++          if-no-files-found: ignore
++          retention-days: 90

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@procedures/talk",
+  "version": "0.77.7",
+  "private": true,
+  "description": "A talk by voice as data: a dialog of turns over speech to text and a voice, an order from a menu whose prices come only from code, and a helper in a meeting that answers when a person says its name.",
+  "keywords": [
+    "talk",
+    "voice",
+    "dialog",
+    "speech",
+    "agent",
+    "order",
+    "phone",
+    "procedures"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./module": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.js",
+      "default": "./dist/module.js"
+    },
+    "./dialog": {
+      "types": "./dist/dialog.d.ts",
+      "import": "./dist/dialog.js",
+      "default": "./dist/dialog.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js",
+      "default": "./dist/browser.js"
+    },
+    "./worklet": {
+      "types": "./dist/worklet.d.ts",
+      "import": "./dist/worklet.js",
+      "default": "./dist/worklet.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
+    "clean": "rm -rf dist .tsbuildinfo",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "demo": "node demo/server.ts"
+  },
+  "sideEffects": false,
+  "client": {
+    "browser": [
+      ".",
+      "./module",
+      "./dialog",
+      "./browser",
+      "./worklet"
+    ]
+  },
+  "devDependencies": {
+    "@mark1russell7/cue": "^2.1.0",
+    "@mark1russell7/rigor-testkit": "^0.3.0",
+    "@mark1russell7/service": "^0.15.8",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/context-async-hooks": "^3.1.1",
+    "@opentelemetry/sdk-logs": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "@procedures/llm": "workspace:^",
+    "@procedures/peer": "workspace:^",
+    "@procedures/shell": "workspace:^",
+    "@procedures/speech": "workspace:^",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "fast-check": "^4.10.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@mark1russell7/algebra": "^0.9.16",
+    "@mark1russell7/quantity": "^0.6.0",
+    "@mark1russell7/text": "^0.0.49",
+    "@opentelemetry/api": "^1.10.0",
+    "@procedures/client": "workspace:^",
+    "zod": "^4.6.5"
+  },
+  "homepage": "https://mark1russell7.github.io/client/",
+  "bugs": {
+    "url": "https://github.com/mark1russell7/client/issues"
+  },
+  "license": "MIT",
+  "author": "Mark Russell (https://github.com/mark1russell7)",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mark1russell7/client.git",
+    "directory": "packages/talk"
+  }
+}

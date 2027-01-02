@@ -108,7 +108,7 @@ describe.skipIf(process.platform === "win32")("speech.say", () => {
 
   it("gives an error for a WAV file that stays a part of a file", async () => {
     const { settings, runs } = host({ version: "cpp", partOnly: true });
-    await expect(all(await say(settings, { text: "One." }))).rejects.toThrow("piper wrote a WAV file that is not whole.");
+    await expect(all(await say(settings, { text: "One." }))).rejects.toThrow("The voice engine wrote a WAV file that is not whole.");
     expect(readdirSync(runs)).toEqual([]);
   });
 
