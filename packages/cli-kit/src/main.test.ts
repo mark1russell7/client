@@ -203,15 +203,17 @@ describe("the stop of a program", () => {
 
   // Windows has no signals: there, a kill ends the process with no handler
   it.skipIf(process.platform === "win32")("stops a real process at SIGINT after its clean-up", async () => {
-    const loader = new URL("../../client-shell/test/source-host.ts", import.meta.url).href;
     // The addresses of the packages, because a script of `-e` resolves a name from the working folder
     const require = createRequire(import.meta.url);
     const packageUrl = (name: string): string => JSON.stringify(pathToFileURL(require.resolve(name)).href);
+    // The source names the built files (`./x.js`). The hook gives the source file in their place, so the test needs no build of this package
     const script = `
+      import { registerHooks } from "node:module";
       import * as z from ${packageUrl("zod")};
       import { createProcedure, outputSchema } from ${packageUrl("@procedures/client")};
-      import { createProcedureCli } from ${JSON.stringify(new URL("./cli.ts", import.meta.url).href)};
-      import { runMain } from ${JSON.stringify(new URL("./main.ts", import.meta.url).href)};
+      registerHooks({ resolve: (name, context, next) => next(name.startsWith("./") && context.parentURL.endsWith(".ts") ? name.replace(/\\.js$/, ".ts") : name, context) });
+      const { createProcedureCli } = await import(${JSON.stringify(new URL("./cli.ts", import.meta.url).href)});
+      const { runMain } = await import(${JSON.stringify(new URL("./main.ts", import.meta.url).href)});
       const wait = createProcedure().path(["wait"]).input(z.object({})).output(outputSchema()).meta({}).handler(async (_input, ctx) => {
         const alive = setInterval(() => {}, 1000);
         ctx.signal.addEventListener("abort", () => { clearInterval(alive); console.log("cleaned"); });
@@ -220,7 +222,7 @@ describe("the stop of a program", () => {
       }).build();
       await runMain(createProcedureCli({ name: "tool", procedures: [wait] }), { argv: ["wait"], close: () => console.log("closed") });
     `;
-    const child = spawn(process.execPath, ["--import", loader, "--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
     child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
