@@ -33,7 +33,7 @@ export interface ChangeNote {
 
 /** A change note with its wait. */
 export interface WaitingChangeNote extends ChangeNote {
-  /** The time from `addedAt` to now, in milliseconds. A note from the future has 0. */
+  /** The time from `addedAt` to the time of the question, in milliseconds. A note from the future has 0. */
   readonly ageMs: number;
 }
 
