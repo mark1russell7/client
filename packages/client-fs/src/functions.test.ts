@@ -11,7 +11,7 @@ import { copy, glob, mkdir, move, read, readdir, rm, write } from "./index.js";
 import { rootedHandlers } from "./handlers.js";
 import { readOpenFile } from "./procedures/fs/read.js";
 import { listFolder } from "./procedures/fs/readdir.js";
-import { ReaddirOutputSchema } from "./types.js";
+import { ReaddirOutputSchema, StatOutputSchema } from "./types.js";
 
 /** The calls of the file system that a test counts, and the calls of `stat` that run together. */
 const calls = vi.hoisted(() => ({ realpath: 0, stats: 0, together: 0, disorder: false, folders: [] as string[], drive: "", file: "", rival: "", gone: "" }));
@@ -124,9 +124,9 @@ describe("fs.readdir", () => {
     const { entries } = await list({ path: root, recursive: false, includeStats: true });
     expect(entries.map((entry) => [entry.name, entry.type, entry.stats?.size])).toEqual([
       ["file", "file", 5],
-      ["loop", "other", undefined],
-      ["lost", "other", undefined],
-      ["through", "other", undefined],
+      ["loop", "symlink", undefined],
+      ["lost", "symlink", undefined],
+      ["through", "symlink", undefined],
     ]);
   });
 
@@ -138,15 +138,18 @@ describe("fs.readdir", () => {
     expect(entries.map((entry) => relative(root, entry.path).replaceAll("\\", "/"))).toEqual(["1", "C", "a", "a/y", "a/z", "b", "b/x"]);
   });
 
-  it.skipIf(process.platform === "win32")("gives the type other for a symlink, and the stats of its target", async () => {
+  it.skipIf(process.platform === "win32")("gives the type symlink for a symlink, and the stats of its target", async () => {
     writeFileSync(join(root, "file"), "12345");
     symlinkSync(join(root, "file"), join(root, "link"));
     const output = await readdir({ path: root, includeStats: true });
     expect(output.entries.map((entry) => [entry.name, entry.type, entry.stats?.type, entry.stats?.size])).toEqual([
       ["file", "file", "file", 5],
-      ["link", "other", "file", 5],
+      ["link", "symlink", "file", 5],
     ]);
     expect(ReaddirOutputSchema.parse(output)).toEqual(output);
+    // Only an entry of a list has the type symlink, so the contract of fs.stat does not change
+    expect(StatOutputSchema.safeParse({ ...output.entries[1]?.stats, type: "other" }).success).toBe(true);
+    expect(StatOutputSchema.safeParse({ ...output.entries[1]?.stats, type: "symlink" }).success).toBe(false);
   });
 
   it("keeps an entry with no stats when its target is gone, and gives the other entries", async () => {

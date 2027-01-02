@@ -801,7 +801,7 @@ export declare const ReadOutputSchema: z.ZodType<ReadOutput | MissingFileOutput>
 export interface ReaddirEntry {
     name: string;
     path: string;
-    type: FileType;
+    type: EntryType;
     stats?: StatOutput | undefined;
 }
 
