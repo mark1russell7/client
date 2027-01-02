@@ -1,6 +1,6 @@
 /**
- * The duration histogram of the steps of the package that are no procedure: the merges of work files, the checks of joins, the
- * merge probe and the network commands. Each step gives one point. The count of the points gives the rate, and the points with
+ * The duration histogram of the steps of the package that are no procedure. They are the merges of work files, the checks of
+ * joins, the merge probe and the network commands. Each step gives one point. The count of the points gives the rate, and the points with
  * `error.type` give the errors. A procedure call has the metrics of `@procedures/client`.
  */
 

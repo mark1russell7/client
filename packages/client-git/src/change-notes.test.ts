@@ -125,6 +125,29 @@ describe("git.changeNotes", () => {
     expect((await read({ ref: "topic" })).oldest?.ageMs).toBe(9 * DAY);
   });
 
+  it("keeps the time of a note when a branch that started before it is merged later", async () => {
+    git(repos.repo, "branch", "-q", "topic");
+    write("a.md", '---\n"a": patch\n---\n');
+    commitAt("2026-06-09T12:00:00Z");
+    git(repos.repo, "checkout", "-q", "topic");
+    writeFileSync(join(repos.repo, "topic.txt"), "topic\n");
+    commitAt("2026-06-09T13:00:00Z");
+    git(repos.repo, "checkout", "-q", "main");
+    // Against its second parent, this merge adds the note
+    commitAt("2026-06-10T09:00:00Z", "merge", "-q", "--no-ff", "-m", "join", "topic");
+    expect((await read({ ref: "main" })).oldest?.ageMs).toBe(DAY);
+  });
+
+  it("leaves out the files that Changesets does not read, and names a damaged state of the prerelease mode", async () => {
+    for (const name of ["README.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".draft.md"]) write(name, "No note\n");
+    write("a.md", '---\n"a": patch\n---\n');
+    commitAt("2026-06-01T12:00:00Z");
+    expect((await readChangeNotes("HEAD", { cwd: repos.repo })).map(({ path }) => path)).toEqual([".changeset/a.md"]);
+    write("pre.json", '{ "mode": ');
+    commitAt("2026-06-02T12:00:00Z");
+    await expect(readChangeNotes("HEAD", { cwd: repos.repo })).rejects.toThrow(/No read of \.changeset\/pre\.json/);
+  });
+
   it("reads the notes of the top from a folder in the repository", async () => {
     write("a.md", '---\n"a": patch\n---\n');
     commitAt("2026-06-10T11:00:00Z");
