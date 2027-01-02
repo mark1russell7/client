@@ -36,8 +36,8 @@ export function parseTimeout(value: string | undefined): number {
 }
 
 /**
- * The time limit from its environment variable. An empty value gives the default. A value that is
- * not a number of zero or more is an error: without it, a mistake gives a limit that nobody asked for.
+ * The time limit from its environment variable. An empty value gives the default. A negative value,
+ * or a text that is not a number, is an error. Without it, a mistake gives a wrong limit.
  */
 export function timeoutSetting(value: string | undefined): number {
   const text = value?.trim() ?? "";

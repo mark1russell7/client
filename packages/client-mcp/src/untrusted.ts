@@ -55,9 +55,9 @@ export interface UntrustedEnvelopes {
 }
 
 /**
- * The characters that a reader can take for the dash of the tag: each dash and each space of
- * Unicode, the characters that no reader sees, and the signs that look like a dash (the minus, the
- * bullet and the modifier letter).
+ * The characters that a reader can take for the dash of the tag. They are each dash and each space
+ * of Unicode, and the characters that no reader sees. They are also the signs that look like a dash
+ * (the minus, the bullet and the modifier letter).
  */
 const SEPARATORS = "\\s\\p{Pd}\\p{Cf}\\u2212\\u2043\\u02d7";
 

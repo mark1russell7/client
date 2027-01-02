@@ -22,7 +22,7 @@
  *   When each session is busy, the new session gets 503 with `Retry-After`. `Infinity` turns the
  *   limit off.
  * - `assertLoopbackBind` refuses a listener on an address that is not loopback, unless the
- *   operator allows it. This package opens no listener, so it does not call the function: the
+ *   operator permits it. This package opens no listener, so it does not call the function: the
  *   owner of the listener calls it before it listens.
  */
 

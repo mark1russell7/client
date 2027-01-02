@@ -238,7 +238,7 @@ export interface McpHost {
    * This function declares the host on the builder of a service, for `run()` of
    * `@mark1russell7/service` (CLI-11). The server is a transport part, and each storage is a
    * dependency. A host with a stdio face declares the trigger `stdin-close`, but not with
-   * `stopOnEnd: false`. Then the runner owns the stop: the end of the input starts the staged stop,
+   * `stopOnEnd: false`. Then the runner owns the stop. The end of the input starts the staged stop,
    * and the stdio face does not stop the host by itself. A host declares one time. At the stop of the intake, the HTTP face ends the GET
    * stream of each session without a task in progress (CLI-72).
    */
@@ -261,8 +261,8 @@ export interface McpHost {
 }
 
 /**
- * The console methods of Node.js that write to stdout, and the methods that share their state: the
- * indent of a group, a count and a timer. `warn`, `error`, `trace` and `assert` write to stderr already.
+ * The console methods of Node.js that write to stdout, and the methods that share their state.
+ * That state is the indent of a group, a count and a timer. `warn`, `error`, `trace` and `assert` write to stderr already.
  */
 const STDOUT_METHODS = [
   "log", "info", "debug", "dir", "dirxml", "table",

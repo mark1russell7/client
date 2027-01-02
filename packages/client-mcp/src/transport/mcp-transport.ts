@@ -601,9 +601,9 @@ export class McpServerTransport implements ServerTransport {
 
   /**
    * The result of a streaming procedure. An MCP tool result is one message, so the transport
-   * reads the whole stream. Each item becomes a text block (the last items of a long stream),
-   * and a progress notification when the caller sent a progress token, so a client can show
-   * the items while the stream runs.
+   * reads the whole stream. Each item becomes a text block (the last items of a long stream).
+   * When the caller sent a progress token, each item is also a progress notification, so a client
+   * can show the items while the stream runs.
    */
   private async streamResult(
     stream: AsyncIterable<unknown>,

@@ -281,7 +281,7 @@ export class McpTaskStore implements TaskStore {
     }
   }
 
-  /** The instant of now on the clock of the store, as the text of the protocol. */
+  /** The current instant on the clock of the store, as the text of the protocol. */
   private instant(): string {
     return new Date(this.epoch + this.clock.now()).toISOString();
   }

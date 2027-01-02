@@ -1,7 +1,7 @@
 /**
- * The files of a bundle package: the folder of the package in the `node_modules` folders from a
- * folder upward, and the file of an entry of its `exports` map. Each loader of a bundle uses it, so
- * the loaders have one rule.
+ * The files of a bundle package. One function finds the folder of the package in the
+ * `node_modules` folders, from a folder upward. One function gives the file of an entry of its
+ * `exports` map. Each loader of a bundle uses them, so the loaders have one rule.
  *
  * Node.js gives no function for it: `import.meta.resolve()` starts from its own file, and
  * `require.resolve()` does not read the `import` condition.

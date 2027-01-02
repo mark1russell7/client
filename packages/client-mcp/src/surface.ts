@@ -42,8 +42,8 @@ export function exposeRule(surface: ToolSurface): (path: ProcedurePath) => boole
 }
 
 /**
- * A list of a bundle, or undefined. Another value is an error: a text in place of a list would hide
- * nothing, or it would give no surface, and then each procedure is a tool.
+ * A list of a bundle, or undefined. Another value is an error. Without the error, a text in
+ * place of a list hides nothing, or it gives no surface, and then each procedure is a tool.
  */
 export function stringList(value: unknown, name: "mcpNamespaces" | "mcpExclude"): readonly string[] | undefined {
   if (value === undefined) return undefined;
