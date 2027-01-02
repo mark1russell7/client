@@ -1,6 +1,8 @@
 /**
- * The entry `/worklet`: the processor of the microphone for an `AudioWorklet`. Bundle it into one file, and give the address
- * of the file to `startVoiceTalk()`. It sends 100 ms of samples in each message.
+ * The entry `/worklet`: the processor of the microphone for an `AudioWorklet`. It sends 100 ms of samples in each message.
+ *
+ * - The import registers nothing. Make a file that calls `registerMicrophone()`, and bundle it into one file.
+ * - Give the address of that file to `startVoiceTalk()`.
  */
 
 /** The samples in one message: 100 ms at 16 kHz. */
@@ -16,26 +18,28 @@ interface WorkletScope {
   registerProcessor(name: string, processor: unknown): void;
 }
 
-const scope = globalThis as unknown as WorkletScope;
+/** This function registers the processor of the microphone in the scope of an `AudioWorklet`. */
+export function registerMicrophone(): void {
+  const scope = globalThis as unknown as WorkletScope;
+  scope.registerProcessor(
+    // The name of `MICROPHONE_PROCESSOR` in `browser.ts`. This file has no import, so its bundle stays small
+    "procedures-talk-microphone",
+    class extends scope.AudioWorkletProcessor {
+      private samples = new Float32Array(SAMPLES);
+      private filled = 0;
 
-scope.registerProcessor(
-  // The name of `MICROPHONE_PROCESSOR` in `browser.ts`. This file has no import, so its bundle stays small
-  "procedures-talk-microphone",
-  class extends scope.AudioWorkletProcessor {
-    private samples = new Float32Array(SAMPLES);
-    private filled = 0;
-
-    process(inputs: readonly (readonly Float32Array[])[]): boolean {
-      const channel = inputs[0]?.[0];
-      if (channel === undefined) return true;
-      for (const sample of channel) {
-        this.samples[this.filled++] = sample;
-        if (this.filled < SAMPLES) continue;
-        this.port.postMessage(this.samples, [this.samples.buffer]);
-        this.samples = new Float32Array(SAMPLES);
-        this.filled = 0;
+      process(inputs: readonly (readonly Float32Array[])[]): boolean {
+        const channel = inputs[0]?.[0];
+        if (channel === undefined) return true;
+        for (const sample of channel) {
+          this.samples[this.filled++] = sample;
+          if (this.filled < SAMPLES) continue;
+          this.port.postMessage(this.samples, [this.samples.buffer]);
+          this.samples = new Float32Array(SAMPLES);
+          this.filled = 0;
+        }
+        return true;
       }
-      return true;
-    }
-  },
-);
+    },
+  );
+}

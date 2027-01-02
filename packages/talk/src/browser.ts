@@ -17,7 +17,7 @@ import { callAgain, talkEnded, voiceInterrupted, voiceStarted } from "./telemetr
 /** The samples in one second of the sound that `speech.live.push` takes. Give this rate to the `AudioContext`. */
 export const SOUND_RATE = 16_000;
 
-/** The name of the processor that the module `@procedures/talk/worklet` registers. */
+/** The name of the processor that `registerMicrophone()` of `@procedures/talk/worklet` registers. */
 export const MICROPHONE_PROCESSOR = "procedures-talk-microphone";
 
 /** The waits before a call again, in milliseconds. After the last wait, the talk ends with the error. */
@@ -81,7 +81,7 @@ export interface VoiceTalkOptions {
   readonly source: NodeLike;
   /** This function makes the node of the processor: `(name) => new AudioWorkletNode(audio, name)`. */
   readonly microphone: (processor: string) => MicrophoneNodeLike;
-  /** The address of the built module `@procedures/talk/worklet`. */
+  /** The address of a bundled file that calls `registerMicrophone()` of `@procedures/talk/worklet`. */
   readonly workletUrl: string;
   /** The input of `speech.live.start`, for example the model and the language. */
   readonly listen?: Readonly<Record<string, unknown>> | undefined;

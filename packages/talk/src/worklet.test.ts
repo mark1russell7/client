@@ -17,7 +17,10 @@ it("sends 100 ms in each message, with no sample less and no sample more", async
     },
     registerProcessor: (name: string, processor: new () => Processor) => made.set(name, processor),
   });
-  await import("./worklet.js");
+  const { registerMicrophone } = await import("./worklet.js");
+  // The import alone has no effect, so a bundler can drop it
+  expect(made.size).toBe(0);
+  registerMicrophone();
   const processor = new (made.get(MICROPHONE_PROCESSOR)!)();
   const samples = Float32Array.from({ length: 128 * 26 }, (_, at) => at);
   for (let at = 0; at < samples.length; at += 128) expect(processor.process([[samples.slice(at, at + 128)]])).toBe(true);

@@ -58,9 +58,7 @@
     "test:watch": "vitest",
     "demo": "node demo/server.ts"
   },
-  "sideEffects": [
-    "./dist/worklet.js"
-  ],
+  "sideEffects": false,
   "client": {
     "browser": [
       ".",

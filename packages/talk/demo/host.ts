@@ -43,7 +43,7 @@ export async function createDemo({ port, speech, modelUrl, modules = [] }: DemoO
   const root = await mkdtemp(join(tmpdir(), "talk-demo-"));
   const file = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
   await build({
-    entryPoints: { page: file("page.ts"), worklet: "@procedures/talk/worklet" },
+    entryPoints: { page: file("page.ts"), worklet: file("worklet.ts") },
     bundle: true,
     format: "esm",
     target: "es2022",

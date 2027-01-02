@@ -12,7 +12,7 @@ A talk is code and data. A language model can read the words of a person, and it
 | `./module` | The module of the procedures. | each platform |
 | `./dialog` | `runDialog()`: the turns over a stream of texts and a voice. | each platform |
 | `./browser` | `startVoiceTalk()`: a talk with a microphone and the procedures of `@procedures/speech`. | the browser |
-| `./worklet` | The processor of the microphone for an `AudioWorklet`. | the browser |
+| `./worklet` | `registerMicrophone()`: the processor of the microphone for an `AudioWorklet`. | the browser |
 
 ## A talk on a host
 
