@@ -4,7 +4,7 @@
 
 The command line, the questions, the help and the output give the correct result in more cases:
 
-- A union of objects, a tuple, a `$ref` and a nullable field get their true type. A `bigint` and a date of zod do too, also in a list, a record, a tuple or a union. The word `null` gives null where the field takes null.
+- A union of objects, a tuple, a `$ref` and a nullable field get their true type. A `bigint` and a date of zod do too, also in a list, a record, a tuple or a union, and in a list of a union. The word `null` gives null where the field takes null.
 - A global flag can be between two words of a group. A short flag takes its value in the same word.
 - A value keeps all its text after the first `=`. A file of `--data @<file>` can start with a byte order mark.
 - A question comes again after a wrong answer, three times at most, and stops when the program stops. Quotes hold a value with a space.

@@ -5,6 +5,7 @@
  * the command line to those types, and merges repeated values. The schema validates the result.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import { jsonSchemaOf, type ProcedureSchema } from "@procedures/client";
 import type { OutputFormat } from "./format.js";
 
@@ -379,7 +380,8 @@ function zodShapes(schema: unknown, left = { count: WALK_LIMIT }): Record<string
   const def = left.count-- > 0 ? zodDefinition(schema)?.def : undefined;
   if (!def) return [];
   if (def.type === "union") return zodMembers(def).flatMap((member) => zodShapes(member, left));
-  return def.shape && Object.keys(def.shape).length > 0 ? [def.shape as Record<string, unknown>] : [];
+  // An object with no fields stays in the list, because `objectNodes()` has it too
+  return def.shape ? [def.shape as Record<string, unknown>] : [];
 }
 
 /**
@@ -536,7 +538,9 @@ function jsonOrText(text: string): unknown {
 
 /**
  * This function converts the values of JSON that stand for a `bigint` or a `Date`: JSON has neither.
- * A whole number or its text gives a `bigint`, and a text gives a `Date`. Each other value stays as it is.
+ * A whole number or its text gives a `bigint`, and a text gives a `Date`. In a union, a value that one
+ * member takes stays as it is, and each other value goes to the first member that takes it after the
+ * conversion. Each other value stays as it is.
  */
 function fromJson(value: unknown, type: FieldType, place = 0): unknown {
   if (type.kind === "array" && Array.isArray(value)) return value.map((one, index) => fromJson(one, itemTypeAt(type, place + index)));
@@ -549,7 +553,52 @@ function fromJson(value: unknown, type: FieldType, place = 0): unknown {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? value : date;
   }
+  if (type.kind === "union" && !takes(type, value)) {
+    for (const option of datesLast(type.options ?? [])) {
+      const converted = fromJson(value, option);
+      if (takes(option, converted)) return converted;
+    }
+  }
   return value;
+}
+
+/** This function tells whether a value has the form of a type. `place` is the place of the first item of an array. */
+function takes(type: FieldType, value: unknown, place = 0): boolean {
+  if (value === null && type.nullable) return true;
+  switch (type.kind) {
+    case "array":
+      return Array.isArray(value) && value.every((one, index) => takes(itemTypeAt(type, place + index), one));
+    case "record":
+      return isRecord(value) && Object.values(value).every((one) => takes(type.value ?? { kind: "any" }, one));
+    case "object":
+      return isRecord(value);
+    case "date":
+      return type.instance ? value instanceof Date : typeof value === "string";
+    case "enum":
+      return type.values?.includes(value as string) ?? typeof value === "string";
+    case "literal":
+      return value === type.literal;
+    case "union":
+      return (type.options ?? []).some((option) => takes(option, value));
+    case "any":
+      return true;
+    default:
+      return typeof value === type.kind;
+  }
+}
+
+/** This function tells whether a type is a `Date`, or a list, a record or a union with a `Date` in it. */
+function holdsDate(type: FieldType): boolean {
+  if (type.kind === "date") return type.instance === true;
+  return [type.item, type.value, ...(type.places ?? []), ...(type.options ?? [])].some((part) => part !== undefined && holdsDate(part));
+}
+
+/**
+ * This function puts the members of a union that hold a `Date` after the other members, and keeps the
+ * order in each part. JavaScript reads most texts as a date, for example "5".
+ */
+function datesLast(options: readonly FieldType[]): FieldType[] {
+  return [...options.filter((one) => !holdsDate(one)), ...options.filter(holdsDate)];
 }
 
 /**
@@ -654,8 +703,12 @@ export function convertValue(text: string, type: FieldType, label: string, place
           return { ok: true, value: option.literal };
         }
       }
-      // JavaScript reads most texts as a date, for example "5": a `Date` comes after the other members
-      for (const option of [...options.filter((one) => !one.instance), ...options.filter((one) => one.instance)]) {
+      // A JSON list or a JSON object goes to the member that takes it, before a `Date` reads its text
+      if (/^\s*[[{]/.test(text)) {
+        const converted = fromJson(jsonOrText(text), type);
+        if (typeof converted === "object" && takes(type, converted)) return { ok: true, value: converted };
+      }
+      for (const option of datesLast(options)) {
         if (option.kind === "enum" || option.kind === "literal") continue;
         const converted = convertValue(text, option, label);
         if (converted.ok) return converted;

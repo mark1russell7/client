@@ -360,6 +360,9 @@ export class SyncedProcedureRegistry {
     let pulled = 0;
 
     try {
+      // A delete that runs ends first: its record is then not in the storage, or the delete waits for the next flush
+      await this.flushWrites();
+      const versions = new Map(this.localVersion);
       const records = (await this.adapter.getAllRaw()).filter((record) => !filter || filter(record));
 
       if (this.options.conflictResolution === "error") {
@@ -372,6 +375,8 @@ export class SyncedProcedureRegistry {
         // A delete that waits for the next flush: the procedure does not come back
         if (this.pendingDeletes.has(key)) continue;
         const remote = await deserializeProcedure(record, { handlerLoader: this.options.handlerLoader });
+        // The program removed the procedure while the pull ran
+        if (!this.baseRegistry.has(record.path) && this.localVersion.get(key) !== versions.get(key)) continue;
         if (record.handlerRef) {
           this.handlerRefs.set(key, record.handlerRef);
         }
@@ -850,7 +855,8 @@ export class SyncedProcedureRegistry {
    * This method closes the registry: it stops the auto-sync, waits for the sync that runs, writes
    * the pending changes, and closes the storage. After it, `register()` and `unregister()` change
    * only the registry in memory, because the storage rejects each operation. A second `close()`
-   * does nothing.
+   * does nothing. When the flush and the close of the storage both fail, the error is an
+   * `AggregateError` with the two errors.
    */
   async close(): Promise<void> {
     if (this.closed) return;
@@ -859,13 +865,13 @@ export class SyncedProcedureRegistry {
     await this.autoSyncRun;
 
     // Flush pending changes before closing
-    try {
-      await this.flushPending();
-    } finally {
-      // The storage is released also when it refuses the last changes
-      this.connected = false;
-      if (STORES.get(this.baseRegistry) === this) STORES.delete(this.baseRegistry);
-      await this.adapter.close();
-    }
+    const errors: unknown[] = [];
+    await this.flushPending().catch((error: unknown) => errors.push(error));
+    // The storage is released also when it refuses the last changes
+    this.connected = false;
+    if (STORES.get(this.baseRegistry) === this) STORES.delete(this.baseRegistry);
+    await this.adapter.close().catch((error: unknown) => errors.push(error));
+    if (errors.length > 1) throw new AggregateError(errors, `The registry did not write its last changes, and its storage did not close: ${errors.map(String).join(". ")}`);
+    if (errors.length === 1) throw errors[0];
   }
 }

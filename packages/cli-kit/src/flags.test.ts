@@ -146,6 +146,35 @@ describe("the types of the fields", () => {
     expect(parse(schema, ['--ids=["x",1.5]', '--days=["never"]']).input).toEqual({ ids: ["x", 1.5], days: ["never"] });
   });
 
+  it("reads a bigint and a Date in a list of a union, and takes the members of a union in order", () => {
+    const schema = z.object({
+      since: z.array(z.union([z.date(), z.number()])).optional(),
+      some: z.array(z.union([z.bigint(), z.boolean()])).optional(),
+      named: z.record(z.string(), z.union([z.bigint(), z.boolean()])).optional(),
+      texts: z.array(z.union([z.bigint(), z.string()])).optional(),
+      at: z.union([z.date(), z.array(z.date())]).optional(),
+      days: z.union([z.array(z.date()), z.number()]).optional(),
+    });
+    const day = new Date("2026-01-02T00:00:00.000Z");
+    expect(parse(schema, ['--since=["2026-01-02",5]']).input).toEqual({ since: [day, 5] });
+    expect(parse(schema, ["--since=2026-01-02", "--since=5"]).input).toEqual({ since: [day, 5] });
+    expect(parse(schema, ['--some=["5",true]', '--named={"a":"6","b":false}']).input).toEqual({ some: [5n, true], named: { a: 6n, b: false } });
+    // A member that takes the text as it is comes first
+    expect(parse(schema, ['--texts=["5"]']).input).toEqual({ texts: ["5"] });
+    expect(parse(schema, ["--at=2026-01-02"]).input).toEqual({ at: day });
+    expect(parse(schema, ['--at=["2026-01-02"]']).input).toEqual({ at: [day] });
+    expect(parse(schema, ["--days=5"]).input).toEqual({ days: 5 });
+    const command = procedure(["run"], schema);
+    for (const input of [{ since: [day, 5] }, { some: [5n, true] }, { named: { a: 6n } }, { at: day }, { at: [day] }]) {
+      expect(parse(schema, commandLineOf(command, input).slice(1)).input).toEqual(input);
+    }
+  });
+
+  it("keeps the type of a field next to a member of a union that has no fields", () => {
+    const schema = z.union([z.object({ id: z.bigint() }), z.object({})]);
+    expect(parse(schema, ["--id=5"]).input).toEqual({ id: 5n });
+  });
+
   it("reads a bigint and a Date in the members of a union of objects", () => {
     const schema = z.union([
       z.object({ kind: z.literal("size"), value: z.bigint(), same: z.bigint() }),

@@ -16,6 +16,8 @@ The program store:
 - A claim of the caller about a handler (`effects`, `calls`, `fsRoot`) does not count. Under a host root, the call is refused.
 - A change during a slow push stays for the next push, a wrong option throws at the start, and the policy `error` applies no record.
 - With `write-through`, a write or a delete that fails waits for the next flush. Before, the registry lost it.
+- A pull does not bring back a procedure that the program removes while the pull runs.
+- `close()` closes the storage also after a flush that failed. When both fail, the error is an `AggregateError`.
 
 The IndexedDB stores:
 
