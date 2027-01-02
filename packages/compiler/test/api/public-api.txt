@@ -104,6 +104,7 @@ type ReferenceNode: .#ReferenceNode
 type RegistryLike: .#RegistryLike
 type RuntimeFrame: .#RuntimeFrame
 type SchemaIssue: .#SchemaIssue
+type SchemaProblem: .#SchemaProblem
 type ScopeFrame: .#ScopeFrame
 type ScopeSnapshot: .#ScopeSnapshot
 SdkInput: .#SdkInput
@@ -117,6 +118,8 @@ SdkTypescriptOutput: .#SdkTypescriptOutput
 SdkTypescriptOutputSchema: .#SdkTypescriptOutputSchema
 type Severity: .#Severity
 type Shape: .#Shape
+type ShapeOptions: .#ShapeOptions
+type ShapeReport: .#ShapeReport
 type SourceMapLine: .#SourceMapLine
 TYPED_ARRAY_KEYWORD: .#TYPED_ARRAY_KEYWORD
 type TextOptions: .#TextOptions
@@ -996,6 +999,12 @@ export interface SchemaIssue {
     readonly inexact?: boolean;
 }
 
+### .#SchemaProblem
+export interface SchemaProblem {
+    readonly keyword: string;
+    readonly message: string;
+}
+
 ### .#ScopeFrame
 export interface ScopeFrame {
     readonly names: ReadonlyArray<readonly [string, Binding]>;
@@ -1069,6 +1078,17 @@ export type Shape = {
     readonly items: readonly Shape[];
     readonly pointer: Pointer;
 };
+
+### .#ShapeOptions
+export interface ShapeOptions {
+    readonly untrustedSchema?: boolean | undefined;
+}
+
+### .#ShapeReport
+export interface ShapeReport {
+    readonly issues: SchemaIssue[];
+    readonly problems: SchemaProblem[];
+}
 
 ### .#SourceMapLine
 export interface SourceMapLine {

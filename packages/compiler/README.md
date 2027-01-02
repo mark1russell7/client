@@ -33,7 +33,9 @@ The interpreter of `@procedures/client` finds a problem only when it arrives at 
 | `not-exposed` | error | The expose rule of the host refuses the path. The check does not tell if the registry has it. |
 | `capability-refused` | error | The capability refuses the call: its effects, or a destructive procedure. |
 | `effects-unknown` | error with a capability that limits effects, else info | The compiler cannot see what a call runs (`dag.traverse`, a defined body that the manifest does not show). The check fails closed. |
-| `input-schema` | error | A literal part of an input does not agree with the JSON Schema of the procedure. |
+| `input-schema` | error | A literal part of an input does not agree with the JSON Schema of the procedure. With a registry, the schema of the procedure has the last word on a complete literal input. |
+| `input-schema` | warning | Only a `pattern` refuses the text, and the schema of the procedure cannot answer. A JSON Schema does not show the flags of a pattern. |
+| `code-procedure` | error | `procedure.define` has the path of a procedure of the code. The host refuses to replace it. |
 | `invalid-control-flow` | error | The input of `client.chain`, `client.map` or another control-flow procedure does not agree with its schema. |
 | `fn-not-call` | error | The `fn` of `client.map` or `client.reduce` is not one call. |
 | `depth-limit`, `data-depth`, `cyclic-input` | error | The input goes past a limit of the hydration. |
@@ -113,6 +115,8 @@ await writeFile("program.ts", compiled.code);
 ```
 
 The compiled function makes each call through `ctx.client.call`, in the order of the interpreter. Each call keeps its validation, admission, deadline and interceptors. The function does the work of the control-flow procedures in line: it does not start `client.chain` or `client.map`.
+
+With `failFast`, a failed task of `client.parallel` stops the next calls of its siblings, as in the interpreter. A control-flow procedure in a sibling is a run of its own, and it goes on in both.
 
 A call whose procedure takes its input raw (`client.eval`, `dag.traverse`, `procedure.define`) is a dynamic node. The function gives such a procedure the raw input and the scope, and the interpreter of the client operates it.
 

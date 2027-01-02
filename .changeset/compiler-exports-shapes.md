@@ -7,24 +7,17 @@
 "@procedures/collections-graph": patch
 "@procedures/collections-summary-tree": patch
 "@procedures/conventions": patch
-"@procedures/crawler": patch
 "@procedures/files": patch
 "@procedures/generators": patch
 "@procedures/geo": patch
-"@procedures/highways": patch
-"@procedures/ireko": patch
-"@procedures/layout-contract": patch
 "@procedures/market": patch
 "@procedures/netdiag": patch
-"@procedures/packing": patch
 "@procedures/service": patch
 "@procedures/site-pages": patch
 "@procedures/statistics": patch
 "@procedures/strategy-search": patch
 "@procedures/testkit": patch
 "@procedures/text": patch
-"@procedures/typeset": patch
-"@procedures/vex": patch
 ---
 
 The exports manifest gives the correct form for more types, and the loader obeys the abort of its caller.
