@@ -1,0 +1,53 @@
+diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
+index 9aabb7914..b13eac38e 100644
+--- a/.github/workflows/nightly.yml
++++ b/.github/workflows/nightly.yml
+@@ -18,7 +18,7 @@ on:
+         required: false
+         default: "[1]"
+       selections:
+-        description: "The selections of the job lane, for example compiler.wraps shell (empty: each selection of mutation.json)"
++        description: "The selections of the job lane, for example cli-kit shell.all.1 (empty: each selection of mutation.json)"
+         required: false
+         default: ""
+ 
+@@ -67,19 +67,17 @@ jobs:
+           path: packages/client/reports/mutation
+           retention-days: 30
+ 
+-  # The mutation tests of the compiler (with the wrap generator, the part wraps), the CLI kit and
+-  # the shell. The lane file mutation.json names the packages, their parts and their gates. The
+-  # shared workflow reusable-mutation.yml of the template (its CI.md) starts one runner for each
+-  # selection, at most 3 at once. A selection with a score below the gate of its package fails.
+-  # The gate of the compiler and of the datastore reads all the parts of the package together. Each
+-  # gate is approximately 2 to 4 points below the scores of the nightly runs of 2026-12-19 and 2026-12-22.
+-  # The selection compiler-rules holds the tests of two small rules of the loader: without the tests
+-  # second-call.test.ts and typed-arrays.test.ts, its score falls from 90 % to 59 %.
+-  # The run stops a part after 110 minutes. The minutes of the slowest parts on 2026-12-25: apps 86,
+-  # datastore.rows 82, datastore.stores 81, copilot.talk 73. The wrap generator took 107, and five
+-  # parts of the datastore passed the limit. The lane file divides these six into smaller parts now:
+-  # by the cost maps of mutation-costs.json, and by line ranges for the function openDatastore.
+-  # scripts/mutation-lane.test.ts gives the measures, and it holds the parts on each pull request.
++  # The mutation tests of each package with logic of its own. The lane file mutation.json names the
++  # packages, their parts and their gates. mutation-gaps.json gives the reason for each package with
++  # no lane, and it names the lanes that have no gate now. The shared workflow
++  # reusable-mutation.yml of the template (its CI.md) starts one runner for each selection, at most
++  # 3 at once. A package with a gate fails when the score of all its parts together is below it.
++  # A gate is the worst score of the last five nightly runs minus their spread. It comes from
++  # `node scripts/mutation-nights.ts floors <gate log>...`, and it does not go down.
++  # Each part takes 30 minutes or less by the cost maps of mutation-costs.json. New cost maps come
++  # from the reports of a night: `node scripts/mutation-nights.ts clock`. The run stops a part
++  # after 110 minutes. scripts/mutation-lane.test.ts holds these rules on each pull request.
++  # The estimate of the whole lane is 21.7 hours, so the jobs after it start late in the day.
+   # The tests of these packages import the build of other packages of this repository. Thus the
+   # input build builds each package and the packages that it imports before Stryker starts.
+   lane:
+@@ -233,7 +231,7 @@ jobs:
+         env:
+           SOAK_MINUTES: "10"
+           NODE_OPTIONS: --expose-gc
+-      # The objects that stay after 300,000 HTTP calls, from two heap snapshots. The step fails when a call
++      # The objects that stay after 300,000 HTTP calls, from three heap snapshots. The step fails when a call
+       # keeps an object. The field perWindow shows that the growth of the engine ends.
+       - if: ${{ !cancelled() }}
+         working-directory: packages/client

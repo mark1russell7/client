@@ -1,123 +1,114 @@
 /**
- * The output of a result: what a person sees for each format and each shape of a result, and on
- * which channel. Each dependent of the package uses these rules, so each row is a public rule.
+ * The tests of the output of a result: the text form of each common shape, the table form and the plain print of a program.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatOutput, plainPrint, type OutputFormat, type Print } from "./format.js";
 
-/** One line of a print: the channel and its data. */
-type Line = [channel: string, data: unknown];
-
-/** This function gives the lines that a result prints in a format. */
-function linesOf(result: unknown, format?: OutputFormat): Line[] {
-  const lines: Line[] = [];
-  const to = (channel: string) => (data: unknown): void => void lines.push([channel, data]);
+/** This function gives the messages that the output of a result prints: the name of the print function and its text. */
+function printed(result: unknown, format?: OutputFormat): unknown[] {
+  const calls: unknown[] = [];
+  const log = (name: string) => (message: unknown) => void calls.push([name, message]);
   const print: Print = {
-    info: to("info"),
-    error: to("error"),
-    success: to("success"),
-    warning: to("warning"),
-    table: to("table"),
+    info: log("info"),
+    error: log("error"),
+    success: log("success"),
+    warning: log("warning"),
+    table: log("table"),
     spin: (text) => ({ stop: () => {}, succeed: () => {}, fail: () => {}, text }),
   };
   formatOutput(print, result, format);
-  return lines;
+  return calls;
 }
 
-const pretty = (value: unknown): string => JSON.stringify(value, null, 2);
+const json = (result: unknown): string => JSON.stringify(result, null, 2);
 
-describe("the text of a result", () => {
-  it.each<[name: string, result: unknown, lines: Line[]]>([
-    ["a string, as it is", "one line", [["info", "one line"]]],
-    ["the field output", { output: "the output", message: "no" }, [["info", "the output"]]],
-    ["a message as a success", { message: "done" }, [["success", "done"]]],
-    ["a message as a success with success: true", { success: true, message: "done" }, [["success", "done"]]],
-    ["a message as an error with success: false", { success: false, message: "no disk" }, [["error", "no disk"]]],
-    ["the field error, as an error", { success: false, error: "no slot" }, [["error", "no slot"]]],
-    ["each item of a list, by its own shape", ["a", { message: "b" }, { error: "c" }], [["info", "a"], ["success", "b"], ["error", "c"]]],
-    ["any other object as JSON", { id: 1 }, [["info", pretty({ id: 1 })]]],
-    ["an object whose known fields are no text, as JSON", { output: 1, message: 2, error: 3 }, [["info", pretty({ output: 1, message: 2, error: 3 })]]],
-    ["a number", 6.5, [["info", "6.5"]]],
-    ["false", false, [["info", "false"]]],
-    ["nothing for null", null, []],
+describe("the text form of a result", () => {
+  it.each<[string, unknown, unknown[]]>([
     ["nothing for undefined", undefined, []],
-  ])("is %s", (_name, result, lines) => {
-    expect(linesOf(result)).toEqual(lines);
-    expect(linesOf(result, "text")).toEqual(lines);
-    expect(linesOf(result, "streaming")).toEqual(lines);
+    ["nothing for null", null, []],
+    ["a text", "done", [["info", "done"]]],
+    ["an empty text", "", [["info", ""]]],
+    ["a number", 0, [["info", "0"]]],
+    ["the output of a command", { output: "a\nb", message: "no" }, [["info", "a\nb"]]],
+    ["a message", { message: "saved", error: "no" }, [["success", "saved"]]],
+    ["the message of a success", { success: true, message: "saved" }, [["success", "saved"]]],
+    ["the message of a failure", { success: false, message: "no slot" }, [["error", "no slot"]]],
+    ["an error", { error: "no slot" }, [["error", "no slot"]]],
+    ["each item of a list", ["a", { error: "b" }, ["c"]], [["info", "a"], ["error", "b"], ["info", "c"]]],
+    ["nothing for an empty list", [], []],
+    ["JSON for another object", { a: 1 }, [["info", json({ a: 1 })]]],
+    ["JSON when the output is no text", { output: 1 }, [["info", json({ output: 1 })]]],
+    ["JSON when the message is no text", { message: 1 }, [["info", json({ message: 1 })]]],
+    ["JSON when the error is no text", { error: { code: 1 } }, [["info", json({ error: { code: 1 } })]]],
+    ["JSON for null in a list", [null], [["info", "null"]]],
+  ])("prints %s", (_name, result, calls) => {
+    expect(printed(result)).toEqual(calls);
+    expect(printed(result, "text")).toEqual(calls);
+    expect(printed(result, "streaming")).toEqual(calls);
   });
 });
 
-describe("the JSON of a result", () => {
-  it.each<[name: string, result: unknown]>([
-    ["a string", "one line"],
-    ["an object with a message", { success: false, message: "no disk" }],
-    ["a table", { headers: ["a"], rows: [[1]] }],
-    ["an empty list", []],
-  ])("is the whole value for %s, on the channel of the output", (_name, result) => {
-    expect(linesOf(result, "json")).toEqual([["info", pretty(result)]]);
-  });
-
-  it("is nothing for no result", () => {
-    expect(linesOf(null, "json")).toEqual([]);
+describe("the JSON form of a result", () => {
+  it("has two spaces for each level, also for a result with a message", () => {
+    expect(printed({ message: "saved" }, "json")).toEqual([["info", '{\n  "message": "saved"\n}']]);
+    expect(printed(undefined, "json")).toEqual([]);
   });
 });
 
-describe("the table of a result", () => {
-  it.each<[name: string, result: unknown, rows: string[][]]>([
-    ["rows that are lists, under the given headers", { headers: ["name", "size"], rows: [["a", 1], ["b", 2]] }, [["name", "size"], ["a", "1"], ["b", "2"]]],
-    ["rows that are objects, in the order of the headers", { headers: ["size", "name"], rows: [{ name: "a", size: 1 }] }, [["size", "name"], ["1", "a"]]],
-    ["rows that are objects, with the names of the first row", { rows: [{ name: "a" }, { name: "b", more: 1 }] }, [["name"], ["a"], ["b"]]],
-    ["an empty cell for a field that a row does not have", { headers: ["name", "size"], rows: [{ name: "a", size: null }, { size: 0 }] }, [["name", "size"], ["a", ""], ["", "0"]]],
-    ["a list of objects", [{ name: "a", size: 1 }, { name: "b" }], [["name", "size"], ["a", "1"], ["b", ""]]],
-  ])("has %s", (_name, result, rows) => {
-    expect(linesOf(result, "table")).toEqual([["table", rows]]);
+describe("the table form of a result", () => {
+  it.each<[string, unknown, string[][]]>([
+    ["rows with headers", { headers: ["b", "a"], rows: [{ a: 1, b: 2, c: 3 }] }, [["b", "a"], ["2", "1"]]],
+    ["the headers from the first row", { rows: [{ a: 1 }, { a: null, b: 2 }] }, [["a"], ["1"], [""]]],
+    ["rows that are lists", { headers: ["a", "b"], rows: [[1, true]] }, [["a", "b"], ["1", "true"]]],
+    ["no row for null and for a number", { headers: ["a"], rows: [null, 5, { a: 0 }] }, [["a"], ["0"]]],
+    ["no rows", { rows: [] }, [[]]],
+    ["a list of objects", [{ a: 1, b: "x" }, { b: "y" }, null, 5], [["a", "b"], ["1", "x"], ["", "y"]]],
+  ])("prints %s", (_name, result, table) => {
+    expect(printed(result, "table")).toEqual([["table", table]]);
   });
 
-  it("is the text for a result that is no table", () => {
-    expect(linesOf({ message: "done" }, "table")).toEqual([["success", "done"]]);
-    expect(linesOf(["a", "b"], "table")).toEqual([["info", "a"], ["info", "b"]]);
-    expect(linesOf([], "table")).toEqual([]);
+  it.each<[string, unknown, unknown[]]>([
+    ["an empty list", [], []],
+    ["a list of texts", ["a"], [["info", "a"]]],
+    ["an object with no rows", { message: "saved" }, [["success", "saved"]]],
+    ["rows that are no list", { rows: 3 }, [["info", json({ rows: 3 })]]],
+    ["a text", "rows", [["info", "rows"]]],
+  ])("prints %s as text", (_name, result, calls) => {
+    expect(printed(result, "table")).toEqual(calls);
   });
 });
 
 describe("the plain print", () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  /** This function gives the lines of stdout and of stderr that a run of a plain print writes. */
-  function streamsOf(run: (print: Print) => void): { out: unknown[]; err: unknown[] } {
-    const out: unknown[] = [];
-    const err: unknown[] = [];
-    vi.spyOn(console, "log").mockImplementation((text: unknown) => void out.push(text));
-    vi.spyOn(console, "error").mockImplementation((text: unknown) => void err.push(text));
-    run(plainPrint());
-    return { out, err };
-  }
-
-  it("writes the output to stdout, and the errors and warnings to stderr", () => {
-    const streams = streamsOf((print) => {
-      print.info("info");
-      print.success("success");
-      print.warning("warning");
-      print.error("error");
-    });
-    expect(streams).toEqual({ out: ["info", "success"], err: ["warning", "error"] });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it("writes a table as columns with the width of the longest cell, and no spaces at the end", () => {
-    const { out } = streamsOf((print) => print.table([["name", "size"], ["a", "1"], ["longer", ""]]));
-    expect(out).toEqual(["name    size", "a       1", "longer"]);
+  it("writes messages to stdout and problems to stderr", () => {
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const print = plainPrint();
+    print.info("i");
+    print.success("s");
+    print.warning("w");
+    print.error("e");
+    expect(out.mock.calls).toEqual([["i"], ["s"]]);
+    expect(err.mock.calls).toEqual([["w"], ["e"]]);
   });
 
-  it("writes nothing for a spinner", () => {
-    const streams = streamsOf((print) => {
-      const spinner = print.spin("Running");
-      expect(spinner.text).toBe("Running");
-      spinner.succeed("done");
-      spinner.fail("failed");
-      spinner.stop();
-    });
-    expect(streams).toEqual({ out: [], err: [] });
+  it("writes a table as columns with two spaces between them and no space at the end", () => {
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    plainPrint().table([["name", "n"], ["a", "10"], ["longer", ""]]);
+    expect(out.mock.calls).toEqual([["name    n"], ["a       10"], ["longer"]]);
+  });
+
+  it("gives a spinner that holds its text and shows nothing", () => {
+    const out = vi.spyOn(console, "log").mockImplementation(() => {});
+    const spinner = plainPrint().spin("wait");
+    spinner.succeed("done");
+    spinner.fail("no");
+    spinner.stop();
+    expect(spinner.text).toBe("wait");
+    expect(out).not.toHaveBeenCalled();
   });
 });

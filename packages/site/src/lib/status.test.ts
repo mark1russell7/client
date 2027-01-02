@@ -5,7 +5,6 @@
 
 import { describe, it, expect } from "vitest";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   StatusParseError,
   areaOf,
@@ -115,8 +114,9 @@ describe("the July register", () => {
 });
 
 describe("the documents of the repository", () => {
-  it("are readable, and each finding has a known area", () => {
-    const packages = join(fileURLToPath(new URL("../../..", import.meta.url)));
+  // The mutation tests run in a copy of this one package, so the other files of the repository are not next to it
+  it.skipIf(process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("are readable, and each finding has a known area", () => {
+    const packages = join(import.meta.dirname, "..", "..", "..");
     const data = readStatusData(packages, join(packages, ".."));
     expect(data.findings.length).toBeGreaterThan(50);
     const areas = new Set(data.areas.map((area) => area.slug));

@@ -14,7 +14,8 @@ import { startChildServer, type ChildServer } from "@mark1russell7/rigor-testkit
 import { HttpTransport, subscribeRemote, type RemoteEvent } from "@procedures/client";
 import { BIN, mark } from "./run.js";
 
-const TOOLS = fileURLToPath(new URL("../../impl-mcp-dev/tools.snapshot.txt", import.meta.url));
+// A mutation lane refuses an address that leaves the package, so the path has its parts
+const TOOLS = join(import.meta.dirname, "..", "..", "impl-mcp-dev", "tools.snapshot.txt");
 /** A procedure package of the old kind with `e2e.publish`, which emits on `ctx.bus`. */
 const PUBLISH_FIXTURE = fileURLToPath(new URL("./fixture-publish.ts", import.meta.url));
 

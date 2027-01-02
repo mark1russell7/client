@@ -1,120 +1,125 @@
 /**
- * The questions for missing arguments: when the program asks, what it asks, and what it does with
- * the answer. A wrong rule here is a CI job that waits for a person, or an input with a wrong value.
+ * The tests of the questions for missing arguments. The asker is a fake. The tests of the asker of the terminal replace
+ * the prompt library, so no test needs a terminal.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as z from "zod";
-import { askMissing, canAsk, missingFields, questionOf, terminalAsker, type Answer, type Terminal } from "./ask.js";
+import { askMissing, canAsk, missingFields, processTerminal, questionOf, terminalAsker, type Answer, type Asker } from "./ask.js";
 import { extractSchemaFields, type SchemaFieldInfo } from "./fields.js";
 
-/** The prompts of the terminal: each call goes to `shown`, and `answer` is the next answer. */
-const prompts = vi.hoisted(() => ({ shown: [] as unknown[][], answer: undefined as unknown, cancel: Symbol("cancel") }));
+const prompts = vi.hoisted(() => ({ confirm: vi.fn(), select: vi.fn(), text: vi.fn(), isCancel: vi.fn() }));
+vi.mock("@clack/prompts", () => prompts);
 
-vi.mock("@clack/prompts", () => {
-  const ask = (kind: string) => async (options: unknown): Promise<unknown> => {
-    prompts.shown.push([kind, options]);
-    return prompts.answer;
-  };
-  return { confirm: ask("confirm"), select: ask("select"), text: ask("text"), isCancel: (value: unknown) => value === prompts.cancel };
+const fields = extractSchemaFields({
+  required: ["name", "sizes", "loud", "mode", "count"],
+  properties: {
+    name: { type: "string", description: "The name" },
+    sizes: { type: "array", items: { type: "number" } },
+    loud: { type: "boolean" },
+    mode: { enum: ["fast", "slow"] },
+    count: { type: "number", default: 1 },
+    note: { type: "string" },
+  },
 });
+const field = (name: string): SchemaFieldInfo => fields.find((one) => one.name === name)!;
 
-const TERMINAL: Terminal = { stdinIsTTY: true, stdoutIsTTY: true, env: {} };
+describe("the choice to ask", () => {
+  const terminal = (env: Record<string, string> = {}, stdinIsTTY = true, stdoutIsTTY = true) => ({ stdinIsTTY, stdoutIsTTY, env });
 
-/** This function gives the fields of an object schema. */
-function fieldsOfShape(shape: z.ZodRawShape): SchemaFieldInfo[] {
-  return extractSchemaFields(z.object(shape));
-}
+  it("needs a terminal on both sides", () => {
+    expect(canAsk(false, {}, terminal())).toBe(true);
+    expect(canAsk(false, {}, terminal({}, false, true))).toBe(false);
+    expect(canAsk(false, {}, terminal({}, true, false))).toBe(false);
+  });
 
-describe("the program asks", () => {
-  it.each<[name: string, noInput: boolean, interactive: boolean | undefined, terminal: Partial<Terminal>, asks: boolean]>([
-    ["in a terminal", false, undefined, {}, true],
-    ["with interactive: true", false, true, {}, true],
-    ["not with --no-input", true, undefined, {}, false],
-    ["not with interactive: false", false, false, {}, false],
-    ["not when stdin is no terminal", false, undefined, { stdinIsTTY: false }, false],
-    ["not when stdout is no terminal", false, undefined, { stdoutIsTTY: false }, false],
-    ["not with CI=true", false, undefined, { env: { CI: "true" } }, false],
-    ["not with CI=1", false, undefined, { env: { CI: "1" } }, false],
-    ["with CI=false", false, undefined, { env: { CI: "false" } }, true],
-    ["with CI=0", false, undefined, { env: { CI: "0" } }, true],
-    ["with an empty CI", false, undefined, { env: { CI: "" } }, true],
-  ])("%s", (_name, noInput, interactive, terminal, asks) => {
-    const meta = interactive === undefined ? {} : { interactive };
-    expect(canAsk(noInput, meta, { ...TERMINAL, ...terminal })).toBe(asks);
+  it("stops with the flag, with the metadata and in CI", () => {
+    expect(canAsk(true, {}, terminal())).toBe(false);
+    expect(canAsk(false, { interactive: false }, terminal())).toBe(false);
+    expect(canAsk(false, { interactive: true }, terminal())).toBe(true);
+    for (const ci of ["true", "1", "yes"]) expect(canAsk(false, {}, terminal({ CI: ci }))).toBe(false);
+    for (const ci of ["", "false", "0"]) expect(canAsk(false, {}, terminal({ CI: ci }))).toBe(true);
+  });
+
+  it("reads the terminal of this process", () => {
+    expect(processTerminal()).toEqual({ stdinIsTTY: process.stdin.isTTY === true, stdoutIsTTY: process.stdout.isTTY === true, env: process.env });
   });
 });
 
-describe("a missing field", () => {
-  it("is a required field with no value and no default", () => {
-    const fields = fieldsOfShape({ name: z.string(), size: z.number(), loud: z.boolean().default(false), note: z.string().optional() });
-    expect(missingFields(fields, { size: 0 }).map((field) => field.name)).toEqual(["name"]);
+describe("the missing fields", () => {
+  it("are the required fields with no value and no default", () => {
+    expect(missingFields(fields, {}).map(({ name }) => name)).toEqual(["name", "sizes", "loud", "mode"]);
+    expect(missingFields(fields, { name: "", sizes: [], loud: false }).map(({ name }) => name)).toEqual(["mode"]);
+    expect(missingFields([{ ...field("name"), defaultValue: "x" }], {})).toEqual([]);
   });
 
-  it("is a question with its name, its type, its description and the form of a list", () => {
-    const [name, tags] = fieldsOfShape({ name: z.string().describe("The name"), tags: z.array(z.string()) });
-    expect(questionOf(name!)).toBe("name (string): The name");
-    expect(questionOf(tags!)).toBe("tags (string[]) (separate the values with spaces)");
+  it("have a question with the name, the type and the description", () => {
+    expect(questionOf(field("name"))).toBe("name (string): The name");
+    expect(questionOf(field("sizes"))).toBe("sizes (number[]) (separate the values with spaces)");
   });
 });
 
 describe("the answers", () => {
-  /** This function asks for each field of a shape and gives the texts of `answers` in order. */
-  async function asked(shape: z.ZodRawShape, answers: readonly Answer[], input: Record<string, unknown> = {}) {
-    const questions: string[] = [];
-    const left = [...answers];
-    const result = await askMissing(fieldsOfShape(shape), input, async (_field, message) => {
-      questions.push(message);
-      return left.shift()!;
-    });
-    return { questions, result };
-  }
+  /** This function gives an asker that takes its answers from a list, and the questions that it got. */
+  const fake = (...answers: Answer[]) => {
+    const asked: string[] = [];
+    const ask: Asker = async (_field, message) => {
+      asked.push(message);
+      return answers.shift()!;
+    };
+    return { ask, asked };
+  };
 
-  it("have the types of their fields, next to the given input", async () => {
-    const shape = { count: z.number(), loud: z.boolean(), names: z.array(z.string()), sizes: z.array(z.number()) };
-    const answers = [{ value: "3" }, { value: true }, { value: "  ada   lin " }, { value: "1 2.5" }];
-    const { questions, result } = await asked(shape, answers, { kept: "yes" });
-    expect(result).toEqual({ ok: true, input: { kept: "yes", count: 3, loud: true, names: ["ada", "lin"], sizes: [1, 2.5] } });
-    expect(questions).toHaveLength(4);
+  it("go into a copy of the input, by the type of each field", async () => {
+    const input = { note: "kept" };
+    const { ask, asked } = fake({ value: "7" }, { value: " 1  2 " }, { value: true });
+    const result = await askMissing([field("name"), field("sizes"), field("loud")], input, ask);
+    expect(result).toEqual({ ok: true, input: { note: "kept", name: "7", sizes: [1, 2], loud: true } });
+    expect(input).toEqual({ note: "kept" });
+    expect(asked).toEqual([field("name"), field("sizes"), field("loud")].map(questionOf));
   });
 
-  it("stop at a wrong value, with the name of the field", async () => {
-    const one = await asked({ count: z.number(), name: z.string() }, [{ value: "many" }]);
-    expect(one.result).toEqual({ ok: false, cancelled: false, error: 'count needs a number, not "many"' });
-    expect(one.questions).toHaveLength(1);
-    const item = await asked({ sizes: z.array(z.number()) }, [{ value: "1 two" }]);
-    expect(item.result).toEqual({ ok: false, cancelled: false, error: 'sizes needs a number, not "two"' });
+  it("give no item for an empty answer to a list", async () => {
+    expect(await askMissing([field("sizes")], {}, fake({ value: "  " }).ask)).toEqual({ ok: true, input: { sizes: [] } });
+    const open = { ...field("sizes"), fieldType: { kind: "array" as const } };
+    expect(await askMissing([open], {}, fake({ value: "1 a" }).ask)).toEqual({ ok: true, input: { sizes: [1, "a"] } });
   });
 
-  it("stop at a cancelled question, and no more question comes", async () => {
-    const { questions, result } = await asked({ name: z.string(), count: z.number() }, [{ cancelled: true }]);
-    expect(result).toEqual({ ok: false, cancelled: true, error: "Cancelled" });
-    expect(questions).toHaveLength(1);
+  it("stop at the first cancelled question and at the first wrong value", async () => {
+    const cancelled = fake({ cancelled: true }, { value: "no" });
+    expect(await askMissing([field("name"), field("loud")], {}, cancelled.ask)).toEqual({ ok: false, cancelled: true, error: "Cancelled" });
+    expect(cancelled.asked).toHaveLength(1);
+    expect(await askMissing([field("sizes")], {}, fake({ value: "1 x" }).ask)).toEqual({ ok: false, cancelled: false, error: 'sizes needs a number, not "x"' });
+    expect(await askMissing([field("loud")], {}, fake({ value: "yes" }).ask)).toEqual({ ok: false, cancelled: false, error: 'loud needs true or false, not "yes"' });
   });
 });
 
 describe("the asker of the terminal", () => {
   beforeEach(() => {
-    prompts.shown.length = 0;
+    vi.resetAllMocks();
+    prompts.isCancel.mockReturnValue(false);
   });
 
-  it("gives a yes or no question, a choice or a text question by the type of the field", async () => {
-    const [loud, level, name] = fieldsOfShape({ loud: z.boolean(), level: z.enum(["low", "high"]), name: z.string() });
-    prompts.answer = "the answer";
-    for (const field of [loud!, level!, name!]) {
-      expect(await terminalAsker(field, `${field.name}?`)).toEqual({ value: "the answer" });
-    }
-    const options = [{ value: "low", label: "low" }, { value: "high", label: "high" }];
-    expect(prompts.shown).toEqual([
-      ["confirm", { message: "loud?" }],
-      ["select", { message: "level?", options }],
-      ["text", { message: "name?" }],
-    ]);
+  it("asks yes or no for a boolean, a choice for an enum and text otherwise", async () => {
+    prompts.confirm.mockResolvedValue(false);
+    prompts.select.mockResolvedValue("slow");
+    prompts.text.mockResolvedValue("a");
+    expect(await terminalAsker(field("loud"), "q1")).toEqual({ value: false });
+    expect(await terminalAsker(field("mode"), "q2")).toEqual({ value: "slow" });
+    expect(await terminalAsker(field("name"), "q3")).toEqual({ value: "a" });
+    expect(prompts.confirm.mock.calls).toEqual([[{ message: "q1" }]]);
+    expect(prompts.select.mock.calls).toEqual([[{ message: "q2", options: [{ value: "fast", label: "fast" }, { value: "slow", label: "slow" }] }]]);
+    expect(prompts.text.mock.calls).toEqual([[{ message: "q3" }]]);
   });
 
-  it("gives cancelled when the person stops the question", async () => {
-    const [name] = fieldsOfShape({ name: z.string() });
-    prompts.answer = prompts.cancel;
-    expect(await terminalAsker(name!, "name?")).toEqual({ cancelled: true });
+  it("asks for text when an enum has no list of values", async () => {
+    prompts.text.mockResolvedValue("a");
+    expect(await terminalAsker({ ...field("mode"), enumValues: undefined }, "q")).toEqual({ value: "a" });
+    expect(prompts.select).not.toHaveBeenCalled();
+  });
+
+  it("tells that the person cancelled", async () => {
+    prompts.text.mockResolvedValue(Symbol("cancel"));
+    prompts.isCancel.mockReturnValue(true);
+    expect(await terminalAsker(field("name"), "q")).toEqual({ cancelled: true });
   });
 });

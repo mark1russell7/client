@@ -20,7 +20,7 @@ import { CHAIN_HEAP_STEPS, type ChainStepHeap } from "./chain-step-heap-limit.js
 
 const { values } = parseArgs({
   options: {
-    src: { type: "string", default: fileURLToPath(new URL("../src", import.meta.url)) },
+    src: { type: "string", default: fileURLToPath(new URL("../src/", import.meta.url)) },
     calls: { type: "string", default: "20" },
   },
 });
