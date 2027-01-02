@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
 import { JOIN_BRANCHES_ATTRIBUTES, JOIN_BRANCHES_COUNTER, JOIN_BRANCHES_SCOPE, joinBranches, type BranchJoinResult } from "./join-branches.js";
 import type { JoinCheckResult } from "./join-check.js";
+import { GIT_STEP_ATTRIBUTES, GIT_STEP_DURATION } from "./step-duration.js";
 
 const repos = useRepos();
 const MAKE = ["git", "join", "make"];
@@ -88,6 +89,58 @@ describe("git.join.make", () => {
     await expect(joinBranches({ base: "main", members: [{ head: "no-such-branch" }] }, { cwd: repo })).rejects.toThrow();
   });
 
+  it("refuses a branch that exists before the merges, and names the join when a different process makes the branch first", async () => {
+    const { repo } = repos;
+    const first = branch(repo, "first", "first.ts", lines("first"));
+    branch(repo, "taken", "taken.ts", lines("taken"));
+    const before = git(repo, "count-objects");
+    await expect(joinBranches({ base: "main", branch: "taken", members: [{ head: "first" }] }, { cwd: repo })).rejects.toThrow(/exists already, and a join makes a new branch only$/);
+    expect(git(repo, "count-objects")).toBe(before);
+    // The merge program runs after the first look at the branch and before its write
+    writeFileSync(join(repo, ".git", "info", "attributes"), "first.ts merge=late\n");
+    git(repo, "config", "merge.late.driver", "git update-ref refs/heads/late HEAD; exit 0");
+    git(repo, "checkout", "-q", "-b", "second", "main");
+    writeFileSync(join(repo, "first.ts"), lines("second"));
+    git(repo, "add", "-A");
+    git(repo, "commit", "-q", "-m", "second");
+    const error = await joinBranches({ base: "main", branch: "late", members: [{ head: "first" }, { head: "second" }] }, { cwd: repo }).catch((fault: unknown) => String(fault));
+    const made = /The join is the commit ([0-9a-f]{40})$/.exec(String(error))?.[1] ?? "";
+    expect(git(repo, "merge-base", "--is-ancestor", first, made)).toBe("");
+  });
+
+  it("refuses the merge programs of the configuration with the option, and starts none of them", async () => {
+    const { repo } = repos;
+    branch(repo, "first", "first.ts", lines("first"));
+    const input = { base: "main", members: [{ head: "first" }], refuseMergeDrivers: true };
+    expect((await joinBranches(input, { cwd: repo })).left).toBe(0);
+    git(repo, "config", "merge.mine.driver", "touch secret");
+    await expect(joinBranches(input, { cwd: repo })).rejects.toThrow(/^the join refuses the merge programs of the configuration: merge\.mine\.driver$/);
+  });
+
+  it("leaves a member with a wrong name out with the option, and joins the others", async () => {
+    const { repo } = repos;
+    branch(repo, "first", "first.ts", lines("first"));
+    const members = [{ head: "gone", name: "#1" }, { head: "--all" }, { head: "first" }];
+    const made = await joinBranches({ base: "main", members, leaveFaults: true }, { cwd: repo });
+    expect(made).toMatchObject({ left: 2, members: [{ name: "first", outcome: "joined" }], faults: [{ name: "#1", reason: expect.stringContaining("gone") }, { name: "--all", reason: expect.stringContaining("must not start") }] });
+    await expect(joinBranches({ base: "main", members }, { cwd: repo })).rejects.toThrow(/gone/);
+    const stop = new AbortController();
+    stop.abort();
+    await expect(joinBranches({ base: "main", members, leaveFaults: true }, { cwd: repo, signal: stop.signal })).rejects.toThrow(/aborted/);
+  });
+
+  it("gives the variables of the caller to each git command, and names a conflict with the characters of its path", async () => {
+    const { repo } = repos;
+    const path = 'same "é"\t.ts';
+    branch(repo, "first", path, lines("first"));
+    branch(repo, "second", path, lines("second"));
+    const env = { GIT_COMMITTER_DATE: "2001-02-03T04:05:06Z", GIT_COMMITTER_NAME: "Joiner", GIT_COMMITTER_EMAIL: "joiner@example.invalid" };
+    const made = await joinBranches({ base: "main", branch: "join-5", members: [{ head: "first" }, { head: "second" }] }, { cwd: repo, env });
+    expect(made.members[1]).toMatchObject({ outcome: "conflict", conflicts: [path] });
+    expect(git(repo, "log", "-1", "--format=%cn %ct", "join-5").trim()).toBe("Joiner 981173106");
+    expect(git(repo, "reflog", "show", "--format=%gn", "-1", "join-5").trim()).toBe("Joiner");
+  });
+
   it("starts no hook", async () => {
     const { repo } = repos;
     branch(repo, "first", "first.ts", lines("first"));
@@ -118,8 +171,12 @@ describe("git.join.make", () => {
       expect(joins[1]?.status.code).toBe(SpanStatusCode.ERROR);
       expect(joins[1]?.attributes).toMatchObject({ [outcome]: "failed", [errorType]: "GitError" });
       expect(JSON.stringify(spans.map((span) => [span.attributes, span.status, span.events]))).not.toContain("secret");
-      const points = (await capture.metricPoints()).filter((point) => point.name === JOIN_BRANCHES_COUNTER);
+      const all = await capture.metricPoints();
+      const points = all.filter((point) => point.name === JOIN_BRANCHES_COUNTER);
       expect(points.map((point) => String(point.attributes[outcome])).sort()).toEqual(["conflict", "joined"]);
+      const steps = all.filter((point) => point.name === GIT_STEP_DURATION).map(({ attributes }) => [GIT_STEP_ATTRIBUTES.step, GIT_STEP_ATTRIBUTES.outcome, GIT_STEP_ATTRIBUTES.errorType].map((key) => attributes[key]));
+      expect(steps).toHaveLength(5);
+      expect(steps).toEqual(expect.arrayContaining([["git.join_branches", "part", undefined], ["git.join_branches", "failed", "GitError"], ["git.join_branches.member", "joined", undefined], ["git.join_branches.member", "conflict", undefined], ["git.join_branches.member", "failed", "GitError"]]));
     } finally {
       context.disable();
       unregister();
