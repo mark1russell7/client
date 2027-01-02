@@ -46,9 +46,9 @@ describe("patternSteps", () => {
   });
 
   it.each(["(?:){1000000000}", "(a?){1000000000}", "(?:(?:){0,1000000}){1000000}"])("ends soon for %s", (pattern) => {
-    const start = performance.now();
+    const start = Date.now();
     expect(tooLong(pattern, "b")).toBe(true);
-    expect(performance.now() - start).toBeLessThan(5_000);
+    expect(Date.now() - start).toBeLessThan(5_000);
   });
 
   it("the count grows with the work of a long pattern and of a long text", () => {
