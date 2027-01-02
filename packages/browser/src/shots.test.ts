@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { QuietRequest } from "./network.js";
-import { SHOT_IDLE_MS, SHOT_LOAD_MS, takeShots, type PageShot, type ShotBrowser, type ShotFailure } from "./shots.js";
+import { SHOT_CLOSE_EVENT, SHOT_IDLE_MS, SHOT_LOAD_MS, takeShots, type PageShot, type ShotBrowser, type ShotFailure, type ShotPage } from "./shots.js";
 
 const SITE = "http://127.0.0.1:1";
 
@@ -45,6 +45,15 @@ function falseBrowser(status: (url: string) => number | null, paint: (path: stri
   };
   return { seen, launch: async () => browser };
 }
+
+/** This function gives the browser with more parts of each page. */
+const changed = (browser: ShotBrowser, more: Partial<ShotPage>): ShotBrowser => ({
+  ...browser,
+  newContext: async (options) => {
+    const context = await browser.newContext(options);
+    return { ...context, newPage: async () => ({ ...(await context.newPage()), ...more }) };
+  },
+});
 
 const capture = captureTelemetry();
 let unregister: () => void = () => undefined;
@@ -188,6 +197,70 @@ describe("takeShots", () => {
     expect([first.seen.pages.length, first.seen.closed]).toEqual([1, 1]);
     const later = falseBrowser((url) => (url.includes("/b/") ? refused() : 200));
     expect(await takeShots([shot("a"), shot("b"), shot("c")], { site: SITE, launch: later.launch })).toMatchObject({ taken: 2, away: false, failures: [{ kind: "away" }] });
+  });
+
+  it.each(["ERR_NAME_NOT_RESOLVED", "ERR_ADDRESS_UNREACHABLE", "ERR_CONNECTION_RESET", "ERR_CONNECTION_TIMED_OUT", "ERR_TIMED_OUT", "ERR_INTERNET_DISCONNECTED", "ERR_EMPTY_RESPONSE", "ERR_PROXY_CONNECTION_FAILED"])(
+    "stops at the first shot for the error %s of the connection",
+    async (code) => {
+      const { seen, launch } = falseBrowser(() => {
+        throw new Error(`page.goto: net::${code} at ${SITE}/`);
+      });
+      expect(await takeShots([shot("a"), shot("b"), shot("c")], { site: SITE, launch })).toMatchObject({ taken: 0, away: true, failures: [{ kind: "away" }] });
+      expect(seen.pages).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    ["the site gave no answer", "about:blank", "away", 1],
+    ["the page does not tell its address", undefined, "away", 1],
+    ["the site answered, and the page loads for too long", `${SITE}/pages/a/`, "failed", 2],
+  ] as const)("reads a time-out of the load: %s", async (_case, address, kind, pages) => {
+    const late = Object.assign(new Error("page.goto: Timeout 30000ms exceeded."), { name: "TimeoutError" });
+    const { seen, launch } = falseBrowser(() => {
+      throw late;
+    });
+    const withAddress = async (): Promise<ShotBrowser> => changed(await launch(), { url: address === undefined ? undefined : () => address });
+    expect(await takeShots([shot("a"), shot("b")], { site: SITE, launch: withAddress })).toMatchObject({ taken: 0, away: kind === "away", failures: Array.from({ length: pages }, () => ({ kind })) });
+    expect(seen.pages).toHaveLength(pages);
+  });
+
+  it("does not count an error of a loaded page as a site with no answer", async () => {
+    const { launch } = falseBrowser(
+      () => 200,
+      () => {
+        throw Object.assign(new Error("page.screenshot: Timeout: net::ERR_CONNECTION_RESET"), { name: "TimeoutError" });
+      },
+    );
+    expect(await takeShots([shot("a"), shot("b")], { site: SITE, launch })).toMatchObject({ away: false, failures: [{ kind: "failed" }, { kind: "failed" }] });
+  });
+
+  it("gives the files and the failures of a plan when the browser stops in the middle of it", async () => {
+    const { launch } = falseBrowser(() => 200);
+    let contexts = 0;
+    const result = await takeShots([shot("a"), shot("b"), shot("c")], {
+      site: SITE,
+      launch: async () => {
+        const browser = await launch();
+        const gone = async (): Promise<never> => Promise.reject(new Error("browser has been closed"));
+        return { newContext: async (options) => (++contexts > 1 ? gone() : browser.newContext(options)), close: gone };
+      },
+    });
+    expect(result).toMatchObject({ taken: 1, away: false, failures: ["b", "c"].map((name) => ({ shot: shot(name), kind: "failed", reason: "browser has been closed" })) });
+    expect((await capture.spans()).find(({ name }) => name === "browser shots")!.events.map(({ name }) => name)).toEqual([SHOT_CLOSE_EVENT]);
+  });
+
+  it("keeps a shot whose context does not close, and takes the next one", async () => {
+    const { launch } = falseBrowser(() => 200);
+    const result = await takeShots([shot("a"), shot("b")], {
+      site: SITE,
+      launch: async () => {
+        const browser = await launch();
+        return { ...browser, newContext: async (options) => ({ ...(await browser.newContext(options)), close: async () => Promise.reject(new Error("no close")) }) };
+      },
+    });
+    expect(result).toEqual({ taken: 2, failures: [], away: false });
+    const shots = (await capture.spans()).filter(({ name }) => name === "browser shot");
+    expect(shots.map(({ events }) => events.map(({ name }) => name))).toEqual([[SHOT_CLOSE_EVENT], [SHOT_CLOSE_EVENT]]);
   });
 
   it("makes one span for the plan and one child for each shot, with the cause and with no address", async () => {

@@ -208,9 +208,9 @@ const plan = [
 const { taken, failures, away } = await takeShots(plan, { site: "http://127.0.0.1:8080", launch: () => launchChromium(chromium) });
 ```
 
-- The function writes each file in one step. A shot that fails keeps its old file, and the next shot starts.
+- The function writes each file in one step. A shot that fails keeps its old file, and the next shot starts. When the browser stops in the middle of the plan, the result has each file and each failure.
 - With `answer: "ok"`, a page with a bad status gives no file. With no value, the shot shows the error page.
-- `away` is true when the site does not answer the first shot. Then the function does not try the other shots.
+- `away` is true when the site does not answer the first shot. Examples are a refused connection, a name that does not exist, and no answer before the time limit. Then the function does not try the other shots.
 - `failures` has the shot, the kind (`status`, `away` or `failed`) and one line for a person. `onFailure` gets each one when it occurs.
 - With an SDK of OpenTelemetry, the plan is one span, `browser shots`, with one child `browser shot` for each shot. No span has an address.
 - After its load, a page gets `idleMs` (6 seconds) to read its data. The wait ends early when the page has no open request for 500 milliseconds.
