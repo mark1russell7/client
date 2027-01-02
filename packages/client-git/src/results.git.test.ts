@@ -60,6 +60,10 @@ describe("git.stash.pop and git.stash.apply", () => {
     expect(readFileSync(join(repo, "conflict.txt"), "utf8")).toBe("work\n");
   });
 
+  it("give applied: false outside a repository", async () => {
+    for (const name of ["pop", "apply"]) expect(await call(["git", "stash", name], { cwd: repos.base })).toMatchObject({ applied: false, ref: "stash@{0}" });
+  });
+
   it("tell a conflict of the stash, and not a conflict that was there before", async () => {
     writeFileSync(join(repo, "a.txt"), "stashed\n");
     git(repo, "stash", "push", "-q");

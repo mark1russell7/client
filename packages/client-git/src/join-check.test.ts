@@ -321,6 +321,17 @@ describe("git.join.check", () => {
     expect(await check({ ...input, cwd: join(repos.repo, "code") })).toEqual(result);
   });
 
+  it("compares a join with a target that has no text file and no common history", async () => {
+    member("one", { "one.ts": text("one") });
+    joinOf("one");
+    git(repos.repo, "checkout", "-q", "--orphan", "apart");
+    git(repos.repo, "rm", "-rfq", ".");
+    commit("apart", { "empty.ts": "" });
+    const result = await check({ target: "apart", members: [{ head: "one", base: "main" }] });
+    expect(result.members[0]).toMatchObject({ added: 30, missing: 30, removals: [] });
+    expect(result.held).toBe(1);
+  });
+
   it("reads the file names and the configuration of each repository", async () => {
     // A configuration with other prefixes, and names that git quotes or reads as a pathspec
     git(repos.repo, "config", "diff.noprefix", "true");

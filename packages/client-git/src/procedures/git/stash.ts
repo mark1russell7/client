@@ -28,14 +28,14 @@ import type {
 
 /**
  * True when the command stopped on a conflict of the stash: the index has files with conflicts, and it had none before. The
- * words of git do not tell it, because a file name can hold the word "conflict" and the language of git can be another one.
+ * words of git do not tell it: a file name can hold the word "conflict", and git can speak another language.
  */
 async function isConflict(error: unknown, before: readonly string[], run: GitRunOptions): Promise<boolean> {
-  return error instanceof GitError && before.length === 0 && (await conflictedFiles(run)).length > 0;
+  return error instanceof GitError && before.length === 0 && (await conflictsNow(run)).length > 0;
 }
 
-/** The files with conflicts before the command. Outside a repository there are none, and the command itself gives the error. */
-async function conflictsBefore(run: GitRunOptions): Promise<readonly string[]> {
+/** The files with conflicts at this time. Outside a repository there are none, and the command of the stash itself fails. */
+async function conflictsNow(run: GitRunOptions): Promise<readonly string[]> {
   return conflictedFiles(run).catch((error: unknown) => {
     failure(error);
     return [];
@@ -142,7 +142,7 @@ export async function gitStashPush(input: GitStashPushInput, ctx: GitContext = {
 export async function gitStashPop(input: GitStashPopInput, ctx: GitContext = {}): Promise<GitStashPopOutput> {
   const run = { cwd: input.cwd || process.cwd(), signal: ctx.signal };
   const ref = stashRef(input.index);
-  const before = await conflictsBefore(run);
+  const before = await conflictsNow(run);
 
   try {
     await git(["stash", "pop", gitArg("ref", ref)], run);
@@ -163,7 +163,7 @@ export async function gitStashPop(input: GitStashPopInput, ctx: GitContext = {})
 export async function gitStashApply(input: GitStashApplyInput, ctx: GitContext = {}): Promise<GitStashApplyOutput> {
   const run = { cwd: input.cwd || process.cwd(), signal: ctx.signal };
   const ref = stashRef(input.index);
-  const before = await conflictsBefore(run);
+  const before = await conflictsNow(run);
 
   try {
     await git(["stash", "apply", gitArg("ref", ref)], run);

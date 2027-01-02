@@ -240,8 +240,11 @@ async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: P
   } catch (e) {
     return { outcome: "failed", why: `git: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160), ...moved };
   } finally {
-    // A folder that stays is no fault of the test: the system cleans its temporary folder
-    if (made !== undefined) await rm(made, { recursive: true, force: true }).catch(() => undefined);
+    try {
+      if (made !== undefined) await rm(made, { recursive: true, force: true });
+    } catch {
+      // A folder that stays is no fault of the test: the system cleans its temporary folder
+    }
   }
 }
 

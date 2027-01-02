@@ -221,16 +221,27 @@ function isAlive(pid: number): boolean {
   }
 }
 
+/** The names in a folder. A temporary folder that this process cannot list gives none. */
+async function namesIn(folder: string): Promise<string[]> {
+  try {
+    return await readdir(folder);
+  } catch {
+    return [];
+  }
+}
+
 /** This function removes the folders of processes that ended with no cleanup, for example after SIGKILL. */
 async function removeOldSetups(parent: string): Promise<void> {
-  for (const name of await readdir(parent).catch(() => [])) {
+  for (const name of await namesIn(parent)) {
     const pid = SETUP_NAME.exec(name)?.[1];
     if (pid === undefined || isAlive(Number(pid))) continue;
     const folder = join(parent, name);
-    const stat = await lstat(folder).catch(() => undefined);
-    if (stat === undefined || !isOurs(stat.uid) || Date.now() - stat.mtimeMs < OLD_SETUP_MS) continue;
-    // Another process can remove it at the same time
-    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+    try {
+      const stat = await lstat(folder);
+      if (isOurs(stat.uid) && Date.now() - stat.mtimeMs >= OLD_SETUP_MS) await rm(folder, { recursive: true, force: true });
+    } catch {
+      // Another process can remove it at the same time
+    }
   }
 }
 
@@ -246,7 +257,8 @@ export function removeGitRootSetup(): void {
 
 async function makeSetup(): Promise<GitRootSetup> {
   try {
-    if (setupFolder !== undefined) await rm(setupFolder, { recursive: true, force: true }).catch(() => undefined);
+    // A folder that stays is no fault of the call: the sweep of a later process removes it
+    if (setupFolder !== undefined) await Promise.allSettled([rm(setupFolder, { recursive: true, force: true })]);
     const folder = await mkdtemp(join(tmpdir(), `procedures-git-root-${process.pid}-`));
     setupFolder = folder;
     process.off("exit", removeGitRootSetup);
