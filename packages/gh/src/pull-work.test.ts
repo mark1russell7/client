@@ -82,6 +82,12 @@ describe("gh.pr.restack", () => {
     expect(calls.map((c) => c.args.slice(0, 2))).toEqual([["pr", "view"], ["pr", "list"]]);
   });
 
+  it("plans no step for a merged parent from a fork with the branch main", async () => {
+    const { calls, call } = fake({ number: 9, state: "MERGED", headRefName: "main", baseRefName: "main", headRefOid: HEAD, isCrossRepository: true }, OPEN);
+    expect(await call("gh.pr.restack", { pr: "9" })).toMatchObject({ steps: [] });
+    expect(calls[0]?.args.at(-1)).toContain("isCrossRepository");
+  });
+
   it("gives no rebase before the merge, and an error for an answer with no parent", async () => {
     const parent = { number: 1, state: "OPEN", headRefName: "a", baseRefName: "main", headRefOid: HEAD };
     expect(await fake(parent, OPEN).call("gh.pr.restack", { pr: "1" })).toMatchObject({ steps: [{ pr: 2, rebase: null, push: null }] });

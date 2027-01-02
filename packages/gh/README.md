@@ -445,7 +445,7 @@ These entries hold the rules of the procedures above. They have pure functions o
 | `@procedures/gh/rollup` | `readRollupState` gives the state of a commit from all the pages of its checks. `rollupPageRequest` and `extractRollupPage` are the request and the answer of one page. The caller gives the send of a GraphQL request. |
 | `@procedures/gh/late-reads` | `lateRead` reads a fact again until GitHub gives it, or tells why there is none. `readMergeable`, `readCommitPulls`, `readHeadChecks` and `readPushRun` are its reads. |
 | `@procedures/gh/incidents` | `readIncidents` and `openIncident` read the incidents of GitHub. `incidentLookup` reads them one time, at its first use. The caller gives the send of the request. |
-| `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
+| `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. A parent from a fork has no children. `commandText` gives a command for a shell, with each word in quotes when necessary. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
 | `@procedures/gh/green-skips` | `greenSkipOf` finds the skipped jobs of a green run. `countGreenSkips` and `longestSkipStreak` count them over many runs. |
 | `@procedures/gh/hot-spots` | `rankHotSpots` ranks the files that many pull requests change. `prCommitsOf` reads the log of git in `PR_LOG_FORMAT`. |
 | `@procedures/gh/run-reads` | `runRead` gives the REST path of a `gh run list` or a `gh run view`. `readRuns` gives the answer in the form of `gh --json`. |

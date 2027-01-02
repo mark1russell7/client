@@ -7,6 +7,8 @@
  * because a squash merge leaves the commits of the parent in the child.
  */
 
+import { escapeShell } from "@mark1russell7/text/shell";
+
 /** One open PR, as `gh pr list --json` gives it. */
 export interface StackRow {
   readonly number: number;
@@ -133,7 +135,7 @@ export function moveBaseArgs(repo: string | undefined, number: number, base: str
 }
 
 /** The fields of the read of one parent PR. */
-export const PARENT_FIELDS: string = "number,state,headRefName,baseRefName,headRefOid";
+export const PARENT_FIELDS: string = "number,state,headRefName,baseRefName,headRefOid,isCrossRepository";
 
 /** The arguments of the read of the parent PR (a number, a branch or a URL). */
 export function parentViewArgs(repo: string | undefined, parent: string): string[] {
@@ -148,6 +150,8 @@ export interface ParentPr {
   readonly baseRefName: string;
   /** The head commit of the parent when it merged. A squash merge leaves its commits in each child. */
   readonly headRefOid: string;
+  /** True for a PR from a fork: its head branch is not in the repository, so it has no children. Absent when the read did not ask for it. */
+  readonly isCrossRepository?: boolean;
 }
 
 /** This function reads the JSON of `gh pr view` of the parent. It gives the parent, or a line that tells why not. */
@@ -158,11 +162,11 @@ export function parseParent(stdout: string): { readonly parent: ParentPr } | { r
   } catch {
     return { problem: "gh pr view gave an answer that is not JSON" };
   }
-  const { number, state, headRefName, baseRefName, headRefOid } = json ?? {};
+  const { number, state, headRefName, baseRefName, headRefOid, isCrossRepository } = json ?? {};
   if (typeof number !== "number" || typeof state !== "string" || typeof headRefName !== "string" || typeof baseRefName !== "string" || typeof headRefOid !== "string") {
     return { problem: "gh pr view gave no number, state, branches or head of the PR" };
   }
-  return { parent: { number, state, headRefName, baseRefName, headRefOid } };
+  return { parent: { number, state, headRefName, baseRefName, headRefOid, ...(typeof isCrossRepository === "boolean" ? { isCrossRepository } : {}) } };
 }
 
 /** The steps for one child after or before the parent merges. */
@@ -171,7 +175,7 @@ export interface ChildStep {
   readonly branch: string;
   /** The `gh pr edit` arguments that move the child to the base of the parent. */
   readonly move: readonly string[];
-  /** The git arguments of the rebase, or null while the parent is open: a rebase waits for the merge. */
+  /** The git arguments of the rebase. Null while the parent is open, because a rebase waits for the merge. Null for a child from a fork. */
   readonly rebase: readonly string[] | null;
   /** The git arguments of the push after the rebase, or null with the rebase. */
   readonly push: readonly string[] | null;
@@ -183,20 +187,26 @@ export interface ChildStep {
  * child needs a rebase: `git rebase --onto origin/<base> <old head of the parent> <child>`, then a push with the lease.
  * The lease alone passes after a fetch of the shared clone. `--force-if-includes` refuses the push while the child lacks a commit of origin.
  * A parent that is closed with no merge gives no rebase: its commits are not on the base.
+ *
+ * - A parent from a fork gives no step. Its head branch can have the name of a branch of the repository, for example `main`.
+ * - A child from a fork gets its move only. Its branch is not on `origin`, and a push there writes a branch of the same name.
  */
 export function retargetPlan(rows: readonly StackRow[], parent: ParentPr, repo?: string): ChildStep[] {
-  const self: StackRow = { number: parent.number, headRefName: parent.headRefName, baseRefName: parent.baseRefName, title: "", isDraft: false, isCrossRepository: false };
+  const self: StackRow = { number: parent.number, headRefName: parent.headRefName, baseRefName: parent.baseRefName, title: "", isDraft: false, isCrossRepository: parent.isCrossRepository === true };
   const merged = parent.state === "MERGED";
   return childrenOf(rows, self).map((c) => ({
     number: c.number,
     branch: c.headRefName,
     move: moveBaseArgs(repo, c.number, parent.baseRefName),
-    rebase: merged ? ["rebase", "--onto", `origin/${parent.baseRefName}`, parent.headRefOid, c.headRefName] : null,
-    push: merged ? ["push", "--force-with-lease", "--force-if-includes", "origin", `${c.headRefName}:refs/heads/${c.headRefName}`] : null,
+    rebase: merged && !c.isCrossRepository ? ["rebase", "--onto", `origin/${parent.baseRefName}`, parent.headRefOid, c.headRefName] : null,
+    push: merged && !c.isCrossRepository ? ["push", "--force-with-lease", "--force-if-includes", "origin", `${c.headRefName}:refs/heads/${c.headRefName}`] : null,
   }));
 }
 
-/** The text of a git command for a person to run: the words joined. */
+/**
+ * This function gives the text of a command for a person to run in a POSIX shell. Each word with a special character is in quotes. Git
+ * permits `;`, `$` and `(` in the name of a branch, so a name with no quotes can start a command.
+ */
 export function commandText(program: string, args: readonly string[]): string {
-  return [program, ...args].join(" ");
+  return [program, ...args].map(escapeShell).join(" ");
 }
