@@ -57,8 +57,10 @@ export default geoModule;
  * gives `createHostFetch()` of `@procedures/http`, so the host policy examines each `baseUrl`.
  *
  * ```ts
- * createRegistry(createGeoModule({ fetch: createHostFetch() }));
+ * createRegistry(createGeoModule({ fetch: createHostFetch({ requestSpans: false }) }));
  * ```
+ *
+ * The transport of this package makes the client span of each request, so the fetch makes none.
  */
 export function createGeoModule(options: GeoProceduresOptions = {}): ProcedureModule {
   if (options.fetch === undefined && options.pace === undefined) return geoModule;

@@ -1,6 +1,7 @@
 ---
 "@procedures/http": minor
 "@procedures/sink": patch
+"@procedures/bundle-assistant": patch
 ---
 
 Each HTTP request has a client span, a duration metric and a trace header, and six faults of bodies and redirects are gone.
@@ -13,7 +14,7 @@ Each HTTP request has a client span, a duration metric and a trace header, and s
 - The parser of server-sent events reads each character one time. Before, one long event in small pieces cost quadratic time.
 - The new option `maxItemBytes` is the maximum of `maxLineBytes` and `maxEventBytes` of each input. The default is 10 MiB.
 - The span contains the look-up of the host name. A name with no address gives a span with the code of the resolver, for example `ENOTFOUND`.
-- `@procedures/sink` continues to make its own client span, with the template of the route, so each request counts one time. A host that gives its own `createHostFetch()` to the sink sets `requestSpans: false`.
+- `@procedures/sink` continues to make its own client span, with the template of the route, so each request counts one time. The module of `geo` in `@procedures/bundle-assistant` does the same. A host that gives its own `createHostFetch()` to the sink or to `geo` sets `requestSpans: false`.
 
 Two parts do not change here. The address parser stays a local copy, because the shared package for network addresses has no release. The mutation lane of this package comes in a change of its own.
 

@@ -2,9 +2,10 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { createRegistry } from "@procedures/client";
+import { SpanKind } from "@opentelemetry/api";
+import { createRegistry, invokePath } from "@procedures/client";
 import { describeCallTelemetry } from "@procedures/client/testing";
-import { bundleAssistantModule } from "./module.js";
+import { bundleAssistantModule, mcpHostModules } from "./module.js";
 
 /** A text of the caller that no telemetry can hold */
 const SECRET = "zq-private";
@@ -21,3 +22,25 @@ describeCallTelemetry(
     ],
   },
 );
+
+describe("a request of geo with mcpHostModules", () => {
+  const capture = captureTelemetry();
+  let unregister: () => void;
+  beforeAll(() => {
+    unregister = capture.register();
+  });
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+  });
+
+  it("has one client span: the transport of geo makes it, and the fetch of the host makes none", async () => {
+    const registry = createRegistry(...mcpHostModules, bundleAssistantModule);
+    // A name of the domain .invalid has no address, so no request leaves this computer
+    const input = { query: "x", userAgent: "test/1.0", baseUrl: "http://geocoder.invalid" };
+    await expect(invokePath(["geo", "geocode"], input, { registry })).rejects.toThrow();
+    const clients = (await capture.spans()).filter((span) => span.kind === SpanKind.CLIENT);
+    expect(clients.map((span) => span.attributes["server.address"])).toEqual(["geocoder.invalid"]);
+    expect(clients[0]!.instrumentationScope.name).not.toBe("@procedures/http");
+  }, 30_000);
+});

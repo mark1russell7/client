@@ -192,7 +192,7 @@ const soil = await client.exec(["geo", "soilAtPoint"], { lat: 44.9, lon: -69.2, 
 - A `fetch` of `createHostFetch()` sends no POST by default. A host that gives `geo.soilAtPoint` names the host in the option `readOnlyPost`:
 
 ```ts
-createGeoModule({ fetch: createHostFetch({ readOnlyPost: ["sdmdataaccess.sc.egov.usda.gov"] }) });
+createGeoModule({ fetch: createHostFetch({ readOnlyPost: ["sdmdataaccess.sc.egov.usda.gov"], requestSpans: false }) });
 ```
 
 - An empty list of components has two causes: no map unit at the point, or a map unit with no major component. The answer does not tell which one.
@@ -422,8 +422,10 @@ A Node host that serves other callers gives `createHostFetch()` of `@procedures/
 import { createHostFetch } from "@procedures/http";
 import { createGeoModule } from "@procedures/geo/module";
 
-const registry = createRegistry(createGeoModule({ fetch: createHostFetch({ allow: ["osrm.lan:5000"] }) }));
+const registry = createRegistry(createGeoModule({ fetch: createHostFetch({ allow: ["osrm.lan:5000"], requestSpans: false }) }));
 ```
+
+The transport of this package makes the client span of each request. `requestSpans: false` stops a second span of the same request.
 
 `mcpHostModules` of `@procedures/bundle-assistant` has a module of `geo` with this `fetch`. The dev-tools server uses it. A refusal is `FORBIDDEN` with the reason `host-not-allowed`.
 

@@ -56,8 +56,11 @@ export const bundleAssistantModules: readonly ProcedureModule[] = [icsModule, ma
 /** The `fetch` of `mcpHostModules`: the default host policy of `@procedures/http`. */
 const hostFetch = createHostFetch();
 
-/** The `fetch` of `geo` in `mcpHostModules`: the default host policy, and a POST that only reads to the one host of `geo.soilAtPoint`. */
-const geoHostFetch = createHostFetch({ readOnlyPost: [SOIL_DATA_ACCESS_HOST] });
+/**
+ * The `fetch` of `geo` in `mcpHostModules`: the default host policy, and a POST that only reads to the one host of `geo.soilAtPoint`.
+ * The transport of `geo` makes the client span of each request, so this fetch makes none.
+ */
+const geoHostFetch = createHostFetch({ readOnlyPost: [SOIL_DATA_ACCESS_HOST], requestSpans: false });
 
 /**
  * The modules of `geo` and `ics` with the default host policy of `@procedures/http`, for an MCP
