@@ -24,11 +24,14 @@
  * configuration of the host (system and global) applies: its programs are programs of the host.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
 import { join, resolve } from "node:path";
 import { InvocationError, permitsEffects, type Capability, type ProcedurePath } from "@procedures/client";
-import { runCommand } from "@procedures/shell/command";
-import { exists, gitRootSetup, noProgramConfig, parseConfigList, refusedConfigKeys, startsProgram } from "./root.js";
+import { exists } from "../../disk.js";
+import { currentGitLimits, limits } from "./context.js";
+import { examineGit, forgetWhenStopped } from "./examination.js";
+import { gitRootSetup, noProgramConfig, parseConfigList, refusedConfigKeys, startsProgram } from "./root.js";
+
+export { currentGitLimits } from "./context.js";
 
 /** The limits of one call of a git procedure. */
 export interface GitLimits {
@@ -41,8 +44,6 @@ export interface GitLimits {
   /** The examinations of the repositories, by working folder. One call examines a folder one time. */
   readonly examined: Map<string, Promise<void>>;
 }
-
-const limits = new AsyncLocalStorage<GitLimits>();
 
 /** This function gives the limits of a capability for git. */
 export function gitLimitsOf(capability: Capability<unknown> | undefined): { noProgram: boolean; noLazyFetch: boolean } {
@@ -60,11 +61,6 @@ export function underGitLimits<T>(capability: Capability<unknown> | undefined, p
   const { noProgram, noLazyFetch } = gitLimitsOf(capability);
   if (!noProgram && !noLazyFetch) return handler();
   return limits.run({ noProgram, noLazyFetch, procedure, examined: new Map() }, handler);
-}
-
-/** This function gives the limits of the current call, or undefined without limits. */
-export function currentGitLimits(): GitLimits | undefined {
-  return limits.getStore();
 }
 
 /** The refusal of a call that cannot start a program. */
@@ -93,7 +89,7 @@ export function remoteUrlUnderGitLimits(url: string): string {
 export async function examineForLimits(current: GitLimits, cwd: string, env: Record<string, string | undefined>, hooks: string): Promise<void> {
   // The examination does not fetch, also when the call can
   const examine = (args: string[], input?: string) =>
-    runCommand("git", { args: [...noProgramConfig(hooks, "always"), ...args], cwd, env: { ...env, GIT_NO_LAZY_FETCH: "1" }, input });
+    examineGit({ args: [...noProgramConfig(hooks, "always"), ...args], cwd, env: { ...env, GIT_NO_LAZY_FETCH: "1" }, input });
 
   // With the files that the configuration includes: each entry has the scope of the file that includes it
   const config = await examine(["config", "--list", "--show-scope", "-z"]);
@@ -132,6 +128,7 @@ export async function limitedGitCommand(
   if (examined === undefined) {
     examined = examineForLimits(current, folder, env ?? {}, files.hooks);
     current.examined.set(folder, examined);
+    forgetWhenStopped(current.examined, folder);
   }
   await examined;
   return { args: [...noProgramConfig(files.hooks, "always"), ...command.args], cwd: command.cwd, env };

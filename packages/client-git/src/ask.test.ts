@@ -60,6 +60,10 @@ describe("askGit", () => {
     expect(JSON.stringify([record?.body, record?.attributes, (await capture.spans()).map((span) => span.attributes)])).not.toMatch(/a-private-argument|no-such-option/);
   });
 
+  it("gives no for a folder that is gone and for a file, and does not throw", async () => {
+    for (const cwd of ["gone", "repo/a.txt", "repo/a.txt/below"]) expect(await askGit(["status"], { cwd: join(repos.base, cwd) }), cwd).toEqual({ kind: "no" });
+  });
+
   it("gives a git that passes its time limit, and an abort, as a fault", async () => {
     const slow = ["-c", "alias.wait=!sleep 5", "wait"];
     expect(await askGit(slow, { cwd: repos.repo, timeout: 100 })).toMatchObject({ kind: "fault", fault: { end: "timeout" } });

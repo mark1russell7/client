@@ -11,9 +11,9 @@
  * The rules of a root and of a capability apply, as for each git procedure. This entry point registers no procedures.
  */
 
-import { existsSync } from "node:fs";
 import { logs, SeverityNumber } from "@opentelemetry/api";
-import { gitAnswerCode, gitTry, type GitTryResult } from "./procedures/git/run.js";
+import { isFolder } from "./disk.js";
+import { gitAnswerCode, gitStopped, gitTry, type GitTryResult } from "./procedures/git/run.js";
 import { gitSubcommand } from "./shared-tree.js";
 
 /** The scope name of the records of `askGit`. */
@@ -55,11 +55,8 @@ export interface AskGitOptions {
 
 /** This function gives the end of a git that failed, in a few words. */
 function endOf(result: GitTryResult): string {
-  if (result.timedOut) return "timeout";
-  if (result.aborted) return "aborted";
-  if (result.error !== undefined) return "no start";
-  if (result.truncated) return "too long";
-  return result.signal === undefined ? `exit code ${result.exitCode}` : `signal ${result.signal}`;
+  const stopped = gitStopped(result);
+  return stopped === undefined ? `exit code ${result.exitCode}` : stopped === "signal" ? `signal ${result.signal}` : stopped;
 }
 
 /**
@@ -73,8 +70,8 @@ function endOf(result: GitTryResult): string {
  */
 export async function askGit(args: readonly string[], options: AskGitOptions = {}): Promise<GitAnswer> {
   const { cwd, timeout, signal } = options;
-  // A folder that is gone has no checkout. The start of a program in it fails, and that error does not name the folder.
-  if (cwd !== undefined && !existsSync(cwd)) return { kind: "no" };
+  // A folder that is gone has no checkout, and a file is no folder. The start of a program in it fails.
+  if (cwd !== undefined && !isFolder(cwd)) return { kind: "no" };
   const result = await gitTry([...args], { cwd, timeout, signal, env: { ...ASK_ENV }, isAnswer: isGitAnswer });
   if (result.success) return { kind: "yes", text: result.stdout };
   if (gitAnswerCode(result) !== undefined && isGitAnswer(result)) return { kind: "no" };

@@ -21,14 +21,19 @@
  * A refusal is `FORBIDDEN` with the reason `outside-root`. Without a root, nothing changes.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
-import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import type { ProcedurePath } from "@procedures/client";
 import { inRoot, isInside, outsideRoot, realPathIsInside, resolveRoot, type ResolvedRoot } from "@procedures/fs/root";
 import { runCommand } from "@procedures/shell/command";
+import { exists } from "../../disk.js";
+import { currentGitRoot, roots } from "./context.js";
+import { examineGit, forgetWhenStopped } from "./examination.js";
+
+export { exists } from "../../disk.js";
+export { currentGitRoot, pathInGitRoot } from "./context.js";
 
 /** The root of one call of a git procedure. */
 export interface GitRoot {
@@ -40,8 +45,6 @@ export interface GitRoot {
   readonly examined: Map<string, Promise<void>>;
 }
 
-const roots = new AsyncLocalStorage<GitRoot>();
-
 /**
  * This function runs the handler of a git procedure. With a root, each `git()` call of the handler
  * stays in the root. Without a root, it only runs the handler.
@@ -50,21 +53,6 @@ export async function underGitRoot<T>(folder: string | undefined, procedure: Pro
   if (folder === undefined) return handler();
   const root = await resolveRoot(folder, "the git procedures");
   return roots.run({ root, procedure, examined: new Map() }, handler);
-}
-
-/** This function gives the root of the current call, or undefined without a root. */
-export function currentGitRoot(): GitRoot | undefined {
-  return roots.getStore();
-}
-
-/**
- * This function gives the absolute path of a path that a git procedure makes from its input, for
- * example the folder of a clone. Under a root, a path outside the root is refused.
- */
-export async function pathInGitRoot(path: string): Promise<string> {
-  const current = currentGitRoot();
-  if (current === undefined) return resolve(path);
-  return inRoot(current.root, path, current.procedure);
 }
 
 /**
@@ -190,10 +178,60 @@ let setupFolder: string | undefined;
  * the temporary folder, with an empty hooks folder and a global configuration. The configuration
  * has only the identity of the user from the global configuration of the host, so a commit works.
  * The process deletes the folder at its end (`removeGitRootSetup()`).
+ *
+ * Another program can clean the temporary folder while this process runs. Thus each call examines the files, and it makes them
+ * again when they are not whole.
  */
-export function gitRootSetup(): Promise<GitRootSetup> {
-  setup ??= makeSetup();
-  return setup;
+export async function gitRootSetup(): Promise<GitRootSetup> {
+  const first = (setup ??= makeSetup());
+  const files = await first;
+  if (await isWhole(files)) return files;
+  // Two calls can find this at the same time: only the first one makes the files again
+  if (setup === first) setup = undefined;
+  return (setup ??= makeSetup());
+}
+
+/** True when an entry of the temporary folder belongs to the user of this process. Windows has no such owner. */
+const isOurs = (uid: number): boolean => process.getuid === undefined || process.getuid() === uid;
+
+/** True when the files are there, belong to this user and have no hook: a hook of another program must not run. */
+async function isWhole({ hooks, globalConfig }: GitRootSetup): Promise<boolean> {
+  try {
+    const [folder, hooksFolder, config] = await Promise.all([lstat(dirname(hooks)), lstat(hooks), lstat(globalConfig)]);
+    if (!folder.isDirectory() || !hooksFolder.isDirectory() || !config.isFile()) return false;
+    return [folder, hooksFolder, config].every(({ uid }) => isOurs(uid)) && (await readdir(hooks)).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** The name of the folder of a process has its id: `procedures-git-root-<pid>-<random>`. */
+const SETUP_NAME = /^procedures-git-root-(\d+)-\w+$/;
+
+/** A folder of a dead process stays for this time, because the id of a process in another container tells nothing here. */
+const OLD_SETUP_MS = 24 * 60 * 60 * 1000;
+
+/** True when a process with this id runs. */
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** This function removes the folders of processes that ended with no cleanup, for example after SIGKILL. */
+async function removeOldSetups(parent: string): Promise<void> {
+  for (const name of await readdir(parent).catch(() => [])) {
+    const pid = SETUP_NAME.exec(name)?.[1];
+    if (pid === undefined || isAlive(Number(pid))) continue;
+    const folder = join(parent, name);
+    const stat = await lstat(folder).catch(() => undefined);
+    if (stat === undefined || !isOurs(stat.uid) || Date.now() - stat.mtimeMs < OLD_SETUP_MS) continue;
+    // Another process can remove it at the same time
+    await rm(folder, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 /**
@@ -208,9 +246,12 @@ export function removeGitRootSetup(): void {
 
 async function makeSetup(): Promise<GitRootSetup> {
   try {
-    const folder = await mkdtemp(join(tmpdir(), "procedures-git-root-"));
+    if (setupFolder !== undefined) await rm(setupFolder, { recursive: true, force: true }).catch(() => undefined);
+    const folder = await mkdtemp(join(tmpdir(), `procedures-git-root-${process.pid}-`));
     setupFolder = folder;
+    process.off("exit", removeGitRootSetup);
     process.once("exit", removeGitRootSetup);
+    await removeOldSetups(tmpdir());
     const hooks = join(folder, "hooks");
     await mkdir(hooks);
     const globalConfig = join(folder, "global.gitconfig");
@@ -393,20 +434,12 @@ export function refusedConfigKeys(entries: readonly ConfigEntry[], refuses: (key
 
 /** This function runs git for an examination, with the environment of the root. */
 async function examine(args: string[], cwd: string, env: Record<string, string | undefined>, hooks: string, input?: string) {
-  return runCommand("git", { args: [...safeConfig(hooks), ...args], cwd, env, input });
+  return examineGit({ args: [...safeConfig(hooks), ...args], cwd, env, input });
 }
 
 /** True when the real path of a path is in the root. A network path of another share is outside, and the check does not open it. */
 async function isInRoot(root: ResolvedRoot, path: string): Promise<boolean> {
   return realPathIsInside(root, path);
-}
-
-/** True when a file or a folder exists. */
-export async function exists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false,
-  );
 }
 
 /** True when a folder has the files of a git folder: `HEAD`, `objects` and `refs`, as a bare repository has. */
@@ -507,6 +540,7 @@ export async function confinedGitCommand(
   if (examined === undefined) {
     examined = examineRepository(current, folder, rootEnv, files.hooks);
     current.examined.set(folder, examined);
+    forgetWhenStopped(current.examined, folder);
   }
   await examined;
 
