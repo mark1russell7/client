@@ -4,6 +4,7 @@
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { inflateSync } from "node:zlib";
@@ -90,6 +91,52 @@ describe.skipIf(browser === undefined)("renderScreenshot with a real browser", (
       await expect(renderScreenshotBytes({ url: `${site}/away`, ...shot, errorPage: false })).rejects.toThrow(/did not load: The host policy refused/);
     });
   }, 120_000);
+
+  it("ends the work on a page that redirects, opens a dialog or gives no document", async () => {
+    const events = (_request: IncomingMessage, response: ServerResponse): void => {
+      response.writeHead(200, { "content-type": "text/event-stream" }).write("data: 1\n\n");
+    };
+    const green = "<body style='background:#2a6'></body>";
+    const pages: Record<string, string | ((request: IncomingMessage, response: ServerResponse) => void)> = {
+      "/green": green,
+      "/script": "<script>location.replace('/green')</script>",
+      "/meta": "<meta http-equiv=refresh content='0;url=/green'>",
+      "/dialogs": `${green}<script>alert(1);if(!confirm(2)&&prompt(3)===null)document.body.style.background='#a26'</script>`,
+      "/print": "<body onbeforeprint='alert(1)'>A page</body>",
+      "/to-empty": `${green}<script>location.href='/empty'</script>`,
+      "/empty": (_request, response) => void response.writeHead(204).end(),
+      "/file": (_request, response) => void response.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment" }).end("PK"),
+      "/events": events,
+      "/stream": "<body><script>new EventSource('/events');setTimeout(()=>document.body.style.background='#2a6',500)</script></body>",
+      "/later": "<body><script>setTimeout(()=>location.href='/timer',500)</script></body>",
+      "/timer": "<body><script>setTimeout(()=>document.body.style.background='#2a6',500)</script></body>",
+      "/again": "<body><script>setTimeout(()=>location.reload(),10)</script></body>",
+    };
+    await withSite(pages, async (site) => {
+      const folder = mkdtempSync(join(tmpdir(), "browser-ends-"));
+      try {
+        // Before, each of these pages held the session until the time limit: a limit of 20 seconds makes the fault an error
+        await withBrowserSession({ args: extra, timeout: 20_000 }, async (session) => {
+          const colorOf = async (path: string, budget?: number): Promise<string> => {
+            const output = join(folder, `${path.slice(1)}.png`);
+            await session.screenshot({ url: site + path }, output, { size: { width: 40, height: 40 }, budget });
+                        return `#${Buffer.from(readPng(readFileSync(output)).pixel).toString("hex")}`;
+          };
+          for (const path of ["/script", "/meta", "/to-empty"]) expect(await colorOf(path), path).toBe("#22aa66");
+          expect(await colorOf("/dialogs")).toBe("#aa2266");
+          expect(await colorOf("/stream", 1000)).toBe("#22aa66");
+          expect(await colorOf("/later", 1000)).toBe("#22aa66");
+          expect((await session.printPdf({ url: `${site}/print` }, join(folder, "print.pdf"))).bytes).toBeGreaterThan(0);
+          for (const path of ["/empty", "/file"]) {
+            await expect(session.screenshot({ url: site + path }, join(folder, "none.png"), { errorPage: true }), path).rejects.toThrow(`The page ${site}${path} did not load: net::ERR_ABORTED`);
+          }
+          await expect(session.screenshot({ url: `${site}/again` }, join(folder, "none.png"), { budget: 1000 })).rejects.toThrow("more than 20 documents");
+        });
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    });
+  }, 240_000);
 
   const html = "<!doctype html><html><body style='background:#2a6'><h1>Test page</h1></body></html>";
 

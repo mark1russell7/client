@@ -159,7 +159,9 @@ export class FakeBrowser implements CdpTransport {
         this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, "session-other");
         this.#emit("Target.detachedFromTarget", { sessionId: "session-other", targetId: "target-other" });
         const load = (): void => {
-          if (this.settings.noLoad !== true) this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
+          if (this.settings.noLoad === true) return;
+          this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
+          this.#emit("Page.frameStoppedLoading", { frameId: "frame" }, sessionId);
         };
         if (this.settings.loadFirst === true) load();
         this.#reply(id, { frameId: "frame", loaderId, ...(error === undefined ? {} : { errorText: error }) }, sessionId);
