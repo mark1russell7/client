@@ -30,9 +30,11 @@ type EventsChangeFeedOptions: .#EventsChangeFeedOptions
 FileProgramStore: .#FileProgramStore
 type HandlerLoader: .#HandlerLoader
 type HandlerReference: .#HandlerReference
+type HybridCloseOptions: .#HybridCloseOptions
 type HybridMode: .#HybridMode
 HybridStorage: .#HybridStorage
 type HybridStorageOptions: .#HybridStorageOptions
+ItemVersionError: .#ItemVersionError
 type JoinHintsOptions: .#JoinHintsOptions
 type LocalCopyStorage: .#LocalCopyStorage
 MemoryProgramStore: .#MemoryProgramStore
@@ -84,6 +86,7 @@ type SyncStateChange: .#SyncStateChange
 SyncStateError: .#SyncStateError
 type SyncStateStore: .#SyncStateStore
 type SyncStatus: .#SyncStatus
+SyncStoppedError: .#SyncStoppedError
 SyncedProcedureRegistry: .#SyncedProcedureRegistry
 type SyncedRegistrationOptions: .#SyncedRegistrationOptions
 type SyncedRegistryOptions: .#SyncedRegistryOptions
@@ -164,6 +167,7 @@ type QueuedOperation: .#QueuedOperation
 DEFAULT_PROGRAM_DATABASE: ./indexeddb#DEFAULT_PROGRAM_DATABASE
 type IdbFactoryLike: ./indexeddb#IdbFactoryLike
 type IdbObjectStoreLike: ./indexeddb#IdbObjectStoreLike
+type IdbOpenOptions: ./indexeddb#IdbOpenOptions
 type IdbRequestLike: ./indexeddb#IdbRequestLike
 IdbStoreConnection: ./indexeddb#IdbStoreConnection
 type IndexedDbOptions: ./indexeddb#IndexedDbOptions
@@ -205,11 +209,13 @@ DEFAULT_PROGRAM_DATABASE: ./indexeddb#DEFAULT_PROGRAM_DATABASE
 type EventSubscriber: .#EventSubscriber
 EventsChangeFeed: .#EventsChangeFeed
 type EventsChangeFeedOptions: .#EventsChangeFeedOptions
+type HybridCloseOptions: .#HybridCloseOptions
 type HybridMode: .#HybridMode
 HybridStorage: .#HybridStorage
 type HybridStorageOptions: .#HybridStorageOptions
 type IdbFactoryLike: ./indexeddb#IdbFactoryLike
 type IdbObjectStoreLike: ./indexeddb#IdbObjectStoreLike
+type IdbOpenOptions: ./indexeddb#IdbOpenOptions
 type IdbRequestLike: ./indexeddb#IdbRequestLike
 IdbStoreConnection: ./indexeddb#IdbStoreConnection
 type IndexedDbOptions: ./indexeddb#IndexedDbOptions
@@ -218,6 +224,7 @@ IndexedDbQueueStore: ./indexeddb#IndexedDbQueueStore
 IndexedDbStorage: ./indexeddb#IndexedDbStorage
 type IndexedDbStorageOptions: ./indexeddb#IndexedDbStorageOptions
 IndexedDbSyncStateStore: ./indexeddb#IndexedDbSyncStateStore
+ItemVersionError: .#ItemVersionError
 type JoinHintsOptions: .#JoinHintsOptions
 type LocalCopyStorage: .#LocalCopyStorage
 MemoryProgramStore: .#MemoryProgramStore
@@ -251,6 +258,7 @@ type SyncStateChange: .#SyncStateChange
 SyncStateError: .#SyncStateError
 type SyncStateStore: .#SyncStateStore
 type SyncStatus: .#SyncStatus
+SyncStoppedError: .#SyncStoppedError
 type TabAbortSignalLike: .#TabAbortSignalLike
 type TabChannelFactory: .#TabChannelFactory
 type TabChannelLike: .#TabChannelLike
@@ -324,6 +332,7 @@ export interface ApiStorageOptions {
     retryDelay?: Duration;
     retryFactor?: number;
     maxRetryDelay?: Duration;
+    maxRetryAfter?: Duration;
     retryJitter?: number;
     clock?: Clock;
     random?: () => number;
@@ -419,7 +428,9 @@ export declare class ConflictError extends Error {
     readonly ids: string[];
     readonly name = "ConflictError";
     readonly code = "SYNC_CONFLICT";
-    constructor(ids: string[]);
+    constructor(ids: string[], options?: {
+        readonly cause?: unknown;
+    });
 }
 
 ### .#ConflictResolution
@@ -498,6 +509,11 @@ export interface HandlerReference {
     export: string;
 }
 
+### .#HybridCloseOptions
+export interface HybridCloseOptions {
+    readonly grace?: Duration | undefined;
+}
+
 ### .#HybridMode
 export type HybridMode = "local-only" | "write-through" | "write-back" | "remote-only" | "read-only";
 
@@ -522,14 +538,17 @@ export declare class HybridStorage<T> implements CollectionStorage<T> {
     delete(id: string, options?: StorageItemWriteOptions): Promise<boolean>;
     clear(options?: StorageWriteOptions): Promise<void>;
     setBatch(written: Array<[string, T]>, options?: StorageBatchWriteOptions): Promise<void>;
-    deleteBatch(ids: string[], options?: StorageWriteOptions): Promise<number>;
+    deleteBatch(written: string[], options?: StorageWriteOptions): Promise<number>;
     syncFromRemote(): Promise<void>;
     syncToRemote(): Promise<void>;
+    dropPending(id: string): Promise<boolean>;
     flush(): Promise<void>;
     whenQueued(): Promise<void>;
+    whenStored(): Promise<void>;
     sync(): Promise<void>;
-    close(): Promise<void>;
+    close(options?: HybridCloseOptions): Promise<void>;
     getMetadata(): Promise<StorageMetadata>;
+    private get storeDirty();
     isRemoteOnline(): boolean;
     getPendingOpsCount(): number;
 }
@@ -546,6 +565,7 @@ export interface HybridStorageOptions {
     syncInterval?: Duration;
     pullInterval?: Duration;
     syncOnInit?: boolean;
+    firstSyncWait?: Duration;
     maxOfflineOps?: number;
     offlineQueue?: boolean;
     queueStore?: QueueStore;
@@ -576,6 +596,14 @@ export interface HybridStorageOptions {
     random?: () => number;
     onListenerError?: ListenerErrorHandler;
     queryPolicy?: StorageQueryPolicy;
+}
+
+### .#ItemVersionError
+export declare class ItemVersionError extends Error {
+    readonly ids: readonly string[];
+    readonly name = "ItemVersionError";
+    readonly code = "ITEM_VERSION";
+    constructor(ids: readonly string[], cause: unknown);
 }
 
 ### .#JoinHintsOptions
@@ -913,7 +941,7 @@ export type SyncDirection = "push" | "pull" | "both";
 
 ### .#SyncError
 export interface SyncError {
-    readonly operation: "load" | "push" | "pull" | "sync" | "store";
+    readonly operation: "load" | "push" | "pull" | "sync" | "store" | "read" | "feed" | "version";
     readonly error: unknown;
 }
 
@@ -960,6 +988,13 @@ export interface SyncStatus {
     syncing: boolean;
     mode?: "local-only" | "write-through" | "write-back" | "remote-only" | "read-only" | undefined;
     error?: SyncError | undefined;
+}
+
+### .#SyncStoppedError
+export declare class SyncStoppedError extends Error {
+    readonly name = "SyncStoppedError";
+    readonly code = "SYNC_STOPPED";
+    constructor(cause: "close" | "local-only");
 }
 
 ### .#SyncedProcedureRegistry
@@ -1046,6 +1081,7 @@ export interface TabCollectionOptions<T> {
     remote: () => CollectionStorage<T>;
     hybrid?: Omit<HybridStorageOptions, "local" | "capture">;
     snapshot?: boolean | TabSnapshotOptions;
+    durableCopy?: boolean;
 }
 
 ### .#TabCoordinator
@@ -1060,7 +1096,7 @@ export declare class TabCoordinator<T> {
     onRole(listener: (role: TabRole) => void): () => void;
     getStatus(): SyncStatus | undefined;
     onStatus(listener: (status: SyncStatus) => void): () => void;
-    close(): Promise<void>;
+    close(options?: HybridCloseOptions): Promise<void>;
 }
 
 ### .#TabCoordinatorOptions
@@ -1070,10 +1106,13 @@ export interface TabCoordinatorOptions<T> {
     copy: "shared" | "tab";
     remote: () => CollectionStorage<T>;
     hybrid?: Omit<HybridStorageOptions, "local" | "capture">;
+    durableCopy?: boolean;
     snapshot?: boolean | TabSnapshotOptions;
     locks?: TabLockManagerLike | null;
     channel?: TabChannelFactory | null;
     retry?: TabRetryOptions;
+    setupTimeout?: Duration;
+    ackTimeout?: Duration;
     clock?: Clock;
     random?: () => number;
     onError?: ListenerErrorHandler;
@@ -1089,7 +1128,7 @@ export declare class TabGroup {
     get collections(): string[];
     collection<T>(name: string, options?: TabCollectionOptions<T>): TabCollection<T>;
     onRole(listener: (role: TabRole) => void): () => void;
-    close(): Promise<void>;
+    close(options?: HybridCloseOptions): Promise<void>;
 }
 
 ### .#TabGroupOptions
@@ -1099,6 +1138,8 @@ export interface TabGroupOptions {
     locks?: TabLockManagerLike | null;
     channel?: TabChannelFactory | null;
     retry?: TabRetryOptions;
+    setupTimeout?: Duration;
+    ackTimeout?: Duration;
     clock?: Clock;
     random?: () => number;
     onError?: ListenerErrorHandler;
@@ -1281,6 +1322,12 @@ export interface IdbObjectStoreLike {
     }): unknown;
 }
 
+### ./indexeddb#IdbOpenOptions
+export interface IdbOpenOptions {
+    openTimeoutMs?: number;
+    clock?: Clock;
+}
+
 ### ./indexeddb#IdbRequestLike
 export interface IdbRequestLike<R = unknown> {
     readonly result: R;
@@ -1296,13 +1343,13 @@ export declare class IdbStoreConnection {
     constructor(database: string, store: string, storeOptions: {
         keyPath?: string;
         autoIncrement?: boolean;
-    }, factory: IdbFactoryLike | undefined);
+    }, factory: IdbFactoryLike | undefined, options?: IdbOpenOptions);
     run<R>(mode: "readonly" | "readwrite", work: (store: IdbObjectStoreLike, fail: (error: unknown) => void) => () => R): Promise<R>;
     close(): Promise<void>;
 }
 
 ### ./indexeddb#IndexedDbOptions
-export interface IndexedDbOptions {
+export interface IndexedDbOptions extends IdbOpenOptions {
     indexedDB?: IdbFactoryLike;
 }
 

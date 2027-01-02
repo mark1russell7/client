@@ -409,6 +409,7 @@ export interface HttpTrackerOptions {
     readonly controller: string;
     readonly face: string;
     readonly life: () => Lifecycle | null;
+    readonly server?: Pick<ProcedureServer, "exposeError"> | undefined;
 }
 
 ### .#HttpTransportConfig
@@ -609,6 +610,7 @@ export interface ServerCreateOutput {
         address: string;
     }>;
     procedureCount: number;
+    token?: string | undefined;
 }
 
 ### .#ServerDisconnectInput
