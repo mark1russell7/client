@@ -289,6 +289,10 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - The hooks `onDropped` and `onRefused` can use each operation of the storage, for example to write the value again. An error of a hook does not stop the sync. After a crash, a hook can get a write again.
 - The writes, the timers, a mode switch and `close()` do not wait for a hook. Only the promises of `sync()`, `syncFromRemote()`, `syncToRemote()` and `flush()` wait for the hooks of their own sync.
 - In the mode `write-through`, a write waits behind an older queued write that fails. It throws `PendingWriteError`, and the local copy keeps it.
+- In the modes `write-through` and `remote-only`, a direct write of an id starts after the older direct writes of that id ended. The writes of other ids do not wait.
+- The newest write of an id wins in the queue. An older write that fails later does not go in the queue for that id, and its promise resolves.
+- A refused write is undone. The local copy gets the last value that the remote or the queue took, not the value of another refused write.
+- A change that `capture` finds during the load of the queue goes in the queue, also after `close()`. The close sends it, or the queue store keeps it.
 - `dropPending(id)` takes the queued writes of an id out of the queue with no send. The local copy gets the remote value. `dropPending("*")` takes the queued clears out.
 - An error of `isTooLarge` makes the batches of `pushBatch` smaller. After 10 good sends, the limit grows again, up to `maxItems`.
 - The option `queueStore` keeps the queue. The storage writes each change to the store before the write ends.
@@ -355,7 +359,10 @@ const storage = new HybridStorage<Counter>(remote, {
   mergeFn: mergeCounters as NonNullable<HybridStorageOptions["mergeFn"]>,
 });
 ```
+
+- A throw of `mergeFn` is a conflict of that id. The sync goes on with the other ids, and then it throws `ConflictError`. Its `cause` is the error of `mergeFn`.
 - Without versions, a queued write always wins. A local value that differs from the remote value is a conflict.
+- A remote value that left the remote before the end of a direct write of its id can be old. The sync then reads the id again.
 - A pull reads a local item only when the result depends on it. A pull does not read the item of a queued write that wins.
 - With versions, the storage knows the version of each local item that it wrote or read. Then a pull reads a local item only for a conflict, or when the version is not known.
 - Without versions, a pull reads each local item without a queued write. It compares the JSON of the local item and the remote item.
@@ -390,6 +397,7 @@ With `versionOf` and the policy `merge`, a queued write also keeps its base valu
 - A write of the storage reads its base value from the local copy before the write.
 - A captured change of `capture: "observe"` has no value before it. Thus with capture, the storage keeps in memory the remote value of each id that a sync reads.
 - The option `sendBaseVersions: false` stops the expected versions. Then a queued write replaces the remote item, as before CLI-16.
+- A queued `deleteBatch` goes as one `delete` for each id with a known base version, and as one batch for the other ids. The contract of `deleteBatch` has no expected versions. With `sendBaseVersions: false`, it stays one batch.
 - A write of the mode `write-through` goes to the remote directly. It sends only the expected version of its caller.
 
 ### The overlaps of a merge
