@@ -3,7 +3,8 @@
  * Creates a transport-agnostic peer that exposes procedures
  */
 
-import { createProcedure, type Effects, type Procedure, type ProcedureContext, PROCEDURE_REGISTRY, ProcedureRegistry } from "@procedures/client";
+import { randomBytes } from "node:crypto";
+import { createProcedure, type Effects, type ProcedurePath, type Procedure, type ProcedureContext, PROCEDURE_REGISTRY, ProcedureRegistry } from "@procedures/client";
 import { wrapSchema } from "../schema.js";
 import { ServerCreateOutputSchema } from "../output-schemas.js";
 import { serverCreateInputSchema } from "../input-schemas.js";
@@ -37,14 +38,26 @@ export const serverCreateProcedure: Procedure<
     // Generate unique server ID
     const serverId = `peer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    // Default transports if not specified
+    const given = input.transports ?? [{ type: "http" as const, port: 3000 }];
+    // A host that authenticates its callers does not open a port without a token: the peer gets a
+    // new token, and the output gives it. A call in the process has no principal.
+    const ports = given.filter((transport) => transport.type !== "local");
+    const needsToken = ctx?.principal !== undefined && input.token === undefined && ports.length > 0 && ports.every((transport) => transport.token === undefined);
+    const madeToken = needsToken ? randomBytes(32).toString("base64url") : undefined;
+    const token = input.token ?? madeToken;
+
     // A server-wide token goes to each transport that has none of its own
-    const transports = (input.transports ?? [{ type: "http" as const, port: 3000 }]).map((transport) =>
-      transport.type === "local" || input.token === undefined || transport.token !== undefined
+    const transports = given.map((transport) =>
+      transport.type === "local" || token === undefined || transport.token !== undefined
         ? transport
-        : { ...transport, token: input.token }
+        : { ...transport, token }
     );
     const autoRegister = input.autoRegister ?? true;
+
+    // The peer serves no procedure that the host of the caller hides: the two rules must pass
+    const asked = input.expose ? exposeRule(input.expose) : undefined;
+    const ofHost = ctx?.expose;
+    const expose = asked && ofHost ? (path: ProcedurePath): boolean => ofHost(path) && asked(path) : (asked ?? ofHost);
 
     // Create peer with configured transports
     const peer = await createPeer({
@@ -52,7 +65,7 @@ export const serverCreateProcedure: Procedure<
       transports,
       autoRegister,
       registry,
-      ...(input.expose ? { expose: exposeRule(input.expose) } : {}),
+      ...(expose ? { expose } : {}),
     });
 
     // Start the peer
@@ -63,13 +76,14 @@ export const serverCreateProcedure: Procedure<
 
     // Get procedure count
     const procedureCount = autoRegister
-      ? registry.getAll().filter((p) => p.handler).length
+      ? registry.getAll().filter((p) => p.handler && (!expose || expose(p.path))).length
       : 0;
 
     return {
       serverId,
       endpoints: peer.getEndpoints(),
       procedureCount,
+      ...(madeToken !== undefined ? { token: madeToken } : {}),
     };
   })
   .build();

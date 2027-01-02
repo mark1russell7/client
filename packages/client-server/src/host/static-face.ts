@@ -2,8 +2,8 @@
  * The static face: the built files of a page (for example the `dist` folder of Vite) on the listener
  * of a procedures host. Thus an app with a page needs no second server and no route code of its own.
  *
- * - The face takes each `GET` and `HEAD` request under its base path. Put it last in the faces of the
- *   listener. The first face that takes a request serves it, so the procedure faces keep their paths.
+ * - The face takes each `GET` and `HEAD` request under its base path. The host gives a request first
+ *   to the face with the longer base path, so the procedure faces keep their paths.
  * - Each path stays in the root. A path that leaves the root, also through a symbolic link, gets 404.
  * - A path with no file and no extension is a route of the page. A request that accepts `text/html`
  *   gets the fallback file (`index.html`), and the router of the page shows the route. Another
@@ -22,6 +22,7 @@ import { createReadStream } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, relative, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { isInside } from "@mark1russell7/files";
 import type { HostFaceFactory } from "./faces.js";
 
@@ -145,8 +146,13 @@ function answer(res: ServerResponse, status: number, text: string, headers: Read
   res.end(text);
 }
 
+/** The code of `pipeline` when the caller closes the connection before the end of the file. */
+const PREMATURE_CLOSE = "ERR_STREAM_PREMATURE_CLOSE";
+
 /** This function sends a file, or 304 when the browser has the same file. */
-function send(req: IncomingMessage, res: ServerResponse, file: Found, headers: Readonly<Record<string, string>>): Promise<void> {
+async function send(req: IncomingMessage, res: ServerResponse, file: Found, headers: Readonly<Record<string, string>>): Promise<void> {
+  // The caller left while the face read the folder: the file does not open
+  if (res.destroyed || res.closed) return;
   const common = {
     ...headers,
     "Content-Type": contentTypeOf(file.path),
@@ -157,25 +163,19 @@ function send(req: IncomingMessage, res: ServerResponse, file: Found, headers: R
   if (req.headers["if-none-match"] === file.etag) {
     res.writeHead(304, common);
     res.end();
-    return Promise.resolve();
+    return;
   }
   res.writeHead(200, { ...common, "Content-Length": String(file.size) });
   if (req.method === "HEAD") {
     res.end();
-    return Promise.resolve();
+    return;
   }
-  return new Promise((done, fail) => {
-    const stream = createReadStream(file.path);
-    stream.on("error", (error) => {
-      res.destroy(error);
-      fail(error);
-    });
-    res.on("close", () => {
-      stream.destroy();
-      done();
-    });
-    stream.pipe(res);
-  });
+  try {
+    // The pipeline closes the file at each end: the end of the file, an error, and a caller that leaves
+    await pipeline(createReadStream(file.path), res);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== PREMATURE_CLOSE) throw error;
+  }
 }
 
 /** This function removes the slashes at the end of a path. A loop, not a regular expression, keeps the time linear. */

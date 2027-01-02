@@ -65,8 +65,10 @@ export interface ServerCreateOutput {
     type: TransportType;
     address: string;
   }>;
-  /** Number of registered procedures */
+  /** The number of the procedures that the server serves */
   procedureCount: number;
+  /** The new token of the server, when its caller had a principal and the input gave no token. Each request must send it. */
+  token?: string | undefined;
 }
 
 // =============================================================================

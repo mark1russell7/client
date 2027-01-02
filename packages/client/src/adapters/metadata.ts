@@ -9,10 +9,17 @@
  * `Authorization` header, the cookies or the upgrade of a socket. They go to the request hook and to
  * the token check, not into the metadata (roadmap R18). So a network face drops the key `auth` in
  * each case of its letters.
+ *
+ * The key `connectionId` names the connection of a call, and a live key ends with the connection of
+ * its owner. Only the WebSocket face sets it, from the socket of the call. So a network face drops it
+ * from a request, and a caller over HTTP cannot name the connection of another caller.
  */
 
 /** The metadata keys that hold credentials, in lower case. A network request does not set them. */
 const CREDENTIAL_KEYS: ReadonlySet<string> = new Set(["auth"]);
+
+/** The metadata keys that only a face sets, from the connection of the call. */
+const FACE_KEYS: ReadonlySet<string> = new Set(["connectionId"]);
 
 /** This function gives a copy of the metadata without the internal keys. */
 export function withoutInternalKeys<T extends Record<string, unknown>>(metadata: T | undefined): Partial<T> {
@@ -26,10 +33,10 @@ export function withoutInternalKeys<T extends Record<string, unknown>>(metadata:
 
 /**
  * This function tells if a key of a network request goes into the metadata of the handler. The key
- * stays out when it is internal, when it holds credentials, or when the face sets it (`reserved`).
+ * stays out when it is internal, when it holds credentials, or when a face sets it (`connectionId` and `reserved`).
  */
 export function isWireMetadataKey(key: string, reserved?: ReadonlySet<string>): boolean {
-  return !key.startsWith("__") && !CREDENTIAL_KEYS.has(key.toLowerCase()) && !(reserved?.has(key) ?? false);
+  return !key.startsWith("__") && !CREDENTIAL_KEYS.has(key.toLowerCase()) && !FACE_KEYS.has(key) && !(reserved?.has(key) ?? false);
 }
 
 /** This function gives the metadata of a network request without the internal keys, the credential keys and the `reserved` keys. */

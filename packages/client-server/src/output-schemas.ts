@@ -35,6 +35,7 @@ export const ServerCreateOutputSchema: z.ZodType<ServerCreateOutput> = lazySchem
     )
     .describe("The endpoints of the server"),
   procedureCount: z.number().describe("The number of procedures that the server serves"),
+  token: z.string().optional().describe("The new token of the server, when the input gave none and the host authenticates its callers"),
 }));
 
 export const ServerConnectOutputSchema: z.ZodType<ServerConnectOutput> = lazySchema(() => z.looseObject({

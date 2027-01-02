@@ -13,6 +13,7 @@
 
 import type { IncomingMessage } from "http";
 import type { Duplex } from "stream";
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { loop, pollSchedule, type Loop } from "@mark1russell7/service/loop";
 import type { WebSocketServer, WebSocket } from "ws";
@@ -485,8 +486,8 @@ export class WebSocketServerTransport implements ServerTransport {
     // Track connection (legacy)
     this.connections.add(ws);
 
-    // Create tracked connection with ID
-    const connectionId = `conn_${++this.connectionCounter}_${Date.now()}`;
+    // The id is random: two transports of one host do not give the same id, and a caller cannot guess the id of another one
+    const connectionId = `conn_${++this.connectionCounter}_${randomUUID()}`;
     const trackedConnection: TrackedConnection = {
       id: connectionId,
       socket: ws,

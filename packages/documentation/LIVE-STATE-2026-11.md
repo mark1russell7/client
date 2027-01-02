@@ -123,7 +123,7 @@ This table does not compare live against the store at 100 writers or on store wr
 
 ## Open questions
 
-1. `wsFace()` of `packages/client-server` calls `connectionClosed(id)` from `WebSocketServerTransport.onDisconnect`, and `metadata.connectionId` of a set names the owner. A host that uses `upgradeHandler()` itself calls it from `upgrade.transport.onDisconnect`.
+1. `wsFace()` of `packages/client-server` calls `connectionClosed(id)` from `WebSocketServerTransport.onDisconnect`, and `metadata.connectionId` of a set names the owner. Only the WebSocket face sets this key: each network face drops it from a request. The id is random. A host that uses `upgradeHandler()` itself calls it from `upgrade.transport.onDisconnect`.
 2. A cost to measure: the three limits above at their edges, with a prediction first. The date of this bench is 2026-11-14.
 
 ## SemVer

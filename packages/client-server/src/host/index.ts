@@ -34,6 +34,7 @@ import {
   TIMER_DEFAULTS,
   hostPolicy,
   hostProcedures,
+  isLoopbackHost,
   makesApiSpans,
   metricsInterceptor,
   optionalMs,
@@ -41,6 +42,7 @@ import {
   realClock,
   seconds,
   tracingInterceptor,
+  writeLog,
   type Client,
   type Clock,
   type CollectionProceduresOptions,
@@ -55,6 +57,7 @@ import { requestCallContext } from "@procedures/client/node";
 import { errorMessage } from "@mark1russell7/text";
 import { httpFace, wsFace, type HostFace, type HostFaceFactory, type HttpFaceOptions, type WsFaceOptions } from "./faces.js";
 import { recordLogger } from "./log-records.js";
+import { mountOrder } from "./mount-order.js";
 import { callOperations, faceHandler, httpTracker, operationOfCall } from "./tracking.js";
 
 /** The knobs of a transport of the service, by the names of the ordering law. */
@@ -364,6 +367,9 @@ function listenerProbes(health: () => Health | null | undefined, prefix: string)
   return probeHandler(health, { prefix, kinds: LISTENER_PROBE_KINDS });
 }
 
+/** The types of the faces that serve procedure calls. A static page or an auth route needs no token. */
+const CALL_FACES: ReadonlySet<string> = new Set(["http", "websocket", "mcp"]);
+
 /**
  * This function builds a procedures host. It starts nothing: the service of the process starts
  * its parts (`host.declare(svc)` and `run()`). `createPeer()` declares them in a service of its own.
@@ -432,7 +438,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     if (!factory) continue;
     const handler = faceHandler({ server, controller: name, face: faceName, life: () => life, keyed: keyedWindowMs !== undefined });
     // The tracking of the requests of the face that are not procedure calls, on the same route pattern (CLI-54)
-    const track = httpTracker({ controller: name, face: faceName, life: () => life });
+    const track = httpTracker({ controller: name, face: faceName, life: () => life, server });
     faces.set(faceName, factory({ name: faceName, handler, server, registry, policy, clock, track, ...(logger ? { logger } : {}) }));
   }
 
@@ -466,6 +472,9 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
       const face = faces.get(faceName);
       if (!face) throw new Error(`The listener "${listenerName}" names the face "${faceName}", which the host does not have`);
       onListener.add(faceName);
+      return face;
+    });
+    for (const face of mountOrder(mounted)) {
       // A face gives the stage of its mount on its handler, as `until` of a handler of the service
       // (CLI-74). The MCP face stays through the drain: a call in progress gets the answer of an
       // elicitation and its cancel. Without `until`, the mount stops with the intake.
@@ -491,8 +500,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
           { until: stageOf(upgrade.handler) },
         );
       }
-      return face;
-    });
+    }
     endpoints.push(() => {
       const address = transport.server.address();
       if (typeof address !== "object" || address === null) return [];
@@ -500,8 +508,19 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     });
     // The faces of a listener of WebSocket only: the error of its listen names WebSocket
     const what = mounted.every((face) => face.upgrade && !face.handler) ? "WebSocket" : "HTTP";
+    // Each computer of the network can call the procedures: no token, no request hook and no authenticate function
+    const opensToNetwork =
+      !isLoopbackHost(host) &&
+      policy.token === undefined &&
+      policy.principalOf === undefined &&
+      options.serverOptions?.authenticate === undefined &&
+      mounted.some((face) => face.endpoint !== undefined && CALL_FACES.has(face.endpoint.type));
     const impl: TransportImpl = {
       start: async (signal, lifecycle, part) => {
+        if (opensToNetwork) {
+          const message = `The listener "${listenerName}" on ${host} takes calls from the network, and the host authenticates no caller. Give the host a token, or listen on 127.0.0.1`;
+          writeLog(logger, "warn", message, { host, listener: listenerName }, message);
+        }
         try {
           await transport.start(signal, lifecycle, part);
         } catch (error) {
@@ -521,7 +540,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
   });
 
   // The faces on no listener: the app mounts them
-  const appFaces = [...faces.entries()].filter(([faceName]) => !onListener.has(faceName)).map(([, face]) => face);
+  const appFaces = mountOrder([...faces.entries()].filter(([faceName]) => !onListener.has(faceName)).map(([, face]) => face));
   const handler = (req: IncomingMessage, res: NodeResponse): boolean => {
     for (const face of appFaces) if (face.handler?.(req, res)) return true;
     return false;
