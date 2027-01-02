@@ -63,7 +63,7 @@ export interface StoredDocument {
   readonly owner: string | undefined;
   /**
    * The ids of the files whose bytes the owner did not send before the put. Only a store with `proof: "bytes"` writes
-   * them, also an empty list. A record of a store without that option has none.
+   * them, also an empty list. A record from before that option has none.
    */
   readonly owes: readonly string[] | undefined;
   readonly value: unknown;

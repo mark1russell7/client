@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
-import { blobStore, memoryBytes, type BlobStore } from "@mark1russell7/backup";
+import { BackupError, blobStore, memoryBytes, type BlobStore } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { encodeBase64 } from "@mark1russell7/text/base64";
 import type { MediaDocument, MediaEntry } from "./document.js";
@@ -140,7 +140,7 @@ describe("a stored file in the document of a new owner", () => {
     expect((await store.status("ben", ben.token)).missing).toEqual([]);
   });
 
-  it("gives no right to an owner whose open upload from before the option went, after a new put", async () => {
+  it("gives no right to an owner whose open upload from before the option went", async () => {
     const blobs = blobStore(memoryBytes());
     const clock = fakeWallClock(1_700_000_000_000);
     const old = mediaStore(blobs, { clock });
@@ -148,10 +148,59 @@ describe("a stored file in the document of a new owner", () => {
     clock.set(1_700_000_060_000);
     await old.sweep(1000);
     const store = mediaStore(blobs, { proof: "bytes", clock });
-    await store.putDocument("ben", documentWith(FILE), ben.token);
     const ada = await store.putDocument("ada", documentWith(FILE));
     await store.putChunk(ID, 0, FILE, ada.token);
     expect((await store.status("ben", ben.token)).missing).toEqual([ID]);
+    expect((await store.putDocument("ben", documentWith(FILE), ben.token)).missing).toEqual([ID]);
+  });
+
+  it.each(["a sweep", "a restore", "a drop of a second document"])("gives no right from before the option after %s", async (step) => {
+    const blobs = blobStore(memoryBytes());
+    const clock = fakeWallClock(1_700_000_000_000);
+    const old = mediaStore(blobs, { clock });
+    const ben = await old.putDocument("ben", documentWith(FILE));
+    await old.putDocument("ben-2", documentWith(FILE), ben.token);
+    let store = mediaStore(blobs, { proof: "bytes", clock });
+    const ada = await store.putDocument("ada", documentWith(FILE));
+    await store.putChunk(ID, 0, FILE, ada.token);
+    clock.set(1_700_000_060_000);
+    if (step === "a sweep") expect(await store.sweep(1000)).toMatchObject({ uploads: 1 });
+    else if (step === "a restore") {
+      const second = blobStore(memoryBytes());
+      await copyMedia(blobs, second);
+      store = mediaStore(second, { proof: "bytes", clock });
+    } else expect((await store.dropDocument("ben-2", ben.token)).dropped).toEqual([ID]);
+    expect((await store.status("ben", ben.token)).missing).toEqual([ID]);
+    expect((await store.putDocument("ben", documentWith(FILE), ben.token)).missing).toEqual([ID]);
+  });
+
+  it("examines the documents again after a time without the option", async () => {
+    const { blobs, store, ada } = await setup("bytes");
+    await store.dropDocument("ada", ada.token);
+    const other = documentWith(new TextEncoder().encode("a second file"));
+    const id = Object.keys(other.$media)[0]!;
+    const ben = await mediaStore(blobs).putDocument("ben", other);
+    const again = mediaStore(blobs, { proof: "bytes" });
+    const eve = await again.putDocument("eve", other);
+    await again.putChunk(id, 0, new TextEncoder().encode("a second file"), eve.token);
+    await again.sweep(0);
+    expect((await again.status("ben", ben.token)).missing).toEqual([id]);
+  });
+
+  it("starts with a damaged document, and tries the first step again after an error of the store", async () => {
+    const blobs = blobStore(memoryBytes());
+    const ben = await mediaStore(blobs).putDocument("ben", documentWith(FILE));
+    await blobs.refs.put("media/docs/broken", new TextEncoder().encode("{"));
+    let fail = true;
+    const get = async (name: string) => {
+      if (fail && name === "media/docs/ben") throw new Error("EIO");
+      return blobs.refs.get(name);
+    };
+    const store = mediaStore({ ...blobs, refs: { ...blobs.refs, get } }, { proof: "bytes" });
+    await expect(store.status("ben", ben.token)).rejects.toThrow("EIO");
+    fail = false;
+    expect((await store.status("ben", ben.token)).missing).toEqual([ID]);
+    expect(await codeOf(store.open("broken"))).toBe("DAMAGED");
   });
 
   it("stays after a restore from the second copy, and an open upload stays open", async () => {
@@ -194,6 +243,14 @@ describe("the proof of an owner", () => {
     await store.dropDocument("ada", ada.token);
     await blobs.refs.put("media/docs/other", new TextEncoder().encode("{"));
     await store.sweep(0);
+    expect(await proofs(blobs)).toBe(1);
+    // A wrong seal gives an error at the read, and the sweep also goes on
+    await blobs.refs.put("media/docs/other", new TextEncoder().encode("{}"));
+    const get = async (name: string) => {
+      if (name === "media/docs/other") throw new BackupError("bad-seal", "The seal is wrong");
+      return blobs.refs.get(name);
+    };
+    expect(await mediaStore({ ...blobs, refs: { ...blobs.refs, get } }, { proof: "bytes" }).sweep(0)).toEqual({ uploads: 0, parts: 0, stamped: 0 });
     expect(await proofs(blobs)).toBe(1);
     await blobs.refs.delete("media/docs/other");
     await store.sweep(0);

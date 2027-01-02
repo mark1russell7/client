@@ -91,7 +91,7 @@ A host with a stronger rule does these two steps:
 
 1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
    - A linked file gives no proof, because nobody showed its bytes.
-   - Set the option before the first put. An owner keeps its right to the files that were complete before the option.
+   - The first call with the option reads each document one time. An owner keeps its right to the files that are complete then.
    - `sweep()` removes the proof of an owner that has no document with the file.
 2. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`. Or accept it when the author can read another document with it.
 
