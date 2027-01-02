@@ -17,6 +17,10 @@
         "kind": "object-output",
         "reason": "Its functions are React components and a hook. They work only in a component of React."
       },
+      "./strategy-catalog": {
+        "kind": "object-output",
+        "reason": "It has no function: its exports are the list of the strategies and the largest values of their options."
+      },
       "./xyflow": {
         "kind": "object-output",
         "reason": "Its functions are React components and the nodes of React Flow. The import needs React, and the package does not have it."

@@ -1,10 +1,10 @@
-// The manifest of ireko 0.2.11, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of ireko 0.4.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "ireko",
-  "version": "0.2.11",
+  "version": "0.4.3",
   "entry": "./strategies/force",
   "namespace": [
     "ireko",
@@ -48,6 +48,14 @@ export const manifest: ExportsManifest = {
             "order"
           ],
           "description": "The order of the children in the start grid: `id` for the order of the identifiers, `order` for the order of the children."
+        },
+        "aspect": {
+          "type": "number",
+          "description": "The target for the width of the content divided by its height. The value 0 means no target: the forces give the shape."
+        },
+        "rounds": {
+          "type": "number",
+          "description": "The largest number of layouts of the search for `aspect`. The time grows with it. With 1, the first layout is the result."
         },
         "label": {
           "type": "string"
@@ -163,7 +171,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "data": {
-          "description": "Data of the user. The engine copies it to the output and does not read it."
+          "description": "Data of the user. The engine copies it to the output. A strategy reads only a field that an option names (`lanes`)."
         }
       },
       "required": [

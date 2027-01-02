@@ -79,6 +79,16 @@ describe("the generated procedures of ireko", () => {
     expect(await call("render.interpolate", { from: frame, to, t: 0.5 })).toEqual(json(render.interpolate(render.frameOf(from), to, 0.5)));
   });
 
+  it("has the lanes of the strategy layers, which came with 0.3 of the home", async () => {
+    const children = [{ id: "web", data: { repo: "app" } }, { id: "api", data: { repo: "core" } }, { id: "db", data: { repo: "core" } }];
+    const root = await call<home.NodeSpec>("layers", { id: "a", options: { lanes: "repo", laneOrder: "core,app" }, children });
+    const input = { root, edges: [{ source: "web", target: "api" }] };
+    const layout = await call<home.Layout>("layout", { input });
+    expect(layout.lanes?.map(({ name }) => name)).toEqual(["core", "app"]);
+    expect(layout).toEqual(json(home.layout(input)));
+    expect(await call("svg.toSVG", { layout })).toBe(svg.toSVG(home.layout(input)));
+  });
+
   it("gives the layout of the shapes entry", async () => {
     const root = home.grid.nested("a", "b", "c");
     expect(await call("shapes.layout", { input: { root } })).toEqual(json(shapes.layout({ root })));

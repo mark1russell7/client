@@ -1,10 +1,10 @@
-// The manifest of ireko 0.2.11, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of ireko 0.4.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "ireko",
-  "version": "0.2.11",
+  "version": "0.4.3",
   "entry": ".",
   "namespace": [
     "ireko"
@@ -178,6 +178,18 @@ export const manifest: ExportsManifest = {
             "start"
           ],
           "description": "The place of a layer across the direction of the edges: at the start, at the middle or at the end."
+        },
+        "lanes": {
+          "type": "string",
+          "description": "The field of the data of a child that gives its lane, for example `repo`. An empty text gives no lanes."
+        },
+        "laneOrder": {
+          "type": "string",
+          "description": "The names of the lanes in their order, with a comma between two names. The other lanes come after them, in the order of the children."
+        },
+        "laneHeader": {
+          "type": "number",
+          "description": "The height of the header at the top of each lane."
         },
         "label": {
           "type": "string"
@@ -536,9 +548,16 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/PlacedEdge"
           }
         },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlacedLane"
+          },
+          "description": "The lanes, from the strategies that make them. A layout with no lane does not have this field."
+        },
         "bounds": {
           "$ref": "#/$defs/Rect",
-          "description": "The smallest rectangle that contains each box and each edge."
+          "description": "The smallest rectangle that contains each box, each edge and each lane."
         },
         "issues": {
           "type": "array",
@@ -645,7 +664,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "data": {
-          "description": "Data of the user. The engine copies it to the output and does not read it."
+          "description": "Data of the user. The engine copies it to the output. A strategy reads only a field that an option names (`lanes`)."
         }
       },
       "required": [
@@ -689,6 +708,49 @@ export const manifest: ExportsManifest = {
         "target",
         "kind",
         "points"
+      ]
+    },
+    "PlacedLane": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "The identifier of the node with the children."
+        },
+        "name": {
+          "type": "string",
+          "description": "The value of the field. The lane of the children with no value has an empty name."
+        },
+        "header": {
+          "type": "number",
+          "description": "The height of the header at the top of the lane."
+        },
+        "scale": {
+          "type": "number",
+          "description": "The scale of the coordinate space of the lane."
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "node",
+        "name",
+        "header",
+        "scale",
+        "x",
+        "y",
+        "width",
+        "height"
       ]
     },
     "PlacedNode": {
@@ -1659,6 +1721,6 @@ export const manifest: ExportsManifest = {
       "IrekoError"
     ],
     "values": 12,
-    "types": 59
+    "types": 62
   }
 };

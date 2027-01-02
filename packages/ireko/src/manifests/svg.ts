@@ -1,10 +1,10 @@
-// The manifest of ireko 0.2.11, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of ireko 0.4.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "ireko",
-  "version": "0.2.11",
+  "version": "0.4.3",
   "entry": "./svg",
   "namespace": [
     "ireko",
@@ -115,9 +115,16 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/PlacedEdge"
           }
         },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlacedLane"
+          },
+          "description": "The lanes, from the strategies that make them. A layout with no lane does not have this field."
+        },
         "bounds": {
           "$ref": "#/$defs/Rect",
-          "description": "The smallest rectangle that contains each box and each edge."
+          "description": "The smallest rectangle that contains each box, each edge and each lane."
         },
         "issues": {
           "type": "array",
@@ -176,6 +183,49 @@ export const manifest: ExportsManifest = {
         "target",
         "kind",
         "points"
+      ]
+    },
+    "PlacedLane": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "The identifier of the node with the children."
+        },
+        "name": {
+          "type": "string",
+          "description": "The value of the field. The lane of the children with no value has an empty name."
+        },
+        "header": {
+          "type": "number",
+          "description": "The height of the header at the top of the lane."
+        },
+        "scale": {
+          "type": "number",
+          "description": "The scale of the coordinate space of the lane."
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "node",
+        "name",
+        "header",
+        "scale",
+        "x",
+        "y",
+        "width",
+        "height"
       ]
     },
     "PlacedNode": {
