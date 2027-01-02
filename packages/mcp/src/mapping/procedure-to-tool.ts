@@ -103,8 +103,10 @@ export function procedureToMcpTool(procedure: AnyProcedure): McpTool {
     tool.untrusted = [...untrusted];
   }
 
-  // MCP structured output: only an output whose JSON Schema is an object
-  const outputSchema = cachedToolOutputSchema(procedure.output);
+  // MCP structured output: only an output whose JSON Schema is an object. The result of a stream
+  // is a list of items, so its tool has no output schema: a client refuses a result that has none
+  // of the structured content that the schema promises
+  const outputSchema = streams(procedure) ? undefined : cachedToolOutputSchema(procedure.output);
   if (outputSchema !== undefined) {
     tool.outputSchema = untrusted.length > 0 ? withUntrustedFields(outputSchema, untrusted) : outputSchema;
   }
@@ -131,6 +133,16 @@ export function procedureToMcpTool(procedure: AnyProcedure): McpTool {
   }
 
   return tool;
+}
+
+/**
+ * True for a procedure that gives a stream of items. It declares `streaming` or `metadata.stream`,
+ * or its handler is an async generator.
+ */
+function streams(procedure: AnyProcedure): boolean {
+  const meta = procedure.metadata as { stream?: unknown; streaming?: unknown } | undefined;
+  if (procedure.streaming === true || meta?.streaming === true || (typeof meta?.stream === "object" && meta.stream !== null)) return true;
+  return Object.prototype.toString.call(procedure.handler) === "[object AsyncGeneratorFunction]";
 }
 
 const TASK_SUPPORT: readonly McpTaskSupport[] = ["forbidden", "optional", "required"];

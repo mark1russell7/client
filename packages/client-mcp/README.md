@@ -81,7 +81,7 @@ The options:
 | `json` | `pretty` | The JSON of the default text blocks: `pretty` (an indent of 2 spaces) or `compact` (one line, fewer tokens). |
 | `toolFilter` | none | More filters of the tools: tags and internal procedures. |
 | `toolName` | `git.status` | The name of the tool of a procedure, a function of the path. `(path) => path.join("_")` gives `git_status`. A server that moves to the host keeps its tool names. |
-| `streamLimits` | 100 items, 30 seconds | The limits of a stream that can continue without an end. |
+| `streamLimits` | 100 items, 30 seconds | The limits of a stream that can continue without an end. The time limit holds also while the stream is silent. |
 | `debug` | `false` | With `true`, the host writes debug lines to stderr. |
 
 The host has these parts:
@@ -368,6 +368,7 @@ The untrusted fields of a procedure stay untrusted in the output of each caller:
 ## The result of a tool
 
 - A tool whose output schema is an object has an `outputSchema`. Each result then has `structuredContent`, and a text block for clients that do not read it.
+- A tool of a procedure that streams has no `outputSchema`, because its result is a list of items. Each item is a text block.
 - The hints of a tool (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) come from the declared `effects` of its procedure.
 - `metadata.toolHints` of a procedure can make its tool look more dangerous than its effects. Refer to [Hint overrides](#hint-overrides).
 - `metadata.title` of a procedure gives the `title` of its tool.

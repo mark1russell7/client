@@ -47,6 +47,7 @@ import { createHttpTransport, requestCredentialsOf, type McpHttpTransport } from
 import { optionalMs } from "@procedures/client";
 import { createPrinter } from "@mark1russell7/text/print";
 import { createUntrustedEnvelopes, type UntrustedEnvelopes } from "../untrusted.js";
+import { readStream } from "./stream-read.js";
 import { separateUntrusted } from "./untrusted-sites.js";
 import { taskStoreOf, taskSupportOn, withTaskSupport, type McpTaskStore } from "../tasks.js";
 import { SEARCH_LISTING_NAMES, SEARCH_LISTING_TOOLS, callTarget, describeToolResult, searchToolsResult, toolNotFound } from "./search-listing.js";
@@ -476,6 +477,8 @@ export class McpServerTransport implements ServerTransport {
     const credentials = callCredentials(extra, server === this.mcpServer);
     const narrowing = callNarrowing(extra);
     const traceContext = callTraceContext(extra);
+    // The time limit of a stream aborts the procedure too: a silent procedure does not see the end of its reader
+    const timeUp = new AbortController();
     const serverRequest = {
       id: generateRequestId(),
       method: pathToMethod(path),
@@ -489,7 +492,7 @@ export class McpServerTransport implements ServerTransport {
         ...(narrowing !== undefined ? { [NARROWING_METADATA_KEY]: narrowing } : {}),
       },
       // A cancelled tool call (notifications/cancelled) aborts the procedure
-      signal: extra.signal,
+      signal: AbortSignal.any([extra.signal, timeUp.signal]),
       // The face of the request, for the error policy of the server (CLI-80)
       transport: "mcp",
       // The credentials of a call over the network: the request hook (principalOf) and the
@@ -518,7 +521,7 @@ export class McpServerTransport implements ServerTransport {
       if (response.status.type === "success" && response.stream) {
         const unbounded = response.metadata?.["stream"] === "unbounded";
         // The items are the progress of a stream, unless the procedure reports its own
-        return await this.streamResult(response.stream, extra, unbounded, tool, () => progress?.used() === true);
+        return await this.streamResult(response.stream, extra, unbounded, tool, () => progress?.used() === true, () => timeUp.abort(new Error("The stream reached its time limit")));
       }
       if (response.status.type === "success") {
         const rendered = this.render(response.payload, tool);
@@ -592,7 +595,8 @@ export class McpServerTransport implements ServerTransport {
     },
     unbounded = false,
     tool?: McpTool,
-    ownProgress: () => boolean = () => false
+    ownProgress: () => boolean = () => false,
+    onTimeUp: () => void = () => undefined
   ): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; _meta?: { code: string; retryable: boolean; privateMessage?: true } }> {
     const progressToken = extra._meta?.progressToken;
     const blocks: Array<{ type: "text"; text: string }> = [];
@@ -600,30 +604,33 @@ export class McpServerTransport implements ServerTransport {
     // A stream that can run without an end stops at the first limit (roadmap R15: before, a
     // docker.logs with follow ended only at the time limit of the tool call)
     const limits = this.streamLimits;
-    const started = Date.now();
     let stoppedBy: string | undefined;
     try {
-      for await (const item of stream) {
-        count++;
-        if (unbounded && (count > limits.items || Date.now() - started > limits.timeMs)) {
-          stoppedBy = count > limits.items ? `${limits.items} items` : `${Math.round(limits.timeMs / 1000)} seconds`;
-          count--;
-          break;
-        }
-        // An item with untrusted fields gives its data, then its envelopes (CLI-10)
-        const rendered = this.render(item, tool, false).content;
-        const text = rendered.map((block) => block.text).join("\n");
-        blocks.push({ type: "text", text });
-        if (blocks.length > MAX_STREAM_BLOCKS) blocks.shift();
-        if (progressToken !== undefined && !ownProgress()) {
-          const message = rendered[0]!.text;
-          await extra
-            .sendNotification({
-              method: "notifications/progress",
-              params: { progressToken, progress: count, message: message.slice(0, 1000) },
-            })
-            .catch(() => undefined);
-        }
+      const stop = await readStream(
+        stream,
+        unbounded ? limits : undefined,
+        async (item) => {
+          count++;
+          // An item with untrusted fields gives its data, then its envelopes (CLI-10)
+          const rendered = this.render(item, tool, false).content;
+          const text = rendered.map((block) => block.text).join("\n");
+          blocks.push({ type: "text", text });
+          if (blocks.length > MAX_STREAM_BLOCKS) blocks.shift();
+          if (progressToken !== undefined && !ownProgress()) {
+            const message = rendered[0]!.text;
+            await extra
+              .sendNotification({
+                method: "notifications/progress",
+                params: { progressToken, progress: count, message: message.slice(0, 1000) },
+              })
+              .catch(() => undefined);
+          }
+        },
+        onTimeUp
+      );
+      if (stop !== undefined) {
+        stoppedBy = stop === "items" ? `${limits.items} items` : `${Math.round(limits.timeMs / 1000)} seconds`;
+        this.log(`Tool ${tool?.name ?? ""} stopped its stream after ${stoppedBy}: ${count} items`);
       }
     } catch (error) {
       blocks.push({ type: "text", text: errorMessage(error) });

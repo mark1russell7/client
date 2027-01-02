@@ -192,3 +192,18 @@ describe("the names and the lookup of tools", () => {
     expect(proceduresToMcpTools([tagged, hidden], { excludeInternal: false }).map((tool) => tool.name)).toEqual(["t.a", "t.b"]);
   });
 });
+
+describe("the output schema of a tool that streams", () => {
+  const OBJECT_OUTPUT = Object.assign(outputSchema<unknown>(), { "~jsonSchema": { type: "object", properties: { line: { type: "string" } } } });
+  const tool = (extra: Record<string, unknown>, metadata: Record<string, unknown> = {}) =>
+    procedureToMcpTool({ ...procedure(["logs", "read"], { description: "logs", ...metadata }), output: OBJECT_OUTPUT, ...extra } as AnyProcedure);
+
+  it("is absent: the result is a list of items, not one object", () => {
+    expect(tool({}).outputSchema).toMatchObject({ type: "object" });
+    expect(tool({}, { stream: { unbounded: true } }).outputSchema).toBeUndefined();
+    expect(tool({}, { streaming: true }).outputSchema).toBeUndefined();
+    expect(tool({ streaming: true }).outputSchema).toBeUndefined();
+    expect(tool({ handler: async function* () {} }).outputSchema).toBeUndefined();
+    expect(toToolDefinition(tool({}, { stream: {} }))).not.toHaveProperty("outputSchema");
+  });
+});
