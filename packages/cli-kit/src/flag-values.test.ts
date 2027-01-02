@@ -81,6 +81,7 @@ describe("a command with no field", () => {
       command(z.any()),
       command(z.looseObject({})),
       command(z.record(z.string(), z.number())),
+      command(z.union([z.strictObject({}), z.object({ dryRun: z.boolean(), maxItems: z.number() })])),
       command({ type: "object" }),
       { path: ["run"], fields: [], inputSchema: {} },
       { path: ["run"], fields: [], inputSchema: { type: "object", additionalProperties: {} } },

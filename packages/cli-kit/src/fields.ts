@@ -508,13 +508,14 @@ export function fieldsOf(command: CommandLike): SchemaFieldInfo[] {
 /**
  * This function tells if the fields of the input of a command are known, also when there is none.
  * Then a flag of no field is an error. A schema that is not an object gives no list of fields. An object
- * that has no field and takes each key gives none either.
+ * that has no field and takes each key gives none either. The same is true for a union whose first object has no field.
  */
 export function hasFieldList(command: CommandLike): boolean {
   if (fieldsOf(command).length > 0) return true;
   const schema = command.input ?? command.inputSchema;
   if (schema === undefined) return command.fields !== undefined;
-  const object = objectNodeOf(schema);
+  // Not a union: a member with no field tells nothing about the fields of the other members
+  const object = asJsonSchema(schema);
   return object?.properties !== undefined && !object.additionalProperties;
 }
 
