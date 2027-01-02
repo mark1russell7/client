@@ -80,7 +80,8 @@ const counters = perProvider((meter) => {
  */
 class SharedGauge {
   private total = 0;
-  private readonly observe: () => unknown;
+  /** This function gives the series to the meter provider of this moment, one time for each provider. */
+  readonly observe: () => unknown;
 
   constructor(name: string, unit: string, description: string) {
     this.observe = perProvider((meter) => {
@@ -93,7 +94,6 @@ class SharedGauge {
   share(): (count: number) => void {
     let last = 0;
     return (count) => {
-      if (count === last) return;
       this.total += count - last;
       last = count;
       this.observe();
@@ -107,6 +107,15 @@ export const queueDepth: SharedGauge = new SharedGauge("procedure.store.queue.de
 /** The gauge of the batches that wait for the acknowledgement of a leader. */
 export const outboxDepth: SharedGauge = new SharedGauge("procedure.store.tab.outbox.depth", "{batch}", "The batches of a tab that no leader acknowledged.");
 
+/**
+ * This function gives the two gauges to the meter provider of this moment. Each other signal calls it, because a host
+ * can register its provider after the last change of a count. A queue that does not move then still has its series.
+ */
+function showDepths(): void {
+  queueDepth.observe();
+  outboxDepth.observe();
+}
+
 /** This function runs work in one span, and gives its duration to `record`. A failure sets the status ERROR and `error.type`. */
 async function observed<R>(
   name: string,
@@ -115,6 +124,7 @@ async function observed<R>(
   record: (seconds: number, attributes: Attributes) => void,
   work: (span: Span) => Promise<R>,
 ): Promise<R> {
+  showDepths();
   const parent = context.active();
   const span = trace.getTracer(SCOPE).startSpan(name, { kind, attributes }, parent);
   const start = now();
@@ -182,6 +192,7 @@ export function tabSetupFailed(error: unknown): void {
 
 /** This function records an error that the coordinator of the tabs gives to `onError`. */
 export function tabError(error: unknown): void {
+  showDepths();
   log.warn("The coordinator of the tabs had an error", { [ERROR_TYPE]: errorTypeOf(error) });
 }
 

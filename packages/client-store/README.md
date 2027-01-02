@@ -386,7 +386,7 @@ With `versionOf`, the push of a queued write sends its base version as the expec
 - When each id of the queued write is such an echo, the write leaves the queue with no further send. Thus a subscriber of the remote gets no second change event (roadmap O69).
 - When only some ids of a batch are echoes, the batch does not leave the queue. The policy decides for the other ids, as before.
 - An id without a known base version gets no expected version. Its queued write wins, as before.
-- The storage keeps the newest 1000 deletes that the remote confirmed. After that, a deleted id is an id without a known base version.
+- The storage keeps the newest deletes of the remote: 1000 after a pull, and 2000 at most without a pull. An older one is an id without a known base version.
 - The remote must test the precondition: an `ApiStorage` of the collection procedures over a storage with the same `versionOf`. A remote that cannot test it refuses each push.
 
 ### The base value of a three-way merge
@@ -473,6 +473,7 @@ const stop = users.onStatus((status) => {
 - A gap, a lost event, a new subscription or another delta makes the storage pull the changes since its cursor.
 - A delta that comes during a pull applies after the pull. Thus a pull does not erase a change that came during it.
 - A pull reads and writes the local copy in batches of 1000 items at most. Thus an observer gets one batch for many changed items.
+- When the local copy refuses a batch, the pull writes its items one at a time. It stops at the bad item.
 - An item with a queued write goes alone, because the conflict policy decides for it.
 - In `write-through` mode, a pull or a delta does not write over an own write that waits for the remote. After the write, the storage reads the id again, and the rules of a pull decide.
 - With `versionOf`, the storage keeps the versions of its own writes until their echoes come. The echo of an older own write does not write over a newer local write.

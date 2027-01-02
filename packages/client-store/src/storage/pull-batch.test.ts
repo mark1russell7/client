@@ -54,7 +54,73 @@ function sizes(hybrid: HybridStorage<Item>): { bases: number; writeVersions: num
   return { bases: inner.bases.size, writeVersions: inner.writeVersions.size, lastWrite: inner.lastWrite.size };
 }
 
+/** A local copy with a validator: a batch with a bad item changes nothing. */
+class CheckedLocal extends InMemoryStorage<Item> {
+  bad = (item: Item): boolean => item.n === 3;
+  private check(item: Item): void {
+    if (this.bad(item)) throw new Error("The validator refuses the item");
+  }
+  override async set(...args: Parameters<InMemoryStorage<Item>["set"]>): Promise<void> {
+    this.check(args[1]);
+    await super.set(...args);
+  }
+  override async setBatch(...args: Parameters<InMemoryStorage<Item>["setBatch"]>): Promise<void> {
+    for (const [, item] of args[0]) this.check(item);
+    await super.setBatch(...args);
+  }
+}
+
 describe("a pull writes the local copy in batches", () => {
+  it("an item that the local copy refuses does not stop the items before it", async () => {
+    const data = new InMemoryStorage<Item>();
+    await data.setBatch(items(5, "1"));
+    const local = new CheckedLocal();
+    const hybrid = new HybridStorage<Item>(data, { ...base, versionOf, local });
+    await expect(hybrid.syncFromRemote()).rejects.toThrow("validator");
+    expect(await local.getIds()).toEqual([idOf(0), idOf(1), idOf(2)]);
+    // Only the written items have a base version
+    expect(sizes(hybrid).bases).toBe(3);
+    local.bad = () => false;
+    await hybrid.syncFromRemote();
+    expect(await local.size()).toBe(5);
+    await hybrid.close();
+  });
+
+  it("a merge that throws does not stop the items before it", async () => {
+    const data = new InMemoryStorage<Item>();
+    await data.setBatch(items(5));
+    const local = new InMemoryStorage<Item>();
+    await local.set(idOf(3), { n: 99 });
+    const mergeFn = (): never => {
+      throw new Error("no merge");
+    };
+    const hybrid = new HybridStorage<Item>(data, { ...base, local, conflictResolution: "merge", mergeFn });
+    await expect(hybrid.syncFromRemote()).rejects.toThrow("no merge");
+    expect((await local.getIds()).sort()).toEqual([idOf(0), idOf(1), idOf(2), idOf(3)]);
+    expect(await local.get(idOf(3))).toEqual({ n: 99 });
+    await hybrid.close();
+  });
+
+  it("a local write during the single writes keeps its value", async () => {
+    const data = new InMemoryStorage<Item>();
+    await data.setBatch(items(5, "1"));
+    const local = new CheckedLocal();
+    local.bad = (item) => item.n === 4;
+    const hybrid = new HybridStorage<Item>(data, { ...base, versionOf, local });
+    const set = local.set.bind(local);
+    let first = true;
+    local.set = async (...args) => {
+      await set(...args);
+      if (!first) return;
+      first = false;
+      await hybrid.set(idOf(1), { n: 77, v: "L" });
+    };
+    await expect(hybrid.syncFromRemote()).rejects.toThrow("validator");
+    expect(await local.get(idOf(1))).toEqual({ n: 77, v: "L" });
+    expect(await local.get(idOf(2))).toEqual({ n: 2, v: "1" });
+    await hybrid.close();
+  });
+
   for (const delta of [true, false]) {
     for (const versions of [true, false]) {
       it(`1000 new items, 1000 changes and 1000 deletes (${delta ? "delta" : "full"}, ${versions ? "with" : "without"} versionOf)`, async () => {
@@ -175,6 +241,28 @@ describe("the memory of a HybridStorage has a limit", () => {
       expect(kept.every(([id, version]) => version === null && id >= idOf(2000))).toBe(true);
     });
   }
+
+  for (const mode of ["write-through", "remote-only"] as const) {
+    it(`a storage that never pulls keeps at most 2000 base versions of deletes (${mode})`, async () => {
+      const syncState = new MemorySyncStateStore();
+      const hybrid = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...base, mode, versionOf, syncState });
+      for (const [id, item] of items(5000, "1")) {
+        await hybrid.set(id, item);
+        await hybrid.delete(id);
+      }
+      expect(sizes(hybrid).bases).toBeLessThanOrEqual(2000);
+      await hybrid.close();
+      expect(((await syncState.load())?.bases ?? []).length).toBeLessThanOrEqual(2000);
+    });
+  }
+
+  it("the reads of ids that the remote does not have keep at most 2000 base versions", async () => {
+    const hybrid = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...base, mode: "write-through", versionOf });
+    for (const [id] of items(5000)) await hybrid.get(id);
+    expect(sizes(hybrid).bases).toBeLessThanOrEqual(2000);
+    expect(sizes(hybrid).bases).toBeGreaterThanOrEqual(1000);
+    await hybrid.close();
+  });
 
   it("keeps the base version of a deleted id that a queued write changes again", async () => {
     const data = new InMemoryStorage<Item>();

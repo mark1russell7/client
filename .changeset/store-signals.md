@@ -9,7 +9,7 @@ The sync engine, the coordinator of the tabs and the IndexedDB stores give spans
 - Each transaction of an IndexedDB store has a span and a duration. A failed transaction and a closed connection give a log record.
 - No signal holds the message of an error, an id, a value or the name of a collection.
 - A pull reads and writes the local copy in batches of 1000 items at most. Before, it used one transaction for each item. An observer now gets one batch for many items.
-- The memory of a `HybridStorage` has a limit. It removes the records of a write that is done, and it keeps the newest 1000 confirmed deletes.
+- The memory of a `HybridStorage` has a limit. It removes the records of a write that is done, and it keeps the newest deletes: 1000 after a pull, and 2000 at most without one.
 - An IndexedDB store opens its database again after the browser closed the connection.
 
 PATCH: a feature and repairs with no break, before 1.0.0.

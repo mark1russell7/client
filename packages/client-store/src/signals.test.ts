@@ -5,7 +5,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
-import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
+import { context, metrics, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { assertSpansEnded, captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { InMemoryStorage, type CollectionStorage } from "@procedures/collections";
@@ -83,14 +83,14 @@ async function secondsOf(series: string): Promise<number | undefined> {
 const logsOf = async () => (await capture.logRecords()).map((record) => [record.severityText, record.body, record.attributes]);
 
 /** A remote that stays open after the close of a storage, and that can be down. */
-function remoteOf(data: InMemoryStorage<Item>, down: { value: boolean } = { value: false }): CollectionStorage<Item> {
+function remoteOf(data: InMemoryStorage<Item>, down: { value: boolean; code?: string } = { value: false }): CollectionStorage<Item> {
   return new Proxy(data, {
     get(target, property) {
       if (property === "close") return () => Promise.resolve();
       const value: unknown = Reflect.get(target, property, target);
       if (typeof value !== "function") return value;
       return (...args: unknown[]) =>
-        down.value ? Promise.reject(Object.assign(new Error(`${SECRET} is down`), { code: "TIMEOUT", retryable: true })) : (value as (...a: unknown[]) => unknown).apply(target, args);
+        down.value ? Promise.reject(Object.assign(new Error(`${SECRET} is down`), { code: down.code ?? "TIMEOUT", retryable: true })) : (value as (...a: unknown[]) => unknown).apply(target, args);
     },
   });
 }
@@ -138,6 +138,36 @@ describe("the telemetry of the sync engine", () => {
     down.value = true;
     await expect(hybrid.syncFromRemote()).rejects.toThrow("down");
     expect(await logsOf()).toEqual([failed, failed]);
+    await hybrid.close();
+  });
+
+  it("two types of error that come in turn give one log record each", async () => {
+    const down = { value: true, code: "TIMEOUT" };
+    const hybrid = new HybridStorage<Item>(remoteOf(new InMemoryStorage<Item>(), down), base);
+    for (let at = 0; at < 6; at++) {
+      down.code = at % 2 === 0 ? "TIMEOUT" : "UNAVAILABLE";
+      await expect(hybrid.syncFromRemote()).rejects.toThrow("down");
+    }
+    expect((await capture.logRecords()).map((record) => record.attributes["error.type"])).toEqual(["TIMEOUT", "UNAVAILABLE"]);
+    await hybrid.close();
+  });
+
+  it("a meter provider that comes after the last change of the queue gets the depth at the next sync", async () => {
+    const hybrid = new HybridStorage<Item>(remoteOf(new InMemoryStorage<Item>(), { value: true }), base);
+    await hybrid.set(A, item(1, "1"));
+    const late = captureTelemetry();
+    metrics.disable();
+    metrics.setGlobalMeterProvider(late.meterProvider);
+    try {
+      await hybrid.syncToRemote().catch(() => undefined);
+      const points = await late.metricPoints();
+      expect(points.filter((point) => point.name === "procedure.store.queue.depth").map((point) => point.value)).toEqual([1]);
+      expect(points.map((point) => point.name)).toContain("procedure.store.tab.outbox.depth");
+    } finally {
+      metrics.disable();
+      metrics.setGlobalMeterProvider(capture.meterProvider);
+      await late.shutdown();
+    }
     await hybrid.close();
   });
 

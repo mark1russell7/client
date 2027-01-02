@@ -1209,6 +1209,10 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private pushing = false;
   /** The timer that sends the queue of the write-through mode after a failure */
   private readonly drainTimer: SyncTimer;
+  /** The count of the ids that the remote does not have, above which the storage removes the oldest ones with no pull */
+  private absentLimit = 2 * KEPT_DELETES;
+  /** The types of error of each operation that have a log record since its last success */
+  private readonly logged = new Map<SyncError["operation"], Set<string>>();
   /** The failures that a later success did not clear, the newest last */
   private readonly failures = new Map<SyncError["operation"], SyncError>();
   /** The number of pushes and pulls that run */
@@ -1915,8 +1919,9 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   /** This method keeps a failure for the status. The failure of an operation replaces its older one. */
   private fail(operation: SyncError["operation"], error: unknown): void {
     // A remote that stays away fails each try: one log record tells it, and the spans and the points have each try
-    const last = this.failures.get(operation);
-    if (last === undefined || errorTypeOf(last.error) !== errorTypeOf(error)) syncFailed(operation, error);
+    const types = this.logged.get(operation) ?? new Set<string>();
+    if (!types.has(errorTypeOf(error))) syncFailed(operation, error);
+    this.logged.set(operation, types.add(errorTypeOf(error)));
     this.failures.delete(operation);
     this.failures.set(operation, { operation, error });
     this.notify();
@@ -1924,6 +1929,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
 
   /** This method clears the failure of an operation after a success. */
   private succeed(operation: SyncError["operation"]): void {
+    this.logged.delete(operation);
     if (this.failures.delete(operation)) this.notify();
   }
 
@@ -2929,9 +2935,6 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     return observeSync("pull", async () => {
       // A local write after this mark keeps its value: the remote value is older
       const mark = this.writeSeq;
-      // The answer of the remote confirms these deletes, when it does not have the items
-      const absent = [...this.bases.absent];
-
       let changes: PulledChanges<T>;
       try {
         changes = await this.fetchChanges(full);
@@ -2939,7 +2942,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
         if (!(error instanceof MissingKeysError)) this.isOnline = false;
         throw error;
       }
-      await this.applyChanges(changes, (id) => this.changedSince(mark, id), absent);
+      await this.applyChanges(changes, (id) => this.changedSince(mark, id));
       await this.settleStale();
     });
   }
@@ -2978,10 +2981,9 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   /**
    * This method applies remote changes to the local copy: the changes of a pull, or a delta of
    * the feed. `changedLocally` tells the ids that a local write changed after the changes left the
-   * remote: they keep their local values. The cursor moves only without conflicts. `absent` has the
-   * ids that the remote did not have before the pull: without a change of them, they are still not there.
+   * remote: they keep their local values. The cursor moves only without conflicts.
    */
-  private applyChanges(changes: PulledChanges<T>, changedLocally: (id: string) => boolean, absent: readonly string[] = []): Promise<void> {
+  private applyChanges(changes: PulledChanges<T>, changedLocally: (id: string) => boolean): Promise<void> {
     return observeSync("apply", async (span) => {
       const conflicts: string[] = [];
       let queueChanged = false;
@@ -3009,42 +3011,45 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       if (conflicts.length > 0) throw new ConflictError(conflicts);
       if (changes.version !== undefined) this.cursor = changes.version;
       this.lastSync = Date.now();
-      this.forgetAbsent([...absent, ...gone], changedLocally);
+      this.forgetAbsent();
     });
   }
 
   /**
-   * This method removes the oldest base versions of deleted ids that the remote confirmed, above `KEPT_DELETES`.
-   * Without it, `bases` and the sync state grew with each deleted id.
+   * This method removes the oldest base versions of ids that the remote does not have, above `KEPT_DELETES`. Each of
+   * them comes from an answer of the remote. Without it, `bases` and the sync state grew with each deleted id.
    *
    * - The newest ones stay: a write that makes a deleted item again then still meets the write of another writer as a conflict.
    * - An id stays when a queued write, a write that waits for the remote, or a value that waits for its turn needs it.
    */
-  private forgetAbsent(ids: readonly string[], changedLocally: (id: string) => boolean): void {
-    let over = this.bases.absent.size - KEPT_DELETES;
+  private forgetAbsent(): void {
+    const { absent } = this.bases;
+    let over = absent.size - KEPT_DELETES;
     if (over <= 0) return;
     const queued = this.queuedIds();
-    if (queued.has("*")) return;
-    const confirmed = new Set(ids);
-    // The set has the oldest delete first
-    for (const id of [...this.bases.absent]) {
-      if (over <= 0) return;
-      if (!confirmed.has(id) || queued.has(id) || changedLocally(id)) continue;
-      if (this.waitsForRemote(id) || this.deferred.has(id) || this.unsettled.has(id)) continue;
-      this.bases.delete(id);
-      over--;
+    if (!queued.has("*")) {
+      // The set has the oldest delete first
+      for (const id of absent) {
+        if (over <= 0) break;
+        if (queued.has(id) || this.waitsForRemote(id) || this.deferred.has(id) || this.unsettled.has(id)) continue;
+        this.bases.delete(id);
+        over--;
+      }
     }
+    // The next look comes after the count doubles: a look at each operation reads the full queue each time
+    this.absentLimit = 2 * Math.max(KEPT_DELETES, absent.size);
   }
 
   /**
    * This method removes the numbers of the local writes when no work runs. A sync and an undo compare the numbers of
    * their start with the numbers of their end, so a number has no use after them. Without it, the numbers of
-   * each id stayed for the life of the storage.
+   * each id stayed for the life of the storage. It also removes old deletes, because a storage can work with no pull.
    */
   private forgetWrites(): void {
     if (this.active > 0 || this.syncs > 0 || this.marks > 0) return;
     this.writeVersions.clear();
     this.lastWrite.clear();
+    if (this.bases.absent.size > this.absentLimit) this.forgetAbsent();
   }
 
   /**
@@ -3129,12 +3134,12 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     const writes: Array<[string, T]> = [];
     const bases: Array<{ id: string; version: string; item: T; before: string | null | undefined }> = [];
     const merges: Array<{ id: string; local: T; remote: T; merged: T; overlaps: string[][] }> = [];
-    for (const entry of items) {
+    const decide = (entry: readonly [string, T]): void => {
       const [id, item] = entry;
-      if (changedLocally(id)) continue;
+      if (changedLocally(id)) return;
       if (queued.has("*") || queued.has(id)) {
         late.push(entry);
-        continue;
+        return;
       }
       const remoteVersion = this.versionOfItem(item);
       const localItem = local.get(id);
@@ -3149,7 +3154,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
         this.noteConflict();
         if (this.options.conflictResolution === "error") {
           conflicts.push(id);
-          continue;
+          return;
         }
         const overlaps: string[][] = [];
         const merged = this.resolveConflict(localItem, item, undefined, overlaps);
@@ -3157,18 +3162,71 @@ export class HybridStorage<T> implements CollectionStorage<T> {
         merges.push({ id, local: localItem, remote: item, merged, overlaps });
       }
       if (remoteVersion !== undefined) bases.push({ id, version: remoteVersion, item, before: this.bases.get(id) });
+    };
+    // An item whose merge or version throws stops the pull. The items before it still reach the local copy.
+    let failure: { readonly error: unknown } | undefined;
+    for (const entry of items) {
+      try {
+        decide(entry);
+      } catch (error) {
+        failure = { error };
+        break;
+      }
     }
 
-    if (writes.length === 1) await this.localSet(writes[0]![0], writes[0]![1], this.syncOrigin);
-    else if (writes.length > 1) await this.localSetBatch(writes, this.syncOrigin);
+    const unwritten = new Set<string>();
+    const refusal = await this.writePulled(writes, changedLocally, unwritten);
+    // The write comes before the failed decision in the order of the items
+    failure = refusal ?? failure;
     for (const { id, version, item, before } of bases) {
+      if (unwritten.has(id)) continue;
       // An own write that reached the remote during the local write gave a newer base version
       if (this.bases.get(id) !== before) continue;
       this.bases.set(id, version);
       this.noteBaseValue(id, version, item);
     }
-    for (const { overlaps, ...merge } of merges) await this.reportOverlaps({ ...merge, during: "pull", base: undefined }, overlaps);
+    for (const { overlaps, ...merge } of merges) {
+      if (!unwritten.has(merge.id)) await this.reportOverlaps({ ...merge, during: "pull", base: undefined }, overlaps);
+    }
+    if (failure) throw failure.error;
     return late;
+  }
+
+  /**
+   * This method writes pulled items to the local copy in one batch. A local copy can refuse a batch for one bad item, for
+   * example with a validator. Then the method writes the items one at a time, so each item before the bad one is stored.
+   *
+   * @param unwritten The method adds the ids that it did not write
+   * @returns The refusal of an item, or undefined
+   */
+  private async writePulled(
+    writes: Array<[string, T]>,
+    changedLocally: (id: string) => boolean,
+    unwritten: Set<string>,
+  ): Promise<{ readonly error: unknown } | undefined> {
+    if (writes.length > 1) {
+      try {
+        await this.localSetBatch(writes, this.syncOrigin);
+        return undefined;
+      } catch {
+        // The single writes find the bad item, or they meet the same failure
+      }
+    }
+    let refusal: { readonly error: unknown } | undefined;
+    for (const [id, value] of writes) {
+      // A local write during the writes before this one keeps its value
+      if (refusal || (writes.length > 1 && (changedLocally(id) || this.hasPendingOp(id)))) {
+        unwritten.add(id);
+        continue;
+      }
+      try {
+        await this.localSet(id, value, this.syncOrigin);
+      } catch (error) {
+        refusal = { error };
+        unwritten.add(id);
+      }
+    }
+    return refusal;
   }
 
   /**
