@@ -28,9 +28,7 @@ import {
 import { exposeRule, importBundles, mergeSurfaces } from "../../surface.js";
 import { createMcpHost, type McpHost, type McpHostFaces } from "../../host.js";
 import { ms } from "@procedures/client";
-import { diagnostics } from "@mark1russell7/otel-ts/log";
-
-const log = diagnostics("@procedures/mcp-server");
+import { log } from "../../log.js";
 
 /** The default bundle of the tool surface. */
 export const DEFAULT_SERVE_BUNDLE = "@procedures/bundle-mcp";

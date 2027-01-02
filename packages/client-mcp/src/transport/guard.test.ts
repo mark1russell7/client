@@ -5,9 +5,8 @@
  * a session that closes.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect, vi } from "vitest";
+import { request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -18,32 +17,17 @@ import { ProcedureServer, createProcedure, createRegistry, defineModule, type An
 import { createMcpHost } from "../host.js";
 import { MCP_HTTP_LIMITS, assertLoopbackBind, guardMcpRequest } from "./guard.js";
 import { createHttpTransport } from "./http.js";
+import { log } from "../log.js";
+import { cleanupAfterEach, serve, until } from "../../test/support.js";
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 /**
  * This function serves a handler on a listener of the test, on a free port of loopback, and gives
  * the URL of the endpoint. The endpoint has no listener of its own (CLI-11).
  */
 async function listenFor(handle: (req: IncomingMessage, res: ServerResponse) => boolean): Promise<string> {
-  const listener = createServer((req, res) => {
-    if (handle(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  return `http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`;
+  return (await serve(handle, cleanups)).href;
 }
 
 /** A request on a loopback socket with these headers. */
@@ -59,11 +43,6 @@ const INITIALIZE = {
 };
 
 const POST_HEADERS = { "content-type": "application/json", accept: "application/json, text/event-stream" };
-
-async function until(check: () => boolean): Promise<void> {
-  for (let tries = 0; tries < 300 && !check(); tries++) await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(check()).toBe(true);
-}
 
 describe("guardMcpRequest", () => {
   it("passes a local request", () => {
@@ -107,7 +86,7 @@ describe("the sessions of the Streamable HTTP endpoint", () => {
    * An endpoint on its own port with an SDK server for each session. With a token, a procedure
    * server with that token admits each request (CLI-2b): the endpoint has no token check of its own.
    */
-  async function endpoint(options: { maxSessions?: number; maxBodyBytes?: number; token?: string } = {}, busy?: () => ReadonlySet<string>) {
+  async function endpoint(options: { maxSessions?: number; maxBodyBytes?: number; allowedOrigins?: string[]; token?: string } = {}, busy?: () => ReadonlySet<string>) {
     const servers: SdkServer[] = [];
     const { token, ...limits } = options;
     const procedures = token !== undefined ? new ProcedureServer({ registry: createRegistry(), token }) : undefined;
@@ -131,6 +110,17 @@ describe("the sessions of the Streamable HTTP endpoint", () => {
   /** This function starts a session with a bare initialize request. */
   async function initialize(url: string, headers: Record<string, string> = POST_HEADERS): Promise<Response> {
     const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(INITIALIZE) });
+    await response.text();
+    return response;
+  }
+
+  /** This function sends a ping in a session. */
+  async function ping(url: string, session: string): Promise<Response> {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { ...POST_HEADERS, "mcp-session-id": session, "mcp-protocol-version": "2025-06-18" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }),
+    });
     await response.text();
     return response;
   }
@@ -254,6 +244,182 @@ describe("the sessions of the Streamable HTTP endpoint", () => {
     expect(() => createHttpTransport({ maxSessions: 2.5 }, async () => undefined)).toThrow(RangeError);
     expect(() => createHttpTransport({ maxSessions: Number.NaN }, async () => undefined)).toThrow(RangeError);
     expect(() => createHttpTransport({ maxBodyBytes: 0.5 }, async () => undefined)).toThrow(RangeError);
+  });
+
+  it("takes only the path of the endpoint: the host of //host/mcp is not a part to drop", async () => {
+    const { http } = await endpoint();
+    const answers = (target: string): boolean => {
+      const res = { statusCode: 0, headersSent: false, setHeader: () => undefined, getHeader: () => undefined, end: () => undefined } as never;
+      // A GET without a session: the endpoint answers its own path with a refusal
+      return http.handle({ ...(request({ host: "127.0.0.1" }, "GET") as object), url: target } as never, res);
+    };
+    expect(answers("/mcp")).toBe(true);
+    expect(answers("/mcp?x=1")).toBe(true);
+    for (const target of ["//any-host/mcp", "//mcp", "/mcp/", "/a/../mcp", "/"]) expect(answers(target), target).toBe(false);
+  });
+
+  it("answers 405 with Allow for another method, and 400 for a GET or a DELETE without a session id", async () => {
+    const { url } = await endpoint();
+    const put = await fetch(url, { method: "PUT", headers: POST_HEADERS, body: "{}" });
+    expect(put.status).toBe(405);
+    expect(put.headers.get("allow")).toBe("GET, POST, DELETE");
+    expect(await put.json()).toMatchObject({ error: { data: { code: "METHOD_NOT_ALLOWED" } } });
+    for (const method of ["GET", "DELETE"]) expect((await fetch(url, { method, headers: POST_HEADERS })).status, method).toBe(400);
+    // A session that does not exist stays a 404: the client then starts a new one
+    expect((await fetch(url, { headers: { ...POST_HEADERS, "mcp-session-id": "gone" } })).status).toBe(404);
+  });
+
+  it("keeps the good session when the SDK refuses the initialize of another client", async () => {
+    const { http, url } = await endpoint({ maxSessions: 1 });
+    const good = (await initialize(url)).headers.get("mcp-session-id")!;
+    expect((await initialize(url, { "content-type": "application/json", accept: "application/json" })).status).toBe(406);
+    expect((await initialize(url, { ...POST_HEADERS, "content-type": "text/plain" })).status).toBe(415);
+    const batch = await fetch(url, { method: "POST", headers: POST_HEADERS, body: JSON.stringify([INITIALIZE, { ...INITIALIZE, id: 2 }]) });
+    expect(batch.status).toBe(400);
+    expect(http.sessions).toBe(1);
+    expect((await ping(url, good)).status).toBe(200);
+  });
+
+  /** This function sends the start of a POST of a session, and gives the function that sends the rest. */
+  function slowPost(url: string, session: string): { readonly status: Promise<number>; finish(): void } {
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping" });
+    const sent = httpRequest(url, { method: "POST", headers: { ...POST_HEADERS, "mcp-session-id": session, "mcp-protocol-version": "2025-06-18", "content-length": body.length } });
+    const status = new Promise<number>((resolve, reject) => {
+      sent.once("error", reject);
+      sent.once("response", (response) => {
+        response.resume();
+        resolve(response.statusCode ?? 0);
+      });
+    });
+    sent.write(body.slice(0, 10));
+    return { status, finish: () => void sent.end(body.slice(10)) };
+  }
+
+  /** The endpoint got the start of a slow POST: its session is busy. */
+  const arrived = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it("keeps a session whose request still sends its body", async () => {
+    const { http, url } = await endpoint({ maxSessions: 1 });
+    const id = (await initialize(url)).headers.get("mcp-session-id")!;
+    const slow = slowPost(url, id);
+    await arrived();
+    // The session is busy, so the new session gets a 503 and the request in progress completes
+    expect((await initialize(url)).status).toBe(503);
+    slow.finish();
+    expect(await slow.status).toBe(200);
+    expect(http.sessions).toBe(1);
+  });
+
+  it("answers 404 when the session ends while the body of a request comes in", async () => {
+    const { http, url } = await endpoint();
+    const id = (await initialize(url)).headers.get("mcp-session-id")!;
+    const slow = slowPost(url, id);
+    await arrived();
+    const deleted = await fetch(url, { method: "DELETE", headers: { "mcp-session-id": id, "mcp-protocol-version": "2025-06-18" } });
+    expect(deleted.status).toBe(200);
+    slow.finish();
+    expect(await slow.status).toBe(404);
+    expect(http.sessions).toBe(0);
+  });
+
+  it("keeps no session that opens during the close of the endpoint", async () => {
+    let open = (): void => undefined;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const servers: SdkServer[] = [];
+    const http = createHttpTransport({}, async (transport) => {
+      const server = new SdkServer({ name: "late", version: "0" }, { capabilities: {} });
+      servers.push(server);
+      await gate;
+      await server.connect(transport as unknown as SdkTransport);
+    });
+    const url = await listenFor((req, res) => http.handle(req, res));
+    const late = initialize(url);
+    await until(() => servers.length === 1);
+    await http.close();
+    open();
+    expect((await late).status).toBe(503);
+    expect(http.sessions).toBe(0);
+    await until(() => servers[0]!.transport === undefined);
+    // The endpoint stays closed: each later initialize gets the same answer
+    expect((await initialize(url)).status).toBe(503);
+  });
+
+  it("hides the message of a request that fails with no answer, and writes it to the log", async () => {
+    const written = vi.spyOn(log, "error");
+    cleanups.push(() => written.mockRestore());
+    const broken = async (): Promise<void> => {
+      throw new Error("the password is hunter2");
+    };
+    const plain = createHttpTransport({}, broken);
+    const url = await listenFor((req, res) => plain.handle(req, res));
+    const answer = await fetch(url, { method: "POST", headers: POST_HEADERS, body: JSON.stringify(INITIALIZE) });
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).not.toContain("hunter2");
+    expect(written).toHaveBeenCalledWith("A request of the MCP endpoint failed", expect.objectContaining({ message: "the password is hunter2" }));
+    // The error policy of the server of the face decides what the client reads
+    const policy = createHttpTransport({}, broken, { exposeError: () => ({ code: "BROKEN", message: "try later" }) });
+    const second = await listenFor((req, res) => policy.handle(req, res));
+    const exposed = await fetch(second, { method: "POST", headers: POST_HEADERS, body: JSON.stringify(INITIALIZE) });
+    expect(await exposed.json()).toMatchObject({ error: { message: "try later", data: { code: "BROKEN" } } });
+  });
+
+  it("writes one log record for the end of each session, with its reason and without its id", async () => {
+    const written = vi.spyOn(log, "info");
+    cleanups.push(() => written.mockRestore());
+    const { http, url } = await endpoint({ maxSessions: 1 });
+    const first = (await initialize(url)).headers.get("mcp-session-id")!;
+    const second = (await initialize(url)).headers.get("mcp-session-id")!;
+    await fetch(url, { method: "DELETE", headers: { "mcp-session-id": second, "mcp-protocol-version": "2025-06-18" } });
+    await initialize(url);
+    await http.close();
+    expect(written.mock.calls.map(([, attributes]) => attributes?.["mcp.session.end"])).toEqual(["evicted", "deleted", "closed"]);
+    expect(JSON.stringify(written.mock.calls)).not.toContain(first);
+  });
+
+  it("lets a page of a named origin read the answers and the session id (CORS)", async () => {
+    const origin = "https://app.example";
+    const { url } = await endpoint({ allowedOrigins: [origin] });
+    const preflight = await fetch(url, {
+      method: "OPTIONS",
+      headers: { origin, "access-control-request-method": "POST", "access-control-request-headers": "content-type, mcp-session-id, mcp-protocol-version" },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(preflight.headers.get("access-control-allow-methods")).toBe("GET, POST, DELETE");
+    expect(preflight.headers.get("access-control-allow-headers")?.toLowerCase()).toContain("mcp-session-id");
+    const opened = await initialize(url, { ...POST_HEADERS, origin });
+    expect(opened.status).toBe(200);
+    expect(opened.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(opened.headers.get("access-control-expose-headers")).toContain("Mcp-Session-Id");
+    expect(opened.headers.get("vary")).toMatch(/origin/i);
+    // Another origin gets its refusal without a CORS header, also for a preflight
+    for (const method of ["OPTIONS", "POST"]) {
+      const other = await fetch(url, { method, headers: { ...POST_HEADERS, origin: "https://evil.example" }, ...(method === "POST" ? { body: "{}" } : {}) });
+      expect(other.status).toBe(403);
+      expect(other.headers.get("access-control-allow-origin")).toBeNull();
+    }
+  });
+
+  it("closes the session that was idle longest: a use makes a session young again", async () => {
+    let now = 1_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    cleanups.push(() => clock.mockRestore());
+    const { http, url } = await endpoint({ maxSessions: 3 });
+    const ids: string[] = [];
+    for (let index = 0; index < 3; index++) {
+      now += 1_000;
+      ids.push((await initialize(url)).headers.get("mcp-session-id")!);
+    }
+    // The first session is the oldest, and a request makes it the youngest
+    now += 1_000;
+    expect((await ping(url, ids[0]!)).status).toBe(200);
+    now += 1_000;
+    expect((await initialize(url)).status).toBe(200);
+    expect(http.sessions).toBe(3);
+    now += 1_000;
+    expect((await ping(url, ids[1]!)).status).toBe(404);
+    expect((await ping(url, ids[0]!)).status).toBe(200);
+    expect((await ping(url, ids[2]!)).status).toBe(200);
   });
 
   it("with maxSessions, closes the session that was idle longest, and keeps a busy session", async () => {

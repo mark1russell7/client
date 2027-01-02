@@ -33,7 +33,7 @@ import type {
   ReportProgress,
   Logger,
 } from "@procedures/client";
-import { HandleScope, LOCAL_CREDENTIALS, NARROWING_METADATA_KEY, PROCEDURE_REGISTRY, addNarrowing, pathToKey, pathToMethod, createElicit, elicitWithPolicy, hasPrivateMessage, lastResortError, PRIVATE_MESSAGE_METADATA_KEY, requestCredentials, retryableOf, telemetryErrorOf, writeLog, type UntrustedText } from "@procedures/client";
+import { HIDDEN_ERROR_MESSAGE, HandleScope, LOCAL_CREDENTIALS, NARROWING_METADATA_KEY, PROCEDURE_REGISTRY, addNarrowing, pathToKey, pathToMethod, createElicit, elicitWithPolicy, hasPrivateMessage, lastResortError, PRIVATE_MESSAGE_METADATA_KEY, requestCredentials, retryableOf, telemetryErrorOf, writeLog, type UntrustedText } from "@procedures/client";
 import {
   proceduresToMcpTools,
   toToolDefinition,
@@ -911,6 +911,8 @@ export class McpServerTransport implements ServerTransport {
             // The session limit keeps each session with a task in progress open
             ...(taskStore ? { busySessions: () => taskStore.busySessions() } : {}),
             ...(admission ? { admission } : {}),
+            // The last resort of a request: the error policy of the server applies here too (CLI-80)
+            exposeError: (error) => lastResortError(this.server, error, undefined, { code: "INTERNAL_ERROR", message: HIDDEN_ERROR_MESSAGE, retryable: false }),
           },
         );
         transport = undefined;
