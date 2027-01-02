@@ -4,9 +4,10 @@
  * Give the features of an ArcGIS layer in a box, page by page
  */
 
-import { arcgisExchange, arcgisPage, bboxParts, type ArcgisFeature, type SkippedElement } from "../../features.js";
+import { arcgisExchange, arcgisPage, bboxParts, type ArcgisFeature } from "../../features.js";
 import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import type { GeoArcgisFeaturesInput, GeoArcgisFeaturesOutput } from "../../types.js";
+import { skippedFeatures } from "./skipped.js";
 
 const DEFAULT_PAGE_SIZE = 1000;
 const DEFAULT_MAX_FEATURES = 10_000;
@@ -24,7 +25,7 @@ export async function geoArcgisFeatures(input: GeoArcgisFeaturesInput, context: 
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const features: ArcgisFeature[] = [];
   const ids = new Set<string>();
-  const skipped: SkippedElement[] = [];
+  const skipped = skippedFeatures();
   let requests = 0;
   let truncated = false;
   for (const part of bboxParts(input.bbox)) {
@@ -39,7 +40,7 @@ export async function geoArcgisFeatures(input: GeoArcgisFeaturesInput, context: 
       const reply = await geoSend(context, { source: "ArcGIS layer", what: `the features of the layer from ${offset}`, exchange, timeoutMs });
       requests += 1;
       const page = arcgisPage(answerJson(reply, "The ArcGIS layer"));
-      skipped.push(...(page.skipped ?? []));
+      skipped.add(page.skipped, requests);
       for (const feature of page.features) {
         const id = feature.id === undefined ? undefined : `${typeof feature.id}:${feature.id}`;
         if (id !== undefined && ids.has(id)) continue;
@@ -57,5 +58,5 @@ export async function geoArcgisFeatures(input: GeoArcgisFeaturesInput, context: 
     }
     if (truncated) break;
   }
-  return { collection: { type: "FeatureCollection", features }, requests, truncated, ...(skipped.length > 0 ? { skipped } : {}) };
+  return { collection: { type: "FeatureCollection", features }, requests, truncated, ...skipped.field() };
 }

@@ -232,6 +232,9 @@ export function joinRings(lines: readonly (readonly Position[])[]): { rings: Pos
   return { rings, open };
 }
 
+/** Two rings with a smaller relative difference of their areas have the same area. */
+const SAME_AREA = 1e-9;
+
 /** This function tells if a ring is in an outer ring. A position on the line of the outer ring does not decide: the next one does. */
 function isRingIn(ring: readonly Position[], outer: Position[]): boolean {
   for (const [lon, lat] of ring) {
@@ -244,7 +247,8 @@ function isRingIn(ring: readonly Position[], outer: Position[]): boolean {
 /**
  * This function gives the polygon of an inner ring: the smallest outer ring that has it. An outer ring can be in the hole
  * of a larger one, for example an island in a lake. The outer ring is larger than its hole, because an
- * island can fill the hole of the lake, with the same line.
+ * island can fill the hole of the lake, with the same line. The same line from another start gives an area with another last
+ * digit, so the comparison has a tolerance.
  */
 function homeOfRing(ring: Position[], polygons: readonly Position[][][]): Position[][] | undefined {
   const homes = polygons.filter((polygon) => isRingIn(ring, polygon[0]!));
@@ -252,7 +256,7 @@ function homeOfRing(ring: Position[], polygons: readonly Position[][][]): Positi
   const areaOfRing = (line: Position[]): number => areaSquareMeters({ type: "Polygon", coordinates: [line] });
   const area = areaOfRing(ring);
   const sorted = homes.map((polygon) => ({ polygon, area: areaOfRing(polygon[0]!) })).sort((a, b) => a.area - b.area);
-  return (sorted.find((home) => home.area > area) ?? sorted[0])?.polygon;
+  return (sorted.find((home) => home.area > area * (1 + SAME_AREA)) ?? sorted[0])?.polygon;
 }
 
 /** This function gives the area of a multipolygon relation, or a reason when it has none. */

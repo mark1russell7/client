@@ -1,8 +1,10 @@
 /**
  * The procedure geo.elevation: GET requests to the image service of 3DEP, at the pace of its host.
  */
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import { describe, expect, it } from "vitest";
+import { describeCallTelemetry } from "@procedures/client/testing";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MAX_URL_LENGTH } from "./features.js";
 import { ELEVATION_ATTRIBUTION, ELEVATION_URL } from "./image.js";
 import { createGeoModule } from "./module.js";
@@ -11,8 +13,8 @@ import { createGeoPace, type GeoFetch } from "./polite.js";
 const userAgent = "test-app/1.0 (test@example.org)";
 const path = ["geo", "elevation"];
 
-/** An image service that gives the latitude of each point as its elevation, and no data at the latitude 0. */
-function service(status = 200) {
+/** An image service that gives the latitude of each point as its elevation, and no data at the latitude 0. `kept` is the count of samples of an answer. */
+function service(status = 200, kept = 1000) {
   let time = 1_000_000;
   const pace = createGeoPace({ now: () => time, sleep: async (ms) => void (time += ms) });
   const requests: { url: URL; at: number; headers: Record<string, string> }[] = [];
@@ -20,11 +22,11 @@ function service(status = 200) {
     const url = new URL(address);
     requests.push({ url, at: time, headers: init.headers });
     const { points } = JSON.parse(url.searchParams.get("geometry") ?? "") as { points: [number, number][] };
-    const body = { samples: points.map(([, lat], locationId) => ({ locationId, value: lat === 0 ? "NoData" : String(lat), resolution: 1 })) };
+    const body = { samples: points.map(([, lat], locationId) => ({ locationId, value: lat === 0 ? "NoData" : String(lat), resolution: 1 })).slice(0, kept) };
     return { ok: status === 200, status, headers: {}, text: async () => JSON.stringify(body), json: async () => body };
   };
   const registry = createRegistry(createGeoModule({ fetch, pace }));
-  return { requests, call: async (input: unknown) => outputValue(await invokePath(path, input, { registry }), path) };
+  return { registry, requests, call: async (input: unknown) => outputValue(await invokePath(path, input, { registry }), path) };
 }
 
 describe("geo.elevation", () => {
@@ -55,6 +57,17 @@ describe("geo.elevation", () => {
     expect((requests[1]?.at ?? 0) - (requests[0]?.at ?? 0)).toBeGreaterThanOrEqual(1_000);
   });
 
+  it("tells which points the answer has no sample for, because their elevation is not known", async () => {
+    const points = [{ lat: 0, lon: 1 }, { lat: 42.5, lon: -71.25 }];
+    expect(await service(200, 1).call({ points, userAgent })).toMatchObject({
+      points: [{ meters: null, resolution: 1 }, { meters: null, resolution: null, noSample: true }],
+    });
+    const { points: none } = (await service(200, 0).call({ points, userAgent })) as { points: { noSample?: boolean }[] };
+    expect(none.map(({ noSample }) => noSample)).toEqual([true, true]);
+    const { points: all } = (await service().call({ points, userAgent })) as { points: object[] };
+    for (const point of all) expect(point).not.toHaveProperty("noSample");
+  });
+
   it("refuses a point that is not on the map, no point and more than 1000 points, and reports a status", async () => {
     const { requests, call } = service(404);
     for (const points of [[{ lat: 91, lon: 0 }], [], Array.from({ length: 1001 }, () => ({ lat: 1, lon: 1 }))]) {
@@ -64,3 +77,18 @@ describe("geo.elevation", () => {
     await expect(call({ points: [{ lat: 1, lon: 1 }], userAgent })).rejects.toThrow(/USGS elevation service gave 404/);
   });
 });
+
+/** A point of a user. Its coordinates are in the URL of the request, and no signal of the call has them. */
+const secretPoint = { points: [{ lat: 42.123457, lon: -71.25 }], userAgent };
+
+for (const [name, status, error] of [["a good answer", 200, undefined], ["a status of an error", 404, "HANDLER_ERROR"]] as const) {
+  describeCallTelemetry(
+    { describe, it, beforeAll, afterAll, expect },
+    {
+      name: `@procedures/geo, geo.elevation with ${name}`,
+      registry: service(status).registry,
+      capture: captureTelemetry(),
+      cases: [{ path, input: secretPoint, secret: "42.123457", ...(error === undefined ? {} : { error }) }],
+    },
+  );
+}

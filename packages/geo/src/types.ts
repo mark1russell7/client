@@ -436,7 +436,7 @@ export const GeoElevationInputSchema: z.ZodType<GeoElevationInput> = z.object({
 
 /** The output of `geo.elevation`: the elevation of each point, in the order of the input, and the citation of the data. */
 export interface GeoElevationOutput {
-  points: { lat: number; lon: number; meters: number | null; resolution: number | null }[];
+  points: { lat: number; lon: number; meters: number | null; resolution: number | null; noSample?: true | undefined }[];
   attribution: string;
 }
 
@@ -448,6 +448,7 @@ export const GeoElevationOutputSchema: z.ZodType<GeoElevationOutput> = z.object(
         lon: z.number(),
         meters: nullableNumber.describe("The elevation in metres above the vertical datum NAVD88, or null when the service has no data at the point"),
         resolution: nullableNumber.describe("The size of a cell of the image that gave the value, in the units of the service, or null"),
+        noSample: z.literal(true).optional().describe("True when the answer of the service has no sample for the point: the elevation is not known, so ask again. Absent for the other points"),
       })
     )
     .describe("The elevation of each point, in the order of the input"),

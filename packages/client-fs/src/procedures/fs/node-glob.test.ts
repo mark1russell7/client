@@ -1,6 +1,7 @@
 /**
  * `fs.glob` on an early Node.js 22. Its `glob()` refuses a list in `exclude`, and its `node:path` has no `matchesGlob`.
- * The test gives the running Node.js these two limits. `scripts/oldest-node.ts` calls the build on a real 22.0.0.
+ * The test gives the running Node.js these two limits. It does not run on a real 22.0.0. `scripts/oldest-node.ts` calls the
+ * build on the Node.js that starts it, and CI has no job with 22.0.0 for it: `notes/oldest-node-ci.patch` adds that job.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

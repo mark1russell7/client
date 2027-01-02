@@ -329,6 +329,34 @@ describe("locateAddress: the house numbers of Queens", () => {
   });
 });
 
+describe("locateAddress: a street with ranges", () => {
+  /** The building of the house `n`, with the text of its range. */
+  const building = (n: number, text: string): OsmFeature => ({ ...houseFeature(n), properties: { "addr:housenumber": text, "addr:street": "Elm Street" } });
+  const locate = (number: string, addresses: readonly OsmFeature[]) => locateAddress({ address: { number, street: "Elm Street" }, addresses: [...addresses], streets: elmWays });
+
+  it("reads a range with a short end as a range", () => {
+    const known = [building(121, "121-23"), building(125, "125-27"), houseFeature(131)];
+    const found = locate("129", known) as AddressInterpolation;
+    expect(found).toMatchObject({ kind: "interpolation", bracketed: true, numbers: 3 });
+    expect(error(found.point, 129)).toBeLessThan(0.5);
+  });
+
+  it("reads two ranges with one start as ranges", () => {
+    const known = [building(5, "5-7"), building(5, "5-9"), building(13, "13-15"), houseFeature(21)];
+    const found = locate("17", known) as AddressInterpolation;
+    expect(found).toMatchObject({ kind: "interpolation", bracketed: true, numbers: 3 });
+    expect(error(found.point, 17)).toBeLessThan(0.5);
+  });
+
+  it("reads blocks and houses with no zero and no house below its block", () => {
+    const blocks = ["5-11", "5-13", "5-15", "6-11", "6-13"];
+    for (const texts of [blocks.slice(0, 3), [...blocks.slice(0, 2), ...blocks.slice(3)]]) {
+      const known = texts.map((text, index) => building(2 * index + 1, text));
+      expect(locate("5", known)).toEqual({ kind: "none", reason: "no-number" });
+    }
+  });
+});
+
 describe("locateAddress: no point", () => {
   it("gives the reason when the data gives no point", () => {
     expect(locateAddress({ address: { number: "24", street: "Elm Street" }, addresses: houses([2, 4]) })).toEqual({ kind: "none", reason: "no-street-line" });

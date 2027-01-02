@@ -387,7 +387,9 @@ const zone = zones.get("NM201"); // { read: true, low, value, high, year, counti
 - `zonePeople` gives the people of each zone as an interval. `low` is the people of the counties that touch only this zone. `high` is the people of all the counties that the zone touches.
 - `value` splits the people of each county into equal parts, one for each zone of the county. This split is an estimate. The people of a county are not spread equally over its zones.
 - Give all the rows of the zone-county file. For the zones of one alert, use the option `zones`: `zonePeople(rows, counties, { zones: ["NM201"] })`.
-- With only a part of the rows, `low` and `value` are too high. The field `unnamed` of a zone is the sign: it names the counties of the state that no row names.
+- A row of `parseZoneCounty` has the count of the zones of its county in the file. So a part of these rows gives the same split.
+- The field `absentCounties` of a zone is the count of its counties that the rows do not have. With it, the three numbers can be too low.
+- With a text that is not complete, `low` and `value` can be too high. The field `unnamed` of a zone is the sign: it names the counties of the state that no row names.
 - A zone with a county that has no row gives a no read with the missing FIPS codes.
 - `ugcPeople` gives the same values by the UGC codes of the NWS alerts: `NMZ201` for a zone. A county, for example `NMC031`, has its exact count. A county with no row gives a no read.
 - `peopleOfUgc(people, ugc, event)` gives the people of one area of an alert. A `Red Flag Warning` and a `Fire Weather Watch` name fire weather zones. These zones have codes of the same form and other borders, so they give a no read with the reason `fire-zone`.

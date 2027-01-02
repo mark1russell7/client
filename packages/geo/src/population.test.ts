@@ -185,10 +185,27 @@ describe("the people of each zone", () => {
     // The full file names each county of the state, so the zones have no sign
     expect(zones.get("NM202")).not.toHaveProperty("unnamed");
     const part = zonePeople(rows.filter((row) => row.zone === "NM202"), counties);
-    expect(part.get("NM202")).toMatchObject({ read: true, low: 70500, value: 70500, unnamed: counties.map(({ fips }) => fips).filter((fips) => fips !== "35031").sort() });
+    expect(part.get("NM202")).toMatchObject({ read: true, low: 0, value: 35250, high: 70500, unnamed: counties.map(({ fips }) => fips).filter((fips) => fips !== "35031").sort() });
     const one = zonePeople(rows, counties, { zones: ["NM202", "NM999"] });
     expect([...one.keys()]).toEqual(["NM202"]);
     expect(one.get("NM202")).toEqual(zones.get("NM202"));
+  });
+
+  it("gives the same split for a part of the rows that still names each county", () => {
+    // Without the row of NM202, McKinley has one row, but the file gives the county two zones
+    const rows = parseZoneCounty(ZONES).filter((row) => row.zone !== "NM202");
+    expect(zonePeople(rows, counties).get("NM201")).toEqual(zones.get("NM201"));
+    // Rows with no count of the file, for example from an old store, count only the rows
+    const bare = rows.map(({ countyZones: _, zoneCounties: __, ...row }) => row);
+    expect(zonePeople(bare, counties).get("NM201")).toMatchObject({ low: 191500, value: 191500 });
+  });
+
+  it("tells of a county of the zone that the rows do not have", () => {
+    const rows = parseZoneCounty(ZONES).filter((row) => !(row.zone === "NM201" && row.fips === "35045"));
+    expect(zonePeople(rows, counties).get("NM201")).toMatchObject({ low: 0, value: 35250, high: 70500, absentCounties: 1 });
+    expect(ugcPeople(rows, counties).get("NMZ201")).toMatchObject({ high: 70500, absentCounties: 1 });
+    expect(zones.get("NM201")).not.toHaveProperty("absentCounties");
+    expect(ugcPeople(parseZoneCounty(ZONES), counties).get("NMZ201")).not.toHaveProperty("absentCounties");
   });
 
   it("gives no zone for no rows", () => {

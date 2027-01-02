@@ -63,6 +63,12 @@ describe("Web Mercator", () => {
     expect(fitCenter([], 2)).toEqual(project(0, 0, 2));
   });
 
+  it("uses the same arc for a longitude outside -180 to 180, and gives the zoom 1 for a longitude that is no number", () => {
+    const points = [{ lat: -17, lon: 179.9 }, { lat: -17.1, lon: 180.1 }];
+    expect(fitZoom(points, 600, 400)).toBe(fitZoom([{ lat: -17, lon: 179.9 }, { lat: -17.1, lon: -179.9 }], 600, 400));
+    expect(fitZoom([{ lat: 1, lon: Number.NaN }, { lat: 2, lon: 3 }], 600, 400)).toBe(1);
+  });
+
   it("lists the tiles of a view, wraps x around the world and leaves out the rows outside it", () => {
     const tiles = tilesFor({ x: -100, y: -50 }, 300, 300, 1);
     expect(tiles).toContainEqual({ x: 1, y: 0, left: -156, top: 50 });

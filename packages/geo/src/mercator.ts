@@ -4,6 +4,8 @@
  * view. The functions are pure and need no network, so a browser bundle can use them.
  */
 
+import { bboxOfPoints } from "@mark1russell7/geo";
+
 /** The size of a map tile, in pixels. */
 export const TILE_SIZE = 256;
 
@@ -23,18 +25,15 @@ export const project = (lat: number, lon: number, zoom: number): Pixel => {
   };
 };
 
-/** The smallest arc of longitudes that holds all the points: its west end, from -180 to 180, and its size in degrees. */
+/**
+ * The smallest arc of longitudes that holds all the points: its west end, from -180 to 180, and its size in degrees.
+ * For a longitude that is not a finite number, the two values are `NaN`.
+ */
 function longitudeArc(points: ReadonlyArray<{ readonly lon: number }>): { readonly west: number; readonly size: number } {
-  const lons = [...new Set(points.map(({ lon }) => ((((lon + 180) % 360) + 360) % 360) - 180))].sort((a, b) => a - b);
-  const first = lons[0] ?? 0;
-  const last = lons[lons.length - 1] ?? 0;
-  // With no wrap, the arc goes from the first to the last. A larger gap between two points puts the arc across the antimeridian.
-  let arc = { west: first, size: last - first };
-  for (let at = 1; at < lons.length; at += 1) {
-    const size = 360 - (lons[at]! - lons[at - 1]!);
-    if (size < arc.size) arc = { west: lons[at]!, size };
-  }
-  return arc;
+  const box = points.every(({ lon }) => Number.isFinite(lon)) ? bboxOfPoints(points.map(({ lon }) => ({ lat: 0, lon }))) : undefined;
+  if (box === undefined) return { west: Number.NaN, size: Number.NaN };
+  // The east of a box across the antimeridian is less than its west
+  return { west: box.west, size: box.east - box.west + (box.east < box.west ? 360 : 0) };
 }
 
 /** The options of `fitZoom`. */

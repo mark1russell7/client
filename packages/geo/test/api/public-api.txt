@@ -727,6 +727,7 @@ export interface GeoElevationOutput {
         lon: number;
         meters: number | null;
         resolution: number | null;
+        noSample?: true | undefined;
     }[];
     attribution: string;
 }
@@ -1614,6 +1615,7 @@ export interface UgcPeople {
     readonly year: number;
     readonly method: "county" | "equal-split";
     readonly unnamed?: readonly string[] | undefined;
+    readonly absentCounties?: number | undefined;
     readonly sources: readonly PopulationSourceId[];
 }
 
@@ -1667,6 +1669,8 @@ export interface ZoneCounty {
     readonly county: string;
     readonly fips: string;
     readonly source: "nws.zone-county";
+    readonly countyZones?: number | undefined;
+    readonly zoneCounties?: number | undefined;
 }
 
 ### .#ZoneCountyPart
@@ -1687,6 +1691,7 @@ export interface ZonePeople {
     readonly counties: readonly ZoneCountyPart[];
     readonly method: "equal-split";
     readonly unnamed?: readonly string[] | undefined;
+    readonly absentCounties?: number | undefined;
     readonly sources: readonly PopulationSourceId[];
 }
 

@@ -417,18 +417,25 @@ function numberParts(text: string): NumberParts | undefined {
 
 /**
  * True when the numbers with a hyphen on a street have the form of Queens, a block and a house: `79-01`. Else they are ranges, for example `5-7`.
- * The form of Queens has one of these signs: a zero at the start of the house, a house below the block, or two houses in one block.
+ * The form of Queens has one of these signs:
+ * - A zero at the start of the house, for example `79-01`.
+ * - A house that is no end of a range, for example `79-40`. A range can have a short end: `121-23` is 121 to 123.
+ * - Three houses in one block, or two houses in each of two blocks. Two ranges can have one start, for example `5-7` and `5-9`.
+ *
  * A street with more plain numbers than numbers with a hyphen has ranges.
  */
 function hasBlocks(numbers: readonly NumberParts[]): boolean {
   const pairs = numbers.filter((parts) => parts.second !== undefined);
   if (pairs.length === 0 || pairs.length < numbers.length - pairs.length) return false;
-  const houses = new Map<number, string>();
-  return pairs.some(({ first, second = "" }) => {
-    const other = houses.get(first);
-    houses.set(first, second);
-    return second.startsWith("0") || Number(second) < first || (other !== undefined && other !== second);
-  });
+  const houses = new Map<number, Set<string>>();
+  for (const { first, second = "" } of pairs) {
+    const start = String(first);
+    const end = second.length < start.length ? `${start.slice(0, -second.length)}${second}` : second;
+    if (second.startsWith("0") || Number(end) <= first) return true;
+    houses.set(first, (houses.get(first) ?? new Set<string>()).add(second));
+  }
+  const counts = [...houses.values()].map((block) => block.size);
+  return counts.some((count) => count >= 3) || counts.filter((count) => count >= 2).length >= 2;
 }
 
 /**

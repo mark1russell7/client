@@ -4,9 +4,10 @@
  * Give the items of an OGC API Features collection in a box, page by page
  */
 
-import { ogcExchange, ogcItemsUrl, ogcPage, type OgcFeature, type SkippedElement } from "../../features.js";
+import { ogcExchange, ogcItemsUrl, ogcPage, type OgcFeature } from "../../features.js";
 import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import type { GeoOgcFeaturesInput, GeoOgcFeaturesOutput } from "../../types.js";
+import { skippedFeatures } from "./skipped.js";
 
 const DEFAULT_PAGE_SIZE = 1000;
 const DEFAULT_MAX_FEATURES = 10_000;
@@ -27,7 +28,7 @@ export async function geoOgcFeatures(input: GeoOgcFeaturesInput, context: MapDat
   const features: OgcFeature[] = [];
   const ids = new Set<string>();
   const seen = new Set<string>();
-  const skipped: SkippedElement[] = [];
+  const skipped = skippedFeatures();
   let requests = 0;
   let truncated = false;
   let url: string | null = ogcItemsUrl({
@@ -49,7 +50,7 @@ export async function geoOgcFeatures(input: GeoOgcFeaturesInput, context: MapDat
     const reply = await geoSend(context, { source: "OGC API Features server", what: `the items of the page ${requests + 1}`, exchange: ogcExchange(url, input.userAgent), timeoutMs });
     requests += 1;
     const page = ogcPage(answerJson(reply, "The OGC API Features server"), url);
-    skipped.push(...(page.skipped ?? []));
+    skipped.add(page.skipped, requests);
     for (const feature of page.features) {
       if (features.length >= maxFeatures) {
         truncated = true;
@@ -69,5 +70,5 @@ export async function geoOgcFeatures(input: GeoOgcFeaturesInput, context: MapDat
     }
     url = page.next;
   }
-  return { collection: { type: "FeatureCollection", features }, requests, truncated, ...(skipped.length > 0 ? { skipped } : {}) };
+  return { collection: { type: "FeatureCollection", features }, requests, truncated, ...skipped.field() };
 }

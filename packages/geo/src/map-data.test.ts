@@ -366,6 +366,27 @@ describe("the skipped features of the pages", () => {
     expect(new URL(urls[1] ?? "").searchParams.get("resultOffset")).toBe("2");
   });
 
+  it("name a feature one time, and a feature with no id by its request and its place", async () => {
+    const { id: _, ...unnamed } = bad(0);
+    const page = { type: "FeatureCollection", features: [unnamed, bad(7)] };
+    const skipped = [{ id: "request 1, features[0]" }, { id: "7" }, { id: "request 2, features[0]" }];
+    const call = async (name: string, input: object, bodies: readonly object[]) => {
+      const registry = createRegistry(createGeoModule({ fetch: scriptedFetch(bodies.map((body) => ({ body }))).fetch, pace: testPace() }));
+      return outputValue(await invokePath(["geo", name], { ...input, userAgent }, { registry }), ["geo", name]);
+    };
+    // A box across the antimeridian is two queries of the layer, and the feature 7 is in the two parts
+    const wide = { west: 179, south: -18, east: -179, north: -16 };
+    const layerUrl = "https://gis.example.org/arcgis/rest/services/Zones/FeatureServer/0";
+    const layer = (await call("arcgisFeatures", { layerUrl, bbox: wide }, [page, page])) as { skipped: unknown[] };
+    expect(layer).toMatchObject({ requests: 2, skipped });
+    expect(layer.skipped).toHaveLength(3);
+    const itemsUrl = "https://ogc.example.org/collections/lakes/items";
+    const first = { ...page, links: [{ rel: "next", href: `${itemsUrl}?page=2` }] };
+    const items = (await call("ogcFeatures", { itemsUrl, bbox: box }, [first, page])) as { skipped: unknown[] };
+    expect(items).toMatchObject({ requests: 2, skipped });
+    expect(items.skipped).toHaveLength(3);
+  });
+
   it("are in the output of geo.ogcFeatures, and a page of only bad features does not stop the pages", async () => {
     const itemsUrl = "https://ogc.example.org/collections/lakes/items";
     const { fetch } = scriptedFetch([

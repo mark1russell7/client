@@ -451,6 +451,17 @@ describe("the inner rings of a multipolygon", () => {
     expect(geometry.coordinates.map((rings) => rings.length)).toEqual([2, 1]);
   });
 
+  it("leave such an island for each start and each direction of its line", () => {
+    const line = [[2, 2.1], [4.3, 3.1], [7.7, 2.2], [8, 5.5], [6.1, 7.9], [3.3, 6.7], [2.2, 4.9]].map(([lon, lat]) => ({ lon, lat }));
+    const from = (start: number, points: readonly unknown[]) => [...points.slice(start), ...points.slice(0, start), points[start]];
+    for (const points of [line, [...line].reverse()]) {
+      for (let start = 0; start < line.length; start += 1) {
+        const geometry = polygonsOf([lake, way("inner", from(0, line)), way("outer", from(start, points))]);
+        expect(geometry.coordinates.map((rings) => rings.length)).toEqual([2, 1]);
+      }
+    }
+  });
+
   it("do not go to a neighbour that they touch", () => {
     // The ring starts on the line between two outer rings, and it is in the larger one
     const neighbour = way("outer", [[10, 0], [13, 0], [13, 10], [10, 10], [10, 0]].map(([lon, lat]) => ({ lon, lat })));

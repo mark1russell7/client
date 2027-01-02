@@ -167,11 +167,16 @@ export interface ZoneCounty {
   readonly county: string;
   readonly fips: string;
   readonly source: "nws.zone-county";
+  /** The count of the zones of this county in the text of the row. `parseZoneCounty` gives it. */
+  readonly countyZones?: number | undefined;
+  /** The count of the counties of this zone in the text of the row. `parseZoneCounty` gives it. */
+  readonly zoneCounties?: number | undefined;
 }
 
 /**
  * This function reads the text of a zone-county correlation file of the NWS.
- * It gives one row for each line. The function skips the empty lines.
+ * It gives one row for each line. The function skips the empty lines. Each row has the count of the zones of its county and the
+ * count of the counties of its zone, so `zonePeople` is correct also for a part of the rows.
  * A line with fewer than 7 fields, a bad zone or a bad FIPS code gives an `Error` with its line number.
  */
 export function parseZoneCounty(text: string): ZoneCounty[] {
@@ -185,7 +190,19 @@ export function parseZoneCounty(text: string): ZoneCounty[] {
     }
     rows.push({ zone, name, office, county, fips, source: "nws.zone-county" });
   });
-  return rows;
+  const { zonesOf, countiesOf } = zoneTable(rows);
+  return rows.map((row) => ({ ...row, countyZones: zonesOf.get(row.fips)?.size, zoneCounties: countiesOf.get(row.zone)?.size }));
+}
+
+/** This function gives the zones of each county and the counties of each zone that the rows name. */
+function zoneTable(rows: readonly ZoneCounty[]): { zonesOf: Map<string, Set<string>>; countiesOf: Map<string, Set<string>> } {
+  const zonesOf = new Map<string, Set<string>>();
+  const countiesOf = new Map<string, Set<string>>();
+  for (const { zone, fips } of rows) {
+    zonesOf.set(fips, (zonesOf.get(fips) ?? new Set<string>()).add(zone));
+    countiesOf.set(zone, (countiesOf.get(zone) ?? new Set<string>()).add(fips));
+  }
+  return { zonesOf, countiesOf };
 }
 
 /** The part of the people of one county that `zonePeople` gives to a zone. */
@@ -217,9 +234,14 @@ export interface ZonePeople {
   readonly method: "equal-split";
   /**
    * The FIPS codes of the counties of the same state that no zone row names. The field is absent when there is none.
-   * With it, the zone rows are possibly only a part of the file. Then `low` and `value` can be too high.
+   * With it, the rows are possibly only a part of the file. When the text was not complete, `low` and `value` can be too high.
    */
   readonly unnamed?: readonly string[] | undefined;
+  /**
+   * The count of the counties of the zone that the file has and the rows do not. The field is absent when there is none.
+   * With it, `low`, `value` and `high` do not have the people of those counties, so they can be too low.
+   */
+  readonly absentCounties?: number | undefined;
   /** The sources of the zone: the zone-county file and the sources of each county row. */
   readonly sources: readonly PopulationSourceId[];
 }
@@ -243,30 +265,33 @@ export interface ZonePeopleOptions {
  * A zone with a county that has no row in `counties` gives a no read, not a part count.
  * Two rows of `counties` with the same FIPS code, or rows of two years, give an `Error`.
  *
- * Give all the rows of the zone-county file. The function counts the zones of each county in `rows`, so a part of the
- * file gives a count that is too low, and then a `low` and a `value` that are too high. For the zones of one alert, give all the rows
- * and the option `zones`. When the rows name no zone for a county of a state, each zone of that state has the field `unnamed`.
+ * Give all the rows of the zone-county file, and for the zones of one alert the option `zones`. A row of `parseZoneCounty` has the
+ * count of the zones of its county in the file. So a part of these rows gives the same split, and the field `absentCounties` tells of a
+ * county of the zone that has no row. For rows with no such count, the function counts the zones in `rows`. Then a part of the file
+ * gives a `low` and a `value` that are too high. When the rows name no zone for a county of a state, each zone of that state has the
+ * field `unnamed`.
  */
 export function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[], options: ZonePeopleOptions = {}): ReadonlyMap<string, ZonePeople | NoZonePeople> {
-  const entries = new Map<string, { readonly row: CountyPeople; readonly zones: Set<string> }>();
+  const { zonesOf, countiesOf } = zoneTable(rows);
+  const entries = new Map<string, CountyPeople>();
   const years = new Set<number>();
   for (const row of counties) {
     if (entries.has(row.fips)) throw new Error(`The county table has two rows for the FIPS code ${row.fips}`);
-    entries.set(row.fips, { row, zones: new Set<string>() });
+    entries.set(row.fips, row);
     years.add(row.year);
   }
   if (years.size > 1) throw new Error(`The county table has the years ${[...years].sort().join(", ")}. Give the rows of one year`);
   const year = [...years][0] ?? 0;
-  const countiesOf = new Map<string, Set<string>>();
-  for (const row of rows) {
-    entries.get(row.fips)?.zones.add(row.zone);
-    const set = countiesOf.get(row.zone) ?? new Set<string>();
-    set.add(row.fips);
-    countiesOf.set(row.zone, set);
+  // A count of the file is never below the count of the rows, so the larger count is the better one
+  const splits = new Map([...zonesOf].map(([fips, zones]) => [fips, zones.size]));
+  const stated = new Map<string, number>();
+  for (const { zone, fips, countyZones = 0, zoneCounties = 0 } of rows) {
+    splits.set(fips, Math.max(splits.get(fips) ?? 0, countyZones));
+    stated.set(zone, Math.max(stated.get(zone) ?? 0, zoneCounties));
   }
   const unnamed = new Map<string, string[]>();
-  for (const [code, { zones }] of entries) {
-    if (zones.size > 0) continue;
+  for (const code of entries.keys()) {
+    if (zonesOf.has(code)) continue;
     const state = code.slice(0, 2);
     unnamed.set(state, [...(unnamed.get(state) ?? []), code].sort());
   }
@@ -284,7 +309,8 @@ export function zonePeople(rows: readonly ZoneCounty[], counties: readonly Count
       continue;
     }
     const absent = [...new Set(fips.map((code) => code.slice(0, 2)))].flatMap((state) => unnamed.get(state) ?? []);
-    const parts = found.map(({ row, zones }): ZoneCountyPart => ({ fips: row.fips, zones: zones.size, people: row.people }));
+    const parts = found.map((row): ZoneCountyPart => ({ fips: row.fips, zones: splits.get(row.fips) ?? 1, people: row.people }));
+    const absentCounties = Math.max(0, (stated.get(zone) ?? 0) - fips.length);
     result.set(zone, {
       read: true,
       zone,
@@ -295,7 +321,8 @@ export function zonePeople(rows: readonly ZoneCounty[], counties: readonly Count
       counties: parts,
       method: "equal-split",
       ...(absent.length > 0 ? { unnamed: absent } : {}),
-      sources: [...new Set<PopulationSourceId>(["nws.zone-county", ...found.flatMap(({ row }) => row.sources)])],
+      ...(absentCounties > 0 ? { absentCounties } : {}),
+      sources: [...new Set<PopulationSourceId>(["nws.zone-county", ...found.flatMap((row) => row.sources)])],
     });
   }
   return result;
@@ -558,9 +585,11 @@ export interface UgcPeople {
   readonly method: "county" | "equal-split";
   /**
    * The FIPS codes of the counties of the same state that no zone row names. The field is absent when there is none.
-   * With it, the zone rows are possibly only a part of the file. Then `low` and `value` of a zone can be too high.
+   * With it, the rows are possibly only a part of the file. When the text was not complete, `low` and `value` of a zone can be too high.
    */
   readonly unnamed?: readonly string[] | undefined;
+  /** The count of the counties of a zone that the file has and the rows do not, as in `zonePeople`. Absent when there is none. */
+  readonly absentCounties?: number | undefined;
   readonly sources: readonly PopulationSourceId[];
 }
 
@@ -597,7 +626,7 @@ export function ugcPeople(rows: readonly ZoneCounty[], counties: readonly County
     result.set(
       ugc,
       people.read
-        ? { read: true, ugc, low: people.low, value: people.value, high: people.high, year: people.year, method: "equal-split", ...(people.unnamed !== undefined ? { unnamed: people.unnamed } : {}), sources: people.sources }
+        ? { read: true, ugc, low: people.low, value: people.value, high: people.high, year: people.year, method: "equal-split", ...(people.unnamed !== undefined ? { unnamed: people.unnamed } : {}), ...(people.absentCounties !== undefined ? { absentCounties: people.absentCounties } : {}), sources: people.sources }
         : { read: false, ugc, missing: people.missing },
     );
   }
