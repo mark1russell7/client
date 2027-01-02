@@ -147,7 +147,7 @@ export interface JoinCheckResult {
   /** The count of the members with a hold. A member in `faults` has one too, because the check proves nothing for it. */
   held: number;
   /** The members that git could not read, with the reasons. Only a check with `leaveFaults` and a fault has this field. */
-  faults?: MemberFault[];
+  faults?: MemberFault[] | undefined;
 }
 
 /** This function gives the text of a line that the check compares: one space for each run of spaces, and none around it. */

@@ -25,17 +25,57 @@ The start of git:
 - The package root also exports the handlers of the predicates, of `git.push.repo` and of `git.worktree.unlink`.
 - `ownerRepoOf` gives no user, no password and no folder of a page as the owner.
 
-The reads from the files of git:
+The reads of git files (`@procedures/git/repo-files`):
 
-- `GitRepoFiles`, `cleanFromFiles` and `parseIndex` give `null` in each case that only git can judge. Examples are a `reftable`, a submodule and a filter.
+- The reads give `null` in each case that only git can decide. Examples are the reftable format, grafts, replaced objects and a file that the reader cannot read.
+- The reader of the index reads each path of version 4 correctly. Such a path can share a part of a letter with the path before it.
 - `readRefs` misses no branch while git packs the refs.
-- The type `StoredObject` is the new name of `GitObject` in the entry `repo-files`. The old name is deprecated.
+- An object over 128 MB gives `null`, and a walk of many commits opens each pack file only some times.
+- New names: `StoredObject`, `REPO_FILES_SCOPE`, `REPO_FILES_ATTRIBUTES`, `GitFileStat.executable`, `IndexEntry.assumeUnchanged`, and `refsInFiles`, `bare`, `refIsAbsent` and `hasReplacements` of `GitRepoFiles`.
+- `GitObject` of this entry is deprecated. Use `StoredObject`.
 
-The joins, the network and the worktrees:
+The reads of objects and the work files (`/objects`, `/work-files`):
 
-- `git.join.make` refuses a branch that exists before it starts a merge. `git.join.check` names the commit that took a line out, also after a move.
-- `joinBranches` and `checkJoin` take `leaveFaults`, which leaves a member out that git cannot read. `joinBranches` also takes `refuseMergeDrivers`.
-- `runNetworkGit` and `probeMerge` take a `signal`. `probeMerge` also takes the limits `fetchMs` and `gitMs`.
-- `unlinkOutside` tries each link, and its `UnlinkOutsideError` names the links that stay.
-- `readObjectsOrThrow` and `readObjectsOrThrowSync` throw the error of git in place of an empty answer.
-- `git.changeNotes` follows the rule of Changesets for its other Markdown files.
+- `readObjectsOrThrow` and `readObjectsOrThrowSync` give the error of git. They also read a name with a line end. An ambiguous short hash has the type `ambiguous`.
+- `setAside` keeps the first archive copy when a second call has the same time.
+- The functions delete no file out of the root, and no file below a folder of HEAD.
+- A JSON file with comments goes to the text merge, because its two sides do not parse.
+
+The change notes (`/change-notes`):
+
+- `isChangeNote` refuses the other Markdown files that Changesets does not read: `README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and a name with a first dot.
+- The error of a damaged `pre.json` names its path.
+
+The network commands (`/network`):
+
+- `isNetworkGit` knows `pull`, `clone`, `ls-remote`, and the words of `remote` and `submodule` that use the network.
+- `networkArgs` puts the credential helper first, also before other `-c` pairs of the caller. Before, a caller with a `-c` pair got no helper. A caller that names its own helper keeps its arguments.
+- The outcome names a signal, an abort and an output that is not whole.
+- The functions throw a `RangeError` for a time limit that is not over 0.
+- `runNetworkGit` takes a `signal`. The synchronous form stops the tree of git before it ends its worker.
+- `gitTimeoutOf` is deprecated. The name `gitSubcommand` of this entry is deprecated too: import it from `/shared-tree`.
+
+The merge probe (`/merge-probe`, `git.merge.probe`):
+
+- The probe takes the names of repositories and branches that GitHub permits, for example `.github` and `fix-#1`.
+- A conflicting path has its own characters, also a quote, a tab and a line end.
+- The probe repairs a cache folder that is empty, and it leaves no object of a merge in the cache.
+- The field `movedTo` tells the new head of a pull request when the target has an old head.
+- New options: `fetchMs`, `gitMs` and `signal`. New function: `mergedTree`.
+
+The joins (`/join-branches`, `/join-check`, `git.join.make`, `git.join.check`):
+
+- `joinBranches` refuses a branch that exists before the merges. When a different process makes the branch first, the error has the hash of the join.
+- The variables and the time limit of the caller go to each git command.
+- New options of `joinBranches`: `leaveFaults` and `refuseMergeDrivers`. New option of `checkJoin`: `leaveFaults`. The answers then have `faults`. The procedures take these options too.
+- `checkJoin` names the commit that took a line out after a move to a different file, and after a squash merge.
+- `checkJoin` throws a `RangeError` for a limit that turns its holds off. Each of its git commands has a time limit of 10 minutes (`JOIN_CHECK_GIT_MS`).
+- A search for many moved lines reads each file one time.
+
+The links of a worktree (`/worktree-links`, `git.worktree.unlink`):
+
+- `unlinkOutside` tries each link before it fails. Its `UnlinkOutsideError` has the removed links and the links that stay, each with its reason. New option: `report`.
+- A submodule with the name `worktrees/<name>` is no linked worktree.
+- A link to an absent place in the same tree stays, also when the path of the tree goes through a link.
+
+Each step gives one point of the histogram `procedure.git.step.duration`, with its outcome and the class of its failure. The steps are network commands, merge probes, joins, checks of joins and merges of work files.

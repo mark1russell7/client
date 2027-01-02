@@ -686,7 +686,7 @@ export interface BranchJoinResult {
     branch: string | null;
     members: JoinedBranch[];
     left: number;
-    faults?: MemberFault[];
+    faults?: MemberFault[] | undefined;
 }
 
 ### ./join-branches#BranchToJoin
@@ -785,7 +785,7 @@ export interface JoinCheckResult {
     join: string;
     members: JoinMemberCheck[];
     held: number;
-    faults?: MemberFault[];
+    faults?: MemberFault[] | undefined;
 }
 
 ### ./join-check#JoinComparison

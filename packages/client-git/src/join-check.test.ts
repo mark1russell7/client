@@ -270,6 +270,8 @@ describe("git.join.check", () => {
     const input = { target: "main", join: "joined", members: [{ head: "gone", name: "#1" }, { head: "one" }, { head: "one", base: "--x" }] };
     const result = await checkJoin({ ...input, leaveFaults: true }, { cwd: repos.repo });
     expect(result).toMatchObject({ held: 2, members: [{ name: "one", holds: [] }], faults: [{ name: "#1", reason: expect.stringContaining("gone") }, { name: "one", reason: expect.stringContaining("must not start") }] });
+    const called = await call<JoinCheckResult>(["git", "join", "check"], { ...input, cwd: repos.repo, leaveFaults: true });
+    expect(called).toMatchObject({ held: 2, faults: [{ name: "#1" }, { name: "one" }] });
     // Only the names of a member are its fault
     const stopped = Object.assign(new Error("git log was aborted"), { name: "AbortError" });
     expect(() => memberFault("#1", stopped)).toThrow(stopped);

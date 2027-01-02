@@ -1306,20 +1306,36 @@ export const GitMergeProbeInputSchema: z.ZodObject<{
 export type GitMergeProbeInput = z.infer<typeof GitMergeProbeInputSchema>;
 
 /** The result of a merge test: a clean merge, or the paths with a conflict */
-export type GitMergeProbeOutput = { conflict: false } | { conflict: true; conflicts: string[] };
+export type GitMergeProbeOutput = ({ conflict: false } | { conflict: true; conflicts: string[] }) & {
+  /** The head that the pull request has on GitHub, when it is not the head of the input */
+  movedTo?: string | undefined;
+};
+
+const MOVED_TO = z.string().optional().describe("The head that the pull request has on GitHub, when it is not the head of the input. The test used the head of the input");
 
 export const GitMergeProbeOutputSchema: z.ZodType<GitMergeProbeOutput> = z.discriminatedUnion("conflict", [
-  z.looseObject({ conflict: z.literal(false).describe("False when the pull request merges with no conflict") }),
+  z.looseObject({ conflict: z.literal(false).describe("False when the pull request merges with no conflict"), movedTo: MOVED_TO }),
   z.looseObject({
     conflict: z.literal(true).describe("True when the merge has a conflict"),
     conflicts: z.array(z.string()).describe("The files with conflicts"),
+    movedTo: MOVED_TO,
   }),
 ]);
+
+/** The members that a join or its check could not read */
+const MEMBER_FAULTS = z
+  .array(z.looseObject({ name: z.string(), reason: z.string() }))
+  .optional()
+  .describe("The members that git could not read, with the reasons. Only a call with leaveFaults gives it");
+
+const LEAVE_FAULTS = z.boolean().optional().describe("With true, a member with a wrong name stays out and is in faults. The default is an error for the whole call");
 
 export const GitJoinMakeInputSchema: z.ZodObject<{
   base: z.ZodString;
   members: z.ZodArray<z.ZodObject<{ head: z.ZodString; name: z.ZodOptional<z.ZodString> }>>;
   branch: z.ZodOptional<z.ZodString>;
+  leaveFaults: z.ZodOptional<z.ZodBoolean>;
+  refuseMergeDrivers: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   base: z.string().min(1).describe("The commit or the ref that the join starts from, for example origin/main"),
@@ -1333,6 +1349,8 @@ export const GitJoinMakeInputSchema: z.ZodObject<{
     .min(1)
     .describe("The branches to join, in the order of their merges"),
   branch: z.string().min(1).optional().describe("The short name of the new branch. With no name, the join is a commit that no branch has"),
+  leaveFaults: LEAVE_FAULTS,
+  refuseMergeDrivers: z.boolean().optional().describe("With true, the join refuses a repository whose configuration names a merge program, because git starts it"),
   cwd: z.string().optional().describe("Working directory"),
 });
 
@@ -1352,6 +1370,7 @@ export const GitJoinMakeOutputSchema: z.ZodType<GitJoinMakeOutput> = z.looseObje
     ]),
   ),
   left: z.number().describe("The count of the branches that stay out"),
+  faults: MEMBER_FAULTS,
 });
 
 export const GitJoinCheckInputSchema: z.ZodObject<{
@@ -1360,6 +1379,7 @@ export const GitJoinCheckInputSchema: z.ZodObject<{
   members: z.ZodArray<z.ZodObject<{ head: z.ZodString; base: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString> }>>;
   exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
   limits: z.ZodOptional<z.ZodObject<{ share: z.ZodOptional<z.ZodNumber>; fileLines: z.ZodOptional<z.ZodNumber>; fileShare: z.ZodOptional<z.ZodNumber>; historyFiles: z.ZodOptional<z.ZodNumber>; removals: z.ZodOptional<z.ZodNumber> }>>;
+  leaveFaults: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   target: z.string().min(1).describe("The commit or the ref whose files must have the lines, for example origin/main"),
@@ -1385,6 +1405,7 @@ export const GitJoinCheckInputSchema: z.ZodObject<{
     })
     .optional()
     .describe("The limits of the check"),
+  leaveFaults: LEAVE_FAULTS,
   cwd: z.string().optional().describe("Working directory"),
 });
 
@@ -1407,7 +1428,8 @@ export const GitJoinCheckOutputSchema: z.ZodType<GitJoinCheckOutput> = z.looseOb
       holds: z.array(z.string()).describe("The reasons to keep the member open. With none, the target has its content"),
     }),
   ),
-  held: z.number().describe("The count of the members with a hold"),
+  held: z.number().describe("The count of the members with a hold. A member in faults has one too"),
+  faults: MEMBER_FAULTS,
 });
 
 // =============================================================================

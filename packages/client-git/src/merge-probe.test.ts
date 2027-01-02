@@ -251,4 +251,11 @@ describe("git.merge.probe", () => {
     await expect(call(["git", "merge", "probe"], { ...input(7), base: "none" })).rejects.toThrow(/^git\.merge\.probe: git fetch: /);
     await expect(call(["git", "merge", "probe"], { ...input(7), url: "--upload-pack=x" })).rejects.toThrow(/"-"/);
   });
+
+  it("tells the new head of a pull request that moved", async () => {
+    const old = input(8);
+    const now = commit("pr8", "y.txt", "one more commit\n");
+    git(repos.repo, "push", "-q", "origin", "pr8:refs/pull/8/head");
+    expect(await call(["git", "merge", "probe"], old)).toEqual({ conflict: false, movedTo: now });
+  });
 });

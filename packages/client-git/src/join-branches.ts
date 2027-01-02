@@ -96,7 +96,7 @@ export interface BranchJoinResult {
   /** The count of the members that stay out. */
   left: number;
   /** The members that git could not read, with the reasons. Only a join with `leaveFaults` and a fault has this field. */
-  faults?: MemberFault[];
+  faults?: MemberFault[] | undefined;
 }
 
 /** This function makes the error of a branch that exists. With a join that is ready, the text has its hash, so the work is not lost. */

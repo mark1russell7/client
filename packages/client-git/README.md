@@ -1038,7 +1038,7 @@ const check = await client.exec(["git", "sharedTree", "check"], { args: ["reset"
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
-| `git.merge.probe` | `owner`, `repo`, `number`, `base`, `head`, `cache`, `url` | `conflict`, `conflicts` | writes the cache, reads the network |
+| `git.merge.probe` | `owner`, `repo`, `number`, `base`, `head`, `cache`, `url` | `conflict`, `conflicts`, `movedTo` | writes the cache, reads the network |
 
 - The procedure fetches the base branch and the head of the pull request into the bare repository `<cache>/<owner>/<repo>.git`.
 - Then it does `git merge-tree --write-tree`. It uses no work tree, and it changes no checkout.
@@ -1055,7 +1055,7 @@ A join merges many branches on one new branch, and only the join goes through th
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
-| `git.join.make` | `base`, `members`, `branch` | `base`, `head`, `branch`, `members`, `left` | writes objects and one new branch |
+| `git.join.make` | `base`, `members`, `branch`, `leaveFaults`, `refuseMergeDrivers` | `base`, `head`, `branch`, `members`, `left`, `faults` | writes objects and one new branch |
 
 - The members merge in their order. Each merge is one merge commit on the result of the members before it.
 - A member with a conflict stays out, and `conflicts` names its files. The next members still merge.
@@ -1084,7 +1084,7 @@ After the merge of a join, the branches of the members close. The ancestry of th
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
-| `git.join.check` | `target`, `join`, `members`, `exclude`, `limits` | `target`, `join`, `members`, `held` | reads the repository |
+| `git.join.check` | `target`, `join`, `members`, `exclude`, `limits`, `leaveFaults` | `target`, `join`, `members`, `held`, `faults` | reads the repository |
 
 - The procedure takes the added lines of each member from its merge base to its head. A line with fewer than 6 letters and digits does not count.
 - A line is there when the target has the same text in the same file or in another file. The spaces do not count.

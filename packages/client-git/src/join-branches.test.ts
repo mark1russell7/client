@@ -127,6 +127,11 @@ describe("git.join.make", () => {
     const stop = new AbortController();
     stop.abort();
     await expect(joinBranches({ base: "main", members, leaveFaults: true }, { cwd: repo, signal: stop.signal })).rejects.toThrow(/aborted/);
+    // The procedure takes the two options too
+    const input = { cwd: repo, base: "main", members, leaveFaults: true, refuseMergeDrivers: true };
+    expect(await call<BranchJoinResult>(MAKE, input)).toMatchObject({ left: 2, faults: [{ name: "#1" }, { name: "--all" }] });
+    git(repo, "config", "merge.mine.driver", "touch secret");
+    await expect(call(MAKE, input)).rejects.toThrow(/the join refuses the merge programs/);
   });
 
   it("gives the variables of the caller to each git command, and names a conflict with the characters of its path", async () => {
