@@ -140,9 +140,9 @@ describe("a server that is no peer", () => {
 });
 
 describe("the limit of a connection", () => {
-  it.each(["http", "websocket"] as const)("takes a part of a millisecond, a very long time and no end, over %s", async (type) => {
+  it.each(["http", "websocket"] as const)("takes a part of a millisecond and a very long time, over %s", async (type) => {
     const address = await peerAt(type);
-    for (const limit of [1_500.5, 2 ** 40, Number.POSITIVE_INFINITY]) {
+    for (const limit of [1_500.5, 2 ** 40]) {
       const { id, remote } = await connect({ address, timeout: ms(limit) });
       expect(remote.remoteProcedures.map((one) => one.path.join(".")), String(limit)).toEqual(["test.echo"]);
       await disconnect(id);

@@ -297,8 +297,8 @@ function createClient({ address, timeout, token }: ConnectOptions, transport: Tr
  */
 async function discoverProcedures(client: Client, options: ConnectOptions, isPeer: () => boolean): Promise<{ peerId: string; procedures: ProcedureInfo[] }> {
   const limitMs = toMs(options.timeout ?? CONNECT_TIMEOUT, "timeout");
-  const limit = Number.isFinite(limitMs) ? timeLimit(limitMs) : undefined;
-  const signals = [options.signal, limit].filter((signal) => signal !== undefined);
+  const limit = timeLimit(limitMs);
+  const signals = options.signal === undefined ? [limit] : [options.signal, limit];
   // Only include peerId if defined
   const payload = options.localPeerId === undefined ? {} : { peerId: options.localPeerId };
   let announced: Partial<ProcedureAnnounceMessage> | undefined | null;
@@ -307,7 +307,7 @@ async function discoverProcedures(client: Client, options: ConnectOptions, isPee
       signal: AbortSignal.any(signals),
     });
   } catch (error) {
-    if (options.signal?.aborted !== true && limit?.aborted === true) {
+    if (options.signal?.aborted !== true && limit.aborted) {
       throw connectError({ code: "TIMEOUT", message: `no answer in ${limitMs} ms`, retryable: true }, options, error);
     }
     if (!(error instanceof ClientError)) throw connectError({ code: "NETWORK_ERROR", message: errorMessage(error), retryable: true }, options, error);
