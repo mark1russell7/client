@@ -3,11 +3,11 @@
 [![npm version](https://img.shields.io/npm/v/@procedures/git.svg)](https://www.npmjs.com/package/@procedures/git)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status`, and 52 more git commands exposed as type-safe procedures.
+> Git operations as RPC procedures - `git.add`, `git.commit`, `git.push`, `git.status` and more git commands exposed as type-safe procedures.
 
 ## Overview
 
-`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. It provides 59 procedures covering all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
+`@procedures/git` exposes comprehensive Git functionality as RPC procedures through the client system. Its procedures cover all major Git operations including repository state management, staging, commits, branching, tags, merges, rebases, working trees, remote operations, stashing, and repository predicates.
 
 The package starts git with `runCommand` of `@procedures/shell`: an argument list, no shell. Each call is async, and its signal stops git. Zod schemas validate the input and the output.
 
@@ -36,12 +36,12 @@ graph TB
 
 ```mermaid
 graph LR
-    A[client-git<br/>59 Procedures] --> B[Repository State<br/>7 procedures]
-    A --> C[Staging & Commits<br/>3 procedures]
-    A --> D[Remote Operations<br/>6 procedures]
-    A --> E[Predicates<br/>6 procedures]
-    A --> F[Stash Operations<br/>7 procedures]
-    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins, Change Notes<br/>30 procedures]
+    A[client-git] --> B[Repository State]
+    A --> C[Staging & Commits]
+    A --> D[Remote Operations]
+    A --> E[Predicates]
+    A --> F[Stash Operations]
+    A --> G[History, Tags, Merge, Rebase,<br/>Working Trees, Branches, Trees, Refs,<br/>Objects, Joins, Change Notes]
 
     B -.-> B1[status, log, diff,<br/>branch, init]
     C -.-> C1[add, commit,<br/>checkout]
@@ -163,6 +163,8 @@ interface GitLogInput {
   oneline?: boolean;
   /** Branch/tag/commit to start from (default: HEAD) */
   ref?: string;
+  /** Also give the text of each message after its subject (default: false) */
+  body?: boolean;
   /** Working directory */
   cwd?: string;
 }
@@ -173,7 +175,10 @@ interface GitLogCommit {
   author: string;
   email: string;
   date: string;
+  /** The subject of the message */
   message: string;
+  /** With `body: true` */
+  body?: string;
 }
 
 interface GitLogOutput {
@@ -285,7 +290,7 @@ const touched = entries.flatMap((entry) => (entry.from === undefined ? [entry.pa
 
 Branch operations - list, create, delete branches.
 
-This procedure is deprecated since roadmap R40. Use `git.branch.list`, `git.branch.add` and `git.branch.delete`. It stays for one release, and it calls the code of the three new procedures. Its metadata has `deprecated: true`.
+This procedure is deprecated since roadmap R40. Use `git.branch.list`, `git.branch.add` and `git.branch.delete`. It calls the code of the three new procedures. Its removal is a breaking change, and it comes in its own minor version. Its metadata has `deprecated: true`.
 
 **Path:** `["git", "branch"]`
 
@@ -556,7 +561,7 @@ interface GitFetchInput {
   remote?: string;
   /** Specific branch to fetch (default: all) */
   branch?: string;
-  /** Fetch all remotes (default: false) */
+  /** Fetch all remotes (default: false). It takes no `remote` and no `branch` */
   all?: boolean;
   /** Prune deleted branches (default: false) */
   prune?: boolean;
@@ -567,6 +572,8 @@ interface GitFetchInput {
 interface GitFetchOutput {
   remote: string;
   fetched: boolean;
+  /** With `all: true`: each remote of the repository */
+  remotes?: string[];
 }
 ```
 
@@ -640,10 +647,14 @@ interface GitRemoteSetInput {
   name?: string;
   /** The URL of the remote */
   url: string;
+  /** The URL of a push. `null` removes the push URLs, and without it they stay */
+  pushUrl?: string | null;
   /** Working directory */
   cwd?: string;
 }
 ```
+
+The output is the output of `git.remote`. It also has `pushUrls` when the remote has push URLs, because a push goes to them and not to `url`.
 
 ### Predicate Procedures
 
@@ -917,7 +928,7 @@ Each procedure takes `cwd`, the folder of the repository. A value that starts wi
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
-| `git.show` | `ref` (default `HEAD`), `path`, `stat` | Without `path`: `hash`, `author`, `email`, `date`, `message`, `body`, `files`, `diff`. With `path`: `content` | reads |
+| `git.show` | `ref` (default `HEAD`), `path`, `stat` | Without `path`: `hash`, `author`, `email`, `date`, `message`, `body`, `files`, `diff`. With `path`: `content`, and for a file that is no UTF-8 text `binary` and `encoding: "base64"` | reads |
 | `git.blame` | `path`, `ref`, `startLine`, `endLine` | `lines`: `line`, `hash`, `author`, `email`, `date`, `summary`, `content` | reads |
 | `git.tag.list` | `pattern` | `tags`: `name`, `hash` (the commit), `annotated`, `message` | reads |
 | `git.tag.add` | `name`, `ref`, `message` | `name`, `hash`, `annotated` | writes, not destructive, idempotent |
@@ -966,13 +977,14 @@ These procedures make a commit from data. They do not read or change the index, 
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
-| `git.tree.write` | `base`, `entries`: `path` with `content`, `hash` or `remove`, and `mode` | `tree`, `baseTree`, `changed` | writes, not destructive, idempotent |
+| `git.tree.write` | `base`, `entries`: `path` with `content`, `hash` or `remove`, and `mode` | `tree`, `baseTree`, `changed`, `missing` | writes, not destructive, idempotent |
 | `git.tree.commit` | `tree`, `parents`, `message` | `hash`, `tree`, `parents` | writes, not destructive |
 | `git.ref.update` | `ref` (full name), `hash`, `old` (null: the ref must not exist), `message` | `ref`, `updated`, `hash` | writes, idempotent |
 
 - `git.ref.update` moves the ref only when it still has the value `old`. Another value is a result, not an error. Then `updated` is `false`, and `hash` is the value of the ref.
 - After `updated: false`, make the tree and the commit again on the new value.
 - A path of an entry starts at the top of the repository, also when `cwd` is a folder below it.
+- `missing` names each removed path that the base does not have. An entry that removes a folder is an error: name its files.
 - When the ref is the current branch, the index and the working tree keep their files. Then `git.status` shows the difference.
 
 ```typescript
@@ -1006,12 +1018,12 @@ if (oldest !== undefined && oldest.ageMs > 24 * 60 * 60 * 1000) console.log(`${o
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
 | `git.objects.read` | `names`, `encoding` (`utf8` or `base64`) | `objects`: `name`, `found`, `type`, `hash`, `size`, `content` | reads |
-| `git.mergeFile` | `ours`, `base`, `theirs`, `union` | `conflict`, `text`, `conflicts` | reads |
+| `git.mergeFile` | `ours`, `base`, `theirs`, `union`, `labels` | `conflict`, `text`, `conflicts` | reads |
 | `git.sharedTree.check` | `args` | `command`, `safe`, `reason` | none |
 
 - `git.objects.read` starts git one time for all the names. A name is for example `HEAD:src/index.ts` or the hash of a blob.
 - A name that the repository does not have gives `found: false`. It is a result, not an error.
-- `git.mergeFile` changes no file of the repository. With `union`, it keeps the lines of both texts at a conflict.
+- `git.mergeFile` changes no file of the repository. With `union`, it keeps the lines of both texts at a conflict. `labels` gives the names in the conflict marks.
 - `git.sharedTree.check` refuses each command that moves, hides or replaces the uncommitted files of a checkout.
 
 ```typescript
@@ -1280,39 +1292,26 @@ graph LR
 ```
 
 - **`@procedures/client`** - Core client library providing the procedure system
+- **`@procedures/shell`** - Starts git with an argument list and no shell
+- **`@procedures/fs`** - The atomic file writes, and the rules of the root of a host
 - **`zod`** - Schema validation library
-- **`@mark1russell7/files`** - The rules of `.gitignore` files, for the entry `@procedures/git/repo-files`
+- **`@opentelemetry/api`** - The API of the spans, the metrics and the log records
+- **`@mark1russell7/files`** - The rules of `.gitignore` files and the checks of a path, with no start of git
 
 ## Integration with Ecosystem
 
 ### Used By
 
-```typescript
-// bundle-dev/src/register.ts
-import "@procedures/git/register"; // registers its procedures
+- `@procedures/bundle-dev` has this package in its set of packages for the development of a repository.
+- `@procedures/lib` needs the module of this package. Its `lib.scan` calls `git.status` and `git.remote` for each package folder.
+- `@procedures/snapshot` calls `git.revParse` and `git.remote`.
 
-// client-lib uses git procedures internally
-import { gitStatus, gitAdd, gitCommit } from "@procedures/git";
-```
-
-### Usage in client-lib
-
-The `client-lib` package uses git procedures extensively for package management:
+A package that needs these procedures names the module, and calls them through the client of its context:
 
 ```typescript
-// From client-lib/src/git/operations.ts
-export async function stageAll(cwd: string, ctx: ProcedureContext): Promise<void> {
-  await ctx.client.call(["git", "add"], { all: true, cwd });
-}
+import gitModule from "@procedures/git/module"; // in `requires` of definePackage
 
-export async function commit(
-  message: string,
-  cwd: string,
-  ctx: ProcedureContext
-): Promise<string> {
-  const result = await ctx.client.call(["git", "commit"], { message, cwd });
-  return result.hash;
-}
+const status = await ctx.client.call(["git", "status"], { cwd: rootPath });
 ```
 
 ## Configuration
@@ -1407,7 +1406,13 @@ The entry `@procedures/git/repo-files` reads the facts of a repository from the 
 - `cleanFromFiles(tree, repo, files)` tells if a linked tree is clean, as `git status --porcelain` gives no line. It reads the index and the rules of each `.gitignore` file.
 - `parseIndex(bytes)` reads the index of git, versions 2, 3 and 4. `applyDelta(base, delta)` applies a delta of a pack.
 
-Each read gives a fact only when it is sure. Otherwise it gives `null`, and the caller asks git. A test compares each fact with the answer of git.
+The reader knows these formats:
+
+- objects with a SHA-1 hash or a SHA-256 hash, as loose objects and in packs with an index of version 2
+- refs as loose files and in `packed-refs`, but not in a `reftable`
+- the index of versions 2, 3 and 4
+
+Each read gives a fact only when it is sure. For another format, and for a setting that only git can judge, it gives `null`, and the caller asks git. The tests compare the facts of generated repositories with the answers of git.
 
 ```typescript
 import { cleanFromFiles, GitRepoFiles, nodeGitFileAccess, worktreesFromFiles } from "@procedures/git/repo-files";
@@ -1465,19 +1470,15 @@ The rules are in [CAPABILITIES-2026-10.md](../documentation/CAPABILITIES-2026-10
 
 ## Error Handling
 
-All git procedures may throw errors for invalid operations:
+A procedure throws when git fails. The message has the text of git. An answer that is not a failure is a field of the output: `git.commit` with nothing to commit gives `skipped: true`.
 
 ```typescript
 try {
-  await client.exec(["git", "commit"], {
-    message: "feat: new feature",
-  });
+  const commit = await client.exec(["git", "commit"], { message: "feat: new feature" });
+  if (commit.skipped) console.log("No changes to commit");
 } catch (error) {
-  if (error.message.includes("nothing to commit")) {
-    console.log("No changes to commit");
-  } else {
-    throw error;
-  }
+  // For example, a pre-commit hook refused the commit. The message has the output of the hook
+  console.error(error instanceof Error ? error.message : error);
 }
 ```
 
@@ -1517,7 +1518,7 @@ MIT
 
 ## Related Packages
 
-- [@procedures/client](https://github.com/mark1russell7/client) - Core client library
-- [@procedures/lib](https://github.com/mark1russell7/client-lib) - Library management (uses git procedures)
-- [@procedures/pnpm](https://github.com/mark1russell7/client-pnpm) - PNPM wrapper
-- [@procedures/bundle-dev](https://github.com/mark1russell7/bundle-dev) - Development bundle
+- [@procedures/client](../client) - Core client library
+- [@procedures/lib](../client-lib) - Library management (uses git procedures)
+- [@procedures/pnpm](../client-pnpm) - PNPM wrapper
+- [@procedures/bundle-dev](../bundle-dev) - Development bundle

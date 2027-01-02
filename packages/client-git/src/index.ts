@@ -1,11 +1,12 @@
 /**
  * Client-Git - Git operations as RPC procedures
  *
- * Provides git.status, git.add, git.commit, git.push, and other git procedures.
+ * This entry exports the handlers, the schemas and the types of git.status, git.add, git.commit, git.push and the other
+ * git procedures. It registers nothing: the `./register` entry registers the procedures.
  *
  * @example
  * ```typescript
- * import "@procedures/git";
+ * import "@procedures/git/register";
  *
  * // Use via client.call
  * await client.call(["git", "status"], { cwd: "./repo" });
