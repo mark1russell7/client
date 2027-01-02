@@ -155,6 +155,8 @@
     "packages/comments/src/**/*.ts",
     "packages/eventlog/README.md",
     "packages/eventlog/src/**/*.ts",
+    "packages/talk/README.md",
+    "packages/talk/src/**/*.ts",
     "packages/copilot/README.md",
     "packages/copilot/src/**/*.ts",
     "packages/schtasks/README.md",

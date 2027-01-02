@@ -7749,6 +7749,79 @@ importers:
         specifier: ^5.0.3
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.8)(tsx@4.23.16)(yaml@2.9.1))
 
+  packages/talk:
+    dependencies:
+      '@mark1russell7/algebra':
+        specifier: ^0.9.16
+        version: 0.9.24(zod@4.6.7)
+      '@mark1russell7/quantity':
+        specifier: ^0.6.0
+        version: 0.6.2(zod@4.6.7)
+      '@mark1russell7/text':
+        specifier: ^0.0.49
+        version: 0.0.49
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@procedures/client':
+        specifier: workspace:^
+        version: link:../client
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
+    devDependencies:
+      '@mark1russell7/cue':
+        specifier: ^2.1.0
+        version: 2.1.9
+      '@mark1russell7/rigor-testkit':
+        specifier: ^0.3.0
+        version: 0.3.10(@mark1russell7/rigor-chaos@0.5.2)(@mark1russell7/rigor-proxy@0.5.5(zod@4.6.7))(@opentelemetry/api-logs@0.223.0)(@opentelemetry/api@1.10.0)(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(fast-check@4.11.1)(vitest@5.1.2)
+      '@mark1russell7/service':
+        specifier: ^0.15.8
+        version: 0.15.8(c62220a7de8c669f5af06095f344cee8)
+      '@opentelemetry/api-logs':
+        specifier: ^0.223.0
+        version: 0.223.0
+      '@opentelemetry/context-async-hooks':
+        specifier: ^3.1.1
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-logs':
+        specifier: ^3.1.1
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.1
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@procedures/llm':
+        specifier: workspace:^
+        version: link:../llm
+      '@procedures/peer':
+        specifier: workspace:^
+        version: link:../client-server
+      '@procedures/shell':
+        specifier: workspace:^
+        version: link:../client-shell
+      '@procedures/speech':
+        specifier: workspace:^
+        version: link:../speech
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.8
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.11.1
+      typescript:
+        specifier: ^7.0.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(@vitest/coverage-v8@5.1.2)(vite@6.4.6(@types/node@22.20.8)(tsx@4.23.16)(yaml@2.9.1))
+
   packages/testkit:
     dependencies:
       '@mark1russell7/rigor-testkit':

@@ -166,6 +166,11 @@
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts"],
       "gate": 97
     },
+    "talk": {
+      "dir": "packages/talk",
+      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
+      "gate": 68
+    },
     "copilot": {
       "dir": "packages/copilot",
       "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],

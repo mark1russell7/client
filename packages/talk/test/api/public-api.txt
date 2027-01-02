@@ -1,0 +1,595 @@
+# The public API of @procedures/talk
+#
+# The names of each entry of the exports field, and the declaration of each name, without comments
+# and private members. The command `api-report check` compares this file with the built .d.ts files.
+# To accept a change of the API, start the build, then `api-report update`, and review the diff.
+
+## . (dist/index.d.ts): names
+
+EMPTY_ORDER: .#EMPTY_ORDER
+type LineChoice: .#LineChoice
+type LineParts: .#LineParts
+MODEL_FAILED: .#MODEL_FAILED
+MOST_PIECES: .#MOST_PIECES
+MOST_TEXT: .#MOST_TEXT
+type Menu: .#Menu
+type MenuItem: .#MenuItem
+type MenuMoney: .#MenuMoney
+type MenuOption: .#MenuOption
+type MenuSize: .#MenuSize
+type NotesTalkOptions: .#NotesTalkOptions
+type NotesTalkState: .#NotesTalkState
+type Order: .#Order
+type OrderAct: .#OrderAct
+type OrderLine: .#OrderLine
+type OrderModelOptions: .#OrderModelOptions
+type OrderResult: .#OrderResult
+type OrderScene: .#OrderScene
+type OrderTalkOptions: .#OrderTalkOptions
+type OrderTalkState: .#OrderTalkState
+type OrderView: .#OrderView
+type OrderViewLine: .#OrderViewLine
+type Receipt: .#Receipt
+type ReceiptLine: .#ReceiptLine
+type Refusal: .#Refusal
+TALK_KIND: .#TALK_KIND
+TALK_OUTCOME: .#TALK_OUTCOME
+TALK_TURNS: .#TALK_TURNS
+type Talk: .#Talk
+type TalkContext: .#TalkContext
+TalkHostOptions: .#TalkHostOptions
+type TalkNote: .#TalkNote
+TalkOutput: .#TalkOutput
+TalkOutputSchema: .#TalkOutputSchema
+TalkStartInput: .#TalkStartInput
+TalkStartInputSchema: .#TalkStartInputSchema
+type TalkTurn: .#TalkTurn
+TalkTurnInput: .#TalkTurnInput
+TalkTurnInputSchema: .#TalkTurnInputSchema
+type UnderstandOrder: .#UnderstandOrder
+type WaitingAct: .#WaitingAct
+actsInstruction: .#actsInstruction
+actsSchema: .#actsSchema
+changeOrder: .#changeOrder
+createNotesTalk: .#createNotesTalk
+createOrderTalk: .#createOrderTalk
+createTalkModule: .#createTalkModule
+createTalkProcedures: .#createTalkProcedures
+lineWords: .#lineWords
+orderView: .#orderView
+priceText: .#priceText
+priceWords: .#priceWords
+readBack: .#readBack
+readMenu: .#readMenu
+receiptOf: .#receiptOf
+talkModule: .#talkModule
+understandOrder: .#understandOrder
+understandWithModel: .#understandWithModel
+
+## ./module (dist/module.d.ts): names
+
+MOST_TEXT: .#MOST_TEXT
+TalkHostOptions: .#TalkHostOptions
+TalkOutput: .#TalkOutput
+TalkOutputSchema: .#TalkOutputSchema
+TalkStartInput: .#TalkStartInput
+TalkStartInputSchema: .#TalkStartInputSchema
+TalkTurnInput: .#TalkTurnInput
+TalkTurnInputSchema: .#TalkTurnInputSchema
+createTalkModule: .#createTalkModule
+createTalkProcedures: .#createTalkProcedures
+default: .#talkModule
+talkModule: .#talkModule
+
+## ./dialog (dist/dialog.d.ts): names
+
+DialogOptions: ./dialog#DialogOptions
+DialogState: ./dialog#DialogState
+HeardEvent: ./dialog#HeardEvent
+runDialog: ./dialog#runDialog
+
+## ./browser (dist/browser.d.ts): names
+
+AudioContextLike: ./browser#AudioContextLike
+ClientLike: ./browser#ClientLike
+MICROPHONE_PROCESSOR: ./browser#MICROPHONE_PROCESSOR
+MicrophoneNodeLike: ./browser#MicrophoneNodeLike
+NodeLike: ./browser#NodeLike
+PlayerLike: ./browser#PlayerLike
+RETRY_WAITS: ./browser#RETRY_WAITS
+SOUND_RATE: ./browser#SOUND_RATE
+VoiceTalk: ./browser#VoiceTalk
+VoiceTalkOptions: ./browser#VoiceTalkOptions
+VoiceTurn: ./browser#VoiceTurn
+playSound: ./browser#playSound
+startVoiceTalk: ./browser#startVoiceTalk
+
+## ./worklet (dist/worklet.d.ts): names
+
+
+## Declarations
+
+### .#EMPTY_ORDER
+export declare const EMPTY_ORDER: Order;
+
+### .#LineChoice
+export interface LineChoice {
+    readonly line?: number | undefined;
+    readonly item?: string | undefined;
+    readonly size?: string | undefined;
+}
+
+### .#LineParts
+export interface LineParts {
+    readonly item?: string | undefined;
+    readonly size?: string | undefined;
+    readonly count?: number | undefined;
+    readonly with?: readonly string[] | undefined;
+    readonly without?: readonly string[] | undefined;
+}
+
+### .#MODEL_FAILED
+export declare const MODEL_FAILED = "procedures.talk.model.failed";
+
+### .#MOST_PIECES
+export declare const MOST_PIECES = 50;
+
+### .#MOST_TEXT
+export declare const MOST_TEXT = 2000;
+
+### .#Menu
+export interface Menu {
+    readonly format: "talk-menu/1";
+    readonly name: string;
+    readonly money: MenuMoney;
+    readonly items: readonly MenuItem[];
+    readonly options: readonly MenuOption[];
+}
+
+### .#MenuItem
+export interface MenuItem {
+    readonly id: string;
+    readonly name: string;
+    readonly many?: string | undefined;
+    readonly words?: readonly string[] | undefined;
+    readonly about?: string | undefined;
+    readonly price?: number | undefined;
+    readonly sizes?: readonly MenuSize[] | undefined;
+    readonly options?: readonly string[] | undefined;
+    readonly has?: readonly string[] | undefined;
+}
+
+### .#MenuMoney
+export interface MenuMoney {
+    readonly unit: string;
+    readonly digits: number;
+    readonly whole: readonly [one: string, many: string];
+    readonly part: readonly [one: string, many: string];
+}
+
+### .#MenuOption
+export interface MenuOption {
+    readonly id: string;
+    readonly name: string;
+    readonly words?: readonly string[] | undefined;
+    readonly price: number;
+}
+
+### .#MenuSize
+export interface MenuSize {
+    readonly id: string;
+    readonly name: string;
+    readonly words?: readonly string[] | undefined;
+    readonly price: number;
+}
+
+### .#NotesTalkOptions
+export interface NotesTalkOptions {
+    readonly name: string;
+    readonly names?: readonly string[] | undefined;
+    readonly notes: readonly TalkNote[];
+}
+
+### .#NotesTalkState
+export interface NotesTalkState {
+    readonly format: "talk-notes/1";
+    readonly called: boolean;
+}
+
+### .#Order
+export interface Order {
+    readonly lines: readonly OrderLine[];
+    readonly next: number;
+}
+
+### .#OrderAct
+export type OrderAct = ({
+    readonly type: "add";
+    readonly item: string;
+} & Omit<LineParts, "item">) | {
+    readonly type: "change";
+    readonly of?: LineChoice | undefined;
+    readonly to: LineParts;
+} | {
+    readonly type: "remove";
+    readonly of?: LineChoice | undefined;
+    readonly count?: number | undefined;
+}
+ | {
+    readonly type: "size";
+    readonly size: string;
+} | {
+    readonly type: "ask";
+    readonly about: "menu" | "total";
+} | {
+    readonly type: "ask";
+    readonly about: "item" | "option";
+    readonly id: string;
+}
+ | {
+    readonly type: "read";
+} | {
+    readonly type: "yes";
+} | {
+    readonly type: "no";
+}
+ | {
+    readonly type: "done";
+};
+
+### .#OrderLine
+export interface OrderLine {
+    readonly line: number;
+    readonly item: string;
+    readonly size?: string | undefined;
+    readonly with: readonly string[];
+    readonly without: readonly string[];
+    readonly count: number;
+}
+
+### .#OrderModelOptions
+export interface OrderModelOptions {
+    readonly model?: string | undefined;
+    readonly timeoutMs?: number | undefined;
+    readonly constrained?: boolean | undefined;
+}
+
+### .#OrderResult
+export type OrderResult = {
+    readonly type: "added" | "changed";
+    readonly order: Order;
+    readonly line: OrderLine;
+} | {
+    readonly type: "removed";
+    readonly order: Order;
+    readonly line: OrderLine;
+} | {
+    readonly type: "size";
+    readonly order: Order;
+    readonly item: string;
+} | ({
+    readonly type: "refused";
+    readonly order: Order;
+} & Refusal);
+
+### .#OrderScene
+export interface OrderScene {
+    readonly menu: Menu;
+    readonly state: OrderTalkState;
+}
+
+### .#OrderTalkOptions
+export interface OrderTalkOptions {
+    readonly menu: Menu;
+    readonly understand?: UnderstandOrder | undefined;
+}
+
+### .#OrderTalkState
+export interface OrderTalkState {
+    readonly format: "talk-order/1";
+    readonly order: Order;
+    readonly phase: "open" | "check" | "done";
+    readonly waiting: readonly WaitingAct[];
+}
+
+### .#OrderView
+export interface OrderView {
+    readonly lines: readonly OrderViewLine[];
+    readonly total: string;
+}
+
+### .#OrderViewLine
+export interface OrderViewLine {
+    readonly line: number;
+    readonly text: string;
+    readonly total: string;
+}
+
+### .#Receipt
+export interface Receipt {
+    readonly lines: readonly ReceiptLine[];
+    readonly total: number;
+}
+
+### .#ReceiptLine
+export interface ReceiptLine {
+    readonly line: number;
+    readonly count: number;
+    readonly each: number;
+    readonly total: number;
+}
+
+### .#Refusal
+export type Refusal = {
+    readonly reason: "no-item";
+    readonly id: string;
+} | {
+    readonly reason: "no-line";
+    readonly item?: string | undefined;
+} | {
+    readonly reason: "no-size";
+    readonly item: string;
+} | {
+    readonly reason: "no-option";
+    readonly item: string;
+    readonly option: string;
+} | {
+    readonly reason: "no-more";
+};
+
+### .#TALK_KIND
+export declare const TALK_KIND = "procedures.talk.kind";
+
+### .#TALK_OUTCOME
+export declare const TALK_OUTCOME = "procedures.talk.outcome";
+
+### .#TALK_TURNS
+export declare const TALK_TURNS = "procedures.talk.turns";
+
+### .#Talk
+export interface Talk<State = unknown> {
+    readonly kind: string;
+    start(): TalkTurn<State>;
+    readState(value: unknown): State | undefined;
+    turn(state: State, text: string, ctx: TalkContext): TalkTurn<State> | Promise<TalkTurn<State>>;
+}
+
+### .#TalkContext
+export type TalkContext = Pick<ProcedureContext, "client">;
+
+### .#TalkHostOptions
+export interface TalkHostOptions {
+    readonly talks: Readonly<Record<string, Talk>>;
+    readonly calls?: readonly string[] | undefined;
+}
+
+### .#TalkNote
+export interface TalkNote {
+    readonly title: string;
+    readonly text: string;
+    readonly words?: readonly string[] | undefined;
+}
+
+### .#TalkOutput
+export interface TalkOutput {
+    readonly state?: unknown;
+    readonly say: string[];
+    readonly done: boolean;
+    readonly view?: unknown;
+}
+
+### .#TalkOutputSchema
+export declare const TalkOutputSchema: z.ZodType<TalkOutput>;
+
+### .#TalkStartInput
+export interface TalkStartInput {
+    readonly talk: string;
+}
+
+### .#TalkStartInputSchema
+export declare const TalkStartInputSchema: z.ZodType<TalkStartInput>;
+
+### .#TalkTurn
+export interface TalkTurn<State> {
+    readonly state: State;
+    readonly say: readonly string[];
+    readonly done: boolean;
+    readonly view?: unknown;
+}
+
+### .#TalkTurnInput
+export interface TalkTurnInput extends TalkStartInput {
+    readonly state?: unknown;
+    readonly text: string;
+}
+
+### .#TalkTurnInputSchema
+export declare const TalkTurnInputSchema: z.ZodType<TalkTurnInput>;
+
+### .#UnderstandOrder
+export type UnderstandOrder = (text: string, scene: OrderScene, ctx: TalkContext) => readonly OrderAct[] | Promise<readonly OrderAct[]>;
+
+### .#WaitingAct
+export type WaitingAct = Extract<OrderAct, {
+    type: "add" | "change";
+}>;
+
+### .#actsInstruction
+export declare function actsInstruction({ menu, state }: OrderScene): string;
+
+### .#actsSchema
+export declare function actsSchema(menu: Menu): Record<string, unknown>;
+
+### .#changeOrder
+export declare function changeOrder(menu: Menu, order: Order, act: Extract<OrderAct, {
+    type: "add" | "change" | "remove";
+}>): OrderResult;
+
+### .#createNotesTalk
+export declare function createNotesTalk(options: NotesTalkOptions): Talk<NotesTalkState>;
+
+### .#createOrderTalk
+export declare function createOrderTalk({ menu, understand }: OrderTalkOptions): Talk<OrderTalkState>;
+
+### .#createTalkModule
+export declare function createTalkModule(options: TalkHostOptions): ProcedureModule;
+
+### .#createTalkProcedures
+export declare function createTalkProcedures({ talks, calls }: TalkHostOptions): AnyProcedure[];
+
+### .#lineWords
+export declare function lineWords(menu: Menu, line: OrderLine): string;
+
+### .#orderView
+export declare function orderView(menu: Menu, order: Order): OrderView;
+
+### .#priceText
+export declare function priceText(money: MenuMoney, price: number): string;
+
+### .#priceWords
+export declare function priceWords(money: MenuMoney, price: number): string;
+
+### .#readBack
+export declare function readBack(menu: Menu, order: Order): string[];
+
+### .#readMenu
+export declare function readMenu(value: unknown): Menu;
+
+### .#receiptOf
+export declare function receiptOf(menu: Menu, order: Order): Receipt;
+
+### .#talkModule
+export declare const talkModule: ProcedureModule;
+
+### .#understandOrder
+export declare function understandOrder(text: string, scene: OrderScene): OrderAct[];
+
+### .#understandWithModel
+export declare function understandWithModel(options?: OrderModelOptions): UnderstandOrder;
+
+### ./browser#AudioContextLike
+export interface AudioContextLike {
+    readonly sampleRate: number;
+    readonly destination: unknown;
+    readonly audioWorklet: {
+        addModule(url: string): Promise<void>;
+    };
+    decodeAudioData(data: ArrayBuffer): Promise<unknown>;
+    createBufferSource(): PlayerLike;
+}
+
+### ./browser#ClientLike
+export interface ClientLike {
+    call(method: {
+        readonly service: string;
+        readonly operation: string;
+    }, input: unknown, options?: {
+        readonly signal?: AbortSignal;
+    }): Promise<unknown>;
+    stream(method: {
+        readonly service: string;
+        readonly operation: string;
+    }, input: unknown, options?: {
+        readonly signal?: AbortSignal;
+    }): AsyncIterable<unknown>;
+}
+
+### ./browser#MICROPHONE_PROCESSOR
+export declare const MICROPHONE_PROCESSOR = "procedures-talk-microphone";
+
+### ./browser#MicrophoneNodeLike
+export interface MicrophoneNodeLike extends NodeLike {
+    readonly port: {
+        onmessage: ((event: {
+            readonly data: Float32Array;
+        }) => void) | null;
+    };
+}
+
+### ./browser#NodeLike
+export interface NodeLike {
+    connect(target: unknown): unknown;
+    disconnect(): void;
+}
+
+### ./browser#PlayerLike
+export interface PlayerLike extends NodeLike {
+    buffer: unknown;
+    onended: unknown;
+    start(): void;
+    stop(): void;
+}
+
+### ./browser#RETRY_WAITS
+export declare const RETRY_WAITS: readonly number[];
+
+### ./browser#SOUND_RATE
+export declare const SOUND_RATE = 16000;
+
+### ./browser#VoiceTalk
+export interface VoiceTalk {
+    readonly ended: Promise<void>;
+    stop(): Promise<void>;
+}
+
+### ./browser#VoiceTalkOptions
+export interface VoiceTalkOptions {
+    readonly client: ClientLike;
+    readonly talk: string;
+    readonly audio: AudioContextLike;
+    readonly source: NodeLike;
+    readonly microphone: (processor: string) => MicrophoneNodeLike;
+    readonly workletUrl: string;
+    readonly listen?: Readonly<Record<string, unknown>> | undefined;
+    readonly voice?: Readonly<Record<string, unknown>> | undefined;
+    readonly missed?: readonly string[] | undefined;
+    readonly onTurn?: ((turn: VoiceTurn) => void) | undefined;
+    readonly onState?: ((state: DialogState) => void) | undefined;
+    readonly clock?: Clock | undefined;
+}
+
+### ./browser#VoiceTurn
+export interface VoiceTurn {
+    readonly heard?: string | undefined;
+    readonly say: readonly string[];
+    readonly done: boolean;
+    readonly view?: unknown;
+}
+
+### ./browser#playSound
+export declare function playSound(audio: AudioContextLike, wav: ArrayBuffer, signal: AbortSignal): Promise<void>;
+
+### ./browser#startVoiceTalk
+export declare function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTalk>;
+
+### ./dialog#DialogOptions
+export interface DialogOptions {
+    readonly heard: AsyncIterable<HeardEvent>;
+    readonly answer: (text: string) => Promise<readonly string[]>;
+    readonly speak: (sentence: string, signal: AbortSignal) => Promise<void>;
+    readonly greeting?: readonly string[] | undefined;
+    readonly missed?: readonly string[] | undefined;
+    readonly onState?: ((state: DialogState) => void) | undefined;
+    readonly onError?: ((error: unknown) => void) | undefined;
+}
+
+### ./dialog#DialogState
+export type DialogState = "listening" | "hearing" | "thinking" | "speaking";
+
+### ./dialog#HeardEvent
+export type HeardEvent =
+{
+    readonly type: "speech";
+}
+ | {
+    readonly type: "text";
+    readonly text: string;
+}
+ | {
+    readonly type: "failed";
+} | {
+    readonly type: "end";
+};
+
+### ./dialog#runDialog
+export declare function runDialog(options: DialogOptions): Promise<void>;

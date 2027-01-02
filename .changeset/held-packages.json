@@ -22,6 +22,7 @@
     "@procedures/stack-setup": { "reason": "first-publish", "since": "2026-12-24" },
     "@procedures/structures": { "reason": "first-publish", "since": "2027-01-01" },
     "@procedures/systemctl": { "reason": "first-publish", "since": "2026-12-24" },
+    "@procedures/talk": { "reason": "first-publish", "since": "2027-01-02" },
     "@procedures/typeset": { "reason": "first-publish", "since": "2026-12-24" },
     "@procedures/vex": { "reason": "first-publish", "since": "2026-12-24" },
     "@procedures/vex-compiler": { "reason": "first-publish", "since": "2026-12-24" },
