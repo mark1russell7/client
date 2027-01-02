@@ -6,10 +6,15 @@
  * started a `git.exe` from the top folder of the repository. The helpers give `spawn` the
  * absolute path from `startFile()`, which searches only the folders of `PATH`. The functions take
  * the operating system, the environment and the file test as inputs, so each system tests them.
+ *
+ * Each search of this package over `PATH` uses `pathFolders()` and `isProgram()`: `shell.which`, `findProgram()`,
+ * `findInPath()` and, on Windows, the start of a command. On POSIX, the system itself searches `PATH` at a start. It also
+ * uses the relative folders of `PATH`, and the searches of this package ignore them.
  */
 
-import { statSync } from "node:fs";
-import { win32 } from "node:path";
+import { accessSync, constants, statSync } from "node:fs";
+import { errorMonitor } from "node:events";
+import { posix, win32 } from "node:path";
 
 /** The options of `programPath`. Each one has a default from the host, so the tests can set it. */
 export interface ProgramPathOptions {
@@ -24,6 +29,21 @@ export interface ProgramPathOptions {
 function isFile(path: string): boolean {
   try {
     return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * This function tells if a path is a file that the system can start. On POSIX, the file must be executable for this
+ * process. A folder is no program.
+ */
+export function isProgram(path: string): boolean {
+  if (!isFile(path)) return false;
+  if (process.platform === "win32") return true;
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
   } catch {
     return false;
   }
@@ -66,6 +86,15 @@ export function windowsPathFolders(value: string): string[] {
     start = end + 1;
   }
   return folders;
+}
+
+/**
+ * This function gives the folders of the `PATH` of an environment, in order. It leaves out an empty folder and a folder
+ * that is not absolute, because both lead to the working folder.
+ */
+export function pathFolders(env: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform = process.platform): string[] {
+  if (platform === "win32") return windowsPathFolders(windowsPathValue(env) ?? "");
+  return (env["PATH"] ?? "").split(posix.delimiter).filter((folder) => posix.isAbsolute(folder));
 }
 
 /** True when a command has a folder part, for example `.\x`, `bin/x` or `C:x`. */
@@ -153,26 +182,44 @@ export function nameStartError(error: StartError, command: string, file: string,
 }
 
 /**
- * When `file` is not `command`, this function changes each start error of `child` to name
- * `command` (`nameStartError`). So the error of a call is the same as before the lookup. A child
- * with no other listener of `error` still throws the error, as Node does.
+ * This function changes each start error of `child` to name `command` in the place of `file` (`nameStartError`). The change
+ * comes before each listener of `error`, and a child with no listener still throws the error, as Node does.
  */
 export function nameStartErrors(child: NodeJS.EventEmitter, command: string, file: string): void {
-  if (file === command) return;
-  child.prependListener("error", (error: StartError) => {
-    nameStartError(error, command, file);
-    if (child.listenerCount("error") === 1) throw error;
-  });
+  child.prependListener(errorMonitor, (error: StartError) => nameStartError(error, command, file));
+}
+
+/** The file extensions of a program on Windows, when the environment has no `PATHEXT`. */
+const WINDOWS_EXTENSIONS = ".COM;.EXE;.BAT;.CMD";
+
+/** The options of `whichProgram`. Each one has a default from the host. */
+export interface WhichOptions {
+  /** The environment (default: `process.env`). */
+  env?: Readonly<Record<string, string | undefined>> | undefined;
+  /** The operating system (default: `process.platform`). */
+  platform?: NodeJS.Platform | undefined;
+  /** The function that tells if a path is a program (default: `isProgram`). */
+  isProgram?: ((path: string) => boolean) | undefined;
 }
 
 /**
- * The program and the arguments of `shell.which` for a command. On Windows, `where name` gives a
- * match in the working folder first. `where $PATH:name` looks only in the folders of `PATH`, as a
- * start of a program by its name does. A command with a folder part goes to `where` as it is.
+ * This function gives the path of a command, or `undefined`. It starts no program. A name with no folder gives the first
+ * match in the folders of `PATH`. A command with a folder part gives itself when it is a program. On Windows, the function
+ * also tries each extension of `PATHEXT`, as `where` does.
  */
-export function whichCall(command: string, platform: NodeJS.Platform = process.platform): { program: string; args: string[] } {
-  if (platform !== "win32") return { program: "which", args: [command] };
-  return { program: "where", args: [hasFolder(command) ? command : `$PATH:${command}`] };
+export function whichProgram(command: string, options: WhichOptions = {}): string | undefined {
+  const { env = process.env, platform = process.platform, isProgram: test = isProgram } = options;
+  if (command === "") return undefined;
+  const windows = platform === "win32";
+  const extensions = windows ? (env["PATHEXT"] ?? WINDOWS_EXTENSIONS).split(";").filter((extension) => extension.startsWith(".")) : [];
+  const names = [command, ...extensions.map((extension) => `${command}${extension.toLowerCase()}`)];
+  if (windows ? hasFolder(command) : command.includes("/")) return names.find((name) => test(name));
+  const { join } = windows ? win32 : posix;
+  for (const folder of pathFolders(env, platform)) {
+    const found = names.map((name) => join(folder, name)).find((path) => test(path));
+    if (found !== undefined) return found;
+  }
+  return undefined;
 }
 
 /**

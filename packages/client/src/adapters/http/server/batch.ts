@@ -19,6 +19,7 @@ import { pathToMethod } from "../../../server/method.js";
 import { segmentsOf } from "./addressing.js";
 import type { NdjsonError } from "./ndjson.js";
 import { BodyError } from "./body.js";
+import { PRIVATE_MESSAGE_METADATA_KEY } from "../../../private-message.js";
 import { HTTPHeaders } from "../shared/index.js";
 
 /** The request header of a batch, and of the answer of a server that took the batch. */
@@ -152,6 +153,7 @@ export function batchErrorOf(status: Extract<Status, { type: "error" }>, metadat
     ...(typeof wait === "number" && Number.isFinite(wait) && wait >= 0 ? { retryAfterMs: wait } : {}),
     ...(typeof reason === "string" ? { reason } : {}),
     ...(Array.isArray(conflicts) ? { conflicts } : {}),
+    ...(metadata[PRIVATE_MESSAGE_METADATA_KEY] === true ? { privateMessage: true } : {}),
     ...capacityFieldsOf(metadata),
   };
 }

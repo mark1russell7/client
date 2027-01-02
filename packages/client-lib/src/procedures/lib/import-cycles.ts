@@ -19,6 +19,7 @@
 import { posix } from "node:path";
 import { ts } from "ts-morph";
 import type { ProcedureContext } from "@procedures/client";
+import { filesOf } from "../../files.js";
 import type { ImportMode, LibImportCyclesInput, LibImportCyclesOutput } from "../../types.js";
 import { findCycles } from "./graph.js";
 
@@ -197,10 +198,6 @@ export function importCycles(sources: ReadonlyMap<string, string>, options: Impo
   return { files: graph.size, edges, components, filesInCycles: components.reduce((n, component) => n + component.length, 0) };
 }
 
-interface FsGlobOutput {
-  matches: string[];
-}
-
 function tooManyFiles(count: number, maxFiles: number): Error {
   return Object.assign(new Error(`The folder has ${count} source files, more than the limit of ${maxFiles}. Give a narrower path or exclude patterns.`), {
     code: "PAYLOAD_TOO_LARGE",
@@ -219,7 +216,7 @@ export async function libImportCycles(input: LibImportCyclesInput, ctx: Procedur
     maxFiles: Math.min(input.limits?.maxFiles ?? Infinity, DEFAULT_IMPORT_CYCLE_LIMITS.maxFiles),
     maxFileBytes: Math.min(input.limits?.maxFileBytes ?? Infinity, DEFAULT_IMPORT_CYCLE_LIMITS.maxFileBytes),
   };
-  const { matches } = await ctx.client.call<{ pattern: string; cwd: string; ignore: string[] }, FsGlobOutput>(["fs", "glob"], {
+  const { matches } = await filesOf(ctx).call(["fs", "glob"], {
     pattern: "**/*.{ts,tsx}",
     cwd: input.path,
     ignore: exclude,
@@ -232,12 +229,12 @@ export async function libImportCycles(input: LibImportCyclesInput, ctx: Procedur
   for (const match of matches.map((m) => m.split("\\").join("/")).sort()) {
     ctx.signal?.throwIfAborted();
     const path = posix.join(root, match);
-    const { size } = await ctx.client.call<{ path: string }, { size: number }>(["fs", "stat"], { path });
+    const { size } = await filesOf(ctx).call(["fs", "stat"], { path });
     if (size > limits.maxFileBytes) {
       skipped.push({ path: match, bytes: size });
       continue;
     }
-    const { content } = await ctx.client.call<{ path: string }, { content: string }>(["fs", "read"], { path });
+    const { content } = await filesOf(ctx).call(["fs", "read"], { path });
     sources.set(match, content);
   }
   const mode = input.mode ?? "runtime";

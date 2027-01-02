@@ -212,13 +212,14 @@ function samples(): Record<string, unknown> {
   };
 }
 
-/** The fake answer of a nested call. `exists` chooses the answer of fs.exists. */
-function fake(key: string, input: { path?: string } | undefined, exists: boolean): unknown {
+/** The fake answer of a nested call. `exists` chooses the answer of fs.exists, and of a read with `allowMissing`. */
+function fake(key: string, input: { path?: string; allowMissing?: boolean } | undefined, exists: boolean): unknown {
   const path = input?.path ?? "";
   switch (key) {
     case "fs.exists":
       return exists ? { exists: true, stats: { size: 0, isFile: true, isDirectory: false } } : { exists: false };
     case "fs.read":
+      if (input?.allowMissing === true && !exists) return { path, content: null, stats: null };
       return { path, content: '{"dependencies":["ts"]}', stats: { size: 22 } };
     case "fs.read.json":
       return { path, data: { name: "@mark1russell7/calls-a", version: "0.0.0", dependencies: {} } };

@@ -1,10 +1,8 @@
 /**
  * Module (no side effects): the procedures of this package as data, for `createRegistry()`.
  *
- * Procedure Registration for filesystem operations
- *
- * Registers fs.* procedures with the client system.
- * This file is referenced by package.json's client.procedures field.
+ * An import of this file registers nothing. The `./register` entry registers the procedures, and the
+ * field `client.procedures` of package.json names that entry.
  *
  * `fsModule` operates on each path. `createFsModule({ root })` gives the same procedures, and
  * each path of their input must be in the root (roadmap R33, `root.ts`). `confineToRoot()` gives
@@ -15,7 +13,10 @@ import { createProcedure, defineModule, pathToKey, type AnyProcedure, type Effec
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { HANDLER_NAMES, rootedHandlers } from "./handlers.js";
+import { isMissing } from "./link-target.js";
 import { confineOtherProcedures, rootDecisionOf, type ConfinedRegistry } from "./confine.js";
+import { withPrivateErrors } from "./private-errors.js";
+import { checkLimits, withLimits, type FsLimits } from "./limits.js";
 import type { StopContext } from "./stop.js";
 import { read } from "./procedures/fs/read.js";
 import { write } from "./procedures/fs/write.js";
@@ -82,7 +83,7 @@ const fsReadProcedure = createProcedure()
   .input(ReadInputSchema)
   .output(ReadOutputSchema)
   .meta({
-    description: "Read file contents",
+    description: "Read file contents. With allowMissing, a missing file gives null and no error.",
     args: ["path"],
     shorts: { encoding: "e" },
     output: "json",
@@ -96,7 +97,7 @@ const fsWriteProcedure = createProcedure()
   .input(WriteInputSchema)
   .output(WriteOutputSchema)
   .meta({
-    description: "Write content to file",
+    description: "Write content to a file. The mode write replaces the file in one step, and the mode create refuses an existing file (EEXIST).",
     args: ["path", "content"],
     shorts: { encoding: "e", mode: "m" },
     output: "json",
@@ -271,7 +272,7 @@ const fsTempProcedure = createProcedure()
   .input(FsTempInputSchema)
   .output(FsTempOutputSchema)
   .meta({
-    description: "Make a temporary folder",
+    description: "Make a temporary folder. The caller removes it with fs.rm.",
     args: [],
     shorts: {},
     output: "json",
@@ -294,7 +295,7 @@ const fsWatchProcedure = createProcedure()
     // The stream has no end: it stops when the reader stops (roadmap R15)
     stream: { unbounded: true },
   })
-  .handler(((input: FsWatchInput, ctx?: StopContext) => fsWatch(input, ctx?.signal)) as never)
+  .handler((input: FsWatchInput, ctx?: StopContext) => fsWatch(input, ctx?.signal))
   .build();
 
 // =============================================================================
@@ -324,9 +325,11 @@ export const fsModule: ProcedureModule = defineModule("@procedures/fs", [
     fsHashProcedure,
     fsTempProcedure,
     fsWatchProcedure,
-  ]);
+  ].map((procedure): AnyProcedure => ({ ...procedure, handler: withPrivateErrors(procedure.handler as NonNullable<AnyProcedure["handler"]>) })));
 
 export default fsModule;
+
+export type { FsLimits } from "./limits.js";
 
 /** The options of `createFsModule()`. */
 export interface FsModuleOptions {
@@ -342,26 +345,36 @@ export interface FsModuleOptions {
    * limit, the call gives `TIMEOUT`. The default is 60,000. The option has an effect only with `root`.
    */
   waitMs?: number | undefined;
+  /**
+   * The limits of the host: the bytes of a read, of a hash and of a write, and the entries of a list (`limits.ts`). A caller
+   * can ask for less, and not for more. Without them, a caller selects each limit.
+   */
+  limits?: FsLimits | undefined;
 }
 
 /** The options of `confineToRoot()` and `confineFsProcedures()`. */
-export type ConfineOptions = Pick<FsModuleOptions, "waitMs">;
+export type ConfineOptions = Pick<FsModuleOptions, "waitMs" | "limits">;
 
 /**
- * This function gives the module of this package. Without `root`, it gives `fsModule`. With
- * `root`, it gives a module with the same name and procedures, whose handlers confine each path
+ * This function gives the module of this package. Without options, it gives `fsModule`. With
+ * `limits`, no call gets more than the host permits. With `root`, it gives a module with the same name and procedures, whose handlers confine each path
  * of the input to the root. A host gives it to `createRegistry()` before its bundles, so it
  * replaces the `fsModule` that the bundles require (the first module of a name counts).
  */
 export function createFsModule(options: FsModuleOptions = {}): ProcedureModule {
-  if (options.root === undefined) return fsModule;
-  const handlers = rootedHandlers(options.root, { waitMs: options.waitMs });
+  const { root } = options;
+  // A copy, so a later change of the object of the host does not go around the check
+  const limits = options.limits === undefined ? undefined : { ...options.limits };
+  if (limits !== undefined) checkLimits(limits);
+  if (root === undefined && limits === undefined) return fsModule;
+  const handlers = root === undefined ? undefined : rootedHandlers(root, { waitMs: options.waitMs });
   const procedures = fsModule.procedures.map((procedure): AnyProcedure => {
     const key = pathToKey(procedure.path);
     const name = HANDLER_NAMES[key];
     // A procedure without a rooted handler would operate outside the root
     if (name === undefined) throw new Error(`The root of @procedures/fs has no handler for ${key}: add it to rootedHandlers()`);
-    return { ...procedure, handler: handlers[name] as AnyProcedure["handler"] };
+    const handler = (handlers?.[name] ?? procedure.handler) as NonNullable<AnyProcedure["handler"]>;
+    return { ...procedure, handler: withPrivateErrors(limits === undefined ? handler : withLimits(key, handler, limits)) };
   });
   return defineModule("@procedures/fs", procedures);
 }
@@ -375,7 +388,7 @@ export interface ConfinedFs {
 }
 
 /**
- * This function confines the `fs.*` procedures of a registry to a root (roadmap R33). A host
+ * This function confines only the `fs.*` procedures of a registry to a root (roadmap R33). A host
  * starts it after it builds its registry. It replaces the handler of each `fs.*` procedure of the
  * registry with the handler of `createFsModule({ root })`, and it adds no procedure.
  *
@@ -383,8 +396,7 @@ export interface ConfinedFs {
  * registry, so the root confines that call too. The root must be a folder that exists. An `fs.*`
  * procedure that this package does not have is an error, because the root cannot confine it.
  *
- * This function changes only the `fs.*` procedures. A host uses `confineToRoot()`: it also keeps
- * the paths of the other procedures in the root, or it refuses them.
+ * @deprecated Use `confineToRoot()`. It also keeps the paths of the other procedures in the root, or it refuses them.
  */
 export function confineFsProcedures(registry: ProcedureRegistry, root: string, options: ConfineOptions = {}): ConfinedFs {
   const folder = rootFolder(root);
@@ -399,16 +411,17 @@ function rootFolder(root: string): string {
   let isFolder: boolean;
   try {
     isFolder = statSync(folder).isDirectory();
-  } catch {
-    throw new Error(`The root of the file procedures does not exist: ${folder}`);
+  } catch (error) {
+    const text = isMissing(error) ? `The root of the file procedures does not exist: ${folder}` : `The root of the file procedures cannot be read: ${(error as Error).message}`;
+    throw new Error(text, { cause: error });
   }
   if (!isFolder) throw new Error(`The root of the file procedures is not a folder: ${folder}`);
   return folder;
 }
 
 /** The procedures with a root for the `fs.*` procedures of a registry. An unknown `fs.*` procedure is an error. */
-function rootedFsProcedures(registry: ProcedureRegistry, folder: string, { waitMs }: ConfineOptions): AnyProcedure[] {
-  const rooted = new Map(createFsModule({ root: folder, waitMs }).procedures.map((procedure) => [pathToKey(procedure.path), procedure]));
+function rootedFsProcedures(registry: ProcedureRegistry, folder: string, options: ConfineOptions): AnyProcedure[] {
+  const rooted = new Map(createFsModule({ ...options, root: folder }).procedures.map((procedure) => [pathToKey(procedure.path), procedure]));
   const present = registry.getAll().filter((procedure) => procedure.path[0] === "fs");
   return present.map((procedure) => {
     const key = pathToKey(procedure.path);

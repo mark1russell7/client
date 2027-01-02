@@ -389,6 +389,7 @@ export interface LibScanOutput {
     warnings: Array<{
         path: string;
         issue: string;
+        error?: string | undefined;
     }>;
 }
 
@@ -408,6 +409,7 @@ export interface PackageAuditResult {
     pnpmIssues: PnpmIssue[];
     fixedFiles?: string[] | undefined;
     fixedDirs?: string[] | undefined;
+    error?: string | undefined;
 }
 
 ### .#PackageInfo

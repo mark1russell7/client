@@ -5,7 +5,9 @@
  * - The holder writes its owner record into the file. The record has its process ID, its start time, the name of the
  *   computer and the time of the write. The file then tells which process holds it.
  * - A waiter removes at once a lock whose owner process stopped. It also removes a lock when a new process has the
- *   process ID of the record. The proof is the start time: the process started after the lock was written.
+ *   process ID of the record. On Linux, the proof is the identity of the process in the kernel: its start in ticks after
+ *   the boot, and the ID of the boot. A correction of the clock does not change them. Without them, the proof is the start
+ *   time: the process started after the lock was written.
  * - A lock older than the stale time goes, as before. A lock of the old format (`<pid> <time>`, no owner record) and a
  *   lock of another computer keep only this rule. `withFileLock()` renews the time of its lock while its work runs.
  * - The holder removes its lock at the end of its work, and an exit handler removes it at the exit of the process.
@@ -20,20 +22,18 @@
  * the lock of another holder gives a log record. `lock-telemetry.ts` tells the names.
  */
 
-import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
-import { execProgram, type ExecProgramError } from "./command/exec.js";
 import { resolve } from "node:path";
 import { setTimeout as pauseFor } from "node:timers/promises";
-import { utimesSync } from "node:fs";
-import { lockLost } from "./lock-telemetry.js";
-import { lstartArgs, lstartEnv, parseLstart, procEnded, readProcStat } from "./process-facts.js";
-import { MAX_DELAY_MS } from "./command/time-limit.js";
-export { FILE_LOCK_LOST_EVENT } from "./lock-telemetry.js";
+import { execProgram, type ExecProgramError } from "./command/exec.js";
 import { spawnProgramSync } from "./command/spawn.js";
-import { startLockWait, type LockWaitEnd } from "./lock-telemetry.js";
+import { MAX_DELAY_MS } from "./command/time-limit.js";
+import { lockKept, lockLost, startLockWait, type LockWaitEnd } from "./lock-telemetry.js";
+import { lstartArgs, lstartEnv, parseLstart, procEnded, readProcStat } from "./process-facts.js";
 
-export { FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, type LockWaitEnd } from "./lock-telemetry.js";
+export { FILE_LOCK_LOST_EVENT } from "./lock-telemetry.js";
+export { FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_KEPT_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, type LockWaitEnd } from "./lock-telemetry.js";
 
 /** The owner record of a lock file. */
 export interface LockOwner {
@@ -45,6 +45,49 @@ export interface LockOwner {
   readonly host: string;
   /** The time of the write of the lock, as an ISO text. */
   readonly at: string;
+  /** The start of the holder in ticks after the boot of the computer. Only Linux gives it. */
+  readonly ticks?: number | undefined;
+  /** The ID of the boot of the computer. Only Linux gives it. */
+  readonly boot?: string | undefined;
+}
+
+/** The identity of a process in the kernel of Linux. No other process of the computer has the same one. */
+export interface ProcessIdentity {
+  /** The start of the process, in ticks after the boot. */
+  readonly ticks: number;
+  /** The ID of the boot of the computer. */
+  readonly boot: string;
+}
+
+/** The largest lock file that a waiter reads, in bytes. An owner record has about 200 bytes. */
+export const LOCK_BYTES_MAX: number = 64 * 1024;
+
+/** The code of the error of a lock path that is no regular file, for example a folder, a pipe or a link that leads to no file. */
+export const LOCK_NO_FILE_CODE = "ERR_LOCK_NO_FILE";
+
+/** The code of the error of a lock path whose file is longer than `LOCK_BYTES_MAX`. Such a file is no lock. */
+export const LOCK_TOO_LARGE_CODE = "ERR_LOCK_TOO_LARGE";
+
+/** True when Windows holds a file for a short time, for example while another process deletes it. */
+export function isLockContention(error: unknown, platform: NodeJS.Platform = process.platform): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return platform === "win32" && (code === "EPERM" || code === "EACCES" || code === "EBUSY");
+}
+
+/**
+ * This function reads the text of a lock file. It opens the path with no wait, so a pipe does not block the process. A path
+ * that is no regular file, or a file that is too long, is an error with a code.
+ */
+function readLockText(file: string): { text: string; mtimeMs: number } {
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw Object.assign(new Error(`The lock path ${file} is no regular file`), { code: LOCK_NO_FILE_CODE });
+    if (stat.size > LOCK_BYTES_MAX) throw Object.assign(new Error(`The file ${file} has ${stat.size} bytes, so it is no lock`), { code: LOCK_TOO_LARGE_CODE });
+    return { text: readFileSync(fd, "utf8"), mtimeMs: stat.mtimeMs };
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** What a waiter finds in the place of the lock. */
@@ -99,9 +142,13 @@ export const START_MARGIN_MS = 1000;
 /** The start time of this process in ms after the epoch. */
 export const SELF_START: number = Math.round(performance.timeOrigin);
 
+/** The identity of this process, read one time. It is empty when the system does not give it. */
+let selfIdentity: ProcessIdentity | Record<string, never> | undefined;
+
 /** This function gives the owner record of this process, with the time of the write. */
 export function selfOwner(now: Date = new Date()): LockOwner {
-  return { pid: process.pid, start: SELF_START, host: hostname(), at: now.toISOString() };
+  selfIdentity ??= processIdentity(process.pid) ?? {};
+  return { pid: process.pid, start: SELF_START, host: hostname(), at: now.toISOString(), ...selfIdentity };
 }
 
 /** This function gives the text of a lock file for an owner record. */
@@ -112,25 +159,30 @@ export function parseOwner(text: string): LockOwner | null {
   try {
     const value = JSON.parse(text) as Partial<LockOwner> | null;
     if (typeof value !== "object" || value === null) return null;
-    const { pid, start, host, at } = value;
+    const { pid, start, host, at, ticks, boot } = value;
     if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return null;
     if (typeof start !== "number" || !Number.isFinite(start) || typeof host !== "string" || typeof at !== "string" || !Number.isFinite(Date.parse(at))) return null;
-    return { pid, start, host, at };
+    const identity = typeof ticks === "number" && Number.isSafeInteger(ticks) && typeof boot === "string" && boot !== "" ? { ticks, boot } : {};
+    return { pid, start, host, at, ...identity };
   } catch {
     return null;
   }
 }
 
-/** This function reads the place of a lock. A file that goes during the read gives `none`. */
+/**
+ * This function reads the place of a lock. A file that goes during the read gives `none`. A link that leads to no file is no
+ * such file: a write never makes the lock there, so a new try cannot help. A path that cannot be a lock gives
+ * an error with the code `LOCK_NO_FILE_CODE` or `LOCK_TOO_LARGE_CODE`.
+ */
 export function readLock(file: string, now: number = Date.now()): LockFound {
   let text: string;
   let mtimeMs: number;
   try {
-    text = readFileSync(file, "utf8");
-    mtimeMs = statSync(file).mtimeMs;
+    ({ text, mtimeMs } = readLockText(file));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { kind: "none" };
-    throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) throw Object.assign(new Error(`The lock path ${file} is a link that leads to no file`), { code: LOCK_NO_FILE_CODE });
+    return { kind: "none" };
   }
   // The time of a file has parts of a ms, and `now` has none. So the time of a new file can be after `now`.
   const ageMs = Math.max(0, now - mtimeMs);
@@ -157,6 +209,18 @@ export function processRuns(pid: number): boolean {
 /** The PowerShell command that gives the start time of a process in ms after the epoch. */
 const startCommand = (pid: number): string => `[DateTimeOffset]::new((Get-Process -Id ${pid} -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds()`;
 const POWERSHELL_ARGS = ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"];
+
+/** This function gives the identity of a process on Linux, or null. It starts no process. */
+export function processIdentity(pid: number): ProcessIdentity | null {
+  if (process.platform !== "linux") return null;
+  try {
+    const ticks = readProcStat(pid)?.startTicks ?? NaN;
+    const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
+    return Number.isSafeInteger(ticks) && boot !== "" ? { ticks, boot } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** This function gives the start time of a process on Linux from `/proc`, or null. It starts no process. */
 function linuxStart(pid: number): number | null {
@@ -216,16 +280,24 @@ const minutes = (ms: number): string => (ms < 120_000 ? `${Math.round(ms / 100) 
  * - A lock older than the stale time: it goes, also when its owner runs.
  * - A lock of a live process ID: the waiter waits. After `checkAfterMs`, it asks for the start time of the process
  *   one time (`started`). A process that started after the write of the lock is not the owner, so the lock goes.
+ * - When the record and the system give the identity of the process, the identity answers at once, and the waiter asks for
+ *   no start time.
  *
  * @param started The start time of the process of the record: undefined when the waiter did not ask yet, null when it is not known.
+ * @param identityOf The function that gives the identity of a process, or null.
  */
-export function judgeLock(found: Exclude<LockFound, { kind: "none" }>, policy: LockPolicy, runs: (pid: number) => boolean = processRuns, started?: number | null): LockVerdict {
+export function judgeLock(found: Exclude<LockFound, { kind: "none" }>, policy: LockPolicy, runs: (pid: number) => boolean = processRuns, started?: number | null, identityOf: (pid: number) => ProcessIdentity | null = processIdentity): LockVerdict {
   if (found.kind === "unknown" || found.owner.host !== hostname()) {
     return found.ageMs > policy.staleMs ? { kind: "free", why: `it is older than ${minutes(policy.staleMs)}`, reason: "stale" } : { kind: "wait" };
   }
   const { owner } = found;
   if (!runs(owner.pid)) return { kind: "free", why: `its owner, process ${owner.pid}, stopped`, reason: "owner-stopped" };
   if (found.ageMs > policy.staleMs) return { kind: "free", why: `it is older than ${minutes(policy.staleMs)}`, reason: "stale" };
+  const identity = owner.ticks === undefined ? null : identityOf(owner.pid);
+  if (identity !== null) {
+    if (identity.ticks === owner.ticks && identity.boot === owner.boot) return { kind: "wait" };
+    return { kind: "free", why: `process ${owner.pid} is a new process with the ID of the owner`, reason: "pid-reused" };
+  }
   // This process knows its own start time, so the check of its own ID needs no question.
   if (owner.pid === process.pid) return owner.start === SELF_START ? { kind: "wait" } : { kind: "free", why: `process ${owner.pid} is now this process, so its owner stopped`, reason: "pid-reused" };
   if (found.ageMs < policy.checkAfterMs) return { kind: "wait" };
@@ -254,7 +326,7 @@ const sleepSync = (ms: number): void => {
 
 /**
  * This function takes the removal lock of a lock file. It tells if it has the removal lock.
- * On Windows, a file that another process deletes at this time can give EPERM or EBUSY for a short time, as EEXIST does.
+ * On Windows, a file that another process deletes at this time can give an error for a short time (`isLockContention`).
  */
 function takeRemoval(file: string): boolean {
   const rm = removalLock(file);
@@ -264,18 +336,17 @@ function takeRemoval(file: string): boolean {
       writeFileSync(rm, lockText(selfOwner()), { flag: "wx" });
       return true;
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code !== "EEXIST" && !(process.platform === "win32" && (code === "EPERM" || code === "EBUSY"))) throw error;
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST" && !isLockContention(error)) throw error;
     }
     try {
-      if (Date.now() - statSync(rm).mtimeMs > REMOVE_STALE_MS) {
+      // The age of a link is its own age. So a link that leads to no file goes too.
+      if (Date.now() - lstatSync(rm).mtimeMs > REMOVE_STALE_MS) {
         rmSync(rm, { force: true });
         continue;
       }
     } catch (error) {
-      // The other removal ended between the write and the stat: try again at once.
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
+      // The other removal ended between the write and the stat.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
     if (Date.now() >= until) return false;
     sleepSync(1);
@@ -316,8 +387,8 @@ export function removeIfSame(file: string, text: string, olderThanMs: number = -
     return (error as NodeJS.ErrnoException).code === "ENOENT";
   }
   try {
-    if (readFileSync(file, "utf8") !== text) return false;
-    if (Date.now() - statSync(file).mtimeMs <= olderThanMs) return false;
+    const found = readLockText(file);
+    if (found.text !== text || Date.now() - found.mtimeMs <= olderThanMs) return false;
     rmSync(file, { force: true });
     return true;
   } catch (error) {
@@ -348,14 +419,58 @@ function hold(file: string, text: string): void {
   process.on("exit", releaseHeld);
 }
 
-/** This function removes a lock that this process holds, when the file still has the record of this process. */
-export function releaseLock(file: string, text: string): void {
-  removeIfSame(file, text);
+/** The first pause before a new try of a release that failed. Each later pause is two times longer, up to `RELEASE_PAUSE_MAX_MS`. */
+export const RELEASE_PAUSE_MS = 250;
+const RELEASE_PAUSE_MAX_MS = 60_000;
+
+/** True when the lock file still has this text. A file that this process cannot read counts as true. */
+function hasText(file: string, text: string): boolean {
+  try {
+    return readLockText(file).text === text;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ENOENT";
+  }
+}
+
+/** This function tries one release of a lock. It tells if the file no longer has the record of this process. */
+function release(file: string, text: string): boolean {
+  if (!removeIfSame(file, text) && hasText(file, text)) return false;
   if (held.get(file) === text) held.delete(file);
+  return true;
+}
+
+/**
+ * This function removes a lock that this process holds, when the file still has the record of this process. It tells if the
+ * lock is released. When the file stays, for example because another process holds the removal lock, a timer tries again
+ * until the file goes, and the exit handler is the last try. The timer does not keep the process alive. Without these tries,
+ * each waiter sees a live owner until the stale time.
+ */
+export function releaseLock(file: string, text: string): boolean {
+  if (release(file, text)) return true;
+  lockKept(file);
+  const again = (pause: number): void => {
+    setTimeout(() => {
+      // A new lock of this process at the same path ends the tries: the old file is gone
+      if (held.get(file) === text && !release(file, text)) again(Math.min(2 * pause, RELEASE_PAUSE_MAX_MS));
+    }, pause).unref();
+  };
+  again(RELEASE_PAUSE_MS);
+  return false;
 }
 
 /** This function tells if this process holds the lock file. A test uses it. */
 export const holds = (file: string): boolean => held.has(file);
+
+/** This function writes a new file. It gives false when the file exists. */
+function writeNew(file: string, text: string): boolean {
+  try {
+    writeFileSync(file, text, { flag: "wx" });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
+  }
+}
 
 /**
  * The steps of a wait for a lock. The result is the text of the lock of this process, or null when the tries end.
@@ -378,15 +493,21 @@ export function* acquireLock(file: string, policy: WaitPolicy, runs: (pid: numbe
   try {
     for (let attempt = 0; ; attempt++) {
       const text = lockText(selfOwner());
+      let found: LockFound;
       try {
-        writeFileSync(file, text, { flag: "wx" });
-        hold(file, text);
-        end = "held";
-        return text;
+        if (writeNew(file, text)) {
+          hold(file, text);
+          end = "held";
+          return text;
+        }
+        found = readLock(file);
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        // Windows holds the file for a moment: a pause, and then a new try. An error that stays is no lock of a process.
+        if (!isLockContention(error) || attempt >= policy.tries) throw error;
+        wait.paused();
+        yield { kind: "pause", ms: policy.pauseMs };
+        continue;
       }
-      const found = readLock(file);
       if (found.kind === "none") continue;
       let started = asked?.text === found.text ? asked.started : undefined;
       let verdict = judgeLock(found, policy, runs, started);
@@ -482,7 +603,7 @@ function renewLock(file: string, text: string, staleMs: number, lost: (error: Er
   let fault = "its file does not have the record of this process any more";
   const timer = setInterval(() => {
     try {
-      if (readFileSync(file, "utf8") === text) {
+      if (readLockText(file).text === text) {
         const now = new Date();
         utimesSync(file, now, now);
         renewed = now.getTime();

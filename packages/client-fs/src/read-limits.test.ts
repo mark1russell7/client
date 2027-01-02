@@ -39,7 +39,7 @@ describe("the limit of the bytes that fs.read loads", () => {
     const refusal = call("fs.read", { path });
     await expect(refusal).rejects.toBeInstanceOf(RangeError);
     await expect(refusal).rejects.toMatchObject({ code: "ERR_FS_FILE_TOO_LARGE" });
-    await expect(refusal).rejects.toThrow("has more than 16777216 bytes, the limit maxBytes");
+    await expect(refusal).rejects.toThrow("has more than 16777216 bytes, the limit of this read");
     // fs.read.json has the same default
     await expect(call("fs.read.json", { path })).rejects.toMatchObject({ code: "ERR_FS_FILE_TOO_LARGE" });
     // A larger maxBytes keeps the old behavior
@@ -58,7 +58,7 @@ describe("the limit of the bytes that fs.read loads", () => {
     const refusal = call("fs.read", { path: join(dir, "a.txt"), maxBytes: 4 });
     await expect(refusal).rejects.toBeInstanceOf(RangeError);
     await expect(refusal).rejects.toMatchObject({ code: "ERR_FS_FILE_TOO_LARGE" });
-    await expect(refusal).rejects.toThrow("has more than 4 bytes, the limit maxBytes");
+    await expect(refusal).rejects.toThrow("has more than 4 bytes, the limit of this read");
   });
 
   it("reads the part that offset and length give, and compares only the part with the limit", async () => {

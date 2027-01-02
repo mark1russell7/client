@@ -20,7 +20,8 @@
  * - With no SDK, the API does nothing.
  */
 
-import { context, logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Context, type Histogram, type MeterProvider } from "@opentelemetry/api";
+import { createDurationHistograms, errorTypeOf } from "@procedures/client/observed";
+import { context, logs, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes, type Context } from "@opentelemetry/api";
 import { stopWords, type CommandOutcome } from "../command/outcome.js";
 import { commandErrorType, executableName } from "../command/trace.js";
 
@@ -63,34 +64,15 @@ export const CLI_TOOL_DURATION_BUCKETS: readonly number[] = [0.005, 0.01, 0.025,
 /** The value of an attribute of a tool. It comes from a small set, because each metric point has it. */
 export type CliToolAttributeValue = string | number | boolean;
 
-/** The value of `error.type` for an error with no code and no class name */
-const OTHER_ERROR_TYPE = "_OTHER";
-
-/** The histogram of each meter provider. A test or a host can replace the global provider. */
-const histograms = new WeakMap<MeterProvider, Histogram>();
-
 /** This function gives the histogram of the durations from the global meter provider. */
-function durationHistogram(): Histogram {
-  const provider = metrics.getMeterProvider();
-  let histogram = histograms.get(provider);
-  if (histogram === undefined) {
-    histogram = provider.getMeter(CLI_TOOL_SCOPE).createHistogram(CLI_TOOL_DURATION, {
-      unit: "s",
-      description: "The duration of each command of a CLI tool. The count gives the rate, and the points with error.type give the errors.",
-      advice: { explicitBucketBoundaries: [...CLI_TOOL_DURATION_BUCKETS] },
-    });
-    histograms.set(provider, histogram);
-  }
-  return histogram;
-}
+const durationHistogram = createDurationHistograms({
+  scope: CLI_TOOL_SCOPE,
+  descriptions: { [CLI_TOOL_DURATION]: "The duration of each command of a CLI tool. The count gives the rate, and the points with error.type give the errors." },
+  buckets: CLI_TOOL_DURATION_BUCKETS,
+});
 
 /** This function gives the value of `error.type` of an error: its code, else the name of its class, else `_OTHER`. */
-export function cliToolErrorType(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === "string" && code !== "") return code;
-  if (error instanceof Error && error.name !== "") return error.name;
-  return OTHER_ERROR_TYPE;
-}
+export const cliToolErrorType: (error: unknown) => string = errorTypeOf;
 
 /** The telemetry of one command of a CLI tool */
 export interface CliToolTelemetry {
@@ -146,7 +128,7 @@ export function startCliToolCommand(
       });
     }
     span.end();
-    durationHistogram().record(seconds, point);
+    durationHistogram(CLI_TOOL_DURATION).record(seconds, point);
   };
 
   return {

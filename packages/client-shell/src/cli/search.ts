@@ -5,8 +5,9 @@
  * program as a `ProgramSpec`. The search does not download a program.
  */
 
-import { existsSync } from "node:fs";
 import { posix, win32 } from "node:path";
+import type { CommandOutcome } from "../command/outcome.js";
+import { isProgram, pathFolders } from "../command/program.js";
 
 /** The environment of the search. */
 export type ProgramEnv = Readonly<Record<string, string | undefined>>;
@@ -41,7 +42,7 @@ export interface FindProgramOptions {
   readonly env?: ProgramEnv | undefined;
   /** The operating system (default: `process.platform`). */
   readonly platform?: NodeJS.Platform | undefined;
-  /** The function that tells if a file exists (default: `existsSync`). */
+  /** The function that tells if a path is a program (default: `isProgram`, a file that the system can start). */
   readonly exists?: ((path: string) => boolean) | undefined;
 }
 
@@ -53,13 +54,6 @@ export function programFilesFolders(env: ProgramEnv): string[] {
   return [env["ProgramFiles"] ?? env["PROGRAMFILES"] ?? "C:\\Program Files", env["ProgramFiles(x86)"] ?? env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)"];
 }
 
-/** This function gives the folders of the `PATH`, in order. */
-function pathFolders(env: ProgramEnv, windows: boolean): string[] {
-  const value = windows ? (env["Path"] ?? env["PATH"]) : env["PATH"];
-  if (value === undefined) return [];
-  return value.split(windows ? ";" : ":").filter((folder) => folder.length > 0);
-}
-
 /**
  * This function gives the paths that the search examines for a program, in order. The order is
  * the folders of the `folderEnv` variables, the install paths, then the folders of the `PATH`.
@@ -69,7 +63,7 @@ export function programCandidates(spec: ProgramSpec, platform: NodeJS.Platform, 
   const path = windows ? win32 : posix;
   const file = windows ? `${spec.name}.exe` : spec.name;
   const folders = (spec.folderEnv ?? []).map((name) => env[name]).filter((value): value is string => value !== undefined && value.length > 0);
-  return [...folders.map((folder) => path.join(folder, file)), ...spec.installed(platform, env), ...pathFolders(env, windows).map((folder) => path.join(folder, file))];
+  return [...folders.map((folder) => path.join(folder, file)), ...spec.installed(platform, env), ...pathFolders(env, platform).map((folder) => path.join(folder, file))];
 }
 
 /**
@@ -84,17 +78,22 @@ export function findProgram(spec: ProgramSpec, options: FindProgramOptions & { r
     const value = env[name];
     if (value !== undefined && value.length > 0) return value;
   }
-  const exists = options.exists ?? existsSync;
+  const exists = options.exists ?? isProgram;
   return programCandidates(spec, options.platform ?? process.platform, env).find((candidate) => exists(candidate));
 }
 
+/** The fields of a result that `programNotFound` reads. */
+type StartFields = Pick<CommandOutcome, "errorCode"> & { readonly exitCode?: number | undefined; readonly stdout?: string | undefined; readonly stderr?: string | undefined };
+
 /**
- * True when the output of `shell.run` tells that the program did not start because it is not
- * there. `shell.run` gives exit code 1 and the error of the start as the standard error, for
- * example `spawn tesseract ENOENT`.
+ * True when a command did not start because its program is not there. The field `errorCode` of the result tells it.
+ *
+ * Deprecated: the function also takes a result with no `errorCode`. It then reads the text of the standard error, for
+ * example `spawn tesseract ENOENT`. A program can write such a text too. Thus a later version reads only `errorCode`.
  */
-export function programNotFound(result: { readonly exitCode: number; readonly stdout: string; readonly stderr: string }): boolean {
-  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ ENOENT$/.test(result.stderr.trim());
+export function programNotFound(result: StartFields): boolean {
+  if (result.errorCode !== undefined) return result.errorCode === "ENOENT";
+  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ ENOENT$/.test((result.stderr ?? "").trim());
 }
 
 /** The error of a program that is not on the host, or that is a different program with the same name. */

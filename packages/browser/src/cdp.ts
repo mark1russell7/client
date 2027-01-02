@@ -55,7 +55,7 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
     child = spawnProgram(program, args, {
       stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
       detached: !WINDOWS,
-      env: { ...process.env, ...span.env },
+      span,
     });
   } catch (error) {
     span.end({ code: null, startError: error });

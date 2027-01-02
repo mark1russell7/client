@@ -16,6 +16,7 @@ import { narrowCapability } from "../../../procedures/capability.js";
 import { pathToKey, type Capability, type ClearanceOrder } from "../../../procedures/types.js";
 import { methodToPath } from "../../../server/method.js";
 import { errorCodeOf } from "../../../protocol.js";
+import { hasPrivateMessage, privateMessageMetadata } from "../../../private-message.js";
 import { VERSION_CONFLICTS_METADATA_KEY, versionConflictsOf } from "../../../procedures/collection/precondition.js";
 import type { EventPublisher } from "../../../events/publisher.js";
 
@@ -254,6 +255,7 @@ export class LocalTransport implements Transport {
       // The current items of a VERSION_CONFLICT error travel on each face (roadmap CLI-16)
       const conflicts = versionConflictsOf(error);
       if (conflicts !== undefined) item.metadata = { ...item.metadata, [VERSION_CONFLICTS_METADATA_KEY]: conflicts };
+      if (hasPrivateMessage(error)) item.metadata = { ...item.metadata, ...privateMessageMetadata(error) };
       yield item;
     }
   }

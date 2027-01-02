@@ -28,6 +28,7 @@ import {
   type ServerResponse,
   type Status,
   type Transport,
+  privateMessageMetadata,
 } from "@procedures/client";
 import { errorMessage } from "@mark1russell7/text";
 import type { HostFaceFactory } from "./faces.js";
@@ -86,7 +87,7 @@ function errorItem<T>(id: string, error: unknown): ResponseItem<T> {
   const code = typeof fields.code === "string" ? fields.code : "HANDLER_ERROR";
   const message = errorMessage(error);
   const retryable = typeof fields.retryable === "boolean" ? fields.retryable : false;
-  return item<T>(id, { type: "error", code, message, retryable }, null, typeof fields.reason === "string" ? { reason: fields.reason } : {});
+  return item<T>(id, { type: "error", code, message, retryable }, null, { ...(typeof fields.reason === "string" ? { reason: fields.reason } : {}), ...privateMessageMetadata(error) });
 }
 
 /** This function reads a stream that nobody reads to its end, so its request ends. The call has its abort, thus it ends soon. */

@@ -31,7 +31,7 @@
 import { readlink, realpath } from "node:fs/promises";
 import { basename, dirname, join, parse, resolve, sep, win32 } from "node:path";
 import { isInside } from "@mark1russell7/files";
-import { InvocationError, type ProcedurePath } from "@procedures/client";
+import { InvocationError, withPrivateMessage, type ProcedurePath } from "@procedures/client";
 import { isMissing, linkDestination } from "./link-target.js";
 import { DEFAULT_ROOT_WAIT_MS, holdRoots, type HoldWaitOptions, type RootHoldMode } from "./root-hold.js";
 import { throwIfStopped } from "./stop.js";
@@ -108,6 +108,8 @@ function windowsShare(path: string): string | undefined {
   const normal = win32.normalize(path);
   if (!normal.startsWith("\\\\")) return undefined;
   const parts = normal.slice(2).split("\\");
+  // `\\?\C:\x` is the long form of `C:\x`, and not a share. `\\.\C:` stays a device.
+  if (parts[0] === "?" && /^[a-z]:$/i.test(parts[1] ?? "")) return undefined;
   const device = parts[0] === "?" || parts[0] === ".";
   const start = device && parts[1]?.toLowerCase() === "unc" ? 2 : 0;
   return parts.slice(start, start + 2).join("\\").toLowerCase();
@@ -147,12 +149,15 @@ export function isSamePath(left: string, right: string): boolean {
 
 /** The `FORBIDDEN` error for a path outside the root. */
 export function outsideRoot(procedure: ProcedurePath, message: string): InvocationError {
-  return new InvocationError("FORBIDDEN", `${procedure.join(".")}: ${message}`, procedure, OUTSIDE_ROOT);
+  // The message has the path of the caller and the folder of the host, so no span and no log record gets it
+  return withPrivateMessage(new InvocationError("FORBIDDEN", `${procedure.join(".")}: ${message}`, procedure, OUTSIDE_ROOT));
 }
 
 /** True for the `FORBIDDEN` error of a path outside the root. */
 export function isOutsideRoot(error: unknown): boolean {
-  return error instanceof InvocationError && error.code === "FORBIDDEN" && error.reason === OUTSIDE_ROOT;
+  // Not by the class: a second copy of the client package has a class of its own
+  const { code, reason } = (error ?? {}) as { code?: unknown; reason?: unknown };
+  return code === "FORBIDDEN" && reason === OUTSIDE_ROOT;
 }
 
 /**
@@ -172,6 +177,12 @@ export async function realPathIsInside(root: ResolvedRoot, absolute: string): Pr
  */
 export async function inRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, base: string = root.folder): Promise<string> {
   const absolute = resolve(base, path);
+  await checkPlace(root, absolute, path, procedure);
+  return absolute;
+}
+
+/** This function refuses an absolute path outside the root. The error shows `path`, the path of the call. */
+async function checkPlace(root: ResolvedRoot, absolute: string, path: string, procedure: ProcedurePath): Promise<void> {
   // The real path of a network path opens a connection to its host, so this check comes first
   if (isOtherShare(root, absolute)) {
     throw outsideRoot(procedure, `the path ${JSON.stringify(path)} is a network or device path outside the root ${root.folder}`);
@@ -185,7 +196,15 @@ export async function inRoot(root: ResolvedRoot, path: string, procedure: Proced
   if (!isInside(root.real, real)) {
     throw outsideRoot(procedure, `the path ${JSON.stringify(path)} leads out of the root ${root.folder} through a symlink`);
   }
-  return absolute;
+}
+
+/** The options of `entryInRoot()`. */
+export interface EntryInRootOptions {
+  /**
+   * With `true`, the entry can be a symlink that leads out of the root. This is correct only for an operation
+   * that never opens the target, for example a delete. The default is `false`.
+   */
+  readonly leadsOut?: boolean | undefined;
 }
 
 /**
@@ -194,9 +213,15 @@ export async function inRoot(root: ResolvedRoot, path: string, procedure: Proced
  * do not follow the last link of the path:
  * - The entry must be in the root. A link outside the root that leads into the root is refused.
  * - The entry must not be the root.
+ *
+ * With `leadsOut`, the place of the entry decides, and not the target of its last link.
  */
-export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string> {
-  const absolute = await inRoot(root, path, procedure);
+export async function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options: EntryInRootOptions = {}): Promise<string> {
+  const given = resolve(root.folder, path);
+  // The folder of the entry gets the full check, and the entry itself is examined below. A root has no such folder.
+  const byFolder = options.leadsOut === true && !isSamePath(given, root.folder) && !isSamePath(given, root.real);
+  if (byFolder) await checkPlace(root, dirname(given), path, procedure);
+  const absolute = byFolder ? given : await inRoot(root, path, procedure);
   const isFolder = isSamePath(absolute, root.folder);
   const entry = isFolder ? root.real : join(await realPathOf(dirname(absolute)), basename(absolute));
   if (!isInside(root.real, entry)) {

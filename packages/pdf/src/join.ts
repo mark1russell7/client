@@ -6,7 +6,7 @@
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { isPdfFile } from "@procedures/browser";
-import { CliToolError, defineCliTool, outcomeOf, stopWords, type CliToolContext } from "@procedures/shell/cli";
+import { CliToolError, defineCliTool, programNotFound, outcomeOf, stopWords, type CliToolContext } from "@procedures/shell/cli";
 
 /** The default program of the join: `pdfunite` of Poppler. */
 export const PDFUNITE = "pdfunite";
@@ -76,14 +76,6 @@ export interface JoinPdfResult {
 }
 
 /**
- * True when the output of `shell.run` tells that the program did not start. `shell.run` gives
- * exit code 1 and the error of the start as the standard error, for example `spawn pdfunite ENOENT`.
- */
-function notFound(result: { exitCode: number; stdout: string; stderr: string }): boolean {
-  return result.exitCode === 1 && result.stdout === "" && /^spawn .+ ENOENT$/.test(result.stderr.trim());
-}
-
-/**
  * This function joins PDF files into one PDF file, in order, with `pdfunite`. It gives the path
  * and the size of the output, and the number of inputs. It throws a `PdfToolMissingError` when
  * the program is not on the host, and an error when the program fails or makes no PDF file.
@@ -93,7 +85,7 @@ export async function joinPdf(options: JoinPdfOptions, ctx: CliToolContext): Pro
   const tool = options.tool !== undefined && options.tool.length > 0 ? options.tool : PDFUNITE;
   const runner = defineCliTool({ name: tool });
   const result = await runner.call(args, { timeout: options.timeout ?? DEFAULT_JOIN_TIMEOUT_MS }, ctx);
-  if (notFound(result)) throw new PdfToolMissingError(tool, result.stderr.trim());
+  if (programNotFound(result)) throw new PdfToolMissingError(tool, result.stderr.trim());
   if (!result.success) {
     const text = result.stderr.trim() || result.stdout.trim();
     throw new CliToolError(`${tool} failed (${stopWords(result) ?? `exit code ${result.exitCode}`}): ${text}`.trim(), result.exitCode || 1, result.stderr, outcomeOf(result));

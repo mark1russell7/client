@@ -16,7 +16,7 @@ import { matchesGlob, toPosix } from "@mark1russell7/files";
 import type { GlobInput } from "../../types.js";
 import { realPathIsInside, type ResolvedRoot } from "../../root.js";
 import { throwIfStopped } from "../../stop.js";
-import { entriesUnder } from "./entries.js";
+import { checkEntries, entriesUnder } from "./entries.js";
 import { GLOB } from "./glob.js";
 
 /** A name of a pattern that is not only text: a wildcard, a set, braces, a group or an escape. */
@@ -85,6 +85,7 @@ export async function searchInRoot(input: GlobInput, cwd: string, root: Resolved
   const add = async (path: string, entry: { isDirectory(): boolean; isSymbolicLink(): boolean }): Promise<void> => {
     if (isExcluded(path) || (onlyFolders && !entry.isDirectory())) return;
     if (!entry.isSymbolicLink() || (await leadsInside(root, resolve(cwd, path)))) found.push(path);
+    checkEntries(found.length, input.maxEntries, GLOB);
   };
 
   if (!WILDCARD.test(rest)) {
@@ -103,6 +104,7 @@ export async function searchInRoot(input: GlobInput, cwd: string, root: Resolved
     return names.length < depth && (entersDots || !names.at(-1)!.startsWith(".")) && !isIgnored(under(relative));
   };
   if (rest === "**" && (folder.length > 0 || !dot)) found.push(folder.join("/") || ".");
+  checkEntries(found.length, input.maxEntries, GLOB);
   for await (const { relative, entry } of entriesUnder(start, { enter, skipUnreadable: true })) {
     throwIfStopped(signal, GLOB);
     const isMatch = matches(relative, rest) || (alsoFolder !== undefined && !entry.isFile() && matches(relative, alsoFolder));
