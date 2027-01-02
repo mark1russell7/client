@@ -11,7 +11,7 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
 /** True when a file or a folder does not exist, or went away during the examination. */
-function isMissing(error: unknown): boolean {
+export function isMissing(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code;
   return code === "ENOENT" || code === "ENOTDIR";
 }
@@ -76,17 +76,20 @@ export async function alternateFolders(objects: string, isAllowed: (path: string
     for (const entry of text.split("\n")) {
       if (entry === "" || entry.startsWith("#")) continue;
       if (entry.startsWith('"')) return { folders: [...folders], refused: entry };
-      if (!(await isAllowed(resolve(base, entry)))) return { folders: [...folders], refused: entry };
-      // The real path of the text, not of the resolved path: a `..` after a link goes up from the target of the link
-      const real = await realpath(isAbsolute(entry) ? entry : `${base}/${entry}`).catch((error: unknown) => {
-        if (isMissing(error)) return undefined;
-        throw error;
-      });
-      // Git ignores an alternate that does not exist
-      if (real === undefined || folders.has(real)) continue;
-      if (!(await isAllowed(real))) return { folders: [...folders], refused: entry };
-      folders.add(real);
-      open.push(real);
+      // An older git removes each `..` from the text, and then it opens the path. Git 2.47 opens the real path of the
+      // text: a `..` after a link goes up from the target of the link. The examination reads the two folders.
+      for (const path of [resolve(base, entry), isAbsolute(entry) ? entry : `${base}/${entry}`]) {
+        if (!(await isAllowed(path))) return { folders: [...folders], refused: entry };
+        const real = await realpath(path).catch((error: unknown) => {
+          if (isMissing(error)) return undefined;
+          throw error;
+        });
+        // Git ignores an alternate that does not exist
+        if (real === undefined || folders.has(real)) continue;
+        if (!(await isAllowed(real))) return { folders: [...folders], refused: entry };
+        folders.add(real);
+        open.push(real);
+      }
     }
   }
   return { folders: [...folders] };

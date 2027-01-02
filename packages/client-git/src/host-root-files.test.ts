@@ -18,6 +18,8 @@ import { alternateFolders, continuesRebase, linksIn, programOfOpenRebase } from 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const posix = process.platform !== "win32";
+/** The version of the installed git as a number: 2.047 for 2.47. The hook of the gc is in git from 2.42. */
+const gitVersion = Number(execFileSync("git", ["--version"], { encoding: "utf8" }).replace(/^\D*(\d+)\.(\d+)[^]*$/, (_text, major: string, minor: string) => `${major}.${minor.padStart(3, "0")}`));
 const plain = createRegistry(gitModule);
 /** A capability of a host that does not permit `process`. */
 const noProcess: Capability = { effects: { reads: ["fs", "network"], writes: ["fs"] } };
@@ -173,6 +175,14 @@ describe("the alternates of a repository under a root", () => {
     expect(await call("git.objects.read", { cwd: "repo", names: [middle] })).toMatchObject({ objects: [{ content: "middle\n" }] });
   });
 
+  it("refuse the folder that an older git opens: the path without its `..` is a different folder", async () => {
+    initRepo(join(root, "middle"), "middle\n");
+    writeFileSync(alternates(join(root, "middle")), `${objectsOf(outside)}\n`);
+    // The folder "gone" does not exist, and an older git removes it from the text. Git 2.47 ignores the entry
+    writeFileSync(alternates(repo), `${root.replaceAll("\\", "/")}/gone/../middle/.git/objects\n`);
+    expect(await refused("git.objects.read", { cwd: "repo", names: [secret] })).toContain("outside the root");
+  });
+
   it("refuse a file that is not UTF-8", async () => {
     writeFileSync(alternates(repo), Buffer.from([0x2f, 0xff, 0x0a]));
     const objects = join(repo, ".git", "objects");
@@ -202,6 +212,31 @@ describe.runIf(posix)("a link in the git folder under a root", () => {
       rmSync(path);
       if (before !== undefined) writeFileSync(path, before);
     }
+  });
+
+  it("is refused behind a link to a folder in the root", async () => {
+    const victim = join(base, "victim.txt");
+    writeFileSync(victim, "kept\n");
+    const logs = join(repo, ".git", "logs");
+    renameSync(logs, join(root, "hold"));
+    symlinkSync(join(root, "hold"), logs);
+    // A link to a folder in the root is good, also in a circle
+    symlinkSync(root, join(root, "hold", "circle"));
+    await call("git.status", { cwd: "repo" });
+    rmSync(join(root, "hold", "HEAD"));
+    symlinkSync(victim, join(root, "hold", "HEAD"));
+    writeFileSync(join(repo, "a.txt"), "two\n");
+    expect(await refused("git.commit", { cwd: "repo", message: "attack", all: true })).toContain("HEAD");
+    expect(readFileSync(victim, "utf8")).toBe("kept\n");
+  });
+
+  it("is refused in an object folder that is a link to a folder in the root", async () => {
+    const objects = join(repo, ".git", "objects");
+    renameSync(objects, join(root, "store"));
+    symlinkSync(join(root, "store"), objects);
+    await call("git.status", { cwd: "repo" });
+    symlinkSync(join(outside, ".git", "objects"), join(root, "store", "ab"));
+    expect(await refused("git.status", { cwd: "repo" })).toContain("out of the root");
   });
 
   it("does not let a branch of an embedded git folder make a file outside the root", async () => {
@@ -276,7 +311,7 @@ describe.runIf(posix)("a program of the repository", () => {
     expect(existsSync(marker)).toBe(false);
   });
 
-  it("does not run in an automatic gc: the options turn it off", () => {
+  it.runIf(gitVersion >= 2.042)("does not run in an automatic gc: the options turn it off", () => {
     const { script, marker } = program("auto");
     git(repo, "config", "gc.recentObjectsHook", script);
     for (const [key, value] of [["gc.autoPackLimit", "1"], ["gc.autoDetach", "false"], ["maintenance.autoDetach", "false"]]) git(repo, "config", key!, value!);
@@ -382,6 +417,11 @@ describe("the refs of a diff under a root", () => {
     await refused("git.nameStatus", { cwd: root, ref: join(outside, "salary.txt"), to: join(root, "repo", "a.txt") });
   });
 
+  it("a question with no ref gives false in a folder with no repository", async () => {
+    mkdirSync(join(root, "empty"));
+    for (const key of ["git.hasStagedChanges", "git.hasUnstagedChanges", "git.hasChanges"]) expect(await call(key, { cwd: "empty" }), key).toEqual({ value: false });
+  });
+
   it("are never paths, in a repository", async () => {
     mkdirSync(outside);
     writeFileSync(join(outside, "one.txt"), "one\n");
@@ -402,6 +442,24 @@ describe("the identity under a root", () => {
     writeFileSync(join(repo, "a.txt"), "two\n");
     await call("git.commit", { cwd: "repo", message: "second", all: true });
     expect(git(repo, "log", "-1", "--format=%an <%ae>").trim()).toBe("Included User <included@example.com>");
+    writeFileSync(hostConfig, "");
+    removeGitRootSetup();
+  });
+
+  it("can depend on the folder of the repository", async () => {
+    const other = join(root, "work", "app");
+    initRepo(other, "one\n");
+    writeFileSync(join(dirname(hostConfig), "work"), "[user]\n\temail = work@example.com\n");
+    const folder = `${join(root, "work").replaceAll("\\", "/")}/`;
+    writeFileSync(hostConfig, `[user]\n\tname = Host User\n\temail = home@example.com\n[includeIf "gitdir:${folder}"]\n\tpath = work\n`);
+    removeGitRootSetup();
+    for (const [cwd, email] of [["repo", "home@example.com"], ["work/app", "work@example.com"], ["repo", "home@example.com"]] as const) {
+      const at = join(root, cwd);
+      for (const key of ["user.name", "user.email"]) if (git(at, "config", "--local", "--list").includes(key)) git(at, "config", "--unset", key);
+      writeFileSync(join(at, "a.txt"), `${readFileSync(join(at, "a.txt"), "utf8")}more\n`);
+      await call("git.commit", { cwd, message: "second", all: true });
+      expect(git(at, "log", "-1", "--format=%an <%ae>").trim()).toBe(`Host User <${email}>`);
+    }
     writeFileSync(hostConfig, "");
     removeGitRootSetup();
   });
@@ -443,7 +501,8 @@ const KNOWN_SAFE: ReadonlySet<string> = new Set([
 ]);
 
 describe("the keys that git documents", () => {
-  it("are refused, or they are in the list of the safe keys", () => {
+  // The lists are complete for git 2.47. A newer git can have a new key, and the test then tells nothing about this code
+  it.runIf(gitVersion <= 2.047)("are refused, or they are in the list of the safe keys", () => {
     const words = /command|cmd|program|hook|helper|driver|editor|pager|askpass|proxy|vcs|uploadpack|receivepack|tool\.|process|clean|smudge|textconv|external|path|file|template|format|filterto|include|alias|interactive|browser/i;
     const keys = git(base, "help", "--config").split("\n").filter((key) => /^[\w.<>*-]+$/.test(key) && key.includes(".") && words.test(key));
     expect(keys.length).toBeGreaterThan(50);

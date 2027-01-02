@@ -18,20 +18,20 @@
  *   folders, its links and its alternates must be in the root, and its configuration must not
  *   start a program (`refusedConfigKeys()`). A repository with submodules is refused.
  * - Before a command that continues a rebase, the todo file must have no `exec` line.
- * - A `git diff` in a folder with no repository is refused, because it reads its refs as paths.
+ * - A `git diff` with a ref or a path in a folder with no repository is refused, because it reads its refs as paths.
  *
  * A refusal is `FORBIDDEN` with the reason `outside-root`. Without a root, nothing changes.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
-import { access, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { InvocationError, type ProcedurePath } from "@procedures/client";
 import { inRoot, isInside, outsideRoot, realPathIsInside, resolveRoot, type ResolvedRoot } from "@procedures/fs/root";
 import { runCommand } from "@procedures/shell/command";
-import { alternateFolders, continuesRebase, linksIn, programOfOpenRebase } from "./repository-files.js";
+import { alternateFolders, continuesRebase, isMissing, linksIn, programOfOpenRebase } from "./repository-files.js";
 
 /** The root of one call of a git procedure. */
 export interface GitRoot {
@@ -188,10 +188,59 @@ export interface GitRootSetup {
   readonly hooks: string;
   /** The global configuration under a root: only the identity of the user of the host. */
   readonly globalConfig: string;
+  /**
+   * The global configurations of the repositories, by git folder. It is undefined when the global configuration of
+   * the host has no conditional include: then `globalConfig` is right for each repository.
+   */
+  readonly byRepository?: Map<string, Promise<string>> | undefined;
 }
 
 /** The keys of the global configuration that git under a root keeps. They start no program. */
-const KEPT_GLOBAL_KEYS = ["user.name", "user.email", "init.defaultBranch"] as const;
+const KEPT_GLOBAL_KEYS = ["user.name", "user.email", "init.defaultbranch"] as const;
+
+/** The pattern of the keys that the setup reads: the kept keys, and each conditional include. */
+const GLOBAL_KEYS_PATTERN = "^(user\\.(name|email)|init\\.defaultbranch|includeif\\..*)$";
+
+/** The values that the global configuration of the host has in a folder. Git reads the conditional includes for that folder. */
+async function hostGlobalConfig(cwd: string, env?: Record<string, string | undefined>): Promise<ReadonlyMap<string, string>> {
+  const listed = await runCommand("git", { args: ["config", "--global", "--includes", "-z", "--get-regexp", GLOBAL_KEYS_PATTERN], cwd, env });
+  const values = new Map<string, string>();
+  for (const entry of listed.success ? listed.stdout.split("\0") : []) {
+    const end = entry.indexOf("\n");
+    // The last value of a key wins, as in git
+    if (end > 0) values.set(entry.slice(0, end), entry.slice(end + 1));
+  }
+  return values;
+}
+
+/** This function writes the kept keys of the host to a configuration file of this process. */
+async function writeGlobalConfig(file: string, values: ReadonlyMap<string, string>): Promise<string> {
+  await writeFile(file, "");
+  for (const key of KEPT_GLOBAL_KEYS) {
+    const value = values.get(key);
+    // Git writes the value, so a special character of the value stays correct
+    if (value !== undefined) await runCommand("git", { args: ["config", "--file", file, key, value], cwd: dirname(file) });
+  }
+  return file;
+}
+
+/**
+ * This function gives the global configuration for an examined repository. A conditional include of the host, for
+ * example `[includeIf "gitdir:~/work/"]`, can give a repository its own identity.
+ */
+async function globalConfigOf(files: GitRootSetup, folder: string, gitDir: string, env: Record<string, string | undefined>): Promise<string> {
+  const { byRepository } = files;
+  if (byRepository === undefined) return files.globalConfig;
+  let config = byRepository.get(gitDir);
+  if (config === undefined) {
+    const file = join(dirname(files.globalConfig), `repository-${byRepository.size}.gitconfig`);
+    config = hostGlobalConfig(folder, { ...env, GIT_CONFIG_GLOBAL: process.env["GIT_CONFIG_GLOBAL"] }).then((values) => writeGlobalConfig(file, values));
+    byRepository.set(gitDir, config);
+    // The next call tries again
+    config.catch(() => byRepository.delete(gitDir));
+  }
+  return config;
+}
 
 let setup: Promise<GitRootSetup> | undefined;
 
@@ -202,7 +251,7 @@ let setupFolder: string | undefined;
  * This function makes the files of git under a root one time for each process: a new folder in
  * the temporary folder, with an empty hooks folder and a global configuration. The configuration
  * has only the identity of the user from the global configuration of the host, so a commit works.
- * The identity can be in a file that the global configuration includes.
+ * The identity can be in a file that the global configuration includes, also with a condition (`globalConfigOf()`).
  * The process deletes the folder at its end (`removeGitRootSetup()`).
  */
 export function gitRootSetup(): Promise<GitRootSetup> {
@@ -228,14 +277,10 @@ async function makeSetup(): Promise<GitRootSetup> {
     const hooks = join(folder, "hooks");
     await mkdir(hooks);
     const globalConfig = join(folder, "global.gitconfig");
-    await writeFile(globalConfig, "");
-    for (const key of KEPT_GLOBAL_KEYS) {
-      const value = await runCommand("git", { args: ["config", "--global", "--includes", "--get", key], cwd: folder });
-      if (!value.success) continue;
-      // Git writes the value, so a special character of the value stays correct
-      await runCommand("git", { args: ["config", "--file", globalConfig, key, value.stdout.replace(/\r?\n$/, "")], cwd: folder });
-    }
-    return { hooks, globalConfig };
+    const values = await hostGlobalConfig(folder);
+    await writeGlobalConfig(globalConfig, values);
+    const conditional = [...values.keys()].some((key) => key.startsWith("includeif."));
+    return { hooks, globalConfig, byRepository: conditional ? new Map() : undefined };
   } catch (error) {
     // The next call tries again
     setup = undefined;
@@ -512,12 +557,25 @@ export async function examineRepository(current: GitRoot, cwd: string, env: Reco
   return gitDir;
 }
 
-/** This function refuses a symlink in the folders whose real path is outside the root. A folder that the process cannot list is refused too. */
+/**
+ * This function refuses a symlink in the folders whose real path is outside the root. It also examines the folder that
+ * a link in the root points to, because git goes through the link. A folder that the process cannot list is refused too.
+ */
 async function refuseLinksOut(root: ResolvedRoot, folders: readonly string[], refuse: (message: string) => Error): Promise<void> {
-  for (const folder of folders) {
+  const open = [...folders];
+  const examined: string[] = [];
+  for (const folder of open) {
     try {
+      const real = await realpath(folder).catch((error: unknown) => {
+        if (isMissing(error)) return undefined;
+        throw error;
+      });
+      if (real === undefined || examined.some((done) => isInside(done, real))) continue;
+      examined.push(real);
       for await (const link of linksIn(folder)) {
         if (!(await isInRoot(root, link))) throw refuse(`a link in the repository leads out of the root: ${link}`);
+        // A link to a file has no entries
+        open.push(link);
       }
     } catch (error) {
       if (error instanceof InvocationError) throw error;
@@ -551,12 +609,16 @@ export async function confinedGitCommand(
   if (gitDir === undefined) {
     // The command can make a repository here, so the next command examines the folder again
     current.examined.delete(folder);
-    if (args[0] === "diff") {
+    // A diff that names nothing gets the error of git, as each other command
+    if (args[0] === "diff" && args.slice(1).some((arg) => arg === "-" || !arg.startsWith("-"))) {
       throw outsideRoot(current.procedure, `under the root ${current.root.folder}, ${folder} is in no git repository, and git diff then reads each ref as a path`);
     }
-  } else if (continuesRebase(args)) {
-    const program = await programOfOpenRebase(gitDir);
-    if (program !== undefined) throw outsideRoot(current.procedure, `under the root ${current.root.folder}, ${program}`);
+  } else {
+    if (continuesRebase(args)) {
+      const program = await programOfOpenRebase(gitDir);
+      if (program !== undefined) throw outsideRoot(current.procedure, `under the root ${current.root.folder}, ${program}`);
+    }
+    rootEnv["GIT_CONFIG_GLOBAL"] = await globalConfigOf(files, folder, gitDir, rootEnv);
   }
 
   const command = [...args];

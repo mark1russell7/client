@@ -1447,7 +1447,7 @@ A host with a root (`mark --fs-root`, `procedure-server --fs-root`, `MCP_FS_ROOT
 - The configuration of the system does not apply. The global configuration has only `user.name`, `user.email` and `init.defaultBranch` of the host, so a credential helper of the host does not apply.
 - Git starts no hook and no `core.fsmonitor` program. Only the transports https, http, ssh and git are permitted, and git does not go into a submodule.
 - Before the first command in a folder, the procedure examines the repository. It refuses a repository outside the root, a repository with submodules, and a configuration key that starts a program. Examples are `filter.*.clean`, `core.sshCommand`, `credential.helper` and `include.path`.
-- Each link and each alternate object folder of the repository must stay in the root.
+- Each link and each alternate object folder of the repository must stay in the root. This is also true for the links in a folder that a link points to.
 - A procedure does not continue a rebase whose todo file starts a program.
 - The refs of `git.diff` and `git.nameStatus` are refs only, and git does not read them as paths.
 - A refusal is `FORBIDDEN` with the reason `outside-root`. The error names each refused key.

@@ -9,6 +9,6 @@ Git under a root starts no program of the repository and reaches no file outside
 - The automatic gc and maintenance are off. `rebase.instructionFormat` and `log.showSignature` of the repository do not apply.
 - A procedure does not continue a rebase whose todo file or merge strategy starts a program.
 - The refs of `git.diff` and `git.nameStatus` are refs only, with and without a root.
-- The identity of a commit under a root can come from a file that the global configuration includes.
+- The identity of a commit under a root can come from a file that the global configuration includes, also with `includeIf`.
 
 PATCH: repairs of faults, with no change of an export.
