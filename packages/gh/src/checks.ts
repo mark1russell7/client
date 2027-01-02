@@ -10,6 +10,8 @@
  * - `rollupState` and `effectiveRollupState` read the rollup of a GraphQL query with the fields of `ROLLUP_SELECTION`.
  */
 
+import { textOf } from "@mark1russell7/optional/read";
+
 /** One entry of the statusCheckRollup of `gh pr view`: a check run of a workflow run, or a commit status. */
 export interface RollupCheck {
   readonly __typename?: string;
@@ -22,8 +24,7 @@ export interface RollupCheck {
 /** The fields of a check that the rule reads, in the form of `gh pr view` or in the form of a GraphQL query. */
 type Fields = Readonly<Record<string, unknown>>;
 
-const textOf = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);
-const upper = (value: unknown): string => textOf(value)?.toUpperCase() ?? "";
+const upper = (value: unknown): string => (typeof value === "string" ? value.toUpperCase() : "");
 
 /** The time of a field in ms, or undefined. gh writes the year 1 for a time that is not there. */
 const timeOf = (value: unknown): number | undefined => {
@@ -65,8 +66,8 @@ function stateOf(c: Fields): "pass" | "fail" | "open" | undefined {
 /** The workflow run of a check: the name of the workflow and the id of the run, when the entry has them. */
 function runOf(c: Fields): { readonly workflow: string; readonly run: number | undefined } {
   const suite = c["checkSuite"] as RollupContext["checkSuite"];
-  const id = suite?.workflowRun?.databaseId ?? /\/actions\/runs\/(\d+)/.exec(textOf(c["detailsUrl"]) ?? "")?.[1];
-  return { workflow: textOf(c["workflowName"]) ?? suite?.workflowRun?.workflow?.name ?? "", run: id === undefined || id === null ? undefined : Number(id) };
+  const id = suite?.workflowRun?.databaseId ?? /\/actions\/runs\/(\d+)/.exec(textOf(c, "detailsUrl") ?? "")?.[1];
+  return { workflow: (textOf(c, "workflowName") || suite?.workflowRun?.workflow?.name) ?? "", run: id === undefined || id === null ? undefined : Number(id) };
 }
 
 /**

@@ -138,6 +138,7 @@ readMediaRef: .#readMediaRef
 readMediaRefText: .#readMediaRefText
 referencedIds: .#referencedIds
 registerMediaProcedures: .#registerMediaProcedures
+removeMedia: .#removeMedia
 storedText: .#storedText
 stripMedia: .#stripMedia
 withReceived: .#withReceived
@@ -938,6 +939,9 @@ export declare function referencedIds(refs: readonly MediaRef[]): string[];
 
 ### .#registerMediaProcedures
 export declare function registerMediaProcedures(registry?: ProcedureRegistry, options?: MediaModuleOptions): void;
+
+### .#removeMedia
+export declare function removeMedia(document: MediaDocument, id: string): MediaDocument;
 
 ### .#storedText
 export declare function storedText(store: Pick<ReadableMediaStore, "read">, texts: MediaTexts, id: string, name: string): Promise<{

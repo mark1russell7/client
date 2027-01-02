@@ -9,6 +9,7 @@
  * - Answers can come in another order than their requests. In one window, the budget only gets smaller.
  */
 
+import { textOf } from "@mark1russell7/optional/read";
 import { header } from "./header.js";
 import type { RestReply } from "./rest.js";
 
@@ -59,10 +60,7 @@ export function rateWaitMs(reply: RestReply, strikes: number): number {
 }
 
 const SECONDARY = /secondary rate limit/i;
-const textOf = (value: unknown, field: string): string => {
-  const text = typeof value === "object" && value !== null ? (value as Record<string, unknown>)[field] : undefined;
-  return typeof text === "string" ? text : "";
-};
+const messageOf = (value: unknown): string => textOf(value, "message") ?? "";
 
 /**
  * This function gives the error of GraphQL that refuses for the rate, or undefined. GraphQL refuses with the status 200: an error of
@@ -70,7 +68,7 @@ const textOf = (value: unknown, field: string): string => {
  */
 function graphqlRefusal(reply: RestReply): unknown {
   const errors = (reply.body as { readonly errors?: unknown } | null | undefined)?.errors;
-  return Array.isArray(errors) ? errors.find((error: unknown) => textOf(error, "type") === "RATE_LIMITED" || SECONDARY.test(textOf(error, "message"))) : undefined;
+  return Array.isArray(errors) ? errors.find((error: unknown) => textOf(error, "type") === "RATE_LIMITED" || SECONDARY.test(messageOf(error))) : undefined;
 }
 
 /**
@@ -83,7 +81,7 @@ export function isRateRefusal(reply: RestReply): boolean {
   if (reply.status !== 403) return false;
   if (wholeNumber(header(reply, "x-ratelimit-remaining")) === 0) return true;
   if (header(reply, "retry-after") !== undefined) return true;
-  return /rate limit/i.test(textOf(reply.body, "message")) || graphqlRefusal(reply) !== undefined;
+  return /rate limit/i.test(messageOf(reply.body)) || graphqlRefusal(reply) !== undefined;
 }
 
 /**
@@ -92,7 +90,7 @@ export function isRateRefusal(reply: RestReply): boolean {
  */
 function isSecondary(reply: RestReply): boolean {
   const words = graphqlRefusal(reply);
-  if (header(reply, "retry-after") !== undefined || SECONDARY.test(textOf(reply.body, "message")) || SECONDARY.test(textOf(words, "message"))) return true;
+  if (header(reply, "retry-after") !== undefined || SECONDARY.test(messageOf(reply.body)) || SECONDARY.test(messageOf(words))) return true;
   return wholeNumber(header(reply, "x-ratelimit-remaining")) !== 0 && words === undefined;
 }
 
