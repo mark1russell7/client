@@ -424,7 +424,7 @@ export declare function gitMerge(input: GitMergeInput, ctx?: GitContext): Promis
 export declare function gitMergeAbort(input: GitMergeAbortInput, ctx?: GitContext): Promise<GitMergeAbortOutput>;
 
 ### .#gitMergeFile
-export declare function gitMergeFile(input: GitMergeFileInput, ctx?: GitContext): Promise<GitMergeFileOutput>;
+export declare function gitMergeFile(input: GitMergeFileInput, ctx?: GitContext & Pick<GitRunOptions, "timeout">): Promise<GitMergeFileOutput>;
 
 ### .#gitMergeProbe
 export declare function gitMergeProbe(input: GitMergeProbeInput, ctx?: GitContext): Promise<GitMergeProbeOutput>;

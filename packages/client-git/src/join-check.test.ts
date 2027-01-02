@@ -501,6 +501,37 @@ describe("git.join.check", () => {
     expect(result.members.map((one) => one.lost)).toEqual([[], []]);
   });
 
+  it("holds a replaced line that a person kept next to the new one, and a dropped deletion of a file that a later commit renamed", async () => {
+    start({ "code.ts": `${text("line")}return result;\n`, "old.ts": text("old") });
+    member("first", { "code.ts": `${text("line")}return other;\n`, "old.ts": null });
+    member("last", { "code.ts": `${text("line")}audit(result);\nreturn result;\n`, "old.ts": text("old").replace("compute(1)", "last(1)") });
+    joinOf("last");
+    expect(() => git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first")).toThrow();
+    commit("join first", { "code.ts": `${text("line")}audit(result);\nreturn result;\nreturn other;\n` });
+    git(repos.repo, "mv", "old.ts", "new.ts");
+    git(repos.repo, "commit", "-q", "-m", "rename");
+    squash();
+    const result = await check({ members: [{ head: "first" }] });
+    expect(result.members[0]?.lost).toEqual([
+      { path: "code.ts", lost: "content" },
+      { path: "old.ts", lost: "deletion" },
+    ]);
+  });
+
+  it("reads the objects one time when git fails, and names the cause", async () => {
+    member("first", { "a.ts": text("first"), "b.ts": text("last") });
+    joinOf("first");
+    squash();
+    // This git fails at each read of objects, and counts the reads
+    const bin = join(repos.repo, "..", "bad-bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in *"cat-file --batch"*) echo read >> "${join(bin, "reads")}"; echo "no disk" >&2; exit 128;; esac\nPATH='${process.env["PATH"] ?? ""}' exec git "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
+    const input = { target: "main", join: "joined", members: [{ head: "first" }] };
+    await expect(checkJoin(input, { cwd: repos.repo, env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}` } })).rejects.toThrow("no disk");
+    expect(readFileSync(join(bin, "reads"), "utf8")).toBe("read\n");
+  });
+
   it("reads more objects than one group has, and a group that passes the output limit of git", async () => {
     const many = Object.fromEntries(Array.from({ length: 205 }, (_, at) => [`many/${at}.ts`, `const many${at} = compute(${at});\n`]));
     const large = (one: string, two: string): string => `${one}\n${"-".repeat(23 * 1024 * 1024)}\n${two}\n`;

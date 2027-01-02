@@ -194,13 +194,20 @@ export function movesByMerge(changes: readonly PathChange[], facts: PathFacts, h
 }
 
 /**
- * True when the other side gave a file, that the member deleted, a new name. `others` has the commits that are not in the member,
- * and `later` has the commits that come after the member. A commit that is no later one took the old path away. With no such
- * commit, the join took the deletion. Then the new path is a similar file, or a later commit restored the file on purpose.
+ * True when a file that the member deleted is on the target with a new name `to`. `others` has the commits that are not in the
+ * member, and `later` has the commits that come after the member. A commit of another side took the old path away, so the merge
+ * kept the file. A later commit that gave the file its new name tells the same, but not when a later commit restored the file on
+ * purpose. With no such commit, the join took the deletion, and the new path is only a similar file.
  */
-export function keptWithNewName(path: string, others: readonly PathHistory[], later: readonly PathHistory[]): boolean {
+export function keptWithNewName(path: string, to: readonly string[], others: readonly PathHistory[], later: readonly PathHistory[]): boolean {
+  const does = (one: PathHistory, hasIt: (change: PathChange) => boolean): boolean => one.parents < 2 && one.changes.some(hasIt);
+  const isAdded = (change: PathChange): boolean => change.from === undefined;
   const after = new Set(later.map(({ commit }) => commit));
-  return others.some(({ commit, parents, changes }) => parents < 2 && !after.has(commit) && changes.some((one) => one.path === path && one.to === undefined));
+  const took = others.filter((one) => does(one, (change) => change.path === path && change.to === undefined));
+  if (took.some(({ commit }) => !after.has(commit))) return true;
+  if (later.some((one) => does(one, (change) => change.path === path && isAdded(change)))) return false;
+  const renames = new Set(later.filter((one) => does(one, (change) => to.includes(change.path) && isAdded(change))).map(({ commit }) => commit));
+  return took.some(({ commit }) => renames.has(commit));
 }
 
 /**

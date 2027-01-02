@@ -126,11 +126,14 @@ describe("the part that the target does not have", () => {
 
   it("is a deletion at the new path only when a commit of another side took the old path away", () => {
     const took = { commit: "1", parents: 1, changes: [{ path: "x", from: file("a"), to: undefined }] };
-    expect(keptWithNewName("x", [took], [])).toBe(true);
-    expect(keptWithNewName("x", [took], [{ ...took, commit: "2" }])).toBe(true);
-    expect(keptWithNewName("x", [took], [took])).toBe(false);
-    expect(keptWithNewName("y", [took], [])).toBe(false);
-    expect(keptWithNewName("x", [{ ...took, parents: 2 }, { ...took, changes: [changed] }], [])).toBe(false);
+    expect(keptWithNewName("x", ["z"], [took], [])).toBe(true);
+    expect(keptWithNewName("x", ["z"], [took], [{ ...took, commit: "2" }])).toBe(true);
+    expect(keptWithNewName("y", ["z"], [took], [])).toBe(false);
+    expect(keptWithNewName("x", ["z"], [{ ...took, parents: 2 }, { ...took, changes: [changed] }], [])).toBe(false);
+    // A later commit took it away: a rename tells that the merge kept the file, and a removal or a restored file does not
+    const renamed = { ...took, changes: [...took.changes, { path: "z", from: undefined, to: file("a") }] };
+    const restored = { commit: "0", parents: 1, changes: [{ path: "x", from: undefined, to: file("a") }] };
+    expect([keptWithNewName("x", ["z"], [took], [took]), keptWithNewName("x", ["z"], [took], [renamed]), keptWithNewName("x", ["z"], [took], [renamed, restored])]).toEqual([false, true, false]);
   });
 
   it("is no loss when a later commit changed the content that a merge made from the member and another side", () => {

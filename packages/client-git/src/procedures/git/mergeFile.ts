@@ -8,7 +8,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitAnswerCode, gitFailure, gitTry, type GitContext } from "./run.js";
+import { gitAnswerCode, gitFailure, gitTry, type GitContext, type GitRunOptions } from "./run.js";
 import type { GitMergeFileInput, GitMergeFileOutput } from "../../types.js";
 
 /** The highest exit code of `git merge-file` that is a count of conflicts. A higher code is a failure of git. */
@@ -29,16 +29,16 @@ export const isConflict = (exitCode: number): boolean => mergeFileOutcome(exitCo
 /**
  * Merge three texts
  */
-export async function gitMergeFile(input: GitMergeFileInput, ctx: GitContext = {}): Promise<GitMergeFileOutput> {
+export async function gitMergeFile(input: GitMergeFileInput, ctx: GitContext & Pick<GitRunOptions, "timeout"> = {}): Promise<GitMergeFileOutput> {
   const folder = await mkdtemp(join(tmpdir(), "procedures-git-merge-"));
   try {
     const files = { ours: join(folder, "ours"), base: join(folder, "base"), theirs: join(folder, "theirs") };
     await Promise.all([writeFile(files.ours, input.ours), writeFile(files.base, input.base), writeFile(files.theirs, input.theirs)]);
     const args = mergeFileArgs([files.ours, files.base, files.theirs], input.union ?? false);
-    const result = await gitTry(args, { cwd: input.cwd, signal: ctx.signal, isAnswer: ({ exitCode }) => isConflict(exitCode) });
+    const result = await gitTry(args, { cwd: input.cwd, signal: ctx.signal, timeout: ctx.timeout, isAnswer: ({ exitCode }) => isConflict(exitCode) });
     // A start error, an abort and a cut output have an exit code too, so the code alone does not tell a conflict
     const outcome = mergeFileOutcome(gitAnswerCode(result) ?? null);
-    if (outcome === "failed") throw gitFailure(["merge-file"], { ...result, stdout: "" });
+    if (outcome === "failed") throw gitFailure(["merge-file"], { ...result, stdout: "" }, ctx.timeout);
     return outcome === "merged" ? { conflict: false, text: result.stdout } : { conflict: true, conflicts: result.exitCode, text: result.stdout };
   } finally {
     await rm(folder, { recursive: true, force: true });
