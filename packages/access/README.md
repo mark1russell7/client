@@ -6,7 +6,7 @@
 npm install @procedures/access @procedures/client
 ```
 
-The rights of a principal on a scope: access lists, owners, rights that imply other rights, and conditions over the document of a check. The rules of the app are a policy. The package has no procedures, and the package root registers nothing.
+The rights of a principal on a scope: access lists, owners, rights that imply other rights, and conditions over the document of a check. The rules of the app are a policy. The package has pure procedures for models and pipelines, and the procedures `access.people.*` for the changes of a store. The package root registers nothing.
 
 ## The engine
 
@@ -39,7 +39,25 @@ const list = {
 ## The policy of the app
 
 ```ts
-import { Access, DEFAULT_RIGHTS } from "@procedures/access";
+import { Access, DEFAULT_RIGHTS, subjectOf, type AccessLists } from "@procedures/access";
+
+type Variables = Readonly<Record<string, unknown>>;
+interface Condition {
+  readonly $and?: readonly Condition[];
+  readonly $or?: readonly Condition[];
+  readonly $eq?: readonly [unknown, unknown];
+}
+
+// A small evaluator of the app. A text such as "$$doc.by" is a path into the variables
+const valueOf = (value: unknown, variables: Variables): unknown => {
+  if (typeof value !== "string" || !value.startsWith("$$")) return value;
+  return value.slice(2).split(".").reduce<unknown>((at, name) => (at as Variables | null | undefined)?.[name], variables) ?? null;
+};
+const holds = ({ $and, $or, $eq }: Condition, variables: Variables): boolean => {
+  if ($and) return $and.every((one) => holds(one, variables));
+  if ($or) return $or.some((one) => holds(one, variables));
+  return $eq !== undefined && valueOf($eq[0], variables) === valueOf($eq[1], variables);
+};
 
 const access = new Access({
   // The owner of a personal scope has each right, before its list
@@ -49,11 +67,30 @@ const access = new Access({
   // The space without a list: the signed-in users read
   fallback: (scope, subject) => (scope === "space" && subject.user ? ["read"] : []),
   // The conditions use an expression language of the app
-  evaluate: (condition, variables) => evaluateExpression(condition, variables) === true,
+  evaluate: (condition, variables) => holds(condition as Condition, variables),
+  // The host sees an error of the evaluator. The condition is then false
+  onEvaluateError: (error) => process.emitWarning(String(error)),
 });
 
-access.can("write", "board:b1", subject, lists, { op: "write", doc, prev });
+// The documents of the caller: the new one is of the caller or there is none, and the stored one also
+const mine: Condition = {
+  $and: [
+    { $or: [{ $eq: ["$$doc", null] }, { $eq: ["$$doc.by", "$$principal.user"] }] },
+    { $or: [{ $eq: ["$$prev", null] }, { $eq: ["$$prev.by", "$$principal.user"] }] },
+  ],
+};
+const lists: AccessLists = new Map([["board:b1", { owner: "user:u_mark", access: [{ principal: "signed-in", rights: ["write"], when: mine }] }]]);
+const subject = subjectOf({ id: "u_ana", via: "better-auth" });
+
+access.can("write", "board:b1", subject, lists, { op: "write", doc: { by: "u_ana" } }); // => true: a new document
+access.can("write", "board:b1", subject, lists, { op: "write", doc: { by: "u_ana" }, prev: { by: "u_bob" } }); // => false
+access.can("write", "board:b1", subject, lists, { op: "delete", prev: { by: "u_ana" } }); // => true: her own document
 ```
+
+The next examples use `access` and `lists` of this example.
+
+- A new document has no stored document: `prev` is null. A delete has no new document: `doc` is null.
+- Write a condition of a write for the three cases: a new document, a change and a delete.
 
 | Hook | What it gives |
 | --- | --- |
@@ -63,10 +100,12 @@ access.can("write", "board:b1", subject, lists, { op: "write", doc, prev });
 | `names(principal, subject)` | More principal names of the app, for example `link` for anyone |
 | `superuser(subject)` | A subject with each right. The default is an agent without a user. |
 | `evaluate(condition, variables)` | The value of a `when` condition |
+| `onEvaluateError(error, condition)` | Nothing. It gets each error of `evaluate`, for example for a log record. |
 
 - `conditionalOn(right, scope, subject, lists)` tells if a conditional entry can give the right on some documents. Then check each document with its context.
 - `readable(scopes, subject, lists)` gives the scopes that the subject can read.
-- `asAccessList(raw)` checks a stored list, and keeps only its known fields.
+- `asAccessList(raw)` checks a stored list, and keeps only its known fields. No stored value gives no list, so the scope follows its parent. A damaged value gives an empty list, so the scope gives no right.
+- `accessListProblems(raw)` gives a line for each part that `asAccessList` drops. Examine a list with it before you store the list.
 
 ## The principal of a request
 
@@ -76,32 +115,46 @@ access.can("write", "board:b1", subject, lists, { op: "write", doc, prev });
 - `agent-token` and the host token `token`: a service account.
 - Each other `via`: the user of the id. The claims give `email`, `groups` and `agent`.
 
-A refused request has no principal, and its subject is anonymous.
+A refused request has no principal, and its subject is anonymous. A principal whose id is empty or is not a text is also anonymous.
+
+An email gives rights, so the request hook must give only an email that its provider verified. `subjectOf` drops the email when the claim `email_verified` is `false`. It cannot know that an email with no such claim is not verified.
 
 `accessAdmitItem` gives the output filter of a host (`admitItem`). It admits an item when the subject can read the scope of the item:
 
 ```ts
+import { accessAdmitItem } from "@procedures/access";
+import { createProcedureServer } from "@procedures/client";
+
 const server = createProcedureServer({
-  admitItem: accessAdmitItem({ access, lists: () => listsOfTheTenant(), scopeOf: (item) => item._scope ?? "space" }),
+  // `lists` can read the lists of the tenant of the call
+  admitItem: accessAdmitItem({ access, lists: () => lists, scopeOf: (item: { _scope?: string }) => item._scope ?? "space" }),
 });
 ```
 
 - An item without a scope is refused.
 - A conditional entry sees the item as `doc`.
 - The option `docOf` gives the document of an item for a `when` condition. The default is the item itself.
+- The rule asks `lists` again for each item. With `listsMaxAge`, the rule keeps the lists of one call for that number of milliseconds. An open stream then sees a change of the rights after that time at the latest.
 
 ## The rows of a collection
 
 The option `admission` of `createCollectionProcedures()` takes a rule of the rows and a guard of the writes (roadmap CLI-41). `accessAdmitItem` gives the rule, and `accessWriteGuard` gives the guard:
 
 ```ts
-const lists = () => listsOfTheTenant();
+import { accessWriteGuard } from "@procedures/access";
+import { createCollectionProcedures } from "@procedures/client";
+
+interface Note {
+  readonly _scope?: string;
+  readonly by: string;
+}
+
 const procedures = createCollectionProcedures("notes", {
   admission: {
     // Each read gives only the rows that the subject can read
-    admit: accessAdmitItem({ access, lists, scopeOf: (row) => row.value._scope ?? "space", docOf: (row) => row.value }),
+    admit: accessAdmitItem({ access, lists: () => lists, scopeOf: (row: { value: Note }) => row.value._scope ?? "space", docOf: (row) => row.value }),
     // Each set, patch and delete needs the right `write`
-    guard: accessWriteGuard({ access, lists, scopeOf: (doc) => doc._scope ?? "space" }),
+    guard: accessWriteGuard({ access, lists: () => lists, scopeOf: (doc: Note) => doc._scope ?? "space" }),
   },
 });
 ```
@@ -114,9 +167,11 @@ const procedures = createCollectionProcedures("notes", {
 Two more functions are for the subscribers of the change events. They read the same rules as `accessAdmitItem`:
 
 ```ts
-const rules = { access, lists, scopesOf: (partition: string | undefined) => (partition === undefined ? undefined : [partition]) };
+import { accessAdmitsAll, accessRightsKey } from "@procedures/access";
+
+const rules = { access, lists: () => lists, scopesOf: (partition: string | undefined) => (partition === undefined ? undefined : [partition]) };
 const admission = {
-  admit: accessAdmitItem({ access, lists, scopeOf: (row) => row.value._scope, docOf: (row) => row.value }),
+  admit: accessAdmitItem({ access, lists: () => lists, scopeOf: (row: { value: Note }) => row.value._scope, docOf: (row) => row.value }),
   // True: the caller reads each row of the partition, so its events pass with no filter
   admitsAll: accessAdmitsAll(rules),
   // Another key at a re-check: the subscriber gets a reset hint
@@ -154,6 +209,10 @@ canReadDoc(model, "ada", folder, doc); // => true
 canReadDoc(model, undefined, folder, doc); // => false
 ```
 
+- `modelProblems` examines the form of each part first, so it also takes data from a file. It gives a line for each problem.
+- The functions read a model one time and keep the result. Do not change a model in place: make a new model for each change.
+- `soundModel(model)` checks a model and freezes it. A change in place then throws an error.
+
 `canReadDoc` and `canWriteDoc` take the label of the folder and the label of the document. The person must have the right in the two workspaces.
 
 | Member role | Rights in the workspace |
@@ -165,6 +224,8 @@ canReadDoc(model, undefined, folder, doc); // => false
 These three roles are built in (`DEFAULT_ROLES`). A model cannot change them. A model adds its own roles as data in `memberRoles`:
 
 ```ts
+import { roleRights } from "@procedures/access/workspaces";
+
 const custom = {
   ...model,
   memberRoles: [
@@ -197,6 +258,9 @@ roleRights(custom, "clerk", "vault"); // => []
 `decisionsOf(model)` gives each decision of a model: each right of each person and each workspace, and each move of data. `decisionDiff` gives the decisions that differ. Use it as a gate for a change of a model.
 
 ```ts
+import { decisionDiff, decisionsOf } from "@procedures/access/workspaces";
+
+// `before` and `after` are the model before and after the change
 const changes = decisionDiff(decisionsOf(before), decisionsOf(after));
 // => [{ decision: "person ada: write in vault", before: false, after: true }]
 ```
@@ -214,7 +278,7 @@ A record grant shares one record (a table, a workflow, a unit or a file) with an
 - `recordLists(model)` gives the list of each workspace and one list for each record with an active grant. A record with no grant takes the list of its home.
 - A grant is active when each owner of the home approved it (`recordGrantState`). Until then it waits and gives no right.
 - A member of the grantee gets the rights of the role, cut to the access of the grant. A grant opens no other record of the home.
-- A record that no rule matches goes to the fallback. The fallback has one member, its owner, and no grant reaches it.
+- A record that no rule matches goes to the fallback. The fallback has one member, its owner. No grant of a workspace and no grant of a record reaches it: `modelProblems` refuses the two.
 - A caller that gets a problem from `modelProblems` uses no part of the model.
 
 ### Pipelines
@@ -224,6 +288,7 @@ A pipeline is data: the stages of the work, and the moves of the work from one s
 ```ts
 import { pipelineFindings, pipelineMove, pipelinePlan, withPipelinePlan } from "@procedures/access/workspaces";
 
+// `company` is a model with the workspaces `research`, `product` and `sales`
 const pipeline = {
   id: "launch",
   title: "From research to sales",
@@ -234,8 +299,8 @@ const pipeline = {
   ],
 };
 
-const plan = pipelinePlan(model, pipeline, { members: [{ person: "ada", role: "owner" }] });
-const next = withPipelinePlan(model, plan); // a copy: the model does not change
+const plan = pipelinePlan(company, pipeline, { members: [{ person: "ada", role: "owner" }] });
+const next = withPipelinePlan(company, plan); // a copy: the model does not change
 pipelineFindings(next, pipeline); // the problems first, then the notes
 pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: true, labels: ["product"], ... }
 ```
@@ -245,14 +310,15 @@ pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: t
   - a move that shows data to new readers (`widens`)
   - a move back into an earlier stage (`back-move`)
   - a join that reaches more stages than its moves need (`via-wider`)
-  - a stage with no move (`stage-alone`).
+  - a stage with no move (`stage-alone`)
+  - a parent of a move that is not the parent of the join (`move-parent`).
 - `pipelineMove` is the check of one step of a workflow in a join. It refuses:
   - a move that the pipeline does not have
   - a record that is not of the source stage
   - a join that cannot read the source or write the target
   - a record with a label that the join does not read.
 - `pipelinePlan` gives the workspaces and the grants that the model does not have. It chooses no person: the caller gives the members of each new workspace. A new workspace has a share of 0, so the sum of the shares does not change.
-- A move can name the `parent` of its join: the canonical join of its two stages. The plan gives the parent read and write on each stage, so a move and a move back can be two children of one join.
+- A move can name the `parent` of its join: the canonical join of its two stages. The plan gives the parent read and write on each stage, so a move and a move back can be two children of one join. `parents` of the plan names each old join that gets a parent.
 
 ### Procedures
 
@@ -263,8 +329,17 @@ pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: t
 | `access.pipeline.check` | Gives the problems of a model and of a pipeline, and the flow of each move. |
 | `access.pipeline.plan` | Gives the workspaces and the grants that a model needs for a pipeline. |
 | `access.pipeline.move` | Decides the move of one record into the next stage. |
+| `access.people.list`, `access.people.explain`, `access.people.check` | Read the model of a store: the members, the reason of a right, and the decision of a change. |
+| `access.people.member.set`, `access.people.member.remove` | Change a member of a workspace. |
+| `access.people.owner.handover` | Gives the place of an owner to another person. |
+| `access.people.role.set`, `access.people.role.remove` | Change a role. |
+| `access.people.grant.set`, `access.people.grant.revoke` | Change a grant. |
+
+The section "Changes of members, roles and grants" tells how a host makes the procedures `access.people.*`. The next paragraphs are about the other five procedures.
 
 Each procedure is pure: the caller gives the model, and the procedure reads and writes no store. `access.model.diff` and `access.flow.check` refuse a model with a problem.
+
+Each input has limits, for example 1,000 workspaces and 10,000 people. A larger model gets an error of the input. Then call the function of the package in your own process.
 
 The entry `@procedures/access/register` registers these procedures. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
 
@@ -286,7 +361,7 @@ rightsOfProcedures(open); // => ["tables.read", "tables.write", "workflows.read"
 
 const needs = ["tables.read", "tables.write"]; // needs.rights of the manifest
 refusalOfCall(needs, "datastore.rowSave", open); // => undefined: the call is permitted
-refusalOfCall(needs, "workflows.list", open); // => '"workflows.list" needs the right "workflows.read", and ...'
+refusalOfCall(needs, "workflows.list", open); // => '"workflows.list" needs the right "workflows.read", and this call does not have it.'
 refusalOfCall(needs, "datastore.tables", open); // => 'No right of an app gives "datastore.tables".'
 refusalOfCall(readRights(needs), "datastore.rowSave", open); // => a reason: the call writes
 ```
@@ -307,15 +382,20 @@ A change of a member, a role or a grant is a typed record. `checkChange` decides
 | Change | Right of the actor |
 | --- | --- |
 | `member.set`, `member.remove` | `admin` on the workspace |
+| `owner.handover` | `admin` on the workspace |
 | `role.set`, `role.remove` | `admin` on each workspace where the role applies, before and after the change |
 | `grant.set`, `grant.revoke` | `share` on the workspace that the grant reaches (`to`) |
 
 - A person cannot raise their own role. The role `owner` has the highest rank. A custom role has the rank of the highest standard role below `owner` whose rights it holds. A person also cannot define a role that gives their own role a new right.
 - Each change needs a passkey step-up of the actor, 5 minutes old or less. The host verifies the passkey and gives a `StepUp` record.
-- The actor must have the role `owner` in the workspace. For a change of a role, this applies to each workspace of the role. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
-- The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace, and no change removes a role that a member has.
+- The actor must have the role `owner` in the workspace. If not, the refusal has the code `owner`, and a new step-up does not help. For a change of a role, this applies to each workspace of the role. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
+- The next model must have no problem of `modelProblems`, also no old problem. Thus no change removes the last owner of a workspace, and no change removes a role that a member has.
 - A role with no `workspaces` applies in each workspace. Only a person who owns each one can define it. `changeWorkspaces` gives the workspaces of a change.
 - No change edits a built-in role.
+- `owner.handover` makes another person the owner in the place of `from`, in one step. Use it for a workspace that keeps one member, for example the fallback.
+- A `grant.set` with no `why` keeps the reason of the grant that it replaces.
+- A change of an owner can make a record grant active or stop it. The decision and the event name these grants in `recordGrants`.
+- The source of a new grant can be a workspace that the actor does not read. With `readableSource: true`, the guard refuses such a source and names it as it names an unknown one.
 - `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
 
 `createPeopleModule` gives the module of the procedures `access.people.*` of a store. The host gives the store and a function that gives the person and the step-up of each call. `peopleProcedures` gives the same procedures as a list.
@@ -333,6 +413,9 @@ const registry = createRegistry(
 ```
 
 - `list`, `explain` and `check` read the model. `explain` refuses a workspace that the caller does not read. `check` decides a change with no write, so a page can ask for the passkey first.
-- `member.set`, `member.remove`, `role.set`, `role.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
+- `member.set`, `member.remove`, `owner.handover`, `role.set`, `role.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
+- With `require: false` in the input, a refused change is a value and not an error. The output then has `changed: false` and `refusal` with the code, the reason and the problems.
+- `list` and `explain` give no answer from a stored model with a problem. The host must correct the model first.
+- Only a caller who owns each workspace gets each problem line. For another caller, one line replaces the lines about records that the caller does not read.
 - Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span. The event of a role change also has each workspace of the role.
 - Each change is a span `access.people.change`, a point of `procedures.access.changes` and of `procedures.access.change.duration`. A refusal is a log record of severity WARN, and a failure is an error record of severity ERROR, through `diagnostics` of `@mark1russell7/otel-ts/log`.

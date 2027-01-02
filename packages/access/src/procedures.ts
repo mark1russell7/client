@@ -18,56 +18,12 @@
 import { createProcedure, ServerError, type AnyProcedure } from "@procedures/client/browser";
 import * as z from "zod";
 import { pipelineFindings, pipelineMove, pipelinePlan, pipelineTable, PIPELINE_NOTES, PIPELINE_PROBLEMS, withPipelinePlan, type MoveDecision, type Pipeline, type PipelineFinding, type PipelinePlan, type PipelineRow } from "./workspaces/pipeline.js";
-import { flowPaths, canFlow, readersOf, type FlowCheck } from "./workspaces/checks.js";
+import { grantSchema, budgetSchema, idSchema, labelsInputSchema, membersInputSchema, modelInputSchema, modelSchema, moveSchema, pipelineInputSchema, workspaceSchema } from "./schemas.js";
+import { flowPaths, canFlow, newReaders, type FlowCheck } from "./workspaces/checks.js";
 import { decisionCount, decisionDiff, decisionsOf, type DecisionChange } from "./workspaces/decisions.js";
-import { ACCESS, modelProblems, type Grant, type Member, type Workspace, type WorkspaceModel } from "./workspaces/model.js";
-import { WORKSPACE_RIGHTS, type Role } from "./workspaces/roles.js";
+import { modelProblems, soundModel, workspaceById, type WorkspaceModel } from "./workspaces/model.js";
 
 const PURE = { reads: [], writes: [] };
-
-const idSchema = z.string().min(1);
-const memberSchema: z.ZodType<Member> = z.object({ person: idSchema, role: idSchema });
-// A custom role of the model is a role with its rights. The built-in roles are always there.
-const roleSchema: z.ZodType<Role> = z.object({
-  id: idSchema,
-  title: z.string(),
-  rights: z.array(z.enum(WORKSPACE_RIGHTS.all as [string, ...string[]])),
-  includes: z.array(z.string()).optional(),
-  workspaces: z.array(z.string()).optional(),
-});
-const workspaceSchema: z.ZodType<Workspace> = z.object({
-  id: idSchema,
-  title: z.string(),
-  summary: z.string().optional(),
-  members: z.array(memberSchema),
-  priority: z.string().optional(),
-  budget: z.object({ share: z.number(), flex: z.number().optional() }),
-  responder: z.string().optional(),
-  everywhere: z.boolean().optional(),
-  parent: z.string().optional(),
-});
-const grantSchema: z.ZodType<Grant> = z.object({ from: idSchema, to: idSchema, access: z.array(z.enum(ACCESS)), why: z.string().optional() });
-const modelSchema: z.ZodType<WorkspaceModel> = z
-  .object({
-    people: z.array(z.object({ id: idSchema, title: z.string(), identities: z.array(z.string()), home: z.string().optional() })),
-    memberRoles: z.array(roleSchema).optional(),
-    workspaces: z.array(workspaceSchema),
-    grants: z.array(grantSchema),
-    labels: z.object({
-      rules: z.array(z.object({ when: z.record(z.string(), z.union([z.string(), z.array(z.string())])), workspace: idSchema, why: z.string() })),
-      fallback: idSchema,
-    }),
-  })
-  .describe("The workspace model: people, workspaces, grants and label rules");
-const moveSchema = z.object({ from: idSchema, to: idSchema, via: idSchema, title: z.string().optional(), parent: z.string().optional() });
-const pipelineSchema: z.ZodType<Pipeline> = z
-  .object({
-    id: z.string(),
-    title: z.string(),
-    stages: z.array(z.object({ workspace: idSchema, title: z.string().optional(), parent: z.string().optional() })),
-    moves: z.array(moveSchema),
-  })
-  .describe("The pipeline: its stages in their order, and the moves of the work through a join");
 
 const findingSchema: z.ZodType<PipelineFinding> = z.object({
   level: z.enum(["problem", "note"]),
@@ -96,7 +52,7 @@ function blockers(model: WorkspaceModel, pipeline: Pipeline): string[] {
 // access.pipeline.check
 // =============================================================================
 
-const CheckInputSchema = z.object({ model: modelSchema, pipeline: pipelineSchema });
+const CheckInputSchema = z.object({ model: modelInputSchema, pipeline: pipelineInputSchema });
 type CheckInput = z.infer<typeof CheckInputSchema>;
 
 /** The checks of a pipeline on a model. */
@@ -129,10 +85,10 @@ export const accessPipelineCheckProcedure: AnyProcedure = createProcedure()
 // =============================================================================
 
 const PlanInputSchema = z.object({
-  model: modelSchema,
-  pipeline: pipelineSchema,
-  members: z.array(memberSchema).describe("The members of each new workspace. The plan chooses no person."),
-  budget: z.object({ share: z.number(), flex: z.number().optional() }).optional().describe("The budget of each new workspace. The default is a share of 0."),
+  model: modelInputSchema,
+  pipeline: pipelineInputSchema,
+  members: membersInputSchema.describe("The members of each new workspace. The plan chooses no person."),
+  budget: budgetSchema.optional().describe("The budget of each new workspace. The default is a share of 0."),
 });
 type PlanInput = z.infer<typeof PlanInputSchema>;
 
@@ -145,7 +101,11 @@ export interface PipelinePlanOutput {
   readonly findings: readonly PipelineFinding[];
 }
 const PlanOutputSchema: z.ZodType<PipelinePlanOutput> = z.object({
-  plan: z.object({ workspaces: z.array(workspaceSchema), grants: z.array(grantSchema) }),
+  plan: z.object({
+    workspaces: z.array(workspaceSchema),
+    grants: z.array(grantSchema),
+    parents: z.array(z.object({ workspace: idSchema, parent: idSchema })).optional(),
+  }),
   model: modelSchema,
   modelProblems: z.array(z.string()),
   findings: z.array(findingSchema),
@@ -155,7 +115,7 @@ export const accessPipelinePlanProcedure: AnyProcedure = createProcedure()
   .path(["access", "pipeline", "plan"])
   .input(PlanInputSchema)
   .output(PlanOutputSchema)
-  .meta({ description: "Give the workspaces and grants that a model needs for a pipeline, and check the model with them. It changes no data.", output: "json", effects: PURE })
+  .meta({ description: "Give the workspaces, the grants and the parents that a model needs for a pipeline, and check the model with them. It changes no data.", output: "json", effects: PURE })
   .handler(async ({ model, pipeline, members, budget }: PlanInput): Promise<PipelinePlanOutput> => {
     const plan = pipelinePlan(model, pipeline, { members, budget });
     const planned = withPipelinePlan(model, plan);
@@ -168,11 +128,11 @@ export const accessPipelinePlanProcedure: AnyProcedure = createProcedure()
 // =============================================================================
 
 const MoveInputSchema = z.object({
-  model: modelSchema,
-  pipeline: pipelineSchema,
+  model: modelInputSchema,
+  pipeline: pipelineInputSchema,
   from: idSchema.describe("The stage of the record"),
   to: idSchema.describe("The next stage"),
-  labels: z.array(z.string()).describe("The labels of the record"),
+  labels: labelsInputSchema.describe("The labels of the record"),
   require: z.boolean().optional().describe("True (the default): a refused move is an error, so the run stops. False: the decision comes back as a value."),
 });
 type MoveInput = z.infer<typeof MoveInputSchema>;
@@ -211,14 +171,17 @@ export const accessPipelineMoveProcedure: AnyProcedure = createProcedure()
  */
 export const MODEL_DECISIONS_MAX = 500_000;
 
-/** A model with no problem. The words of the first problem are in the error. */
-const soundModelSchema = modelSchema.superRefine((model, context) => {
-  const problems = modelProblems(model);
-  if (problems.length > 0) context.addIssue({ code: "custom", message: `The model has a problem: ${problems[0]}` });
-});
-const comparedModelSchema = soundModelSchema.superRefine((model, context) => {
+/** This function adds the first problem of a model as an issue. The check of a sound model runs one time: `soundModel` keeps the result. */
+function needSound(model: WorkspaceModel, context: z.RefinementCtx): void {
+  const sound = soundModel(model);
+  if (!sound.ok) context.addIssue({ code: "custom", continue: false, message: `The model has a problem: ${sound.problems[0]}` });
+}
+const soundModelSchema = modelInputSchema.superRefine(needSound);
+// The count is cheap and the check of the model is not, so the count comes first
+const comparedModelSchema = modelInputSchema.superRefine((model, context) => {
   const count = decisionCount(model);
-  if (count > MODEL_DECISIONS_MAX) context.addIssue({ code: "custom", message: `The model has ${count} decisions, more than ${MODEL_DECISIONS_MAX}. Call decisionsOf in your own process.` });
+  if (count <= MODEL_DECISIONS_MAX) return needSound(model, context);
+  context.addIssue({ code: "custom", continue: false, message: `The model has ${count} decisions, more than ${MODEL_DECISIONS_MAX}. Call decisionsOf in your own process.` });
 });
 
 const DiffInputSchema = z.object({ before: comparedModelSchema, after: comparedModelSchema });
@@ -256,12 +219,19 @@ export const accessModelDiffProcedure: AnyProcedure = createProcedure()
 // access.flow.check
 // =============================================================================
 
-const FlowInputSchema = z.object({
-  model: soundModelSchema,
-  from: idSchema.describe("The workspace that has the data"),
-  to: idSchema.describe("The workspace that gets the data"),
-  via: idSchema.optional().describe("The workspace that the automation acts as. Without it, the answer has each workspace that can move the data."),
-});
+const FlowInputSchema = z
+  .object({
+    model: soundModelSchema,
+    from: idSchema.describe("The workspace that has the data"),
+    to: idSchema.describe("The workspace that gets the data"),
+    via: idSchema.optional().describe("The workspace that the automation acts as. Without it, the answer has each workspace that can move the data."),
+  })
+  .superRefine(({ model, from, to, via }, context) => {
+    // A refusal for an unknown workspace looks like a missing right, so a wrong id is an error of the input
+    for (const [field, id] of Object.entries({ from, to, via })) {
+      if (id !== undefined && workspaceById(model, id) === undefined) context.addIssue({ code: "custom", path: [field], message: `"${id}" is not a workspace of the model. Give the id of a workspace.` });
+    }
+  });
 type FlowInput = z.infer<typeof FlowInputSchema>;
 
 /** The answer of a move of data between two workspaces. */
@@ -282,8 +252,7 @@ export const accessFlowCheckProcedure: AnyProcedure = createProcedure()
   .meta({ description: "Tell if data can move from one workspace into another, through which workspaces, and which people then see more", args: ["from", "to"], output: "json", effects: PURE })
   .handler(async ({ model, from, to, via }: FlowInput): Promise<FlowCheckOutput> => {
     const paths = via === undefined ? flowPaths(model, from, to) : [canFlow(model, via, from, to)];
-    const readers = readersOf(model, [from]);
-    return { ok: paths.some((path) => path.ok), paths, widens: [...readersOf(model, [to])].filter((person) => !readers.has(person)) };
+    return { ok: paths.some((path) => path.ok), paths, widens: newReaders(model, [from], to) };
   })
   .build() as AnyProcedure;
 

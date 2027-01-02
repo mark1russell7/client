@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Invocation } from "@procedures/client";
-import { Access, accessAdmitItem, asAccessList, DEFAULT_RIGHTS, subjectOf, type AccessList, type AccessPolicy, type AccessSubject } from "./index.js";
+import { Access, accessAdmitItem, accessListProblems, asAccessList, DEFAULT_RIGHTS, identityKey, subjectOf, type AccessList, type AccessPolicy, type AccessSubject } from "./index.js";
 
 const ALL = DEFAULT_RIGHTS.all;
 const norm = (email: string | undefined) => (email ?? "").trim().toLowerCase();
@@ -140,6 +140,73 @@ describe("the rights of a subject on a scope", () => {
     expect(owned.conditionalOn("read", "board:none", ana, lists(["space", { access: [{ principal: "signed-in", rights: ["read"], when: {} }] }]))).toBe(true); // from the parent
   });
 
+  it("gives an error of the evaluator to the observer, and the condition stays false also when the observer throws", () => {
+    const seen: unknown[] = [];
+    const boom = new Error("bad");
+    const board = lists(["b", { access: [{ principal: "signed-in", rights: ["read"], when: { a: 1 } }] }]);
+    const check = (onEvaluateError: AccessPolicy["onEvaluateError"]) =>
+      new Access({
+        evaluate: () => {
+          throw boom;
+        },
+        onEvaluateError,
+      }).can("read", "b", ana, board, { op: "read", doc: {} });
+    expect(check((error, condition) => seen.push([error, condition]))).toBe(false);
+    expect(seen).toEqual([[boom, { a: 1 }]]);
+    expect(
+      check(() => {
+        throw new Error("the observer failed");
+      }),
+    ).toBe(false);
+  });
+
+  it("gives no right for an entry with no rights, and for an error with no observer", () => {
+    const board = lists(["b", { access: [{ principal: "signed-in" } as never, { principal: "signed-in", rights: ["read"], when: {} }] }]);
+    const evaluate = () => {
+      throw new Error("bad");
+    };
+    expect(sorted(new Access({ evaluate }).rightsOn("b", ana, board, { op: "read", doc: {} }))).toEqual([]);
+  });
+
+  it("compares two emails with no spaces around them, and an email with no text names nobody", () => {
+    const read = (principal: string, email?: string) => new Access().can("read", "x", { user: "u", ...(email === undefined ? {} : { email }) }, lists(["x", { access: [{ principal, rights: ["read"] }] }]));
+    expect(read("email: ana@example.com ", "ANA@example.com")).toBe(true);
+    expect(read("email:ana@example.com", "\tana@example.com ")).toBe(true);
+    for (const principal of ["email:", "email: "]) for (const email of [undefined, "", "  "]) expect(read(principal, email)).toBe(false);
+  });
+
+  it("does not take a character that only looks like an ASCII letter for that letter", () => {
+    expect(identityKey("\u212Aim@example.com")).not.toBe(identityKey("kim@example.com"));
+    expect(identityKey(" ZO\u00CB@example.com")).toBe(identityKey("zoe\u0308@example.com"));
+    expect(new Access().can("read", "x", { user: "u", email: "\u212Aim@example.com" }, lists(["x", { owner: "email:kim@example.com" }]))).toBe(false);
+  });
+
+  it("takes a principal away when the policy gives false for its name, also for anyone and for a user", () => {
+    const board = lists(["x", { access: [{ principal: "anyone", rights: ["read"] }, { principal: "user:u_ana", rights: ["write"] }, { principal: "signed-in", rights: ["share"] }] }]);
+    const closed = new Access({ names: (principal) => (principal === "anyone" || principal === "user:u_ana" ? false : undefined) });
+    expect(closed.can("read", "x", anon, board)).toBe(false);
+    expect(closed.can("write", "x", ana, board)).toBe(false);
+    expect(closed.can("share", "x", ana, board)).toBe(true);
+  });
+
+  it("adds the implied rights to the implicit rights and to the fallback", () => {
+    expect(sorted(new Access({ implicit: () => ["admin"] }).rightsOn("x", ana, lists()))).toEqual(["admin", "read", "share", "write"]);
+    expect(sorted(new Access({ fallback: () => ["write"] }).rightsOn("x", ana, lists()))).toEqual(["read", "write"]);
+  });
+
+  it("asks the policy one time for each scope of the walk", () => {
+    const asked: string[] = [];
+    const chain = new Access({
+      implicit: (scope) => void asked.push(`implicit ${scope}`),
+      parent: (scope) => {
+        asked.push(`parent ${scope}`);
+        return scope === "a" ? "b" : scope === "b" ? "c" : undefined;
+      },
+    });
+    chain.rightsOn("a", ana, lists(["c", { access: [] }]));
+    expect(asked).toEqual(["implicit a", "parent a", "implicit b", "parent b", "implicit c"]);
+  });
+
   it("gives the readable scopes, and stops at a cycle of parents", () => {
     expect(open.readable(["member:b1:u_ana", "board:b1", "space"], ana, lists())).toEqual(["member:b1:u_ana", "board:b1", "space"]);
     expect(owned.readable(["member:b1:u_ana", "board:b1", "space"], ana, lists())).toEqual(["member:b1:u_ana"]);
@@ -174,6 +241,31 @@ describe("the rights of a subject on a scope", () => {
     expect(asAccessList(null)).toBeUndefined();
     expect(asAccessList({})).toEqual({});
   });
+
+  it("gives no right of the parent for a stored list that is damaged", () => {
+    const scopes = new Access({ parent: (scope) => (scope === "board:b" ? "space" : undefined) });
+    const read = (raw: unknown) => {
+      const list = asAccessList(raw);
+      return scopes.can("read", "board:b", ana, lists(["space", { owner: "user:u_ana" }], ...(list === undefined ? [] : [["board:b", list] as [string, AccessList]])));
+    };
+    for (const raw of ["text", 7, [], false]) expect(read(raw)).toBe(false);
+    // No stored list: the scope takes the rights of its parent
+    expect(read(undefined)).toBe(true);
+  });
+
+  it("gives a line for each part of a stored list that the check drops", () => {
+    for (const raw of [undefined, null, {}, { owner: "user:u" }]) expect(accessListProblems(raw)).toEqual([]);
+    expect(accessListProblems({ owner: "user:u", access: [{ principal: "anyone", rights: ["read"], when: { a: 1 } }] })).toEqual([]);
+    for (const raw of ["text", []]) expect(accessListProblems(raw)).toEqual([expect.stringContaining("is not a record")]);
+    expect(accessListProblems({ owner: 7, access: {} })).toEqual(["The owner is not a text.", "The access is not a list of entries."]);
+    expect(accessListProblems({ access: [null, { principal: 7, rights: "read" }, { principal: "anyone", rights: ["read", 7], whn: {} }] })).toEqual([
+      "entry 1: it is not a record.",
+      "entry 2: the principal is not a text.",
+      "entry 2: the rights are not a list of texts.",
+      "entry 3: the rights are not a list of texts.",
+      'entry 3: the field "whn" is unknown. The fields are principal, rights, when.',
+    ]);
+  });
 });
 
 describe("the subject of a principal", () => {
@@ -188,6 +280,29 @@ describe("the subject of a principal", () => {
     expect(subjectOf({ id: "agent", via: "agent-token" })).toEqual({ agent: true });
     expect(subjectOf({ id: "token", via: "token" })).toEqual({ agent: true });
     expect(subjectOf({ id: "anonymous", via: "anonymous" })).toEqual({});
+  });
+
+  it("gives no agent mark for a claim that is not true", () => {
+    for (const agent of ["false", "true", 1, {}, false]) expect(subjectOf({ id: "u1", via: "better-auth", claims: { agent } })).toEqual({ user: "u1" });
+  });
+
+  it("is anonymous for a principal with no id, also with an agent claim", () => {
+    for (const id of ["", "  ", undefined, null, 7]) {
+      const subject = subjectOf({ id: id as string, via: "better-auth", claims: { agent: true, email: "mark@example.com" } });
+      expect(subject).toEqual({});
+      expect(owned.can("read", "space", subject, lists())).toBe(false);
+    }
+  });
+
+  it("drops a group whose id is not a name", () => {
+    const groups = [{ id: null }, { id: undefined }, { id: {} }, { id: "" }, { id: " " }, { id: Number.NaN }, { id: true }, { id: 0 }];
+    expect(subjectOf({ id: "u1", via: "better-auth", claims: { groups } })).toEqual({ user: "u1", groups: [{ id: "0", role: "member" }] });
+  });
+
+  it("drops an email that the provider did not verify", () => {
+    const emailOf = (claims: Record<string, unknown>) => subjectOf({ id: "u1", via: "better-auth", claims: { email: "a@b.c", ...claims } }).email;
+    for (const email_verified of [false, "false"]) expect(emailOf({ email_verified })).toBeUndefined();
+    for (const claims of [{}, { email_verified: true }, { email_verified: "true" }]) expect(emailOf(claims)).toBe("a@b.c");
   });
 
   it("decides by via, never by the id: a user with the id agent, token or anonymous is a user", () => {
@@ -234,6 +349,67 @@ describe("the output filter of a host", () => {
   it("checks a conditional entry with the item as the document", async () => {
     expect(await admit({ _scope: "board:b1", by: "u_zoe" }, invocation({ id: "u_zoe", via: "better-auth" }))).toBe(true);
     expect(await admit({ _scope: "board:b1", by: "u_ana" }, invocation({ id: "u_zoe", via: "better-auth" }))).toBe(false);
+  });
+
+  it("gives the condition the right of the check as op", async () => {
+    const seen: unknown[] = [];
+    const access = new Access({ evaluate: (_condition, vars) => seen.push(vars["op"]) > 0 });
+    const options = { access, lists: () => board, scopeOf: () => "board:b1" };
+    await accessAdmitItem(options)({}, invocation({ id: "u_zoe", via: "better-auth" }));
+    await accessAdmitItem({ ...options, lists: () => lists(["board:b1", { access: [{ principal: "signed-in", rights: ["write"], when: {} }] }]), right: "write" })({}, invocation({ id: "u_zoe", via: "better-auth" }));
+    expect(seen).toEqual(["read", "write"]);
+  });
+
+  it("asks for the lists at each item, or one time for an invocation in the time of listsMaxAge", async () => {
+    let calls = 0;
+    const options = { access: new Access(), lists: () => ((calls += 1), board), scopeOf: () => "board:b1" };
+    const stream = invocation({ id: "u_zoe", via: "better-auth" });
+    const each = accessAdmitItem(options);
+    for (let item = 0; item < 3; item += 1) await each({}, stream);
+    expect(calls).toBe(3);
+    const kept = accessAdmitItem({ ...options, listsMaxAge: 60_000 });
+    for (let item = 0; item < 3; item += 1) await kept({}, stream);
+    expect(calls).toBe(4);
+    // Another invocation can have other lists
+    await kept({}, invocation());
+    expect(calls).toBe(5);
+  });
+
+  it("walks a list at most two times for an item, with 10 and with 1000 entries", async () => {
+    for (const count of [10, 1000]) {
+      let reads = 0;
+      const entry = (at: number) => ({
+        get principal() {
+          reads += 1;
+          return `user:u_${at}`;
+        },
+        rights: ["read"],
+      });
+      const list = lists(["x", { access: Array.from({ length: count }, (_, at) => entry(at)) }]);
+      const rule = accessAdmitItem({ access: new Access(), lists: () => list, scopeOf: () => "x" });
+      reads = 0;
+      expect(await rule({}, invocation({ id: `u_${count - 1}`, via: "better-auth" }))).toBe(true);
+      expect(await rule({}, invocation({ id: "nobody", via: "better-auth" }))).toBe(false);
+      // The check and the name of the entry are two reads in each walk. A refused item has a second walk for its conditions
+      expect(reads).toBeLessThanOrEqual(6 * count);
+    }
+  });
+
+  it("does not keep a failure of the lists", async () => {
+    let calls = 0;
+    const kept = accessAdmitItem({
+      access: new Access(),
+      lists: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("no store");
+        return lists(["x", { access: [{ principal: "anyone", rights: ["read"] }] }]);
+      },
+      scopeOf: () => "x",
+      listsMaxAge: 60_000,
+    });
+    const stream = invocation();
+    await expect(kept({}, stream)).rejects.toThrow("no store");
+    expect(await kept({}, stream)).toBe(true);
   });
 
   it("takes another right and another subject function", async () => {

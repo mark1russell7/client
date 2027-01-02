@@ -144,6 +144,65 @@ export function joinTree(model: WorkspaceModel): readonly JoinNode[] {
   return nodes;
 }
 
+/** The workspaces whose parents have no end: `ring` has each workspace in a loop, and `stuck` has each one whose parents go into a loop. */
+interface ParentLoops {
+  readonly ring: ReadonlySet<string>;
+  readonly stuck: ReadonlySet<string>;
+}
+
+/** This function finds the loops of the parents. It walks over each workspace one time. */
+function parentLoops(parentOf: ReadonlyMap<string, string>): ParentLoops {
+  const ring = new Set<string>();
+  const stuck = new Set<string>();
+  const done = new Set<string>();
+  for (const start of parentOf.keys()) {
+    const path = new Set<string>();
+    let next: string | undefined = start;
+    while (next !== undefined && !done.has(next) && !path.has(next)) {
+      path.add(next);
+      next = parentOf.get(next);
+    }
+    for (let at = next; at !== undefined && path.has(at) && !ring.has(at); at = parentOf.get(at)) ring.add(at);
+    const caught = next !== undefined && (ring.has(next) || stuck.has(next));
+    for (const id of path) {
+      done.add(id);
+      if (caught && !ring.has(id)) stuck.add(id);
+    }
+  }
+  return { ring, stuck };
+}
+
+/** This function gives each second top-level join of a set of sides, with the canonical join of the set, in the order of the model. */
+export function secondJoins(model: WorkspaceModel): ReadonlyMap<string, string> {
+  const canonical = canonicalJoins(model);
+  const second = new Map<string, string>();
+  for (const workspace of model.workspaces) {
+    if (workspace.parent !== undefined || !isJoin(model, workspace.id)) continue;
+    const first = canonical.get(sidesKey(joinSides(model, workspace.id)));
+    if (first !== undefined && first !== workspace.id) second.set(workspace.id, first);
+  }
+  return second;
+}
+
+/** This function tells if each access of the grants of `child` is in the scope of `parent`. */
+function inScope(model: WorkspaceModel, child: string, parent: string): boolean {
+  return [...(grantsOf(model).get(child) ?? [])].every(([to, access]) => access.every((item) => reaches(model, parent, item, to)));
+}
+
+/**
+ * This function nests one join when another top-level join has the same sides, for example after the removal of a grant.
+ * The join goes under the other one when the other one reaches as much, else the other one goes under it.
+ * When no one of the two reaches as much as the other one, the model stays as it is.
+ */
+export function nestJoin(model: WorkspaceModel, id: string): WorkspaceModel {
+  const pair = [...secondJoins(model)].find((item) => item.includes(id));
+  if (pair === undefined) return model;
+  const other = pair[0] === id ? pair[1] : pair[0];
+  const [child, parent] = inScope(model, id, other) ? [id, other] : [other, id];
+  if (!inScope(model, child, parent)) return model;
+  return { ...model, workspaces: model.workspaces.map((workspace) => (workspace.id === child ? { ...workspace, parent } : workspace)) };
+}
+
 /**
  * This function gives each problem of the join tree, one line each, with the fix in the line. `modelProblems` adds them.
  * - A parent must be another workspace of the model, and the parents must not make a loop.
@@ -155,7 +214,8 @@ export function joinProblems(model: WorkspaceModel): string[] {
   const ids = new Set(model.workspaces.map((workspace) => workspace.id));
   const parentOf = new Map<string, string>();
   for (const workspace of model.workspaces) if (workspace.parent !== undefined && !parentOf.has(workspace.id)) parentOf.set(workspace.id, workspace.parent);
-  const loops = new Set<string>();
+  const { ring, stuck } = parentLoops(parentOf);
+  const told = new Set<string>();
   for (const [id, parent] of parentOf) {
     const name = `workspace "${id}"`;
     if (parent === id) {
@@ -166,19 +226,12 @@ export function joinProblems(model: WorkspaceModel): string[] {
       problems.push(`${name}: the parent "${parent}" is not a workspace. Add the workspace or remove the parent.`);
       continue;
     }
-    const path = [id];
-    let next = parentOf.get(id);
-    while (next !== undefined && !path.includes(next)) {
-      path.push(next);
-      next = parentOf.get(next);
-    }
-    if (next !== undefined && next !== id) continue;
-    if (next === id) {
-      const key = [...path].sort().join(",");
-      if (!loops.has(key)) {
-        loops.add(key);
-        problems.push(`${name}: the parents make a loop (${[...path, id].join(" > ")}). Remove one parent.`);
-      }
+    if (stuck.has(id) || told.has(id)) continue;
+    if (ring.has(id)) {
+      const path = [id];
+      for (let next = parent; next !== id; next = parentOf.get(next) as string) path.push(next);
+      for (const one of path) told.add(one);
+      problems.push(`${name}: the parents make a loop (${[...path, id].join(" > ")}). Remove one parent.`);
       continue;
     }
     for (const [to, access] of grantsOf(model).get(id) ?? []) {
@@ -188,14 +241,8 @@ export function joinProblems(model: WorkspaceModel): string[] {
       }
     }
   }
-  const canonical = canonicalJoins(model);
-  for (const workspace of model.workspaces) {
-    if (workspace.parent !== undefined || !isJoin(model, workspace.id)) continue;
-    const sides = joinSides(model, workspace.id);
-    const first = canonical.get(sidesKey(sides));
-    if (first !== undefined && first !== workspace.id) {
-      problems.push(`workspace "${workspace.id}": it is a second join of ${sides.join(", ")}. Each set of sides has one canonical join, "${first}": give "${workspace.id}" the parent "${first}".`);
-    }
+  for (const [id, first] of secondJoins(model)) {
+    problems.push(`workspace "${id}": it is a second join of ${joinSides(model, id).join(", ")}. Each set of sides has one canonical join, "${first}": give "${id}" the parent "${first}".`);
   }
   return problems;
 }

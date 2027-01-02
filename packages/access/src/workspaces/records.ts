@@ -11,12 +11,12 @@
  */
 
 import { Access, type AccessEntry, type AccessList, type AccessLists, type AccessPolicy } from "../access.js";
-import { ACCESS, ID_PATTERN, workspaceById, type WorkspaceModel } from "./model.js";
+import { ACCESS, ID_PATTERN, type RECORD_KINDS } from "./ids.js";
+import { workspaceById, type WorkspaceModel } from "./model.js";
 import { WORKSPACE_POLICY, workspaceAccess, workspaceLists, workspaceScope } from "./policy.js";
 import { roleRights } from "./roles.js";
 
-/** The kinds of a record that a grant can share. */
-export const RECORD_KINDS = ["table", "workflow", "unit", "file"] as const;
+export { RECORD_KINDS } from "./ids.js";
 
 /** The kind of a shared record. */
 export type RecordKind = (typeof RECORD_KINDS)[number];
@@ -51,7 +51,7 @@ export interface RecordGrant {
   readonly approvals?: readonly RecordGrantApproval[] | undefined;
 }
 
-/** A workspace model with its record grants. The functions of this file read `recordGrants`. The other checks do not read it. */
+/** A workspace model with its record grants. The functions of this file and `modelProblems` read `recordGrants`. The other checks do not read it. */
 export interface RecordGrantModel extends WorkspaceModel {
   readonly recordGrants?: readonly RecordGrant[] | undefined;
 }
@@ -79,7 +79,7 @@ export function homeOfScope(scope: string): string | undefined {
 }
 
 /** This function gives the people who own the workspace `id`, in the order of the model. */
-function ownersOf(model: WorkspaceModel, id: string): string[] {
+export function ownersOf(model: WorkspaceModel, id: string): string[] {
   return (workspaceById(model, id)?.members ?? []).filter((member) => member.role === "owner").map((member) => member.person);
 }
 

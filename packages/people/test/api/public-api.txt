@@ -114,7 +114,7 @@ type PendingModel: ./workspaces#PendingModel
 PersonExplain: ./workspaces#PersonExplain
 PersonExplainRow: ./workspaces#PersonExplainRow
 type PickResult: @procedures/access/workspaces#PickResult (external)
-RECORD_ID_MAX: ./workspaces#RECORD_ID_MAX
+RECORD_ID_MAX: @procedures/access/workspaces#RECORD_ID_MAX (external)
 RECORD_WHY_MAX: ./workspaces#RECORD_WHY_MAX
 ReadsWorkspace: ./workspaces#ReadsWorkspace
 RecordExplain: ./workspaces#RecordExplain
@@ -210,6 +210,7 @@ sharedWith: ./workspaces#sharedWith
 unarchiveWorkspace: ./workspaces#unarchiveWorkspace
 usersGrid: ./workspaces#usersGrid
 viewGrantsTo: ./workspaces#viewGrantsTo
+viewProblems: ./workspaces#viewProblems
 wholeRecords: ./workspaces#wholeRecords
 withPending: ./workspaces#withPending
 withoutHiddenParent: ./workspaces#withoutHiddenParent
@@ -1233,9 +1234,6 @@ export interface PersonExplainRow {
     readonly why: string;
 }
 
-### ./workspaces#RECORD_ID_MAX
-export declare const RECORD_ID_MAX = 200;
-
 ### ./workspaces#RECORD_WHY_MAX
 export declare const RECORD_WHY_MAX = 500;
 
@@ -1628,6 +1626,9 @@ export declare function usersGrid(model: WorkspaceModel): UsersGrid;
 
 ### ./workspaces#viewGrantsTo
 export declare function viewGrantsTo(model: RecordGrantModel, person: string | undefined): RecordGrant[];
+
+### ./workspaces#viewProblems
+export declare function viewProblems(model: RecordGrantModel): string[];
 
 ### ./workspaces#wholeRecords
 export declare function wholeRecords(model: RecordGrantModel): RecordGrantModel;

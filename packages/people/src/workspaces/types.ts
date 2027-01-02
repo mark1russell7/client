@@ -16,6 +16,8 @@ import {
   type WorkspaceModel as EngineModel,
 } from "@procedures/access/workspaces";
 
+export { ownersOf } from "@procedures/access/workspaces";
+
 /** One kind of access of a grant. */
 export type Access = GrantAccess;
 
@@ -97,11 +99,6 @@ export function spaceOf(model: WorkspaceModel, id: string): Workspace | undefine
 /** This function gives the record grants of a model with their typed access, or an empty list. */
 export function recordGrantsIn(model: RecordGrantModel): readonly RecordGrant[] {
   return model.recordGrants ?? [];
-}
-
-/** This function gives the people who own the workspace `id`, in the order of the model. */
-export function ownersOf(model: WorkspaceModel, id: string): string[] {
-  return (workspaceById(model, id)?.members ?? []).filter((member) => member.role === "owner").map((member) => member.person);
 }
 
 /** This function gives the list of texts of a value of unknown type, or undefined. */

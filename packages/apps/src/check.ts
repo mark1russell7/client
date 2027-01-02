@@ -162,7 +162,7 @@ export function checkApp(value: unknown, options: CheckAppOptions = {}): AppChec
   (manifest.needs.rights ?? []).forEach((name, index) => {
     if (rights.includes(name)) return;
     const family = WAITING_FAMILIES.find((one) => name.startsWith(`${one}.`));
-    const waits = family !== undefined ? ` The family "${family}" has no procedure yet.` : "";
+    const waits = family !== undefined ? ` The family "${family}" is not open to an app.` : "";
     problems.push(problem("unknown-right", ["needs", "rights", index], `The platform has no right "${name}". The known rights are: ${rights.join(", ")}.${waits}`));
   });
 

@@ -71,6 +71,11 @@ export interface AccessPolicy {
    */
   readonly evaluate?: ((condition: unknown, variables: Readonly<Record<string, unknown>>) => boolean) | undefined;
   /**
+   * The observer of an error of `evaluate`. It gets the error and the condition, for example for a log record of the host.
+   * The condition is false, also with an observer. An error of the observer does not change the decision.
+   */
+  readonly onEvaluateError?: ((error: unknown, condition: unknown) => void) | undefined;
+  /**
    * The rights that hold before the access list, for example each right of the owner of a personal
    * scope. A defined result is final: the list, the parent and the fallback do not apply.
    */
@@ -88,7 +93,30 @@ export interface AccessPolicy {
 /** The access lists of the scopes, by scope. */
 export type AccessLists = ReadonlyMap<string, AccessList>;
 
-const normalEmail = (email: string | undefined): string => (email ?? "").trim().toLowerCase();
+/** The characters that are not ASCII, and that a fold or a normalization turns into an ASCII character. U+212A is the Kelvin sign. */
+const NOT_ASCII_FOLD = /[^\u037E\u1FEF\u212A]+/gu;
+
+/**
+ * This function gives the form of an identity for a comparison, for example an email or a login.
+ * Two identities are the same when their forms are equal. An empty form names nobody.
+ *
+ * - The spaces at the start and at the end, and the case of the letters, do not count.
+ * - The Unicode forms of one letter are equal: a letter with its accent, and the same letter with a separate accent.
+ * - A character that only looks like an ASCII letter stays different. Thus the Kelvin sign is not the letter `k`.
+ */
+export function identityKey(identity: string): string {
+  return identity.trim().replace(NOT_ASCII_FOLD, (run) => run.toLowerCase().normalize("NFC"));
+}
+
+/** The place where the walk over the parents of a scope stops. It has one field, or none for a cycle of parents. */
+interface ScopeEnd {
+  /** The final rights of the policy (`implicit`). */
+  readonly implicit?: Iterable<Right>;
+  /** The first access list on the walk. */
+  readonly list?: AccessList;
+  /** The last scope of the walk: it has no list and no parent. */
+  readonly last?: string;
+}
 
 /** The engine of the rights of a policy. */
 export class Access {
@@ -128,7 +156,10 @@ export class Access {
   #namesOne(principal: string, subject: AccessSubject): boolean {
     if (!subject.user) return false;
     if (principal === `user:${subject.user}`) return true;
-    if (principal.startsWith("email:")) return !!subject.email && normalEmail(principal.slice("email:".length)) === normalEmail(subject.email);
+    if (principal.startsWith("email:")) {
+      const email = identityKey(subject.email ?? "");
+      return email !== "" && identityKey(principal.slice("email:".length)) === email;
+    }
     if (principal.startsWith("group:")) return !!subject.groups?.some((group) => principal === `group:${group.id}`);
     return false;
   }
@@ -157,8 +188,8 @@ export class Access {
         let passes = false;
         try {
           passes = this.#policy.evaluate(entry.when, this.#variables(subject, context)) === true;
-        } catch {
-          passes = false;
+        } catch (error) {
+          this.#evaluateFailed(error, entry.when);
         }
         if (!passes) continue;
       }
@@ -167,19 +198,38 @@ export class Access {
     return this.implied(rights);
   }
 
+  /** This method gives an error of the evaluator to the observer of the policy. */
+  #evaluateFailed(error: unknown, condition: unknown): void {
+    try {
+      this.#policy.onEvaluateError?.(error, condition);
+    } catch {
+      // The observer only observes: the condition is false, and the check goes on
+    }
+  }
+
+  /** This method walks from a scope to its parents, up to the place that decides. It asks the policy for each parent one time. */
+  #endOf(scope: string, subject: AccessSubject, lists: AccessLists): ScopeEnd {
+    const seen = new Set<string>();
+    for (let current = scope; !seen.has(current); ) {
+      seen.add(current);
+      const implicit = this.#policy.implicit?.(current, subject);
+      if (implicit !== undefined) return { implicit };
+      const list = lists.get(current);
+      if (list) return { list };
+      const parent = this.#policy.parent?.(current);
+      if (parent === undefined) return { last: current };
+      current = parent;
+    }
+    return {};
+  }
+
   /** The rights of a subject on a scope. */
   rightsOn(scope: string, subject: AccessSubject, lists: AccessLists, context?: AccessContext): Set<Right> {
     if ((this.#policy.superuser ?? ((s: AccessSubject) => s.agent === true && !s.user))(subject)) return new Set(this.#model.all);
-    const seen = new Set<string>();
-    for (let current: string | undefined = scope; current !== undefined && !seen.has(current); current = this.#policy.parent?.(current)) {
-      seen.add(current);
-      const implicit = this.#policy.implicit?.(current, subject);
-      if (implicit !== undefined) return this.implied(implicit);
-      const list = lists.get(current);
-      if (list) return this.listRights(list, subject, context);
-      if (this.#policy.parent?.(current) === undefined) return this.implied(this.#policy.fallback?.(current, subject) ?? []);
-    }
-    return new Set();
+    const { implicit, list, last } = this.#endOf(scope, subject, lists);
+    if (implicit !== undefined) return this.implied(implicit);
+    if (list !== undefined) return this.listRights(list, subject, context);
+    return this.implied((last === undefined ? undefined : this.#policy.fallback?.(last, subject)) ?? []);
   }
 
   /** True when the subject has the right on the scope. */
@@ -201,13 +251,7 @@ export class Access {
    * A defined `implicit` result before that list is final, so it gives no condition.
    */
   conditionsOn(right: Right, scope: string, subject: AccessSubject, lists: AccessLists): unknown[] {
-    const seen = new Set<string>();
-    let list: AccessList | undefined;
-    for (let current: string | undefined = scope; current !== undefined && !seen.has(current) && !list; current = this.#policy.parent?.(current)) {
-      seen.add(current);
-      if (this.#policy.implicit?.(current, subject) !== undefined) return [];
-      list = lists.get(current);
-    }
+    const { list } = this.#endOf(scope, subject, lists);
     return (list?.access ?? [])
       .filter((entry) => entry?.when !== undefined && typeof entry.principal === "string" && this.names(entry.principal, subject) && this.implied(entry.rights ?? []).has(right))
       .map((entry) => entry.when);
@@ -219,9 +263,43 @@ export class Access {
   }
 }
 
-/** This function checks a stored access list: it keeps only the known fields and the entries with a principal and rights. */
+/** The fields of an entry of an access list. */
+const ENTRY_FIELDS: ReadonlySet<string> = new Set(["principal", "rights", "when"]);
+
+/**
+ * This function gives each problem of a stored access list, one line each. An empty list means a good access list, or no list.
+ * `asAccessList` drops an unknown field of an entry. A condition with a spelling error then becomes an entry with no condition.
+ * Thus a host calls this function before it writes a list, and refuses a list with a problem.
+ */
+export function accessListProblems(raw: unknown): string[] {
+  if (raw === undefined || raw === null) return [];
+  if (typeof raw !== "object" || Array.isArray(raw)) return ["The access list is not a record. Give a record with an owner, entries, or the two."];
+  const { owner, access } = raw as Record<string, unknown>;
+  const problems: string[] = [];
+  if (owner !== undefined && typeof owner !== "string") problems.push("The owner is not a text.");
+  if (access === undefined) return problems;
+  if (!Array.isArray(access)) return [...problems, "The access is not a list of entries."];
+  access.forEach((entry: unknown, index) => {
+    const name = `entry ${index + 1}`;
+    if (typeof entry !== "object" || entry === null) return void problems.push(`${name}: it is not a record.`);
+    const { principal, rights } = entry as Record<string, unknown>;
+    if (typeof principal !== "string") problems.push(`${name}: the principal is not a text.`);
+    if (!Array.isArray(rights) || rights.some((right) => typeof right !== "string")) problems.push(`${name}: the rights are not a list of texts.`);
+    for (const field of Object.keys(entry)) if (!ENTRY_FIELDS.has(field)) problems.push(`${name}: the field "${field}" is unknown. The fields are ${[...ENTRY_FIELDS].join(", ")}.`);
+  });
+  return problems;
+}
+
+/**
+ * This function checks a stored access list: it keeps only the known fields and the entries with a principal and rights.
+ *
+ * - No stored value (undefined or null) gives undefined: the scope has no list, and takes the rights of its parent.
+ * - A damaged value, for example a text, gives an empty list: the scope gives no right, and takes none from its parent.
+ * - `accessListProblems` gives the reason for each part that this function drops.
+ */
 export function asAccessList(raw: unknown): AccessList | undefined {
-  if (typeof raw !== "object" || raw === null) return undefined;
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) return { access: [] };
   const record = raw as Record<string, unknown>;
   const access = Array.isArray(record["access"])
     ? (record["access"] as unknown[])

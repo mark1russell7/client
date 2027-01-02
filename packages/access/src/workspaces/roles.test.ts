@@ -232,3 +232,18 @@ describe("the properties of the roles", () => {
     );
   });
 });
+
+describe("the work of the role check", () => {
+  it("finds the repeated values of a long list in one walk", () => {
+    // With a search of the full list for each value, this test does not end in its time
+    const places = Array.from({ length: 200_000 }, (_, at) => `place-${at}`);
+    const model: WorkspaceModel = {
+      people: [{ id: "ada", title: "Ada", identities: [] }],
+      memberRoles: [{ id: "clerk", title: "Clerk", rights: ["read"], workspaces: [...places, "place-7", "place-7"] }],
+      workspaces: [{ id: "lab", title: "Lab", members: [{ person: "ada", role: "owner" }], budget: { share: 100 } }],
+      grants: [],
+      labels: { rules: [], fallback: "lab" },
+    };
+    expect(roleProblems(model).filter((line) => line.includes("two times"))).toEqual(['role "clerk": the workspace "place-7" is there two times.']);
+  });
+});

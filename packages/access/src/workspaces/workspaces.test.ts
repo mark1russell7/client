@@ -1,4 +1,5 @@
 // Workspaces as a policy of the engine: the lists, the subjects, default deny, and the checks of a host.
+import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { Access, subjectOf, type AccessLists } from "../index.js";
@@ -6,18 +7,24 @@ import {
   ALL,
   canAccess,
   canFlow,
+  canIn,
   canRead,
   canReadDoc,
   canWrite,
   canWriteDoc,
   countLabels,
+  flowPaths,
   flowTable,
+  isSoundModel,
   labelOf,
   linkView,
   memberships,
   mixedLabels,
   modelProblems,
+  newReaders,
+  ownersOf,
   personOf,
+  personSubject,
   pickWorkspace,
   PRIVATE_ITEM,
   reach,
@@ -25,6 +32,7 @@ import {
   readersOf,
   ROLE_RIGHTS,
   selectionOf,
+  soundModel,
   WORKSPACE_POLICY,
   workspaceAccess,
   workspaceLists,
@@ -310,7 +318,7 @@ describe("the model check", () => {
     [
       "a fallback with one member and no role",
       withWorkspace("vault", { members: [{ person: "ada" }] }),
-      ['workspace "vault": the role "undefined" of "ada"', 'workspace "vault": give the workspace at least one owner.', 'The fallback "vault" of the label rules has 1 . Give it one member'],
+      ["workspaces[6].members[0].role: give a text."],
     ],
     ["a grant to the fallback", withGrant({ from: "lab", to: "vault", access: ["read"] }), ['grant "lab" to "vault": no grant can reach the fallback']],
     ["a rule of an unknown workspace", withRule({ when: { type: "doc" }, workspace: "gone", why: "x" }), ['label rule 4: "gone" is not a workspace.']],
@@ -320,6 +328,16 @@ describe("the model check", () => {
       withRule({ when: { folder: "", role: [] }, workspace: "lab", why: "x" }),
       ['label rule 4: the attribute "folder" needs a pattern with text.', 'label rule 4: the attribute "role" needs a pattern with text.'],
     ],
+    ["a workspace with the id of each workspace", withWorkspace("tools", { id: "all" }), ['workspace "all":']],
+    ["a rule with a pattern of many stars and a group", withRule({ when: { folder: "*a*b*c*{d,e}" }, workspace: "lab", why: "x" }), ['label rule 4: the attribute "folder"']],
+    ["a person who is not a record", withPeople(null), ["people[3]: give a record."]],
+    ["a workspace with no members", withWorkspace("tools", { members: undefined }), ["workspaces[5].members: give a list."]],
+    ["a mark that is not a boolean", withWorkspace("tools", { everywhere: "yes" }), ["workspaces[5].everywhere: give true or false."]],
+    ["a model with no labels", { ...MODEL, labels: undefined } as unknown as WorkspaceModel, ["labels: give a record."]],
+    ["a value that is not a model", null as unknown as WorkspaceModel, ["model: give a record."]],
+    ["a record grant of an unknown home", { ...MODEL, recordGrants: [{ record: { kind: "table", id: "t" }, home: "gone", grantee: "shop", access: ["read"], by: "ada", at: "2026-12-20T10:00:00Z" }] } as WorkspaceModel, ['"gone" is not a workspace.']],
+    ["a record grant of the fallback", { ...MODEL, recordGrants: [{ record: { kind: "table", id: "t" }, home: "vault", grantee: "shop", access: ["read"], by: "ada", at: "2026-12-20T10:00:00Z" }] } as WorkspaceModel, ["no grant can open a record of the fallback"]],
+    ["shares of 100.01", withWorkspace("tools", { budget: { share: 0.01 } }), ["The shares add up to 100.01, not 100."]],
     ["a rule with no reason", withRule({ when: { type: "doc" }, workspace: "lab", why: " " }), ['label rule 4: tell why in "why".']],
   ];
 
@@ -338,6 +356,50 @@ describe("the model check", () => {
     expect(modelProblems(good)).toEqual([]);
   });
 
+  it("accepts shares that add up to 100 with a rounding of the numbers", () => {
+    const shares = new Map([["ada", 33.3], ["ben", 33.3], ["lab", 33.4], ["shop", 0]]);
+    expect(modelProblems({ ...MODEL, workspaces: MODEL.workspaces.map((workspace) => ({ ...workspace, budget: { share: shares.get(workspace.id) ?? 0 } })) })).toEqual([]);
+  });
+
+  it("gives problem lines and throws no error for a random value in the place of a part of the model", () => {
+    const parts = ["people", "memberRoles", "workspaces", "grants", "labels", "recordGrants"] as const;
+    fc.assert(
+      fc.property(fc.constantFrom(...parts), fc.anything(), (part, value) => {
+        expect(Array.isArray(modelProblems({ ...MODEL, [part]: value } as WorkspaceModel))).toBe(true);
+      }),
+      { seed: seedOf("access/workspaces/any-form"), numRuns: 500 },
+    );
+  });
+
+  it("checks a sound model one time and freezes it, and gives the problems of another model", () => {
+    const model = structuredClone(MODEL) as WorkspaceModel;
+    expect(isSoundModel(model)).toBe(false);
+    const result = soundModel(model);
+    expect(result).toEqual({ ok: true, model });
+    expect(isSoundModel(model)).toBe(true);
+    expect(soundModel(model)).toMatchObject({ ok: true });
+    // A change in place cannot keep an old right, because it throws
+    expect(() => (model.workspaces[2]?.members as unknown[]).pop()).toThrow(TypeError);
+    expect(soundModel(withHome("ben", "gone"))).toEqual({ ok: false, problems: [expect.stringContaining('the home "gone"')] });
+  });
+
+  it("finds no person for an identity with no text, also when a person has an empty identity", () => {
+    const model = withPeople({ id: "dee", title: "Dee", identities: [""] });
+    expect(personOf(model, "")).toBeUndefined();
+    expect(personOf(model, " ")).toBeUndefined();
+  });
+
+  it("does not take the Kelvin sign for the letter k in an identity", () => {
+    const model = withPeople({ id: "kim", title: "Kim", identities: ["kim@example.test"] });
+    expect(personOf(model, "KIM@example.test")?.id).toBe("kim");
+    expect(personOf(model, "\u212Aim@example.test")).toBeUndefined();
+  });
+
+  it("gives the owners of a workspace in the order of the model", () => {
+    expect(ownersOf(MODEL, "lab")).toEqual(["ada"]);
+    expect(ownersOf(MODEL, "gone")).toEqual([]);
+  });
+
   it("finds the person of an identity with no regard to case and spaces, and no person for an empty identity", () => {
     expect(personOf(MODEL, " ADA@example.TEST ")?.id).toBe("ada");
     expect(personOf(MODEL, "zed")).toBeUndefined();
@@ -351,12 +413,97 @@ describe("the model check", () => {
     expect(countLabels([])).toEqual({ byWorkspace: {}, bySource: { explicit: 0, rule: 0, parent: 0, fallback: 0 } });
   });
 
+  it("counts a workspace whose id is a name of each object", () => {
+    const label = { workspace: "constructor", by: "explicit", why: "x" } as const;
+    expect(countLabels([label, label]).byWorkspace["constructor"]).toBe(2);
+  });
+
+  it("gives the fallback for an explicit label of each type", () => {
+    for (const explicit of [Symbol("x"), { toString: null }, Object.create(null) as unknown, [1n], 7, false]) {
+      const label = labelOf(MODEL, { type: "doc" }, { explicit: explicit as string });
+      expect(label).toMatchObject({ workspace: "vault", by: "fallback" });
+    }
+    expect(labelOf(MODEL, {}, { explicit: 7 as unknown as string }).why).toContain('"7"');
+    expect(labelOf(MODEL, {}, { explicit: {} as unknown as string }).why).toContain("a value that is not a text");
+  });
+
   it("gives the memberships of a person once for each model, with the first membership of a pair, and none for no person", () => {
     const doubled: WorkspaceModel = withWorkspace("shop", { members: [{ person: "ben", role: "owner" }, { person: "ada", role: "member" }, ada] });
     expect(memberships(doubled, "ada").get("shop")).toBe("member");
     expect(memberships(doubled, "ada")).toBe(memberships(doubled, "ada"));
     expect(memberships(MODEL, undefined).size).toBe(0);
     expect(memberships(MODEL, "zed").size).toBe(0);
+  });
+});
+
+describe("the work of the checks", () => {
+  /** A model with one workspace of `count` members, and a grant list with no entry. */
+  const sized = (count: number): WorkspaceModel => {
+    const people = Array.from({ length: count }, (_, at) => `p${at}`);
+    return {
+      people: people.map((id) => ({ id, title: id, identities: [id] })),
+      workspaces: [{ id: "big", title: "Big", members: people.map((person, at) => ({ person, role: at === 0 ? "owner" : "reader" })), budget: { share: 100 } }],
+      grants: [],
+      labels: { rules: [], fallback: "big" },
+    };
+  };
+  /** This function counts the entries of the access list that the questions of one person read, after the first question. */
+  const readsOf = (count: number): number => {
+    const model = sized(count);
+    let reads = 0;
+    for (const entry of workspaceLists(model).get(workspaceScope("big"))?.access ?? []) {
+      const { principal } = entry;
+      Object.defineProperty(entry, "principal", { get: () => ((reads += 1), principal) });
+    }
+    expect(canIn(model, "admin", "big", personSubject("p0"))).toBe(true);
+    reads = 0;
+    for (const person of ["p0", `p${count - 1}`, "nobody"]) canIn(model, "read", "big", personSubject(person));
+    return reads;
+  };
+
+  it("reads no more entries for a person of a workspace with 1000 members than with 10 members", () => {
+    expect(readsOf(1000)).toBeLessThanOrEqual(readsOf(10));
+  });
+
+  it("takes the first of two grants of one workspace, as the engine does", () => {
+    const grant = MODEL.grants[0]!;
+    const model = { ...MODEL, grants: [{ ...grant, access: ["read"] as const }, { ...grant, access: ["write"] as const }] };
+    for (const right of ["read", "write"]) expect(canIn(model, right, grant.to, { workspace: grant.from } as never)).toBe(workspaceAccess.can(right, workspaceScope(grant.to), { workspace: grant.from } as never, workspaceLists(model)));
+    expect(canIn(model, "read", "gone", personSubject("ada"))).toBe(false);
+  });
+
+  it("gives the same answer as the engine for each person, right and workspace", () => {
+    for (const person of [...MODEL.people.map((one) => one.id), "zed"]) {
+      for (const workspace of MODEL.workspaces) {
+        for (const right of ["read", "write", "share", "admin"]) expect(canIn(MODEL, right, workspace.id, personSubject(person))).toBe(workspaceAccess.can(right, workspaceScope(workspace.id), personSubject(person), lists));
+      }
+    }
+  });
+
+  it("reads the members of a workspace for the flow table no more often in a model with more workspaces", () => {
+    const readsIn = (count: number): number => {
+      let reads = 0;
+      const space = (id: string) => ({ id, title: id, members: [{ person: "ada", role: "owner" }], budget: { share: 0 } });
+      const first = { ...space("s0"), get members() {
+        reads += 1;
+        return [{ person: "ada", role: "owner" }];
+      } };
+      const workspaces = [first, ...Array.from({ length: count - 1 }, (_, at) => space(`s${at + 1}`))];
+      const grants = workspaces.slice(1).flatMap((_, at) => workspaces.filter((to) => to.id !== `s${at + 1}`).map((to) => ({ from: `s${at + 1}`, to: to.id, access: ["read", "write"] as const })));
+      expect(flowTable({ people: [{ id: "ada", title: "Ada", identities: [] }], workspaces, grants, labels: { rules: [], fallback: "s0" } }).length).toBeGreaterThan(count);
+      return reads;
+    };
+    expect(readsIn(12)).toBe(readsIn(4));
+  });
+
+  it("gives the new readers of a move as the readers of the target who do not read each source", () => {
+    expect(newReaders(MODEL, ["shop"], "lab")).toEqual(["cai"]);
+    expect(newReaders(MODEL, ["lab"], "shop")).toEqual([]);
+    for (const row of flowTable(MODEL)) {
+      const before = new Set(readersOf(MODEL, [row.source]));
+      expect(row.widens).toEqual([...readersOf(MODEL, [row.target])].filter((person) => !before.has(person)));
+      expect(row.paths).toEqual(flowPaths(MODEL, row.source, row.target));
+    }
   });
 });
 
@@ -402,6 +549,7 @@ describe("the pins of the policy", () => {
           }
         }
       }),
+      { seed: seedOf("access/workspaces/principals"), numRuns: 200 },
     );
   });
 
@@ -417,6 +565,7 @@ describe("the pins of the policy", () => {
           if (!member) expect(sorted(workspaceAccess.rightsOn(scope, { user: person }, lists))).toEqual([]);
         }
       }),
+      { seed: seedOf("access/workspaces/no-stranger"), numRuns: 200 },
     );
   });
 });

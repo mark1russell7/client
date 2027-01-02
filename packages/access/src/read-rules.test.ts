@@ -114,6 +114,15 @@ describe("accessRightsKey", () => {
     expect(await keyOf("lead")).toBe(await keyOf("member"));
   });
 
+  it("gives another key for another email, and for another group, when a condition opens the scope", async () => {
+    const lists = (): AccessLists => new Map([["space", { access: [{ principal: "signed-in", rights: ["read"], when: { kind: "memo" } }] }]]);
+    const keyOf = (subject: { email?: string; groups?: { id: string; role: string }[] }) => accessRightsKey({ access, lists, scopesOf: () => ["space"], subjectOf: () => ({ user: "u_ana", ...subject }) })(call(ana), undefined);
+    const group = (...ids: string[]) => ({ groups: ids.map((id) => ({ id, role: "member" })) });
+    expect(await keyOf({ email: "ana@example.com" })).not.toBe(await keyOf({ email: "ana@example.org" }));
+    expect(await keyOf(group("g1"))).not.toBe(await keyOf(group("g1", "g2")));
+    expect(await keyOf(group("g2", "g1"))).toBe(await keyOf(group("g1", "g2")));
+  });
+
   it("keeps the key at a change of the rights of another caller, and with the scopes in another order", async () => {
     const mine: AccessEntry = { principal: "user:u_ana", rights: ["read"], when: { kind: "memo" } };
     const before: AccessLists = new Map([["space", { access: [mine] }]]);

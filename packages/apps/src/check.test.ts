@@ -133,8 +133,8 @@ describe("checkApp: one problem at a time", () => {
     expect(withRights("tables.read", "pages.read")).toEqual({ ok: true, problems: [] });
     const result = withRights("tables.read", "tables.fly", "events.read", "tables.read");
     expect(found(result)).toEqual(["duplicate /needs/rights/3", "unknown-right /needs/rights/1", "unknown-right /needs/rights/2"]);
-    expect(result.problems[1]!.message).not.toContain("no procedure yet");
-    expect(result.problems[2]!.message).toContain('The family "events" has no procedure yet.');
+    expect(result.problems[1]!.message).not.toContain("not open to an app");
+    expect(result.problems[2]!.message).toContain('The family "events" is not open to an app.');
     expect(found(withRights("*"))).toEqual(["schema /needs/rights/0"]);
   });
 

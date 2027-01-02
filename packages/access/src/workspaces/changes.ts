@@ -1,7 +1,7 @@
 /**
  * The changes of members, roles and grants as data: the typed changes of a workspace model, their guard and their event.
  *
- * - A change is one record: set or remove a member, set or remove a role, set or revoke a grant. `checkChange` decides it and gives the next model.
+ * - A change is one record: set or remove a member, set or remove a role, set or revoke a grant, or hand over an owner. `checkChange` decides it and gives the next model.
  * - The guard reads the model before the change. The engine of the workspace policy gives each right: no second rule set.
  *   A change of a member needs `admin` on the workspace. A change of a grant needs `share` on the workspace that the grant reaches.
  *   A change of a role needs `admin` on each workspace where the role applies, before and after the change.
@@ -14,12 +14,22 @@
 
 import type { Right } from "../access.js";
 import { memberships, readable } from "./checks.js";
+import { nestJoin } from "./joins.js";
 import { modelProblems, workspaceById, type Grant, type GrantAccess, type Member, type WorkspaceModel } from "./model.js";
 import { canIn, personSubject, workspaceAccess } from "./policy.js";
+import { recordGrantsOf, recordGrantState, type RecordGrantState, type RecordRef } from "./records.js";
 import { DEFAULT_ROLES, MEMBER_ROLES, ROLE_RIGHTS, roleApplies, roleGives, roleRights, WORKSPACE_RIGHTS, type MemberRole, type Role } from "./roles.js";
 
 /** The kinds of a change. */
-export const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove"] = ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove"];
+export const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove", "owner.handover"] = [
+  "member.set",
+  "member.remove",
+  "grant.set",
+  "grant.revoke",
+  "role.set",
+  "role.remove",
+  "owner.handover",
+];
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** One typed change of the members, the roles or the grants of a model. */
@@ -28,14 +38,19 @@ export type PeopleChange =
   | { readonly kind: "member.set"; readonly workspace: string; readonly person: string; readonly role: MemberRole }
   /** The membership of the person in the workspace stops. */
   | { readonly kind: "member.remove"; readonly workspace: string; readonly person: string }
-  /** The workspace `from` gets the access in the workspace `to`. The grant replaces the grant of the same pair. */
+  /** The workspace `from` gets the access in the workspace `to`. The grant replaces the grant of the same pair. With no `why`, the reason of the old grant stays. */
   | { readonly kind: "grant.set"; readonly from: string; readonly to: string; readonly access: readonly GrantAccess[]; readonly why?: string | undefined }
-  /** The grant of the pair stops. */
+  /** The grant of the pair stops. When `from` is then a second join of its sides, it gets the other join as its parent (`nestJoin`). */
   | { readonly kind: "grant.revoke"; readonly from: string; readonly to: string }
   /** The model gets the role, or the role replaces the role of the same id. `workspace` is one workspace where the role applies: the event of the change goes there. */
   | { readonly kind: "role.set"; readonly workspace: string; readonly role: Role }
   /** The role with the id `role` stops. No member can have it. `workspace` is one workspace where the role applies. */
-  | { readonly kind: "role.remove"; readonly workspace: string; readonly role: string };
+  | { readonly kind: "role.remove"; readonly workspace: string; readonly role: string }
+  /**
+   * The person takes the place of the owner `from` in the workspace, in one step. The membership of `from` stops, and `from`
+   * is no longer the priority. A home of `from` in the workspace goes away. Thus a workspace with one member, for example the fallback, can get another owner.
+   */
+  | { readonly kind: "owner.handover"; readonly workspace: string; readonly from: string; readonly person: string };
 
 /**
  * The proof of a step-up that the host verified: a passkey assertion of `person` at the time `at`, in milliseconds since the epoch.
@@ -60,8 +75,13 @@ export interface ChangeRequest {
   readonly change: PeopleChange;
   /** The step-up of the request. Absent: no step-up. */
   readonly stepUp?: StepUp | undefined;
-  /** The time of the check, in milliseconds since the epoch. */
+  /** The time of the check, in milliseconds since the epoch. A time that is not a finite number refuses the change. */
   readonly now: number;
+  /**
+   * True: the actor must read the source of a new grant. An unknown source and a source that the actor does not read then give one answer.
+   * Thus the answer does not tell if a workspace exists. Absent: each workspace of the model can be the source.
+   */
+  readonly readableSource?: boolean | undefined;
 }
 
 /**
@@ -71,22 +91,34 @@ export interface ChangeRequest {
  * - `model`: the model before the change has a problem, or the next model has a problem.
  * - `self-raise`: the actor asks for a higher role for their own membership, or for a definition that gives their own role a new right.
  * - `right`: the actor does not have the right that the change needs.
- * - `step-up`: the actor is not an owner of the workspace, or the request has no recent passkey step-up of the actor.
+ * - `owner`: the actor has the right through a custom role, but is not an owner of the workspace. A passkey does not help.
+ * - `step-up`: the request has no recent passkey step-up of the actor. The actor confirms, then sends the change again.
  */
-export const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up"] = ["model", "actor", "self-raise", "right", "step-up"];
+export const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up", "owner"] = ["model", "actor", "self-raise", "right", "step-up", "owner"];
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
 /** The state that a change replaces: the member, the grant or the role before the change. Null: there was none. */
 export type ChangeBefore = Member | Grant | Role | null;
 
+/** A record grant whose state changes with a change of the owners of its home. The removal of an owner can make a grant active that this owner did not approve. */
+export interface RecordGrantChange {
+  readonly record: RecordRef;
+  readonly home: string;
+  readonly grantee: string;
+  readonly before: RecordGrantState;
+  readonly after: RecordGrantState;
+}
+
 /**
  * The decision of a change.
  *
  * - `ok: true`: the guard accepts the change. `changed` is false when the next model is the same as the model before.
- * - `ok: false`: the guard refuses the change for `code`. `problems` gives the new problems of the next model.
+ * - `ok: false`: the guard refuses the change for `code`. `problems` gives each problem of the model or of the next model.
+ *   A problem line can name each person, login and workspace of the model. Thus a host does not give the lines to each caller.
+ * - `recordGrants` gives each record grant whose state changes. Absent: no state changes.
  */
 export type ChangeDecision =
-  | { readonly ok: true; readonly changed: boolean; readonly model: WorkspaceModel; readonly workspace: string; readonly right: Right; readonly before: ChangeBefore }
+  | { readonly ok: true; readonly changed: boolean; readonly model: WorkspaceModel; readonly workspace: string; readonly right: Right; readonly before: ChangeBefore; readonly recordGrants?: readonly RecordGrantChange[] | undefined }
   | { readonly ok: false; readonly code: RefusalCode; readonly why: string; readonly workspace: string; readonly problems?: readonly string[] | undefined };
 
 /**
@@ -147,6 +179,7 @@ export function changeBefore(model: WorkspaceModel, change: PeopleChange): Chang
     const id = change.kind === "role.set" ? change.role.id : change.role;
     return model.memberRoles?.find((role) => role.id === id) ?? null;
   }
+  if (change.kind === "owner.handover") return workspaceById(model, change.workspace)?.members.find((member) => member.person === change.from) ?? null;
   return model.grants.find((grant) => grant.from === change.from && grant.to === change.to) ?? null;
 }
 
@@ -170,21 +203,23 @@ export function applyChange(model: WorkspaceModel, change: PeopleChange): Worksp
         if (workspace.id !== change.workspace) return workspace;
         if (change.kind === "member.remove") return { ...workspace, members: workspace.members.filter((member) => member.person !== change.person) };
         const index = workspace.members.findIndex((member) => member.person === change.person);
-        const member: Member = { person: change.person, role: change.role };
-        // The member keeps its place in the list, so the order of the members stays stable
+        // The member keeps its place in the list and the fields of the host, so the order of the members stays stable
+        const member: Member = { ...workspace.members[index], person: change.person, role: change.role };
         const members = index < 0 ? [...workspace.members, member] : workspace.members.map((item, at) => (at === index ? member : item));
         return { ...workspace, members };
       });
       return { ...model, workspaces };
     }
     case "grant.set": {
-      const grant: Grant = { from: change.from, to: change.to, access: [...change.access], ...(change.why !== undefined ? { why: change.why } : {}) };
       const index = model.grants.findIndex((item) => item.from === change.from && item.to === change.to);
+      const why = change.why ?? model.grants[index]?.why;
+      const grant: Grant = { from: change.from, to: change.to, access: [...change.access], ...(why !== undefined ? { why } : {}) };
       const grants = index < 0 ? [...model.grants, grant] : model.grants.map((item, at) => (at === index ? grant : item));
       return { ...model, grants };
     }
     case "grant.revoke":
-      return { ...model, grants: model.grants.filter((grant) => grant.from !== change.from || grant.to !== change.to) };
+      // A rule about the form of the join tree must not hold an access open, so the same step nests the join
+      return nestJoin({ ...model, grants: model.grants.filter((grant) => grant.from !== change.from || grant.to !== change.to) }, change.from);
     case "role.set": {
       const roles = model.memberRoles ?? [];
       const role = roleRecord(change.role);
@@ -193,13 +228,54 @@ export function applyChange(model: WorkspaceModel, change: PeopleChange): Worksp
     }
     case "role.remove":
       return { ...model, memberRoles: (model.memberRoles ?? []).filter((role) => role.id !== change.role) };
+    case "owner.handover":
+      return handover(model, change.workspace, change.from, change.person);
   }
+}
+
+/** This function gives the model where `person` has the place of the owner `from` in the workspace. */
+function handover(model: WorkspaceModel, id: string, from: string, person: string): WorkspaceModel {
+  if (from === person || !isOwner(model, from, id)) return model;
+  const workspaces = model.workspaces.map((workspace) => {
+    if (workspace.id !== id) return workspace;
+    const members = workspace.members.filter((member) => member.person !== person).map((member): Member => (member.person === from ? { person, role: "owner" } : member));
+    return { ...workspace, members, ...(workspace.priority === from ? { priority: person } : {}) };
+  });
+  const people = model.people.map((one) => {
+    if (one.id !== from || one.home !== id) return one;
+    const { home: _gone, ...rest } = one;
+    return rest;
+  });
+  return { ...model, people, workspaces };
+}
+
+/** This function gives the JSON text of each record, sorted. Thus the order of the records makes no difference. */
+function sortedTexts(records: readonly unknown[]): string[] {
+  return records.map((record) => JSON.stringify(record)).sort();
+}
+
+/** This function gives the rights of a model as one text. The members, the roles, the grants and their lists are sets, so their order does not count. */
+function rightsText(model: WorkspaceModel): string {
+  const list = (values: readonly string[] | undefined): readonly string[] | null => (values === undefined ? null : [...values].sort());
+  return JSON.stringify([
+    sortedTexts(model.workspaces.flatMap((workspace) => workspace.members.map((member) => [workspace.id, member.person, member.role]))),
+    sortedTexts((model.memberRoles ?? []).map((role) => [role.id, role.title, list(role.rights), list(role.includes), list(role.workspaces)])),
+    sortedTexts(model.grants.map((grant) => [grant.from, grant.to, list(grant.access), grant.why ?? null])),
+  ]);
 }
 
 /** This function tells if two models have the same members, roles and grants. The guard uses it to find a change with no effect. */
 function sameRights(a: WorkspaceModel, b: WorkspaceModel): boolean {
-  const rights = (model: WorkspaceModel): string => JSON.stringify([model.workspaces.map((workspace) => workspace.members), (model.memberRoles ?? []).map(roleRecord), model.grants]);
-  return rights(a) === rights(b);
+  return rightsText(a) === rightsText(b);
+}
+
+/** This function gives each record grant whose state is different in the two models. */
+function recordGrantChanges(model: WorkspaceModel, next: WorkspaceModel): RecordGrantChange[] {
+  return recordGrantsOf(model).flatMap((grant) => {
+    const before = recordGrantState(model, grant);
+    const after = recordGrantState(next, grant);
+    return before === after ? [] : [{ record: grant.record, home: grant.home, grantee: grant.grantee, before, after }];
+  });
 }
 
 /**
@@ -208,14 +284,16 @@ function sameRights(a: WorkspaceModel, b: WorkspaceModel): boolean {
  */
 function raisesActor(model: WorkspaceModel, actor: string, change: PeopleChange): boolean {
   const mine = memberships(model, actor);
-  if (change.kind === "member.set") return change.person === actor && rank(model, change.role, change.workspace) > rank(model, mine.get(change.workspace), change.workspace);
+  const given = change.kind === "member.set" ? change.role : change.kind === "owner.handover" ? "owner" : undefined;
+  if ((change.kind === "member.set" || change.kind === "owner.handover") && change.person === actor) return rank(model, given, change.workspace) > rank(model, mine.get(change.workspace), change.workspace);
   if (change.kind !== "role.set") return false;
   const next = applyChange(model, change);
   return [...mine].some(([workspace, role]) => WORKSPACE_RIGHTS.all.some((right) => roleGives(next, role, workspace, right) && !roleGives(model, role, workspace, right)));
 }
 
-/** This function gives the reason that a change of a role does not fit its workspace or its role, or undefined. */
-function roleChangeProblem(model: WorkspaceModel, change: PeopleChange, workspaces: readonly string[]): string | undefined {
+/** This function gives the reason that a change does not fit the workspace, the role or the owner that it names, or undefined. */
+function misfitProblem(model: WorkspaceModel, change: PeopleChange, workspaces: readonly string[]): string | undefined {
+  if (change.kind === "owner.handover") return isOwner(model, change.from, change.workspace) ? undefined : `"${change.from}" is not an owner of "${change.workspace}". Name the owner who leaves.`;
   if (change.kind !== "role.set" && change.kind !== "role.remove") return undefined;
   const id = change.kind === "role.set" ? change.role.id : change.role;
   if (MEMBER_ROLES.some((role) => role === id)) return `The role "${id}" is built in, and no change can edit it. Use another id.`;
@@ -225,25 +303,22 @@ function roleChangeProblem(model: WorkspaceModel, change: PeopleChange, workspac
   return undefined;
 }
 
-/**
- * This function gives the reason that a step-up does not hold, or undefined when it holds.
- * The caller checks the right of the actor first. A custom role can give that right, so the check of the owner is here.
- * It comes before the check of the passkey. Thus a person who cannot confirm the change gets no request for a passkey.
- */
-function stepUpProblem(model: WorkspaceModel, actor: string, workspace: string, stepUp: StepUp | undefined, now: number): string | undefined {
-  if (!isOwner(model, actor, workspace)) return `Only an owner of "${workspace}" can confirm a change of its rights.`;
+/** This function gives the reason that a step-up does not hold, or undefined when it holds. */
+function stepUpProblem(actor: string, stepUp: StepUp | undefined, now: number): string | undefined {
+  if (!Number.isFinite(now)) return "The time of the check is not a time, so no step-up holds. Correct the clock of the host.";
   if (stepUp === undefined) return "A change of rights needs a passkey step-up. Confirm with a passkey, then send the change again.";
   if (stepUp.method !== "passkey") return `The step-up method "${String(stepUp.method)}" is not a passkey. Confirm with a passkey.`;
   if (stepUp.person !== actor) return "The step-up is of another person. The actor of the change must confirm with their own passkey.";
   if (!Number.isFinite(stepUp.at) || stepUp.at > now + STEP_UP_MAX_SKEW_MS) return "The time of the step-up is after the time of the check. Confirm with a passkey again.";
-  if (now - stepUp.at > STEP_UP_MAX_AGE_MS) return `The step-up is older than ${STEP_UP_MAX_AGE_MS / 60_000} minutes. Confirm with a passkey again.`;
+  // A comparison that fails refuses the step-up
+  if (!(now - stepUp.at <= STEP_UP_MAX_AGE_MS)) return `The step-up is older than ${STEP_UP_MAX_AGE_MS / 60_000} minutes. Confirm with a passkey again.`;
   return undefined;
 }
 
 /**
  * This function decides a change against the model before the change, and gives the next model.
  * A caller writes the next model only when `ok` is true. The checks come in this order.
- * The order is the actor, the model, a raise of the own role, the right of the actor, the step-up and the next model.
+ * The order is the actor, the model, a raise of the own role and the right of the actor. Then come the owner, the step-up and the next model.
  */
 export function checkChange(model: WorkspaceModel, request: ChangeRequest): ChangeDecision {
   const { actor, change } = request;
@@ -265,17 +340,23 @@ export function checkChange(model: WorkspaceModel, request: ChangeRequest): Chan
   if (!workspaces.every((id) => canIn(model, right, id, personSubject(actor)))) {
     return refuse("right", `The change needs the right "${right}" on each workspace where the role applies, before and after the change. Name only workspaces that you own.`);
   }
+  // A custom role can give the right, so the check of the owner is here. It comes before the check of the passkey:
+  // a person who cannot confirm the change gets no request for a passkey
   for (const id of new Set([workspace, ...workspaces])) {
-    const stepUp = stepUpProblem(model, actor, id, request.stepUp, request.now);
-    if (stepUp !== undefined) return refuse("step-up", stepUp);
+    if (!isOwner(model, actor, id)) return refuse("owner", `Only an owner of "${id}" can confirm a change of its rights.`);
   }
-  const misfit = roleChangeProblem(model, change, workspaces);
+  const stepUp = stepUpProblem(actor, request.stepUp, request.now);
+  if (stepUp !== undefined) return refuse("step-up", stepUp);
+  if (request.readableSource === true && change.kind === "grant.set" && !readable(model, actor).has(change.from)) {
+    return refuse("model", `"${change.from}" is not a workspace that you read. Name a source that you read.`);
+  }
+  const misfit = misfitProblem(model, change, workspaces);
   if (misfit !== undefined) return refuse("model", misfit);
   const next = applyChange(model, change);
-  const seen = new Set(before);
-  const problems = modelProblems(next).filter((problem) => !seen.has(problem));
+  const problems = modelProblems(next);
   if (problems.length > 0) return refuse("model", "The change gives the model a problem. Change the request.", problems);
-  return { ok: true, changed: !sameRights(model, next), model: next, workspace, right, before: changeBefore(model, change) };
+  const recordGrants = recordGrantChanges(model, next);
+  return { ok: true, changed: !sameRights(model, next), model: next, workspace, right, before: changeBefore(model, change), ...(recordGrants.length > 0 ? { recordGrants } : {}) };
 }
 
 /** The answer of `explainRight`: the decision of the engine and the facts that give it. */
@@ -294,12 +375,16 @@ export interface RightExplanation {
   readonly why: string;
 }
 
-/** This function tells why a person has or does not have a right in a workspace. The engine gives the decision, and the role gives the why. */
-export function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string): RightExplanation {
+/**
+ * This function tells why a person has or does not have a right in a workspace. The engine gives the decision, and the role gives the why.
+ * With `viewer`, the person who reads the answer, an unknown person and a person who is not a member get the same words.
+ * Thus the answer does not tell the viewer if a person exists. Without it, the answer names an unknown person as unknown.
+ */
+export function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string, viewer?: string): RightExplanation {
   const ok = canIn(model, right, workspace, personSubject(person));
   const base = { person, right, workspace, ok };
   if (workspaceById(model, workspace) === undefined) return { ...base, roleRights: [], rights: [], why: `"${workspace}" is not a workspace of the model.` };
-  if (!model.people.some((item) => item.id === person)) return { ...base, roleRights: [], rights: [], why: `"${person}" is not a person of the model.` };
+  if (viewer === undefined && !model.people.some((item) => item.id === person)) return { ...base, roleRights: [], rights: [], why: `"${person}" is not a person of the model.` };
   const role = memberships(model, person).get(workspace);
   if (role === undefined) {
     return { ...base, roleRights: [], rights: [], why: `"${person}" is not a member of "${workspace}". A person gets a right only through a membership. A grant gives a person no right.` };
@@ -376,15 +461,23 @@ export interface PeopleEvent {
   readonly before: ChangeBefore;
   /** Each workspace where the role of a role change applies, before or after the change. Absent: a change of a member or a grant, which has one workspace. */
   readonly workspaces?: readonly string[] | undefined;
+  /** Each record grant whose state changes with the change (`ChangeDecision`). Absent: no state changes. */
+  readonly recordGrants?: readonly RecordGrantChange[] | undefined;
   /** The W3C `traceparent` of the span of the change. Absent: the change had no recorded span. */
   readonly traceparent?: string | undefined;
 }
 
 /**
  * This function gives the event of an accepted change. `workspaces` is the result of `changeWorkspaces` for the model before
- * the change. The event of a role change holds it.
+ * the change. The event of a role change holds it. `recordGrants` is the field of the decision.
  */
-export function changeEvent(request: ChangeRequest & { readonly actor: string }, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent {
+export function changeEvent(
+  request: ChangeRequest & { readonly actor: string },
+  before: ChangeBefore,
+  traceparent?: string,
+  workspaces?: readonly string[],
+  recordGrants?: readonly RecordGrantChange[],
+): PeopleEvent {
   const ofRole = request.change.kind === "role.set" || request.change.kind === "role.remove";
   return {
     type: `${CHANGE_EVENT_PREFIX}${request.change.kind}`,
@@ -394,6 +487,7 @@ export function changeEvent(request: ChangeRequest & { readonly actor: string },
     change: request.change,
     before,
     ...(ofRole && workspaces !== undefined ? { workspaces } : {}),
+    ...(recordGrants !== undefined && recordGrants.length > 0 ? { recordGrants } : {}),
     ...(traceparent !== undefined ? { traceparent } : {}),
   };
 }

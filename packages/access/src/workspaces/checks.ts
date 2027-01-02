@@ -16,9 +16,12 @@
  * Each decision comes from the engine (policy.ts). The model gives only the order of the results and the words of each reason.
  */
 
+import { ALL } from "./ids.js";
 import { workspaceById, type GrantAccess, type Grant, type WorkspaceModel } from "./model.js";
 import { canIn, personSubject, workspaceSubject } from "./policy.js";
 import type { MemberRole } from "./roles.js";
+
+export { ALL } from "./ids.js";
 
 const NO_ROLES: ReadonlyMap<string, MemberRole> = new Map();
 const roleIndex = new WeakMap<WorkspaceModel, ReadonlyMap<string, ReadonlyMap<string, MemberRole>>>();
@@ -40,7 +43,7 @@ function rolesOfModel(model: WorkspaceModel): ReadonlyMap<string, ReadonlyMap<st
   return index;
 }
 
-/** This function gives the role of a person in each workspace where the person is a member. A page shows it. The checks do not use it. */
+/** This function gives the role of a person in each workspace where the person is a member. A page shows it. The guard of a change also reads it, for the role of the actor. The checks of this file do not use it. */
 export function memberships(model: WorkspaceModel, person: string | undefined): ReadonlyMap<string, MemberRole> {
   return person === undefined ? NO_ROLES : (rolesOfModel(model).get(person) ?? NO_ROLES);
 }
@@ -61,9 +64,6 @@ export function writable(model: WorkspaceModel, person: string | undefined): Rea
   const subject = personSubject(person);
   return new Set(workspaceIds(model).filter((id) => canIn(model, "write", id, subject)));
 }
-
-/** The choice of a person on the switcher: one workspace, or `all` of the workspaces of the person. */
-export const ALL = "all";
 
 /**
  * This function gives the selection of a person: the workspaces that the pages show. `all`, an absent choice and a choice that
@@ -128,9 +128,40 @@ export function pickWorkspace(model: WorkspaceModel, person: string | undefined,
   return { problem: choices.length > 0 ? `You do not write the workspace "${pick}". Pick one of ${choices.join(", ")}.` : `You do not write the workspace "${pick}".` };
 }
 
+const readerIndex = new WeakMap<WorkspaceModel, Map<string, ReadonlySet<string>>>();
+
+/** This function gives the people who read one workspace, once for each model and workspace. An unknown workspace has no reader. */
+function workspaceReaders(model: WorkspaceModel, id: string): ReadonlySet<string> {
+  if (workspaceById(model, id) === undefined) return new Set();
+  let index = readerIndex.get(model);
+  if (index === undefined) readerIndex.set(model, (index = new Map()));
+  let readers = index.get(id);
+  if (readers === undefined) index.set(id, (readers = new Set(model.people.map((person) => person.id).filter((person) => canRead(model, person, [id])))));
+  return readers;
+}
+
 /** This function gives the people who read a record with the labels `labels`: the intersection of the readers of each label. */
 export function readersOf(model: WorkspaceModel, labels: readonly string[]): ReadonlySet<string> {
-  return new Set(model.people.map((person) => person.id).filter((person) => canRead(model, person, labels)));
+  const [first, ...others] = [...new Set(labels)].map((label) => workspaceReaders(model, label));
+  return new Set([...(first ?? [])].filter((person) => others.every((readers) => readers.has(person))));
+}
+
+/**
+ * This function gives the people who read the workspace `target`, but not a record with the labels `labels`.
+ * A move of the record into the target shows them data that they did not read before.
+ */
+export function newReaders(model: WorkspaceModel, labels: readonly string[], target: string): readonly string[] {
+  const before = readersOf(model, labels);
+  return [...workspaceReaders(model, target)].filter((person) => !before.has(person));
+}
+
+const grantIndex = new WeakMap<WorkspaceModel, ReadonlyMap<string, Grant>>();
+
+/** This function gives the grant of a pair, or undefined. The index is made once for each model, and the first grant of a pair wins. */
+function grantOf(model: WorkspaceModel, from: string, to: string): Grant | undefined {
+  let index = grantIndex.get(model);
+  if (index === undefined) grantIndex.set(model, (index = new Map([...model.grants].reverse().map((grant) => [`${grant.from}\u0000${grant.to}`, grant] as const))));
+  return index.get(`${from}\u0000${to}`);
 }
 
 /** The decision of a check of access between workspaces. */
@@ -150,7 +181,7 @@ export function canAccess(model: WorkspaceModel, from: string, access: GrantAcce
   if (workspaceById(model, from) === undefined) return { ok, why: `"${from}" is not a workspace.` };
   if (workspaceById(model, target) === undefined) return { ok, why: `"${target}" is not a workspace.` };
   if (from === target) return { ok, why: `A workspace ${access}s itself.` };
-  const grant = model.grants.find((item) => item.from === from && item.to === target);
+  const grant = grantOf(model, from, target);
   if (grant === undefined) return { ok, why: `"${from}" has no grant in "${target}".` };
   if (!ok) return { ok, why: `The grant of "${from}" in "${target}" gives ${grant.access.join(" and ")}, not ${access}.`, grant };
   return { ok, why: `The grant of "${from}" in "${target}" gives ${access}${grant.why === undefined ? "." : `: ${grant.why}`}`, grant };
@@ -205,11 +236,9 @@ export interface FlowRow {
 export function flowTable(model: WorkspaceModel): readonly FlowRow[] {
   const rows: FlowRow[] = [];
   for (const source of model.workspaces) {
-    const readers = readersOf(model, [source.id]);
     for (const target of model.workspaces) {
       if (target.id === source.id) continue;
-      const widens = [...readersOf(model, [target.id])].filter((person) => !readers.has(person));
-      rows.push({ source: source.id, target: target.id, paths: flowPaths(model, source.id, target.id), widens });
+      rows.push({ source: source.id, target: target.id, paths: flowPaths(model, source.id, target.id), widens: newReaders(model, [source.id], target.id) });
     }
   }
   return rows;

@@ -22,10 +22,10 @@
 import { isRecord, readText } from "@mark1russell7/optional/read";
 import type { AccessSubject, Right } from "@procedures/access";
 import {
-  ACCESS,
   personSubject,
-  RECORD_KINDS,
+  RECORD_ID_MAX,
   recordAccess,
+  recordGrantProblems as engineProblems,
   recordGrantState,
   recordLists,
   recordScope,
@@ -42,8 +42,7 @@ import {
 import { archivedWords, isArchived } from "./archive.js";
 import { ownersOf, recordGrantsIn, textsOf, type Access, type GrantApproval, type RecordGrant, type RecordGrantModel, type RecordView } from "./types.js";
 
-/** The longest id of a shared record. */
-export const RECORD_ID_MAX = 200;
+export { RECORD_ID_MAX };
 
 /** The longest reason of a record grant. */
 export const RECORD_WHY_MAX = 500;
@@ -51,8 +50,6 @@ export const RECORD_WHY_MAX = 500;
 /** The most columns that a view names. */
 export const VIEW_COLUMNS_MAX = 40;
 
-// A record id is printable text with no control character. A file path can have "/" and ":".
-const RECORD_ID = /^[^\u0000-\u001f\u007f]+$/;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 
 /** This function tells if two grants name the same record of the same home for the same grantee. */
@@ -135,28 +132,17 @@ function viewFormProblem(grant: Pick<RecordGrant, "record" | "access" | "view">)
   return new Set(view.columns).size === (view.columns?.length ?? 0) ? undefined : "a view names a column two times.";
 }
 
-/** This function gives each problem of the record grants of a model, one line each. An empty list means good record grants. A waiting grant is no problem. */
+/** This function gives the problem of the view of each record grant of a model, one line each. `modelProblems` of the access engine does not know a view. */
+export function viewProblems(model: RecordGrantModel): string[] {
+  return recordGrantsIn(model).flatMap((grant) => {
+    const problem = viewFormProblem(grant);
+    return problem === undefined ? [] : [`record grant of the ${grant.record.kind} "${grant.record.id}" of "${grant.home}" to "${grant.grantee}": ${problem}`];
+  });
+}
+
+/** This function gives each problem of the record grants of a model, with their views, one line each. An empty list means good record grants. A waiting grant is no problem. */
 export function recordGrantProblems(model: RecordGrantModel): string[] {
-  const problems: string[] = [];
-  const seen: RecordGrant[] = [];
-  for (const grant of recordGrantsIn(model)) {
-    const name = `record grant of the ${grant.record.kind} "${grant.record.id}" of "${grant.home}" to "${grant.grantee}"`;
-    if (!(RECORD_KINDS as readonly string[]).includes(grant.record.kind)) problems.push(`${name}: the kind "${grant.record.kind}" is not ${RECORD_KINDS.join(", ")}.`);
-    if (!RECORD_ID.test(grant.record.id) || grant.record.id.length > RECORD_ID_MAX) problems.push(`${name}: the id of a record is 1 to ${RECORD_ID_MAX} characters with no control character.`);
-    if (workspaceById(model, grant.home) === undefined) problems.push(`${name}: "${grant.home}" is not a workspace.`);
-    if (workspaceById(model, grant.grantee) === undefined) problems.push(`${name}: "${grant.grantee}" is not a workspace.`);
-    if (grant.home === grant.grantee) problems.push(`${name}: the people of a workspace already read its records. Remove the grant.`);
-    if (grant.home === model.labels.fallback) problems.push(`${name}: no grant can open a record of the fallback of the label rules, so that a missed rule hides a record.`);
-    if (grant.access.length === 0) problems.push(`${name}: give at least one access (${ACCESS.join(", ")}), or remove the grant.`);
-    for (const access of grant.access) if (!(ACCESS as readonly string[]).includes(access)) problems.push(`${name}: the access "${access}" is not ${ACCESS.join(" or ")}.`);
-    if (new Set(grant.access).size !== grant.access.length) problems.push(`${name}: an access is there two times.`);
-    const view = viewFormProblem(grant);
-    if (view !== undefined) problems.push(`${name}: ${view}`);
-    if (!ISO_TIME.test(grant.at)) problems.push(`${name}: give "at" as an ISO time in UTC.`);
-    if (seen.some((one) => sameRecordGrant(one, grant))) problems.push(`${name}: the grant is there two times. Keep one grant for each record and grantee.`);
-    seen.push(grant);
-  }
-  return problems;
+  return [...engineProblems(model), ...viewProblems(model)];
 }
 
 // =============================================================================

@@ -1,23 +1,25 @@
 // The procedures access.people.*: the calls in process, the store, the event of each change and its span, counts and log records.
 import { captureTelemetry, type OwnSdkTelemetryCapture } from "@mark1russell7/rigor-testkit/otel";
-import { context, SpanStatusCode } from "@opentelemetry/api";
+import { context, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   ACCESS_ATTRIBUTES,
   CHANGE_COUNT,
+  CHANGE_DURATION,
   ACCESS_SCOPE,
   CHANGE_SPAN,
   createPeopleModule,
   PEOPLE_MODULE_NAME,
   PeopleChangeError,
+  traceparentOf,
   type PeopleCaller,
   type PeopleChangeOutput,
   type PeopleCommit,
   type PeopleStore,
 } from "./index.js";
-import { memberships, type WorkspaceModel } from "./workspaces/index.js";
+import { memberships, modelProblems, type WorkspaceModel } from "./workspaces/index.js";
 
 const MODEL: WorkspaceModel = {
   people: [
@@ -56,9 +58,9 @@ function caller(person: string | undefined, stepUp = true): PeopleCaller {
   return { person, ...(stepUp && person !== undefined ? { stepUp: { person, method: "passkey", at: NOW - 1000 } } : {}) };
 }
 
-function setup(who: PeopleCaller) {
-  const { state, store } = memoryStore(MODEL);
-  const registry = createRegistry(createPeopleModule({ store, callerOf: () => who, now: () => NOW }));
+function setup(who: PeopleCaller, model: WorkspaceModel = MODEL, options: { readableSource?: boolean } = {}) {
+  const { state, store } = memoryStore(model);
+  const registry = createRegistry(createPeopleModule({ store, callerOf: () => who, now: () => NOW, ...options }));
   const call = async <T>(path: string, input: unknown): Promise<T> => outputValue((await invokePath(["access", "people", ...path.split(".")], input, { registry })) as never) as Promise<T>;
   return { state, call };
 }
@@ -86,7 +88,7 @@ describe("the module of the procedures", () => {
     const module = createPeopleModule({ store: memoryStore(MODEL).store, callerOf: () => caller("ada") });
     expect(module.name).toBe(PEOPLE_MODULE_NAME);
     expect(module.procedures.map((item) => item.path.join(".")).sort()).toEqual(
-      ["check", "explain", "grant.revoke", "grant.set", "list", "member.remove", "member.set", "role.remove", "role.set"].map((name) => `access.people.${name}`),
+      ["check", "explain", "grant.revoke", "grant.set", "list", "member.remove", "member.set", "owner.handover", "role.remove", "role.set"].map((name) => `access.people.${name}`),
     );
   });
 });
@@ -187,7 +189,165 @@ describe("the procedures access.people.*", () => {
   });
 });
 
+describe("the stored model of the host", () => {
+  const BAD: WorkspaceModel = { ...MODEL, people: MODEL.people.map((person) => (person.id === "dot" ? { ...person, home: "gone", identities: ["dot", "ben"] } : person)) };
+
+  it("gives no answer about rights from a model with a problem, and names no record", async () => {
+    expect(modelProblems(BAD).length).toBeGreaterThan(0);
+    for (const [path, input] of [["list", {}], ["explain", { right: "read", workspace: "lab" }]] as const) {
+      const error = (await setup(caller("ada", false), BAD).call(path, input).catch((reason: unknown) => reason)) as Error;
+      expect(error).toMatchObject({ code: "INTERNAL_ERROR" });
+      expect(error.message).toContain("The stored model has a problem");
+      expect(error.message).not.toMatch(/gone|dot|ben/u);
+    }
+  });
+
+  it("shows each problem to an owner of each workspace, and to another caller no line that names a record that the caller does not read", async () => {
+    const problemsOf = async (who: string) => {
+      const answer = await setup(caller(who), BAD).call<{ problems: string[] }>("check", { kind: "grant.set", from: "lab", to: "vault", access: ["read"] });
+      return answer.problems;
+    };
+    expect(await problemsOf("ada")).toEqual(modelProblems(BAD));
+    const ben = await problemsOf("ben");
+    expect(ben).toEqual(["Some problems name records that you do not read. Ask an owner of each workspace."]);
+  });
+
+  it("hides the lines of an id of a wrong form, of a role that the caller does not read, and each line of a model of a wrong form", async () => {
+    const problemsOf = async (who: string | undefined, model: WorkspaceModel) => (await setup(caller(who), model).call<{ problems: string[] }>("check", { kind: "grant.revoke", from: "lab", to: "vault" })).problems;
+    const hidden = "Some problems name records that you do not read. Ask an owner of each workspace.";
+    const odd: WorkspaceModel = { ...MODEL, workspaces: [...MODEL.workspaces, { id: "Bad Id", title: "Bad", members: [{ person: "ada", role: "owner" }], budget: { share: 0 } }] };
+    expect(await problemsOf("ben", odd)).toEqual([hidden]);
+    const roles: WorkspaceModel = { ...MODEL, memberRoles: [{ id: "spy", title: "Spy", rights: ["fly"], workspaces: ["vault"] }, { id: "clerk", title: "Clerk", rights: ["fly"], workspaces: ["lab"] }] };
+    expect(await problemsOf("ben", roles)).toEqual([expect.stringContaining('role "clerk"'), hidden]);
+    const broken = { ...MODEL, grants: null } as unknown as WorkspaceModel;
+    expect(await problemsOf("ada", broken)).toEqual([hidden]);
+    const shares: WorkspaceModel = { ...MODEL, workspaces: MODEL.workspaces.map((workspace) => ({ ...workspace, budget: { share: 40 } })) };
+    // This line names no record, so each person of the model reads it
+    expect(await problemsOf("ben", shares)).toEqual(modelProblems(shares));
+  });
+
+  it("gives the problem lines in the message and in the field of the error", async () => {
+    const error = (await setup(caller("ada")).call("member.remove", { workspace: "lab", person: "ada" }).catch((reason: unknown) => reason)) as PeopleChangeError;
+    const line = 'workspace "lab": give the workspace at least one owner.';
+    expect(error.problems).toEqual([line]);
+    expect(error.why).not.toContain(line);
+    expect(error.message).toBe(`${error.why} ${line}`);
+  });
+});
+
+describe("the wire code of a refusal", () => {
+  it("asks for a new confirmation only when the step-up is missing", () => {
+    const codes = (["model", "actor", "self-raise", "right", "owner", "step-up", "stale"] as const).map((refusal) => {
+      const error = new PeopleChangeError(refusal, "why");
+      return [refusal, error.code, error.retryable];
+    });
+    expect(codes).toEqual([
+      ["model", "FORBIDDEN", false],
+      ["actor", "FORBIDDEN", false],
+      ["self-raise", "FORBIDDEN", false],
+      ["right", "FORBIDDEN", false],
+      ["owner", "FORBIDDEN", false],
+      ["step-up", "UNAUTHORIZED", false],
+      ["stale", "VERSION_CONFLICT", true],
+    ]);
+  });
+
+  it("is not a wrong step-up for an admin who is not an owner", async () => {
+    const model: WorkspaceModel = {
+      ...MODEL,
+      memberRoles: [{ id: "chief", title: "Chief", rights: ["admin"] }],
+      workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "lab" ? { ...workspace, members: [{ person: "ada", role: "owner" }, { person: "ben", role: "chief" }] } : workspace)),
+    };
+    await expect(setup(caller("ben"), model).call("member.set", { workspace: "lab", person: "dot", role: "reader" })).rejects.toMatchObject({ refusal: "owner", code: "FORBIDDEN" });
+  });
+});
+
+describe("the answer of a refusal as a value", () => {
+  it("gives the refusal with require false, and the same telemetry as the error", async () => {
+    const capture = startSdk();
+    const { state, call } = setup(caller("ben"));
+    expect(await call("member.set", { workspace: "lab", person: "ben", role: "owner", require: false })).toMatchObject({ changed: false, version: "1", event: null, refusal: { code: "self-raise", why: expect.any(String), problems: [] } });
+    expect(state.commits).toEqual([]);
+    const points = (await capture.metricPoints()).filter((point) => point.name === CHANGE_COUNT);
+    expect(points.map((point) => point.attributes[ACCESS_ATTRIBUTES.outcome])).toEqual(["refused"]);
+  });
+
+  it("gives a stale write as a value, and a failure of the store as an error", async () => {
+    const ada = setup(caller("ada"));
+    ada.state.stale = true;
+    const input = { workspace: "lab", person: "dot", role: "reader", require: false };
+    expect(await ada.call("member.set", input)).toMatchObject({ changed: false, refusal: { code: "stale" } });
+    const store: PeopleStore = { read: () => ({ model: MODEL, version: "1" }), commit: () => Promise.reject(new RangeError("disk full")) };
+    const registry = createRegistry(createPeopleModule({ store, callerOf: () => caller("ada"), now: () => NOW }));
+    await expect(invokePath(["access", "people", "member", "set"], input, { registry })).rejects.toThrow();
+  });
+});
+
+describe("the handover of an owner", () => {
+  it("changes the owner of a workspace with one member in one commit", async () => {
+    const { state, call } = setup(caller("ada"));
+    expect(await call("owner.handover", { workspace: "vault", from: "ada", person: "dot" })).toMatchObject({ changed: true, event: { type: "access.owner.handover", workspace: "vault", actor: "ada", before: { person: "ada", role: "owner" } } });
+    expect(state.commits).toHaveLength(1);
+    expect(memberships(state.model, "dot").get("vault")).toBe("owner");
+    expect(memberships(state.model, "ada").get("vault")).toBeUndefined();
+  });
+});
+
+describe("the options and the schemas of the procedures", () => {
+  it("names an unknown source of a grant as a source that the caller does not read, with readableSource", async () => {
+    const grant = { from: "gone", to: "lab", access: ["read"] };
+    await expect(setup(caller("ada"), MODEL, { readableSource: true }).call("grant.set", grant)).rejects.toMatchObject({ refusal: "model", message: expect.stringContaining("not a workspace that you read") });
+  });
+
+  it("has an output schema on each procedure, and the schema takes the answer with no loss", async () => {
+    const module = createPeopleModule({ store: memoryStore(MODEL).store, callerOf: () => caller("ada"), now: () => NOW });
+    for (const procedure of module.procedures) expect(procedure.output, procedure.path.join(".")).toBeDefined();
+    const schemaOf = (name: string) => module.procedures.find((item) => item.path.slice(2).join(".") === name)?.output as { parse(value: unknown): unknown };
+    const { call } = setup(caller("ada"));
+    for (const [name, input] of [
+      ["list", {}],
+      ["explain", { right: "read", workspace: "lab" }],
+      ["check", { kind: "member.remove", workspace: "lab", person: "ben" }],
+      ["check", { kind: "member.remove", workspace: "lab", person: "ada" }],
+      ["member.set", { workspace: "lab", person: "dot", role: "reader" }],
+      ["grant.set", { from: "vault", to: "lab", access: ["read"], why: "x" }],
+      ["grant.revoke", { from: "vault", to: "lab" }],
+      ["member.remove", { workspace: "lab", person: "ada", require: false }],
+    ] as const) {
+      const answer = await call(name, input);
+      expect(schemaOf(name).parse(answer), name).toEqual(answer);
+    }
+    expect(() => schemaOf("list").parse({ people: [] })).toThrow();
+  });
+});
+
 describe("the telemetry of a change", () => {
+  it("gives the traceparent of a span, and none without an SDK", async () => {
+    expect(traceparentOf(trace.getTracer("t").startSpan("no SDK"))).toBeUndefined();
+    startSdk();
+    const span = trace.getTracer("t").startSpan("x");
+    const { traceId, spanId } = span.spanContext();
+    expect(traceparentOf(span)).toBe(`00-${traceId}-${spanId}-01`);
+    span.end();
+  });
+
+  it("uses the clock of the host process when the options have none", async () => {
+    const registry = createRegistry(createPeopleModule({ store: memoryStore(MODEL).store, callerOf: () => ({ person: "ada", stepUp: { person: "ada", method: "passkey", at: Date.now() } }) }));
+    expect(await outputValue((await invokePath(["access", "people", "check"], { kind: "member.remove", workspace: "lab", person: "ben" }, { registry })) as never)).toMatchObject({ ok: true });
+  });
+
+  it("records the duration of each change in seconds", async () => {
+    const capture = startSdk();
+    const started = performance.now();
+    await setup(caller("ada")).call("member.set", { workspace: "lab", person: "dot", role: "reader" });
+    const limit = (performance.now() - started) / 1000;
+    const duration = (await capture.metricPoints()).find((point) => point.name === CHANGE_DURATION);
+    const value = duration?.value as { count: number; sum: number };
+    expect(value.count).toBe(1);
+    expect(value.sum).toBeGreaterThan(0);
+    expect(value.sum).toBeLessThanOrEqual(limit);
+  });
+
   it("gives each change a span, a count and an event with the trace of the span", async () => {
     const capture = startSdk();
     const { state, call } = setup(caller("ada"));

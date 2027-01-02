@@ -121,3 +121,24 @@ describe("the checks of the join tree", () => {
     expect(joinNotes(today)).toEqual([`workspace "prod-to-tech": the canonical join of prod, tech does not read and write prod, tech. A canonical join reads and writes each side: give it the full grants, or make a full join and make it the parent of "prod-to-tech".`]);
   });
 });
+
+describe("the work of the join check", () => {
+  /** A chain of `count` workspaces, each one the parent of the one before. `last` is the parent of the last one. */
+  const chain = (count: number, last?: string): WorkspaceModel =>
+    model(
+      Array.from({ length: count }, (_, at) => space(`s${at}`, at + 1 < count ? { parent: `s${at + 1}` } : last === undefined ? {} : { parent: last })),
+      [],
+    );
+
+  it("gives a long chain of parents no problem, and a loop behind a chain one line", () => {
+    expect(joinProblems(chain(5000))).toEqual([]);
+    const lines = joinProblems(chain(5000, "s4998"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("the parents make a loop");
+  });
+
+  it("gives two loops two lines", () => {
+    const two = model([space("a", { parent: "b" }), space("b", { parent: "a" }), space("c", { parent: "d" }), space("d", { parent: "c" })], []);
+    expect(joinProblems(two)).toHaveLength(2);
+  });
+});
