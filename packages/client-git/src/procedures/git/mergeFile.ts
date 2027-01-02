@@ -26,6 +26,9 @@ export function mergeFileOutcome(exitCode: number | null): "merged" | "conflict"
 /** This function tells if an exit code of `git merge-file` is a count of conflicts. That is an answer, so the span of git has no error. */
 export const isConflict = (exitCode: number): boolean => mergeFileOutcome(exitCode) === "conflict";
 
+/** The exit code of `git merge-file` for an input that it cannot merge, for example a binary file. A fatal error has a different code. */
+export const CANNOT_MERGE = 255;
+
 /** This function runs `git merge-file` on three texts and gives its end, with no throw. The texts go to a temporary folder. */
 export async function tryMergeFile({ ours, base, theirs, union = false }: Omit<GitMergeFileInput, "cwd">, options: GitRunOptions): Promise<GitTryResult> {
   const folder = await mkdtemp(join(tmpdir(), "procedures-git-merge-"));

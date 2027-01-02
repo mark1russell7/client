@@ -541,11 +541,14 @@ describe("git.join.check", () => {
     // This git ends on a signal at the merge of a change
     const bin = join(repos.repo, "..", "stopped-bin");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in "merge-file "*) kill -KILL $$;; esac\nPATH='${process.env["PATH"] ?? ""}' exec git "$@"\n`);
+    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in *"merge-file "*) kill -KILL $$;; esac\nPATH='${process.env["PATH"] ?? ""}' exec git "$@"\n`);
     chmodSync(join(bin, "git"), 0o755);
     const input = { target: "main", join: "joined", members: [{ head: "first" }] };
     await expect(checkJoin(input, { cwd: repos.repo, env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}` } })).rejects.toThrow("SIGKILL");
     expect((await checkJoin(input, { cwd: repos.repo })).members[0]?.lost).toEqual([]);
+    // A fatal error of git is no answer: git does not start with a style that it does not know
+    git(repos.repo, "config", "merge.conflictStyle", "other");
+    await expect(checkJoin(input, { cwd: repos.repo })).rejects.toThrow("unknown style 'other'");
   });
 
   it("reads more objects than one group has, and a group that passes the output limit of git", async () => {
@@ -737,16 +740,18 @@ describe("git.join.check", () => {
   });
 
   it("holds a line of a text file that became a binary file, and a dropped deletion of a file that the target renamed after the join", async () => {
-    start({ "notes.txt": text("note"), "old.ts": text("old") });
-    member("first", { "notes.txt": text("note").replace("compute(1)", "first(1)"), "old.ts": null });
-    member("last", { "notes.txt": `${text("note")}\0`, "old.ts": text("old").replace("compute(1)", "last(1)") });
+    start({ "notes.txt": text("note"), "old.ts": text("old"), "twin.ts": text("twin") });
+    member("first", { "notes.txt": text("note").replace("compute(1)", "first(1)"), "old.ts": null, "twin.ts": null });
+    member("last", { "notes.txt": `${text("note")}\0`, "old.ts": text("old").replace("compute(1)", "last(1)"), "twin.ts": `${text("twin")}last\n`, "like.ts": text("twin") });
     joinOf("last");
     expect(() => git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first")).toThrow();
-    git(repos.repo, "checkout", "-q", "last", "--", "notes.txt", "old.ts");
+    git(repos.repo, "checkout", "-q", "last", "--", "notes.txt", "old.ts", "twin.ts");
     git(repos.repo, "commit", "-q", "-m", "join first");
     squash();
     git(repos.repo, "mv", "old.ts", "new.ts");
     git(repos.repo, "commit", "-q", "-m", "rename");
+    // The target takes this deletion later, and the similar file is no new name of it
+    commit("delete", { "twin.ts": null });
     const result = await check({ members: [{ head: "first" }] });
     expect(result.members[0]?.lost).toEqual([
       { path: "notes.txt", lost: "content" },
