@@ -50,3 +50,6 @@ export { gitChangeNotes } from "./changeNotes.js";
 export { gitObjectsRead } from "./objects/read.js";
 export { gitMergeFile } from "./mergeFile.js";
 export { gitSharedTreeCheck } from "./sharedTree/check.js";
+export { gitHasChanges, gitHasStagedChanges, gitHasUnstagedChanges, gitHasUntrackedFiles, gitHasLocalCommits, gitIsClean } from "./predicates.js";
+export { gitWorktreeUnlink } from "./worktree/unlink.js";
+export { gitPushRepo } from "./push/repo.js";

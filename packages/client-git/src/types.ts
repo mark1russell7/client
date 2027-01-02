@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod";
+import { FULL_HASH } from "./full-hash.js";
 import type { BranchJoinResult } from "./join-branches.js";
 import type { JoinCheckResult } from "./join-check.js";
 
@@ -728,6 +729,20 @@ const statusFile = z.looseObject({
   staged: z.boolean().describe("True when the change is in the index"),
 });
 
+const diffFile = z.looseObject({
+  path: z.string().describe("The path of the file (for a rename, the new path)"),
+  from: z.string().optional().describe("For a rename, the old path"),
+  additions: z.number().describe("The added lines (0 for a binary file)"),
+  deletions: z.number().describe("The deleted lines (0 for a binary file)"),
+});
+
+const branchInfo = z.looseObject({
+  name: z.string().describe("The branch name"),
+  current: z.boolean().describe("True for the current branch"),
+  remote: z.boolean().describe("True for a remote-tracking branch"),
+  tracking: z.string().optional().describe("The upstream of the branch"),
+});
+
 export const GitStatusOutputSchema: z.ZodType<GitStatusOutput> = z.looseObject({
   branch: z.string().describe('The current branch ("HEAD" when detached)'),
   ahead: z.number().describe("The commits that the upstream does not have"),
@@ -774,14 +789,7 @@ export const GitCheckoutOutputSchema: z.ZodType<GitCheckoutOutput> = z.looseObje
 
 export const GitBranchOutputSchema: z.ZodType<GitBranchOutput> = z.looseObject({
   branches: z
-    .array(
-      z.looseObject({
-        name: z.string().describe("The branch name"),
-        current: z.boolean().describe("True for the current branch"),
-        remote: z.boolean().describe("True for a remote-tracking branch"),
-        tracking: z.string().optional().describe("The upstream of the branch"),
-      })
-    )
+    .array(branchInfo)
     .optional()
     .describe("The branches, for a list"),
   created: z.string().optional().describe("The branch that the call made"),
@@ -807,16 +815,7 @@ export const GitLogOutputSchema: z.ZodType<GitLogOutput> = z.looseObject({
 });
 
 export const GitDiffOutputSchema: z.ZodType<GitDiffOutput> = z.looseObject({
-  files: z
-    .array(
-      z.looseObject({
-        path: z.string().describe("The path of the file (for a rename, the new path)"),
-        from: z.string().optional().describe("For a rename, the old path"),
-        additions: z.number().describe("The added lines (0 for a binary file)"),
-        deletions: z.number().describe("The deleted lines (0 for a binary file)"),
-      })
-    )
-    .describe("The changed files"),
+  files: z.array(diffFile).describe("The changed files"),
   additions: z.number().describe("The added lines of all files"),
   deletions: z.number().describe("The deleted lines of all files"),
   diff: z.string().optional().describe("The text of the diff"),
@@ -1079,9 +1078,6 @@ export interface GitTreeWriteOutput {
   /** The removed paths that the base does not have. Such a path changes nothing */
   missing?: string[] | undefined;
 }
-
-/** A full hash of an object: 40 hex digits (SHA-1) or 64 (SHA-256). */
-const FULL_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 export const GitTreeWriteInputSchema: z.ZodType<GitTreeWriteInput> = z.object({
   base: z.string().optional().describe("The commit or the tree to start from. Without it, the new tree has only the entries"),
@@ -1654,13 +1650,6 @@ export interface GitBranchDeleteOutput {
 // Output schemas of the procedures of roadmap R40
 // =============================================================================
 
-const diffFile = z.looseObject({
-  path: z.string().describe("The path of the file (for a rename, the new path)"),
-  from: z.string().optional().describe("For a rename, the old path"),
-  additions: z.number().describe("The added lines (0 for a binary file)"),
-  deletions: z.number().describe("The deleted lines (0 for a binary file)"),
-});
-
 export const GitShowOutputSchema: z.ZodType<GitShowOutput> = z.looseObject({
   ref: z.string().describe("The ref of the input"),
   hash: z.string().describe("The hash of the commit"),
@@ -1789,13 +1778,6 @@ export const GitWorktreeAddOutputSchema: z.ZodType<GitWorktreeAddOutput> = z.loo
 
 export const GitWorktreeRemoveOutputSchema: z.ZodType<GitWorktreeRemoveOutput> = z.looseObject({
   path: z.string().describe("The absolute path of the removed working tree"),
-});
-
-const branchInfo = z.looseObject({
-  name: z.string().describe("The branch name"),
-  current: z.boolean().describe("True for the current branch"),
-  remote: z.boolean().describe("True for a remote-tracking branch"),
-  tracking: z.string().optional().describe("The upstream of the branch"),
 });
 
 export const GitBranchListOutputSchema: z.ZodType<GitBranchListOutput> = z.looseObject({

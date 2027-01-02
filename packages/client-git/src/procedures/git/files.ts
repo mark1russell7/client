@@ -7,8 +7,10 @@
  * `reftable` format of refs gets an error.
  */
 
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { exists } from "../../disk.js";
+import { FULL_HASH } from "../../full-hash.js";
 import type { GitWorktreeInfo } from "../../types.js";
 
 /** The head of a working tree: its branch, or a detached commit. */
@@ -28,9 +30,6 @@ export interface GitDirs {
   commonDir: string;
 }
 
-/** A full hash of a commit: 40 hex digits (SHA-1) or 64 (SHA-256). */
-const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-
 /** The most steps of a symbolic ref to its commit. Git stops at 5 too. */
 const MAX_SYMREF_DEPTH = 5;
 
@@ -41,16 +40,6 @@ async function textOf(path: string): Promise<string | undefined> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT" || (error as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
     throw error;
-  }
-}
-
-/** True when a path exists. */
-async function exists(path: string): Promise<boolean> {
-  try {
-    await stat(path);
-    return true;
-  } catch {
-    return false;
   }
 }
 
@@ -93,7 +82,7 @@ function parsePackedRefs(text: string): Map<string, string> {
     const space = line.indexOf(" ");
     if (space < 0) continue;
     const hash = line.slice(0, space).toLowerCase();
-    if (HASH.test(hash)) refs.set(line.slice(space + 1).trim(), hash);
+    if (FULL_HASH.test(hash)) refs.set(line.slice(space + 1).trim(), hash);
   }
   return refs;
 }
@@ -124,7 +113,7 @@ function hashOf(value: string, refs: ReadonlyMap<string, string>): string | unde
   let current: string | undefined = value;
   for (let depth = 0; current !== undefined && depth <= MAX_SYMREF_DEPTH; depth++) {
     const lower = current.toLowerCase();
-    if (HASH.test(lower)) return lower;
+    if (FULL_HASH.test(lower)) return lower;
     if (!current.startsWith("ref: ")) return undefined;
     current = refs.get(current.slice(5).trim());
   }
@@ -146,10 +135,12 @@ export async function readRefs(repo: string): Promise<Map<string, string>> {
 /** This function reads the refs of a common git folder. */
 async function refsOf(commonDir: string): Promise<Map<string, string>> {
   await assertFilesRefs(commonDir);
-  const packed = await textOf(join(commonDir, "packed-refs"));
-  const values = new Map<string, string>(packed === undefined ? [] : parsePackedRefs(packed));
+  // The loose refs first, as git reads them. `git pack-refs` writes packed-refs and then removes the loose files, so a ref that
+  // goes from one to the other during this read is in at least one of the two
   const loose = new Map<string, string>();
   await readLoose(commonDir, "refs", loose);
+  const packed = await textOf(join(commonDir, "packed-refs"));
+  const values = new Map<string, string>(packed === undefined ? [] : parsePackedRefs(packed));
   for (const [name, value] of loose) values.set(name, value);
   const refs = new Map<string, string>();
   for (const name of [...values.keys()].sort()) {
@@ -170,7 +161,7 @@ async function headOf(gitDir: string, refs: () => Promise<ReadonlyMap<string, st
     return { ...(head !== undefined && { head }), branch, detached: false };
   }
   const head = text.toLowerCase();
-  if (!HASH.test(head)) throw new Error(`The HEAD file of ${gitDir} holds no hash and no ref`);
+  if (!FULL_HASH.test(head)) throw new Error(`The HEAD file of ${gitDir} holds no hash and no ref`);
   return { head, detached: true };
 }
 
@@ -230,7 +221,7 @@ export async function readWorktrees(main: string): Promise<GitWorktreeInfo[]> {
  */
 export async function onRemote(repo: string, sha: string): Promise<true | "unknown"> {
   const hash = sha.trim().toLowerCase();
-  if (!HASH.test(hash)) return "unknown";
+  if (!FULL_HASH.test(hash)) return "unknown";
   for (const [name, value] of await readRefs(repo)) if (name.startsWith("refs/remotes/") && value === hash) return true;
   return "unknown";
 }
