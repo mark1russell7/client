@@ -93,7 +93,7 @@ export interface McpHttpSessionOptions {
   readonly admission?: ((credentials: Credentials) => Promise<Admission>) | undefined;
   /**
    * The principal of the credentials of a request: `identify()` of a handler with no `admission()`. The endpoint uses it only
-   * to bind a session to its principal.
+   * to bind a session to its principal. An error of it refuses the request with 500 and the message of the error.
    */
   readonly identify?: ((credentials: Credentials) => Promise<Principal | undefined>) | undefined;
   /** This function gets each refusal of a request whose session belongs to another principal. */
@@ -450,8 +450,8 @@ export function createHttpTransport(
     const admission = limits.admission;
     if (!admission) {
       attachCredentials(req, credentials);
-      // An error of the check gives no principal: then the session of a principal is not open for the request
-      return { principal: principalKey(await limits.identify?.(credentials).catch(() => undefined)) };
+      // An error of the check refuses the request with 500. As "no principal" it gives a session that its client cannot find again
+      return { principal: principalKey(await limits.identify?.(credentials)) };
     }
     const admitted = await admission(credentials);
     if (!admitted.ok) return { refused: admitted.message };

@@ -206,7 +206,9 @@ describe("the owner of a session", () => {
   });
 
   it("binds the session of a handler with identify() and no admission(), also when the check gives an error", async () => {
+    const lines: unknown[] = [];
     const handler: RequestHandler = {
+      logger: { log: (level, message) => void lines.push({ level, message }) },
       handle: (given) => Promise.resolve({ id: given.id, status: { type: "success", code: 200 }, payload: {}, metadata: {} }),
       identify: ({ headers }) => (headers?.["x-user"] === "broken" ? Promise.reject(new Error("no store")) : Promise.resolve({ id: String(headers?.["x-user"]), via: "test" })),
     };
@@ -219,7 +221,12 @@ describe("the owner of a session", () => {
     const url = `http://127.0.0.1:${String((listener.address() as AddressInfo).port)}/mcp`;
 
     const { session } = await post(url, INITIALIZE, { "x-user": "alice" });
-    for (const user of ["bob", "broken"]) expect((await send(url, "DELETE", { ...MCP_HEADERS, "x-user": user, "mcp-session-id": session! })).status, user).toBe(404);
+    for (const [user, status] of [["bob", 404], ["broken", 500]] as const) expect((await send(url, "DELETE", { ...MCP_HEADERS, "x-user": user, "mcp-session-id": session! })).status, user).toBe(status);
+    // A failed check opens no session: its owner is not known. The answer does not have the text of the error
+    const failed = await post(url, INITIALIZE, { "x-user": "broken" });
+    expect(failed).toMatchObject({ status: 500, session: null });
+    expect(JSON.stringify(failed.message)).not.toContain("no store");
+    expect(lines).toContainEqual({ level: "error", message: "The check of the credentials of a request failed" });
     expect((await send(url, "DELETE", { ...MCP_HEADERS, "x-user": "alice", "mcp-session-id": session! })).status).toBe(200);
   });
 });

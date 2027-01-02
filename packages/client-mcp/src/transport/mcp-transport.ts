@@ -448,6 +448,20 @@ export class McpServerTransport implements ServerTransport {
   }
 
   /**
+   * This method gives the principal of an HTTP request to the sessions, for a handler with no `admission()`. An error goes to the
+   * logger, and the client gets only a fixed text.
+   */
+  private async sessionPrincipal(credentials: Credentials): Promise<Principal | undefined> {
+    try {
+      return await this.server.identify?.(credentials);
+    } catch (error) {
+      const message = "The check of the credentials of a request failed";
+      writeLog(this.logger, "error", message, { transport: this.name, error }, `[mcp] ${message}: ${errorMessage(error)}`);
+      throw new Error(message);
+    }
+  }
+
+  /**
    * The principal of a call before the call (CLI-69): `identify` of the handler reads the
    * credentials of the call. A handler without `identify`, a refusal and an error give undefined.
    * Then the task store keys the task with its session.
@@ -915,7 +929,7 @@ export class McpServerTransport implements ServerTransport {
             // The session limit keeps each session with a task in progress open
             ...(taskStore ? { busySessions: () => taskStore.busySessions() } : {}),
             ...(admission ? { admission } : {}),
-            ...(handler.identify ? { identify: handler.identify.bind(handler) } : {}),
+            ...(handler.identify ? { identify: (credentials: Credentials) => this.sessionPrincipal(credentials) } : {}),
             // The id of the session is a secret of its client, so the line does not have it
             onForeignSession: () => {
               const message = "A request has the id of a session of another principal. The request hook must give the same id and via for each request of one client";
