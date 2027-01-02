@@ -307,6 +307,15 @@ export async function startPolicyProxy(options: PolicyProxyOptions = {}): Promis
       upstream.on("error", () => response.destroy());
       upstream.pipe(response);
     });
+    // A 101 has no response event. The proxy sends no upgrade header, so the host breaks the protocol
+    outgoing.on("upgrade", (_upstream, socket) => {
+      socket.destroy();
+      answer(response, { status: 502, message: BAD_RESPONSE });
+    });
+    // The last event of each request. A connection that closed with no response and no error still gives an answer
+    outgoing.on("close", () => {
+      if (!response.headersSent && !response.destroyed) answer(response, { status: 502, message: NO_CONNECTION });
+    });
     outgoing.on("error", () => {
       if (response.headersSent) response.destroy();
       else answer(response, { status: 502, message: NO_CONNECTION });

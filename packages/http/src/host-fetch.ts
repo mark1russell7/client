@@ -21,6 +21,7 @@
  * signal of the caller aborts, the function throws the reason of the signal, as `fetch` does.
  */
 
+import { badUrlForMessage } from "./message-url.js";
 import type { HttpModuleOptions } from "./module.js";
 import { httpSettings } from "./module.js";
 import { checkHost, hostNotAllowed, isHostNotAllowed, MAX_LOOPBACK_WAIT_MS, portOf } from "./policy.js";
@@ -178,8 +179,9 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { r
       let target: URL;
       try {
         target = new URL(url);
-      } catch (error) {
-        throw new Error(`The URL ${JSON.stringify(url)} of the POST is not a URL`, { cause: error });
+      } catch {
+        // The error of the parser has the whole text in its field input, so it is no cause here
+        throw new Error(`The URL of the POST is not a URL: ${badUrlForMessage(url)}`);
       }
       if (!takesPost(postEntries, target)) {
         throw hostNotAllowed(REQUEST_PATH, `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);

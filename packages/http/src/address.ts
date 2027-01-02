@@ -136,11 +136,13 @@ function range(text: string): AddressRange {
   return parsed;
 }
 
-/** The IPv4 ranges that are not public, with their names (IANA IPv4 Special-Purpose Address Registry). */
+/** The IPv4 ranges that are not public, with their names (IANA IPv4 Special-Purpose Address Registry), and the metadata address of Azure. */
 const IPV4_SPECIAL: ReadonlyArray<readonly [AddressRange, string]> = [
   [range("0.0.0.0/8"), "this-network"],
   [range("10.0.0.0/8"), "private"],
   [range("100.64.0.0/10"), "shared (CGNAT)"],
+  // The WireServer of Azure: a public range, but each virtual machine reaches it as a service of its host
+  [range("168.63.129.16/32"), "metadata"],
   [range("127.0.0.0/8"), "loopback"],
   [range("169.254.0.0/16"), "link-local"],
   [range("172.16.0.0/12"), "private"],

@@ -14,6 +14,7 @@ import { PassThrough, pipeline, type Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { ProcedurePath } from "@procedures/client";
 import { HttpError } from "./errors.js";
+import { badUrlForMessage, urlForMessage } from "./message-url.js";
 import { checkHost, DEFAULT_HOST_POLICY, type AllowedTarget, type HostPolicy } from "./policy.js";
 import type { CallScope } from "./scope.js";
 
@@ -113,10 +114,10 @@ export function urlOf(parts: RequestParts, path: ProcedurePath): URL {
   try {
     url = new URL(parts.url);
   } catch {
-    throw new HttpError("BAD_URL", `${path.join(".")}: ${JSON.stringify(parts.url)} is not a URL`);
+    throw new HttpError("BAD_URL", `${path.join(".")}: ${badUrlForMessage(parts.url)} is not a URL`);
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new HttpError("BAD_URL", `${path.join(".")}: the URL ${url.href} is not an http: or https: URL`);
+    throw new HttpError("BAD_URL", `${path.join(".")}: the URL ${urlForMessage(url)} is not an http: or https: URL`);
   }
   for (const [key, value] of Object.entries(parts.query ?? {})) {
     for (const item of Array.isArray(value) ? value : [value]) url.searchParams.append(key, String(item));
@@ -234,9 +235,27 @@ function send(request: { url: URL; method: string; headers: Record<string, strin
       agent: false,
     };
     const secure = request.url.protocol === "https:";
-    const outgoing = (secure ? tlsRequest : plainRequest)(options, resolve);
+    const switched = (): void => reject(new Error("the server answered 101, a switch to another protocol, and the call asked for no switch"));
+    const outgoing = (secure ? tlsRequest : plainRequest)(options, (response) => {
+      // A stop before the first read destroys the response: the reader gets the error, not the process
+      response.on("error", () => undefined);
+      // Node gives a 101 with no upgrade header as a response
+      if (response.statusCode === 101) {
+        response.destroy();
+        switched();
+      } else {
+        resolve(response);
+      }
+    });
     if (request.checks !== undefined) checkConnection(outgoing, secure, request.url.origin, request.checks);
     outgoing.on("error", reject);
+    // A 101 with an upgrade header has no response event. Without this listener Node closes the socket, and gives no error
+    outgoing.on("upgrade", (_response, socket) => {
+      socket.destroy();
+      switched();
+    });
+    // The last event of each request. After a response or an error it changes nothing
+    outgoing.on("close", () => reject(new Error("the connection closed with no response")));
     outgoing.end(request.body);
   });
 }
@@ -264,13 +283,16 @@ function decodedBody(response: IncomingMessage, method: string): Readable {
   return out;
 }
 
-/** The result of a promise, or the error of the scope when the scope stops first. */
-function untilStopped<T>(promise: Promise<T>, scope: CallScope): Promise<T> {
+/**
+ * The result of the work, or the error of the scope when the scope stops first. In a stopped scope
+ * the work does not start, so no promise stays without a handler.
+ */
+function untilStopped<T>(work: () => Promise<T>, scope: CallScope): Promise<T> {
   if (scope.reason !== undefined) return Promise.reject(scope.error());
   return new Promise<T>((resolve, reject) => {
     const onStop = (): void => reject(scope.error());
     scope.signal.addEventListener("abort", onStop, { once: true });
-    promise.then(
+    work().then(
       (value) => {
         scope.signal.removeEventListener("abort", onStop);
         resolve(value);
@@ -303,21 +325,19 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
   for (;;) {
     // The look-up of the DNS has no signal: the stop of the scope ends the wait
     const target = await untilStopped(
-      checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${url.href}`, { signal: scope.signal, remainingMs: scope.remainingMs }),
+      () => checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${urlForMessage(url)}`, { signal: scope.signal, remainingMs: scope.remainingMs }),
       scope,
     );
     if (scope.reason !== undefined) throw scope.error();
     let response: IncomingMessage;
     try {
-      response = await send({ url, method, headers, body, checks: request.checks }, target, scope);
+      response = await untilStopped(() => send({ url, method, headers, body, checks: request.checks }, target, scope), scope);
     } catch (error) {
       if (scope.reason !== undefined) throw scope.error();
       const code = (error as NodeJS.ErrnoException | undefined)?.code;
       const reason = error instanceof Error ? error.message : String(error);
       throw new HttpError("CONNECTION", `${path.join(".")}: the request to ${url.origin} failed${code ? ` (${code})` : ""}: ${reason}`, undefined, { cause: error });
     }
-    // A stop before the first read destroys the response: the reader gets the error, not the process
-    response.on("error", () => undefined);
     scope.touch();
     const status = response.statusCode ?? 0;
     const location = headerText(response.headers.location);
@@ -326,7 +346,8 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
     }
     response.destroy();
     if (request.redirect === "error") {
-      throw new HttpError("REDIRECT", `${path.join(".")}: the response is a redirect (${status}) to ${location}, and the input has redirect: "error"`, status);
+      const to = URL.canParse(location, url.href) ? urlForMessage(new URL(location, url)) : badUrlForMessage(location);
+      throw new HttpError("REDIRECT", `${path.join(".")}: the response is a redirect (${status}) to ${to}, and the input has redirect: "error"`, status);
     }
     if (redirects.length >= request.maxRedirects) {
       throw new HttpError("TOO_MANY_REDIRECTS", `${path.join(".")}: more than ${request.maxRedirects} redirects (maxRedirects)`, status);
@@ -335,10 +356,10 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
     try {
       next = new URL(location, url);
     } catch {
-      throw new HttpError("BAD_URL", `${path.join(".")}: the redirect location ${JSON.stringify(location)} is not a URL`, status);
+      throw new HttpError("BAD_URL", `${path.join(".")}: the redirect location ${badUrlForMessage(location)} is not a URL`, status);
     }
     if (next.protocol !== "http:" && next.protocol !== "https:") {
-      throw new HttpError("BAD_URL", `${path.join(".")}: the redirect to ${next.href} is not an http: or https: URL`, status);
+      throw new HttpError("BAD_URL", `${path.join(".")}: the redirect to ${urlForMessage(next)} is not an http: or https: URL`, status);
     }
     next.hash = "";
     // 303, and 301 or 302 after a POST, continue with a GET without the body, as fetch does
@@ -407,15 +428,19 @@ export function isOk(status: number): boolean {
   return status >= 200 && status <= 299;
 }
 
+/** The longest wait for the start of the body of an error status, in milliseconds. */
+const EXCERPT_WAIT_MS = 1000;
+
 /**
  * The `HTTP_STATUS` error of a response whose status is not in 200 to 299. The message has the
- * start of the body (at most 4 KiB is read).
+ * start of the body: at most 4 KiB, and only the bytes that arrive in one second. A time limit that
+ * passes during the read gives the status too. An abort of the caller throws `ABORTED`.
  */
 export async function statusError(opened: Exchange, scope: CallScope): Promise<HttpError> {
   const status = opened.response.statusCode ?? 0;
-  let start = "";
+  const chunks: Buffer[] = [];
+  const late = setTimeout(() => opened.body.destroy(), EXCERPT_WAIT_MS);
   try {
-    const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of opened.body) {
       const buffer = typeof chunk === "string" ? Buffer.from(chunk) : (chunk as Buffer);
@@ -423,12 +448,14 @@ export async function statusError(opened: Exchange, scope: CallScope): Promise<H
       size += buffer.length;
       if (size >= 4096) break;
     }
-    start = excerpt(Buffer.concat(chunks));
   } catch {
-    if (scope.reason !== undefined) throw scope.error();
+    // The message has the bytes that arrived before the end
+    if (scope.reason === "aborted") throw scope.error();
   } finally {
+    clearTimeout(late);
     opened.close();
   }
+  const start = excerpt(Buffer.concat(chunks));
   const text = opened.response.statusMessage ? ` ${opened.response.statusMessage}` : "";
   return new HttpError("HTTP_STATUS", `${scope.path.join(".")}: the server answered ${status}${text}${start ? `: ${start}` : ""}`, status);
 }
