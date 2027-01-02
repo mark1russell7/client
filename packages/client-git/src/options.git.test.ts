@@ -70,9 +70,13 @@ const inOrigin = (branch: string): void => {
   git(other, "commit", "-q", "-m", "from other");
   git(other, "push", "-q", "origin", branch);
 };
-/** A second remote `backup`, an empty bare repository. */
-const backup = (): void => {
+/**
+ * A second remote `backup`, an empty bare repository, or one with the branch `main`. The push is before the remote, because
+ * a push to the path of a remote can write the tracking reference of that remote.
+ */
+const backup = (withMain = false): void => {
   initRepo(join(repos.base, "backup.git"), "--bare");
+  if (withMain) run("push", "-q", join(repos.base, "backup.git"), "main");
   run("remote", "add", "backup", join(repos.base, "backup.git"));
 };
 /** A patch of `a.txt` for `git.stash.import`. `git apply` reads the times of the index, and `git status` makes them new after the copy. */
@@ -126,14 +130,14 @@ const CASES: readonly OptionCase[] = [
   },
   { path: ["git", "commit"], option: "amend", value: true, input: { message: "other text" }, setup: () => (write("a.txt", "two\n"), run("add", "a.txt")), see: () => subjects(), expected: ["other text"], without: ["other text", "first"] },
   { path: ["git", "commit"], option: "all", value: true, input: { message: "second" }, setup: () => write("a.txt", "two\n"), see: () => subjects(), expected: ["second", "first"], without: ["first"] },
-  { path: ["git", "push"], option: "remote", value: "backup", setup: backup, see: () => has(join(repos.base, "backup.git"), "refs/heads/main"), expected: true, without: false },
+  { path: ["git", "push"], option: "remote", value: "backup", setup: () => backup(), see: () => has(join(repos.base, "backup.git"), "refs/heads/main"), expected: true, without: false },
   { path: ["git", "push"], option: "branch", value: "topic", setup: topic, see: () => has(repos.origin, "refs/heads/topic"), expected: true, without: false },
   { path: ["git", "push"], option: "force", value: true, setup: () => run("commit", "-q", "--amend", "-m", "other first"), see: () => git(repos.origin, "log", "--format=%s", "main").trim(), expected: "other first", without: "first" },
   { path: ["git", "push"], option: "setUpstream", value: true, setup: () => run("checkout", "-q", "-b", "topic"), see: () => run("for-each-ref", "--format=%(upstream:short)", "refs/heads/topic"), expected: "origin/topic", without: "" },
   { path: ["git", "pull"], option: "branch", value: "topic", setup: () => inOrigin("topic"), see: () => subjects(), expected: ["from other", "first"], without: ["first"] },
   { path: ["git", "pull"], option: "rebase", value: true, setup: () => (inOrigin("main"), run("config", "pull.rebase", "false"), commit("main.txt", "main\n", "on main")), see: (output) => [subjects("--merges").length, (output as GitPullOutput).fastForward], expected: [0, false], without: [1, true] },
   { path: ["git", "fetch"], option: "branch", value: "topic", setup: () => (inOrigin("topic"), git(join(repos.base, "other"), "push", "-q", "origin", "HEAD:refs/heads/second")), see: () => [has(repos.repo, "refs/remotes/origin/topic"), has(repos.repo, "refs/remotes/origin/second")], expected: [true, false], without: [true, true] },
-  { path: ["git", "fetch"], option: "remote", value: "backup", setup: () => (backup(), git(repos.repo, "push", "-q", join(repos.base, "backup.git"), "main")), see: () => has(repos.repo, "refs/remotes/backup/main"), expected: true, without: false },
+  { path: ["git", "fetch"], option: "remote", value: "backup", setup: () => backup(true), see: () => has(repos.repo, "refs/remotes/backup/main"), expected: true, without: false },
   { path: ["git", "fetch"], option: "prune", value: true, setup: () => run("update-ref", "refs/remotes/origin/gone", "HEAD"), see: () => has(repos.repo, "refs/remotes/origin/gone"), expected: false, without: true },
   {
     path: ["git", "clone"], option: "branch", value: "topic", setup: () => inOrigin("topic"), see: () => existsSync(join(repos.base, "copy", "other.txt")), expected: true, without: false,
