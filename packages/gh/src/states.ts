@@ -163,23 +163,45 @@ function dataOf(answer: unknown): Record<string, Record<string, unknown> | null>
 }
 
 /**
- * This function reads the answer of `pullStatesQuery`, by the key of each pull request. GitHub does not find some pull
- * requests or repositories. Each one is missing: GraphQL gives null for it with an error, and the other aliases keep their data.
- * With no data (the call failed), each state is null.
+ * This function gives the types of the errors that are about one alias: the path of the error is the alias, a part before it, or the
+ * error has no path and is about the whole answer. An error with no type has the type `undefined`.
+ */
+function errorTypesOf(answer: unknown, alias: readonly string[]): unknown[] {
+  const errors = (answer as { errors?: unknown } | null | undefined)?.errors;
+  if (!Array.isArray(errors)) return [];
+  return errors
+    .map(fieldsOf)
+    .filter(({ path }) => !Array.isArray(path) || path.slice(0, alias.length).every((part, i) => part === alias[i]))
+    .map(({ type }) => type);
+}
+
+/**
+ * This function reads one alias `r<i>.<x><j>` of an answer. GraphQL gives null for an alias with each kind of error, and only the
+ * error NOT_FOUND tells that the thing is missing. A refusal (FORBIDDEN, a rule of an organization) or a fault of GitHub is no read.
+ *
+ * @returns The value, `missing`, or null when the answer does not tell
+ */
+function aliasOf(answer: unknown, alias: string): Record<string, unknown> | "missing" | null {
+  // path-check: the alias is a GraphQL selection, not a procedure path.
+  const path = alias.split(".") as [string, string];
+  const value = dataOf(answer)?.[path[0]]?.[path[1]];
+  if (value !== null && value !== undefined) return typeof value === "object" ? (value as Record<string, unknown>) : null;
+  const types = errorTypesOf(answer, path);
+  return types.length > 0 && types.every((type) => type === "NOT_FOUND") ? "missing" : null;
+}
+
+const PULL_STATES: Readonly<Record<string, PullState>> = { MERGED: "merged", OPEN: "open", CLOSED: "closed" };
+
+/**
+ * This function reads the answer of `pullStatesQuery`, by the key of each pull request. A pull request or a repository is missing
+ * only when GitHub gives the error NOT_FOUND for it, so the caller gives the whole answer with its field `errors`. The other aliases
+ * keep their data. The state is null when the call failed, for each other error, and for a state that the reader does not know.
  */
 export function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullState> {
-  const data = dataOf(answer);
   const out = new Map<string, PullState>();
   for (const [alias, key] of keys) {
-    if (!data) {
-      out.set(key, null);
-      continue;
-    }
-    // path-check: the alias is the GraphQL selection r<i>.p<j>, not a procedure path.
-    const [r, p] = alias.split(".") as [string, string];
-    const item = data[r]?.[p];
-    const state = item && typeof item === "object" ? (item as { state?: unknown }).state : undefined;
-    out.set(key, state === "MERGED" ? "merged" : state === "OPEN" ? "open" : state === "CLOSED" ? "closed" : "missing");
+    const pull = aliasOf(answer, alias);
+    out.set(key, pull === "missing" ? pull : (PULL_STATES[String(pull?.["state"])] ?? null));
   }
   return out;
 }
@@ -208,22 +230,15 @@ function pullCommitOf(node: unknown): PullCommit | undefined {
 
 /**
  * This function reads the answer of `pullCommitsQuery`, by the key of each pull request. A pull request or a repository
- * that GitHub does not find is `missing`. With no data, or with a commit that does not have its fields, the value is null:
+ * that GitHub does not find is `missing` (the error NOT_FOUND). With no data, with another error, or with a commit that does not have its fields, the value is null:
  * a list with a hole looks like a full list to the caller.
  */
 export function pullCommitsOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullCommits | "missing" | null> {
-  const data = dataOf(answer);
   const out = new Map<string, PullCommits | "missing" | null>();
   for (const [alias, key] of keys) {
-    if (!data) {
-      out.set(key, null);
-      continue;
-    }
-    // path-check: the alias is the GraphQL selection r<i>.p<j>, not a procedure path.
-    const [r, p] = alias.split(".") as [string, string];
-    const pull = data[r]?.[p];
-    if (pull == null) {
-      out.set(key, "missing");
+    const pull = aliasOf(answer, alias);
+    if (pull === null || pull === "missing") {
+      out.set(key, pull);
       continue;
     }
     const { totalCount, nodes } = fieldsOf(fieldsOf(pull)["commits"]);
@@ -273,13 +288,12 @@ export function fileStatesOf(answer: unknown, keys: ReadonlyMap<string, string>)
   const data = dataOf(answer);
   const out = new Map<string, boolean | null>();
   for (const [alias, key] of keys) {
-    if (!data) {
-      out.set(key, null);
-      continue;
-    }
-    // path-check: the alias is the GraphQL selection r<i>.f<j>, not a procedure path.
-    const [r, f] = alias.split(".") as [string, string];
-    out.set(key, data[r]?.[f] != null);
+    const file = aliasOf(answer, alias);
+    // path-check: the alias is a GraphQL selection, not a procedure path.
+    const path = alias.split(".") as [string, string];
+    // GitHub gives null with no error for a path that the default branch does not have.
+    const absent = file === "missing" || (data?.[path[0]]?.[path[1]] === null && errorTypesOf(answer, path).length === 0);
+    out.set(key, absent ? false : file === null ? null : true);
   }
   return out;
 }

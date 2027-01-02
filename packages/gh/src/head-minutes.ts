@@ -126,7 +126,7 @@ const quoted = (value: string): string => JSON.stringify(value);
 export function pullsQuery(repo: string, from: string, to: string, after?: string): string {
   const search = `repo:${repo} is:pr created:<${to} updated:>=${from} sort:created-desc`;
   // capped-read: the count of the entries past each cap goes to lostHeads (beyond), because a timeline has no totalCount of its filter
-  return `query { search(query: ${quoted(search)}, type: ISSUE, first: ${String(PULLS_PAGE)}${after === undefined ? "" : `, after: ${quoted(after)}`}) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number isDraft closedAt headRefOid commits(last: 50) { totalCount nodes { commit { ${COMMIT} } } } timelineItems(first: 100, itemTypes: [READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT, HEAD_REF_FORCE_PUSHED_EVENT]) { filteredCount nodes { __typename ... on HeadRefForcePushedEvent { beforeCommit { ${COMMIT} } } } } } } } }`;
+  return `query { search(query: ${quoted(search)}, type: ISSUE, first: ${String(PULLS_PAGE)}${after === undefined ? "" : `, after: ${quoted(after)}`}) { issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number isDraft closedAt headRefOid commits(last: 50) { totalCount nodes { commit { ${COMMIT} } } } timelineItems(first: 100, itemTypes: [READY_FOR_REVIEW_EVENT, CONVERT_TO_DRAFT_EVENT, HEAD_REF_FORCE_PUSHED_EVENT]) { filteredCount nodes { __typename ... on HeadRefForcePushedEvent { beforeCommit { ${COMMIT} } } } } } } } }`;
 }
 
 /** This function gives the query of the jobs of some runs. Two reads, from the first and from the last job, give a run of up to 200 jobs. */
@@ -135,14 +135,19 @@ export function jobsQuery(ids: readonly string[]): string {
   return `query { nodes(ids: ${JSON.stringify(ids)}) { ... on CheckSuite { id first: checkRuns(first: 100) { totalCount ${job} } last: checkRuns(last: 100) { totalCount ${job} } } } }`;
 }
 
-/** This function reads the pull requests of the window, the runs of the workflow and their jobs. */
+/**
+ * This function reads the pull requests of the window, the runs of the workflow and their jobs. GitHub gives at most 1,000 results of
+ * a search, and its `issueCount` is the count of all. The function throws when the search has more than the read, or gives no count.
+ */
 export async function readHeads(ask: GraphQl, repo: string, workflow: string, from: string, to: string): Promise<{ pulls: PullHeads[]; runs: HeadRun[] }> {
   const pulls: PullHeads[] = [];
   const found = new Map<string, Omit<HeadRun, "jobs">>();
   let after: string | undefined;
+  let read = 0;
   for (let page = 0; ; page += 1) {
     if (page === PAGES_MAX) throw new Error("The window has more pull requests than the search gives. Use a shorter window.");
     const search = (await ask(pullsQuery(repo, from, to, after)))["search"];
+    read += nodesOf(search).length;
     for (const node of nodesOf(search)) {
       if (typeof node["number"] !== "number") continue;
       // A pull request that closed before the window has no run in it: a label or a comment updated it later.
@@ -164,7 +169,11 @@ export async function readHeads(ask: GraphQl, repo: string, workflow: string, fr
       }
     }
     const info = isRecord(search) ? search["pageInfo"] : undefined;
-    if (!isRecord(info) || info["hasNextPage"] !== true) break;
+    if (!isRecord(info) || info["hasNextPage"] !== true) {
+      const all = isRecord(search) ? search["issueCount"] : undefined;
+      if (typeof all !== "number" || all > read) throw new Error(`The window has ${typeof all === "number" ? String(all) : "an unknown count of"} pull requests, and the search gave ${String(read)}. Use a shorter window.`);
+      break;
+    }
     after = text(info["endCursor"]);
   }
   const ids = [...found.keys()];

@@ -129,7 +129,9 @@ describe("the recorded runs", () => {
         const answer = answers[queries.length];
         if (answer === undefined) throw new Error("the reader asks for more than the recorded answers");
         queries.push(query);
-        return answer.data;
+        // The recorded query did not ask for the count of the search. It is the count of the recorded pull requests.
+        const search = answer.data["search"] as { readonly nodes: readonly unknown[] } | undefined;
+        return search === undefined ? answer.data : { ...answer.data, search: { ...search, issueCount: search.nodes.length } };
       },
       repo,
       workflow,

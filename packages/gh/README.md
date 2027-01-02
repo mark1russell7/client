@@ -385,7 +385,7 @@ findPullRefs("After owner/a#1, merge #2.", { repo: "owner/b" }); // owner/a#1 an
 The entry `@procedures/gh/states` reads the states of many pull requests or files with one GraphQL query. It has pure functions only, and it imports no other module.
 
 - `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
-- `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
+- `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. Only the error `NOT_FOUND` gives `missing`, so give the function the whole answer with its field `errors`. With no data, and for each other error, the state is `null`.
 - `pullFieldsQuery(pulls, fields)` asks for the fields that you name, with the same aliases. `isPullRef(pull)` tells if GitHub can have such a pull request.
 - `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request. Each one has its id, first line, count of parents, committer time and author.
 - `readPullCommits(pulls, send, last)` does the two steps in batches. `send` is your transport: it sends one query and gives the parsed answer.
@@ -467,7 +467,7 @@ const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name
 | `@procedures/gh/workflow-rules` | `pathFilterFaults`, `lockFilterFaults` and `paidRunFaults` read the text of a workflow. `filterMatches` reads the path patterns of GitHub. |
 | `@procedures/gh/scheduled-runs` | `cronTimes` gives the times of cron lines. `schedulePeriods` and `dropRecord` count the periods that GitHub dropped. `scheduleProblem` reads the newest runs. |
 | `@procedures/gh/cron-history` | `cronVersions` reads the cron lines of many files at each time of the past. `cronSlots` gives the times of each version. |
-| `@procedures/gh/head-minutes` | `headMinutes` counts the minutes of the cancelled runs, and of the green runs on a head that a later push replaced. |
+| `@procedures/gh/head-minutes` | `headMinutes` counts the minutes of the cancelled runs, and of the green runs on a head that a later push replaced. `readHeads` stops when the search has more than the 1,000 pull requests that GitHub gives. |
 | `@procedures/gh/run-change` | `changeOfRun` gives the pull request and the start of the diff of a run. `liveBodyOf` reads the body that the pull request has at this time. |
 
 ```typescript
