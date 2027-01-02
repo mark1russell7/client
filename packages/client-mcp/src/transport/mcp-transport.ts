@@ -915,6 +915,12 @@ export class McpServerTransport implements ServerTransport {
             // The session limit keeps each session with a task in progress open
             ...(taskStore ? { busySessions: () => taskStore.busySessions() } : {}),
             ...(admission ? { admission } : {}),
+            ...(handler.identify ? { identify: handler.identify.bind(handler) } : {}),
+            // The id of the session is a secret of its client, so the line does not have it
+            onForeignSession: () => {
+              const message = "A request has the id of a session of another principal. The request hook must give the same id and via for each request of one client";
+              writeLog(this.logger, "warn", message, { transport: this.name, code: "SESSION_NOT_FOUND" }, `[mcp] ${message}`);
+            },
           },
         );
         transport = undefined;

@@ -35,7 +35,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { hasAmbientCredentials, requestCredentials, urlParts, type Admission, type Credentials } from "@procedures/client";
+import { hasAmbientCredentials, requestCredentials, urlParts, type Admission, type Credentials, type Principal } from "@procedures/client";
 import { BodyError, readJsonBody } from "@procedures/client/node";
 import { errorMessage } from "@mark1russell7/text";
 import type { HttpTransportOptions } from "../types.js";
@@ -91,7 +91,17 @@ export interface McpHttpSessionOptions {
    * credentials, and each call goes to the handler with the credentials of its request.
    */
   readonly admission?: ((credentials: Credentials) => Promise<Admission>) | undefined;
+  /**
+   * The principal of the credentials of a request: `identify()` of a handler with no `admission()`. The endpoint uses it only
+   * to bind a session to its principal.
+   */
+  readonly identify?: ((credentials: Credentials) => Promise<Principal | undefined>) | undefined;
+  /** This function gets each refusal of a request whose session belongs to another principal. */
+  readonly onForeignSession?: (() => void) | undefined;
 }
+
+/** The key of a principal: how the server knows it, and its id. */
+const principalKey = (principal: Principal | undefined): string | undefined => principal && JSON.stringify([principal.via, principal.id]);
 
 /** The HTTP endpoint of an MCP server, with a session for each client. */
 export interface McpHttpTransport {
@@ -378,7 +388,10 @@ export function createHttpTransport(
     const sessionId = req.headers["mcp-session-id"];
     if (typeof sessionId === "string" || req.method !== "POST") {
       const transport = typeof sessionId === "string" ? sessions.get(sessionId) : undefined;
-      if (!transport || typeof sessionId !== "string" || owners.get(sessionId) !== principal) {
+      const foreign = transport !== undefined && typeof sessionId === "string" && owners.get(sessionId) !== principal;
+      // The client gets no difference, so the operator gets the report
+      if (foreign) limits.onForeignSession?.();
+      if (!transport || typeof sessionId !== "string" || foreign) {
         refuse(res, 404, "SESSION_NOT_FOUND", "No session: start one with an initialize request");
         return;
       }
@@ -430,19 +443,20 @@ export function createHttpTransport(
    * face. It gives the message of a refusal, or the key of the principal when the request passes. The calls of
    * the request get the admitted credentials through the auth info of the SDK. The credentials
    * have the connection of the socket of the request (CLI-71). Without an admission, the calls
-   * get the credentials of the request, and the handler examines each call.
+   * get the credentials of the request, and the handler examines each call. Then `identify()` gives the principal of the session.
    */
   const admit = async (req: IncomingMessage): Promise<{ readonly refused: string } | { readonly principal: string | undefined }> => {
     const credentials = requestCredentials({ headers: req.headers as Record<string, unknown>, url: req.url, socket: req.socket });
     const admission = limits.admission;
     if (!admission) {
       attachCredentials(req, credentials);
-      return { principal: undefined };
+      // An error of the check gives no principal: then the session of a principal is not open for the request
+      return { principal: principalKey(await limits.identify?.(credentials).catch(() => undefined)) };
     }
     const admitted = await admission(credentials);
     if (!admitted.ok) return { refused: admitted.message };
     attachCredentials(req, admitted.credentials);
-    return { principal: admitted.principal && JSON.stringify([admitted.principal.via, admitted.principal.id]) };
+    return { principal: principalKey(admitted.principal) };
   };
 
   /** This function admits a request, and then answers it: in its session, or in a new session. */

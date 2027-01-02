@@ -30,9 +30,11 @@ import {
   type AnyProcedure,
   type BrowserGuardOptions,
   type PrincipalOf,
+  type RequestHandler,
 } from "@procedures/client";
 import { createMcpHost, type McpHostOptions } from "../host.js";
 import { mcpFace } from "../face.js";
+import { McpServerTransport } from "./mcp-transport.js";
 
 const TOKEN = "one-check-token-0123456789";
 const APP = "http://app.test";
@@ -170,7 +172,9 @@ function delta(counts: Counts): () => Counts {
 describe("the owner of a session", () => {
   it("gives the session of a principal to no other principal, and keeps it for a new token of its owner", async () => {
     const people: Readonly<Record<string, string>> = { "Bearer a1": "alice", "Bearer a2": "alice", "Bearer b1": "bob", "Bearer c1": "alice" };
+    const lines: unknown[] = [];
     const { url } = await standalone({
+      serverOptions: { logger: { log: (level, message, fields) => void lines.push({ level, message, fields }) } },
       policy: {
         principalOf: ({ headers }) => {
           const id = people[String(headers?.["authorization"])];
@@ -188,12 +192,35 @@ describe("the owner of a session", () => {
     // The same id from another authentication is another principal
     expect((await post(url, CALL, as("c1", session))).status).toBe(404);
     for (const method of ["GET", "DELETE"]) expect((await send(url, method, { ...MCP_HEADERS, ...as("b1", session) })).status, method).toBe(404);
+    // The log tells each refusal to the operator, without the id of the session
+    const refusal = { level: "warn", message: expect.stringContaining("session of another principal") as unknown, fields: { transport: "mcp", code: "SESSION_NOT_FOUND" } };
+    expect(lines).toEqual([refusal, refusal, refusal, refusal]);
+    expect(JSON.stringify(lines)).not.toContain(session);
     // The answer is the answer of a session that is not there, so it does not confirm the id
     expect(foreign.message).toEqual((await post(url, CALL, as("b1", "no-such-session"))).message);
+    expect(lines).toHaveLength(4);
 
     // The session still works for its owner, also with another token
     for (const token of ["a1", "a2"]) expect(principalOfTool((await post(url, CALL, as(token, session))).message)).toMatchObject({ id: "alice" });
     expect((await send(url, "DELETE", { ...MCP_HEADERS, ...as("a2", session) })).status).toBe(200);
+  });
+
+  it("binds the session of a handler with identify() and no admission(), also when the check gives an error", async () => {
+    const handler: RequestHandler = {
+      handle: (given) => Promise.resolve({ id: given.id, status: { type: "success", code: 200 }, payload: {}, metadata: {} }),
+      identify: ({ headers }) => (headers?.["x-user"] === "broken" ? Promise.reject(new Error("no store")) : Promise.resolve({ id: String(headers?.["x-user"]), via: "test" })),
+    };
+    const mcp = new McpServerTransport(handler, { registry: createRegistry(whoModule), transport: "http" });
+    await mcp.start();
+    cleanups.push(() => mcp.stop());
+    const listener = createServer((req, res) => void mcp.handleHttp(req, res));
+    await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
+    cleanups.push(() => new Promise<void>((resolve) => void listener.close(() => resolve())));
+    const url = `http://127.0.0.1:${String((listener.address() as AddressInfo).port)}/mcp`;
+
+    const { session } = await post(url, INITIALIZE, { "x-user": "alice" });
+    for (const user of ["bob", "broken"]) expect((await send(url, "DELETE", { ...MCP_HEADERS, "x-user": user, "mcp-session-id": session! })).status, user).toBe(404);
+    expect((await send(url, "DELETE", { ...MCP_HEADERS, "x-user": "alice", "mcp-session-id": session! })).status).toBe(200);
   });
 });
 
