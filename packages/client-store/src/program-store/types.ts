@@ -8,6 +8,7 @@
  */
 
 import type { AggregationDefinition, ProcedurePath } from "@procedures/client";
+import { pathToKey } from "@procedures/client/browser";
 import { versionConflict, VersionConflictError, type CurrentItem } from "@procedures/client/query";
 
 /** One stored program. */
@@ -163,7 +164,7 @@ export function storedProgram(path: ProcedurePath, program: AggregationDefinitio
   }
   const { metadata, name, description, storedAt = Date.now() } = facts;
   return checkStoredProgram({
-    key: path.join("."),
+    key: pathToKey(path),
     path: [...path],
     program,
     storedAt,
