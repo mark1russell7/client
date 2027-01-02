@@ -8,6 +8,7 @@
 import type { CollectionStorage } from "@procedures/collections";
 import type { AnyProcedure, ProcedurePath } from "@procedures/client";
 import { pathToKey } from "@procedures/client";
+import { keyMatches } from "../program-store/types.js";
 import type { SerializedProcedure, HandlerLoader } from "./types.js";
 import {
   serializeProcedure,
@@ -41,7 +42,8 @@ export interface ProcedureStorageAdapterOptions {
  * ```typescript
  * const storage = new InMemoryStorage<SerializedProcedure>();
  * const adapter = new ProcedureStorageAdapter(storage, {
- *   handlerLoader: createDynamicHandlerLoader(),
+ *   // Only the handlers of this package load
+ *   handlerLoader: createDynamicHandlerLoader(["@procedures/cli-run"]),
  * });
  *
  * // Store a procedure
@@ -145,7 +147,7 @@ export class ProcedureStorageAdapter {
   /**
    * Load procedures matching a path prefix.
    *
-   * @param prefix - Path prefix to match
+   * @param prefix - Path prefix to match. An empty prefix matches each procedure, as in a program store
    * @returns Array of matching procedures
    *
    * @example
@@ -156,10 +158,7 @@ export class ProcedureStorageAdapter {
    */
   async loadByPrefix(prefix: ProcedurePath): Promise<AnyProcedure[]> {
     const prefixKey = pathToKey(prefix);
-    const items = await this.storage.find((item) => {
-      const itemKey = pathToKey(item.path);
-      return itemKey === prefixKey || itemKey.startsWith(prefixKey + ".");
-    });
+    const items = await this.storage.find((item) => keyMatches(pathToKey(item.path), prefixKey));
 
     return Promise.all(
       items.map((item) =>

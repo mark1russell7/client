@@ -386,6 +386,133 @@ describe("SyncedProcedureRegistry (deep dive CORE-8, DATA-8)", () => {
     await synced.close();
   });
 
+  it("sees a change of a record in the same millisecond, and takes the record of its own push as no change", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { conflictResolution: "error" });
+    synced.register(procedure(["m", "a"], "local"));
+    await synced.flushWrites();
+    const stored = (await storage.get("m.a"))!;
+    // The storage gives the record as JSON, as a remote one does
+    await storage.set("m.a", JSON.parse(JSON.stringify(stored)) as SerializedProcedure);
+    expect(await synced.syncFromStorage()).toMatchObject({ pulled: 0, conflicts: [] });
+    await storage.set("m.a", { ...stored, metadata: { description: "remote" } });
+    expect(await synced.syncFromStorage()).toMatchObject({ pulled: 1, conflicts: [] });
+    expect(synced.get(["m", "a"])!.metadata.description).toBe("remote");
+    await synced.close();
+  });
+
+  it("with the policy error, a conflict names each path and applies no record", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const record = (path: string[]): SerializedProcedure => ({ path, metadata: { description: "remote" }, storedAt: 1 });
+    for (const path of [["e", "free"], ["e", "one"], ["e", "two"]]) await storage.set(path.join("."), record(path));
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { conflictResolution: "error" });
+    synced.register(procedure(["e", "one"], "local"), { persist: false });
+    synced.register(procedure(["e", "two"], "local"), { persist: false });
+    await expect(synced.syncFromStorage()).rejects.toThrow("Sync conflict at e.one, e.two.");
+    expect(synced.get(["e", "free"])).toBeUndefined();
+    expect(synced.getStatus().syncing).toBe(false);
+    await synced.close();
+  });
+
+  it("refuses an unknown policy, an unknown write strategy and an interval that is no time", async () => {
+    const make = (options: object) => new SyncedProcedureRegistry(new ProcedureRegistry(), new InMemoryStorage(), options);
+    expect(() => make({ conflictResolution: "newest" })).toThrow("conflictResolution must be one of local, remote, merge, error");
+    expect(() => make({ writeStrategy: "later" })).toThrow("writeStrategy must be one of");
+    const delays: number[] = [];
+    const clock: Clock = { now: () => 0, after: (delay) => (delays.push(delay), () => undefined) };
+    const synced = make({ clock });
+    for (const interval of [0, -1, NaN, Infinity]) expect(() => synced.startAutoSync(interval)).toThrow(RangeError);
+    expect(delays).toEqual([]);
+    synced.startAutoSync(ms(5));
+    expect(delays).toEqual([5]);
+    await synced.close();
+  });
+
+  it("does not give the handler reference of a removed procedure to a new one at its path", async () => {
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), new InMemoryStorage(), { writeStrategy: "write-back" });
+    synced.register(procedure(["r", "a"], "a"), { handlerRef: { module: "@scope/old", export: "handler" } });
+    synced.unregister(["r", "a"]);
+    synced.register(procedure(["r", "a"], "b"));
+    await synced.flushPending();
+    expect(await synced.getAdapter().getRaw(["r", "a"])).not.toHaveProperty("handlerRef");
+    await synced.close();
+  });
+
+  it("keeps the changes that come during a slow push or flush for the next one", async () => {
+    for (const write of ["syncToStorage", "flushPending"] as const) {
+      const storage = new InMemoryStorage<SerializedProcedure>();
+      const setBatch = storage.setBatch.bind(storage);
+      let go: () => void = () => undefined;
+      let started: () => void = () => undefined;
+      const inWrite = new Promise<void>((resolve) => (started = resolve));
+      const gate = new Promise<void>((resolve) => (go = resolve));
+      storage.setBatch = async (items, options) => {
+        started();
+        await gate;
+        return setBatch(items, options);
+      };
+      const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-back" });
+      for (const name of ["old", "changed", "gone"]) synced.register(procedure(["p", name], "first"));
+      const run = synced[write]();
+      await inWrite;
+      synced.register(procedure(["p", "new"], "second"));
+      synced.register(procedure(["p", "changed"], "second"), { override: true });
+      synced.unregister(["p", "gone"]);
+      go();
+      await run;
+      await synced.flushPending();
+      const stored = Object.fromEntries((await storage.getAll()).map((item) => [item.path.join("."), item.metadata.description]));
+      expect(stored, write).toEqual({ "p.old": "first", "p.changed": "second", "p.new": "second" });
+      expect(synced.getStatus().pendingChanges, write).toBe(0);
+      await synced.close();
+    }
+  });
+
+  it("a stored procedure leaves the queue, and a push applies the queued deletes", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-back" });
+    synced.register(procedure(["q", "a"], "a"));
+    synced.register(procedure(["q", "b"], "b"));
+    expect(synced.getStatus().pendingChanges).toBe(2);
+    expect(await synced.storeProcedure(["q", "a"])).toMatchObject({ path: ["q", "a"] });
+    expect(synced.getStatus().pendingChanges).toBe(1);
+    expect(await storage.getIds()).toEqual(["q.a"]);
+    synced.unregister(["q", "a"]);
+    expect(await synced.syncToStorage()).toMatchObject({ pushed: 1 });
+    expect(await storage.getIds()).toEqual(["q.b"]);
+    expect(synced.getStatus().pendingChanges).toBe(0);
+    await synced.close();
+  });
+
+  it("connect() gives the endpoint and the state, and disconnect() stops the auto-sync", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    await storage.set("c.a", { path: ["c", "a"], metadata: {}, storedAt: 1 });
+    let stops = 0;
+    const clock: Clock = { now: () => 0, after: () => () => void stops++ };
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { syncOnInit: true, syncInterval: ms(5), clock });
+    expect(synced.getStatus()).toMatchObject({ connected: false });
+    // The constructor loads nothing, and connect() pulls with syncOnInit
+    expect(synced.size).toBe(0);
+    await synced.connect("https://example.test/");
+    expect(synced.getStatus()).toMatchObject({ connected: true, endpoint: "https://example.test/" });
+    expect(synced.has(["c", "a"])).toBe(true);
+    expect(stops).toBe(0);
+    synced.disconnect();
+    expect(stops).toBe(1);
+    expect(synced.getStatus()).toMatchObject({ connected: false, endpoint: undefined });
+    await synced.close();
+  });
+
+  it("loads each procedure for an empty prefix, and a prefix takes only full segments", async () => {
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), new InMemoryStorage(), { writeStrategy: "write-back" });
+    for (const path of [["lib"], ["lib", "scan"], ["library"]]) synced.register(procedure(path, "x"));
+    await synced.flushPending();
+    const keys = async (prefix: string[]) => (await synced.getAdapter().loadByPrefix(prefix)).map((p) => p.path.join("."));
+    expect(await keys([])).toEqual(["lib", "lib.scan", "library"]);
+    expect(await keys(["lib"])).toEqual(["lib", "lib.scan"]);
+    await synced.close();
+  });
+
   it("keeps the handlerRef of a registration through a push and a pull", async () => {
     const loader: HandlerLoader = { load: async () => async () => "loaded" };
     const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), new InMemoryStorage(), {

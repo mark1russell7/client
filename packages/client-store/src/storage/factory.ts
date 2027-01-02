@@ -74,8 +74,9 @@ export interface CreateSyncedRegistryConfig {
   baseRegistry?: ProcedureRegistry | undefined;
 
   /**
-   * Custom handler loader.
-   * @default Dynamic import loader
+   * The loader of the handlers of stored records, for example `createDynamicHandlerLoader()` with an
+   * allowlist. There is no default: without a loader here or in `registryOptions`, each stored record
+   * loads with no handler.
    */
   handlerLoader?: HandlerLoader | undefined;
 }
@@ -182,7 +183,7 @@ export function createSyncedRegistry(config: CreateSyncedRegistryConfig): Synced
   // Create and return the synced registry
   return new SyncedProcedureRegistry(baseRegistry, storage, {
     ...registryOptions,
-    handlerLoader,
+    ...(handlerLoader !== undefined && { handlerLoader }),
   });
 }
 

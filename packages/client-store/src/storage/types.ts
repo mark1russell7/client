@@ -7,6 +7,7 @@
 
 import type { ProcedurePath, ProcedureMetadata } from "@procedures/client";
 import type { Clock, Duration } from "@procedures/client";
+import type { HybridMode } from "./hybrid.js";
 
 // =============================================================================
 // Serialized Procedure
@@ -139,7 +140,7 @@ export interface SyncStatus {
   syncing: boolean;
 
   /** The mode of a hybrid storage (roadmap R28), or undefined for a storage without modes */
-  mode?: "local-only" | "write-through" | "write-back" | "remote-only" | "read-only" | undefined;
+  mode?: HybridMode | undefined;
 
   /**
    * The newest failure of the sync that a later success of the same work did not clear (roadmap
@@ -170,7 +171,11 @@ export interface SyncedRegistryOptions {
   /** Write strategy: write-through (immediate) or write-back (queued) */
   writeStrategy: WriteStrategy;
 
-  /** How to resolve conflicts when loading from storage */
+  /**
+   * How to resolve conflicts when loading from storage. The default of the registry is `"local"`. The default of
+   * `HybridStorage` is `"remote"`.
+   * @default "local"
+   */
   conflictResolution: ConflictResolution;
 
   /** Auto-sync interval, for example `minutes(1)` (0 to disable) */
@@ -186,7 +191,11 @@ export interface SyncedRegistryOptions {
   /** Handler loader for restoring handlers from references */
   handlerLoader?: HandlerLoader | undefined;
 
-  /** Whether to sync on initialization */
+  /**
+   * True to pull the records in `connect()`. The constructor loads nothing. Without `connect()`, start
+   * `syncFromStorage()`.
+   * @default false
+   */
   syncOnInit?: boolean | undefined;
 }
 

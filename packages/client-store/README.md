@@ -713,6 +713,8 @@ A snapshot for a new tab (roadmap CLI-66):
 
 `createSyncedRegistry({ type: "hybrid", client, mode })` takes the first mode. `setMode()` of the registry changes the mode of its storage.
 
+The option `conflictResolution` of the registry is `"local"` by default, and that of a `HybridStorage` is `"remote"`. `createSyncedRegistry` makes its `HybridStorage` with `"local"`.
+
 ## The browser entry
 
 The entry `@procedures/store/browser` has the parts of the store that run in a browser (roadmap CLI-19). A page imports this entry and not the package root.
