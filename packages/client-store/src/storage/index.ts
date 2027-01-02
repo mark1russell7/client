@@ -59,9 +59,11 @@ export {
   ConflictError,
   ModeSwitchError,
   SyncStateError,
+  StorageClosedError,
   RemoteApplyHookError,
 } from "./hybrid.js";
 export type {
+  ConflictChoice,
   DroppedWrite,
   MergeContext,
   HybridStorageOptions,

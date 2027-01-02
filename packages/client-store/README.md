@@ -339,6 +339,8 @@ const users = new HybridStorage(new ApiStorage(client, { collection: "users" }),
 - The option `versionOf` gives the version of an item, for example its ETag.
 - With versions, a conflict is a queued local write of an id whose remote version changed. The option `conflictResolution` gives the result.
 - The values of `conflictResolution` are `local`, `remote`, `merge` with `mergeFn`, and `error`. With `error`, the sync throws `ConflictError`.
+- `settleConflict(id, choice)` ends one conflict of the policy `error`. The choice is `"local"`, `"remote"` or `{ value }`.
+- An operation after `close()` rejects with `StorageClosedError`, with the code `STORAGE_CLOSED`.
 
 #### The conflict policies
 

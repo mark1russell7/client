@@ -40,6 +40,7 @@ const EXPORTS = [
   "QueueStoreError",
   "ReadOnlyError",
   "RemoteApplyHookError",
+  "StorageClosedError",
   "SyncStateError",
   "TabCoordinator",
   "TabGroup",

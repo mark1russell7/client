@@ -19,6 +19,7 @@ ArtifactDbStorage: .#ArtifactDbStorage
 type ArtifactDbStorageOptions: .#ArtifactDbStorageOptions
 type ChangeEventSource: .#ChangeEventSource
 CollectionProgramStore: .#CollectionProgramStore
+type ConflictChoice: .#ConflictChoice
 ConflictError: .#ConflictError
 type ConflictResolution: .#ConflictResolution
 type CreateSyncedRegistryConfig: .#CreateSyncedRegistryConfig
@@ -73,8 +74,10 @@ type RemoteChangeListener: .#RemoteChangeListener
 type RemoteChanges: .#RemoteChanges
 type SerializeOptions: .#SerializeOptions
 type SerializedProcedure: .#SerializedProcedure
+StorageClosedError: .#StorageClosedError
 type StorageKeyMap: .#StorageKeyMap
 type StoredProgram: .#StoredProgram
+type StoredProgramFacts: .#StoredProgramFacts
 type SyncConflict: .#SyncConflict
 type SyncDirection: .#SyncDirection
 type SyncError: .#SyncError
@@ -138,6 +141,7 @@ registerStoreProcedures: .#registerStoreProcedures
 serializeProcedure: .#serializeProcedure
 serializeProcedures: .#serializeProcedures
 storeModule: .#storeModule
+storedProgram: .#storedProgram
 storedProgramVersion: .#storedProgramVersion
 
 ## ./module (dist/module.d.ts): names
@@ -162,10 +166,16 @@ type QueuedOperation: .#QueuedOperation
 ## ./indexeddb (dist/indexeddb.d.ts): names
 
 DEFAULT_PROGRAM_DATABASE: ./indexeddb#DEFAULT_PROGRAM_DATABASE
+type IdbCursorLike: ./indexeddb#IdbCursorLike
+type IdbDatabaseLike: ./indexeddb#IdbDatabaseLike
+type IdbDurability: ./indexeddb#IdbDurability
 type IdbFactoryLike: ./indexeddb#IdbFactoryLike
+type IdbIndexLike: ./indexeddb#IdbIndexLike
 type IdbObjectStoreLike: ./indexeddb#IdbObjectStoreLike
+type IdbOpenRequestLike: ./indexeddb#IdbOpenRequestLike
 type IdbRequestLike: ./indexeddb#IdbRequestLike
 IdbStoreConnection: ./indexeddb#IdbStoreConnection
+type IdbTransactionLike: ./indexeddb#IdbTransactionLike
 type IndexedDbOptions: ./indexeddb#IndexedDbOptions
 IndexedDbProgramStore: ./indexeddb#IndexedDbProgramStore
 IndexedDbQueueStore: ./indexeddb#IndexedDbQueueStore
@@ -184,6 +194,7 @@ type SyncState: .#SyncState
 type SyncStateChange: .#SyncStateChange
 type SyncStateStore: .#SyncStateStore
 hasIndexedDb: ./indexeddb#hasIndexedDb
+onResult: ./indexeddb#onResult
 
 ## ./browser (dist/browser.d.ts): names
 
@@ -199,19 +210,27 @@ type ArtifactDbQuerySnapshot: .#ArtifactDbQuerySnapshot
 ArtifactDbStorage: .#ArtifactDbStorage
 type ArtifactDbStorageOptions: .#ArtifactDbStorageOptions
 type ChangeEventSource: .#ChangeEventSource
+type ConflictChoice: .#ConflictChoice
 ConflictError: .#ConflictError
 type ConflictResolution: .#ConflictResolution
 DEFAULT_PROGRAM_DATABASE: ./indexeddb#DEFAULT_PROGRAM_DATABASE
+type DroppedWrite: .#DroppedWrite
 type EventSubscriber: .#EventSubscriber
 EventsChangeFeed: .#EventsChangeFeed
 type EventsChangeFeedOptions: .#EventsChangeFeedOptions
 type HybridMode: .#HybridMode
 HybridStorage: .#HybridStorage
 type HybridStorageOptions: .#HybridStorageOptions
+type IdbCursorLike: ./indexeddb#IdbCursorLike
+type IdbDatabaseLike: ./indexeddb#IdbDatabaseLike
+type IdbDurability: ./indexeddb#IdbDurability
 type IdbFactoryLike: ./indexeddb#IdbFactoryLike
+type IdbIndexLike: ./indexeddb#IdbIndexLike
 type IdbObjectStoreLike: ./indexeddb#IdbObjectStoreLike
+type IdbOpenRequestLike: ./indexeddb#IdbOpenRequestLike
 type IdbRequestLike: ./indexeddb#IdbRequestLike
 IdbStoreConnection: ./indexeddb#IdbStoreConnection
+type IdbTransactionLike: ./indexeddb#IdbTransactionLike
 type IndexedDbOptions: ./indexeddb#IndexedDbOptions
 IndexedDbProgramStore: ./indexeddb#IndexedDbProgramStore
 IndexedDbQueueStore: ./indexeddb#IndexedDbQueueStore
@@ -223,6 +242,7 @@ type LocalCopyStorage: .#LocalCopyStorage
 MemoryProgramStore: .#MemoryProgramStore
 MemoryQueueStore: .#MemoryQueueStore
 MemorySyncStateStore: .#MemorySyncStateStore
+type MergeContext: .#MergeContext
 MissingKeysError: .#MissingKeysError
 ModeSwitchError: .#ModeSwitchError
 PendingWriteError: .#PendingWriteError
@@ -243,6 +263,7 @@ type RemoteChangeFeed: .#RemoteChangeFeed
 type RemoteChangeHint: .#RemoteChangeHint
 type RemoteChangeListener: .#RemoteChangeListener
 type RemoteChanges: .#RemoteChanges
+StorageClosedError: .#StorageClosedError
 type StorageKeyMap: .#StorageKeyMap
 type StoredProgram: .#StoredProgram
 type SyncError: .#SyncError
@@ -264,12 +285,14 @@ type TabLockManagerLike: .#TabLockManagerLike
 type TabRetryOptions: .#TabRetryOptions
 type TabRole: .#TabRole
 type TabSnapshotOptions: .#TabSnapshotOptions
+type WriteStrategy: .#WriteStrategy
 artifactDbId: .#artifactDbId
 artifactDbSegment: .#artifactDbSegment
 hasIndexedDb: ./indexeddb#hasIndexedDb
 joinHints: .#joinHints
 joinedHint: .#joinedHint
 mapStorageKeys: .#mapStorageKeys
+onResult: ./indexeddb#onResult
 prefixKeyMap: .#prefixKeyMap
 
 ## Declarations
@@ -414,6 +437,11 @@ export declare class CollectionProgramStore implements ProgramStore {
     close(): Promise<void>;
 }
 
+### .#ConflictChoice
+export type ConflictChoice<T> = "local" | "remote" | {
+    readonly value: T;
+};
+
 ### .#ConflictError
 export declare class ConflictError extends Error {
     readonly ids: string[];
@@ -528,6 +556,7 @@ export declare class HybridStorage<T> implements CollectionStorage<T> {
     flush(): Promise<void>;
     whenQueued(): Promise<void>;
     sync(): Promise<void>;
+    settleConflict(id: string, choice: ConflictChoice<T>): Promise<void>;
     close(): Promise<void>;
     getMetadata(): Promise<StorageMetadata>;
     isRemoteOnline(): boolean;
@@ -572,6 +601,9 @@ export interface HybridStorageOptions {
         factor?: number;
         maxDelay?: Duration;
         jitter?: number;
+    };
+    wallClock?: {
+        now(): number;
     };
     random?: () => number;
     onListenerError?: ListenerErrorHandler;
@@ -698,6 +730,8 @@ export interface ProgramGetInput {
 ### .#ProgramListInput
 export interface ProgramListInput {
     prefix?: ProcedurePath | string | undefined;
+    limit?: number | undefined;
+    after?: string | undefined;
     partition?: string | undefined;
 }
 
@@ -706,6 +740,7 @@ export interface ProgramProceduresOptions {
     readonly partition: PartitionResolver;
     readonly storeFor: (partition: string | undefined) => ProgramStore | Promise<ProgramStore>;
     readonly namespace?: ProcedurePath | undefined;
+    readonly maxProgramBytes?: number | undefined;
 }
 
 ### .#ProgramRemoveInput
@@ -787,7 +822,7 @@ export interface QueueStore {
 export declare class QueueStoreError extends Error {
     readonly name = "QueueStoreError";
     readonly code = "QUEUE_STORE";
-    constructor(action: "load" | "write", cause: unknown);
+    constructor(action: "load" | "write" | "apply", cause: unknown);
 }
 
 ### .#QueuedOperation
@@ -882,10 +917,18 @@ export interface SerializedProcedure {
     version?: number | undefined;
 }
 
+### .#StorageClosedError
+export declare class StorageClosedError extends Error {
+    readonly name = "StorageClosedError";
+    readonly code = "STORAGE_CLOSED";
+    constructor();
+}
+
 ### .#StorageKeyMap
 export interface StorageKeyMap {
     readonly toKey: (id: string) => string;
     readonly toId: (key: string) => string;
+    readonly owns?: (key: string) => boolean;
 }
 
 ### .#StoredProgram
@@ -898,6 +941,14 @@ export interface StoredProgram {
     name?: string | undefined;
     description?: string | undefined;
     version?: string | number | undefined;
+}
+
+### .#StoredProgramFacts
+export interface StoredProgramFacts {
+    readonly metadata?: Record<string, unknown> | undefined;
+    readonly name?: string | undefined;
+    readonly description?: string | undefined;
+    readonly storedAt?: number | undefined;
 }
 
 ### .#SyncConflict
@@ -958,7 +1009,7 @@ export interface SyncStatus {
     lastSync?: number | undefined;
     pendingChanges: number;
     syncing: boolean;
-    mode?: "local-only" | "write-through" | "write-back" | "remote-only" | "read-only" | undefined;
+    mode?: HybridMode | undefined;
     error?: SyncError | undefined;
 }
 
@@ -1046,6 +1097,7 @@ export interface TabCollectionOptions<T> {
     remote: () => CollectionStorage<T>;
     hybrid?: Omit<HybridStorageOptions, "local" | "capture">;
     snapshot?: boolean | TabSnapshotOptions;
+    rememberedWrites?: number;
 }
 
 ### .#TabCoordinator
@@ -1071,6 +1123,7 @@ export interface TabCoordinatorOptions<T> {
     remote: () => CollectionStorage<T>;
     hybrid?: Omit<HybridStorageOptions, "local" | "capture">;
     snapshot?: boolean | TabSnapshotOptions;
+    rememberedWrites?: number;
     locks?: TabLockManagerLike | null;
     channel?: TabChannelFactory | null;
     retry?: TabRetryOptions;
@@ -1183,7 +1236,7 @@ export declare function detachProgramStore(registry: object): void;
 export declare function getProcedureKey(pathOrProcedure: ProcedurePath | AnyProcedure): string;
 
 ### .#getProcedureStore
-export declare function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureRegistry | undefined;
+export declare function getProcedureStore(registry: ProcedureRegistryLike): SyncedProcedureRegistry | undefined;
 
 ### .#getProgramStore
 export declare function getProgramStore(registry: object): ProgramStore | undefined;
@@ -1245,6 +1298,9 @@ export declare function serializeProcedures(procedures: AnyProcedure[], options?
 ### .#storeModule
 export declare const storeModule: ProcedureModule;
 
+### .#storedProgram
+export declare function storedProgram(path: ProcedurePath, program: AggregationDefinition, facts?: StoredProgramFacts): StoredProgram;
+
 ### .#storedProgramVersion
 export declare function storedProgramVersion(program: StoredProgram): string | undefined;
 
@@ -1261,9 +1317,44 @@ export declare class FileQueueStore implements QueueStore {
 ### ./indexeddb#DEFAULT_PROGRAM_DATABASE
 export declare const DEFAULT_PROGRAM_DATABASE = "procedures-programs";
 
+### ./indexeddb#IdbCursorLike
+export interface IdbCursorLike {
+    readonly key: unknown;
+    readonly value: unknown;
+    continue(): void;
+}
+
+### ./indexeddb#IdbDatabaseLike
+export interface IdbDatabaseLike {
+    readonly objectStoreNames: {
+        contains(name: string): boolean;
+    };
+    createObjectStore(name: string, options?: {
+        keyPath?: string;
+        autoIncrement?: boolean;
+    }): IdbObjectStoreLike;
+    transaction(names: string | string[], mode?: "readonly" | "readwrite", options?: {
+        durability?: IdbDurability;
+    }): IdbTransactionLike;
+    close(): void;
+    onversionchange: ((event: any) => void) | null;
+    onclose?: ((event: any) => void) | null;
+}
+
+### ./indexeddb#IdbDurability
+export type IdbDurability = "default" | "strict" | "relaxed";
+
 ### ./indexeddb#IdbFactoryLike
 export interface IdbFactoryLike {
     open(name: string, version?: number): IdbOpenRequestLike;
+}
+
+### ./indexeddb#IdbIndexLike
+export interface IdbIndexLike {
+    getAll(query?: unknown, count?: number): IdbRequestLike<unknown[]>;
+    getAllKeys(query?: null, count?: number): IdbRequestLike<unknown[]>;
+    count(): IdbRequestLike<number>;
+    openCursor(query?: null, direction?: "next" | "prev"): IdbRequestLike<IdbCursorLike | null>;
 }
 
 ### ./indexeddb#IdbObjectStoreLike
@@ -1281,6 +1372,11 @@ export interface IdbObjectStoreLike {
     }): unknown;
 }
 
+### ./indexeddb#IdbOpenRequestLike
+export interface IdbOpenRequestLike extends IdbRequestLike<IdbDatabaseLike> {
+    onupgradeneeded: ((event: any) => void) | null;
+}
+
 ### ./indexeddb#IdbRequestLike
 export interface IdbRequestLike<R = unknown> {
     readonly result: R;
@@ -1296,14 +1392,25 @@ export declare class IdbStoreConnection {
     constructor(database: string, store: string, storeOptions: {
         keyPath?: string;
         autoIncrement?: boolean;
-    }, factory: IdbFactoryLike | undefined);
+    }, options?: IndexedDbOptions | IdbFactoryLike | undefined);
     run<R>(mode: "readonly" | "readwrite", work: (store: IdbObjectStoreLike, fail: (error: unknown) => void) => () => R): Promise<R>;
     close(): Promise<void>;
+}
+
+### ./indexeddb#IdbTransactionLike
+export interface IdbTransactionLike {
+    readonly error: unknown;
+    objectStore(name: string): IdbObjectStoreLike;
+    abort(): void;
+    oncomplete: ((event: any) => void) | null;
+    onerror: ((event: any) => void) | null;
+    onabort: ((event: any) => void) | null;
 }
 
 ### ./indexeddb#IndexedDbOptions
 export interface IndexedDbOptions {
     indexedDB?: IdbFactoryLike;
+    durability?: IdbDurability;
 }
 
 ### ./indexeddb#IndexedDbProgramStore
@@ -1367,10 +1474,13 @@ export declare class IndexedDbSyncStateStore implements SyncStateStore {
     constructor(name: string, options?: IndexedDbOptions);
     get name(): string;
     load(): Promise<SyncState | undefined>;
-    write(change: SyncStateChange): Promise<void>;
+    write(input: SyncStateChange): Promise<void>;
     clear(): Promise<void>;
     close(): Promise<void>;
 }
 
 ### ./indexeddb#hasIndexedDb
 export declare function hasIndexedDb(): boolean;
+
+### ./indexeddb#onResult
+export declare function onResult<R>(request: IdbRequestLike<R>, fail: (error: unknown) => void, then: (result: R) => void): void;
