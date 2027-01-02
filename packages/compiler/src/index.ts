@@ -25,7 +25,7 @@ export type { EffectSummary, EffectsAnalysis, MayEffects, MustEffects as MustEff
 export { apiOperationEffects } from "./api-effects.js";
 export { checkCalls } from "./checks.js";
 export { checkShape, examineShape, shapeOf } from "./schema.js";
-export type { Shape, SchemaIssue } from "./schema.js";
+export type { Shape, SchemaIssue, SchemaProblem, ShapeOptions, ShapeReport } from "./schema.js";
 export { foldProgram } from "./fold.js";
 export { compileClosure } from "./codegen-closure.js";
 export { emitText } from "./codegen-text.js";
