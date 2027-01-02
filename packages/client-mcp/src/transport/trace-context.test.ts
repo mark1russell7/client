@@ -76,4 +76,21 @@ describe("the trace context on the MCP face (C10)", () => {
     const fromMeta = (await client.callTool({ name: "trace.seen", arguments: {}, _meta: { baggage: "tenant=meta" } })) as ToolResult;
     expect(fromMeta.structuredContent).toMatchObject({ baggage: "tenant=meta" });
   });
+
+  it("takes traceparent and tracestate from one source: the state of another trace does not join", async () => {
+    const host = createMcpHost({ modules: [testModule()], faces: { http: {} } });
+    await host.start();
+    cleanups.push(() => host.stop());
+    const url = await listenFor(host);
+    const client = new McpClient({ name: "test", version: "0" });
+    const headers = { traceparent: TRACEPARENT, tracestate: "vendor=header" };
+    await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }) as never);
+    cleanups.push(() => client.close());
+    const other = TRACEPARENT.replace("0af7", "1bf8");
+    const own = (await client.callTool({ name: "trace.seen", arguments: {}, _meta: { traceparent: other } })) as ToolResult;
+    expect(own.structuredContent).toEqual({ traceparent: other, tracestate: null, baggage: null });
+    // A state with no parent belongs to no trace
+    const alone = (await client.callTool({ name: "trace.seen", arguments: {}, _meta: { tracestate: "vendor=meta" } })) as ToolResult;
+    expect(alone.structuredContent).toEqual({ traceparent: TRACEPARENT, tracestate: "vendor=header", baggage: null });
+  });
 });

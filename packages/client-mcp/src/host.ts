@@ -159,7 +159,7 @@ export interface McpHostOptions {
   /** How each face lists the tools: `"each"` (the default) or `"search"`, three search tools. */
   listing?: McpToolListing | undefined;
   /** The limits of a stream that can continue without an end. */
-  streamLimits?: { items?: number; time?: Duration } | undefined;
+  streamLimits?: { items?: number; time?: Duration; bytes?: number } | undefined;
   /** True: debug lines go to stderr. */
   debug?: boolean | undefined;
   /**

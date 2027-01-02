@@ -11,6 +11,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import { SEARCH_LIMIT, SEARCH_MAX_LIMIT, searchDocuments, type SearchDocument } from "@procedures/client";
 import { toToolDefinition, type McpTool } from "@procedures/mcp";
+import { toText, type JsonStyle } from "../json.js";
 import { taskSupportOn, withTaskSupport, type McpTasksOptions } from "../tasks.js";
 
 /** How the server lists its tools: `"each"` lists each tool, `"search"` lists the three search tools. */
@@ -66,14 +67,17 @@ export const SEARCH_LISTING_TOOLS: readonly Tool[] = [
   },
 ];
 
-/** The text of a value for a text block: JSON with an indent of 2, or JSON on one line. */
-function jsonText(value: unknown, json: "pretty" | "compact" | undefined): string {
-  return json === "compact" ? JSON.stringify(value) : JSON.stringify(value, null, 2);
+/**
+ * This function gives the tools of the search listing. On a host with tasks, `call_tool` can run
+ * as a task, because it can call a tool that runs only as a task.
+ */
+export function searchListingTools(tasks: boolean): Tool[] {
+  return SEARCH_LISTING_TOOLS.map((tool) => (tasks && tool.name === SEARCH_LISTING_NAMES.call ? withTaskSupport(tool, "optional") : tool));
 }
 
 /** A result with one text block and the value as structured content. */
-function valueResult(value: Record<string, unknown>, json: "pretty" | "compact" | undefined): CallToolResult {
-  return { content: [{ type: "text", text: jsonText(value, json) }], structuredContent: value };
+function valueResult(value: Record<string, unknown>, json: JsonStyle | undefined): CallToolResult {
+  return { content: [{ type: "text", text: toText(value, json) }], structuredContent: value };
 }
 
 /** The result of a refused input of a search tool. */
@@ -106,7 +110,7 @@ export function toolSearchDocuments(tools: Iterable<McpTool>): SearchDocument[] 
 }
 
 /** This function gives the result of `search_tools`: the best hits of the query over the tools. */
-export function searchToolsResult(tools: Iterable<McpTool>, args: Record<string, unknown> | undefined, json?: "pretty" | "compact"): CallToolResult {
+export function searchToolsResult(tools: Iterable<McpTool>, args: Record<string, unknown> | undefined, json?: JsonStyle): CallToolResult {
   const query = args?.["query"];
   if (typeof query !== "string" || query.trim().length === 0) return invalidInput("The input needs a query: the words to find");
   const limit = args?.["limit"];
@@ -125,7 +129,7 @@ export function searchToolsResult(tools: Iterable<McpTool>, args: Record<string,
 export function describeToolResult(
   tools: ReadonlyMap<string, McpTool>,
   args: Record<string, unknown> | undefined,
-  options: { readonly tasks: McpTasksOptions | undefined; readonly json?: "pretty" | "compact" | undefined },
+  options: { readonly tasks: McpTasksOptions | undefined; readonly json?: JsonStyle | undefined },
 ): CallToolResult {
   const name = nameOf(args);
   if (typeof name !== "string") return name;

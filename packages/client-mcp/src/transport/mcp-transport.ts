@@ -33,13 +33,13 @@ import type {
   ReportProgress,
   Logger,
 } from "@procedures/client";
-import { HIDDEN_ERROR_MESSAGE, HandleScope, LOCAL_CREDENTIALS, NARROWING_METADATA_KEY, PROCEDURE_REGISTRY, addNarrowing, pathToKey, pathToMethod, createElicit, elicitWithPolicy, hasPrivateMessage, lastResortError, PRIVATE_MESSAGE_METADATA_KEY, requestCredentials, retryableOf, telemetryErrorOf, writeLog, type UntrustedText } from "@procedures/client";
-import {
-  proceduresToMcpTools,
-  toToolDefinition,
-  type McpTool,
-} from "@procedures/mcp";
+import { HIDDEN_ERROR_MESSAGE, HandleScope, LOCAL_CREDENTIALS, NARROWING_METADATA_KEY, PROCEDURE_REGISTRY, addNarrowing, isUnboundedStream, pathToKey, pathToMethod, createElicit, elicitWithPolicy, hasPrivateMessage, lastResortError, PRIVATE_MESSAGE_METADATA_KEY, requestCredentials, retryableOf, telemetryErrorOf, writeLog, type UntrustedText } from "@procedures/client";
+import { toToolDefinition, type McpTool } from "@procedures/mcp";
 import { errorMessage } from "@mark1russell7/text";
+import { truncate } from "@mark1russell7/text/length";
+import { jsonText, toText } from "../json.js";
+import { limitOf } from "../limits.js";
+import { log, warnOf } from "../log.js";
 import type { McpServerTransportOptions, McpServerTransportState, McpTextBlock, McpToolContent } from "../types.js";
 import { createStdioTransport } from "./stdio.js";
 import { createSseTransport } from "./sse.js";
@@ -49,35 +49,11 @@ import { createPrinter } from "@mark1russell7/text/print";
 import { createUntrustedEnvelopes, type UntrustedEnvelopes } from "../untrusted.js";
 import { separateUntrusted } from "./untrusted-sites.js";
 import { taskStoreOf, taskSupportOn, withTaskSupport, type McpTaskStore } from "../tasks.js";
-import { SEARCH_LISTING_NAMES, SEARCH_LISTING_TOOLS, callTarget, describeToolResult, searchToolsResult, toolNotFound } from "./search-listing.js";
+import { SEARCH_LISTING_NAMES, callTarget, describeToolResult, searchListingTools, searchToolsResult, toolNotFound } from "./search-listing.js";
+import { MAX_STREAM_BLOCKS, MAX_STREAM_BYTES, createStreamBlocks } from "./stream-blocks.js";
+import { ToolList } from "./tool-list.js";
 
-/**
- * The tools with the names of a `toolName` function. Without the function, the tools keep the
- * default names.
- */
-export function namedTools(tools: readonly McpTool[], toolName?: ((path: readonly string[]) => string) | undefined): McpTool[] {
-  return toolName ? tools.map((tool) => ({ ...tool, name: toolName(tool.procedurePath) })) : [...tools];
-}
-
-/**
- * The tools whose name no other tool has (CLI-28). A join of the segments can give two
- * procedures one name, for example `["a_b", "c"]` and `["a", "b_c"]` with `path.join("_")`. Then
- * the function leaves out the two tools, so a call does not reach the wrong procedure.
- * `onCollision` gets each such name and the paths of its procedures.
- */
-export function distinctTools(
-  tools: readonly McpTool[],
-  onCollision?: ((name: string, paths: readonly (readonly string[])[]) => void) | undefined
-): McpTool[] {
-  const byName = new Map<string, McpTool[]>();
-  for (const tool of tools) byName.set(tool.name, [...(byName.get(tool.name) ?? []), tool]);
-  const result: McpTool[] = [];
-  for (const [name, named] of byName) {
-    if (named.length === 1) result.push(named[0]!);
-    else onCollision?.(name, named.map((tool) => tool.procedurePath));
-  }
-  return result;
-}
+export { distinctTools, namedTools } from "./tool-list.js";
 
 /** The time that the face waits for the answer of the person, when the question gives no time. */
 export const DEFAULT_ELICIT_TIMEOUT_MS = 300_000;
@@ -142,32 +118,34 @@ function callNarrowing(extra: CallExtra): unknown {
   return addNarrowing(fromMeta, extra.requestInfo?.headers[NARROWING_METADATA_KEY]);
 }
 
-/** The keys of the W3C trace context and baggage that a tool call can carry (C10 of otel-ts). */
-const TRACE_CONTEXT_KEYS = ["traceparent", "tracestate", "baggage"] as const;
+/** The most characters of the message of a progress notification. */
+const MAX_PROGRESS_MESSAGE = 1_000;
+
+/** The message of a progress notification, cut between two characters. */
+function shortMessage(message: string): string {
+  return truncate(message, MAX_PROGRESS_MESSAGE, { boundary: "code-point" });
+}
 
 /**
  * The trace context of a tool call (roadmap item C10 of otel-ts): the keys `traceparent`,
  * `tracestate` and `baggage` of the `_meta` of the request, as the MCP specification gives
- * them, or else the headers of a call over Streamable HTTP. The server makes the remote span of
+ * them, or else the headers of a call over Streamable HTTP. The `tracestate` belongs to its
+ * `traceparent`, so the two come from one source. The server makes the remote span of
  * the trace the parent of the call. It uses the baggage only from a trusted caller.
  */
 function callTraceContext(extra: CallExtra): Record<string, string> {
   const meta = extra._meta;
   const headers = extra.requestInfo?.headers;
-  const found: Record<string, string> = {};
-  for (const key of TRACE_CONTEXT_KEYS) {
-    const fromMeta = meta !== undefined && Object.hasOwn(meta, key) ? meta[key] : undefined;
-    const value = typeof fromMeta === "string" ? fromMeta : headers?.[key];
-    if (typeof value === "string") found[key] = value;
-  }
-  return found;
+  const fromMeta = (key: string): unknown => (meta !== undefined && Object.hasOwn(meta, key) ? meta[key] : undefined);
+  const trace = typeof fromMeta("traceparent") === "string" ? fromMeta : (key: string): unknown => headers?.[key];
+  const baggage = fromMeta("baggage");
+  const found = {
+    traceparent: trace("traceparent"),
+    tracestate: trace("tracestate"),
+    baggage: typeof baggage === "string" ? baggage : headers?.["baggage"],
+  };
+  return Object.fromEntries(Object.entries(found).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
 }
-
-/**
- * Generate a unique request ID.
- */
-/** The most text blocks of a stream result: the last items of a long stream. */
-const MAX_STREAM_BLOCKS = 100;
 
 /**
  * The `_meta` of the error of a stream: its code and its retryable flag, as the error line of
@@ -181,12 +159,6 @@ function streamErrorMeta(error: unknown, items: number): { code: string; retryab
   return { code: typeof code === "string" ? code : "HANDLER_ERROR", retryable: retryableOf(error, items), ...(hasPrivateMessage(error) ? { privateMessage: true } : {}) };
 }
 
-/** The text of a value: a string as it is, another value as JSON (pretty, or compact on one line). */
-function toText(value: unknown, json: "pretty" | "compact" = "pretty"): string {
-  if (typeof value === "string") return value;
-  return (json === "compact" ? JSON.stringify(value) : JSON.stringify(value, null, 2)) ?? String(value);
-}
-
 /**
  * The structured content of a result: the result as JSON, when it is an object. JSON drops
  * what JSON cannot show (a function, `undefined`) and turns a class instance into its JSON form
@@ -195,13 +167,21 @@ function toText(value: unknown, json: "pretty" | "compact" = "pretty"): string {
 function structuredContentOf(value: unknown): Record<string, unknown> | undefined {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
   try {
-    const json = JSON.parse(JSON.stringify(value)) as unknown;
+    const json = JSON.parse(jsonText(value, "compact") ?? "null") as unknown;
     return json !== null && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, unknown>) : undefined;
   } catch {
     return undefined;
   }
 }
 
+/** The result of a tool whose work is done, but whose value has no JSON form (a cycle, for example). */
+const NO_JSON_RESULT: CallToolResult = {
+  content: [{ type: "text", text: "The tool did its work, but the server cannot write its result as JSON. A second call does the work again." }],
+  isError: true,
+  _meta: { code: "INTERNAL_ERROR", retryable: false },
+};
+
+/** This function generates a unique request id. */
 function generateRequestId(): string {
   return `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -246,7 +226,13 @@ export class McpServerTransport implements ServerTransport {
   private options: Required<Pick<McpServerTransportOptions, "transport" | "serverInfo">> &
     McpServerTransportOptions;
   private running = false;
-  private tools: Map<string, McpTool> = new Map();
+  /** The tools by their names. The list follows the registry while the transport runs. */
+  private readonly tools: ToolList;
+  /** The tool list that the clients know: another list sends list_changed */
+  private announced = "";
+  /** The start or the stop in progress: a second caller gets the same promise */
+  private starting: Promise<void> | undefined;
+  private stopping: Promise<void> | undefined;
   private registerListener: ((procedure: unknown) => void) | undefined;
   private unregisterListener: ((procedure: unknown) => void) | undefined;
   /** The Streamable HTTP transport and its URL, when the transport is "http" (R26) */
@@ -255,33 +241,41 @@ export class McpServerTransport implements ServerTransport {
   private readonly sessionServers = new Set<McpServer>();
   /** The handle scope of each SDK server: the local face, and each session of Streamable HTTP. */
   private readonly handleScopes = new Map<McpServer, HandleScope>();
+  /** The ends of handle scopes in progress: the stop waits for them */
+  private readonly handleEnds = new Set<Promise<void>>();
+  /** The tasks of the local face whose work runs: the close of its client cancels them */
+  private readonly localTasks = new Set<string>();
   private httpUrl: string | undefined;
   /** A pending list_changed notification: a burst of registrations sends one */
   private listChangedTimer: ReturnType<typeof setTimeout> | undefined;
   /** The limits of a stream that can run without an end, the time in milliseconds (R15) */
-  private readonly streamLimits: { items: number; timeMs: number };
+  private readonly streamLimits: { items: number; timeMs: number; bytes: number };
   /** This function removes the listener of the end of the stdio input */
   private stdinEnd: (() => void) | undefined;
   /** The store of the tasks (CLI-35), and true when this transport made it (then its stop closes it) */
-  private readonly taskStore: McpTaskStore | undefined;
+  private taskStore: McpTaskStore | undefined;
   private readonly ownsTaskStore: boolean;
+  /** True after a stop closed the store of this transport: the next start makes a new one */
+  private taskStoreClosed = false;
   /** The logger of the lines of the transport: the option, or the logger of the server (CLI-87) */
   private readonly logger: Logger | undefined;
 
   constructor(server: RequestHandler, options: McpServerTransportOptions = {}) {
     this.server = server;
     this.logger = options.logger ?? server.logger;
+    // The defaults come last: an option with the value undefined does not replace its default
     this.options = {
+      ...options,
       transport: options.transport ?? "stdio",
       serverInfo: options.serverInfo ?? {
         name: "procedure-server",
         version: "1.0.0",
       },
-      ...options,
     };
     this.streamLimits = {
-      items: Math.max(1, options.streamLimits?.items ?? 100),
+      items: limitOf("streamLimits.items", options.streamLimits?.items ?? MAX_STREAM_BLOCKS),
       timeMs: optionalMs(options.streamLimits?.time, "streamLimits.time") ?? 30_000,
+      bytes: limitOf("streamLimits.bytes", options.streamLimits?.bytes ?? MAX_STREAM_BYTES),
     };
     const tasks = taskStoreOf(options.tasks);
     this.taskStore = tasks?.store;
@@ -292,6 +286,20 @@ export class McpServerTransport implements ServerTransport {
       options.registry ??
       (server as { getRegistry?: () => ProcedureRegistry }).getRegistry?.() ??
       PROCEDURE_REGISTRY;
+    this.tools = new ToolList(this.registry, {
+      toolFilter: options.toolFilter,
+      toolName: options.toolName,
+      // A tool name names one procedure: the transport leaves out each name of two procedures (CLI-28)
+      onCollision: (name, paths) =>
+        this.reportToolName(name, paths, "Procedures have the same tool name: the transport leaves them out", (keys) => `The procedures ${keys} have the tool name "${name}": the transport leaves them out`),
+      ...(options.listing === "search"
+        ? {
+            reserved: new Set<string>(Object.values(SEARCH_LISTING_NAMES)),
+            onReserved: (name: string, paths: readonly (readonly string[])[]) =>
+              this.reportToolName(name, paths, "A procedure has the name of a search tool: only call_tool can call it", (keys) => `The procedure ${keys} has the name of the search tool "${name}": only call_tool can call it`),
+          }
+        : {}),
+    });
 
     // Create MCP server with capabilities. The tool list follows the registry: when it changes,
     // the server sends notifications/tools/list_changed (deep dive roadmap 0.4)
@@ -330,10 +338,10 @@ export class McpServerTransport implements ServerTransport {
       this.log("ListToolsRequest received");
 
       // The search listing gives three tools, and the model finds the others by a search
-      if (this.options.listing === "search") return { tools: [...SEARCH_LISTING_TOOLS] };
+      if (this.options.listing === "search") return { tools: searchListingTools(this.taskStore !== undefined) };
 
       // Without a task store, no tool runs as a task: the list does not say that it can
-      const tools = Array.from(this.tools.values(), (tool) => withTaskSupport(toToolDefinition(tool), taskSupportOn(tool, this.options.tasks)));
+      const tools = Array.from(this.tools.current().values(), (tool) => withTaskSupport(toToolDefinition(tool), taskSupportOn(tool, this.options.tasks)));
 
       this.log(`Returning ${tools.length} tools`);
 
@@ -348,12 +356,13 @@ export class McpServerTransport implements ServerTransport {
       this.log(`CallToolRequest: ${name}`);
 
       // The three tools of the search listing. call_tool calls its tool as a direct call does.
-      let tool = this.tools.get(name);
+      const tools = this.tools.current();
+      let tool = tools.get(name);
       if (this.options.listing === "search") {
-        if (name === SEARCH_LISTING_NAMES.search) return searchToolsResult(this.tools.values(), args, this.options.json);
-        if (name === SEARCH_LISTING_NAMES.describe) return describeToolResult(this.tools, args, { tasks: this.options.tasks, json: this.options.json });
+        if (name === SEARCH_LISTING_NAMES.search) return searchToolsResult(tools.values(), args, this.options.json);
+        if (name === SEARCH_LISTING_NAMES.describe) return describeToolResult(tools, args, { tasks: this.options.tasks, json: this.options.json });
         if (name === SEARCH_LISTING_NAMES.call) {
-          const target = callTarget(this.tools, args);
+          const target = callTarget(tools, args);
           if ("refused" in target) return target.refused;
           tool = target.tool;
           args = target.input;
@@ -417,6 +426,8 @@ export class McpServerTransport implements ServerTransport {
       await finish({ content: [{ type: "text", text: refused }], isError: true, _meta: { code: "RATE_LIMITED", retryable: true } });
       return { task: await taskStore.getTask(id) };
     }
+    const local = server === this.mcpServer;
+    if (local) this.localTasks.add(id);
     const token = extra._meta?.progressToken;
     const background: CallExtra = {
       ...extra,
@@ -438,6 +449,7 @@ export class McpServerTransport implements ServerTransport {
       .then(finish)
       .catch(() => undefined)
       .finally(() => {
+        this.localTasks.delete(id);
         store.settle(id);
         // After the stop of the intake, the GET stream of the session ends with the work of its last task (CLI-72)
         this.http?.endIdleStreams();
@@ -484,7 +496,8 @@ export class McpServerTransport implements ServerTransport {
         // The trace context of the caller (C10 of otel-ts): the server reads it
         ...traceContext,
         transport: "mcp" as const,
-        mcpRequestId: generateRequestId(),
+        // The id that the client gave its request, for the logs of the two sides
+        mcpRequestId: String(extra.requestId),
         // The narrowing key of the call: the server applies it (CLI-30)
         ...(narrowing !== undefined ? { [NARROWING_METADATA_KEY]: narrowing } : {}),
       },
@@ -516,19 +529,27 @@ export class McpServerTransport implements ServerTransport {
 
       // Convert to MCP result
       if (response.status.type === "success" && response.stream) {
-        const unbounded = response.metadata?.["stream"] === "unbounded";
+        const unbounded = isUnboundedStream(response);
         // The items are the progress of a stream, unless the procedure reports its own
         return await this.streamResult(response.stream, extra, unbounded, tool, () => progress?.used() === true);
       }
       if (response.status.type === "success") {
-        const rendered = this.render(response.payload, tool);
+        let rendered: McpToolContent;
+        try {
+          rendered = this.render(response.payload, tool);
+        } catch (error) {
+          // The procedure did its work, so this is not an error of its handler
+          log.error("The result of a tool has no JSON form", error, { "mcp.tool.name": name });
+          return NO_JSON_RESULT;
+        }
         const hooked = this.options.content?.({ ...rendered, tool, value: response.payload });
-        const result = hooked ?? rendered;
+        // MCP structured output: the result as an object, for a tool with an output schema. A client
+        // refuses a result of such a tool without it, so a hook that gives none keeps the default.
+        const structuredContent = hooked?.structuredContent ?? rendered.structuredContent;
         return {
-          content: result.content,
-          // MCP structured output: the result as an object, for a tool with an output schema.
           // The text block stays, for clients that do not read structured content.
-          ...(result.structuredContent ? { structuredContent: result.structuredContent } : {}),
+          content: (hooked ?? rendered).content,
+          ...(structuredContent ? { structuredContent } : {}),
         };
       } else {
         // The code, the retryable flag, the reason and the wait of the error travel on each face
@@ -576,11 +597,8 @@ export class McpServerTransport implements ServerTransport {
   }
 
   /**
-   * Setup registry event listeners for dynamic tool updates.
-   */
-  /**
    * The result of a streaming procedure. An MCP tool result is one message, so the transport
-   * reads the whole stream. Each item becomes a text block (the last MAX_STREAM_BLOCKS items),
+   * reads the whole stream. Each item becomes a text block (the last items of a long stream),
    * and a progress notification when the caller sent a progress token, so a client can show
    * the items while the stream runs.
    */
@@ -595,51 +613,46 @@ export class McpServerTransport implements ServerTransport {
     ownProgress: () => boolean = () => false
   ): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; _meta?: { code: string; retryable: boolean; privateMessage?: true } }> {
     const progressToken = extra._meta?.progressToken;
-    const blocks: Array<{ type: "text"; text: string }> = [];
-    let count = 0;
     // A stream that can run without an end stops at the first limit (roadmap R15: before, a
     // docker.logs with follow ended only at the time limit of the tool call)
     const limits = this.streamLimits;
+    // A host that permits more items of such a stream sees them all
+    const blocks = createStreamBlocks(unbounded ? Math.max(MAX_STREAM_BLOCKS, limits.items) : MAX_STREAM_BLOCKS, limits.bytes);
     const started = Date.now();
     let stoppedBy: string | undefined;
     try {
       for await (const item of stream) {
-        count++;
-        if (unbounded && (count > limits.items || Date.now() - started > limits.timeMs)) {
-          stoppedBy = count > limits.items ? `${limits.items} items` : `${Math.round(limits.timeMs / 1000)} seconds`;
-          count--;
-          break;
-        }
         // An item with untrusted fields gives its data, then its envelopes (CLI-10)
         const rendered = this.render(item, tool, false).content;
         const text = rendered.map((block) => block.text).join("\n");
-        blocks.push({ type: "text", text });
-        if (blocks.length > MAX_STREAM_BLOCKS) blocks.shift();
+        blocks.add(text);
         if (progressToken !== undefined && !ownProgress()) {
           const message = rendered[0]!.text;
           await extra
             .sendNotification({
               method: "notifications/progress",
-              params: { progressToken, progress: count, message: message.slice(0, 1000) },
+              params: { progressToken, progress: blocks.count, message: shortMessage(message) },
             })
             .catch(() => undefined);
         }
+        // After the item, so the tool does not wait for an item that it does not show
+        if (unbounded && (blocks.count >= limits.items || Date.now() - started > limits.timeMs)) {
+          stoppedBy = blocks.count >= limits.items ? `${limits.items} items` : `${Math.round(limits.timeMs / 1000)} seconds`;
+          break;
+        }
       }
     } catch (error) {
-      blocks.push({ type: "text", text: errorMessage(error) });
       // The code and the retryable flag of the end travel on each face: a stream that the
       // shutdown cuts ends with UNAVAILABLE (CLI-48). Before the first item, an error without a
       // flag gets the flag of its code (CLI-68).
-      return { content: blocks, isError: true, _meta: streamErrorMeta(error, count) };
+      return { content: blocks.result(errorMessage(error)), isError: true, _meta: streamErrorMeta(error, blocks.count) };
     }
-    if (count > MAX_STREAM_BLOCKS) {
-      blocks.unshift({ type: "text", text: `(${count} items: the first ${count - MAX_STREAM_BLOCKS} are not shown)` });
-    }
-    if (stoppedBy) {
-      blocks.push({ type: "text", text: `(The stream can run without an end, so the tool stopped it after ${stoppedBy}.)` });
-    }
-    if (count === 0) blocks.push({ type: "text", text: "(no items)" });
-    return { content: blocks };
+    return {
+      content: blocks.result(
+        ...(stoppedBy !== undefined ? [`(The stream can run without an end, so the tool stopped it after ${stoppedBy}.)`] : []),
+        ...(blocks.count === 0 ? ["(no items)"] : []),
+      ),
+    };
   }
 
   /**
@@ -653,9 +666,9 @@ export class McpServerTransport implements ServerTransport {
     const name = tool?.name ?? "";
     const wrap = this.options.untrusted?.wrap;
     // One answer has one id for all of its envelopes
-    let envelopes: UntrustedEnvelopes | undefined;
-    const seal = (texts: readonly UntrustedText[], field: string): string =>
-      wrap ? wrap(texts, { tool: name, field }) : (envelopes ??= createUntrustedEnvelopes(this.options.untrusted ?? {})).text(texts);
+    let made: UntrustedEnvelopes | undefined;
+    const envelopes = (): UntrustedEnvelopes => (made ??= createUntrustedEnvelopes(this.options.untrusted ?? {}));
+    const seal = (texts: readonly UntrustedText[], field: string): string => (wrap ? wrap(texts, { tool: name, field }) : envelopes().text(texts));
     const { data, structured, sites } = separateUntrusted(value, tool?.untrusted ?? [], (text, label) => seal([text], label));
     const schema = structuredOutput && tool?.outputSchema !== undefined;
     if (sites.length === 0) {
@@ -665,21 +678,20 @@ export class McpServerTransport implements ServerTransport {
     const texts: Record<string, string> = {};
     const blocks: string[] = [];
     for (const site of sites) {
-      const text = seal(site.texts, site.label);
+      // The structured content has each declared field alone, so each one has its notice
+      const text = wrap !== undefined || site.declared ? seal(site.texts, site.label) : "";
       if (site.declared) texts[site.label] = text;
-      if (text !== "") blocks.push(text);
+      if (wrap !== undefined && text !== "") blocks.push(text);
     }
+    // The second block has the notice one time, before the envelopes of all the fields
+    const all = sites.flatMap((site) => site.texts);
+    if (wrap === undefined && all.length > 0) blocks.push(envelopes().text(all));
     const content: McpTextBlock[] = [{ type: "text", text: toText(data, this.options.json) }];
     if (blocks.length > 0) content.push({ type: "text", text: blocks.join("\n") });
     const object = schema ? structuredContentOf(structured) : undefined;
     return { content, ...(object ? { structuredContent: { ...object, ...texts } } : {}) };
   }
 
-  /**
-   * The function of this face that asks the person, or undefined when the client cannot ask
-   * (it declares no elicitation). Each question goes with the tool call (`relatedRequestId`), so
-   * the Streamable HTTP transport sends it on the stream of the call.
-   */
   /** The handle scope of an SDK server. The first call of its session makes it. */
   private handleScopeFor(server: McpServer): HandleScope {
     let scope = this.handleScopes.get(server);
@@ -691,16 +703,33 @@ export class McpServerTransport implements ServerTransport {
   }
 
   /** This method ends the handle scope of an SDK server: each object of its session closes. */
-  private async endHandles(server: McpServer): Promise<void> {
+  private endHandles(server: McpServer): void {
     const scope = this.handleScopes.get(server);
     if (scope === undefined) return;
     this.handleScopes.delete(server);
-    const report = await scope.end();
-    for (const failure of report.failed) {
-      this.log(`The handle ${failure.handle} (${failure.kind}) did not close: ${failure.error instanceof Error ? failure.error.message : String(failure.error)}`);
-    }
+    const end = scope
+      .end()
+      .then((report) => {
+        for (const failure of report.failed) warnOf("A handle of a closed session did not close", failure.error, { "mcp.handle.kind": failure.kind });
+      })
+      .catch((error: unknown) => warnOf("The handles of a closed session did not close", error))
+      .finally(() => this.handleEnds.delete(end));
+    this.handleEnds.add(end);
   }
 
+  /** This method ends the local face when its client leaves: its objects close, and its tasks are cancelled. */
+  private endLocalFace(server: McpServer): void {
+    this.endHandles(server);
+    // No client can read a task of the local face after the close (the store binds it to no session)
+    for (const id of this.localTasks) void this.taskStore?.updateTaskStatus(id, "cancelled", "The client of the task closed").catch(() => undefined);
+    this.localTasks.clear();
+  }
+
+  /**
+   * The function of this face that asks the person, or undefined when the client cannot ask
+   * (it declares no elicitation). Each question goes with the tool call (`relatedRequestId`), so
+   * the Streamable HTTP transport sends it on the stream of the call.
+   */
   private faceElicit(server: McpServer, extra: CallExtra): Elicit | undefined {
     const capability = server.getClientCapabilities()?.elicitation as { form?: unknown; url?: unknown } | undefined;
     if (!capability) return undefined;
@@ -748,7 +777,7 @@ export class McpServerTransport implements ServerTransport {
               progressToken,
               progress: update.progress,
               ...(update.total !== undefined ? { total: update.total } : {}),
-              ...(update.message !== undefined ? { message: update.message.slice(0, 1000) } : {}),
+              ...(update.message !== undefined ? { message: shortMessage(update.message) } : {}),
             },
           })
           .catch(() => undefined);
@@ -756,17 +785,11 @@ export class McpServerTransport implements ServerTransport {
     };
   }
 
+  /** This method makes the tool list follow the registry. A burst of changes makes the list one time. */
   private setupRegistryListeners(): void {
     // Create listener functions that we can later remove
-    this.registerListener = () => {
-      this.log("Procedure registered, refreshing tools");
-      this.refreshTools();
-    };
-
-    this.unregisterListener = () => {
-      this.log("Procedure unregistered, refreshing tools");
-      this.refreshTools();
-    };
+    this.registerListener = () => this.toolsChanged("registered");
+    this.unregisterListener = () => this.toolsChanged("unregistered");
 
     // Refresh tools when procedures are registered/unregistered
     this.registry.on("register", this.registerListener);
@@ -787,51 +810,35 @@ export class McpServerTransport implements ServerTransport {
     }
   }
 
-  /**
-   * Refresh the tool list from the registry.
-   */
-  private refreshTools(): void {
-    const procedures = this.registry.getAll();
-    const mcpTools = proceduresToMcpTools(procedures, this.options.toolFilter);
-    const before = this.toolSignature();
-
-    this.tools.clear();
-    // A tool name names one procedure: the transport leaves out each name of two procedures (CLI-28)
-    const reportCollision = (name: string, paths: readonly (readonly string[])[]): void => {
-      // MUST be stderr: stdout carries the protocol of stdio
-      writeLog(
-        this.logger,
-        "error",
-        "Procedures have the same tool name: the transport leaves them out",
-        { transport: this.name, tool: name, procedures: paths.map(pathToKey) },
-        `[mcp] The procedures ${paths.map(pathToKey).join(", ")} have the tool name "${name}": the transport leaves them out`,
-      );
-    };
-    for (const tool of distinctTools(namedTools(mcpTools, this.options.toolName), reportCollision)) {
-      this.tools.set(tool.name, tool);
-    }
-
-    this.log(`Refreshed tools: ${this.tools.size} available`);
-    // The search listing does not change: its three tools find the new tools
-    if (this.running && this.options.listing !== "search" && this.toolSignature() !== before) this.scheduleListChanged();
+  /** A change of the registry: the next read makes the tool list again, and the timer tells the clients. */
+  private toolsChanged(change: string): void {
+    this.log(`Procedure ${change}, the tool list is old`);
+    this.tools.invalidate();
+    this.scheduleListChanged();
   }
 
-  /** The tool names and descriptions: a change of this text is a change of the tool list. */
-  private toolSignature(): string {
-    const entries = Array.from(this.tools.values(), (tool) => [tool.name, tool.description ?? ""]);
-    return JSON.stringify(entries.sort((a, b) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : 0)));
+  /** One line for a tool name that the transport cannot serve as the procedure declares it. */
+  private reportToolName(name: string, paths: readonly (readonly string[])[], message: string, line: (keys: string) => string): void {
+    const procedures = paths.map(pathToKey);
+    // MUST be stderr: stdout carries the protocol of stdio
+    writeLog(this.logger, "error", message, { transport: this.name, tool: name, procedures }, `[mcp] ${line(procedures.join(", "))}`);
   }
 
-  /** Send one notifications/tools/list_changed for a burst of registry events. */
+  /** Send one notifications/tools/list_changed for a burst of registry events, when the list changed. */
   private scheduleListChanged(): void {
     if (this.listChangedTimer) return;
     this.listChangedTimer = setTimeout(() => {
       this.listChangedTimer = undefined;
-      if (!this.running) return;
-      for (const sessionServer of this.sessionServers) sessionServer.sendToolListChanged().catch(() => undefined);
-      this.mcpServer.sendToolListChanged().catch((error: unknown) => {
-        this.log(`list_changed failed: ${errorMessage(error)}`);
-      });
+      // The read also reports a new collision of names, when no client reads the list
+      const signature = this.tools.signature();
+      const changed = signature !== this.announced;
+      this.announced = signature;
+      // The search listing does not change: its three tools find the new tools
+      if (!this.running || !changed || this.options.listing === "search") return;
+      // In the HTTP mode the main server has no connection: each session has its own server
+      for (const server of [...this.sessionServers, ...(this.mcpServer.transport ? [this.mcpServer] : [])]) {
+        server.sendToolListChanged().catch((error: unknown) => warnOf("A client did not get the change of the tool list", error));
+      }
     }, 0);
     this.listChangedTimer.unref?.();
   }
@@ -849,17 +856,30 @@ export class McpServerTransport implements ServerTransport {
     }
   }
 
-  /**
-   * Start the MCP transport.
-   */
-  async start(): Promise<void> {
+  /** This method starts the MCP transport. A second call during the start gets the same promise. */
+  start(): Promise<void> {
+    this.starting ??= this.open().finally(() => {
+      this.starting = undefined;
+    });
+    return this.starting;
+  }
+
+  private async open(): Promise<void> {
+    if (this.stopping) await this.stopping;
     if (this.running) {
       this.log("Already running");
       return;
     }
+    if (this.taskStoreClosed) {
+      // The stop closed the store of this transport, and a closed store takes no task
+      this.taskStore = taskStoreOf(this.options.tasks)?.store;
+      this.mcpServer = this.createSdkServer();
+      this.taskStoreClosed = false;
+    }
 
-    // Refresh tools before starting, and keep them current while running
-    this.refreshTools();
+    // Read the tools before starting, and keep them current while running
+    this.tools.invalidate();
+    this.announced = this.tools.signature();
     this.setupRegistryListeners();
 
     try {
@@ -876,11 +896,15 @@ export class McpServerTransport implements ServerTransport {
         if (stdio?.onEnd) {
           const onEnd = stdio.onEnd;
           const listener = (): void => {
+            this.stdinEnd?.();
+            this.stdinEnd = undefined;
             this.log("The input of stdio ended");
             onEnd();
           };
+          // An input that the client or an error destroys gives `close` without `end`
           stdin.once("end", listener);
-          this.stdinEnd = () => stdin.off("end", listener);
+          stdin.once("close", listener);
+          this.stdinEnd = () => void stdin.off("end", listener).off("close", listener);
         }
         this.log("Using stdio transport");
       } else if (this.options.transport === "http") {
@@ -901,7 +925,7 @@ export class McpServerTransport implements ServerTransport {
             sessionServer.onclose = () => {
               this.sessionServers.delete(sessionServer);
               // The end of a session closes its objects with a state
-              void this.endHandles(sessionServer);
+              this.endHandles(sessionServer);
               // The close of a session cancels its tasks: their work stops (CLI-35)
               if (taskStore && sessionTransport.sessionId) void taskStore.cancelSession(sessionTransport.sessionId);
             };
@@ -924,7 +948,12 @@ export class McpServerTransport implements ServerTransport {
       }
 
       // Connect MCP server to transport
-      if (transport) await this.mcpServer.connect(transport);
+      if (transport) {
+        const local = this.mcpServer;
+        // The client of an SDK transport can leave while the host runs
+        local.onclose = () => this.endLocalFace(local);
+        await local.connect(transport);
+      }
       if (this.http) {
         // The endpoint has no listener (CLI-11): the owner of a listener mounts handleHttp
         httpEndpoints.set(this, this.http);
@@ -942,13 +971,20 @@ export class McpServerTransport implements ServerTransport {
     }
 
     this.running = true;
-    this.log(`MCP server started (${this.options.transport}), ${this.tools.size} tools available`);
+    this.log(`MCP server started (${this.options.transport}), ${this.tools.current().size} tools available`);
   }
 
-  /**
-   * Stop the MCP transport.
-   */
-  async stop(): Promise<void> {
+  /** This method stops the MCP transport. A second call during the stop gets the same promise. */
+  stop(): Promise<void> {
+    this.stopping ??= this.close().finally(() => {
+      this.stopping = undefined;
+    });
+    return this.stopping;
+  }
+
+  private async close(): Promise<void> {
+    // A stop during the start waits for it: the parts that it opens also close
+    if (this.starting) await this.starting.catch(() => undefined);
     if (!this.running) {
       return;
     }
@@ -965,12 +1001,16 @@ export class McpServerTransport implements ServerTransport {
     await this.mcpServer.close();
     httpEndpoints.delete(this);
     await this.http?.close();
-    for (const sessionServer of this.sessionServers) await sessionServer.close().catch(() => undefined);
+    for (const sessionServer of this.sessionServers) await sessionServer.close().catch((error: unknown) => warnOf("A session did not close at the stop", error));
     this.sessionServers.clear();
     // The objects with a state of each session and of the local face close
-    for (const server of [...this.handleScopes.keys()]) await this.endHandles(server);
+    for (const server of [...this.handleScopes.keys()]) this.endHandles(server);
+    await Promise.all(this.handleEnds);
     // A store of this transport stops with it: its tasks are cancelled (CLI-35)
-    if (this.ownsTaskStore) await this.taskStore?.close();
+    if (this.ownsTaskStore) {
+      await this.taskStore?.close();
+      this.taskStoreClosed = true;
+    }
     this.http = undefined;
     this.httpUrl = undefined;
     this.running = false;
@@ -998,7 +1038,7 @@ export class McpServerTransport implements ServerTransport {
   getState(): McpServerTransportState {
     return {
       running: this.running,
-      toolCount: this.tools.size,
+      toolCount: this.tools.current().size,
       transport: this.options.transport,
       ...(this.httpUrl ? { url: this.httpUrl } : {}),
       ...(this.http ? { sessions: this.http.sessions } : {}),
@@ -1014,6 +1054,6 @@ export class McpServerTransport implements ServerTransport {
    * Get the list of available tools.
    */
   getTools(): McpTool[] {
-    return Array.from(this.tools.values());
+    return Array.from(this.tools.current().values());
   }
 }

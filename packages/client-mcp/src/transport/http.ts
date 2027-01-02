@@ -43,7 +43,7 @@ import { BodyError, credentialedCors, readJsonBody } from "@procedures/client/no
 import { errorMessage } from "@mark1russell7/text";
 import type { HttpTransportOptions } from "../types.js";
 import { limitOf } from "../limits.js";
-import { log } from "../log.js";
+import { log, warnOf } from "../log.js";
 import { MCP_HTTP_LIMITS, guardMcpRequest } from "./guard.js";
 
 /**
@@ -110,7 +110,7 @@ const EXPOSED_HEADERS = ["Mcp-Session-Id", "Retry-After", "WWW-Authenticate"] as
 
 /** This function closes a transport of the SDK. An error of the close is a log record: the endpoint goes on. */
 async function closeTransport(transport: StreamableHTTPServerTransport): Promise<void> {
-  await transport.close().catch((error: unknown) => log.warn("The close of an MCP session failed", { "error.message": errorMessage(error) }));
+  await transport.close().catch((error: unknown) => warnOf("The close of an MCP session failed", error));
 }
 
 /** The path of a request target, as the client wrote it. `//host/mcp` is not the path `/mcp`. */

@@ -221,9 +221,11 @@ export interface McpServerTransportOptions {
   /**
    * The limits of a stream that can run without an end (`stream: { unbounded: true }` of its
    * procedure): the tool stops it at the first one and gives the items that it has (roadmap R15).
-   * @default { items: 100, time: seconds(30) }
+   * `items` is an integer of 1 or more, or `Infinity`. The result of each stream has at most `bytes`
+   * bytes of text: the oldest items go first, and one line tells how many are not shown.
+   * @default { items: 100, time: seconds(30), bytes: 4194304 }
    */
-  streamLimits?: { items?: number; time?: Duration } | undefined;
+  streamLimits?: { items?: number; time?: Duration; bytes?: number } | undefined;
 
   /**
    * MCP tasks (CLI-35): a store, or the options of a new store (`maxRunning`, `maxStored`,
