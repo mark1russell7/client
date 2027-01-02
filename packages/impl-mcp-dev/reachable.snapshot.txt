@@ -1,4 +1,3 @@
-cue.add -> fs.exists
 cue.add -> fs.read
 cue.add -> fs.write
 cue.generate -> fs.exists
@@ -9,10 +8,8 @@ cue.init -> fs.exists
 cue.init -> fs.mkdir
 cue.init -> fs.read
 cue.init -> fs.write
-cue.remove -> fs.exists
 cue.remove -> fs.read
 cue.remove -> fs.write
-cue.validate -> fs.exists
 cue.validate -> fs.read
 docker.build -> shell.run
 docker.compose.build -> shell.run
@@ -50,7 +47,9 @@ lib.importCycles -> fs.glob
 lib.importCycles -> fs.read
 lib.importCycles -> fs.stat
 lib.new -> fs.exists
+lib.new -> fs.glob
 lib.new -> fs.mkdir
+lib.new -> fs.read
 lib.new -> fs.read.json
 lib.new -> fs.write
 lib.new -> shell.run

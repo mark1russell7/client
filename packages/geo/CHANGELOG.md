@@ -1,5 +1,17 @@
 # @procedures/geo
 
+## 0.77.2
+
+### Patch Changes
+
+- 9abe79b: `geo.addressPoint` accepts a ZIP code. The check of the field `zip` refused each real ZIP code, because its regular expression had lost two backslashes.
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+  - @procedures/json@0.78.0
+  - @procedures/client@0.77.7
+
 ## 0.77.1
 
 ### Patch Changes

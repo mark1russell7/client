@@ -8,18 +8,10 @@
 
 import { join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
+import { filesOf } from "../../files.js";
+import type { FsReaddirOutput } from "@procedures/fs/types";
 import type { LibScanInput, LibScanOutput, PackageInfo } from "../../types.js";
 import { extractEcosystemDeps, packagesDir, resolveWorkspaceRoot } from "../../workspace.js";
-
-interface FsReadJsonOutput {
-  path: string;
-  data: unknown;
-}
-
-interface FsReaddirOutput {
-  path: string;
-  entries: Array<{ name: string; path: string; type: string }>;
-}
 
 interface GitStatusOutput {
   branch: string;
@@ -37,18 +29,16 @@ interface PackageJson {
   peerDependencies?: Record<string, string>;
 }
 
-/**
- * Read and parse package.json from a directory using fs.read.json
- */
-async function readPackageJson(dirPath: string, ctx: ProcedureContext): Promise<PackageJson | null> {
+/** This function reads the package.json of a folder. `error` tells why a file that exists gives no data. */
+async function readPackageJson(dirPath: string, ctx: ProcedureContext): Promise<{ pkg?: PackageJson; error?: string }> {
   try {
-    const result = await ctx.client.call<{ path: string }, FsReadJsonOutput>(
-      ["fs", "read", "json"],
-      { path: join(dirPath, "package.json") }
-    );
-    return result.data as PackageJson;
-  } catch {
-    return null;
+    const { data, stats } = await filesOf(ctx).call(["fs", "read", "json"], { path: join(dirPath, "package.json"), allowMissing: true });
+    // Only a missing file has no stats. A file can hold the JSON null.
+    if (stats === null) return {};
+    return typeof data === "object" && data !== null && !Array.isArray(data) ? { pkg: data } : { error: "package.json does not hold a JSON object" };
+  } catch (error) {
+    ctx.signal?.throwIfAborted();
+    return { error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -82,7 +72,7 @@ async function readRepositoryInfo(
  */
 export async function libScan(input: LibScanInput, ctx: ProcedureContext): Promise<LibScanOutput> {
   const packages: Record<string, PackageInfo> = {};
-  const warnings: Array<{ path: string; issue: string }> = [];
+  const warnings: LibScanOutput["warnings"] = [];
 
   let rootPath: string;
   try {
@@ -98,7 +88,7 @@ export async function libScan(input: LibScanInput, ctx: ProcedureContext): Promi
   const dir = packagesDir(rootPath);
   let entries: FsReaddirOutput["entries"];
   try {
-    const result = await ctx.client.call<{ path: string }, FsReaddirOutput>(["fs", "readdir"], { path: dir });
+    const result = await filesOf(ctx).call(["fs", "readdir"], { path: dir });
     entries = result.entries.filter((entry) => entry.type === "directory");
   } catch (error) {
     warnings.push({
@@ -115,9 +105,9 @@ export async function libScan(input: LibScanInput, ctx: ProcedureContext): Promi
 
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const pkgPath = join(dir, entry.name);
-    const pkg = await readPackageJson(pkgPath, ctx);
+    const { pkg, error } = await readPackageJson(pkgPath, ctx);
     if (!pkg) {
-      warnings.push({ path: pkgPath, issue: "Failed to read package.json" });
+      warnings.push({ path: pkgPath, issue: "Failed to read package.json", ...(error === undefined ? {} : { error }) });
       continue;
     }
     if (!pkg.name) {

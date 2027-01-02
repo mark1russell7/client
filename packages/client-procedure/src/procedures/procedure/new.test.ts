@@ -183,10 +183,14 @@ describe("registerSource", () => {
 /** A context whose client serves fs.* from a map of files, and records the writes */
 function memoryContext(files: Map<string, string>): { ctx: ProcedureContext; writes: string[] } {
   const writes: string[] = [];
-  const handlers: Record<string, (input: { path: string; content?: string }) => unknown> = {
+  const handlers: Record<string, (input: { path: string; content?: string; allowMissing?: boolean; mode?: string }) => unknown> = {
     "fs.exists": ({ path }) => ({ path, exists: files.has(path) || [...files.keys()].some((file) => file.startsWith(path + "/") || file.startsWith(path + "\\")) }),
-    "fs.read": ({ path }) => ({ path, content: files.get(path) }),
-    "fs.write": ({ path, content }) => {
+    "fs.read": ({ path, allowMissing }) => {
+      if (!files.has(path) && allowMissing !== true) throw new Error(`ENOENT: ${path}`);
+      return { path, content: files.get(path) ?? null };
+    },
+    "fs.write": ({ path, content, mode }) => {
+      if (mode === "create" && files.has(path)) throw new Error(`EEXIST: ${path}`);
       writes.push(path);
       files.set(path, content!);
       return { path, bytesWritten: content!.length };
@@ -238,6 +242,28 @@ describe("procedure.new", () => {
     expect(module).toContain("  aProcedure,\n  demoHelloProcedure,\n];");
     expect(module).toContain("registerModules(registry, [demoModule]);");
     expect(files.get(join(root, "src", "procedures", "demo", "hello.ts"))).toContain("export async function demoHello(");
+  });
+
+  it("leaves a file that another writer makes after the check, and tells it", async () => {
+    const files = new Map([[moduleFile, 'const list: AnyProcedure[] = [];\nexport const demoModule = defineModule("demo", list);\n']]);
+    const { ctx } = memoryContext(files);
+    const procedureFile = join(root, "src", "procedures", "demo", "hello.ts");
+    const { call } = ctx.client as unknown as { call: (path: string[], input: { path: string }) => Promise<unknown> };
+    const late = async (path: string[], input: { path: string }): Promise<unknown> => {
+      if (path.join(".") === "fs.mkdir") files.set(procedureFile, "the work of another writer");
+      return call(path, input);
+    };
+    const result = await procedureNew({ name: "demo.hello", path: root, dryRun: false }, { ...ctx, client: { call: late } } as unknown as ProcedureContext);
+    expect(result.success).toBe(false);
+    expect(result.errors.join()).toContain("EEXIST");
+    expect(files.get(procedureFile)).toBe("the work of another writer");
+  });
+
+  it("gives the error of a file that the system does not let it read, and does not take it for a new file", async () => {
+    const { ctx, writes } = memoryContext(new Map([[moduleFile, IMPORTED]]));
+    const refuse = async (): Promise<never> => Promise.reject(Object.assign(new Error("EACCES: no access"), { code: "EACCES" }));
+    await expect(procedureNew({ name: "demo.hello", path: root, dryRun: false }, { ...ctx, client: { call: refuse } } as unknown as ProcedureContext)).rejects.toMatchObject({ code: "EACCES" });
+    expect(writes).toEqual([]);
   });
 
   it("registers the procedure in the list of definePackage", async () => {

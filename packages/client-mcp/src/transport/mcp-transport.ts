@@ -33,7 +33,7 @@ import type {
   ReportProgress,
   Logger,
 } from "@procedures/client";
-import { HandleScope, LOCAL_CREDENTIALS, NARROWING_METADATA_KEY, PROCEDURE_REGISTRY, addNarrowing, pathToKey, pathToMethod, createElicit, elicitWithPolicy, lastResortError, requestCredentials, retryableOf, writeLog, type UntrustedText } from "@procedures/client";
+import { HandleScope, LOCAL_CREDENTIALS, NARROWING_METADATA_KEY, PROCEDURE_REGISTRY, addNarrowing, pathToKey, pathToMethod, createElicit, elicitWithPolicy, hasPrivateMessage, lastResortError, PRIVATE_MESSAGE_METADATA_KEY, requestCredentials, retryableOf, telemetryErrorOf, writeLog, type UntrustedText } from "@procedures/client";
 import {
   proceduresToMcpTools,
   toToolDefinition,
@@ -176,9 +176,9 @@ const MAX_STREAM_BLOCKS = 100;
  * code before the first item (CLI-68). After the first item, it gets false: a retry can send the
  * items again (CLI-58, `retryableOf`, `WIRE-PROTOCOL.md`, section "Error codes").
  */
-function streamErrorMeta(error: unknown, items: number): { code: string; retryable: boolean } {
+function streamErrorMeta(error: unknown, items: number): { code: string; retryable: boolean; privateMessage?: true } {
   const code = (error as { code?: unknown } | null | undefined)?.code;
-  return { code: typeof code === "string" ? code : "HANDLER_ERROR", retryable: retryableOf(error, items) };
+  return { code: typeof code === "string" ? code : "HANDLER_ERROR", retryable: retryableOf(error, items), ...(hasPrivateMessage(error) ? { privateMessage: true } : {}) };
 }
 
 /** The text of a value: a string as it is, another value as JSON (pretty, or compact on one line). */
@@ -554,12 +554,14 @@ export class McpServerTransport implements ServerTransport {
             ...(reason ? { reason } : {}),
             ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
             ...(sized ? { units, capacity } : {}),
+            // The message holds data of the caller, so a caller keeps it out of its telemetry
+            ...(response.metadata?.[PRIVATE_MESSAGE_METADATA_KEY] === true ? { privateMessage: true } : {}),
           },
         };
       }
     } catch (error) {
       const message = errorMessage(error);
-      this.log(`Tool ${name} error: ${message}`);
+      this.log(`Tool ${name} error: ${errorMessage(telemetryErrorOf(error))}`);
       // The last resort: the error policy of the server applies here too (CLI-80)
       const exposed = lastResortError(this.server, error, serverRequest, { code: "INTERNAL_ERROR", message, retryable: false });
       // The wait of a map result goes out as on the usual error path (CLI-40, CLI-80)
@@ -568,7 +570,7 @@ export class McpServerTransport implements ServerTransport {
       return {
         content: [{ type: "text" as const, text: exposed.message }],
         isError: true,
-        _meta: { code: exposed.code, retryable: exposed.retryable === true, ...(typeof wait === "number" && Number.isFinite(wait) && wait >= 0 ? { retryAfterMs: wait } : {}) },
+        _meta: { code: exposed.code, retryable: exposed.retryable === true, ...(typeof wait === "number" && Number.isFinite(wait) && wait >= 0 ? { retryAfterMs: wait } : {}), ...(hasPrivateMessage(error) ? { privateMessage: true } : {}) },
       };
     }
   }
@@ -591,7 +593,7 @@ export class McpServerTransport implements ServerTransport {
     unbounded = false,
     tool?: McpTool,
     ownProgress: () => boolean = () => false
-  ): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; _meta?: { code: string; retryable: boolean } }> {
+  ): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; _meta?: { code: string; retryable: boolean; privateMessage?: true } }> {
     const progressToken = extra._meta?.progressToken;
     const blocks: Array<{ type: "text"; text: string }> = [];
     let count = 0;

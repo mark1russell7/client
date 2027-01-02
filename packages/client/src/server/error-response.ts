@@ -19,6 +19,7 @@
 import { errorMessage } from "@mark1russell7/text";
 import { InvocationError } from "../procedures/invoke.js";
 import { VERSION_CONFLICTS_METADATA_KEY, versionConflictsOf } from "../procedures/collection/precondition.js";
+import { privateMessageMetadata } from "../private-message.js";
 import { errorCodeOf, retryableOf } from "../protocol.js";
 import { CallLimitError } from "./call-limit-error.js";
 import type { ServerResponse } from "./types.js";
@@ -77,6 +78,8 @@ export function errorResponse(id: string, error: unknown, request?: object): Ser
   // A VERSION_CONFLICT error tells the current item of each conflict (roadmap CLI-16)
   const conflicts = versionConflictsOf(error);
   if (conflicts !== undefined) metadata[VERSION_CONFLICTS_METADATA_KEY] = conflicts;
+  // The caller keeps the message out of its telemetry too, when the message holds data of the call
+  Object.assign(metadata, privateMessageMetadata(error));
   const code = errorCodeOf(error);
   // The error policy of the server (CLI-80) reads the real error of the response
   return withRealError({

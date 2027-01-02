@@ -75,7 +75,7 @@ describe("speech.transcribe", () => {
   });
 
   it("tells that the engine is not on the host when its start fails", async () => {
-    const shell = fakeShell(engine(undefined, { exitCode: 1, stderr: "spawn /opt/whisper-cli ENOENT" }));
+    const shell = fakeShell(engine(undefined, { error: "spawn /opt/whisper-cli ENOENT", errorCode: "ENOENT" }));
     await expect(transcribe(shell, { file: "a.wav" })).rejects.toThrow(/whisper-cli is not on this host/);
     expect(readdirSync(tempFolder)).toEqual([]);
   });

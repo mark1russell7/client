@@ -10,7 +10,7 @@
  */
 
 import { diagnostics } from "@mark1russell7/otel-ts/log";
-import { LOG_ATTRIBUTE_PREFIX, logAttributes, type Logger } from "@procedures/client";
+import { LOG_ATTRIBUTE_PREFIX, logAttributes, telemetryErrorOf, type Logger } from "@procedures/client";
 
 /** The name of the scope of the log records of a host. */
 export const HOST_LOG_SCOPE = "@procedures/peer";
@@ -30,7 +30,8 @@ export function recordLogger(next?: Logger): Logger {
     log(level, message, fields) {
       if (level === "error") {
         const { error, ...rest } = fields;
-        records.error(message, error, logAttributes(rest));
+        // The console and the next logger get the error as it is: an operator reads them at the host
+        records.error(message, telemetryErrorOf(error), logAttributes(rest));
       } else {
         records[level](message, logAttributes(fields));
       }

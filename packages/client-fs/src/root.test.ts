@@ -19,6 +19,7 @@ import {
   defineProcedure,
   hostPolicy,
   invokePath,
+  PRIVATE_MESSAGE_METADATA_KEY,
   typed,
   outputValue,
   procedureServerOptions,
@@ -666,7 +667,8 @@ describe("the refusal on the faces of a host", () => {
       metadata: {},
     });
     expect(response.status).toMatchObject({ type: "error", code: "FORBIDDEN", retryable: false });
-    expect(response.metadata).toEqual({ reason: OUTSIDE_ROOT });
+    // The message names the path, so the mark keeps it out of the telemetry of a client
+    expect(response.metadata).toEqual({ reason: OUTSIDE_ROOT, [PRIVATE_MESSAGE_METADATA_KEY]: true });
   });
 
   it("is a ClientError with the code FORBIDDEN for a Client", async () => {

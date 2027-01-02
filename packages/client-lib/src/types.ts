@@ -41,7 +41,7 @@ export interface LibScanOutput {
   /** Map of package name to package info */
   packages: Record<string, PackageInfo>;
   /** Warnings for any issues found */
-  warnings: Array<{ path: string; issue: string }>;
+  warnings: Array<{ path: string; issue: string; /** The error of a package.json that exists and that the scan cannot read */ error?: string | undefined }>;
 }
 
 // =============================================================================
@@ -230,6 +230,8 @@ export interface PackageAuditResult {
   fixedFiles?: string[] | undefined;
   /** Dirs that were fixed (if fix=true) */
   fixedDirs?: string[] | undefined;
+  /** The error that stopped the audit of this package, for example a folder with no permission. Such a package is not valid. */
+  error?: string | undefined;
 }
 
 /**
@@ -306,7 +308,7 @@ export const LibScanOutputSchema: z.ZodType<LibScanOutput> = z.looseObject({
     )
     .describe("The workspace packages, by name"),
   warnings: z
-    .array(z.looseObject({ path: z.string().describe("The folder"), issue: z.string().describe("The problem") }))
+    .array(z.looseObject({ path: z.string().describe("The folder"), issue: z.string().describe("The problem"), error: z.string().optional().describe("The error of a package.json that exists and that the scan cannot read") }))
     .describe("The problems that the scan found"),
 });
 
@@ -393,6 +395,7 @@ export const LibAuditOutputSchema: z.ZodType<LibAuditOutput> = z.looseObject({
           .describe("The pnpm configuration problems"),
         fixedFiles: z.array(z.string()).optional().describe("The files that fix made"),
         fixedDirs: z.array(z.string()).optional().describe("The folders that fix made"),
+        error: z.string().optional().describe("The error that stopped the audit of this package. Such a package is not valid."),
       })
     )
     .describe("The result of each package"),
@@ -436,7 +439,7 @@ export interface LibImportCyclesOutput {
   files: number;
   /** The number of import edges between the files */
   edges: number;
-  /** True when the graph has no cycle */
+  /** True when the graph of the files that the call read has no cycle. Refer to `skipped`. */
   acyclic: boolean;
   /** Each cycle: the files of a strongly connected component, in name order. The largest cycle comes first. */
   components: string[][];
@@ -504,7 +507,7 @@ export const LibImportCyclesOutputSchema: z.ZodType<LibImportCyclesOutput> = z.l
   mode: z.enum(["runtime", "declared", "raw"]).describe("The edges that the call counted"),
   files: z.number().describe("The number of files"),
   edges: z.number().describe("The number of import edges between the files"),
-  acyclic: z.boolean().describe("True when the graph has no cycle"),
+  acyclic: z.boolean().describe("True when the graph of the files that the call read has no cycle. Refer to skipped."),
   components: z.array(z.array(z.string())).describe("Each cycle: the files of a strongly connected component, in name order. The largest cycle comes first."),
   filesInCycles: z.number().describe("The number of files in a cycle"),
   skipped: z

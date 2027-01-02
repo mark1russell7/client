@@ -12,6 +12,7 @@ import { realClock, type Cancel, type Clock } from "../../../clock.js";
 import { toMs, type Duration } from "../../../duration.js";
 import { PROTOCOL_HEADER, PROTOCOL_VERSION, errorCodeOf, retryableOf, stoppedCallError } from "../../../protocol.js";
 import { TIMER_DEFAULTS } from "../../../timers.js";
+import { hasPrivateMessage } from "../../../private-message.js";
 import { encodeFrame } from "../../../frame-encoding.js";
 
 /** The media type of a stream response: one JSON value on each line. */
@@ -28,6 +29,8 @@ export interface NdjsonError {
   code: string;
   message: string;
   retryable: boolean;
+  /** True when the message holds data of the caller, so the telemetry of the caller must not have it. */
+  privateMessage?: true;
 }
 
 /** The options of `writeNdjsonStream`. */
@@ -76,6 +79,7 @@ export function defaultNdjsonError(error: unknown, items: number): NdjsonError {
     code: errorCodeOf(error),
     message: errorMessage(error),
     retryable: retryableOf(error, items),
+    ...(hasPrivateMessage(error) ? { privateMessage: true } : {}),
   };
 }
 

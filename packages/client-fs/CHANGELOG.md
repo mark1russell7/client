@@ -1,5 +1,61 @@
 # @procedures/fs
 
+## 0.79.1
+
+### Patch Changes
+
+- cfec49f: A host sets limits for the file procedures. `createFsModule()`, `confineToRoot()` and `confineFsProcedures()` have the option `limits`: `readBytes`, `hashBytes`, `writeBytes` and `entries`. The smaller of the limit of the host and the limit of the caller applies.
+  
+  `fs.hash` has the input `maxBytes`. `fs.readdir` and `fs.glob` have the input `maxEntries`.
+  
+  PATCH: new options, before 1.0.0.
+- f6b75ec: Small faults of the file procedures and the file helpers:
+  
+  - `fs.read.json` removes a byte order mark at the start of the file. A file that is not JSON gives the code `ERR_FS_INVALID_JSON` with the path and the position, and the error shows no content.
+  - The error of `fs.read`, `fs.hash`, `fs.write` and `fs.write.json` has the path of the call, also for an open file and for the temporary file of an atomic write.
+  - Of the calls of `fs.mkdir` that start together for one path, only one gives `created: true`.
+  - `fs.rm` removes a symlink whose path ends with a slash, and keeps its target. With a root, it can remove a symlink that goes out of the root.
+  - `fs.watch` with a root gives no change of a place outside the root that a symlink goes to. With `recursive`, it also does not tell that such a symlink is new.
+  - `fs.readdir` sorts the entries of each folder by name, and it reads the stats of 16 entries together. An entry that goes away during the call, or a symlink with no target, has no stats. A subfolder that goes away during the call has no entries. Before, the call failed.
+  - `fs.read` takes a buffer of the size of the part to read. Before, each read took 1 MiB for each piece.
+  - The exported functions `read`, `write`, `mkdir`, `rm`, `readdir`, `copy`, `move` and `glob` have the defaults of the schemas.
+  - On macOS, two spellings of one path have one lock in `editFile()`.
+  - The hold of a root stays until the last nested call ends. A lock with many waiters gives each turn in the same time.
+  - `entryInRoot()` of `@procedures/fs/root` has the option `leadsOut`.
+  - Deprecated: `confineFsProcedures()`. Use `confineToRoot()`.
+  - Deprecated behaviour, which this release does not change. A later MINOR changes each one:
+    - `fs.readdir` gives the type `other` for a symlink. The new type is `symlink`.
+    - `editFile()` accepts an edit of the same file that its transform starts and does not wait for. Later, it is an error. Start that edit after the end of the outer edit.
+    - `healNdjsonTail()` gives the exact length of a long line in `lineBytes`, and a line that starts the file can have one byte more than `maxLineBytes`. Later, `lineBytes` is a lower bound and not a limit to use, and each line has the same limit.
+    - With a root, `fs.rm` removes a file whose path ends with a slash. Remove the slash.
+- cfec49f: The file procedures tell what they read and wrote:
+  
+  - `fs.read` and `fs.read.json` have the option `allowMissing`: a missing file gives `null`, with no time between a check and the read.
+  - `fs.write` replaces a file in one step. A file of another owner or group gets its bytes in place, so it keeps its owner. On Windows, a file that a program holds open also gets its bytes in place. The new mode `create` refuses an existing file. `fs.write.json` has the same mode.
+  - `fs.write` gives the code `ERR_FS_BAD_CONTENT` for a content that is not correct hex or base64. Before, it wrote the part before the first bad character.
+  - `fs.readdir` with stats gives an entry with no stats for a symlink that leads nowhere or a refused access, and continues.
+  - `fs.watch` of a file continues after another file takes its name, and it ends with `ERR_FS_WATCH_GONE` when its folder goes away.
+  - `editFile()` refuses a file that is not UTF-8 text, and it holds one lock for all names of a file.
+  
+  These points are deprecated, and a later version changes each of them:
+  
+  - `fs.exists` gives `false` for a path that the system does not let it examine. A later version gives the error of the system.
+  - `fs.glob` takes groups such as `@(a|b)`, ranges such as `{1..3}` and classes such as `[[:lower:]]`. A later version refuses them.
+  - An input drops a field that it does not know. A later version refuses such a field.
+  
+  PATCH: repairs and new options, before 1.0.0.
+- cfec49f: The types have one entry, and the telemetry has no path and no content:
+  
+  - The new entry `@procedures/fs/types` has the input type, the output type and the schema of each procedure, and `FsClient`, the typed client of a handler. A call through `FsClient` shows a wrong field at compile time.
+  - The error of a failed call gives its name and its code to the spans and the log records. The message with the path or with a part of the content goes only to the caller.
+  
+  PATCH: a new entry and a repair, before 1.0.0.
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+  - @procedures/client@0.77.7
+
 ## 0.79.0
 
 ### Minor Changes

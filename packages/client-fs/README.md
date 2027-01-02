@@ -210,6 +210,50 @@ Each hold gives a measurement of the histogram `procedure.root_hold.wait.duratio
 - `createFsModule({ root })` and `confineFsProcedures()` confine only the `fs.*` procedures and their nested calls. `confineToRoot()` also confines or refuses the other procedures.
 - The root does not replace the permissions of the operating system.
 
+## The limits of a host
+
+A caller selects how much one call reads. A host with callers that it does not trust sets its own limits with the option `limits`. The smaller of the two limits applies.
+
+```ts
+import { confineToRoot, createFsModule } from "@procedures/fs/module";
+
+const limits = { readBytes: 4 * 1024 * 1024, hashBytes: 1024 ** 3, writeBytes: 4 * 1024 * 1024, entries: 50_000 };
+const files = createFsModule({ root: "/work/project", limits });
+const result = confineToRoot(registry, "/work/project", { limits });
+```
+
+| Limit of the host | Procedures | Limit of the caller | Code of a call over the limit |
+| --- | --- | --- | --- |
+| `readBytes` | `fs.read`, `fs.read.json` | `maxBytes` (default 16 MiB) | `ERR_FS_FILE_TOO_LARGE` |
+| `hashBytes` | `fs.hash` | `maxBytes` | `ERR_FS_FILE_TOO_LARGE` |
+| `writeBytes` | `fs.write`, `fs.write.json` | None | `ERR_FS_CONTENT_TOO_LARGE` |
+| `entries` | `fs.readdir`, `fs.glob` | `maxEntries` | `ERR_FS_TOO_MANY_ENTRIES` |
+
+- The option `limits` operates with and without a root. A limit that is absent does not apply.
+- A nested call of another procedure has the same limits.
+- A limit that is not an integer of 0 or more, or that has an unknown name, is an error at the start of the host.
+
+## The inputs and the types
+
+An input drops a field that it does not know, for example `recursiv`. **Deprecated:** a later version refuses such a field with the code `VALIDATION_ERROR`. Give each call only the fields of its input.
+
+The entry `@procedures/fs/types` has the input type, the output type and the schema of each procedure, with the prefix `Fs`. It registers nothing. A handler of another package gives its client the type `FsClient`:
+
+```ts
+import type { FsClient } from "@procedures/fs/types";
+
+const files: FsClient = ctx.client;
+const { content } = await files.call(["fs", "read"], { path, allowMissing: true }); // string | null
+```
+
+A wrong path, a wrong field and a wrong use of an output do not compile.
+
+## The telemetry of an error
+
+The message of a file error has the path, and the message of a JSON error has a part of the content. The caller gets that message. The spans, the metrics and the log records get only the name and the code of the error, for example `ENOENT`.
+
+The caller on the other side of a transport gets the mark with the error, so its telemetry has no path too. `withPrivateMessage()` of `@procedures/client` sets the mark.
+
 ## The stop of a call
 
 Each file procedure ends at the abort of the signal of its call. The error has the code `ABORTED`. When a time limit stopped the signal, the code is `TIMEOUT`. The stream of `fs.watch` ends without an error.
@@ -318,6 +362,8 @@ await editFile("./.env", (text) => `${text}TOKEN=abc\n`, { initial: "" });
 - Do not wait for an edit of the same file in the transform. Each of the two edits then waits for the other.
 - The options of `writeFileAtomic()` apply to the write, also `tempName`.
 - On Windows and macOS, the lock ignores the case of the letters of the path.
+- The lock is for the file, and not for its name: two edits through a symlink and through its target wait for each other.
+- A file that is not UTF-8 text gives the code `ERR_FS_NOT_UTF8`, and the file does not change.
 
 ## Deprecated behaviour
 
@@ -356,17 +402,20 @@ interface ReadInput {
   offset?: number;           // The first byte of the part. Default: 0
   length?: number;           // The bytes of the part. Default: to the end of the file
   maxBytes?: number;         // The largest count of bytes to load. Default: 16 MiB
+  allowMissing?: boolean;    // A missing file gives content null and no error. Default: false
 }
 ```
+
+With `allowMissing: true`, a file that does not exist gives `content: null` and `stats: null`. Use it in place of a call of `fs.exists` before the read, because the file can go away between the two calls. Each other failure is an error.
 
 A part larger than `maxBytes` fails with the code `ERR_FS_FILE_TOO_LARGE`. The default of `maxBytes` is 16 MiB. To read a larger file, give a larger `maxBytes`.
 
 **Output:**
 ```typescript
 interface ReadOutput {
-  content: string;           // File contents
+  content: string;           // File contents, or null for a missing file with allowMissing
   path: string;              // The path of the input. With a root, the absolute path
-  stats: StatOutput;         // File statistics
+  stats: StatOutput;         // The statistics of the file that was read, or null for a missing file with allowMissing
 }
 ```
 
@@ -380,7 +429,7 @@ await client.exec(
   {
     path: "./output.txt",
     content: "Hello, World!",
-    mode: "write"  // or "append"
+    mode: "write"  // or "append" or "create"
   }
 );
 ```
@@ -391,9 +440,17 @@ interface WriteInput {
   path: string;              // File path
   content: string;           // Content to write
   encoding?: string;         // Default: "utf8"
-  mode?: "write" | "append"; // Default: "write"
+  mode?: "write" | "append" | "create"; // Default: "write"
 }
 ```
+
+- The mode `write` replaces the file in one step. A reader sees the old file or the whole new file.
+- The bytes go into the file itself for a device, for a file with more than one hard link, and for a file whose folder takes no new file.
+- On Windows, a file that a program holds open blocks the replacement. After about two seconds, the bytes go into the file itself.
+- The mode `create` makes a new file, and an existing name gives the error `EEXIST`. Of two calls at the same time, only one makes the file.
+- The mode `append` writes at the end of the file.
+- A content that is not correct `hex`, `base64` or `base64url` gives the code `ERR_FS_BAD_CONTENT`, and the file does not change.
+- A write through a symlink changes the file where the link leads, also when that file does not exist yet.
 
 **Output:**
 ```typescript
@@ -405,7 +462,7 @@ interface WriteOutput {
 
 #### `fs.exists`
 
-Check if a path exists and get its type.
+Check if a path exists and get its type. The answer `false` tells that nothing is at the path, or that the path is a symlink that leads nowhere. **Deprecated:** the answer is also `false` when the system does not let the procedure examine the path. A later version gives the error of the system for it, for example `EACCES` or `ELOOP`. To read a file that can be missing, use `fs.read` with `allowMissing: true`.
 
 ```typescript
 const result = await client.exec(
@@ -571,6 +628,7 @@ interface ReaddirInput {
   path: string;
   recursive?: boolean;       // Default: false
   includeStats?: boolean;    // Default: false
+  maxEntries?: number;       // The most entries of the answer
 }
 ```
 
@@ -589,7 +647,7 @@ interface ReaddirEntry {
 }
 ```
 
-The entries of each folder come in the order of their names, and a folder comes before its own entries. The list does not enter a symlink. The `stats` of a symlink are the stats of its target. An entry has no `stats` when it goes away during the call, or when it is a symlink with no target. A subfolder that goes away before the list opens it stays in the list, with no entries of its own.
+The entries of each folder come in the order of their names, and a folder comes before its own entries. The list does not enter a symlink. The `stats` of a symlink are the stats of its target. An entry has no `stats` when it goes away during the call, or when it is a symlink with no target. It also has none when the system refuses the access. A subfolder that goes away before the list opens it stays in the list, with no entries of its own.
 
 #### `fs.copy`
 
@@ -717,6 +775,14 @@ With `dot: true`, the walk uses the glob matcher of `@mark1russell7/files`. Each
 
 A pattern `x/**` also gives the folder `x`, as without `dot`. An ignore pattern keeps the walk out of a folder only when it matches the folder or each entry in it. A pattern can start with `./`.
 
+With `maxEntries`, a search with more matches gives the code `ERR_FS_TOO_MANY_ENTRIES`. With `dot: true` and no root, the check comes after the walk.
+
+**Deprecated:** a later version has one search for each combination of the options. It changes these points:
+
+- A group such as `@(a|b)`, a range such as `{1..3}`, a class such as `[[:lower:]]` and a `..` after a wildcard give the code `ERR_FS_BAD_PATTERN`. Write `{a,b}`, `{1,2,3}` and `[a-z]`.
+- A backslash is a separator, and it does not escape a character. Write the character in a set, for example `[(]`.
+- A `cwd` that does not exist gives `ENOENT`, and a `cwd` that is not a folder gives `ENOTDIR`.
+
 ```typescript
 const result = await client.exec(
   ["fs", "glob"],
@@ -740,6 +806,7 @@ interface GlobInput {
   absolute?: boolean;        // Return absolute paths (default: false)
   dot?: boolean;             // Include dotfiles (default: false)
   ignore?: string[];         // Patterns of the paths to leave out
+  maxEntries?: number;       // The most entries of the answer
 }
 ```
 
@@ -747,7 +814,7 @@ interface GlobInput {
 ```typescript
 interface GlobOutput {
   pattern: string;
-  matches: string[];         // Matching file paths
+  matches: string[];         // Matching file paths, sorted
 }
 ```
 
@@ -788,6 +855,7 @@ console.log(result.data);  // Parsed JSON object
 interface ReadJsonInput {
   path: string;
   maxBytes?: number;         // The largest count of bytes to load. Default: 16 MiB
+  allowMissing?: boolean;    // A missing file gives data null and stats null, and no error. Default: false
 }
 ```
 
@@ -821,7 +889,7 @@ console.log(pkg.name, pkg.version);
 
 #### `fs.write.json`
 
-The procedure writes a value as a JSON file, with 2 spaces of indent and a line break at the end. It writes a file next to the target first, then renames it. Thus a reader sees the old file or the whole new file.
+The procedure writes a value as a JSON file, with 2 spaces of indent and a line break at the end. It writes a file next to the target first, then renames it. Thus a reader sees the old file or the whole new file. With `mode: "create"`, an existing file gives the error `EEXIST`.
 
 ```typescript
 await client.exec(["fs", "write", "json"], { path: "./data.json", value: { a: 1 }, indent: 2 });
@@ -829,7 +897,7 @@ await client.exec(["fs", "write", "json"], { path: "./data.json", value: { a: 1 
 
 #### `fs.hash`
 
-The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file in parts, so a large file does not fill the memory.
+The procedure gives the hash of a file as hexadecimal text: `sha256` (the default), `sha512`, `sha1` or `md5`. It reads the file in parts, so a large file does not fill the memory. With `maxBytes`, a larger file gives the code `ERR_FS_FILE_TOO_LARGE`.
 
 ```typescript
 const { hash, size } = await client.exec(["fs", "hash"], { path: "./archive.tgz" });
@@ -859,6 +927,8 @@ for await (const change of client.execStream(["fs", "watch"], { path: "./src", r
   console.log(change.event, change.filename);
 }
 ```
+
+The watch of a file continues after another file takes its name. Thus it tells each change that an editor, `fs.write` or `fs.write.json` makes with a rename. When the watched folder goes away, the stream ends with the code `ERR_FS_WATCH_GONE`.
 
 ## Usage Examples
 

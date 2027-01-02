@@ -1,5 +1,27 @@
 # @procedures/gh
 
+## 0.78.4
+
+### Patch Changes
+
+- Updated dependencies [cfec49f]
+- Updated dependencies [f6b75ec]
+- Updated dependencies [cfec49f]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [a3cf3ce]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [cfec49f]
+  - @procedures/fs@0.79.1
+  - @procedures/http@0.77.4
+  - @procedures/json@0.78.0
+  - @procedures/client@0.77.7
+  - @procedures/shell@0.79.0
+
 ## 0.78.3
 
 ### Patch Changes

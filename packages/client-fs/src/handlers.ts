@@ -13,11 +13,11 @@ import type { ProcedurePath } from "@procedures/client";
 import { hashOpenFile, HASH } from "./procedures/fs/hash.js";
 import { copyEntry } from "./procedures/fs/copy.js";
 import { existsAt } from "./procedures/fs/exists.js";
-import { readOpenJson, READ_JSON } from "./procedures/fs/json.js";
+import { missingJson, readJson, readOpenJson, READ_JSON } from "./procedures/fs/json.js";
 import { makeFolder } from "./procedures/fs/mkdir.js";
 import { moveEntry } from "./procedures/fs/move.js";
-import { openRegularFile } from "./procedures/fs/open-file.js";
-import { openForRead, readOpenFile } from "./procedures/fs/read.js";
+import { openIfPresent, openRegularFile } from "./procedures/fs/open-file.js";
+import { missingFile, openForRead, read, readOpenFile } from "./procedures/fs/read.js";
 import { listFolder } from "./procedures/fs/readdir.js";
 import { removeEntry } from "./procedures/fs/rm.js";
 import { searchInRoot } from "./procedures/fs/search.js";
@@ -32,6 +32,7 @@ import { endAtStop, throwIfStopped, type StopContext } from "./stop.js";
 import type {
   ReadInput,
   ReadOutput,
+  MissingFileOutput,
   WriteInput,
   WriteOutput,
   ExistsInput,
@@ -52,6 +53,7 @@ import type {
   GlobOutput,
   ReadJsonInput,
   ReadJsonOutput,
+  MissingJsonOutput,
   FsWriteJsonInput,
   FsWriteJsonOutput,
   FsHashInput,
@@ -64,7 +66,7 @@ import type {
 
 /** One handler for each file procedure. */
 export interface FsHandlers {
-  read: (input: ReadInput, ctx?: StopContext) => Promise<ReadOutput>;
+  read: typeof read;
   write: (input: WriteInput, ctx?: StopContext) => Promise<WriteOutput>;
   exists: (input: ExistsInput, ctx?: StopContext) => Promise<ExistsOutput>;
   mkdir: (input: MkdirInput, ctx?: StopContext) => Promise<MkdirOutput>;
@@ -74,7 +76,7 @@ export interface FsHandlers {
   copy: (input: CopyInput, ctx?: StopContext) => Promise<CopyOutput>;
   move: (input: MoveInput, ctx?: StopContext) => Promise<MoveOutput>;
   glob: (input: GlobInput, ctx?: StopContext) => Promise<GlobOutput>;
-  readJson: (input: ReadJsonInput, ctx?: StopContext) => Promise<ReadJsonOutput>;
+  readJson: typeof readJson;
   writeJson: (input: FsWriteJsonInput, ctx?: StopContext) => Promise<FsWriteJsonOutput>;
   hash: (input: FsHashInput, ctx?: StopContext) => Promise<FsHashOutput>;
   temp: (input: FsTempInput, ctx?: StopContext) => Promise<FsTempOutput>;
@@ -185,22 +187,36 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
     <I, O>(at: ProcedurePath, mode: RootHoldMode, work: (input: I, check: PathCheck) => Promise<O>) =>
     (input: I, ctx?: StopContext): Promise<O> =>
       endAtStop(ctx?.signal, at, () => inHold(at, mode, ctx?.signal, (check) => work(input, check)));
-  /** The handler of a call that reads a file: the hold ends when the file is open, because an open file stays the same file. */
+  /**
+   * The handler of a call that reads a file: the hold ends when the file is open, because an open file stays the same file.
+   * `missing` gives the output of a call with `allowMissing` for a file that does not exist.
+   */
   const opened =
-    <I extends { path: string }, O>(at: ProcedurePath, open: (path: string, input: I) => Promise<FileHandle>, use: (handle: FileHandle, input: I, signal?: AbortSignal) => Promise<O>) =>
+    <I extends { path: string; allowMissing?: boolean | undefined }, O>(
+      at: ProcedurePath,
+      open: (path: string, input: I) => Promise<FileHandle>,
+      use: (handle: FileHandle, input: I, signal?: AbortSignal) => Promise<O>,
+      missing?: (path: string) => O,
+    ) =>
     (input: I, ctx?: StopContext): Promise<O> =>
       endAtStop(ctx?.signal, at, async () => {
         const file = await inHold(at, "shared", ctx?.signal, async ({ inside }) => {
           const path = await inside(input.path);
-          return { path, handle: await open(path, input) };
+          return { path, handle: await openIfPresent(() => open(path, input), missing !== undefined && input.allowMissing === true) };
         });
+        if (file.handle === undefined) return missing!(file.path);
         return use(file.handle, { ...input, path: file.path }, ctx?.signal);
       });
 
   // A call that can move or copy a link has the mode `exclusive`. Each other call has the mode `shared`.
   return {
-    read: opened<ReadInput, ReadOutput>(["fs", "read"], (path, input) => openForRead(path, input.encoding), readOpenFile),
-    readJson: opened<ReadJsonInput, ReadJsonOutput>(READ_JSON, (path) => openRegularFile(path, READ_JSON), readOpenJson),
+    read: opened<ReadInput, ReadOutput | MissingFileOutput>(
+      ["fs", "read"],
+      (path, input) => openForRead(path, input.encoding),
+      (handle, input, signal) => readOpenFile(handle, input, signal),
+      missingFile,
+    ) as typeof read,
+    readJson: opened<ReadJsonInput, ReadJsonOutput | MissingJsonOutput>(READ_JSON, (path) => openRegularFile(path, READ_JSON), readOpenJson, missingJson) as typeof readJson,
     hash: opened<FsHashInput, FsHashOutput>(HASH, (path) => openRegularFile(path, HASH), hashOpenFile),
     write: held(["fs", "write"], "shared", async (input, { inside, signal }) => writeContent({ ...input, path: await inside(input.path) }, signal)),
     exists: held(["fs", "exists"], "shared", async (input, { inside }) => existsAt(await inside(input.path))),
@@ -215,7 +231,7 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
         throw outsideRoot(["fs", "write", "json"], `the path ${JSON.stringify(input.path)} is the root ${folder} itself, and a root is not a file`);
       }
       throwIfStopped(signal, ["fs", "write", "json"]);
-      return writeJsonFile({ ...input, path });
+      return writeJsonFile({ ...input, path }, signal);
     }),
     // The temporary folders of a root are in its folder .tmp, so they stay inside the root
     temp: held(["fs", "temp"], "shared", async (input, { inside, signal }) => makeTemp(input, await inside(".tmp"), signal)),
@@ -227,7 +243,7 @@ export function rootedHandlers(root: string, { waitMs }: RootedOptions = {}): Fs
         changes = await endAtStop(ctx?.signal, at, () =>
           inHold(at, "shared", ctx?.signal, async ({ root: resolved, inside }) => {
             const path = await inside(input.path);
-            const changes = openWatch({ ...input, path }, ctx?.signal);
+            const changes = await openWatch({ ...input, path }, ctx?.signal);
             return input.recursive ? changesInRoot(resolved, path, changes) : changes;
           }),
         );

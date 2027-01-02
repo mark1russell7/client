@@ -97,12 +97,12 @@ const shellWhichProcedure = createProcedure()
     args: ["command"],
     shorts: {},
     output: "json",
-    // A fixed program (`where` or `which`) reads the folders of PATH and changes nothing
+    // The lookup reads the folders of PATH in this process. It starts no program and changes nothing
     effects: { reads: ["fs"], writes: [] },
     fsRoot: { refuse: "it reads the folders of PATH, and they are outside the root" },
   })
-  .handler(async (input: ShellWhichInput, ctx): Promise<ShellWhichOutput> => {
-    return shellWhich(input, ctx);
+  .handler(async (input: ShellWhichInput): Promise<ShellWhichOutput> => {
+    return shellWhich(input);
   })
   .build();
 
