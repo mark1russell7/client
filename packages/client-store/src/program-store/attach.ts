@@ -7,8 +7,8 @@
  */
 
 import { PROCEDURE_REGISTRY, type ProcedureContext, type ProcedureRegistryLike } from "@procedures/client";
+import { ProcedureStoreError } from "../errors.js";
 import type { ProgramStore } from "./types.js";
-import { ProcedureStoreError } from "../storage/procedures.js";
 
 const STORES = new WeakMap<object, ProgramStore>();
 

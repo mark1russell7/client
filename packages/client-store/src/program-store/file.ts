@@ -5,7 +5,8 @@
  * reads the file again, so two processes see the programs of each other. A write takes a lock
  * file (`<file>.lock`), reads, changes and writes the file through a temporary file and a rename,
  * so a reader never sees a part of a write and two writers do not lose each other's programs.
- * A file that is not valid JSON is an error: the store does not write over it.
+ * A file that is not valid JSON is an error: the store does not write over it. A put refuses a value
+ * that JSON changes, such as NaN or a Date: a read after it gives the same program.
  *
  * The version of a record is a counter of the file, in the optional field `counter`. Each put takes
  * the next number under the lock, and tests `expectedVersion` under the same lock. A file of an
@@ -15,6 +16,7 @@
 import { mkdir, open, readFile, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
+import { notJsonAt } from "../internal.js";
 import {
   byKey,
   checkProgramVersion,
@@ -93,6 +95,10 @@ export class FileProgramStore implements ProgramStore {
 
   async put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void> {
     const checked = checkStoredProgram(structuredClone(program));
+    const bad = notJsonAt(checked);
+    if (bad !== undefined) {
+      throw new TypeError(`The program ${checked.key} has a value that is not JSON at ${bad}. A file cannot keep it`);
+    }
     await this.change((file) => {
       checkProgramVersion(checked.key, ownProgram(file, checked.key), options);
       const version = nextCounterVersion(file.counter ?? 0, Object.values(file.programs));
@@ -119,7 +125,7 @@ export class FileProgramStore implements ProgramStore {
     try {
       text = await retryOnContention(() => readFile(this.path, "utf8"));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 1, programs: {} };
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { schemaVersion: 1, programs: Object.create(null) as ProgramFile["programs"] };
       throw error;
     }
     let parsed: unknown;

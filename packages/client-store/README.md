@@ -35,7 +35,7 @@ console.log(await client.exec(["math", "addTen"], { x: 5 })); // 15
 | Backend | Where the programs are |
 |---|---|
 | `MemoryProgramStore` | In the memory of the process |
-| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. |
+| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. Each write writes the full file, so use it for some hundreds of programs, not for thousands. It refuses a value that JSON changes, such as `NaN` or a `Date`. |
 | `CollectionProgramStore` | In a collection storage: `InMemoryStorage` of `@procedures/collections`, `ApiStorage` (the collection procedures of a server) or `HybridStorage` (a local cache with a remote copy) |
 | `IndexedDbProgramStore` | In the IndexedDB of a browser. It is in `@procedures/store/indexeddb`. |
 
@@ -63,7 +63,7 @@ A host gives a registry its store with `attachProgramStore(registry, store)`. Th
 
 | Procedure | What it does |
 |---|---|
-| `procedure.store` | Writes the program of a procedure that `procedure.define` made. A code procedure is the error `NOT_A_PROGRAM`. |
+| `procedure.store` | Writes the program of a procedure that `procedure.define` made, and gives its new `version`. With `expectedVersion`, a program that another host wrote stays. A code procedure is the error `NOT_A_PROGRAM`. |
 | `procedure.load` | Defines the stored programs of a `path`, a `prefix` or `all`. A program at the path of a code procedure is a conflict: the code stays. |
 | `procedure.sync` | `push` writes the programs of the registry. `pull` defines the stored programs. `both` pushes, then pulls the programs that the registry does not have. |
 | `procedure.remote` | `status` gives the kind of the store. `connect` and `disconnect` are `NOT_IMPLEMENTED`: the host makes the store. |
@@ -87,7 +87,7 @@ A stored program has the optional fields `name`, `description` and `version`. Th
 |---|---|
 | `MemoryProgramStore` | A counter of the store, a number. A deleted program does not get an old version back. |
 | `FileProgramStore` | A counter in the field `counter` of the file, a number. The lock of the file holds the test and the write together. |
-| `IndexedDbProgramStore` | One more than the highest version in the database, a number. The test and the write are one transaction. After a delete of the record with the highest version, a later `put` can give that version again. |
+| `IndexedDbProgramStore` | A revision string, for example `"3-k2j9x0aq"`. The test and the write are one transaction. A deleted program does not get an old version back. |
 | `CollectionProgramStore` | A revision string, for example `"3-k2j9x0aq"`. The storage tests the version itself, with its own `versionOf`. |
 
 Give the storage of a `CollectionProgramStore` the option `versionOf: storedProgramVersion`. A storage without `versionOf` refuses a write with `expectedVersion` (the code `PRECONDITION_NOT_SUPPORTED`).
@@ -123,13 +123,14 @@ const registry = createRegistry(createProgramModule({ partition, storeFor }));
 |---|---|---|
 | `programs.save` | Writes `{ path, program, name?, description?, expectedVersion? }`. It gives the stored record with its new version. | It reads and writes `programs`. |
 | `programs.get` | Reads `{ path }` or `{ key }`. A missing program is the error `NOT_FOUND`. | It reads `programs`, and writes nothing. |
-| `programs.list` | Reads the programs of `{ prefix? }`, sorted by key. | It reads `programs`, and writes nothing. |
+| `programs.list` | Reads the programs of `{ prefix?, limit?, after? }`, sorted by key. For the next page, give the key of the last program as `after`. | It reads `programs`, and writes nothing. |
 | `programs.remove` | Deletes `{ path, expectedVersion? }`. It gives `{ removed, key }`. | It writes `programs`, and it is destructive. |
 
 - Each procedure takes an optional `partition`, which only selects. The resolver gets the context and the requested partition, and it decides.
 - A `null` result of the resolver refuses the call with `FORBIDDEN`, reason `partition-not-allowed`, as `createCollectionProcedures` does.
 - The function `storeFor` gives the store of a partition. Give the same store for the same partition each time, and a store of its own to each tenant. Thus one tenant does not read the programs of another tenant.
 - `programs.save` checks the record with `checkStoredProgram`, and the program with the check of `procedure.define`. It takes the program as data (the tag `raw-input`), so the save runs nothing of it.
+- `programs.save` refuses a program of more than 1 MiB of JSON text with `VALIDATION_ERROR`. The option `maxProgramBytes` changes this limit.
 - The option `namespace` changes the first segments of the paths. The default is `["programs"]`. `createProgramProcedures` gives the procedures as a list, and `createProgramModule` gives them as a module.
 - An import registers nothing. The entry is the package root only, because a host serves the programs. A browser uses the procedures of its server.
 

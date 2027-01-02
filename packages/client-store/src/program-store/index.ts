@@ -2,8 +2,8 @@
  * The program store (roadmap 3.2): programs of procedure.define that outlive the process.
  */
 
-export type { ProgramStore, ProgramWriteOptions, StoredProgram } from "./types.js";
-export { checkStoredProgram, storedProgramVersion } from "./types.js";
+export type { ProgramStore, ProgramWriteOptions, StoredProgram, StoredProgramFacts } from "./types.js";
+export { checkStoredProgram, storedProgram, storedProgramVersion } from "./types.js";
 export { MemoryProgramStore } from "./memory.js";
 export { FileProgramStore } from "./file.js";
 export { CollectionProgramStore } from "./collection.js";
