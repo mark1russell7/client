@@ -152,9 +152,10 @@ export interface SyncStatus {
 export interface SyncError {
   /**
    * The work that failed: the load of the queue, a push of the queue or of the records, a pull, a
-   * sync of both directions, or the queue store or the sync state store.
+   * sync of both directions, or the queue store or the sync state store. `read` is a read of one item that the
+   * remote refused, `feed` is the subscription of the push feed, and `version` is an item for which `versionOf` threw.
    */
-  readonly operation: "load" | "push" | "pull" | "sync" | "store";
+  readonly operation: "load" | "push" | "pull" | "sync" | "store" | "read" | "feed" | "version";
   /** The error of the work. */
   readonly error: unknown;
 }

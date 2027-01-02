@@ -32,9 +32,12 @@ export {
   ConflictError,
   ModeSwitchError,
   SyncStateError,
+  SyncStoppedError,
+  ItemVersionError,
   RemoteApplyHookError,
 } from "./storage/hybrid.js";
 export type {
+  HybridCloseOptions,
   HybridStorageOptions,
   HybridMode,
   LocalCopyStorage,

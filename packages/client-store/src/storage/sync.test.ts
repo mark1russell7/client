@@ -580,7 +580,7 @@ describe("HybridStorage feed (CLI-21)", () => {
     expect(feed.listeners.size).toBe(1);
     // The error that stops the feed goes to the status
     feed.fail(new Error("the feed stopped"));
-    expect(hybrid.getStatus().error).toMatchObject({ operation: "pull" });
+    expect(hybrid.getStatus().error).toMatchObject({ operation: "feed" });
     await hybrid.close();
     expect(feed.listeners.size).toBe(0);
     expect(feed.subscribes).toBe(2);
@@ -595,7 +595,7 @@ describe("HybridStorage feed (CLI-21)", () => {
     };
     const hybrid = new HybridStorage<Item>(remote.storage, { ...base, feed, syncOnInit: false });
     await hybrid.getAll();
-    expect(hybrid.getStatus().error).toMatchObject({ operation: "pull" });
+    expect(hybrid.getStatus().error).toMatchObject({ operation: "feed" });
     await hybrid.close();
   });
 });

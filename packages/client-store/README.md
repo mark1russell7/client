@@ -174,7 +174,8 @@ Notes:
 - A host turns `$regex` on with `server.registerCollectionProcedures(name, { queryPolicy })` or `createCollectionProcedures(name, { queryPolicy })`.
 - A server before `found` ignores it and gives the item. Then a stored `null` reads back as `undefined`, as before.
 - A server before the procedure `ids` answers `NOT_FOUND`. Then `ApiStorage.getIds()` reads the ids from the entries, and it does not ask for `ids` again.
-- `HybridStorage.close()` waits for the operations, the switch and the syncs that run. Then it sends the queue, and it closes the remote and the local copy.
+- `HybridStorage.close()` stops a pull that waits for the remote. It waits for the operations, the switch and the push that run. Then it sends the queue, and it closes the remote and the local copy.
+- `HybridStorage.close({ grace: seconds(5) })` ends after that time at the latest, also when the remote gives no answer. The queue store keeps the writes that the remote did not take.
 - `SyncedProcedureRegistry.close()` closes its storage. After it, `register()` and `unregister()` change only the registry in memory.
 
 ### The collection storage of a browser
@@ -267,6 +268,8 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - A switch to `remote-only` drops the local copy after the queue arrives at the remote.
 - A switch from `local-only` or `remote-only` to a mode with a local copy syncs the local copy. The reads wait for the sync.
 - The switches and the syncs run one at a time.
+- A switch to `local-only` stops the syncs that wait for the remote. Such a sync rejects with `SyncStoppedError`, and its writes stay in the queue.
+- By default, a read waits until the first sync ends. With the option `firstSyncWait`, for example `seconds(2)`, the reads then give the local copy, and the first sync goes on.
 
 ### The queue
 
@@ -283,7 +286,11 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - After a refusal, the local copy gets the remote values of its ids again. An id that a later queued write changes keeps its local value.
 - The option `onRefused` gets each refusal: the write, its ids, the error, and `restored`. An error of the hook does not stop the push.
 - The option `onDropped` gets each queued write that leaves the queue with no send that the remote took. The causes are a conflict that the policy `remote` decides, a delete of the remote, and a refusal. It gets one call for each id, with the value of the queued write, the reason and the sync. `getMetadata()` gives the count as `stats.dropped`.
-- The hook can write the value again. The sync waits for the hook, and an error of the hook does not stop the sync. After a crash, the hook can get a write again.
+- The hooks `onDropped` and `onRefused` can use each operation of the storage, for example to write the value again. An error of a hook does not stop the sync. After a crash, a hook can get a write again.
+- The writes, the timers, a mode switch and `close()` do not wait for a hook. Only the promises of `sync()`, `syncFromRemote()`, `syncToRemote()` and `flush()` wait for the hooks of their own sync.
+- In the mode `write-through`, a write waits behind an older queued write that fails. It throws `PendingWriteError`, and the local copy keeps it.
+- `dropPending(id)` takes the queued writes of an id out of the queue with no send. The local copy gets the remote value. `dropPending("*")` takes the queued clears out.
+- An error of `isTooLarge` makes the batches of `pushBatch` smaller. After 10 good sends, the limit grows again, up to `maxItems`.
 - The option `queueStore` keeps the queue. The storage writes each change to the store before the write ends.
 - A new storage with the same store loads the queue, shows its writes, and sends them.
 - `MemoryQueueStore` is the default. `FileQueueStore` keeps the queue in a JSON Lines file, for Node.
@@ -412,8 +419,11 @@ The timers and the retries run on a clock: `Clock` of `@mark1russell7/service/cl
 - The timers of `HybridStorage` do not keep a Node process alive. These timers are the push of `write-back`, the periodic pull, and the send of the queue after a failure.
 - After a failed run of a timer, the next delay grows with `backoffDelay` of `@mark1russell7/service/backoff`. The option `backoff` gives the `factor`, the `maxDelay` and the `jitter`.
 - A run that succeeds sets the delay back to its interval.
+- A failed first sync, and a failed pull of the push feed, run again with the same backoff. With `pullInterval`, the periodic pull does this work.
+- A push feed that ends, or that cannot subscribe, subscribes again with the same backoff.
+- A server that answers `getChangesSince()` with `NOT_FOUND` gets full reads. The storage tries the changes again after 20 pulls, after a new subscription of the feed and after a mode switch.
 - `ApiStorage` waits `backoffDelay` between its tries, with full jitter. The options are `retryDelay`, `retryFactor`, `maxRetryDelay` and `retryJitter`.
-- An error with `retryAfterMs` gets at least that wait.
+- An error with `retryAfterMs` gets at least that wait. When the server asks for more than `maxRetryAfter` (1 minute), the call rejects at once with the error.
 - The timeout of each call of `ApiStorage` uses the clock too.
 
 `HybridStorage.getStatus()` gives the state of the sync. `onStatus(listener)` sends the status at each change. The storages of this package do not write to the console.
@@ -425,7 +435,13 @@ The timers and the retries run on a clock: `Clock` of `@mark1russell7/service/cl
 | `syncing` | True while a push or a pull runs |
 | `lastSync` | The time of the last pull that succeeded |
 | `mode` | The mode of the storage |
-| `error` | The newest failure of a load, a push, a pull, the queue store or the sync state store, with its `operation` and its `error`. A later success of the same work clears it. |
+| `error` | The newest failure, with its `operation` and its `error`. A later success of the same work clears it. |
+
+The `operation` of an error tells its work: `load`, `push`, `pull`, `sync`, `store`, `read`, `feed` or `version`.
+
+- `read`: the remote refused the read of one item. The read gives `undefined`, and the storage stays connected.
+- `feed`: the push feed ended. The error stays until the feed gives an event.
+- `version`: the option `versionOf` threw for some remote items. `ItemVersionError.ids` gives their ids. The pull applies the items, and it goes on with the others.
 
 ```ts
 const stop = users.onStatus((status) => {

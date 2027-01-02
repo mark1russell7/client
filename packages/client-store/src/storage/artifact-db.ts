@@ -78,7 +78,7 @@ export interface ArtifactDbStorageOptions {
 
 /** An error of the db with the code of the store. */
 export class ArtifactDbError extends Error {
-  /** The code of the store: `UNAVAILABLE`, `VALIDATION_ERROR` or the code of the db in capitals. */
+  /** The code of the store: `UNAVAILABLE`, `VALIDATION_ERROR`, `FORBIDDEN` or the code of the db in capitals. */
   readonly code: string;
   /** True when a later send of the same write can succeed. */
   readonly retryable: boolean;
@@ -90,9 +90,15 @@ export class ArtifactDbError extends Error {
     this.name = "ArtifactDbError";
     this.dbCode = dbCode;
     this.retryable = RETRYABLE.has(dbCode);
-    this.code = this.retryable ? "UNAVAILABLE" : dbCode === "invalid_argument" ? "VALIDATION_ERROR" : dbCode.toUpperCase();
+    this.code = this.retryable ? "UNAVAILABLE" : (STORE_CODES.get(dbCode) ?? dbCode.toUpperCase());
   }
 }
+
+/** The codes of the db that refuse a write for good, with the codes that `HybridStorage` takes as a refusal. */
+const STORE_CODES: ReadonlyMap<string, string> = new Map([
+  ["invalid_argument", "VALIDATION_ERROR"],
+  ["permission_denied", "FORBIDDEN"],
+]);
 
 /** The codes of the db that tell "not available now". */
 const RETRYABLE: ReadonlySet<string> = new Set(["unavailable", "resource_exhausted"]);
@@ -121,7 +127,7 @@ interface Envelope {
  *
  * @param id - The id of an item
  * @returns The segment of the document
- * @throws TypeError when the segment is longer than the limit of the db
+ * @throws TypeError with the code `VALIDATION_ERROR` and `retryable: false` when the segment is longer than the limit of the db
  */
 export function artifactDbSegment(id: string): string {
   if (id === "") return EMPTY_ID;
@@ -131,7 +137,9 @@ export function artifactDbSegment(id: string): string {
     else for (const byte of new TextEncoder().encode(char)) out += `~${byte.toString(16).toUpperCase().padStart(2, "0")}`;
   }
   if (out === "." || out === "..") out = out.replace(/\./g, "~2E");
-  if (out.length > MAX_SEGMENT) throw new TypeError(`The id "${id.slice(0, 40)}..." gives a segment of ${out.length} characters. The db takes at most ${MAX_SEGMENT}.`);
+  if (out.length > MAX_SEGMENT) {
+    throw refusedValue(`The id "${id.slice(0, 40)}..." gives a segment of ${out.length} characters. The db takes at most ${MAX_SEGMENT}.`);
+  }
   return out;
 }
 
@@ -175,10 +183,18 @@ function isEnvelope(data: ArtifactDbData | undefined): data is ArtifactDbData & 
   return data !== undefined && Object.prototype.hasOwnProperty.call(data, "value") && typeof data["order"] === "number" && Number.isFinite(data["order"]);
 }
 
+/**
+ * This function gives the error of an id or a value that the db does not take at any time. `HybridStorage` reads the
+ * code, and removes such a write from its queue.
+ */
+function refusedValue(message: string): TypeError {
+  return Object.assign(new TypeError(message), { code: "VALIDATION_ERROR", retryable: false });
+}
+
 /** This function gives a copy of a JSON value. It throws a `TypeError` for a value that JSON cannot keep. */
 function jsonCopy<T>(value: T): T {
   const text = JSON.stringify(value);
-  if (text === undefined) throw new TypeError("The value of an item must be a JSON value.");
+  if (text === undefined) throw refusedValue("The value of an item must be a JSON value.");
   return JSON.parse(text) as T;
 }
 
