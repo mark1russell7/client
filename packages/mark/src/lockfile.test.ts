@@ -13,6 +13,7 @@ const fake = vi.hoisted(() => ({
   lockfiles: [] as Array<{ port: number }>,
   states: new Map<number, string>(),
   removed: [] as number[],
+  starting: [] as number[],
   written: [] as unknown[],
 }));
 
@@ -25,6 +26,7 @@ vi.mock("@procedures/peer/lockfile", () => ({
     fake.removed.push(port);
   },
   removeStaleLockfile: (lockfile: { port: number }) => {
+    if (fake.starting.includes(lockfile.port)) return false;
     fake.removed.push(lockfile.port);
     return true;
   },
@@ -43,6 +45,7 @@ beforeEach(() => {
   fake.lockfiles = [];
   fake.states = new Map();
   fake.removed = [];
+  fake.starting = [];
   fake.written = [];
 });
 
@@ -64,6 +67,13 @@ describe("the lockfile helpers of mark", () => {
   it("gives null when no server answers", async () => {
     fake.lockfiles = [{ port: 4 }];
     fake.states = new Map([[4, "silent"]]);
+    expect(await lockfile.readLockfile()).toBeNull();
+    expect(fake.removed).toEqual([]);
+  });
+
+  it("keeps the lockfile of a server that starts at that moment, as the shared module tells", async () => {
+    fake.lockfiles = [{ port: 5 }];
+    fake.starting = [5];
     expect(await lockfile.readLockfile()).toBeNull();
     expect(fake.removed).toEqual([]);
   });
