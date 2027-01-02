@@ -2701,9 +2701,6 @@ export const manifest: ExportsManifest = {
             ]
           }
         },
-        "required": [
-          "rollup"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -4024,9 +4021,6 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/LinkOptions"
           }
         },
-        "required": [
-          "cell"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -4286,9 +4280,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -4761,9 +4752,6 @@ export const manifest: ExportsManifest = {
             ]
           }
         },
-        "required": [
-          "markdown"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -4846,9 +4834,6 @@ export const manifest: ExportsManifest = {
             ]
           }
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -5245,7 +5230,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "oldest",
           "now"
         ],
         "additionalProperties": false
@@ -5554,7 +5538,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "value",
           "fallback"
         ],
         "additionalProperties": false
@@ -6221,9 +6204,6 @@ export const manifest: ExportsManifest = {
             ]
           }
         },
-        "required": [
-          "text"
-        ],
         "additionalProperties": false
       },
       "output": {

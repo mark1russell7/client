@@ -432,7 +432,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^#[\\s\\S]*$"
         },
         "reason": {
           "type": "string"
@@ -1621,9 +1622,6 @@ export const manifest: ExportsManifest = {
             }
           }
         },
-        "required": [
-          "at"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -3186,9 +3184,6 @@ export const manifest: ExportsManifest = {
             }
           }
         },
-        "required": [
-          "at"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -3741,7 +3736,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "lift",
           "index"
         ],
         "additionalProperties": false
@@ -3873,14 +3867,12 @@ export const manifest: ExportsManifest = {
                 "const": "string"
               },
               {
-                "type": "string"
+                "type": "string",
+                "pattern": "^domain:[\\s\\S]*$"
               }
             ]
           }
         },
-        "required": [
-          "r"
-        ],
         "additionalProperties": false
       },
       "output": {

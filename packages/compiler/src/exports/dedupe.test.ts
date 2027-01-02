@@ -8,12 +8,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { generateExportsManifest } from "../generate.js";
+import { GENERATE_TIMEOUT } from "../../test/exports/package.js";
 import { mergeEqualDefinitions } from "./dedupe.js";
 import type { ExportsJsonSchema, ExportsManifest } from "./types.js";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "test", "exports");
-// One run of the generator builds a TypeScript program with the types of Node.js: 1 to 3 s, more under coverage
-const GENERATE_TIMEOUT = 30_000;
 
 const ref = (name: string): ExportsJsonSchema => ({ $ref: `#/$defs/${name}` });
 const record = (error: ExportsJsonSchema, required = ["tag"]): ExportsJsonSchema => ({

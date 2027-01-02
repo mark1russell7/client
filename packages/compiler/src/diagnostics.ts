@@ -3,6 +3,8 @@
  * source in the program.
  */
 
+import type { CapabilityRefusalReason } from "@procedures/client/browser";
+
 /** The severity of a diagnostic. An error makes `ok` false: the host does not start the program. */
 export type Severity = "error" | "warning" | "info";
 
@@ -14,6 +16,8 @@ export type DiagnosticCode =
   | "invalid-path"
   /** No procedure has the path. */
   | "unknown-procedure"
+  /** The host has the procedure, but it has no handler, so the call fails with `NO_HANDLER`. */
+  | "no-handler"
   /** The host does not expose the procedure, so a data-driven procedure cannot call it. */
   | "not-exposed"
   /** The capability refuses the call: its effects, or a destructive procedure. */
@@ -22,7 +26,7 @@ export type DiagnosticCode =
   | "effects-unknown"
   /** A `$ref` reads a name that no scope has. */
   | "unknown-name"
-  /** A `$ref` reads the name of a later step of a chain. */
+  /** A `$ref` reads the name of a later step of a chain, or a call starts before the step that defines its procedure. */
   | "use-before-definition"
   /** A `$ref` is outside each scope, so it is data. */
   | "unscoped-ref"
@@ -32,7 +36,7 @@ export type DiagnosticCode =
   | "invalid-control-flow"
   /** The `fn` of `client.map` or `client.reduce` is not one call. */
   | "fn-not-call"
-  /** The calls nest deeper than the hydration limit of 10 levels. */
+  /** The calls of one input nest deeper than 10 levels, or the control flow deeper than 64 calls. Or the program nests deeper than 1200 levels. */
   | "depth-limit"
   /** Plain data nests deeper than 1000 levels. */
   | "data-depth"
@@ -62,6 +66,8 @@ export interface Diagnostic {
   readonly message: string;
   /** The JSON pointer (RFC 6901) of the part of the program. The empty string is the root. */
   readonly pointer: string;
+  /** The reason of a refusal of the capability, for `capability-refused` and `effects-unknown`. */
+  readonly reason?: CapabilityRefusalReason | undefined;
 }
 
 /** True when the list has an error. */
@@ -79,10 +85,16 @@ export function sortDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[
     seen.add(key);
     return true;
   });
-  return unique.sort((a, b) => comparePointers(a.pointer, b.pointer) || rank[a.severity] - rank[b.severity]);
+  const text = (a: string, b: string): number => (a === b ? 0 : a < b ? -1 : 1);
+  return unique.sort(
+    (a, b) => comparePointers(a.pointer, b.pointer) || rank[a.severity] - rank[b.severity] || text(a.code, b.code) || text(a.message, b.message),
+  );
 }
 
-/** The order of two pointers: the segments one by one, and a number segment as a number. */
+/**
+ * The order of two pointers: the segments one by one. The number segments come first, in the order of
+ * the numbers, and then the text segments. This is a total order, so the order of the input has no effect.
+ */
 function comparePointers(a: string, b: string): number {
   const left = a.split("/");
   const right = b.split("/");
@@ -90,9 +102,11 @@ function comparePointers(a: string, b: string): number {
     const x = left[index]!;
     const y = right[index]!;
     if (x === y) continue;
-    const numbers = /^\d+$/.test(x) && /^\d+$/.test(y);
-    if (numbers) return Number(x) - Number(y);
-    return x < y ? -1 : 1;
+    const numberX = /^\d+$/.test(x);
+    const numberY = /^\d+$/.test(y);
+    if (numberX !== numberY) return numberX ? -1 : 1;
+    // Two texts of one number (7 and 07) have the order of their texts
+    return (numberX ? Number(x) - Number(y) : 0) || (x < y ? -1 : 1);
   }
   return left.length - right.length;
 }

@@ -12,16 +12,18 @@
  * a promise. So a sub-program changes nothing, and it gives the same value for the same input.
  */
 
-import * as z from "zod";
+import type * as z from "zod";
+import { isRecord } from "@mark1russell7/optional/read";
 import {
   InvocationError,
+  MAX_DATA_DEPTH,
   PROCEDURE_REGISTRY,
   pathToKey,
   resolveIn,
   type AnyProcedure,
   type ProcedureContext,
 } from "@procedures/client/browser";
-import { reachesNode, resolvedSchema, withDefinitions } from "./definitions.js";
+import { reachesNode, resolvedSchema, zodOf } from "./definitions.js";
 import { codecDecoder } from "./codecs.js";
 import { jsonValue } from "./json.js";
 import { PROGRAM_KEYWORD, type ExportsJsonSchema, type ExportsManifest, type ExportsProgram } from "./types.js";
@@ -149,12 +151,12 @@ async function compileSubProgram(call: Record<string, unknown>, program: Exports
     throw refusal(context.path, context.at, `has the $when ${JSON.stringify($when)}. A sub-program is data until the package calls it, so its $when is "$never" or absent`);
   }
   const body = await expression(rest, program, context);
-  const result = z.fromJSONSchema(withDefinitions(program.output, context.defs) as never);
+  const result = zodOf(program.output, context.defs);
   // The package gets the decoded result, for example a bigint for its decimal string
   const decode = codecDecoder(program.output, context.defs);
   return (...args: unknown[]): unknown => {
     // A package can give more arguments than the parameters, as Array.prototype.map does
-    const value = body(args.slice(0, program.params.length).map(jsonValue));
+    const value = body(args.slice(0, program.params.length).map((arg) => jsonValue(arg)));
     if (value === null && program.undefinedForNull === true) return undefined;
     const checked = result.safeParse(value);
     if (!checked.success) {
@@ -164,16 +166,22 @@ async function compileSubProgram(call: Record<string, unknown>, program: Exports
   };
 }
 
-/** The expression of a part of a sub-program. `bind()` compiles only a call, so the root is one call. */
-async function expression(node: unknown, program: ExportsProgram, context: Context): Promise<Expression> {
+/**
+ * The expression of a part of a sub-program. `bind()` compiles only a call, so the root is one call.
+ * `place` is the path in the sub-program. A part deeper than `MAX_DATA_DEPTH` is an error, as in a program.
+ */
+async function expression(node: unknown, program: ExportsProgram, context: Context, place: readonly string[] = []): Promise<Expression> {
+  if (place.length > MAX_DATA_DEPTH) {
+    throw refusal(context.path, context.at, `has more than ${MAX_DATA_DEPTH} levels of nesting, at ${place.slice(0, 8).join(".")} and deeper`);
+  }
   if (Array.isArray(node)) {
     if (node.some(isCall)) throw refusal(context.path, context.at, "has an array of calls. In a program such an array is a chain, and a sub-program has no chain");
     const items: Expression[] = [];
-    for (const item of node) items.push(await expression(item, program, context));
+    for (const [index, item] of node.entries()) items.push(await expression(item, program, context, [...place, String(index)]));
     return (args) => items.map((item) => item(args));
   }
-  if (node === null || typeof node !== "object") return () => node;
-  const record = node as Record<string, unknown>;
+  if (!isRecord(node)) return () => node;
+  const record = node;
   if (Object.hasOwn(record, "$literal")) {
     const literal = record["$literal"];
     return () => literal;
@@ -182,7 +190,7 @@ async function expression(node: unknown, program: ExportsProgram, context: Conte
   if (isCall(record)) {
     if (record["$when"] !== undefined) throw refusal(context.path, context.at, "has a call with a $when in it. Only the root of a sub-program has a $when");
     const operator = await context.lookup(record["$proc"] as readonly string[], context.at);
-    const input = await expression(record["input"] ?? {}, program, context);
+    const input = await expression(record["input"] ?? {}, program, context, [...place, "input"]);
     const key = pathToKey(operator.path);
     return (args) => {
       const checked = operator.input.safeParse(input(args));
@@ -193,7 +201,7 @@ async function expression(node: unknown, program: ExportsProgram, context: Conte
     };
   }
   const entries: Array<readonly [string, Expression]> = [];
-  for (const [key, value] of Object.entries(record)) entries.push([key, await expression(value, program, context)]);
+  for (const [key, value] of Object.entries(record)) entries.push([key, await expression(value, program, context, [...place, key])]);
   return (args) => Object.fromEntries(entries.map(([key, part]) => [key, part(args)]));
 }
 
@@ -219,8 +227,8 @@ function reference(text: string, program: ExportsProgram, context: Context): Exp
 
 /** True when a value is a call: an object with a `$proc` list of names. */
 function isCall(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const proc = (value as Record<string, unknown>)["$proc"];
+  if (!isRecord(value)) return false;
+  const proc = value["$proc"];
   return Array.isArray(proc) && proc.length > 0 && proc.every((segment) => typeof segment === "string");
 }
 

@@ -44,6 +44,14 @@
         "effects": {
           "reads": [],
           "writes": []
+        },
+        "functions": {
+          "openAdmission": {
+            "exempt": "The result holds `tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted`. JSON cannot carry it."
+          },
+          "runAdmitted": {
+            "exempt": "It needs a function in its input: `admission.tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted`."
+          }
         }
       }
     },

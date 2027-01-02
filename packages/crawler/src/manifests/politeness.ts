@@ -551,9 +551,6 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/PolicyOptions"
           }
         },
-        "required": [
-          "options"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -661,7 +658,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "memo",
           "report",
           "now"
         ],
@@ -698,7 +694,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "options",
           "host"
         ],
         "additionalProperties": false
@@ -786,7 +781,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "memo",
           "stored",
           "now"
         ],

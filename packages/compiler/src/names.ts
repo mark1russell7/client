@@ -35,6 +35,9 @@ export interface NameOptions {
 /** The name of the result of the step before, in the kernel. The `$proc` form writes it as `$last`. */
 const LAST = "last";
 
+/** The most names that a message shows. A chain can have a thousand named steps, which is too long for a message. */
+const SHOWN_NAMES = 10;
+
 /** The `$proc` text of a name of the kernel. */
 function procName(key: string): string {
   return key === LAST ? "$last" : nameOfKey(key);
@@ -76,6 +79,12 @@ export function nameDiagnostics(program: unknown, options: NameOptions): Diagnos
   return diagnostics;
 }
 
+/** The names of a scope for a message: the nearest names, and the count of the others. */
+function namesText(known: readonly string[]): string {
+  if (known.length <= SHOWN_NAMES) return known.join(", ");
+  return `${known.slice(-SHOWN_NAMES).join(", ")} and ${known.length - SHOWN_NAMES} more`;
+}
+
 /** This function makes the diagnostic of one name that no kind binds. */
 function diagnosticOf(deferred: boolean, visit: DocVisit, key: string, name: string, text: string, pointer: string): Diagnostic {
   if (deferred) {
@@ -96,7 +105,7 @@ function diagnosticOf(deferred: boolean, visit: DocVisit, key: string, name: str
     };
   }
   const known = [...new Set([...visit.names].map(procName))];
-  const here = known.length > 0 ? ` The names here: ${known.join(", ")}.` : " No name is in the scope here.";
+  const here = known.length > 0 ? ` The names here: ${namesText(known)}.` : " No name is in the scope here.";
   return {
     severity: "error",
     code: "unknown-name",

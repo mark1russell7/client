@@ -15,7 +15,7 @@
 import { isRecord } from "@mark1russell7/optional/read";
 import { encodeBase64 } from "@mark1russell7/text/base64";
 import { type FormulaProfile, type Json, type Plan, type Result, STD_OPS, context, formulaMachine, prepare } from "@mark1russell7/coeval";
-import { type OutputUnit, type Schema, type SchemaDraft, Validator } from "@cfworker/json-schema";
+import { type OutputUnit, type Schema, type SchemaDraft, Validator, dereference } from "@cfworker/json-schema";
 
 /** The name of the format of an operation document. */
 export const API_OPERATION_FORMAT = "api-operation/1";
@@ -23,7 +23,7 @@ export const API_OPERATION_FORMAT = "api-operation/1";
 /** A term of the formula kit of `@mark1russell7/coeval`. A bare JSON value is a literal. */
 export type ApiTerm = Json;
 
-/** A JSON Schema (draft 2020-12 or draft-07). */
+/** A JSON Schema of the draft 4, 7, 2019-09 or 2020-12. Its `$schema` names the draft, and the default is 2020-12. */
 export type ApiJsonSchema = Readonly<Record<string, unknown>> | boolean;
 
 /** The HTTP methods of an operation. */
@@ -37,7 +37,8 @@ export type ApiPair = readonly [name: string, value: ApiTerm];
  * - `any`: each value except `null` and `undefined`.
  * - `text`: a text that is not empty.
  * - `integer`: an integer.
- * - `count`: an integer of 0 or more, or a text of decimal digits.
+ * - `count`: an integer of 0 or more, or a text of decimal digits. A text above `Number.MAX_SAFE_INTEGER` does not fit,
+ *   because a number cannot hold it.
  * - `number`: a finite number.
  * - `bool`: a truth value.
  * - `date`: a text in the form of RFC 2822 or of ISO 8601. The field holds its time in milliseconds.
@@ -89,7 +90,11 @@ export interface ApiErrors {
   readonly message?: ApiTerm;
   /** The term of the error code of an error answer, an integer. */
   readonly code?: ApiTerm;
-  /** The wait before the same request goes again, for the failures of the kinds `kinds`. */
+  /**
+   * The wait before the same request goes again, for the failures of the kinds `kinds`. The header gives the seconds, or an
+   * HTTP date. A date needs the header `date` of the answer, because the clock of the service made it. Without it, the
+   * wait is `minMs`. The longest wait is 2,147,483,647 ms, the limit of a timer.
+   */
   readonly retry?: { readonly header: string; readonly minMs: number; readonly kinds: readonly ApiFailureKind[] };
 }
 
@@ -194,6 +199,21 @@ export interface ApiSuccess {
 /** The result of `extractApiResponse`. */
 export type ApiRead = ApiSuccess | ApiFailure;
 
+/**
+ * The web globals that this entry uses. Browsers, Node.js and the other runtimes of WinterTC give them. The lib of
+ * this package is `esnext` only, with no DOM and no Node.js types, so this view gives their types.
+ */
+interface WebGlobals {
+  readonly TextEncoder: new () => { encode(text: string): Uint8Array };
+  readonly URL: new (text: string) => { readonly origin: string };
+  readonly URLSearchParams: new (init: readonly (readonly [string, string])[]) => { toString(): string };
+}
+
+const WEB = globalThis as unknown as WebGlobals;
+
+/** This function gives a copy of a JSON value that shares no object with it. */
+const jsonCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
 // =============================================================================
 // The check of the structure
 // =============================================================================
@@ -204,7 +224,60 @@ const DECODES: ReadonlySet<string> = new Set(["any", "text", "integer", "count",
 const TOKEN = /^[!#$%&'*+.^_`|~0-9a-z-]+$/;
 const ORIGIN = /^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$/;
 
-const isSchema = (value: unknown): boolean => typeof value === "boolean" || isRecord(value);
+/** This function tells if a value is a text of a set. A list with one text is not a text. */
+const isOneOf = (set: ReadonlySet<string>, value: unknown): boolean => typeof value === "string" && set.has(value);
+
+/** This function tells if a text is an origin that a URL can have. The pattern alone accepts the port 99999 and the host `a..b`. */
+function isOrigin(value: unknown): boolean {
+  if (typeof value !== "string" || !ORIGIN.test(value)) return false;
+  try {
+    // `URL` removes the port 443, because it is the default of `https:`.
+    return new WEB.URL(value).origin === value.replace(/:443$/, "");
+  } catch {
+    return false;
+  }
+}
+
+/** This function gives the problems of a JSON Schema: a pattern that is not a regular expression, and a `$ref` with no target. */
+function schemaIssues(schema: unknown, what: string): string[] {
+  if (typeof schema === "boolean") return [];
+  if (!isRecord(schema)) return [`The ${what} is not a JSON Schema.`];
+  const issues = new Set<string>();
+  const pattern = (text: unknown): void => {
+    try {
+      if (typeof text === "string") new RegExp(text, "u");
+    } catch {
+      issues.add(`The ${what} has the pattern ${JSON.stringify(text)}, which is not a regular expression.`);
+    }
+  };
+  try {
+    const lookup = dereference(jsonCopy(schema) as Schema);
+    for (const part of new Set(Object.values(lookup))) {
+      if (!isRecord(part)) continue;
+      pattern(part["pattern"]);
+      if (isRecord(part["patternProperties"])) Object.keys(part["patternProperties"]).forEach(pattern);
+      const target = part["__absolute_ref__"] ?? part["$ref"];
+      if (typeof target === "string" && lookup[target] === undefined) issues.add(`The ${what} has the $ref ${JSON.stringify(part["$ref"])}, which has no target.`);
+    }
+  } catch {
+    issues.add(`The ${what} does not compile.`);
+  }
+  return [...issues];
+}
+
+/** The errors of the formula kit for a kind or an operation that it does not have. They do not depend on the values of a call. */
+const UNKNOWN_TERM: ReadonlySet<string> = new Set(["#KIND?", "#NAME?"]);
+const NO_VALUES = { input: {}, credential: {}, status: 200, body: {} };
+
+/**
+ * This function gives the problem of a term with a kind or an operation that the formula kit does not have. It evaluates the
+ * term one time with empty records, so it does not see a fault in a branch that this evaluation does not reach.
+ */
+function termIssues(doc: unknown, what: string): string[] {
+  const result: Result = prepare(MACHINE, doc as ApiTerm, { declaredType: "lit" }).evaluate(context({ names: NO_VALUES }));
+  return !result.ok && UNKNOWN_TERM.has(result.error.code) ? [`The term of ${what} gives ${result.error.code}: ${result.error.reason ?? "no reason"}`] : [];
+}
+
 const isStatus = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 100 && (value as number) <= 599;
 
 function pairIssues(pairs: unknown, where: string, header: boolean, unique: boolean): string[] {
@@ -221,6 +294,7 @@ function pairIssues(pairs: unknown, where: string, header: boolean, unique: bool
     if (header && (!TOKEN.test(name) || name === "__proto__")) issues.push(`The header name ${JSON.stringify(name)} is not a lowercase token.`);
     if (unique && seen.has(name)) issues.push(`The name ${JSON.stringify(name)} occurs more than one time in ${where}.`);
     seen.add(name);
+    issues.push(...termIssues(pair[1], `${name} in ${where}`));
   });
   return issues;
 }
@@ -230,15 +304,17 @@ function authIssues(auth: unknown): string[] {
   if (!isRecord(auth)) return ["The authentication is not a record."];
   const issues: string[] = [];
   if (typeof auth["secret"] !== "string" || auth["secret"] === "") issues.push("The authentication has no name of a credential binding.");
-  if (auth["schema"] !== undefined && !isSchema(auth["schema"])) issues.push("The schema of the credential is not a JSON Schema.");
+  if (auth["schema"] !== undefined) issues.push(...schemaIssues(auth["schema"], "schema of the credential"));
   const has = (key: string): void => {
     if (!Object.hasOwn(auth, key)) issues.push(`The authentication ${String(auth["scheme"])} has no term ${key}.`);
+    else issues.push(...termIssues(auth[key], `the ${key} of the authentication`));
   };
   if (auth["scheme"] === "basic") ["user", "password"].forEach(has);
   else if (auth["scheme"] === "bearer") has("token");
   else if (auth["scheme"] === "header") {
     has("value");
     if (typeof auth["header"] !== "string" || !TOKEN.test(auth["header"]) || auth["header"] === "authorization") issues.push("The header of the authentication is not a lowercase token other than authorization.");
+    else if (auth["header"] === "content-type") issues.push("The header of the authentication is content-type, which comes from the body.");
   } else issues.push("The scheme of the authentication is not basic, bearer or header.");
   return issues;
 }
@@ -255,15 +331,18 @@ function errorsIssues(errors: unknown): string[] {
         if (!isRecord(rule) || !isStatus(rule["from"]) || !isStatus(rule["to"]) || (rule["from"] as number) > (rule["to"] as number)) {
           issues.push(`The status rule ${index} has no range of HTTP statuses from 100 to 599.`);
         } else {
-          if (!KINDS.has(String(rule["kind"]))) issues.push(`The status rule ${index} has no failure kind.`);
+          if (!isOneOf(KINDS, rule["kind"])) issues.push(`The status rule ${index} has no failure kind.`);
           if (!Object.hasOwn(rule, "reason")) issues.push(`The status rule ${index} has no term reason.`);
+          else issues.push(...termIssues(rule["reason"], `the reason of the status rule ${index}`));
         }
       });
   }
   const otherwise = errors["otherwise"];
-  if (otherwise !== undefined && (!isRecord(otherwise) || !KINDS.has(String(otherwise["kind"])) || !Object.hasOwn(otherwise, "reason"))) {
-    issues.push("The rule otherwise has no failure kind or no term reason.");
+  if (otherwise !== undefined) {
+    if (!isRecord(otherwise) || !isOneOf(KINDS, otherwise["kind"]) || !Object.hasOwn(otherwise, "reason")) issues.push("The rule otherwise has no failure kind or no term reason.");
+    else issues.push(...termIssues(otherwise["reason"], "the reason of the rule otherwise"));
   }
+  for (const key of ["message", "code"]) if (errors[key] !== undefined) issues.push(...termIssues(errors[key], `the ${key} of the errors`));
   const retry = errors["retry"];
   if (retry !== undefined) {
     const valid =
@@ -273,22 +352,24 @@ function errorsIssues(errors: unknown): string[] {
       Number.isInteger(retry["minMs"]) &&
       (retry["minMs"] as number) >= 0 &&
       Array.isArray(retry["kinds"]) &&
-      retry["kinds"].every((kind) => KINDS.has(String(kind)));
+      retry["kinds"].every((kind) => isOneOf(KINDS, kind));
     if (!valid) issues.push("The retry rule has no lowercase header, no wait of 0 or more milliseconds, or a kind that is not a failure kind.");
   }
   return issues;
 }
 
-function requestIssues(request: unknown): string[] {
+function requestIssues(request: unknown, authHeader: unknown): string[] {
   if (!isRecord(request)) return ["The request is not a record."];
   const issues: string[] = [];
-  if (!METHODS.has(String(request["method"]))) issues.push("The method is not GET, POST, PUT, PATCH or DELETE.");
+  if (!isOneOf(METHODS, request["method"])) issues.push("The method is not GET, POST, PUT, PATCH or DELETE.");
   if (!Object.hasOwn(request, "path")) issues.push("The request has no term path.");
+  else issues.push(...termIssues(request["path"], "the path"));
   issues.push(...pairIssues(request["query"], "the query", false, false));
   issues.push(...pairIssues(request["headers"], "the headers", true, true));
   const headers = Array.isArray(request["headers"]) ? request["headers"] : [];
   for (const pair of headers) {
-    if (Array.isArray(pair) && (pair[0] === "authorization" || pair[0] === "content-type")) issues.push(`The header ${String(pair[0])} comes from the authentication or from the body, not from the headers.`);
+    if (!Array.isArray(pair) || typeof pair[0] !== "string") continue;
+    if (pair[0] === "authorization" || pair[0] === "content-type" || pair[0] === authHeader) issues.push(`The header ${pair[0]} comes from the authentication or from the body, not from the headers.`);
   }
   const body = request["body"];
   if (body !== undefined) {
@@ -308,7 +389,8 @@ function responseIssues(response: unknown): string[] {
   }
   const body = response["body"];
   if (body !== undefined && body !== "object" && body !== "json" && body !== "none") issues.push("The body of the response is not object, json or none.");
-  if (response["schema"] !== undefined && !isSchema(response["schema"])) issues.push("The schema of the response is not a JSON Schema.");
+  if (response["schema"] !== undefined) issues.push(...schemaIssues(response["schema"], "schema of the response"));
+  if (response["invalid"] !== undefined) issues.push(...termIssues(response["invalid"], "the reason of an invalid answer"));
   const fields = response["fields"];
   if (!Array.isArray(fields)) return [...issues, "The fields of the response are not a list."];
   const seen = new Set<string>();
@@ -321,29 +403,71 @@ function responseIssues(response: unknown): string[] {
     if (name === "ok" || name === "__proto__") issues.push(`The field name ${name} of the response is reserved.`);
     if (seen.has(name)) issues.push(`The field ${name} occurs more than one time in the response.`);
     seen.add(name);
-    if (field.length === 3 && !DECODES.has(String(field[2]))) issues.push(`The decoder of the field ${name} is not a decoder of the format.`);
+    if (field.length === 3 && !isOneOf(DECODES, field[2])) issues.push(`The decoder of the field ${name} is not a decoder of the format.`);
+    issues.push(...termIssues(field[1], `the field ${name}`));
   });
   return issues;
 }
 
 /**
- * This function gives the problems of the structure of an operation document, or an empty list. It does not check
- * the terms. `buildApiRequest` and `extractApiResponse` throw an error for a document with a problem.
+ * This function gives the problems of the structure of an operation document, or an empty list. It compiles each schema
+ * and evaluates each term one time with empty records. So a pattern, a `$ref` or an operation that is not valid is a problem
+ * here and not at the first call. `buildApiRequest` and `extractApiResponse` throw an error for a document with a problem.
+ *
+ * A key that the format does not have is not a problem. `apiOperationUnknownKeys` gives these keys.
  */
 export function apiOperationIssues(operation: unknown): string[] {
   if (!isRecord(operation)) return ["The operation is not a record."];
   const issues: string[] = [];
   if (operation["format"] !== API_OPERATION_FORMAT) issues.push(`The format is not ${API_OPERATION_FORMAT}.`);
-  if (!isSchema(operation["input"])) issues.push("The input schema is not a JSON Schema.");
+  issues.push(...schemaIssues(operation["input"], "input schema"));
   const service = operation["service"];
+  const auth = isRecord(service) && isRecord(service["auth"]) ? service["auth"] : {};
   if (!isRecord(service)) issues.push("The service is not a record.");
   else {
-    const origin = service["origin"];
-    if (typeof origin !== "string" || !ORIGIN.test(origin)) issues.push("The origin is not https:// and a lowercase host, with an optional port and no path.");
+    if (!isOrigin(service["origin"])) issues.push("The origin is not https:// and a lowercase host, with an optional port and no path.");
     issues.push(...authIssues(service["auth"]), ...errorsIssues(service["errors"]));
   }
-  issues.push(...requestIssues(operation["request"]), ...responseIssues(operation["response"]));
+  issues.push(...requestIssues(operation["request"], auth["scheme"] === "header" ? auth["header"] : undefined), ...responseIssues(operation["response"]));
   return issues;
+}
+
+/** The keys of the records of the format, by the path of the record. The path `*` is each entry of a list. */
+const KEYS: Readonly<Record<string, readonly string[]>> = {
+  "": ["format", "name", "summary", "service", "input", "request", "response"],
+  "/service": ["origin", "auth", "errors"],
+  "/service/auth": ["scheme", "secret", "user", "password", "token", "header", "value", "schema"],
+  "/service/errors": ["statuses", "otherwise", "message", "code", "retry"],
+  "/service/errors/statuses/*": ["from", "to", "kind", "reason"],
+  "/service/errors/otherwise": ["kind", "reason"],
+  "/service/errors/retry": ["header", "minMs", "kinds"],
+  "/request": ["method", "path", "query", "headers", "body"],
+  "/request/body": ["type", "fields"],
+  "/response": ["ok", "body", "schema", "invalid", "fields"],
+};
+
+/**
+ * This function gives the JSON Pointers of the keys that the format `api-operation/1` does not have, for example
+ * `/service/errors/retries`. The two functions of a call ignore such a key, so a misspelled option has no effect. An
+ * author of a document tests that the list is empty. The function does not look into the schemas and the terms.
+ */
+export function apiOperationUnknownKeys(operation: unknown): string[] {
+  const unknown: string[] = [];
+  const visit = (value: unknown, rule: string, pointer: string): void => {
+    if (Array.isArray(value)) {
+      value.forEach((entry, index) => visit(entry, `${rule}/*`, `${pointer}/${index}`));
+      return;
+    }
+    const keys = KEYS[rule];
+    if (keys === undefined || !isRecord(value)) return;
+    for (const [key, child] of Object.entries(value)) {
+      const place = `${pointer}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
+      if (keys.includes(key)) visit(child, `${rule}/${key}`, place);
+      else unknown.push(place);
+    }
+  };
+  visit(operation, "", "");
+  return unknown;
 }
 
 // =============================================================================
@@ -354,6 +478,8 @@ export function apiOperationIssues(operation: unknown): string[] {
 type SchemaCheck = (value: unknown) => readonly { readonly path: string; readonly message: string }[];
 
 interface Compiled {
+  /** The copy of the document that the check read. A change of the document after the first call has no effect. */
+  readonly operation: ApiOperation;
   readonly term: (doc: ApiTerm) => Plan;
   readonly input: SchemaCheck;
   readonly credential: SchemaCheck | undefined;
@@ -387,38 +513,65 @@ function instancePointer(location: string): string {
 /** The keywords whose error tells the cause better than the errors of their subschemas: no branch or more than one branch fits. */
 const CHOICES = new Set(["anyOf", "oneOf", "contains"]);
 
+/** The limit of the problems of one value in an answer. A long list with one fault in each entry does not make a long answer. */
+const MAX_PROBLEMS = 100;
+
+/** This function gives each part of a location above it, from the nearest to the root. */
+function* above(location: string): Generator<string> {
+  for (let end = location.lastIndexOf("/"); end > 0; end = location.lastIndexOf("/", end - 1)) yield location.slice(0, end);
+}
+
 /**
  * This function keeps the errors that tell a cause. An error below `anyOf`, `oneOf` or `contains` goes, because the error of
  * the keyword tells the cause. The error of a `false` subschema goes when an other error tells its place. Then an error goes
  * when an error of its subschema remains, for example the error of `properties` above the error of a `pattern`.
  */
 function causes(errors: readonly OutputUnit[]): OutputUnit[] {
-  const choices = errors.filter((error) => CHOICES.has(error.keyword)).map((error) => `${error.keywordLocation}/`);
+  const choices = new Set(errors.filter((error) => CHOICES.has(error.keyword)).map((error) => error.keywordLocation));
   const kept = errors.filter(
-    (error) => !(error.keyword === "false" && errors.length > 1) && !choices.some((prefix) => error.keywordLocation.startsWith(prefix)),
+    (error) => !(error.keyword === "false" && errors.length > 1) && !(choices.size > 0 && [...above(error.keywordLocation)].some((place) => choices.has(place))),
   );
-  return kept.filter((error) => !kept.some((other) => other !== error && other.keywordLocation.startsWith(`${error.keywordLocation}/`)));
+  // The set of the places above a kept error makes the work linear in the number of errors.
+  const covered = new Set<string>();
+  for (const error of kept) {
+    for (const place of above(error.keywordLocation)) {
+      if (covered.has(place)) break;
+      covered.add(place);
+    }
+  }
+  return kept.filter((error) => !covered.has(error.keywordLocation));
 }
 
 /**
  * This function gives the check of a JSON Schema, by the validator of `@cfworker/json-schema`. The validator gets a copy of
- * the schema, because it adds properties to each object of the schema.
+ * the schema, because it adds properties to each object of the schema. With `first`, the check stops at the first error, for
+ * a caller that reads only if a value fits. A value that is nested too deep for the stack does not fit.
  */
-function schemaCheck(schema: ApiJsonSchema): SchemaCheck {
+function schemaCheck(schema: ApiJsonSchema, first = false): SchemaCheck {
   if (schema === true) return () => [];
   if (schema === false) return () => [{ path: "", message: "No value fits the schema false." }];
-  const validator = new Validator(JSON.parse(JSON.stringify(schema)) as Schema, draftOf(schema), false);
+  const validator = new Validator(jsonCopy(schema) as Schema, draftOf(schema), first);
   return (value) => {
-    const result = validator.validate(value);
-    return result.valid ? [] : causes(result.errors).map((error) => ({ path: instancePointer(error.instanceLocation), message: error.error }));
+    let result: ReturnType<Validator["validate"]>;
+    try {
+      result = validator.validate(value);
+    } catch (error) {
+      if (error instanceof RangeError) return [{ path: "", message: "The value is nested too deep for its schema." }];
+      throw error;
+    }
+    if (result.valid) return [];
+    const problems = causes(result.errors);
+    const shown = problems.slice(0, MAX_PROBLEMS).map((error) => ({ path: instancePointer(error.instanceLocation), message: error.error }));
+    return problems.length > MAX_PROBLEMS ? [...shown, { path: "", message: `There are ${problems.length - MAX_PROBLEMS} more problems.` }] : shown;
   };
 }
 
-function compiled(operation: ApiOperation): Compiled {
-  const cached = COMPILED.get(operation);
+function compiled(document: ApiOperation): Compiled {
+  const cached = COMPILED.get(document);
   if (cached !== undefined) return cached;
-  const issues = apiOperationIssues(operation);
+  const issues = apiOperationIssues(document);
   if (issues.length > 0) throw new Error(`The operation is not valid: ${issues.join(" ")}`);
+  const operation = jsonCopy(document);
   const plans = new Map<ApiTerm, Plan>();
   // A term of an object or a list is a key by its identity, and a bare literal by its value. The root of a term is
   // a position of a term, thus a bare JSON value there is a literal.
@@ -432,12 +585,13 @@ function compiled(operation: ApiOperation): Compiled {
   };
   const auth = operation.service.auth;
   const result: Compiled = {
+    operation,
     term,
     input: schemaCheck(operation.input),
     credential: auth?.schema === undefined ? undefined : schemaCheck(auth.schema),
-    body: operation.response.schema === undefined ? undefined : schemaCheck(operation.response.schema),
+    body: operation.response.schema === undefined ? undefined : schemaCheck(operation.response.schema, true),
   };
-  COMPILED.set(operation, result);
+  COMPILED.set(document, result);
   return result;
 }
 
@@ -455,16 +609,6 @@ function evaluateTerm(c: Compiled, doc: ApiTerm, names: Readonly<Record<string, 
 // Requests
 // =============================================================================
 
-/**
- * The web globals that the builder uses. Browsers, Node.js and the other runtimes of WinterTC give them. The lib of
- * this package is `esnext` only, with no DOM and no Node.js types, so this view gives their types.
- */
-interface WebGlobals {
-  readonly TextEncoder: new () => { encode(text: string): Uint8Array };
-  readonly URLSearchParams: new (init: readonly (readonly [string, string])[]) => { toString(): string };
-}
-
-const WEB = globalThis as unknown as WebGlobals;
 const form = (pairs: readonly (readonly [string, string])[]): string => new WEB.URLSearchParams(pairs).toString();
 
 const FORM = "application/x-www-form-urlencoded";
@@ -525,7 +669,11 @@ function jsonBody(c: Compiled, pairs: readonly ApiPair[], names: Readonly<Record
     if (!value.ok) throw new BuildError("operation", [`The term of ${name} in the body gives ${value.text}`]);
     if (!("absent" in value)) out[name] = value.value;
   }
-  return JSON.stringify(out);
+  return JSON.stringify(out, (_key, value: unknown) => {
+    // `JSON.stringify` writes such a number as `null`, and the service then reads another value.
+    if (typeof value === "number" && !Number.isFinite(value)) throw new BuildError("operation", ["The body has a number that is not finite, and JSON cannot hold it."]);
+    return value;
+  });
 }
 
 function authHeader(c: Compiled, auth: ApiAuth, names: Readonly<Record<string, unknown>>): [string, string] {
@@ -566,9 +714,10 @@ function pathOf(c: Compiled, request: ApiRequestSpec, names: Readonly<Record<str
   return path;
 }
 
-function buildOrThrow(c: Compiled, operation: ApiOperation, input: unknown, credentials: Readonly<Record<string, unknown>>): ApiRequest {
+function buildOrThrow(c: Compiled, input: unknown, credentials: Readonly<Record<string, unknown>>): ApiRequest {
   const problems = c.input(input);
   if (problems.length > 0) throw new BuildError("input", problems.map((problem) => (problem.path === "" ? problem.message : `${problem.path}: ${problem.message}`)));
+  const { operation } = c;
   const auth = operation.service.auth;
   const names: Record<string, unknown> = { input };
   if (auth !== undefined) names["credential"] = credentialOf(c, auth, credentials);
@@ -587,7 +736,7 @@ function buildOrThrow(c: Compiled, operation: ApiOperation, input: unknown, cred
     entries.push(["content-type", isForm ? FORM : JSON_TYPE]);
   }
   for (const [name, value] of entries) {
-    if (!HEADER_VALUE.test(value)) throw new BuildError("operation", [`The value of the header ${name} has a control character.`]);
+    if (!HEADER_VALUE.test(value)) throw new BuildError("operation", [`The value of the header ${name} has a character that a header cannot have.`]);
     headers[name] = value;
   }
   return body === undefined ? { url, method: request.method, headers } : { url, method: request.method, headers, body };
@@ -597,7 +746,8 @@ function buildOrThrow(c: Compiled, operation: ApiOperation, input: unknown, cred
  * This function gives the request of one call of an operation. It checks the input against the input schema and
  * the credential against its schema, then it evaluates the terms. It does not send the request.
  *
- * @param operation - The operation document. A document with a problem of its structure makes the function throw.
+ * @param operation - The operation document. A document with a problem of its structure makes the function throw. The first
+ *   call keeps a copy of the document, so a later change of the same object has no effect. Make a new object for a change.
  * @param input - The input of the call. The terms read it as the name `input`.
  * @param credentials - The credential records by the name of their binding. The terms read the record of the
  *   binding of the authentication as the name `credential`.
@@ -606,7 +756,7 @@ function buildOrThrow(c: Compiled, operation: ApiOperation, input: unknown, cred
 export function buildApiRequest(operation: ApiOperation, input: unknown, credentials: Readonly<Record<string, unknown>> = {}): ApiBuild {
   const c = compiled(operation);
   try {
-    return { ok: true, request: buildOrThrow(c, operation, input, credentials) };
+    return { ok: true, request: buildOrThrow(c, input, credentials) };
   } catch (error) {
     if (error instanceof BuildError) return { ok: false, kind: error.kind, errors: error.errors };
     throw error;
@@ -637,7 +787,7 @@ function decode(value: unknown, decoder: ApiDecode): unknown {
     case "integer":
       return Number.isInteger(value) ? value : undefined;
     case "count":
-      if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
+      if (typeof value === "string" && /^\d+$/.test(value)) return Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
       return Number.isInteger(value) && (value as number) >= 0 ? value : undefined;
     case "number":
       return typeof value === "number" && Number.isFinite(value) ? value : undefined;
@@ -664,12 +814,21 @@ function reasonOf(c: Compiled, doc: ApiTerm, names: Readonly<Record<string, unkn
   return `The reason term of the operation gives ${value.ok ? "no text." : value.text}`;
 }
 
+/** The longest wait of a failure, in milliseconds. `setTimeout` holds no larger number. */
+const MAX_WAIT_MS = 2_147_483_647;
+const HTTP_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+
+/** This function gives the time of an HTTP date of RFC 9110 in its preferred form, or `NaN`. */
+const httpDate = (text: string): number => (HTTP_DATE.test(text) ? Date.parse(text) : Number.NaN);
+
 function retryAfter(errors: ApiErrors | undefined, kind: ApiFailureKind, response: ApiResponse): number | undefined {
   const retry = errors?.retry;
   if (retry === undefined || !retry.kinds.includes(kind)) return undefined;
-  // The format reads only the delay in seconds of RFC 9110. A date in the header gives the least wait.
-  const value = response.headers?.get(retry.header)?.trim();
-  return value !== undefined && /^\d+$/.test(value) ? Math.max(Number(value) * 1000, retry.minMs) : retry.minMs;
+  const value = response.headers?.get(retry.header)?.trim() ?? "";
+  if (/^\d+$/.test(value)) return Math.min(Math.max(Number(value) * 1000, retry.minMs), Math.max(MAX_WAIT_MS, retry.minMs));
+  // The date of the answer comes from the same clock as the date of the wait, so the difference needs no local clock.
+  const wait = httpDate(value) - httpDate(response.headers?.get("date")?.trim() ?? "");
+  return Number.isNaN(wait) ? retry.minMs : Math.min(Math.max(wait, retry.minMs), Math.max(MAX_WAIT_MS, retry.minMs));
 }
 
 function failure(kind: ApiFailureKind, response: ApiResponse, errors: ApiErrors | undefined, reason: string, message?: unknown, code?: unknown): ApiFailure {
@@ -695,8 +854,8 @@ function failure(kind: ApiFailureKind, response: ApiResponse, errors: ApiErrors 
  */
 export function extractApiResponse(operation: ApiOperation, response: ApiResponse): ApiRead {
   const c = compiled(operation);
-  const spec = operation.response;
-  const errors = operation.service.errors;
+  const spec = c.operation.response;
+  const errors = c.operation.service.errors;
   const form = spec.body ?? "object";
   const body = parseBody(response.text, form);
   const names = { status: response.status, body };

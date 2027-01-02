@@ -65,6 +65,22 @@ describe("the store of parsed files", () => {
     expect(read(ts.ModuleKind.ESNext)).toBe(module);
   });
 
+  it("keeps no more files than its limit, and the file with the oldest use goes first", () => {
+    const store = new SourceFileStore({}, 2);
+    const read = (name: string) => store.hostIn(folder).getSourceFile(join(folder, name), ts.ScriptTarget.ESNext);
+    for (const name of ["a.ts", "b.ts", "c.ts"]) writeFileSync(join(folder, name), `export const ${name[0]} = 1;\n`);
+    const first = read("a.ts");
+    read("b.ts");
+    // The use of a makes b the oldest file
+    expect(read("a.ts")).toBe(first);
+    read("c.ts");
+    expect(store.size).toBe(2);
+    expect(read("a.ts")).toBe(first);
+    expect(store.parsed).toBe(3);
+    read("b.ts");
+    expect(store.parsed).toBe(4);
+  });
+
   it("gives a host with the folder of the program as its current folder", () => {
     expect(new SourceFileStore({}).hostIn(folder).getCurrentDirectory()).toBe(folder);
   });

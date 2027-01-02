@@ -33,6 +33,11 @@ function kindsOf(value: unknown): readonly string[] | undefined {
   return undefined;
 }
 
+/** True when the effects read nothing and change nothing. */
+export function isPure(effects: Effects | undefined): boolean {
+  return effects?.reads !== undefined && effects.reads.length === 0 && effects.writes !== undefined && effects.writes.length === 0;
+}
+
 /**
  * This function gives the effects of a procedure with handles. A procedure that takes a handle
  * reads the scope `handles`, and a procedure that gives a handle writes it. Unknown effects stay unknown.

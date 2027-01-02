@@ -5510,9 +5510,6 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/ConventionsConfig"
           }
         },
-        "required": [
-          "config"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -6084,7 +6081,7 @@ export const manifest: ExportsManifest = {
             "properties": {},
             "additionalProperties": {
               "type": "object",
-              "description": "One call of a pure procedure, as data, for the function (sources: Tree) => string. It reads each parameter as {\"$ref\": \"<name>\"}: sources.",
+              "description": "One call of a pure procedure, as data, for the function (sources: Tree) => string. It reads each parameter as {\"$ref\": \"<name>\"}: sources. In JSON, sources is a list of entries [key, value].",
               "required": [
                 "$proc"
               ],
@@ -6719,9 +6716,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -8364,8 +8358,7 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "name",
-          "version",
-          "changelog"
+          "version"
         ],
         "additionalProperties": false
       },

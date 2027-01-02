@@ -2522,7 +2522,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "target": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           },
           "wrapper": {
             "type": [
@@ -2541,7 +2544,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C",
@@ -3444,7 +3450,7 @@ export const manifest: ExportsManifest = {
           },
           "fn": {
             "type": "object",
-            "description": "One call of a pure procedure, as data, for the function (value: T, index: number) => Iterable<U>. It reads each parameter as {\"$ref\": \"<name>\"}: value, index.",
+            "description": "One call of a pure procedure, as data, for the function (value: T, index: number) => Iterable<U>. It reads each parameter as {\"$ref\": \"<name>\"}: value, index. In JSON, the result is a list of values.",
             "required": [
               "$proc"
             ],
@@ -3519,7 +3525,7 @@ export const manifest: ExportsManifest = {
         "properties": {
           "mapper": {
             "type": "object",
-            "description": "One call of a pure procedure, as data, for the function (element: T) => Iterable<U>. It reads each parameter as {\"$ref\": \"<name>\"}: element.",
+            "description": "One call of a pure procedure, as data, for the function (element: T) => Iterable<U>. It reads each parameter as {\"$ref\": \"<name>\"}: element. In JSON, the result is a list of values.",
             "required": [
               "$proc"
             ],
@@ -4621,10 +4627,6 @@ export const manifest: ExportsManifest = {
             ]
           }
         },
-        "required": [
-          "prev",
-          "next"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -4675,8 +4677,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "prev",
-          "next",
           "count"
         ],
         "additionalProperties": false
@@ -5873,9 +5873,7 @@ export const manifest: ExportsManifest = {
           "b": {}
         },
         "required": [
-          "compare",
-          "a",
-          "b"
+          "compare"
         ],
         "additionalProperties": false
       },
@@ -5944,9 +5942,7 @@ export const manifest: ExportsManifest = {
           "b": {}
         },
         "required": [
-          "compare",
-          "a",
-          "b"
+          "compare"
         ],
         "additionalProperties": false
       },
@@ -6646,7 +6642,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "next": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -6655,7 +6654,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C"
@@ -6685,7 +6687,10 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/ReadonlyOptions"
           },
           "next": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -6694,7 +6699,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C"
@@ -8067,7 +8075,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "next": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -8076,7 +8087,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C"
@@ -8101,7 +8115,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "next": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -8110,7 +8127,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C"
@@ -8135,7 +8155,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "next": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -8144,7 +8167,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C"
@@ -8169,7 +8195,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "next": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -8178,7 +8207,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C"
@@ -8203,7 +8235,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "next": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -8212,7 +8247,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "C"

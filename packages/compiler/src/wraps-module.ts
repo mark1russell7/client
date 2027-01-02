@@ -6,7 +6,9 @@
  *   first call. This module loads no TypeScript.
  * - Each call has the span and the duration metric of the client or the host that starts it. Each run
  *   also gives one log record in the context of the active span, with the counts of the run. No span, point
- *   or record has a folder or the text of a problem.
+ *   or record has a folder or the text of a problem. An error of the gate names files, so its message is private:
+ *   the caller gets the message, and the telemetry gets the code.
+ * - The gate gives the event loop a turn between two entries of a wrap, and the signal of the call stops it there.
  * - The two procedures are for Node.js, so they are not in the module of the package root.
  */
 
@@ -14,6 +16,7 @@ import { context, logs, SeverityNumber, type Attributes } from "@opentelemetry/a
 import {
   createProcedure,
   registerModules,
+  withPrivateMessage,
   PROCEDURE_REGISTRY,
   type AnyProcedure,
   type FsRootRules,
@@ -21,7 +24,9 @@ import {
   type ProcedureRegistry,
 } from "@procedures/client/browser";
 import * as z from "zod";
-import type * as WrapFiles from "./exports/wrap-files.js";
+import type { WrapSignal, WrapWrite } from "./exports/wrap-files.js";
+
+export type { WrapSignal, WrapWrite } from "./exports/wrap-files.js";
 
 /** The text of a failed load of the peer `typescript-api`, with the command that installs it. */
 export const NO_TYPESCRIPT =
@@ -29,6 +34,9 @@ export const NO_TYPESCRIPT =
 
 /** The code of the error of a run with no `typescript-api`. */
 export const NO_TYPESCRIPT_CODE = "TYPESCRIPT_NOT_INSTALLED";
+
+/** The code of an error of the gate that has no code, for example a `wrap.json` that is not readable. */
+export const WRAPS_FAILED_CODE = "WRAPS_FAILED";
 
 /** The name of the logger of the wraps gate. */
 export const WRAPS_SCOPE = "@procedures/compiler/wraps";
@@ -48,8 +56,24 @@ export const WRAPS_ATTRIBUTES = {
   errorType: "error.type",
 } as const;
 
+/** The options of a run of the gate. */
+export interface WrapsGateOptions {
+  /** The name of the package folder in the problems. */
+  readonly label?: string;
+  /** The signal of the call. The gate reads it between two entries of a wrap. */
+  readonly signal?: WrapSignal | undefined;
+}
+
+/** The gate that the two procedures start: the check and the write of one package folder. */
+export interface WrapsGate {
+  /** This function gives the problems of the wrap in a folder. An empty list is a pass. */
+  checkWrap(dir: string, options: WrapsGateOptions): readonly string[] | Promise<readonly string[]>;
+  /** This function writes the files of the wrap in a folder. */
+  writeWrap(dir: string, options: WrapsGateOptions): WrapWrite | Promise<WrapWrite>;
+}
+
 /** The load of the gate. */
-export type WrapsGateLoad = () => Promise<typeof WrapFiles>;
+export type WrapsGateLoad = () => Promise<WrapsGate>;
 
 /** The options of `createWrapsModule()`. */
 export interface WrapsModuleOptions {
@@ -59,7 +83,10 @@ export interface WrapsModuleOptions {
 
 /** The input of the two procedures. */
 export interface WrapsInput {
-  package: string;
+  /** The package folder. A call gives `dir`, or the old name `package`. */
+  dir?: string | undefined;
+  /** @deprecated Use `dir`. A later MINOR version removes this name. */
+  package?: string | undefined;
   label?: string | undefined;
 }
 
@@ -77,7 +104,8 @@ export interface WrapsGenerateOutput extends WrapsCheckOutput {
 
 /** The schema of the input of the two procedures. */
 export const WrapsInputSchema: z.ZodType<WrapsInput> = z.object({
-  package: z.string().min(1).describe("The package folder: the folder of its wrap.json. A relative folder starts at the working folder of the process."),
+  dir: z.string().min(1).optional().describe("The package folder: the folder of its wrap.json. A relative folder starts at the working folder of the process."),
+  package: z.string().min(1).optional().describe("The old name of dir. Use dir."),
   label: z.string().min(1).optional().describe("The name of the package folder in the problems. The default is the folder."),
 }) as z.ZodType<WrapsInput>;
 
@@ -111,7 +139,10 @@ export function isMissingTypeScript(error: unknown): boolean {
   return code === "ERR_MODULE_NOT_FOUND" && error instanceof Error && error.message.includes("typescript-api");
 }
 
-const loadGate: WrapsGateLoad = () => import("./exports/wrap-files.js");
+const loadGate: WrapsGateLoad = async () => {
+  const files = await import("./exports/wrap-files.js");
+  return { checkWrap: files.checkWrapInTurns, writeWrap: files.writeWrapInTurns };
+};
 
 /** This function writes the log record of a run: INFO for a pass, WARN for problems, ERROR for a run that did not end. */
 function recordRun(method: string, severity: "INFO" | "WARN" | "ERROR", body: string, attributes: Attributes): void {
@@ -131,10 +162,28 @@ function errorTypeOf(error: Error): string {
   return typeof code === "string" && code !== "" ? code : error.name;
 }
 
+/**
+ * This function gives the error of a run that did not end. The reason of an aborted signal stays as it is. Each
+ * other error has a code, and its message is private, because it can name a folder.
+ */
+function runErrorOf(error: unknown, signal: WrapSignal | undefined): Error {
+  if (isMissingTypeScript(error)) return Object.assign(new Error(NO_TYPESCRIPT, { cause: error }), { code: NO_TYPESCRIPT_CODE });
+  const known = error instanceof Error ? error : new Error(String(error));
+  if (signal?.aborted === true && error === signal.reason) return known;
+  const { code } = known as { code?: unknown };
+  const coded = typeof code === "string" && code !== "" ? known : Object.assign(new Error(known.message, { cause: known }), { code: WRAPS_FAILED_CODE });
+  return withPrivateMessage(coded);
+}
+
 /** This function starts one run of the gate, and it writes the log record of the run. */
-async function runGate<T extends WrapsCheckOutput>(method: string, load: WrapsGateLoad, run: (gate: typeof WrapFiles) => T): Promise<T> {
+async function runGate<T extends WrapsCheckOutput>(
+  method: string,
+  load: WrapsGateLoad,
+  signal: WrapSignal | undefined,
+  run: (gate: WrapsGate) => Promise<T>,
+): Promise<T> {
   try {
-    const out = run(await load());
+    const out = await run(await load());
     const removed = (out as Partial<WrapsGenerateOutput>).removed;
     recordRun(method, out.ok ? "INFO" : "WARN", out.ok ? `${method} passed` : `${method} found ${out.problems.length} problems`, {
       [WRAPS_ATTRIBUTES.problems]: out.problems.length,
@@ -142,14 +191,30 @@ async function runGate<T extends WrapsCheckOutput>(method: string, load: WrapsGa
     });
     return out;
   } catch (error) {
-    const known = isMissingTypeScript(error) ? Object.assign(new Error(NO_TYPESCRIPT, { cause: error }), { code: NO_TYPESCRIPT_CODE }) : error instanceof Error ? error : new Error(String(error));
+    const known = runErrorOf(error, signal);
     recordRun(method, "ERROR", `${method} failed: ${errorTypeOf(known)}`, { [WRAPS_ATTRIBUTES.errorType]: errorTypeOf(known) });
     throw known;
   }
 }
 
-/** The options of the gate from the input of a procedure. */
-const optionsOf = (input: WrapsInput): { label?: string } => (input.label === undefined ? {} : { label: input.label });
+/** This function gives the package folder of an input. An input with no folder, or with two different folders, is not valid. */
+function folderOf(input: WrapsInput): string {
+  const folder = input.dir ?? input.package;
+  if (folder === undefined) throw Object.assign(new Error("Give the package folder in the field dir."), { code: "VALIDATION_ERROR" });
+  if (input.package !== undefined && input.package !== folder) {
+    throw Object.assign(new Error("The fields dir and package name two different folders. Give only dir."), { code: "VALIDATION_ERROR" });
+  }
+  return folder;
+}
+
+/** The options of the gate from the input and the signal of a call. */
+const optionsOf = (input: WrapsInput, signal: WrapSignal | undefined): WrapsGateOptions => ({
+  ...(input.label === undefined ? {} : { label: input.label }),
+  ...(signal === undefined ? {} : { signal }),
+});
+
+/** The sentence of the two descriptions on the time of a run. */
+const LOOP_NOTE = "The read of the types of one entry blocks the event loop for one second or more";
 
 /**
  * This function makes the module of the wraps gate with the procedures `compiler.wraps.check` and
@@ -162,18 +227,18 @@ export function createWrapsModule(options: WrapsModuleOptions = {}): ProcedureMo
     .input(WrapsInputSchema)
     .output(WrapsCheckOutputSchema)
     .meta({
-      description: "Check the wrap of a package: its manifest is current, and each function with no procedure names an item",
+      description: `Check the wrap of a package: its manifest is current, and each function with no procedure names an item. ${LOOP_NOTE}`,
       tags: ["compiler", "wraps"],
       effects: { reads: ["fs"], writes: [] },
       fsRoot: UNDER_A_ROOT,
-      args: ["package"],
+      args: ["dir"],
       shorts: {},
       output: "json",
     })
     .handler(
-      async (input: WrapsInput): Promise<WrapsCheckOutput> =>
-        runGate("compiler.wraps.check", load, (gate) => {
-          const problems = gate.checkWrap(input.package, optionsOf(input));
+      async (input: WrapsInput, { signal }): Promise<WrapsCheckOutput> =>
+        runGate("compiler.wraps.check", load, signal, async (gate) => {
+          const problems = [...(await gate.checkWrap(folderOf(input), optionsOf(input, signal)))];
           return { ok: problems.length === 0, problems };
         }),
     )
@@ -183,19 +248,19 @@ export function createWrapsModule(options: WrapsModuleOptions = {}): ProcedureMo
     .input(WrapsInputSchema)
     .output(WrapsGenerateOutputSchema)
     .meta({
-      description: "Write the manifests of the wrap of a package from the types of its home, and remove the stale entries of its list",
+      description: `Write the manifests of the wrap of a package from the types of its home, and remove the stale entries of its list. ${LOOP_NOTE}`,
       tags: ["compiler", "wraps"],
       // It replaces only the files that it made, and a second run writes the same text
       effects: { reads: ["fs"], writes: ["fs"], idempotent: true },
       fsRoot: UNDER_A_ROOT,
-      args: ["package"],
+      args: ["dir"],
       shorts: {},
       output: "json",
     })
     .handler(
-      async (input: WrapsInput): Promise<WrapsGenerateOutput> =>
-        runGate("compiler.wraps.generate", load, (gate) => {
-          const written = gate.writeWrap(input.package, optionsOf(input));
+      async (input: WrapsInput, { signal }): Promise<WrapsGenerateOutput> =>
+        runGate("compiler.wraps.generate", load, signal, async (gate) => {
+          const written = await gate.writeWrap(folderOf(input), optionsOf(input, signal));
           return { ok: written.problems.length === 0, problems: [...written.problems], removed: [...written.removed], coverage: { ...written.coverage } };
         }),
     )

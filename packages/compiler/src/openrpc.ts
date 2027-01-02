@@ -36,6 +36,8 @@ export interface OpenRpcMethod {
   readonly "x-effects"?: Effects | undefined;
   /** True: the procedure operates its input as a program (control flow, a defined procedure). */
   readonly "x-data-driven"?: boolean | undefined;
+  /** True: the stream of the procedure can continue without an end. Each item has the schema of `result`. */
+  readonly "x-unbounded-stream"?: boolean | undefined;
 }
 
 /** An OpenRPC 1.3 document. */
@@ -55,9 +57,13 @@ export interface OpenRpcOptions {
   readonly description?: string | undefined;
 }
 
-/** A copy of a JSON value: only JSON values, and no `undefined`. */
+/**
+ * A copy of a JSON Schema: only JSON values, and no `undefined`. A boolean schema becomes the object with the same
+ * meaning: `true` takes each value, and `false` takes no value.
+ */
 function jsonCopy(value: unknown): Record<string, unknown> {
   if (value === undefined) return {};
+  if (value === false) return { not: {} };
   const copy = JSON.parse(JSON.stringify(value)) as unknown;
   return copy !== null && typeof copy === "object" && !Array.isArray(copy) ? (copy as Record<string, unknown>) : {};
 }
@@ -90,6 +96,7 @@ export function toOpenRpc(manifest: ProcedureManifest, options: OpenRpcOptions =
       "x-path": [...entry.path],
       ...(entry.effects ? { "x-effects": effectsCopy(entry.effects) } : {}),
       ...(entry.dataDriven ? { "x-data-driven": true } : {}),
+      ...(entry.unboundedStream ? { "x-unbounded-stream": true } : {}),
     }),
   );
   return {

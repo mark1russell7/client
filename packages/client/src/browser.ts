@@ -258,6 +258,8 @@ export {
   resolveOutputRef,
   withScope,
   scopeOf,
+  getPath,
+  isOutputRef,
   executeRef,
   extractTemplate,
   parseProcedureJson,
@@ -276,6 +278,9 @@ export {
   nameKey,
   nameOfKey,
   documentAt,
+  conditionTruth,
+  listItems,
+  unknownNameError,
   // The envelope form of a program (coeval M7)
   isEnvelopeProgram,
   fromEnvelopeProgram,

@@ -14,12 +14,14 @@
 
 import ts from "typescript-api";
 import type * as TS from "typescript-api";
+import { escapeRegExp } from "@mark1russell7/text";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
 import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, errorSchema, nonFiniteNumberSchema } from "./codecs.js";
 import { TYPED_ARRAYS } from "./typed-arrays.js";
-import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
-import { handleKindsOf, withHandleEffects } from "./handles.js";
+import { compare, mergeEqualDefinitions, rewritten } from "./dedupe.js";
+import { referenceTo, referredName } from "./definitions.js";
+import { handleKindsOf, isPure, withHandleEffects } from "./handles.js";
 import { SourceFileStore } from "./source-files.js";
 import {
   CODEC_KEYWORD,
@@ -132,6 +134,8 @@ interface Factory {
 interface FactoryInput {
   readonly schema: ExportsJsonSchema;
   readonly construct: ExportsConstruct;
+  /** The names of the optional parameters of the factory that the input does not have. */
+  readonly omitted: readonly string[];
 }
 
 /** The deepest schema that the generator makes. A deeper type fails closed. */
@@ -146,15 +150,28 @@ const MAX_WALKED_TYPES = 5_000;
  */
 const NOT_NULL: ExportsJsonSchema = { type: ["boolean", "number", "string", "array", "object"] };
 
-/** The names of the global object types that have no JSON form. */
+/** The names of the global object types that have no JSON form and no codec. */
 const NOT_JSON_GLOBALS = new Set([
-  "Date", "Map", "Set", "ReadonlyMap", "ReadonlySet", "WeakMap", "WeakSet", "WeakRef", "RegExp", "Promise", "Error",
-  "ArrayBuffer", "SharedArrayBuffer", "DataView", "Uint8Array", "Uint8ClampedArray", "Int8Array",
-  "Uint16Array", "Int16Array", "Uint32Array", "Int32Array", "Float32Array", "Float64Array",
+  "WeakMap", "WeakSet", "WeakRef", "RegExp", "Promise", "ArrayBuffer", "SharedArrayBuffer", "DataView",
   "BigInt64Array", "BigUint64Array", "ReadableStream", "WritableStream", "AbortSignal",
   "AbortController", "Blob", "URL", "Iterator", "IterableIterator", "Generator", "AsyncGenerator",
-  "AsyncIterable", "AsyncIterableIterator", "Iterable", "Symbol",
+  "AsyncIterable", "AsyncIterableIterator", "Symbol", "IteratorObject", "AsyncIteratorObject",
+  "ArrayIterator", "MapIterator", "SetIterator", "StringIterator", "RegExpStringIterator",
 ]);
+
+/** The JSON form of each codec, for the text of a sub-program. The schema of the other codecs tells their form. */
+const CODEC_FORMS: Partial<Readonly<Record<ExportsCodec, string>>> = {
+  bigint: "a decimal string",
+  date: "a text of ISO 8601 with an offset",
+  map: "a list of entries [key, value]",
+  set: "a list of values",
+  iterable: "a list of values",
+  "typed-array": "a list of numbers",
+  error: "a record with a name and a message",
+};
+
+/** The names of the classes of errors of JavaScript: each one has the codec `error`. */
+const ERROR_TYPES = ["Error", "EvalError", "RangeError", "ReferenceError", "SyntaxError", "TypeError", "URIError", "AggregateError"] as const;
 
 /** The codec of each global type that has one, by the name of the type. */
 const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
@@ -164,7 +181,7 @@ const CODEC_TYPES: ReadonlyMap<string, ExportsCodec> = new Map([
   ["ReadonlySet", "set"],
   ["Iterable", "iterable"],
   ["Date", "date"],
-  ["Error", "error"],
+  ...ERROR_TYPES.map((name) => [name, "error"] as const),
   // Bytes (a Uint8Array) are a typed array too: a list of integers from 0 to 255
   ...[...TYPED_ARRAYS.keys()].map((name) => [name, "typed-array"] as const),
 ]);
@@ -180,6 +197,14 @@ const ITERATED_TYPES: ReadonlyMap<string, { readonly isAsync: boolean; readonly 
   ["AsyncIterable", { isAsync: true, gives: false }],
   ["AsyncIterableIterator", { isAsync: true, gives: false }],
   ["AsyncGenerator", { isAsync: true, gives: true }],
+  // The iterators of the library, for example the result of Array.prototype.values() or Map.prototype.keys()
+  ["IteratorObject", { isAsync: false, gives: true }],
+  ["ArrayIterator", { isAsync: false, gives: false }],
+  ["MapIterator", { isAsync: false, gives: false }],
+  ["SetIterator", { isAsync: false, gives: false }],
+  ["StringIterator", { isAsync: false, gives: false }],
+  ["RegExpStringIterator", { isAsync: false, gives: false }],
+  ["AsyncIteratorObject", { isAsync: true, gives: true }],
 ]);
 
 /** The options of the TypeScript program of a declaration file. */
@@ -251,13 +276,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
 
   const exports = [...checker.getExportsOfModule(moduleSymbol)].sort((a, b) => compare(a.name, b.name));
   const factories = factoriesOf(exports);
+  // A factory whose input reaches its own type has no input: null
+  const factoryInputs = new Map<Factory, FactoryInput | null>();
+  // The class or the record of each kind of a handle: two of them can have one name. An exported one keeps its name
+  const kindSymbols = new Map<string, TS.Symbol>();
+  for (const exported of exports) {
+    const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+    if (symbol.declarations?.length && symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) handleKind(symbol);
+  }
   // The classes that a function of the package takes or gives at the top: the kinds of its handles
   const handleClasses = handleClassesOf(exports);
   // The records of the package that a function gives and a function takes, and that are not JSON in
   // an output, with their kinds: each one is a handle too
-  const recordHandles = recordHandlesOf(exports);
-  // A factory whose input reaches its own type has no input: null
-  const factoryInputs = new Map<Factory, FactoryInput | null>();
+  let recordHandles: ReadonlyMap<TS.Symbol, string> = new Map();
+  recordHandles = recordHandlesOf(exports);
   for (const exported of exports) {
     const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
     const name = exported.name;
@@ -273,6 +305,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     const isFunction = (symbol.flags & ts.SymbolFlags.Function) !== 0;
     const isValue = (symbol.flags & ts.SymbolFlags.Variable) !== 0;
     if (!isFunction && !isValue) {
+      // The manifest has no path for a function inside a namespace, so a namespace with functions is an exemption
+      const inner = symbol.flags & ts.SymbolFlags.Module ? namespaceFunctions(symbol) : [];
+      const reason = overlay.functions?.[name]?.exempt;
+      if (inner.length > 0) exempt.push(reason === undefined ? { name, reason: "namespace", detail: `the functions ${listed(inner)}` } : { name, reason: "overlay", detail: reason });
       if (symbol.flags & (ts.SymbolFlags.Type | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum)) types++;
       continue;
     }
@@ -300,7 +336,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     // A procedure with a handle reads or writes the handle scope of its caller
     const properties = (result.input["properties"] ?? {}) as Record<string, ExportsJsonSchema>;
     const takes = Object.values(properties).some((schema) => handleKindsOf(schema) !== undefined);
-    const effects = withHandleEffects(functionOverlay?.effects ?? overlay.effects, takes, handleKindsOf(result.output) !== undefined);
+    // The effects of the package do not tell of a change of the object. A function that takes an object
+    // and gives no value does its work in the object, unless the overlay of the function has its effects
+    const changes = takes && functionOverlay?.effects === undefined && result.output["type"] === "null";
+    const effects = withHandleEffects(functionOverlay?.effects ?? overlay.effects, takes, changes || handleKindsOf(result.output) !== undefined);
     const fsRoot = functionOverlay?.fsRoot ?? overlay.fsRoot;
     if (fsRoot !== undefined) checkRootInputs(name, fsRoot, result);
     procedures.push({ ...result, ...(effects ? { effects } : {}), ...(fsRoot !== undefined ? { fsRoot } : {}) });
@@ -320,6 +359,26 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     exempt,
     others: { classes, values, types },
   };
+
+  /**
+   * The names of the functions of a namespace, for example of `export * as shapes from "./shapes.js"`,
+   * in the order of the names. A namespace in the namespace gives names with a dot.
+   */
+  function namespaceFunctions(namespace: TS.Symbol, seen: ReadonlySet<TS.Symbol> = new Set()): string[] {
+    const inside = new Set([...seen, namespace]);
+    return checker
+      .getExportsOfModule(namespace)
+      .flatMap((exported) => {
+        const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+        if (!symbol.declarations?.length) return [];
+        if (symbol.flags & ts.SymbolFlags.Module && !(symbol.flags & ts.SymbolFlags.Function)) {
+          return inside.has(symbol) ? [] : namespaceFunctions(symbol, inside).map((name) => `${exported.name}.${name}`);
+        }
+        const callable = symbol.flags & (ts.SymbolFlags.Function | ts.SymbolFlags.Variable) && checker.getTypeOfSymbolAtLocation(symbol, source!).getCallSignatures().length > 0;
+        return callable ? [exported.name] : [];
+      })
+      .sort(compare);
+  }
 
   /**
    * The call signatures of an export. When the overlay names one signature of a function, that
@@ -350,7 +409,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
 
     let returnType = signature.getReturnType();
     let isAsync = false;
-    const awaited = promisedType(returnType);
+    const awaited = awaitedType(returnType);
     if (awaited) {
       returnType = awaited;
       isAsync = true;
@@ -362,7 +421,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const secondProblem = addParameters(given, secondCall, true);
       if (secondProblem !== undefined) return secondProblem;
       returnType = given.getReturnType();
-      const secondAwaited = promisedType(returnType);
+      const secondAwaited = awaitedType(returnType);
       if (secondAwaited) {
         returnType = secondAwaited;
         isAsync = true;
@@ -395,6 +454,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     // In the same way, an Iterable in a named type can reach an output
     const iterableAt = iterablePath(output);
     if (iterableAt !== undefined) return { name, reason: "output-not-json", detail: secondDetail(given, iterableAt ? `${iterableAt}: Iterable` : "Iterable") };
+    // A definition of a cycle was not complete at the check of its functions. Now each definition is complete
+    for (const [input, schema] of Object.entries(properties)) {
+      const at = brokenProgramPath(schema);
+      if (at !== undefined) return { name, reason: "function-parameter", detail: `${[input, ...(at ? [at] : [])].join(".")}: a function that takes an Iterable, or that gives a function` };
+    }
 
     // The doc comment of a function with two or more signatures joins the comments of all of them
     const chosen = overlay.functions?.[name]?.signature !== undefined ? text(signature.getDocumentationComment(checker)) : "";
@@ -426,8 +490,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
      * the input already has are problems. The result is the exemption of a problem, or undefined.
      */
     function addParameters(of: TS.Signature, into: string[], second: boolean): ExportExemption | undefined {
+      const receiver = receiverOf(of);
+      if (receiver !== undefined) return { name, reason: second ? "output-not-json" : "input-not-json", detail: `${second ? "the function that it gives: " : ""}this: ${receiver}` };
+      const names = argumentNames(of, Object.keys(properties));
       for (const [index, parameter] of of.getParameters().entries()) {
-        const exemption = addParameter(parameter, index, into, second);
+        const exemption = addParameter(parameter, names[index]!, into, second);
         if (exemption !== undefined) {
           return second ? { name, reason: "output-not-json", detail: `the function that it gives: ${exemption.detail}` } : exemption;
         }
@@ -435,12 +502,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       return undefined;
     }
 
-    function addParameter(parameter: TS.Symbol, index: number, into: string[], second: boolean): ExportExemption | undefined {
+    function addParameter(parameter: TS.Symbol, parameterName: string, into: string[], second: boolean): ExportExemption | undefined {
       const parameterDeclaration = parameter.valueDeclaration;
       if (!parameterDeclaration || !ts.isParameter(parameterDeclaration)) {
         return { name, reason: "input-not-json", detail: `the parameter ${parameter.name} has no declaration` };
       }
-      const parameterName = ts.isIdentifier(parameterDeclaration.name) ? parameterDeclaration.name.text : `arg${index}`;
       if (second && parameterDeclaration.dotDotDotToken) {
         return { name, reason: "output-not-json", detail: `the rest parameter ${parameterName}` };
       }
@@ -465,8 +531,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         // A record handle, also a member of a union, takes its record from the scope of the caller.
         // In an input, the JSON form of the record has a sub-program for each function
         const record = recordInputSchema(parameterType);
+        // A rest parameter of the type any is a list too: the loader gives each item as one argument
+        const anyRest = parameterDeclaration.dotDotDotToken !== undefined && (parameterType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0;
         // An iterable takes a list, or a handle of an iterable class of the package
-        schema = record ?? iterableInputSchema(parameterType, schemaOf(parameterType, false));
+        schema = record ?? (anyRest ? { type: "array" } : iterableInputSchema(parameterType, schemaOf(parameterType, false)));
         // The note of the members that the procedure does not take stays after the text of the parameter
         narrowed = record?.["description"] !== undefined;
       } catch (error) {
@@ -484,8 +552,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         const members = made ? undefined : jsonMembersSchema(parameterType);
         // Else an options object takes its other properties: the call never gives the optional property that is not JSON
         const partial = made || members !== undefined ? undefined : withoutOptional(parameterType);
-        if (constructed !== undefined && !("problem" in constructed)) schema = constructed;
-        else if (constructed === undefined && handleOrAccepted !== undefined) schema = handleOrAccepted;
+        if (constructed !== undefined && !("problem" in constructed)) {
+          schema = constructed.schema;
+          // The parameters of the factory that the call never gives
+          for (const left of constructed.omitted) omitted.push(`${parameterName}.${left}`);
+        } else if (constructed === undefined && handleOrAccepted !== undefined) schema = handleOrAccepted;
         else if (members !== undefined) {
           schema = members.schema;
           // The options of a member that is an options object: the call never gives them
@@ -516,9 +587,45 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       properties[parameterName] = description ? { ...schema, description } : schema;
       if (parameterDeclaration.dotDotDotToken) rest = parameterName;
       else into.push(parameterName);
-      if (!optional) required.push(parameterName);
+      if (!optional && !takesUndefined(parameterType)) required.push(parameterName);
       return undefined;
     }
+  }
+
+  /** The type of the `this` parameter of a signature, or undefined when a call needs no `this`: no such parameter, or `void`. */
+  function receiverOf(signature: TS.Signature): string | undefined {
+    const first = signature.getDeclaration()?.parameters[0];
+    if (first === undefined || !ts.isParameter(first) || !ts.isIdentifier(first.name) || first.name.text !== "this") return undefined;
+    const type = checker.getTypeAtLocation(first);
+    return type.flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined | ts.TypeFlags.Unknown | ts.TypeFlags.Any) ? undefined : checker.typeToString(type);
+  }
+
+  /**
+   * The names of the parameters of a signature in the input. A parameter with a pattern, for example
+   * `{ a, b }: Point`, has no name: it gets `arg` and its position. A name that another parameter has
+   * gets underscores after it.
+   */
+  function argumentNames(signature: TS.Signature, others: readonly string[] = []): string[] {
+    const names = signature.getParameters().map((parameter) => {
+      const declaration = parameter.valueDeclaration;
+      return !declaration || !ts.isParameter(declaration) || ts.isIdentifier(declaration.name) ? parameter.name : undefined;
+    });
+    const taken = new Set([...others, ...names]);
+    return names.map((name, index) => {
+      if (name !== undefined) return name;
+      let free = `arg${index}`;
+      while (taken.has(free)) free += "_";
+      taken.add(free);
+      return free;
+    });
+  }
+
+  /**
+   * True when the type of a parameter has an `undefined` member: then the input can be absent. A parameter of
+   * the type `unknown` stays necessary, because a call that forgets a value must be an error.
+   */
+  function takesUndefined(type: TS.Type): boolean {
+    return hasUndefinedMember(type.isTypeParameter() ? (checker.getBaseConstraintOfType(type) ?? type) : type);
   }
 
   /**
@@ -557,6 +664,16 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (symbol?.name !== "Promise" && symbol?.name !== "PromiseLike") return undefined;
     const [awaited] = checker.getTypeArguments(type as TS.TypeReference);
     return awaited;
+  }
+
+  /**
+   * The type of the value that an `await` of the type gives, or undefined for a type with no promise.
+   * In a union, for example `number | Promise<number>`, one member or more is a promise.
+   */
+  function awaitedType(type: TS.Type): TS.Type | undefined {
+    const promised = promisedType(type);
+    if (promised !== undefined) return promised;
+    return type.isUnion() && type.types.some((member) => promisedType(member) !== undefined) ? checker.getAwaitedType(type) : undefined;
   }
 
   /**
@@ -609,7 +726,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * parameter. The result is undefined when no factory gives the type. It is a problem when more
    * than one factory gives it and the overlay does not name one.
    */
-  function constructedSchema(type: TS.Type): ExportsJsonSchema | { readonly problem: string } | undefined {
+  function constructedSchema(type: TS.Type): { readonly schema: ExportsJsonSchema; readonly omitted: readonly string[] } | { readonly problem: string } | undefined {
     // An optional parameter has the type `T | undefined`
     const defined = type.isUnion() ? type.types.filter((member) => !(member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void))) : [type];
     if (defined.length !== 1) return undefined;
@@ -627,9 +744,30 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
             : `overlay.constructors names ${named} for ${typeName}, but ${named} is not a pure function that gives it from JSON`,
       };
     }
-    const { schema, construct } = factoryInput(factory)!;
+    const { schema, construct, omitted } = factoryInput(factory)!;
     const call = `${factory.name}(${construct.params.join(", ")})`;
-    return { ...schema, description: `The input of ${factory.name}: the procedure makes the ${typeName} with ${call} before the call.`, [CONSTRUCT_KEYWORD]: construct };
+    const left = omitted.length === 0 ? "" : ` It does not take ${omitted.map((name) => `${factory.name}.${name}`).join(", ")}.`;
+    return { schema: { ...schema, description: `The input of ${factory.name}: the procedure makes the ${typeName} with ${call} before the call.${left}`, [CONSTRUCT_KEYWORD]: construct }, omitted };
+  }
+
+  /** True when a factory has a JSON input. */
+  function hasFactoryInput(factory: Factory): boolean {
+    return asked(() => factoryInput(factory) !== undefined);
+  }
+
+  /** The answer of a question that builds schemas. It leaves no definition and no input of a factory behind. */
+  function asked<T>(question: () => T): T {
+    const savedDefs = [...defs];
+    const savedNames = [...defNames];
+    try {
+      return question();
+    } finally {
+      factoryInputs.clear();
+      defs.clear();
+      for (const [key, value] of savedDefs) defs.set(key, value);
+      defNames.clear();
+      for (const [key, value] of savedNames) defNames.set(key, value);
+    }
   }
 
   /** True when `overlay.constructors` names a factory for the type, without `undefined` and `null`. */
@@ -643,10 +781,21 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * The schema of a handle: the type is one instance of a class that is not a global
    * type. The result is undefined for another type. An optional parameter has `T | undefined`.
    * A member `null`, or `undefined` in an output, gives `anyOf` with `{ "type": "null" }`.
+   * An input also takes the handles of the subclasses that the functions of the package use.
    */
   function handleSchemaOf(type: TS.Type, output: boolean): ExportsJsonSchema | undefined {
     const made = classInstance(type);
-    return made === undefined ? undefined : nullable(type, handleSchema(made.kind), output);
+    if (made === undefined) return undefined;
+    const kinds = new Set([made.kind]);
+    if (!output) for (const [instance, kind] of handleClasses) if (extendsClass(instance, made.instance.getSymbol())) kinds.add(kind);
+    return nullable(type, handleSchema([...kinds].sort(compare)), output);
+  }
+
+  /** True when a class extends the class of a symbol, also through other classes. */
+  function extendsClass(instance: TS.Type, base: TS.Symbol | undefined): boolean {
+    const own = ((instance as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference ? (instance as TS.TypeReference).target : instance) as TS.InterfaceType;
+    if (!own.isClassOrInterface()) return false;
+    return checker.getBaseTypes(own).some((parent) => parent.getSymbol() === base || extendsClass(parent, base));
   }
 
   /**
@@ -676,7 +825,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    */
   function canonicalMembers(members: readonly TS.Type[]): TS.Type[] {
     const keyed = members.map((member, index) => ({ member, index, ...memberKey(member) }));
-    keyed.sort((a, b) => a.rank - b.rank || compareKeys(a.key, b.key) || a.index - b.index);
+    keyed.sort((a, b) => a.rank - b.rank || compare(a.key, b.key) || a.index - b.index);
     return keyed.map(({ member }) => member);
   }
 
@@ -742,7 +891,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const parameters = signature.getParameters().flatMap((parameter) =>
         parameter.valueDeclaration ? [checker.getTypeOfSymbolAtLocation(parameter, parameter.valueDeclaration)] : [],
       );
-      for (const type of [promisedType(returned) ?? returned, ...parameters]) {
+      for (const type of [awaitedType(returned) ?? returned, ...parameters]) {
         const made = classInstance(type);
         if (made !== undefined) found.set(made.instance, made.kind);
       }
@@ -757,13 +906,14 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * - A function of the package gives the record at the top of its output.
    * - A function of the package takes the record at the top of a parameter, or as a member of a union.
    * - The record is not JSON in an output, for example because it holds a function.
-   * - No pure factory of the package gives the record. Such a record gets a constructed input.
+   * - No pure factory of the package gives the record from a JSON input. Such a record gets a constructed input.
    *
    * A record that no function takes stays an exemption, because its handle serves no call. Each
    * instance of a generic record has the symbol of the record, so the record has one kind.
    */
   function recordHandlesOf(symbols: readonly TS.Symbol[]): Map<TS.Symbol, string> {
     const given = new Map<TS.Symbol, TS.Type>();
+    const givers = new Map<TS.Symbol, (() => boolean)[]>();
     const taken = new Set<TS.Symbol>();
     for (const exported of symbols) {
       const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
@@ -773,9 +923,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       if (signatures.length !== 1) continue;
       const signature = signatures[0]!;
       const returned = signature.getReturnType();
-      const made = definedMember(promisedType(returned) ?? returned);
+      const made = definedMember(awaitedType(returned) ?? returned);
       const record = made === undefined ? undefined : recordSymbolOf(made);
       if (made !== undefined && record !== undefined && !given.has(record)) given.set(record, made);
+      if (record !== undefined) givers.set(record, [...(givers.get(record) ?? []), () => !("reason" in procedureOf(exported.name, symbol, signature))]);
       for (const parameter of signature.getParameters()) {
         if (!parameter.valueDeclaration) continue;
         const type = checker.getTypeOfSymbolAtLocation(parameter, parameter.valueDeclaration);
@@ -786,11 +937,17 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         }
       }
     }
-    // A record that a pure factory gives keeps its constructed input
-    const constructed = new Set([...factories.keys()].flatMap((type) => recordSymbolOf(type) ?? []));
+    // A record that a pure factory gives from a JSON input keeps its constructed input
+    const factoriesOfRecord = (symbol: TS.Symbol): Factory[] => [...factories].flatMap(([type, made]) => (recordSymbolOf(type) === symbol ? made : []));
     const found = new Map<TS.Symbol, string>();
     for (const [symbol, made] of given) {
-      if (taken.has(symbol) && !constructed.has(symbol) && !isJsonOutput(made)) found.set(symbol, handleKind(symbol));
+      if (taken.has(symbol) && !isJsonOutput(made) && !factoriesOfRecord(symbol).some(hasFactoryInput)) found.set(symbol, handleKind(symbol));
+    }
+    // A factory with no JSON input can take a handle, and then it opens the record. When no function that gives
+    // the record has a procedure, no call opens a handle of it, so the record stays an exemption
+    recordHandles = found;
+    for (const symbol of [...found.keys()]) {
+      if (factoriesOfRecord(symbol).length > 0 && !givers.get(symbol)!.some((gives) => asked(gives))) found.delete(symbol);
     }
     return found;
   }
@@ -969,9 +1126,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   /**
    * The kind of the handle of a class: its module and its name, for example `node:sqlite#DatabaseSync`.
    * The module is the name of an ambient module, the package of a file in `node_modules`, or the
-   * package of the manifest. So two packages that use the same class agree on its kind.
+   * package of the manifest. So two packages that use the same class agree on its kind. The name is the
+   * name in the declaration, because a package cannot see the export name of a class of another package.
+   * A second class with the same name in the package gets a number.
    */
   function handleKind(symbol: TS.Symbol): string {
+    const kind = declaredKind(symbol);
+    let free = kind;
+    for (let index = 2; (kindSymbols.get(free) ?? symbol) !== symbol; index++) free = `${kind}_${index}`;
+    kindSymbols.set(free, symbol);
+    return free;
+  }
+
+  /** The module and the name of a class or a record, for `handleKind()`. */
+  function declaredKind(symbol: TS.Symbol): string {
     const declaration = symbol.declarations?.[0];
     for (let node: TS.Node | undefined = declaration; node !== undefined; node = node.parent) {
       if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) return `${node.name.text}#${symbol.name}`;
@@ -985,6 +1153,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
 
   /**
    * The JSON input of a factory: its parameters up to the first optional parameter that is not JSON.
+   * `omitted` has the names of that parameter and of the parameters after it.
    * The result is undefined when a parameter that is not optional is not JSON.
    */
   function factoryInput(factory: Factory): FactoryInput | undefined {
@@ -993,6 +1162,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     const params: string[] = [];
     const properties: Record<string, ExportsJsonSchema> = {};
     const required: string[] = [];
+    if (receiverOf(factory.signature) !== undefined) return undefined;
+    const names = argumentNames(factory.signature);
     for (const [index, parameter] of factory.signature.getParameters().entries()) {
       const declaration = parameter.valueDeclaration;
       if (!declaration || !ts.isParameter(declaration)) return undefined;
@@ -1000,22 +1171,24 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       if (declaration.dotDotDotToken) break;
       const optional = checker.isOptionalParameter(declaration);
       let schema: ExportsJsonSchema;
+      const type = checker.getTypeOfSymbolAtLocation(parameter, declaration);
       try {
-        schema = schemaOf(checker.getTypeOfSymbolAtLocation(parameter, declaration), false);
+        schema = schemaOf(type, false);
       } catch (error) {
         if (!(error instanceof NotJson)) throw error;
         if (optional) break;
         return undefined;
       }
-      const parameterName = ts.isIdentifier(declaration.name) ? declaration.name.text : `arg${index}`;
+      const parameterName = names[index]!;
       const description = parameterText(parameter);
       properties[parameterName] = description ? { ...schema, description } : schema;
       params.push(parameterName);
-      if (!optional) required.push(parameterName);
+      if (!optional && !takesUndefined(type)) required.push(parameterName);
     }
     const input: FactoryInput = {
       schema: { type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: false },
       construct: { function: factory.name, params, ...(factory.result === undefined ? {} : { result: true as const }) },
+      omitted: names.slice(params.length),
     };
     factoryInputs.set(factory, input);
     return input;
@@ -1047,7 +1220,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (flags & ts.TypeFlags.StringLiteral) return { const: (type as TS.StringLiteralType).value };
     if (flags & ts.TypeFlags.NumberLiteral) return { const: (type as TS.NumberLiteralType).value };
     if (flags & ts.TypeFlags.BooleanLiteral) return { const: checker.typeToString(type) === "true" };
-    if (flags & (ts.TypeFlags.String | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping)) return { type: "string" };
+    if (flags & ts.TypeFlags.TemplateLiteral) return { type: "string", pattern: `^${templatePattern(type as TS.TemplateLiteralType)}$` };
+    if (flags & (ts.TypeFlags.String | ts.TypeFlags.StringMapping)) return { type: "string" };
     if (flags & ts.TypeFlags.Number) return numberSchema();
     if (flags & ts.TypeFlags.Boolean) return { type: "boolean" };
     if (flags & ts.TypeFlags.Null) return { type: "null" };
@@ -1075,17 +1249,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       return constraint.flags & ts.TypeFlags.Unknown ? {} : schemaOf(constraint, output);
     }
     if (type.isUnion()) return unionSchema(type, output);
-    if (flags & ts.TypeFlags.NonPrimitive) return { type: "object" };
-    // A value of string & X is a string, for example keyof O & string or a branded text. The members
-    // other than string only narrow it, and the function reads it as a string
-    if (type.isIntersection() && type.types.some((member) => member.flags & (ts.TypeFlags.String | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping))) {
-      return { type: "string" };
+    // The type `object` takes each value that is not primitive: an array too
+    if (flags & ts.TypeFlags.NonPrimitive) return { type: ["object", "array"] };
+    // A value of string & X is a string, for example keyof O & string or a branded text. So is a branded
+    // number, bigint or boolean its primitive value. The members other than the primitive type only
+    // narrow it, and the function reads the primitive value
+    if (type.isIntersection()) {
+      const primitive = type.types.find((member) => member.flags & PRIMITIVE_VALUES);
+      if (primitive !== undefined) return schemaOf(primitive, output);
     }
     if (type.isIntersection()) {
       // A {} in an intersection only takes out null and undefined: NonNullable<T> is T & {}
       const members = type.types.filter((member) => !isEmptyObject(member));
       const [member] = members;
-      if (member !== undefined && members.length === 1 && members.length < type.types.length) return withoutNull(schemaOf(member, output));
+      if (member !== undefined && members.length === 1 && members.length < type.types.length) return nonNullableSchema(member, output);
     }
     if (type.isIntersection() || flags & ts.TypeFlags.Object) return objectSchema(type, output);
     throw new NotJson(checker.typeToString(type), false);
@@ -1284,6 +1461,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     }
     if (symbol && symbol.flags & ts.SymbolFlags.Class) throw new NotJson(`an instance of the class ${symbol.name}`, false);
     if (isEmptyObject(type)) return NOT_NULL;
+    if (extendsError(type)) {
+      const errorName = definitionName(type);
+      return errorName !== undefined ? definition(type, errorName, () => extendedErrorSchema(type)) : extendedErrorSchema(type);
+    }
 
     // A named type goes into $defs one time, and a reference stands for it. This also ends a cycle.
     const named = definitionName(type);
@@ -1305,7 +1486,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     // A Date is its text: ISO 8601 with a time and an offset. The type has no type arguments.
     if (codec === "date") return { type: "string", format: "date-time", [CODEC_KEYWORD]: codec };
     // An Error is a record of its name, its message, its codes and its cause, with no stack
-    if (codec === "error") return errorSchema();
+    if (codec === "error") {
+      const schema = errorSchema();
+      if (name !== "AggregateError") return schema;
+      return { ...schema, properties: { ...(schema["properties"] as object), errors: { type: "array", description: "The errors: a record of the same form for each error." } } };
+    }
     const typedArray = TYPED_ARRAYS.get(name);
     if (codec === "typed-array" && typedArray !== undefined) {
       // A copy of the items, so that no two nodes of a manifest are one object
@@ -1322,6 +1507,28 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     return { type: "array", items: entry, [CODEC_KEYWORD]: codec };
   }
 
+  /** True for an interface that extends a global error type, and for an intersection with one. */
+  function extendsError(type: TS.Type): boolean {
+    const isError = (of: TS.Type): boolean => {
+      const symbol = of.getSymbol();
+      return (symbol !== undefined && isGlobal(symbol) && CODEC_TYPES.get(symbol.name) === "error") || extendsError(of);
+    };
+    if (type.isIntersection()) return type.types.some(isError) && !type.types.some((member) => member.isClass());
+    const own = (type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference ? (type as TS.TypeReference).target : type;
+    return own.isClassOrInterface() && checker.getBaseTypes(own).some(isError);
+  }
+
+  /** The schema of a type that extends `Error`: the codec `error`, with the JSON fields that the type adds. */
+  function extendedErrorSchema(type: TS.Type): ExportsJsonSchema {
+    const base = errorSchema();
+    const known = base["properties"] as Record<string, unknown>;
+    const fields = plainObjectSchema(type, []);
+    // The stack is the stack of the host, so an output never has it
+    const added = Object.entries(fields["properties"] as Record<string, unknown>).filter(([name]) => !(name in known) && name !== "stack" && name !== "errors");
+    const needed = ((fields["required"] ?? []) as string[]).filter((name) => added.some(([field]) => field === name));
+    return { ...base, properties: { ...known, ...Object.fromEntries(added) }, required: [...(base["required"] as string[]), ...needed] };
+  }
+
   /** True for the type `{}`: an object type with no property, no signature and no index. */
   function isEmptyObject(type: TS.Type): boolean {
     return (
@@ -1335,19 +1542,29 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     );
   }
 
-  /** The schema without null: the schema of `NonNullable` of a type. */
-  function withoutNull(schema: ExportsJsonSchema): ExportsJsonSchema {
-    if (Object.keys(schema).length === 0) return NOT_NULL;
-    const members = schema["anyOf"];
-    if (!Array.isArray(members)) return schema;
-    const kept = members.filter((member: ExportsJsonSchema) => !(Object.keys(member).length === 1 && member["type"] === "null"));
-    return kept.length === 1 ? (kept[0] as ExportsJsonSchema) : { ...schema, anyOf: kept };
+  /** The schema of `NonNullable` of a type. A type parameter gives the members of its constraint that are not null. */
+  function nonNullableSchema(type: TS.Type, output: boolean): ExportsJsonSchema {
+    const constraint = type.flags & ts.TypeFlags.Instantiable ? checker.getBaseConstraintOfType(type) : type;
+    if (constraint === undefined || constraint.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Instantiable)) return NOT_NULL;
+    return schemaOf(checker.getNonNullableType(constraint), output);
+  }
+
+  /** The pattern of a template literal type, for example `v-?[0-9]+` for `v${bigint}`. A part that is a text matches each text. */
+  function templatePattern(type: TS.TemplateLiteralType): string {
+    return type.texts.map((text, index) => escapeRegExp(text) + (index < type.types.length ? templatePart(type.types[index]!) : "")).join("");
+  }
+
+  function templatePart(type: TS.Type): string {
+    if (type.flags & ts.TypeFlags.TemplateLiteral) return templatePattern(type as TS.TemplateLiteralType);
+    if (type.flags & ts.TypeFlags.Number) return "(NaN|-?(Infinity|[0-9]+(\\.[0-9]+)?(e[+-]?[0-9]+)?))";
+    if (type.flags & ts.TypeFlags.BigInt) return "-?[0-9]+";
+    return "[\\s\\S]*";
   }
 
   /** A reference to the definition of a named type. The first reference builds the definition. */
   function definition(type: TS.Type, named: string, build: () => ExportsJsonSchema): ExportsJsonSchema {
     const existing = defNames.get(type);
-    if (existing !== undefined) return { $ref: `#/$defs/${existing}` };
+    if (existing !== undefined) return { $ref: referenceTo(existing) };
     const key = uniqueName(named);
     defNames.set(type, key);
     defs.set(key, {});
@@ -1358,7 +1575,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       defNames.delete(type);
       throw error;
     }
-    return { $ref: `#/$defs/${key}` };
+    return { $ref: referenceTo(key) };
   }
 
   /**
@@ -1425,12 +1642,11 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       throw new NotJson(what, true);
     }
     try {
-      const params: string[] = [];
+      const params = argumentNames(signature);
       const inputs: ExportsJsonSchema[] = [];
-      for (const [index, parameter] of signature.getParameters().entries()) {
+      for (const parameter of signature.getParameters()) {
         const declaration = parameter.valueDeclaration;
         if (!declaration || !ts.isParameter(declaration) || declaration.dotDotDotToken) throw new NotJson(what, true);
-        params.push(ts.isIdentifier(declaration.name) ? declaration.name.text : `arg${index}`);
         // The package gives these values to the function, as it gives an output
         const input = schemaOf(checker.getTypeOfSymbolAtLocation(parameter, declaration), true);
         if (iterablePath(input) !== undefined) throw new NotJson(what, true);
@@ -1458,7 +1674,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const reads = params.length ? ` It reads each parameter as {"$ref": "<name>"}: ${params.join(", ")}.` : "";
       return {
         type: "object",
-        description: `One call of a pure procedure, as data, for the function ${what}.${reads}`,
+        description: `One call of a pure procedure, as data, for the function ${what}.${reads}${codecForms(program)}`,
         required: ["$proc"],
         properties: {
           $proc: { type: "array", items: { type: "string" }, minItems: 1 },
@@ -1472,12 +1688,32 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     }
   }
 
-  /** The path from a schema to its first sub-program (see `nodePath()`). */
+  /** The text of the JSON forms of a sub-program: each parameter and the result whose type has a codec. */
+  function codecForms(program: ExportsProgram): string {
+    const forms = [...program.params.map((name, index) => [name, program.inputs[index]!] as const), ["the result", program.output] as const].flatMap(([name, schema]) => {
+      const form = CODEC_FORMS[schema[CODEC_KEYWORD] as ExportsCodec];
+      return form === undefined ? [] : [`${name} is ${form}`];
+    });
+    return forms.length === 0 ? "" : ` In JSON, ${forms.join(", and ")}.`;
+  }
+
+  /**
+   * The path from a schema to its first sub-program that the loader cannot bind, as `nodePath()` gives it.
+   * An input of such a sub-program holds an `Iterable`, or its result holds a function.
+   */
+  function brokenProgramPath(schema: ExportsJsonSchema): string | undefined {
+    return nodePath(schema, (record) => {
+      const program = record[PROGRAM_KEYWORD] as ExportsProgram | undefined;
+      return program !== undefined && (programPath(program.output) !== undefined || program.inputs.some((input) => iterablePath(input) !== undefined));
+    });
+  }
+
+  /** The path from a schema to its first sub-program, as `nodePath()` gives it. */
   function programPath(schema: ExportsJsonSchema): string | undefined {
     return nodePath(schema, (record) => PROGRAM_KEYWORD in record);
   }
 
-  /** The path from a schema to its first `Iterable`, which only an input can hold (see `nodePath()`). */
+  /** The path from a schema to its first `Iterable`, which only an input can hold. */
   function iterablePath(schema: ExportsJsonSchema): string | undefined {
     return nodePath(schema, (record) => record[CODEC_KEYWORD] === "iterable");
   }
@@ -1500,9 +1736,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
       const record = node as Record<string, unknown>;
       // path-check: a position in the input schema, the property names, not a procedure path
       if (found(record)) return path.join(".");
-      const ref = record["$ref"];
-      if (typeof ref === "string" && ref.startsWith("#/$defs/")) {
-        const key = ref.slice("#/$defs/".length);
+      const key = referredName(record["$ref"]);
+      if (key !== undefined) {
         if (seen.has(key)) return undefined;
         seen.add(key);
         return visit(defs.get(key), path);
@@ -1549,7 +1784,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (!symbol || symbol.name === "__type" || symbol.name === "__object" || isGlobal(symbol)) return undefined;
     if (!(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))) return undefined;
     // An instance of a generic type gets the text of its arguments, for example Confusion_string
-    return checker.typeToString(type).replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+    // A name with no ASCII letter and no digit gives Type
+    return checker.typeToString(type).replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "Type";
   }
 
   /** The schema of a number: with the codec `non-finite` when the overlay sets `nonFinite`. */
@@ -1598,11 +1834,11 @@ function reachedDefinitions(defs: ReadonlyMap<string, ExportsJsonSchema>, proced
       return;
     }
     for (const [key, value] of Object.entries(node)) {
-      if (key !== "$ref" || typeof value !== "string" || !value.startsWith("#/$defs/")) {
+      const name = key === "$ref" ? referredName(value) : undefined;
+      if (name === undefined) {
         visit(value);
         continue;
       }
-      const name = value.slice("#/$defs/".length);
       if (reached.has(name)) continue;
       reached.add(name);
       visit(defs.get(name));
@@ -1631,6 +1867,10 @@ const PRIMITIVES: readonly TS.TypeFlags[] = [
   ts.TypeFlags.NonPrimitive,
 ];
 
+/** The types of the primitive values of JSON and of the codec `bigint`, also with a template or a literal. */
+const PRIMITIVE_VALUES =
+  ts.TypeFlags.StringLike | ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringMapping | ts.TypeFlags.Number | ts.TypeFlags.NumberLiteral | ts.TypeFlags.BigIntLike | ts.TypeFlags.BooleanLike;
+
 /**
  * This function throws when the root rules of a function name an input that the function does not
  * have. Then the overlay is older or newer than the package, and the host cannot confine the path.
@@ -1643,17 +1883,11 @@ function checkRootInputs(name: string, rules: FsRootRules, procedure: ExportProc
   }
 }
 
-/** A comparison of two keys of the same rank: numbers and bigints by value, strings by code unit. */
-function compareKeys(a: number | bigint | string, b: number | bigint | string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
+/** The most names in a list of the detail of an exemption. */
+const MAX_LISTED = 10;
 
-/** A comparison of two names by code unit, the same on each platform. */
-function compare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** True when the effects read nothing and change nothing. */
-function isPure(effects: Effects | undefined): boolean {
-  return effects?.reads !== undefined && effects.reads.length === 0 && effects.writes !== undefined && effects.writes.length === 0;
+/** The names with commas between them. Past `MAX_LISTED`, the text has the count of the other names. */
+function listed(names: readonly string[]): string {
+  const more = names.length - MAX_LISTED;
+  return names.slice(0, MAX_LISTED).join(", ") + (more > 0 ? ` and ${more} more` : "");
 }

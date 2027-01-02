@@ -47,7 +47,7 @@ export interface ProgramText {
 }
 
 /** The deepest literal that the text writes: a deeper value is not serializable (no stack overflow). */
-const MAX_LITERAL_DEPTH = 2000;
+const MAX_LITERAL_DEPTH = 1200;
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -78,6 +78,10 @@ class Emitter {
   private temps = 0;
   /** The bindings that a reference or a scope reads: only these get a variable. */
   readonly used = new Set<number>();
+  /** The number of scopes that hold a binding by its name. */
+  readonly scopesOf = new Map<number, number>();
+  /** The variable of the names of a chain, by the binding of each of its steps. */
+  private readonly nameLists = new Map<number, string>();
   usesContext = false;
   usesRuntime = false;
 
@@ -126,11 +130,17 @@ class Emitter {
         if (seen.size > MAX_LITERAL_DEPTH) return this.unserializable(pointer, `the value nests deeper than ${MAX_LITERAL_DEPTH} levels`);
         seen.add(value);
         try {
-          if (Array.isArray(value)) return `[${Array.from(value, (item) => this.literal(item, pointer, seen)).join(", ")}]`;
+          // The loops keep the stack small: a callback adds frames for each level
+          const parts: string[] = [];
+          if (Array.isArray(value)) {
+            for (const item of value) parts.push(this.literal(item, pointer, seen));
+            return `[${parts.join(", ")}]`;
+          }
           if (isPlainObject(value) && Object.getOwnPropertySymbols(value).length === 0) {
             const entries = Object.entries(value);
             if (entries.length === 0) return "{}";
-            return `{ ${entries.map(([key, item]) => `${propertyKey(key)}: ${this.literal(item, pointer, seen)}`).join(", ")} }`;
+            for (const [key, item] of entries) parts.push(`${propertyKey(key)}: ${this.literal(item, pointer, seen)}`);
+            return `{ ${parts.join(", ")} }`;
           }
           return this.unserializable(pointer, "the value is not plain data (a class instance or a runtime ref)");
         } finally {
@@ -160,8 +170,10 @@ class Emitter {
     if (!snapshot) return "undefined";
     return `[${snapshot
       .map((frame) => {
-        const names = frame.names.map(([name, binding]) => `[${str(name)}, ${this.binding(binding)}]`).join(", ");
-        return `{ names: [${names}]${frame.last ? `, last: [${this.binding(frame.last)}]` : ""} }`;
+        const first = frame.names[0];
+        const list = first && this.nameLists.get(first[1].id);
+        const names = list ?? `[${frame.names.map(([name, binding]) => `[${str(name)}, ${this.binding(binding)}]`).join(", ")}]`;
+        return `{ names: ${names}${frame.last ? `, last: [${this.binding(frame.last)}]` : ""} }`;
       })
       .join(", ")}]`;
   }
@@ -183,15 +195,23 @@ class Emitter {
 
   /** The expression of a node. `indent` is the indent of the line that holds it. */
   expr(node: IRNode, indent: string): string {
+    if (node.kind !== "object" && node.kind !== "array") return this.node(node, indent);
+    // Deep data is objects and arrays, so they have a small frame of their own, and loops with no callback
+    const parts: string[] = [];
+    if (node.kind === "array") {
+      for (const item of node.items) parts.push(this.expr(item, indent));
+      return `[${parts.join(", ")}]`;
+    }
+    if (node.entries.length === 0) return "{}";
+    for (const entry of node.entries) parts.push(`[${str(entry.key)}, ${this.expr(entry.value, indent)}]`);
+    return `${this.rt("object")}([${parts.join(", ")}])`;
+  }
+
+  private node(node: Exclude<IRNode, { kind: "object" | "array" }>, indent: string): string {
     const deeper = `${indent}  `;
     switch (node.kind) {
       case "literal":
         return this.literal(node.value, node.pointer);
-      case "object":
-        if (node.entries.length === 0) return "{}";
-        return `${this.rt("object")}([${node.entries.map((entry) => `[${str(entry.key)}, ${this.expr(entry.value, indent)}]`).join(", ")}])`;
-      case "array":
-        return `[${node.items.map((item) => this.expr(item, indent)).join(", ")}]`;
       case "reference": {
         if (node.binding) {
           const variable = this.binding(node.binding);
@@ -220,8 +240,15 @@ class Emitter {
           const initial = this.expr(node.initialInput, deeper);
           lines.push(this.used.has(node.initial.id) ? `const ${this.binding(node.initial)} = ${initial};` : `void ${initial};`);
         }
+        // Two or more scopes with the names of this chain read one list. Without it, the text grows with the square of the steps.
+        const list = node.steps.some((step) => (this.scopesOf.get(step.result.id) ?? 0) > 1) ? this.temp() : undefined;
+        if (list !== undefined) {
+          lines.push(`const ${list}${this.type("Array<readonly [string, unknown]>")} = [];`);
+          for (const step of node.steps) this.nameLists.set(step.result.id, list);
+        }
         for (const step of node.steps) {
           lines.push(`const ${this.binding(step.result)} = ${this.expr(step.node, deeper)};${pointerComment(step.pointer)}`);
+          if (list !== undefined && step.result.name !== undefined) lines.push(`${list}.push([${str(step.result.name)}, ${this.binding(step.result)}]);`);
         }
         const results = this.temp();
         lines.push(`const ${results}${this.type("unknown[]")} = [${node.steps.map((step) => this.binding(step.result)).join(", ")}];`);
@@ -303,19 +330,20 @@ class Emitter {
   }
 }
 
-/** The bindings that the code reads: the resolved references and the scopes of the dynamic nodes. */
-function usedBindings(root: IRNode): Set<number> {
-  const used = new Set<number>();
+/** This function finds the bindings that the code reads: the resolved references and the scopes of the dynamic nodes. */
+function findUsedBindings(root: IRNode, used: Set<number>, scopesOf: Map<number, number>): void {
   walk(root, (node) => {
     if (node.kind === "reference" && node.binding) used.add(node.binding.id);
     if (node.kind === "dynamic" && node.scope) {
       for (const frame of node.scope) {
-        for (const [, binding] of frame.names) used.add(binding.id);
+        for (const [, binding] of frame.names) {
+          used.add(binding.id);
+          scopesOf.set(binding.id, (scopesOf.get(binding.id) ?? 0) + 1);
+        }
         if (frame.last) used.add(frame.last.id);
       }
     }
   });
-  return used;
 }
 
 /** The nesting above which the source text gets a warning. V8 refuses a text of approximately 1000 levels. */
@@ -337,7 +365,7 @@ export function emitText(ir: ProgramIR, options: TextOptions): ProgramText {
   const ts = options.language === "ts";
   const runtime = options.runtime ?? "@procedures/compiler/runtime";
   const emitter = new Emitter(ts);
-  for (const id of usedBindings(ir.root)) emitter.used.add(id);
+  findUsedBindings(ir.root, emitter.used, emitter.scopesOf);
   const depth = depthOf(ir.root);
   if (depth > MAX_TEXT_DEPTH) {
     emitter.diagnostics.push({

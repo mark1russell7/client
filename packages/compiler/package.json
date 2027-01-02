@@ -53,6 +53,16 @@
       "import": "./dist/api.js",
       "default": "./dist/api.js"
     },
+    "./api/module": {
+      "types": "./dist/api-module.d.ts",
+      "import": "./dist/api-module.js",
+      "default": "./dist/api-module.js"
+    },
+    "./passes": {
+      "types": "./dist/passes.d.ts",
+      "import": "./dist/passes.js",
+      "default": "./dist/passes.js"
+    },
     "./generate": {
       "types": "./dist/generate.d.ts",
       "import": "./dist/generate.js",

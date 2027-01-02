@@ -395,9 +395,6 @@ export const manifest: ExportsManifest = {
         "properties": {
           "value": {}
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {

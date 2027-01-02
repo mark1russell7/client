@@ -55,13 +55,13 @@ export const manifest: ExportsManifest = {
   "exempt": [
     {
       "name": "openAdmission",
-      "reason": "output-not-json",
-      "detail": "tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted"
+      "reason": "overlay",
+      "detail": "The result holds `tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted`. JSON cannot carry it."
     },
     {
       "name": "runAdmitted",
-      "reason": "function-parameter",
-      "detail": "admission.tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted"
+      "reason": "overlay",
+      "detail": "It needs a function in its input: `admission.tryTake: (cost: Readonly<Record<string, number>>) => Shed | Admitted`."
     }
   ],
   "others": {

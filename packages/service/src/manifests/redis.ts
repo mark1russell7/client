@@ -400,7 +400,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "ioredis",
       "reason": "output-not-json",
-      "detail": "Promise"
+      "detail": "stream: an object with the method destroy"
     },
     {
       "name": "redisClient",

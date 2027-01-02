@@ -478,7 +478,6 @@ export const manifest: ExportsManifest = {
           "header",
           "status",
           "fetchedAt",
-          "lastModified",
           "capMs"
         ],
         "additionalProperties": false
@@ -609,9 +608,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "contentType"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -689,7 +685,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "kept",
           "headers"
         ],
         "additionalProperties": false
@@ -1062,8 +1057,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "quotaGate",
-      "reason": "output-not-json",
-      "detail": "an object with the method take"
+      "reason": "overlay",
+      "detail": "The result holds an object with the method take. JSON cannot carry it."
     },
     {
       "name": "readGrant",

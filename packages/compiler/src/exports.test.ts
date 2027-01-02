@@ -27,12 +27,10 @@ import { exportInputSchema, exportOutputSchema, exportsModule, jsonValue } from 
 import { codecDecoder } from "./exports/codecs.js";
 import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, PROGRAM_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsManifest, type ExportsProgram } from "./exports/types.js";
 import { stubTransport } from "../test/harness.js";
+import { GENERATE_TIMEOUT, PURE, clientOf as clientWith } from "../test/exports/package.js";
 import * as fixture from "../test/exports/functions.js";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "test", "exports");
-const PURE = { reads: [], writes: [] };
-// One run of the generator builds a TypeScript program with the types of Node.js: 1 to 3 s, more under coverage
-const GENERATE_TIMEOUT = 30_000;
 
 function manifestOfFixture(): ExportsManifest {
   return generateExportsManifest({
@@ -44,11 +42,7 @@ function manifestOfFixture(): ExportsManifest {
   });
 }
 
-function clientOf(manifest: ExportsManifest): Client {
-  const registry = new ProcedureRegistry();
-  registerModules(registry, [exportsModule(manifest, fixture)]);
-  return new Client({ transport: stubTransport }).useRegistry(registry);
-}
+const clientOf = (manifest: ExportsManifest): Client => clientWith(manifest, fixture);
 
 const manifest = manifestOfFixture();
 
@@ -236,7 +230,7 @@ describe("generateExportsManifest", () => {
       },
       required: ["seed"],
       additionalProperties: false,
-      description: "The input of die: the procedure makes the Die with die(seed, faces) before the call.",
+      description: "The input of die: the procedure makes the Die with die(seed, faces) before the call. It does not take die.clock.",
       [CONSTRUCT_KEYWORD]: { function: "die", params: ["seed", "faces"] },
     });
     const client = clientOf(manifest);
@@ -878,7 +872,7 @@ describe("handles", () => {
       required: ["counter"],
     });
     expect(procedureOf("countOf").effects).toEqual({ reads: ["handles"], writes: [] });
-    expect(procedureOf("bump")).toMatchObject({ output: { type: "null" }, effects: { reads: ["handles"], writes: [] } });
+    expect(procedureOf("bump")).toMatchObject({ output: { type: "null" }, effects: { reads: ["handles"], writes: ["handles"] } });
     expect(procedureOf("maybeCounter").output).toEqual({ anyOf: [handleSchema(COUNTER), { type: "null" }] });
     // A class instance below the top of a value stays an exemption, and the class stays in the count of the classes
     expect(manifest.exempt.find((exemption) => exemption.name === "boxed")?.detail).toContain("an instance of the class Counter");
@@ -923,7 +917,7 @@ describe("handles", () => {
   });
 
   it("gives an input of an interface, or of a type parameter of one, the handles of each class of the package that it accepts", async () => {
-    expect(procedureOf("reset")).toMatchObject({ input: { properties: { countable: handleSchema(COUNTER) } }, effects: { reads: ["handles"], writes: [] } });
+    expect(procedureOf("reset")).toMatchObject({ input: { properties: { countable: handleSchema(COUNTER) } }, effects: { reads: ["handles"], writes: ["handles"] } });
     expect(procedureOf("peek")).toMatchObject({ input: { properties: { countable: handleSchema(COUNTER) } }, generics: ["C"] });
     // An interface that no class of the package accepts stays an exemption
     for (const name of ["measure", "opens"]) expect(manifest.exempt.find((exemption) => exemption.name === name)?.reason).toBe("input-not-json");

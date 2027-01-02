@@ -3,7 +3,8 @@
  * the package. The module works in a browser.
  */
 
-import * as z from "zod";
+import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import type * as z from "zod";
 import {
   closeValue,
   defineModule,
@@ -23,13 +24,22 @@ import {
 import type { ExportProcedure, ExportsConstruct, ExportsJsonSchema, ExportsManifest } from "./types.js";
 import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, EXPORTS_MANIFEST_FORMAT } from "./types.js";
 import { argumentsOf, isPromiseLike, secondCallOf, type Maker, type PackageFunction } from "./arguments.js";
-import { codecDecoder, MAX_ITERATED_ITEMS } from "./codecs.js";
-import { withDefinitions } from "./definitions.js";
-import { handleKindsOf } from "./handles.js";
-import { jsonValue } from "./json.js";
+import { codecDecoder, errorFieldsOf, MAX_ITERATED_ITEMS } from "./codecs.js";
+import { withDefinitions, zodOf } from "./definitions.js";
+import { handleKindsOf, isPure } from "./handles.js";
+import { jsonValue, type JsonContext } from "./json.js";
 import { reachesProgram, registerOperator, withSubPrograms } from "./programs.js";
 
 export { jsonValue } from "./json.js";
+
+/** The scope of the spans of this loader. */
+const LOADER_SCOPE = "@procedures/compiler";
+
+/** The name of the span of one load of the functions of a package. */
+export const LOAD_SPAN = "exports.load";
+
+/** The attributes of the loader. `package` is on the span of a load. `items` is the count of a lazy sequence, on the span of the call. */
+export const LOADER_ATTRIBUTES = { package: "procedures.package", items: "procedures.items" } as const;
 
 /** The functions of a package: its module object, for example `await import("@mark1russell7/rational")`. */
 export type ExportsFunctions = Readonly<Record<string, unknown>>;
@@ -86,13 +96,24 @@ function checked(functions: ExportsFunctions, named: ReadonlySet<string>, pkg: s
 
 /**
  * This function gives a loader that loads the functions one time, and checks them. A failed load
- * does not stay, so the next call loads again.
+ * does not stay, so the next call loads again. Each load is a span, because the first call of a
+ * package pays for it.
  */
 function loadOnce(load: () => Promise<ExportsFunctions>, named: ReadonlySet<string>, pkg: string): () => Promise<ExportsFunctions> {
   let loading: Promise<ExportsFunctions> | undefined;
   return () => {
     if (loading !== undefined) return loading;
-    const current = load().then((functions) => checked(functions, named, pkg));
+    const current = trace.getTracer(LOADER_SCOPE).startActiveSpan(LOAD_SPAN, { kind: SpanKind.INTERNAL, attributes: { [LOADER_ATTRIBUTES.package]: pkg } }, async (span) => {
+      try {
+        return checked(await load(), named, pkg);
+      } catch (error) {
+        span.setStatus({ code: SpanStatusCode.ERROR });
+        span.setAttribute("error.type", error instanceof Error ? error.name : "_OTHER");
+        throw error;
+      } finally {
+        span.end();
+      }
+    });
     loading = current;
     current.catch(() => {
       if (loading === current) loading = undefined;
@@ -122,7 +143,7 @@ interface Bound {
 
 /** The schema of a value from its JSON Schema and the definitions of the manifest. The first use builds it. */
 function schemaOf(schema: ExportsJsonSchema, defs: ExportsManifest["$defs"]): z.ZodType {
-  return lazySchema(() => z.fromJSONSchema(withDefinitions(schema, defs) as never) as z.ZodType);
+  return lazySchema(() => zodOf(schema, defs));
 }
 
 function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() => Promise<ExportsFunctions>), defs: ExportsManifest["$defs"]): AnyProcedure {
@@ -167,6 +188,15 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
     throw new Error(`The output of ${procedure.name} has the handle kinds ${outputKinds.join(", ")}: an output has one kind`);
   }
   const handleOutput = outputKinds?.[0];
+  // The first output reads the schema for the fields of its errors
+  let context: JsonContext | undefined;
+  const outputOf = (made: unknown): unknown => {
+    if (context === undefined) {
+      const errorFields = errorFieldsOf(procedure.output, defs);
+      context = { procedure, ...(errorFields === undefined ? {} : { errorFields }) };
+    }
+    return jsonValue(made, context);
+  };
   const defined = defineProcedure({
     path: [...procedure.path],
     input,
@@ -182,21 +212,34 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
       // A union of a handle and a list takes the list as it is, so a call with no handle needs no scope.
       // The inline form of a record is an object too: only an object with the one key `handle` is a handle
       const refs = handleInputs.filter(([name]) => isHandleRef(record[name]) && Object.keys(record[name] as object).length === 1);
+      const given = record;
       if (refs.length > 0) {
         const scope = handleScopeOf(ctx);
         record = { ...record };
         for (const [name, kinds] of refs) record[name] = scope.get(record[name] as HandleRef, kinds);
       }
-      if (handleOutput === undefined) return jsonValue(await call(record, ctx?.signal));
+      if (handleOutput === undefined) {
+        const made = await call(record, ctx?.signal);
+        if (iterated) trace.getActiveSpan()?.setAttribute(LOADER_ATTRIBUTES.items, (made as unknown[]).length);
+        return outputOf(made);
+      }
       // The scope must exist before the call, so a call with no scope opens no object
       const scope = handleScopeOf(ctx);
-      const made = await call(record);
+      const made = await call(record, ctx?.signal);
+      // The function can give an object of its input. The caller holds this object, so it keeps the one handle
+      const held = refs.find(([name]) => record[name] === made);
+      if (held !== undefined) {
+        ctx?.signal?.throwIfAborted();
+        return given[held[0]];
+      }
       if (made === undefined || made === null) return null;
       try {
+        // After an abort, no caller gets the handle
+        ctx?.signal?.throwIfAborted();
         return scope.open(handleOutput, made);
       } catch (error) {
-        // The scope refused the object, so this call still owns it
-        await closeValue(made);
+        // The caller has no handle of the object, so this call still owns it
+        await closeRefused(made);
         throw error;
       }
     },
@@ -207,9 +250,21 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   const operatorEffects = handleInputs.length === 0 ? procedure.effects : withoutHandleReads(procedure.effects);
   if (eager !== undefined && !programs && operatorInput !== undefined && handleOutput === undefined && procedure.async !== true && isPure(operatorEffects)) {
     const listInput = operatorInput === procedure.input ? input : schemaOf(operatorInput, defs);
-    registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => jsonValue(callWith(eager, record)) });
+    registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => outputOf(callWith(eager, record)) });
   }
   return defined;
+}
+
+/**
+ * This function closes an object that no handle holds. An error of the close goes to the span of the
+ * call. Thus the caller gets the reason of the refusal, and not this second error.
+ */
+async function closeRefused(made: unknown): Promise<void> {
+  try {
+    await closeValue(made);
+  } catch (error) {
+    trace.getActiveSpan()?.recordException(error instanceof Error ? error : String(error));
+  }
 }
 
 /**
@@ -253,7 +308,11 @@ function constructsOf(procedure: ExportProcedure): (ExportsConstruct | undefined
 /**
  * The items of a lazy sequence, up to the `maxItems` of the output. A sequence with more items is an
  * error, because a short list looks like the full result. The end of the read closes the generator,
- * also after an error. A caller that aborts the call stops the read between two items.
+ * also after an error.
+ *
+ * A caller that aborts the call stops the read of an async sequence between two items. A sequence that
+ * is not async gives its items in one turn of the event loop, and no abort occurs in that turn. So only
+ * an abort before the read stops it, and the limit of the items ends it.
  */
 function itemsOf(procedure: ExportProcedure, sequence: unknown, signal: Signal | undefined): unknown[] | Promise<unknown[]> {
   const limit = typeof procedure.output["maxItems"] === "number" ? procedure.output["maxItems"] : MAX_ITERATED_ITEMS;
@@ -275,7 +334,3 @@ function itemsOf(procedure: ExportProcedure, sequence: unknown, signal: Signal |
   return items;
 }
 
-/** True when the effects read nothing and change nothing. */
-function isPure(effects: Effects | undefined): boolean {
-  return effects?.reads !== undefined && effects.reads.length === 0 && effects.writes !== undefined && effects.writes.length === 0;
-}

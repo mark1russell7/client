@@ -26,7 +26,10 @@ export interface Maker {
 export function argumentsOf(procedure: ExportProcedure, record: Record<string, unknown>, makers: readonly (Maker | undefined)[]): unknown[] {
   const args = procedure.params.map((name, index) => argumentOf(procedure, name, record[name], makers[index]));
   const rest = procedure.rest !== undefined ? record[procedure.rest] : undefined;
-  const spread = Array.isArray(rest) ? (rest as unknown[]) : [];
+  if (rest !== undefined && !Array.isArray(rest)) {
+    throw new InvocationError("VALIDATION_ERROR", `The input ${procedure.rest} of ${procedure.name} is the list of its other arguments, but the value is not a list`, [...procedure.path]);
+  }
+  const spread = (rest as unknown[] | undefined) ?? [];
   // Trailing absent arguments stay absent, so a default parameter applies. Before a rest, they stay
   if (spread.length === 0) trimmed(args);
   args.push(...spread);

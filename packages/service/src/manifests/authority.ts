@@ -459,8 +459,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "lease",
-          "parent"
+          "lease"
         ],
         "additionalProperties": false
       },
@@ -495,8 +494,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "lease",
-          "parent"
+          "lease"
         ],
         "additionalProperties": false
       },

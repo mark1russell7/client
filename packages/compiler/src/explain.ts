@@ -10,11 +10,12 @@
 import {
   explainInvocation,
   type AnyProcedure,
-  type Capability,
   type CapabilityRefusalReason,
   type Effects,
   type ProcedurePath,
 } from "@procedures/client/browser";
+import { countOf, listOf } from "@mark1russell7/text/english";
+import { withoutDeadline } from "./checks.js";
 import { isCallLike, walk, type IRNode, type Pointer } from "./ir.js";
 import { isStringPath, withDefinitions, type ProcedureFacts } from "./facts.js";
 import { findDefinitions } from "./normalize.js";
@@ -64,13 +65,6 @@ export interface ProgramExplanation {
   readonly summary: string;
 }
 
-/** A capability without its deadline: the static check does not know the time of the run. */
-function withoutDeadline(capability: Capability<unknown> | undefined): Capability<unknown> | undefined {
-  if (!capability || capability.deadline === undefined) return capability;
-  const { deadline: _deadline, ...rest } = capability;
-  return rest;
-}
-
 /** A registry for `explainInvocation()` that has a procedure with the declared effects for each known path. */
 function registryOf(facts: ProcedureFacts): { get(path: ProcedurePath): AnyProcedure | undefined } {
   return {
@@ -85,26 +79,16 @@ function kindOf(node: IRNode): CallKind {
   return node.kind === "call" ? "call" : node.kind === "dynamic" ? "dynamic" : "control";
 }
 
-/** A list in words: "a", "a and b", "a, b and c". */
-function listText(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-}
-
-function count(value: number, noun: string): string {
-  return `${value} ${noun}${value === 1 ? "" : "s"}`;
-}
-
 /** Each call of a list with its place, at most three, and the number of the others. */
 function callsText(calls: readonly CallExplanation[]): string {
   const shown = calls.slice(0, 3).map((call) => `${call.key} at ${call.pointer === "" ? "the root" : call.pointer}`);
-  return calls.length > 3 ? `${shown.join(", ")} and ${calls.length - 3} more` : listText(shown);
+  return calls.length > 3 ? `${shown.join(", ")} and ${calls.length - 3} more` : listOf(shown);
 }
 
 /** The sentences of the effects. */
 function effectsText(effects: Effects, must: MustEffects): string[] {
   const sentences: string[] = [];
-  const names = (list: readonly string[]): string => (list.length === 0 ? "nothing" : listText(list));
+  const names = (list: readonly string[]): string => (list.length === 0 ? "nothing" : listOf(list));
   if (effects.reads && effects.writes) {
     const reads = effects.reads.length === 0 ? "reads nothing" : `can read ${names(effects.reads)}`;
     const writes = effects.writes.length === 0 ? "changes nothing" : `can change ${names(effects.writes)}`;
@@ -129,22 +113,22 @@ function summaryOf(explanation: Omit<ProgramExplanation, "summary">): string {
   const { calls, diagnostics } = explanation;
   const sentences: string[] = [];
   const keys = new Set(calls.map((call) => call.key));
-  sentences.push(`The program has ${count(calls.length, "call")} of ${count(keys.size, "procedure")}.`);
+  sentences.push(`The program has ${countOf(calls.length, "call")} of ${countOf(keys.size, "procedure")}.`);
   sentences.push(...effectsText(explanation.effects, explanation.mustEffects));
   const unknown = calls.filter((call) => !call.known);
-  if (unknown.length > 0) sentences.push(`The host has no procedure for ${count(unknown.length, "call")}: ${callsText(unknown)}.`);
+  if (unknown.length > 0) sentences.push(`The host has no procedure for ${countOf(unknown.length, "call")}: ${callsText(unknown)}.`);
   const hidden = calls.filter((call) => call.known && !call.exposed);
-  if (hidden.length > 0) sentences.push(`The host does not expose ${count(hidden.length, "call")}: ${callsText(hidden)}.`);
+  if (hidden.length > 0) sentences.push(`The host does not expose ${countOf(hidden.length, "call")}: ${callsText(hidden)}.`);
   const refused = calls.filter((call) => call.known && !call.permitted);
-  if (refused.length > 0) sentences.push(`The capability refuses ${count(refused.length, "call")}: ${callsText(refused)}.`);
+  if (refused.length > 0) sentences.push(`The capability refuses ${countOf(refused.length, "call")}: ${callsText(refused)}.`);
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length;
   sentences.push(
     errors === 0
       ? "The check found no error, so the host can start the program."
-      : `The check found ${count(errors, "error")}, so the host does not start the program.`,
+      : `The check found ${countOf(errors, "error")}, so the host does not start the program.`,
   );
-  if (warnings > 0) sentences.push(`The check also found ${count(warnings, "warning")}.`);
+  if (warnings > 0) sentences.push(`The check also found ${countOf(warnings, "warning")}.`);
   return sentences.join(" ");
 }
 

@@ -8,9 +8,10 @@
  * procedure (in process, HTTP, MCP, the CLI) reads the same JSON form.
  */
 
-import * as z from "zod";
+import type * as z from "zod";
+import { isRecord } from "@mark1russell7/optional/read";
 import { ERROR_FIELDS } from "./json.js";
-import { reachesNode, resolvedSchema, withDefinitions } from "./definitions.js";
+import { reachesNode, resolvedSchema, zodOf } from "./definitions.js";
 import { typedArrayOf } from "./typed-arrays.js";
 import { CODEC_KEYWORD, PROGRAM_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsCodec, type ExportsJsonSchema, type ExportsManifest } from "./types.js";
 
@@ -57,16 +58,69 @@ export function errorSchema(): ExportsJsonSchema {
   };
 }
 
+/** The names of the fields that each JSON form of an error can have. */
+const COMMON_ERROR_FIELDS: ReadonlySet<string> = new Set(["name", "message", "cause", "errors", "stack", ...ERROR_FIELDS]);
+
+/** The fields of a schema with the codec `error` that only its type has, for example `status`, with their schemas. */
+function ownErrorFields(node: Record<string, unknown>): Array<[string, unknown]> {
+  return Object.entries((node["properties"] ?? {}) as Record<string, unknown>).filter(([name]) => !COMMON_ERROR_FIELDS.has(name));
+}
+
 /**
- * This function gives an `Error` from its JSON form. A cause with a name and a message is an `Error` too.
+ * This function gives the names of the fields that the errors of a schema have, next to the fields of
+ * each error. The result is undefined when no type of the schema extends `Error` with a field.
+ */
+export function errorFieldsOf(schema: ExportsJsonSchema, defs: Definitions): ReadonlySet<string> | undefined {
+  const names = new Set<string>();
+  const add = (node: Record<string, unknown>): boolean => {
+    if (node[CODEC_KEYWORD] === "error") for (const [name] of ownErrorFields(node)) names.add(name);
+    return false;
+  };
+  reachesNode(schema, defs, add, new WeakMap(), (node) => PROGRAM_KEYWORD in node);
+  return names.size === 0 ? undefined : names;
+}
+
+/** The classes of the errors of JavaScript, by the name of the class. Each other name gives an `Error`. */
+const ERROR_CLASSES: ReadonlyMap<string, ErrorConstructor> = new Map(
+  [EvalError, RangeError, ReferenceError, SyntaxError, TypeError, URIError].map((made) => [made.name, made] as const),
+);
+
+/** True for the JSON form of an error: a record with a name and a message. */
+function isErrorForm(value: unknown): value is Record<string, unknown> {
+  return isRecord(value) && typeof value["name"] === "string" && typeof value["message"] === "string";
+}
+
+/**
+ * This function gives an `Error` from its JSON form, of the class that its name tells. A cause with a name
+ * and a message is an `Error` too, and so is each such item of the errors of an `AggregateError`.
  * The stack of the new error is the stack of the host, so it does not go into an output.
  */
 function errorOf(form: Record<string, unknown>): Error {
-  const { cause } = form;
-  const isError = cause !== null && typeof cause === "object" && "name" in cause && typeof cause.name === "string" && "message" in cause && typeof cause.message === "string";
-  const made = new Error(String(form["message"]), cause === undefined ? {} : { cause: isError ? errorOf(cause as Record<string, unknown>) : cause });
-  made.name = String(form["name"]);
+  const { cause, errors } = form;
+  const name = String(form["name"]);
+  const inner = (value: unknown): unknown => (isErrorForm(value) ? errorOf(value) : value);
+  const options = cause === undefined ? {} : { cause: inner(cause) };
+  const made = name === "AggregateError" ? new AggregateError(Array.isArray(errors) ? errors.map(inner) : [], String(form["message"]), options) : new (ERROR_CLASSES.get(name) ?? Error)(String(form["message"]), options);
+  // The name of a class of JavaScript comes from its prototype
+  if (made.name !== name) made.name = name;
   return Object.assign(made, Object.fromEntries(ERROR_FIELDS.filter((field) => form[field] !== undefined).map((field) => [field, form[field]])));
+}
+
+/**
+ * This function gives the members of a union that can accept a value, without a check of the full value.
+ * A member drops out when its JSON type is not the type of the value. It also drops out when a property
+ * with a constant value has a different value: such a property tells the members of a union apart.
+ */
+function candidates(anyOf: readonly unknown[], value: unknown, defs: Definitions): object[] {
+  const kind = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  return anyOf.filter((item): item is object => {
+    const node = resolvedSchema(item, defs);
+    if (node === undefined) return false;
+    const type = node["type"];
+    if (kind !== "function" && typeof type === "string" && type !== kind) return false;
+    if (!isRecord(value) || !isRecord(node["properties"])) return true;
+    return Object.entries(node["properties"]).every(([key, property]) => !isRecord(property) || !("const" in property) || !Object.hasOwn(value, key) || value[key] === property["const"]);
+  });
 }
 
 /** The results of `reachesCodec()`, by schema: a schema object belongs to one manifest. */
@@ -98,7 +152,7 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
   const accepts = (member: object, value: unknown): boolean => {
     let compiled = members.get(member);
     if (compiled === undefined) {
-      compiled = z.fromJSONSchema(withDefinitions(member as ExportsJsonSchema, defs) as never) as z.ZodType;
+      compiled = zodOf(member as ExportsJsonSchema, defs);
       members.set(member, compiled);
     }
     return compiled.safeParse(value).success;
@@ -116,7 +170,10 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
     if (typeof value === "number") return value;
     const anyOf = node["anyOf"];
     if (Array.isArray(anyOf)) {
-      const member = (anyOf as unknown[]).find((item) => item !== null && typeof item === "object" && accepts(item, value));
+      // The value agrees with the union. So the one candidate accepts it, and a deep value of a
+      // recursive union gets no full check at each level. The check of a text is not deep
+      const possible = candidates(anyOf, value, defs);
+      const member = possible.length === 1 && typeof value === "object" ? possible[0] : possible.find((item) => accepts(item, value));
       return member === undefined ? value : decode(value, member);
     }
     if (Array.isArray(value)) {
@@ -128,7 +185,11 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
       return items;
     }
     if (value === null || typeof value !== "object") return value;
-    if (codec === "error") return errorOf(value as Record<string, unknown>);
+    if (codec === "error") {
+      const given = value as Record<string, unknown>;
+      const own = ownErrorFields(node).filter(([name]) => given[name] !== undefined);
+      return Object.assign(errorOf(given), Object.fromEntries(own.map(([name, property]) => [name, decode(given[name], property)])));
+    }
     const properties = (node["properties"] ?? {}) as Record<string, unknown>;
     const additional = node["additionalProperties"];
     let copy: Record<string, unknown> | undefined;

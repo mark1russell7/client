@@ -22,7 +22,9 @@ CapabilityInputSchema: .#CapabilityInputSchema
 type ChainNode: .#ChainNode
 type ChainStep: .#ChainStep
 type CheckOptions: .#CheckOptions
+type CheckPassOptions: .#CheckPassOptions
 type CheckResult: .#CheckResult
+type ClosureOptions: .#ClosureOptions
 type CompileOptions: .#CompileOptions
 type CompileResult: .#CompileResult
 type CompiledProgram: .#CompiledProgram
@@ -45,14 +47,19 @@ type ExportOthers: .#ExportOthers
 type ExportProcedure: .#ExportProcedure
 type ExportsCodec: .#ExportsCodec
 type ExportsConstruct: .#ExportsConstruct
+type ExportsExemption: .#ExportExemption
+type ExportsExemptionReason: .#ExportExemptionReason
 type ExportsFunctions: .#ExportsFunctions
 type ExportsFunctionsSource: .#ExportsFunctionsSource
 type ExportsJsonSchema: .#ExportsJsonSchema
 type ExportsManifest: .#ExportsManifest
 type ExportsModuleOptions: .#ExportsModuleOptions
+type ExportsOthers: .#ExportOthers
+type ExportsProcedure: .#ExportProcedure
 type ExportsProgram: .#ExportsProgram
 type FactsOptions: .#FactsOptions
 type FailNode: .#FailNode
+type FoldResult: .#FoldResult
 type IRNode: .#IRNode
 type ItemsSpec: .#ItemsSpec
 type LiteralNode: .#LiteralNode
@@ -61,7 +68,7 @@ MAX_REF_DEPTH: .#MAX_REF_DEPTH
 type MapNode: .#MapNode
 type MayEffects: .#MayEffects
 type MermaidOptions: .#MermaidOptions
-type MustEffectSets: .:MustEffectSets#MustEffects
+type MustEffectSets: .#MustEffectSets
 type MustEffects: .#MustEffects
 NO_EFFECTS: .#NO_EFFECTS
 type NameOptions: .#NameOptions
@@ -80,6 +87,7 @@ type Pointer: .#Pointer
 type ProcedureFacts: .#ProcedureFacts
 ProgramCheckInput: .#ProgramCheckInput
 ProgramCheckInputSchema: .#ProgramCheckInputSchema
+type ProgramCheckInterceptorOptions: .#ProgramCheckInterceptorOptions
 type ProgramCheckOptions: .#ProgramCheckOptions
 ProgramCheckOutput: .#ProgramCheckOutput
 ProgramCheckOutputSchema: .#ProgramCheckOutputSchema
@@ -229,8 +237,110 @@ ApiStatusRule: ./api#ApiStatusRule
 ApiSuccess: ./api#ApiSuccess
 ApiTerm: ./api#ApiTerm
 apiOperationIssues: ./api#apiOperationIssues
+apiOperationUnknownKeys: ./api#apiOperationUnknownKeys
 buildApiRequest: ./api#buildApiRequest
 extractApiResponse: ./api#extractApiResponse
+
+## ./api/module (dist/api-module.d.ts): names
+
+ApiBuildInput: ./api/module#ApiBuildInput
+ApiBuildInputSchema: ./api/module#ApiBuildInputSchema
+ApiBuildOutputSchema: ./api/module#ApiBuildOutputSchema
+ApiIssuesInput: ./api/module#ApiIssuesInput
+ApiIssuesInputSchema: ./api/module#ApiIssuesInputSchema
+ApiIssuesOutput: ./api/module#ApiIssuesOutput
+ApiIssuesOutputSchema: ./api/module#ApiIssuesOutputSchema
+ApiReadInput: ./api/module#ApiReadInput
+ApiReadInputSchema: ./api/module#ApiReadInputSchema
+ApiReadOutputSchema: ./api/module#ApiReadOutputSchema
+apiModule: ./api/module#apiModule
+default: ./api/module#apiModule
+registerApiProcedures: ./api/module#registerApiProcedures
+
+## ./passes (dist/passes.d.ts): names
+
+type ArrayNode: .#ArrayNode
+type Binding: .#Binding
+type BindingKind: .#BindingKind
+type BodyEffects: .#BodyEffects
+type CallNode: .#CallNode
+type CallPosition: .#CallPosition
+type ChainNode: .#ChainNode
+type ChainStep: .#ChainStep
+type CheckPassOptions: .#CheckPassOptions
+type ClosureOptions: .#ClosureOptions
+type ConditionalNode: .#ConditionalNode
+type ControlNode: .#ControlNode
+type DeferredNode: .#DeferredNode
+type Definition: .#Definition
+type Diagnostic: .#Diagnostic
+type DiagnosticCode: .#DiagnosticCode
+type DynamicNode: .#DynamicNode
+type DynamicReason: .#DynamicReason
+type EffectSummary: .#EffectSummary
+type EffectsAnalysis: .#EffectsAnalysis
+type FactsOptions: .#FactsOptions
+type FailNode: .#FailNode
+type FoldResult: .#FoldResult
+type IRNode: .#IRNode
+type ItemsSpec: .#ItemsSpec
+type LiteralNode: .#LiteralNode
+type LogicNode: .#LogicNode
+MAX_CALL_DEPTH: ./passes#MAX_CALL_DEPTH
+MAX_PROGRAM_DEPTH: ./passes#MAX_PROGRAM_DEPTH
+MAX_REF_DEPTH: .#MAX_REF_DEPTH
+type MapNode: .#MapNode
+type MayEffects: .#MayEffects
+type MustEffectSets: .#MustEffectSets
+NO_EFFECTS: .#NO_EFFECTS
+type NameOptions: .#NameOptions
+type NormalizeOptions: .#NormalizeOptions
+type NormalizeResult: .#NormalizeResult
+type ObjectNode: .#ObjectNode
+type ParallelNode: .#ParallelNode
+type Pointer: .#Pointer
+type ProcedureFacts: .#ProcedureFacts
+type ProgramIR: .#ProgramIR
+type ProgramText: .#ProgramText
+type ReduceNode: .#ReduceNode
+type ReferenceNode: .#ReferenceNode
+type RegistryLike: .#RegistryLike
+type SchemaIssue: .#SchemaIssue
+type ScopeFrame: .#ScopeFrame
+type ScopeSnapshot: .#ScopeSnapshot
+type Severity: .#Severity
+type Shape: .#Shape
+type SourceMapLine: .#SourceMapLine
+type TextOptions: .#TextOptions
+type TryNode: .#TryNode
+UNKNOWN_EFFECTS: .#UNKNOWN_EFFECTS
+apiOperationEffects: .#apiOperationEffects
+bindScopes: .#bindScopes
+checkCalls: .#checkCalls
+checkShape: .#checkShape
+childPointer: .#childPointer
+childrenOf: .#childrenOf
+compileClosure: .#compileClosure
+coreProcedureOf: .#coreProcedureOf
+emitText: .#emitText
+entryTakesRawInput: .#entryTakesRawInput
+findDefinitions: .#findDefinitions
+foldProgram: .#foldProgram
+hasErrors: .#hasErrors
+inferEffects: .#inferEffects
+isCallLike: .#isCallLike
+isControl: .#isControl
+manifestFacts: .#manifestFacts
+nameDiagnostics: .#nameDiagnostics
+normalize: .#normalize
+printIR: .#printIR
+registryFacts: .#registryFacts
+resolveScopes: .#resolveScopes
+shapeOf: .#shapeOf
+sortDiagnostics: .#sortDiagnostics
+toEffects: .#toEffects
+walk: .#walk
+withDefinitions: .#withDefinitions
 
 ## ./generate (dist/generate.d.ts): names
 
@@ -251,6 +361,7 @@ type UnwrappedEntry: ./wraps#UnwrappedEntry
 type UnwrappedList: ./wraps#UnwrappedList
 WRAPS_GENERATE_COMMAND: ./wraps#WRAPS_GENERATE_COMMAND
 type WrapEntry: ./wraps#WrapEntry
+type WrapEntryState: ./wraps#WrapEntryState
 type WrapFile: ./wraps#WrapFile
 type WrapFilesOptions: ./wraps#WrapFilesOptions
 type WrapPackage: ./wraps#WrapPackage
@@ -276,20 +387,27 @@ undescribedOutputFields: ./wraps#undescribedOutputFields
 undescribedRose: ./wraps#undescribedRose
 unwrappedProblems: ./wraps#unwrappedProblems
 wrapEntriesOf: ./wraps#wrapEntriesOf
+wrapEntryState: ./wraps#wrapEntryState
 wrapManifest: ./wraps#wrapManifest
 wrapsItself: ./wraps#wrapsItself
 writeWrap: ./wraps#writeWrap
+writeWrapEntry: ./wraps#writeWrapEntry
 
 ## ./wraps/module (dist/wraps-module.d.ts): names
 
 NO_TYPESCRIPT: ./wraps/module#NO_TYPESCRIPT
 NO_TYPESCRIPT_CODE: ./wraps/module#NO_TYPESCRIPT_CODE
 WRAPS_ATTRIBUTES: ./wraps/module#WRAPS_ATTRIBUTES
+WRAPS_FAILED_CODE: ./wraps/module#WRAPS_FAILED_CODE
 WRAPS_RUN_EVENT: ./wraps/module#WRAPS_RUN_EVENT
 WRAPS_SCOPE: ./wraps/module#WRAPS_SCOPE
+type WrapSignal: ./wraps/module#WrapSignal
+type WrapWrite: ./wraps#WrapWrite
 WrapsCheckOutput: ./wraps/module#WrapsCheckOutput
 WrapsCheckOutputSchema: ./wraps/module#WrapsCheckOutputSchema
+WrapsGate: ./wraps/module#WrapsGate
 WrapsGateLoad: ./wraps/module#WrapsGateLoad
+WrapsGateOptions: ./wraps/module#WrapsGateOptions
 WrapsGenerateOutput: ./wraps/module#WrapsGenerateOutput
 WrapsGenerateOutputSchema: ./wraps/module#WrapsGenerateOutputSchema
 WrapsInput: ./wraps/module#WrapsInput
@@ -417,6 +535,12 @@ export interface CheckOptions {
     readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
     readonly capability?: Capability<unknown> | undefined;
     readonly mode?: "exec" | "body" | undefined;
+    readonly maxDepth?: number | undefined;
+}
+
+### .#CheckPassOptions
+export interface CheckPassOptions {
+    readonly capability?: Capability<unknown> | undefined;
 }
 
 ### .#CheckResult
@@ -427,6 +551,11 @@ export interface CheckResult {
     readonly diagnostics: Diagnostic[];
     readonly registryHash: string;
     readonly ir: ProgramIR;
+}
+
+### .#ClosureOptions
+export interface ClosureOptions {
+    readonly rawKeys: readonly string[];
 }
 
 ### .#CompileOptions
@@ -474,6 +603,7 @@ export interface Definition {
     readonly entry: ProcedureEntry;
     readonly body: unknown;
     readonly pointer: string;
+    readonly places?: readonly string[] | undefined;
 }
 
 ### .#Diagnostic
@@ -482,6 +612,7 @@ export interface Diagnostic {
     readonly code: DiagnosticCode;
     readonly message: string;
     readonly pointer: string;
+    readonly reason?: CapabilityRefusalReason | undefined;
 }
 
 ### .#DiagnosticCode
@@ -489,6 +620,7 @@ export type DiagnosticCode =
 "root-not-call"
  | "invalid-path"
  | "unknown-procedure"
+ | "no-handler"
  | "not-exposed"
  | "capability-refused"
  | "effects-unknown"
@@ -544,7 +676,7 @@ export declare const EXPORTS_MANIFEST_FORMAT: "procedures-exports/1";
 ### .#EffectSummary
 export interface EffectSummary {
     readonly may: MayEffects;
-    readonly must: MustEffects;
+    readonly must: MustEffectSets;
 }
 
 ### .#EffectsAnalysis
@@ -575,6 +707,7 @@ export type ExportExemptionReason =
 "function-parameter"
  | "input-not-json"
  | "output-not-json"
+ | "namespace"
  | "overload"
  | "overlay"
  | "unresolved";
@@ -659,6 +792,12 @@ export interface FailNode extends NodeBase {
     readonly message: string;
 }
 
+### .#FoldResult
+export interface FoldResult {
+    readonly root: IRNode;
+    readonly folded: readonly string[];
+}
+
 ### .#IRNode
 export type IRNode = LiteralNode | ObjectNode | ArrayNode | ReferenceNode | CallNode | DeferredNode | DynamicNode | FailNode | ControlNode;
 
@@ -710,6 +849,12 @@ export interface MermaidOptions {
     readonly diagnostics?: readonly Diagnostic[] | undefined;
 }
 
+### .#MustEffectSets
+export interface MustEffectSets {
+    readonly reads: ReadonlySet<string>;
+    readonly writes: ReadonlySet<string>;
+}
+
 ### .#MustEffects
 export interface MustEffects {
     readonly reads: string[];
@@ -730,6 +875,7 @@ export interface NameOptions {
 export interface NormalizeOptions {
     readonly mode: "exec" | "body";
     readonly base?: Pointer | undefined;
+    readonly maxDepth?: number | undefined;
 }
 
 ### .#NormalizeResult
@@ -786,6 +932,7 @@ export interface OpenRpcMethod {
     readonly "x-path": ProcedurePath;
     readonly "x-effects"?: Effects | undefined;
     readonly "x-data-driven"?: boolean | undefined;
+    readonly "x-unbounded-stream"?: boolean | undefined;
 }
 
 ### .#OpenRpcOptions
@@ -830,13 +977,17 @@ export interface ProgramCheckInput {
 ### .#ProgramCheckInputSchema
 export declare const ProgramCheckInputSchema: z.ZodType<ProgramCheckInput>;
 
-### .#ProgramCheckOptions
-export interface ProgramCheckOptions {
+### .#ProgramCheckInterceptorOptions
+export interface ProgramCheckInterceptorOptions {
     readonly registry: ObservableRegistry;
     readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
     readonly refuses?: ((diagnostic: Diagnostic) => boolean) | undefined;
+    readonly maxDepth?: number | undefined;
     readonly onCheck?: ((invocation: Invocation, result: CheckResult) => void) | undefined;
 }
+
+### .#ProgramCheckOptions
+export type ProgramCheckOptions = ProgramCheckInterceptorOptions;
 
 ### .#ProgramCheckOutput
 export interface ProgramCheckOutput {
@@ -887,6 +1038,7 @@ export interface ProgramDiagramInput {
     program: unknown;
     mode?: "exec" | "body" | undefined;
     direction?: "TD" | "LR" | undefined;
+    capability?: CapabilityInput | undefined;
 }
 
 ### .#ProgramDiagramInputSchema
@@ -894,6 +1046,7 @@ export declare const ProgramDiagramInputSchema: z.ZodType<ProgramDiagramInput>;
 
 ### .#ProgramDiagramOutput
 export interface ProgramDiagramOutput {
+    ok: boolean;
     mermaid: string;
     diagnostics: Diagnostic[];
 }
@@ -1008,15 +1161,7 @@ export type SdkOpenrpcInput = SdkInput;
 export declare const SdkOpenrpcInputSchema: z.ZodType<SdkOpenrpcInput>;
 
 ### .#SdkOpenrpcOutput
-export interface SdkOpenrpcOutput {
-    openrpc: string;
-    info: {
-        title: string;
-        version: string;
-        description?: string | undefined;
-    };
-    methods: Array<Record<string, unknown>>;
-}
+export type SdkOpenrpcOutput = OpenRpcDocument;
 
 ### .#SdkOpenrpcOutputSchema
 export declare const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput>;
@@ -1185,7 +1330,7 @@ export declare function printIR(ir: ProgramIR): string;
 export declare function proceduresWithoutText(manifest: ExportsManifest): string[];
 
 ### .#programCheckInterceptor
-export declare function programCheckInterceptor(options: ProgramCheckOptions): Interceptor;
+export declare function programCheckInterceptor(options: ProgramCheckInterceptorOptions): Interceptor;
 
 ### .#programModule
 export declare const programModule: ProcedureModule;
@@ -1388,11 +1533,65 @@ export type ApiTerm = Json;
 ### ./api#apiOperationIssues
 export declare function apiOperationIssues(operation: unknown): string[];
 
+### ./api#apiOperationUnknownKeys
+export declare function apiOperationUnknownKeys(operation: unknown): string[];
+
 ### ./api#buildApiRequest
 export declare function buildApiRequest(operation: ApiOperation, input: unknown, credentials?: Readonly<Record<string, unknown>>): ApiBuild;
 
 ### ./api#extractApiResponse
 export declare function extractApiResponse(operation: ApiOperation, response: ApiResponse): ApiRead;
+
+### ./api/module#ApiBuildInput
+export interface ApiBuildInput {
+    operation: unknown;
+    input?: unknown;
+    credentials?: Record<string, unknown> | undefined;
+}
+
+### ./api/module#ApiBuildInputSchema
+export declare const ApiBuildInputSchema: z.ZodType<ApiBuildInput>;
+
+### ./api/module#ApiBuildOutputSchema
+export declare const ApiBuildOutputSchema: z.ZodType<ApiBuild>;
+
+### ./api/module#ApiIssuesInput
+export interface ApiIssuesInput {
+    operation: unknown;
+}
+
+### ./api/module#ApiIssuesInputSchema
+export declare const ApiIssuesInputSchema: z.ZodType<ApiIssuesInput>;
+
+### ./api/module#ApiIssuesOutput
+export interface ApiIssuesOutput {
+    ok: boolean;
+    issues: string[];
+    unknownKeys: string[];
+}
+
+### ./api/module#ApiIssuesOutputSchema
+export declare const ApiIssuesOutputSchema: z.ZodType<ApiIssuesOutput>;
+
+### ./api/module#ApiReadInput
+export interface ApiReadInput {
+    operation: unknown;
+    status: number;
+    text: string;
+    headers?: Record<string, string> | undefined;
+}
+
+### ./api/module#ApiReadInputSchema
+export declare const ApiReadInputSchema: z.ZodType<ApiReadInput>;
+
+### ./api/module#ApiReadOutputSchema
+export declare const ApiReadOutputSchema: z.ZodType<ApiRead>;
+
+### ./api/module#apiModule
+export declare const apiModule: ProcedureModule;
+
+### ./api/module#registerApiProcedures
+export declare function registerApiProcedures(registry?: ProcedureRegistry): void;
 
 ### ./generate#ExportsFunctionOverlay
 export interface ExportsFunctionOverlay {
@@ -1425,6 +1624,12 @@ export interface GenerateExportsOptions {
 ### ./generate#generateExportsManifest
 export declare function generateExportsManifest(options: GenerateExportsOptions): ExportsManifest;
 
+### ./passes#MAX_CALL_DEPTH
+export declare const MAX_CALL_DEPTH = 64;
+
+### ./passes#MAX_PROGRAM_DEPTH
+export declare const MAX_PROGRAM_DEPTH: number;
+
 ### ./runtime#ParallelResult
 export interface ParallelResult {
     results: unknown[];
@@ -1451,10 +1656,10 @@ export declare function execWithInput(ctx: ProgramContext, program: unknown, inp
 export declare function fail(message: string): never;
 
 ### ./runtime#get
-export declare function get(value: unknown, fields: readonly string[]): unknown;
+export declare const get: (value: unknown, fields: readonly string[]) => unknown;
 
 ### ./runtime#items
-export declare function items(value: unknown): unknown[];
+export declare const items: (value: unknown) => unknown[];
 
 ### ./runtime#merge
 export declare function merge(input: unknown, extra: Readonly<Record<string, unknown>>): unknown;
@@ -1472,7 +1677,7 @@ export declare function parallel(tasks: ReadonlyArray<() => Promise<unknown>>, c
 export declare function scope(frames: readonly RuntimeFrame[]): RefScope | undefined;
 
 ### ./runtime#truthy
-export declare function truthy(condition: unknown): boolean;
+export declare const truthy: (condition: unknown) => boolean;
 
 ### ./runtime#unknownName
 export declare function unknownName(text: string): never;
@@ -1533,6 +1738,16 @@ export interface WrapEntry {
     readonly namespace: readonly string[];
     readonly manifest: string;
     readonly overlay?: ExportsOverlay;
+}
+
+### ./wraps#WrapEntryState
+export interface WrapEntryState {
+    readonly key: string;
+    readonly manifest: ExportsManifest;
+    readonly coverage: Coverage;
+    readonly file: string;
+    readonly source: string;
+    readonly problem: string | undefined;
 }
 
 ### ./wraps#WrapFile
@@ -1647,6 +1862,9 @@ export declare function unwrappedProblems(list: UnwrappedList, homes: readonly H
 ### ./wraps#wrapEntriesOf
 export declare function wrapEntriesOf(wrap: WrapFile): WrapFile[];
 
+### ./wraps#wrapEntryState
+export declare function wrapEntryState(pkg: WrapPackage, options?: Pick<WrapFilesOptions, "label" | "command">): WrapEntryState;
+
 ### ./wraps#wrapManifest
 export declare function wrapManifest(pkg: WrapPackage): ExportsManifest;
 
@@ -1655,6 +1873,9 @@ export declare function wrapsItself(pkg: WrapPackage): boolean;
 
 ### ./wraps#writeWrap
 export declare function writeWrap(dir: string, options?: WrapFilesOptions): WrapWrite;
+
+### ./wraps#writeWrapEntry
+export declare function writeWrapEntry({ file, source }: WrapEntryState): void;
 
 ### ./wraps/module#NO_TYPESCRIPT
 export declare const NO_TYPESCRIPT = "The wraps gate reads the types with the package typescript-api, and it is not installed. Install it with: pnpm add -D typescript-api@npm:typescript@5";
@@ -1670,11 +1891,20 @@ export declare const WRAPS_ATTRIBUTES: {
     readonly errorType: "error.type";
 };
 
+### ./wraps/module#WRAPS_FAILED_CODE
+export declare const WRAPS_FAILED_CODE = "WRAPS_FAILED";
+
 ### ./wraps/module#WRAPS_RUN_EVENT
 export declare const WRAPS_RUN_EVENT = "compiler.wraps.run";
 
 ### ./wraps/module#WRAPS_SCOPE
 export declare const WRAPS_SCOPE = "@procedures/compiler/wraps";
+
+### ./wraps/module#WrapSignal
+export interface WrapSignal {
+    readonly aborted: boolean;
+    readonly reason?: unknown;
+}
 
 ### ./wraps/module#WrapsCheckOutput
 export interface WrapsCheckOutput {
@@ -1685,8 +1915,20 @@ export interface WrapsCheckOutput {
 ### ./wraps/module#WrapsCheckOutputSchema
 export declare const WrapsCheckOutputSchema: z.ZodType<WrapsCheckOutput>;
 
+### ./wraps/module#WrapsGate
+export interface WrapsGate {
+    checkWrap(dir: string, options: WrapsGateOptions): readonly string[] | Promise<readonly string[]>;
+    writeWrap(dir: string, options: WrapsGateOptions): WrapWrite | Promise<WrapWrite>;
+}
+
 ### ./wraps/module#WrapsGateLoad
-export type WrapsGateLoad = () => Promise<typeof WrapFiles>;
+export type WrapsGateLoad = () => Promise<WrapsGate>;
+
+### ./wraps/module#WrapsGateOptions
+export interface WrapsGateOptions {
+    readonly label?: string;
+    readonly signal?: WrapSignal | undefined;
+}
 
 ### ./wraps/module#WrapsGenerateOutput
 export interface WrapsGenerateOutput extends WrapsCheckOutput {
@@ -1702,7 +1944,8 @@ export declare const WrapsGenerateOutputSchema: z.ZodType<WrapsGenerateOutput>;
 
 ### ./wraps/module#WrapsInput
 export interface WrapsInput {
-    package: string;
+    dir?: string | undefined;
+    package?: string | undefined;
     label?: string | undefined;
 }
 
@@ -1725,9 +1968,3 @@ export declare function registerWrapsProcedures(registry?: ProcedureRegistry): v
 
 ### ./wraps/module#wrapsModule
 export declare const wrapsModule: ProcedureModule;
-
-### .:MustEffectSets#MustEffects
-export interface MustEffects {
-    readonly reads: ReadonlySet<string>;
-    readonly writes: ReadonlySet<string>;
-}

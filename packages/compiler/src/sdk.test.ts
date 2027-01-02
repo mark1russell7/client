@@ -25,10 +25,13 @@ import {
   metaProcedures,
   type AnyProcedure,
   type ProcedureContext,
+  type ProcedureEntry,
+  type ProcedureManifest,
   type ProcedureSchema,
 } from "@procedures/client/browser";
 import { schemaToType, toTypeScriptSdk } from "./typescript-sdk.js";
 import { OPENRPC_VERSION, toOpenRpc } from "./openrpc.js";
+import { SdkOpenrpcInputSchema, SdkOpenrpcOutputSchema } from "./types.js";
 import { compilerModule } from "./module.js";
 import { makeHarness } from "../test/harness.js";
 import type { SdkOpenrpcOutput, SdkTypescriptOutput } from "./types.js";
@@ -65,9 +68,47 @@ function testRegistry(): ProcedureRegistry {
     procedure(["jobs", "list", "count"], z.object({}), z.object({ count: z.number().int() }), { description: "Count the jobs" }),
     procedure(["config", "get"], z.object({ key: z.string() }), z.record(z.string(), z.string()), {}),
     procedure(["misc", "any"], anySchema, anySchema, { deprecated: true }),
+    procedure(["misc", "old"], anySchema, anySchema, { description: "Use misc.any", deprecated: true }),
+    procedure(["files", "watch"], z.object({ path: z.string() }), z.object({ event: z.string() }), { description: "Watch a file", stream: { unbounded: true } }),
   ];
   for (const entry of procedures) registry.register(entry);
   return registry;
+}
+
+/** An entry of a manifest with the schemas of a test. */
+function entryOf(path: string[], schemas: Partial<ProcedureEntry>): ProcedureEntry {
+  return { path, key: path.join("."), dataDriven: false, runtime: false, hasHandler: true, ...schemas };
+}
+
+const manifestWith = (procedures: ProcedureEntry[]): ProcedureManifest => ({ format: "procedures.manifest/1", hash: "0000000000000000", procedures });
+
+const text = { type: "string" };
+const count = { type: "number" };
+const object = (properties: Record<string, unknown>, required: string[] = []): Record<string, unknown> => ({ type: "object", properties, required, additionalProperties: false });
+
+/** The manifest of the golden SDK: the small registry, and entries with references, tuples and two paths with one name. */
+function sdkManifest(): ProcedureManifest {
+  const manifest = describeRegistry(testRegistry());
+  const range = object({ from: count, to: count }, ["from"]);
+  const more = [
+    entryOf(["tree", "walk"], {
+      // The schema names itself with "#", and its definitions name each other
+      input: {
+        ...object({ root: { $ref: "#/definitions/Node" }, next: { $ref: "#" }, "line range": { $ref: "#/definitions/line%20range" } }, ["root"]),
+        definitions: { Node: object({ name: text, children: { type: "array", items: { $ref: "#/definitions/Node" } } }, ["name"]), "line range": range },
+      },
+      output: { allOf: [{ $ref: "#/$defs/Loop" }], $defs: { Loop: { anyOf: [{ $ref: "#/$defs/Loop" }, text] } } },
+    }),
+    entryOf(["tree", "root"], {
+      input: { $ref: "#/$defs/All", $defs: { All: object({ depth: count }) } },
+      output: { type: "array", items: [text, { anyOf: [text, count] }], minItems: 1, additionalItems: false },
+    }),
+    // A segment that sets the prototype in an object literal, and a description with a line separator
+    entryOf(["__proto__", "get"], { input: object({}), output: text, description: "Get\u2028a value" }),
+    entryOf(["a", "b"], { input: object({}), output: text }),
+    entryOf(["a-b"], { input: object({}), output: count }),
+  ];
+  return { ...manifest, procedures: [...manifest.procedures, ...more] };
 }
 
 describe("schemaToType", () => {
@@ -100,10 +141,50 @@ describe("schemaToType", () => {
   });
 
   it("writes unknown for each other schema", () => {
-    for (const schema of [undefined, true, {}, { $ref: "#/definitions/x" }, { allOf: [{ type: "string" }] }, { not: {} }, { type: "array", items: [{ type: "string" }] }, { const: { a: 1 } }]) {
-      expect(schemaToType(schema)).toMatch(/^(unknown|Array<unknown>)$/);
+    for (const schema of [undefined, true, {}, { $ref: "#/definitions/x" }, { allOf: [{}] }, { not: {} }, { const: { a: 1 } }]) {
+      expect(schemaToType(schema)).toBe("unknown");
     }
+    expect(schemaToType({ type: "array" })).toBe("Array<unknown>");
     expect(schemaToType(false)).toBe("never");
+  });
+
+  it("writes a tuple with its rest, in the draft-07 form and in the 2020-12 form", () => {
+    const both = (list: unknown[], rest: unknown, minItems?: number): string[] =>
+      [
+        { type: "array", prefixItems: list, items: rest, minItems },
+        { type: "array", items: list, additionalItems: rest, minItems },
+      ].map((schema) => schemaToType(schema));
+    expect(both([count, text], false, 2)).toEqual(Array(2).fill("[number, string]"));
+    expect(both([count], text, 1)).toEqual(Array(2).fill("[number, ...Array<string>]"));
+    expect(both([count, { type: ["string", "null"] }], false, 1)).toEqual(Array(2).fill("[number, (string | null)?]"));
+    // Absent minItems: each item can be absent. An absent rest: each other item can be there
+    expect(both([count], undefined)).toEqual(Array(2).fill("[number?, ...Array<unknown>]"));
+    // The schemas that zod writes
+    const jsonSchema = (schema: z.ZodType): unknown => z.toJSONSchema(schema, { target: "draft-7" });
+    expect(schemaToType(jsonSchema(z.tuple([z.number(), z.string()])))).toBe("[number, string]");
+    expect(schemaToType(jsonSchema(z.tuple([z.number()], z.string())))).toBe("[number, ...Array<string>]");
+    expect(schemaToType(jsonSchema(z.tuple([z.number(), z.string().optional()])))).toBe("[number, string?]");
+  });
+
+  it("writes an intersection for the keywords beside anyOf, oneOf and allOf", () => {
+    const base = { type: "object", properties: { id: text }, required: ["id"] };
+    const one = { type: "object", properties: { a: count }, required: ["a"] };
+    expect(schemaToType({ ...base, anyOf: [one, { type: "null" }] })).toBe("{\n  id: string;\n} & ({\n  a: number;\n} | null)");
+    expect(schemaToType({ ...base, allOf: [one] })).toBe("{\n  id: string;\n} & {\n  a: number;\n}");
+    expect(schemaToType({ anyOf: [text, count], oneOf: [text, { type: "null" }] })).toBe("(string | number) & (string | null)");
+    // A list with no types adds nothing to the base
+    expect(schemaToType({ ...base, anyOf: [{ required: ["id"] }, {}] })).toBe("{\n  id: string;\n}");
+    expect(schemaToType({ ...base, anyOf: [] , allOf: [false] })).toBe("never");
+  });
+
+  it("writes each required name with no property, and an index signature for patternProperties", () => {
+    expect(schemaToType({ type: "object", properties: { a: text }, required: ["a", "b-c"] })).toBe('{\n  a: string;\n  "b-c": unknown;\n}');
+    expect(schemaToType({ type: "object", required: ["a"], additionalProperties: count })).toBe("{\n  a: number;\n  [key: string]: number;\n}");
+    expect(schemaToType({ type: "object", patternProperties: { "^x-": text, "^y-": count }, additionalProperties: false })).toBe("{\n  [key: string]: string | number;\n}");
+    expect(schemaToType({ type: "object", patternProperties: { "^x-": text }, additionalProperties: count })).toBe("{\n  [key: string]: string | number;\n}");
+    for (const named of [{ properties: { a: count } }, { required: ["a"] }]) {
+      expect(schemaToType({ type: "object", ...named, patternProperties: { "^x-": text }, additionalProperties: false })).toContain("[key: string]: unknown;");
+    }
   });
 });
 
@@ -118,7 +199,17 @@ describe("toOpenRpc", () => {
     expect(`${JSON.stringify(toOpenRpc(describeRegistry(testRegistry())), null, 2)}\n`).toBe(text);
     expect(document.openrpc).toBe(OPENRPC_VERSION);
     expect(document.info).toEqual({ title: "Procedures", version: manifest.hash });
-    expect(document.methods.map((method) => method.name)).toEqual(["config.get", "files.read", "files.write", "jobs.list", "jobs.list.count", "math.add", "misc.any"]);
+    expect(document.methods.map((method) => method.name)).toEqual([
+      "config.get",
+      "files.read",
+      "files.watch",
+      "files.write",
+      "jobs.list",
+      "jobs.list.count",
+      "math.add",
+      "misc.any",
+      "misc.old",
+    ]);
     for (const method of document.methods) {
       expect(method.params).toHaveLength(1);
       expect(method.params[0]).toMatchObject({ name: "input", required: true });
@@ -128,6 +219,26 @@ describe("toOpenRpc", () => {
     expect(document.methods.find((method) => method.name === "files.write")!["x-effects"]).toEqual({ reads: [], writes: ["fs"], destructive: true });
     expect(document.methods.find((method) => method.name === "jobs.list")!["x-effects"]).toBeUndefined();
     expect(document.methods.find((method) => method.name === "misc.any")!.deprecated).toBe(true);
+    expect(document.methods.filter((method) => method["x-unbounded-stream"]).map((method) => method.name)).toEqual(["files.watch"]);
+    // The output schema of the procedure sdk.openrpc keeps each field of the document
+    expect(SdkOpenrpcOutputSchema.parse(document)).toEqual(document);
+  });
+
+  it("gives the same document and the same SDK for each order of the procedures", () => {
+    const manifest = sdkManifest();
+    const [first, second, ...rest] = manifest.procedures;
+    for (const procedures of [[...manifest.procedures].reverse(), [second!, ...rest, first!]]) {
+      expect(JSON.stringify(toOpenRpc({ ...manifest, procedures }))).toBe(JSON.stringify(toOpenRpc(manifest)));
+      expect(toTypeScriptSdk({ ...manifest, procedures })).toBe(toTypeScriptSdk(manifest));
+    }
+  });
+
+  it("keeps the meaning of a boolean schema", () => {
+    // The type of a manifest has no boolean schema, but JSON Schema has it
+    const schemas = { input: true, output: false } as unknown as Partial<ProcedureEntry>;
+    const [method] = toOpenRpc(manifestWith([entryOf(["host", "stop"], schemas)])).methods;
+    expect(method!.params[0].schema).toEqual({});
+    expect(method!.result.schema).toEqual({ not: {} });
   });
 
   it("takes the title, the version and the description from the options", () => {
@@ -138,7 +249,7 @@ describe("toOpenRpc", () => {
 
 describe("toTypeScriptSdk", () => {
   it("writes the types and the methods of each procedure (golden), and the methods call the client", async () => {
-    const code = toTypeScriptSdk(describeRegistry(testRegistry()));
+    const code = toTypeScriptSdk(sdkManifest());
     await expect(code).toMatchFileSnapshot("../test/golden/sdk.ts");
     expect(code).toContain("export type FilesReadInput = {");
     expect(code).toContain('  "mode-bits"?: number | undefined;');
@@ -165,6 +276,62 @@ describe("toTypeScriptSdk", () => {
       [["jobs", "list", "count"], {}],
       [["files", "write"], { path: "p", content: "c", "mode-bits": 420 }],
     ]);
+    // The segment __proto__ is a member of the SDK, and it is not its prototype
+    expect(Object.keys(sdk)).toContain("__proto__");
+    expect(Object.getPrototypeOf(sdk)).toBe(Object.prototype);
+    expect(code).toContain("/** Get a value */");
+  });
+
+  it("writes one named type for each definition, and the references name it", () => {
+    const code = toTypeScriptSdk(sdkManifest());
+    expect(code).toContain("  root: TreeWalkInput_Node;");
+    expect(code).toContain("  next?: TreeWalkInput | undefined;");
+    expect(code).toContain('  "line range"?: TreeWalkInput_LineRange | undefined;');
+    expect(code).toContain("  children?: Array<TreeWalkInput_Node> | undefined;");
+    // A type that is only itself is an error of TypeScript
+    expect(code).toContain("export type TreeWalkOutput_Loop = unknown;");
+    expect(code).toContain("export type TreeWalkOutput = TreeWalkOutput_Loop;");
+    // The input can be absent, because the definition has no required name
+    expect(code).toContain("readonly root: (input?: TreeRootInput) => Promise<TreeRootOutput>;");
+    const clash = toTypeScriptSdk(manifestWith([entryOf(["x"], { input: { $defs: { "a-b": text, a_b: count } } })]));
+    expect(clash.match(/XInput_AB_[0-9a-f]{8}/g)).toHaveLength(2);
+    // A reference to another document, to no definition, or with a wrong escape gives unknown
+    for (const $ref of ["other.json#/$defs/a", "#/$defs/absent", "#/$defs/%zz", "#anchor", 1]) {
+      expect(toTypeScriptSdk(manifestWith([entryOf(["x"], { output: { type: "array", items: { $ref } } })])), String($ref)).toContain("export type XOutput = Array<unknown>;");
+    }
+  });
+
+  it("gives a name of two paths the hash of each path, so another procedure does not change it", () => {
+    const [dots, dash, third] = [["a", "b"], ["a-b"], ["a", "", "b"]].map((path) => entryOf(path, {}));
+    const names = (entries: ProcedureEntry[]): string[] => toTypeScriptSdk(manifestWith(entries)).match(/(?<=export type )\w+(?=Input )/g) ?? [];
+    expect(names([dots!])).toEqual(["AB"]);
+    const two = names([dots!, dash!]);
+    expect(two).toEqual([expect.stringMatching(/^AB_[0-9a-f]{8}$/), expect.stringMatching(/^AB_[0-9a-f]{8}$/)]);
+    expect(new Set(names([dots!, dash!, third!]))).toEqual(new Set([...two, expect.stringMatching(/^AB_/)]));
+  });
+
+  it("marks a deprecated procedure, and gives a stream with no end as an AsyncIterable", async () => {
+    const code = toTypeScriptSdk(sdkManifest());
+    expect(code).toContain("    /** @deprecated */\n    readonly any: ");
+    expect(code).toContain("    /**\n     * Use misc.any\n     * @deprecated\n     */\n    readonly old: ");
+    expect(code).toContain("readonly watch: (input: FilesWatchInput) => AsyncIterable<FilesWatchOutput>;");
+    const { createSdk } = await import("../test/golden/sdk.js");
+    const call = async (): Promise<unknown> => undefined;
+    const seen: unknown[] = [];
+    const sdk = createSdk({
+      call,
+      stream: async function* (path, input) {
+        seen.push(path, input);
+        yield { event: "change" };
+      },
+    });
+    for await (const item of sdk.files.watch({ path: "p" })) seen.push(item.event);
+    expect(seen).toEqual([["files", "watch"], { path: "p" }, "change"]);
+    expect(() => createSdk({ call }).files.watch({ path: "p" })).toThrow("The client has no stream(), and files.watch is a stream with no end");
+    // An SDK of streams only has no helper that it does not use
+    const streams = toTypeScriptSdk(manifestWith([entryOf(["log"], { unboundedStream: true })]));
+    expect(streams).not.toContain("const call");
+    expect(toTypeScriptSdk(manifestWith([entryOf(["log"], {})]))).not.toContain("stream");
   });
 
   it("writes an SDK without methods for an empty manifest, with no unused name", () => {
@@ -230,6 +397,17 @@ describe("sdk.openrpc and sdk.typescript", () => {
     expect(sdk.procedures).toBe(4);
     expect(sdk.code).toContain("readonly explain: (input: ProgramExplainInput) => Promise<ProgramExplainOutput>;");
     expect(sdk.registryHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it("refuse a namespace that the host does not expose, and name the namespaces", async () => {
+    const harness = makeHarness(compilerModule.procedures as AnyProcedure[]);
+    for (const name of ["openrpc", "typescript"]) {
+      await expect(harness.client.exec({ $proc: ["sdk", name], input: { namespace: "absent" } }), name).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        message: expect.stringMatching(/^No procedure has the namespace absent\. The namespaces are: .*program, sdk, t/) as unknown,
+      });
+    }
+    expect(SdkOpenrpcInputSchema.safeParse({ namespace: "" }).success).toBe(false);
   });
 
   it("obey the expose rule of the host", async () => {

@@ -63,7 +63,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^#[\\s\\S]*$"
         },
         "reason": {
           "type": "string"
@@ -115,7 +116,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^#[\\s\\S]*$"
         },
         "place": {
           "type": "array",

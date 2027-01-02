@@ -6,16 +6,19 @@
  *
  * - One input type and one output type for each procedure.
  * - The interface `Sdk`, with one method for each procedure at `sdk.<namespace>.<name>`.
- * - The function `createSdk(client)`, whose methods call `client.call(path, input)`.
+ * - The function `createSdk(client)`, whose methods call `client.call(path, input)`. The method of a stream with
+ *   no end uses `client.stream(path, input)`, and it gives an `AsyncIterable` of the items.
+ * - One named type for each definition of a schema, for example `FilesReadInput_Range`.
  *
- * The converter knows a part of JSON Schema. It knows objects with the `required` list, arrays,
- * strings, numbers, booleans, `null`, `enum`, `const`, `anyOf`, `oneOf` and `additionalProperties`.
- * It writes `unknown` for each other schema. The source has no imports, and it type-checks with
- * the strict options of this repository.
+ * The converter knows a part of JSON Schema. It knows objects with the `required` list, arrays, tuples,
+ * strings, numbers, booleans and `null`. It also knows `enum`, `const`, `anyOf`, `oneOf`, `allOf`,
+ * `additionalProperties`, `patternProperties` and a `$ref` to a definition of the same schema. It writes
+ * `unknown` for each other schema.
+ * The source has no imports, and it type-checks with the strict options of this repository.
  */
 
-import { isRecord } from "@mark1russell7/optional/read";
-import { MANIFEST_FORMAT, type ProcedureEntry, type ProcedureManifest } from "@procedures/client/browser";
+import { isRecord, parsePointer } from "@mark1russell7/optional/read";
+import { hashOf, MANIFEST_FORMAT, type ProcedureEntry, type ProcedureManifest } from "@procedures/client/browser";
 
 /** The options of `toTypeScriptSdk()`. */
 export interface TypeScriptSdkOptions {
@@ -24,6 +27,11 @@ export interface TypeScriptSdkOptions {
 }
 
 type Schema = Record<string, unknown>;
+
+/** The name of the type that a `$ref` gives, or `undefined` for a `$ref` that the SDK has no type for. */
+type RefNames = (ref: unknown) => string | undefined;
+
+const NO_REFS: RefNames = () => undefined;
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
@@ -58,6 +66,14 @@ function union(types: readonly string[]): string {
   return unique.join(" | ");
 }
 
+/** The type of a value that has each of the types. The type `unknown` adds nothing. */
+function intersection(types: readonly string[]): string {
+  const unique = [...new Set(types)].filter((type) => type !== "unknown");
+  if (unique.length === 0) return "unknown";
+  if (unique.includes("never")) return "never";
+  return unique.length === 1 ? unique[0]! : unique.map((type) => (type.includes(" | ") ? `(${type})` : type)).join(" & ");
+}
+
 /** True when an object schema has an empty `required` list, or none: then the input can be absent. */
 function noRequired(schema: unknown): boolean {
   if (!isRecord(schema)) return false;
@@ -67,20 +83,39 @@ function noRequired(schema: unknown): boolean {
 }
 
 /**
- * This function gives the TypeScript type of a JSON Schema (draft-07). It knows objects, arrays,
- * strings, numbers, booleans, `null`, `enum`, `const`, `anyOf`, `oneOf` and `additionalProperties`.
- * Each other schema gives `unknown`. `indent` is the indentation of the lines of an object type.
+ * This function gives the TypeScript type of a JSON Schema (draft-07). It knows objects, arrays, tuples,
+ * strings, numbers, booleans, `null`, `enum`, `const`, `anyOf`, `oneOf`, `allOf`, `additionalProperties` and
+ * `patternProperties`. Each other schema gives `unknown`, and also a `$ref`: this function writes no named type.
+ * `indent` is the indentation of the lines of an object type.
  */
 export function schemaToType(schema: unknown, indent: string = ""): string {
+  return typeOf(schema, indent, NO_REFS);
+}
+
+/** The type of a schema. `refs` gives the name of the type of each `$ref`. */
+function typeOf(schema: unknown, indent: string, refs: RefNames): string {
   if (schema === false) return "never";
   if (!isRecord(schema)) return "unknown";
+  if ("$ref" in schema) return refs(schema["$ref"]) ?? "unknown";
   if ("const" in schema) return literalType(schema["const"]);
   const values = schema["enum"];
   if (Array.isArray(values)) return union(values.map(literalType));
-  const variants = schema["anyOf"] ?? schema["oneOf"];
-  if (Array.isArray(variants)) return union(variants.map((variant) => schemaToType(variant, indent)));
+  const { anyOf, oneOf, allOf, ...base } = schema;
+  const unions = [anyOf, oneOf].filter((variants) => Array.isArray(variants));
+  const parts = Array.isArray(allOf) ? allOf : [];
+  if (unions.length === 0 && parts.length === 0) return baseType(base, indent, refs);
+  // A value must agree with the keywords beside the list, with one variant of each list and with each part of allOf
+  return intersection([
+    baseType(base, indent, refs),
+    ...unions.map((variants) => union(variants.map((variant) => typeOf(variant, indent, refs)))),
+    ...parts.map((part) => typeOf(part, indent, refs)),
+  ]);
+}
+
+/** The type of a schema from its keyword `type`. */
+function baseType(schema: Schema, indent: string, refs: RefNames): string {
   const type = schema["type"];
-  if (Array.isArray(type)) return union(type.map((name) => schemaToType({ ...schema, type: name }, indent)));
+  if (Array.isArray(type)) return union(type.map((name) => baseType({ ...schema, type: name }, indent, refs)));
   switch (type) {
     case "string":
       return "string";
@@ -91,36 +126,61 @@ export function schemaToType(schema: unknown, indent: string = ""): string {
       return "boolean";
     case "null":
       return "null";
-    case "array": {
-      const items = schema["items"];
-      return `Array<${Array.isArray(items) ? "unknown" : schemaToType(items, indent)}>`;
-    }
+    case "array":
+      return arrayType(schema, indent, refs);
     case "object":
-      return objectType(schema, indent);
+      return objectType(schema, indent, refs);
     default:
       return "unknown";
   }
 }
 
-function objectType(schema: Schema, indent: string): string {
+/**
+ * The type of an array or a tuple. A tuple has a list in `prefixItems` with its rest in `items`, or a list in
+ * `items` with its rest in `additionalItems` (draft-07). An item after the first `minItems` items can be absent.
+ */
+function arrayType(schema: Schema, indent: string, refs: RefNames): string {
+  const { prefixItems, items } = schema;
+  const list = Array.isArray(prefixItems) ? prefixItems : items;
+  if (!Array.isArray(list)) return `Array<${typeOf(items, indent, refs)}>`;
+  const rest = list === prefixItems ? items : schema["additionalItems"];
+  const least = typeof schema["minItems"] === "number" ? schema["minItems"] : 0;
+  const types = list.map((item, index) => {
+    const type = typeOf(item, indent, refs);
+    return index < least ? type : type.includes(" | ") || type.includes(" & ") ? `(${type})?` : `${type}?`;
+  });
+  if (rest !== false) types.push(`...Array<${typeOf(rest, indent, refs)}>`);
+  return `[${types.join(", ")}]`;
+}
+
+const isOpen = (extra: unknown): boolean => extra === true || (isRecord(extra) && Object.keys(extra).length === 0);
+
+function objectType(schema: Schema, indent: string, refs: RefNames): string {
   const properties = isRecord(schema["properties"]) ? Object.entries(schema["properties"]) : [];
   const required = new Set(Array.isArray(schema["required"]) ? schema["required"].filter((name): name is string => typeof name === "string") : []);
   const extra = schema["additionalProperties"];
+  const patterns = isRecord(schema["patternProperties"]) ? Object.values(schema["patternProperties"]) : [];
   const inner = `${indent}  `;
   const lines: string[] = [];
   for (const [name, property] of properties) {
     const description = isRecord(property) && typeof property["description"] === "string" ? commentText(property["description"]) : "";
     if (description) lines.push(`${inner}/** ${description} */`);
     const optional = !required.has(name);
-    lines.push(`${inner}${propertyName(name)}${optional ? "?" : ""}: ${schemaToType(property, inner)}${optional ? " | undefined" : ""};`);
+    lines.push(`${inner}${propertyName(name)}${optional ? "?" : ""}: ${typeOf(property, inner, refs)}${optional ? " | undefined" : ""};`);
   }
+  // A required name with no property: the rules for the other names give its type
+  const known = new Set(properties.map(([name]) => name));
+  const bare = [...required].filter((name) => !known.has(name));
+  const bareType = patterns.length === 0 && isRecord(extra) ? typeOf(extra, inner, refs) : "unknown";
+  for (const name of bare) lines.push(`${inner}${propertyName(name)}: ${bareType};`);
   // Absent additionalProperties: an object without properties is open, and an object with properties is closed
-  const open = extra === true || (isRecord(extra) && Object.keys(extra).length === 0) || (extra === undefined && properties.length === 0);
-  if (open) {
+  if (isOpen(extra) || (extra === undefined && properties.length === 0)) {
     lines.push(`${inner}[key: string]: unknown;`);
-  } else if (isRecord(extra)) {
+  } else if (isRecord(extra) || patterns.length > 0) {
     // An index signature must agree with each property, so a schema with properties gets unknown
-    lines.push(`${inner}[key: string]: ${properties.length === 0 ? schemaToType(extra, inner) : "unknown"};`);
+    const agrees = properties.length === 0 && (bare.length === 0 || patterns.length === 0);
+    const others = [...patterns, ...(isRecord(extra) ? [extra] : [])];
+    lines.push(`${inner}[key: string]: ${agrees ? union(others.map((other) => typeOf(other, inner, refs))) : "unknown"};`);
   }
   if (lines.length === 0) return "Record<string, never>";
   return `{\n${lines.join("\n")}\n${indent}}`;
@@ -136,11 +196,111 @@ function pascalName(path: readonly string[]): string {
   return name === "" || /^[0-9]/.test(name) ? `P${name}` : name;
 }
 
+/** One named type of the SDK: its name, and its schema or `undefined` for a type that is `unknown`. */
+interface NamedSchema {
+  readonly name: string;
+  readonly schema: unknown;
+  readonly definition?: string;
+}
+
+/** The key of a node of a schema from the steps of its JSON Pointer. */
+const nodeKey = (steps: readonly string[]): string => JSON.stringify(steps);
+
+/** The key of the node that a `$ref` names in its own schema, or `undefined` for a `$ref` to another document. */
+function refKey(ref: unknown): string | undefined {
+  if (typeof ref !== "string" || !ref.startsWith("#")) return undefined;
+  try {
+    const steps = parsePointer(decodeURIComponent(ref.slice(1)));
+    return steps === undefined ? undefined : nodeKey(steps);
+  } catch {
+    // A "%" with no two hexadecimal digits after it
+    return undefined;
+  }
+}
+
+/** The nodes that the type of a schema names with no object, array or tuple between them. */
+function directRefs(schema: unknown): string[] {
+  if (!isRecord(schema)) return [];
+  if ("$ref" in schema) return [refKey(schema["$ref"])].filter((key) => key !== undefined);
+  return ["anyOf", "oneOf", "allOf"].flatMap((name) => {
+    const variants = schema[name];
+    return Array.isArray(variants) ? variants.flatMap(directRefs) : [];
+  });
+}
+
+/** The names with no clash: a name that two keys have gets the hash of each key as its suffix. */
+function uniqueNames(names: ReadonlyMap<string, string>): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return new Map([...names].map(([key, name]) => [key, counts.get(name) === 1 ? name : `${name}_${hashOf(key).slice(0, 8)}`]));
+}
+
+/** The named types of one schema: the schema itself and its definitions. */
+class SchemaTypes {
+  readonly #root: unknown;
+  readonly #name: string;
+  readonly #nodes = new Map<string, NamedSchema>();
+
+  constructor(root: unknown, name: string) {
+    this.#root = root;
+    this.#name = name;
+    const found = new Map<string, { readonly definition: string; readonly schema: unknown }>();
+    for (const list of ["definitions", "$defs"]) {
+      const definitions = isRecord(root) ? root[list] : undefined;
+      if (!isRecord(definitions)) continue;
+      for (const [definition, schema] of Object.entries(definitions)) found.set(nodeKey([list, definition]), { definition, schema });
+    }
+    const names = uniqueNames(new Map([...found].map(([key, { definition }]) => [key, `${name}_${pascalName([definition])}`])));
+    this.#nodes.set(nodeKey([]), { name, schema: root });
+    for (const [key, { definition, schema }] of found) this.#nodes.set(key, { name: names.get(key)!, schema, definition });
+  }
+
+  /** The type that the schema names, or the schema itself when it is not a `$ref`. */
+  get resolved(): unknown {
+    let schema = this.#root;
+    // A chain of references with a cycle ends after one step for each node
+    for (let step = 0; step <= this.#nodes.size && isRecord(schema) && "$ref" in schema; step++) {
+      schema = this.#nodes.get(refKey(schema["$ref"]) ?? "")?.schema;
+    }
+    return schema;
+  }
+
+  /** The type of a schema, with the names of the definitions. */
+  typeOf(schema: unknown): string {
+    return typeOf(schema, "", (ref) => this.#nodes.get(refKey(ref) ?? "")?.name);
+  }
+
+  /** The source of the exported types: the definitions, and then the schema itself with its comment. */
+  source(comment: string): string[] {
+    const [root, ...definitions] = [...this.#nodes];
+    return [...definitions, root!].flatMap(([key, { name, schema, definition }]) => [
+      definition === undefined ? `/** ${comment} */` : `/** The definition \`${commentText(definition)}\` of \`${this.#name}\`. */`,
+      // TypeScript refuses a type that names itself with no object or array between
+      `export type ${name} = ${this.#namesItself(key) ? "unknown" : this.typeOf(schema)};`,
+      "",
+    ]);
+  }
+
+  #namesItself(key: string): boolean {
+    const seen = new Set<string>();
+    const open = directRefs(this.#nodes.get(key)?.schema);
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      if (next === key) return true;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      open.push(...directRefs(this.#nodes.get(next)?.schema));
+    }
+    return false;
+  }
+}
+
 /** A procedure of the SDK with the names of its types. */
 interface SdkProcedure {
   readonly entry: ProcedureEntry;
   readonly input: string;
   readonly output: string;
+  readonly inputTypes: SchemaTypes;
+  readonly outputTypes: SchemaTypes;
   /** True: the input can be absent (an object schema with an empty `required` list, or a schema of any value). */
   readonly optionalInput: boolean;
   /** True: an absent input becomes `{}`. */
@@ -153,16 +313,31 @@ interface PathNode {
   readonly children: Map<string, PathNode>;
 }
 
+/** True: the stream of the procedure can continue without an end, so no promise gives its result. */
+const isStream = ({ entry }: SdkProcedure): boolean => entry.unboundedStream === true;
+
+/** The type of the result of a method. */
+function resultType(procedure: SdkProcedure): string {
+  return `${isStream(procedure) ? "AsyncIterable" : "Promise"}<${procedure.output}>`;
+}
+
 function signature(procedure: SdkProcedure): string {
-  return `(input${procedure.optionalInput ? "?" : ""}: ${procedure.input}) => Promise<${procedure.output}>`;
+  return `(input${procedure.optionalInput ? "?" : ""}: ${procedure.input}) => ${resultType(procedure)}`;
+}
+
+/** The lines of the doc comment of a method: the description, and the tag of a deprecated procedure. */
+function methodComment({ description, deprecated }: ProcedureEntry, indent: string): string[] {
+  const text = description ? commentText(description) : "";
+  if (deprecated !== true) return text === "" ? [] : [`${indent}/** ${text} */`];
+  if (text === "") return [`${indent}/** @deprecated */`];
+  return [`${indent}/**`, `${indent} * ${text}`, `${indent} * @deprecated`, `${indent} */`];
 }
 
 /** The members of a node in the interface `Sdk`. */
 function interfaceMembers(node: PathNode, indent: string): string[] {
   const lines: string[] = [];
   for (const [segment, child] of node.children) {
-    const description = child.procedure?.entry.description;
-    if (description) lines.push(`${indent}/** ${commentText(description)} */`);
+    if (child.procedure) lines.push(...methodComment(child.procedure.entry, indent));
     lines.push(`${indent}readonly ${propertyName(segment)}: ${memberType(child, indent)};`);
   }
   return lines;
@@ -185,7 +360,7 @@ function memberValue(node: PathNode, indent: string): string {
   const procedure = node.procedure;
   const path = `[${procedure.entry.path.map((segment) => JSON.stringify(segment)).join(", ")}]`;
   const argument = procedure.emptyObject ? "input ?? {}" : "input";
-  const fn = `(input${procedure.optionalInput ? "?" : ""}: ${procedure.input}): Promise<${procedure.output}> => call(${path}, ${argument})`;
+  const fn = `(input${procedure.optionalInput ? "?" : ""}: ${procedure.input}): ${resultType(procedure)} => ${isStream(procedure) ? "stream" : "call"}(${path}, ${argument})`;
   return members ? `withMembers(${fn}, ${members})` : fn;
 }
 
@@ -197,18 +372,20 @@ function hasBoth(node: PathNode): boolean {
 /**
  * This function writes the source of a typed TypeScript SDK for the procedures of a manifest.
  * The module exports an input type and an output type for each procedure, the interface `Sdk`,
- * the interface `SdkClient` and the function `createSdk()`.
+ * the interface `SdkClient` and the function `createSdk()`. Two paths can give one type name, for example
+ * `a.b` and `a-b`. Each of them then gets a hash of its own path as its suffix.
  */
 export function toTypeScriptSdk(manifest: ProcedureManifest, options: TypeScriptSdkOptions = {}): string {
   const entries = [...manifest.procedures].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const used = new Set<string>();
+  const names = uniqueNames(new Map(entries.map((entry) => [JSON.stringify(entry.path), pascalName(entry.path)])));
   const procedures = entries.map((entry): SdkProcedure => {
-    let name = pascalName(entry.path);
-    for (let suffix = 2; used.has(name); suffix++) name = `${pascalName(entry.path)}${suffix}`;
-    used.add(name);
-    const emptyObject = noRequired(entry.input);
-    const anyInput = schemaToType(entry.input) === "unknown";
-    return { entry, input: `${name}Input`, output: `${name}Output`, optionalInput: anyInput || emptyObject, emptyObject };
+    const name = names.get(JSON.stringify(entry.path))!;
+    const [input, output] = [`${name}Input`, `${name}Output`];
+    const inputTypes = new SchemaTypes(entry.input, input);
+    const outputTypes = new SchemaTypes(entry.output, output);
+    const emptyObject = noRequired(inputTypes.resolved);
+    const anyInput = inputTypes.typeOf(inputTypes.resolved) === "unknown";
+    return { entry, input, output, inputTypes, outputTypes, optionalInput: anyInput || emptyObject, emptyObject };
   });
 
   const root: PathNode = { procedure: undefined, children: new Map() };
@@ -231,17 +408,17 @@ export function toTypeScriptSdk(manifest: ProcedureManifest, options: TypeScript
   const out: string[] = [`/**`, ` * ${commentText(header)}`, ` */`, ""];
 
   for (const procedure of procedures) {
-    const { entry } = procedure;
-    out.push(`/** The input of \`${commentText(entry.key)}\`. */`);
-    out.push(`export type ${procedure.input} = ${schemaToType(entry.input)};`, "");
-    out.push(`/** The output of \`${commentText(entry.key)}\`. */`);
-    out.push(`export type ${procedure.output} = ${schemaToType(entry.output)};`, "");
+    const key = commentText(procedure.entry.key);
+    out.push(...procedure.inputTypes.source(`The input of \`${key}\`.`));
+    out.push(...procedure.outputTypes.source(`${isStream(procedure) ? "One item of the stream" : "The output"} of \`${key}\`.`));
   }
 
+  const streams = procedures.some(isStream);
   out.push(
     "/** A client that calls a procedure by its path: `ctx.client` of a procedure handler, or an adapter of a `Client`. */",
     "export interface SdkClient {",
     "  call(path: string[], input: unknown): Promise<unknown>;",
+    ...(streams ? ["  /** The stream of a procedure that can continue without an end. A client without it cannot start these procedures. */", "  stream?(path: string[], input: unknown): AsyncIterable<unknown>;"] : []),
     "}",
     "",
     "/** The methods of the procedures, at `sdk.<namespace>.<name>`. */",
@@ -269,7 +446,16 @@ export function toTypeScriptSdk(manifest: ProcedureManifest, options: TypeScript
   } else {
     out.push(
       "export function createSdk(client: SdkClient): Sdk {",
-      "  const call = <T>(path: string[], input: unknown): Promise<T> => client.call(path, input) as Promise<T>;",
+      // The strict options refuse a helper that no method uses
+      ...(procedures.every(isStream) ? [] : ["  const call = <T>(path: string[], input: unknown): Promise<T> => client.call(path, input) as Promise<T>;"]),
+      ...(streams
+        ? [
+            "  const stream = <T>(path: string[], input: unknown): AsyncIterable<T> => {",
+            '    if (!client.stream) throw new Error(`The client has no stream(), and ${path.join(".")} is a stream with no end`);',
+            "    return client.stream(path, input) as AsyncIterable<T>;",
+            "  };",
+          ]
+        : []),
       `  return ${memberValue(root, "  ")};`,
       "}",
       "",

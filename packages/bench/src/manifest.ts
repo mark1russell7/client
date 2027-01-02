@@ -7111,8 +7111,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "limits",
-          "family"
+          "limits"
         ],
         "additionalProperties": false
       },
@@ -10555,7 +10554,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "rung",
-          "record",
           "options"
         ],
         "additionalProperties": false
@@ -11309,9 +11307,6 @@ export const manifest: ExportsManifest = {
             "description": "The log, its stream and the file of the step summary. The procedure does not take outputs.log: it is not JSON."
           }
         },
-        "required": [
-          "line"
-        ],
         "additionalProperties": false
       },
       "output": {

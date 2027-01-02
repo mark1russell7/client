@@ -1399,7 +1399,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -1415,6 +1415,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/Discovery"
       },
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "process"
@@ -1478,7 +1481,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -1495,6 +1498,9 @@ export const manifest: ExportsManifest = {
         "$ref": "#/$defs/LockState"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "fs",
@@ -1526,7 +1532,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -1546,6 +1552,9 @@ export const manifest: ExportsManifest = {
         "$ref": "#/$defs/ServiceOutcome"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "fs",
@@ -1803,7 +1812,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -1821,6 +1830,9 @@ export const manifest: ExportsManifest = {
         "$ref": "#/$defs/ProbeResult"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "network",
@@ -1887,7 +1899,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -1907,6 +1919,9 @@ export const manifest: ExportsManifest = {
         "$ref": "#/$defs/DiscoveryRead"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "fs",
@@ -1981,7 +1996,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2001,6 +2016,9 @@ export const manifest: ExportsManifest = {
         "type": "boolean"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "fs",
@@ -2138,7 +2156,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2155,6 +2173,9 @@ export const manifest: ExportsManifest = {
         "type": "boolean"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "process"
@@ -2184,7 +2205,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2200,6 +2221,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/ServicePaths"
       },
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "process",
@@ -2265,7 +2289,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2294,6 +2318,7 @@ export const manifest: ExportsManifest = {
       },
       "async": true,
       "omitted": [
+        "ports.options",
         "options.cleanStop"
       ],
       "effects": {
@@ -2364,7 +2389,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2381,6 +2406,9 @@ export const manifest: ExportsManifest = {
         "$ref": "#/$defs/ServiceOutcome"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "fs",
@@ -2415,7 +2443,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2444,6 +2472,7 @@ export const manifest: ExportsManifest = {
       },
       "async": true,
       "omitted": [
+        "ports.options",
         "options.cleanStop"
       ],
       "effects": {
@@ -2480,7 +2509,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2497,6 +2526,9 @@ export const manifest: ExportsManifest = {
         "$ref": "#/$defs/TreeStopOutcome"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "process"
@@ -2606,7 +2638,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2635,6 +2667,7 @@ export const manifest: ExportsManifest = {
       },
       "async": true,
       "omitted": [
+        "ports.options",
         "options.cleanStop"
       ],
       "effects": {
@@ -2779,7 +2812,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call.",
+            "description": "The input of nodeHostPorts: the procedure makes the HostPorts with nodeHostPorts() before the call. It does not take nodeHostPorts.options.",
             "x-procedures-construct": {
               "function": "nodeHostPorts",
               "params": []
@@ -2800,6 +2833,9 @@ export const manifest: ExportsManifest = {
         "type": "null"
       },
       "async": true,
+      "omitted": [
+        "ports.options"
+      ],
       "effects": {
         "reads": [
           "process"

@@ -826,7 +826,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -853,6 +853,9 @@ export const manifest: ExportsManifest = {
           }
         }
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -899,7 +902,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -927,6 +930,9 @@ export const manifest: ExportsManifest = {
       },
       "generics": [
         "D"
+      ],
+      "omitted": [
+        "r.source"
       ],
       "effects": {
         "reads": [],
@@ -1092,7 +1098,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -1121,6 +1127,9 @@ export const manifest: ExportsManifest = {
           "type": "number"
         }
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -1171,7 +1180,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -1197,6 +1206,9 @@ export const manifest: ExportsManifest = {
           }
         }
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -1284,7 +1296,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -1309,6 +1321,9 @@ export const manifest: ExportsManifest = {
           }
         }
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -1420,7 +1435,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -1448,6 +1463,9 @@ export const manifest: ExportsManifest = {
       },
       "generics": [
         "D"
+      ],
+      "omitted": [
+        "r.source"
       ],
       "effects": {
         "reads": [],
@@ -1624,7 +1642,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -1651,6 +1669,9 @@ export const manifest: ExportsManifest = {
           }
         }
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -1850,7 +1871,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -1875,6 +1896,9 @@ export const manifest: ExportsManifest = {
           }
         }
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -1950,7 +1974,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -1975,6 +1999,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "$ref": "#/$defs/SaltelliDesign"
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -2016,7 +2043,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -2034,6 +2061,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "number"
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -2101,7 +2131,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "given",
           "defaults"
         ],
         "additionalProperties": false
@@ -2469,7 +2498,7 @@ export const manifest: ExportsManifest = {
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of random: the procedure makes the Random with random(seed) before the call.",
+            "description": "The input of random: the procedure makes the Random with random(seed) before the call. It does not take random.source.",
             "x-procedures-construct": {
               "function": "random",
               "params": [
@@ -2497,6 +2526,9 @@ export const manifest: ExportsManifest = {
           }
         }
       },
+      "omitted": [
+        "r.source"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -2564,8 +2596,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "distributionOf",
-      "reason": "output-not-json",
-      "detail": "an object with the method cdf"
+      "reason": "overlay",
+      "detail": "It gives a distribution with the method cdf."
     },
     {
       "name": "random",
@@ -2579,8 +2611,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "remainderQuantile",
-      "reason": "input-not-json",
-      "detail": "d: an object with the method cdf"
+      "reason": "overlay",
+      "detail": "Its law is a distribution with the method cdf."
     }
   ],
   "others": {

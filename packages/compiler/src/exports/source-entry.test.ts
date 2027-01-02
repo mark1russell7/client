@@ -8,10 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateExportsManifest } from "../generate.js";
+import { GENERATE_TIMEOUT } from "../../test/exports/package.js";
 import type { ExportsManifest } from "./types.js";
 
-// One run of the generator builds a TypeScript program with the types of Node.js: 1 to 3 s, more under coverage
-const GENERATE_TIMEOUT = 30_000;
 
 describe("generateExportsManifest on the entry of a source package", () => {
   let folder = "";

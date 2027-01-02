@@ -464,7 +464,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "stop",
           "progress"
         ],
         "additionalProperties": false

@@ -326,8 +326,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "cases",
-          "shard"
+          "cases"
         ],
         "additionalProperties": false
       },

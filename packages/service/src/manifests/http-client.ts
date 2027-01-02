@@ -564,7 +564,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "nodeAgent",
       "reason": "output-not-json",
-      "detail": "Promise"
+      "detail": "an object with the method request"
     },
     {
       "name": "sessionCheck",

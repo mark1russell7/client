@@ -12,5 +12,5 @@ import { manifestOf } from "./manifest.js";
 
 /** This function gives the OpenRPC document of the procedures that the host exposes. */
 export async function sdkOpenrpc(input: SdkOpenrpcInput, ctx?: ProcedureContext): Promise<SdkOpenrpcOutput> {
-  return toOpenRpc(manifestOf(input, ctx)) as unknown as SdkOpenrpcOutput;
+  return toOpenRpc(manifestOf(input, ctx));
 }

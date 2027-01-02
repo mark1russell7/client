@@ -38,8 +38,8 @@ describe("@procedures/quantity", () => {
     await expect(call("convertExact", { value: { n: 3, d: 2 }, from: "h", to: "s" })).rejects.toThrow();
   });
 
-  it("names three exemptions: a result with a function, and two results with no descriptions", () => {
-    expect(quantityManifest.exempt.map((exemption) => exemption.name)).toEqual(["divide", "multiply", "unitSystem"]);
+  it("names four exemptions: a result with a function, two results with no descriptions, and a namespace", () => {
+    expect(quantityManifest.exempt.map((exemption) => exemption.name)).toEqual(["divide", "multiply", "rationals", "unitSystem"]);
   });
 
   it("has a procedure with no effect for each function of the home", () => {

@@ -527,7 +527,10 @@ export const manifest: ExportsManifest = {
           ]
         },
         "claims": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         },
         "specs": {
           "type": "array",
@@ -753,7 +756,10 @@ export const manifest: ExportsManifest = {
           "description": "The name of the strategy in a message."
         },
         "defaults": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         },
         "schema": {
           "type": [
@@ -778,10 +784,16 @@ export const manifest: ExportsManifest = {
           "description": "The name of the strategy in a message."
         },
         "defaults": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         },
         "schema": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         }
       },
       "required": [
@@ -2303,10 +2315,12 @@ export const manifest: ExportsManifest = {
         "id": {
           "anyOf": [
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.cell\\.areaError$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.cell\\.compactness$"
             }
           ]
         },
@@ -2522,34 +2536,44 @@ export const manifest: ExportsManifest = {
         "id": {
           "anyOf": [
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.centroidOffset$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.gapCv$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.gapMean$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.side\\.bottom$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.side\\.left$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.side\\.right$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.side\\.top$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.balance\\.sideRange$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.stability\\.procrustes$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.stability\\.seed$"
             }
           ]
         },
@@ -2633,10 +2657,12 @@ export const manifest: ExportsManifest = {
         "id": {
           "anyOf": [
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.cell\\.areaError$"
             },
             {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[\\s\\S]*\\.cell\\.compactness$"
             }
           ]
         },
@@ -8267,8 +8293,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "boxes",
-          "obstacles"
+          "boxes"
         ],
         "additionalProperties": false
       },
@@ -8852,7 +8877,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "manifest": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -9360,7 +9388,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "doc": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           },
           "options": {
             "$ref": "#/$defs/HashOptions"
@@ -10219,8 +10250,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "rect",
-          "margin"
+          "rect"
         ],
         "additionalProperties": false
       },
@@ -10924,9 +10954,6 @@ export const manifest: ExportsManifest = {
             ]
           }
         },
-        "required": [
-          "margin"
-        ],
         "additionalProperties": false
       },
       "output": {

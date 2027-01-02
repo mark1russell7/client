@@ -107,9 +107,6 @@ export const manifest: ExportsManifest = {
             ]
           }
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {

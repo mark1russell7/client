@@ -5,7 +5,15 @@
   "manifest": "src/manifest.ts",
   "overlay": {
     "effects": { "reads": [], "writes": [] },
-    "constructors": { "Random": "random" }
+    "constructors": { "Random": "random" },
+    "functions": {
+      "distributionOf": {
+        "exempt": "It gives a distribution with the method cdf."
+      },
+      "remainderQuantile": {
+        "exempt": "Its law is a distribution with the method cdf."
+      }
+    }
   },
   "pure": true
 }

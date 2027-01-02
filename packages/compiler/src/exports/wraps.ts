@@ -15,7 +15,9 @@
  * The functions here read no file. The entry `./wraps` adds the reads and the writes.
  */
 
+import { resolvePath } from "@mark1russell7/files";
 import { isRecord } from "@mark1russell7/optional/read";
+import { errorMessage } from "@mark1russell7/text";
 import type { ExportsOverlay } from "./generate.js";
 import type { ExportProcedure, ExportsManifest } from "./types.js";
 
@@ -128,26 +130,48 @@ export const WRAPS_GENERATE_COMMAND = "procedures-wraps generate";
 /** The form of an item id: lower-case words with hyphens, for example `optional-function-options`. */
 export const ITEM_ID: RegExp = /^[a-z][a-z0-9]*(-[a-z0-9]+)+$/;
 
+/** The conditions of the JavaScript file of an entry, in the order of the search. */
+const FILE_CONDITIONS = ["import", "node", "default"];
+
+/** The conditions of the types of an entry, in the order of the search. */
+const TYPES_CONDITIONS = ["types", ...FILE_CONDITIONS];
+
+const isDeclaration = (file: string): boolean => /\.d\.[cm]?ts$/.test(file);
+const isTypeScriptSource = (file: string): boolean => !isDeclaration(file) && /\.[cm]?tsx?$/.test(file);
+
+/** The first file of a target that `accepts` takes. A target is a file, or a record with a target for each condition. */
+function fileOfTarget(target: unknown, conditions: readonly string[], accepts: (file: string) => boolean): string | undefined {
+  if (typeof target === "string") return accepts(target) ? target : undefined;
+  if (!isRecord(target)) return undefined;
+  for (const condition of conditions) {
+    const found = fileOfTarget(target[condition], conditions, accepts);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 /**
- * The declaration file of an entry of the exports map of a package: the `types` condition, or the
- * `types` of its `import` or `default` condition.
+ * The declaration file of an entry of the exports map of a package. It is the `types` condition, or the
+ * `types` of the `import`, `node` or `default` condition.
  */
 export function typesOf(target: unknown): string | undefined {
-  if (typeof target === "string") return target.endsWith(".d.ts") || target.endsWith(".d.mts") ? target : undefined;
-  if (target === null || typeof target !== "object") return undefined;
-  const conditions = target as Record<string, unknown>;
-  return typesOf(conditions["types"]) ?? typesOf(conditions["import"]) ?? typesOf(conditions["default"]);
+  return fileOfTarget(target, TYPES_CONDITIONS, isDeclaration);
+}
+
+/** The target of an entry in the exports map of a package. `keyed` is true for a map with a key for each entry. */
+function exportTargetOf(manifest: Record<string, unknown>, entry: string): { readonly keyed: boolean; readonly target: unknown } | undefined {
+  const map = manifest["exports"];
+  if (!isRecord(map)) return undefined;
+  const keyed = Object.keys(map).some((key) => key.startsWith("."));
+  return { keyed, target: keyed ? map[entry] : entry === "." ? map : undefined };
 }
 
 /** The declaration file of the entry of a package, from its manifest. */
 export function declarationsOf(manifest: Record<string, unknown>, entry: string): string | undefined {
-  const exportsMap = manifest["exports"];
-  if (exportsMap !== undefined && exportsMap !== null && typeof exportsMap === "object") {
-    const map = exportsMap as Record<string, unknown>;
-    const keyed = Object.keys(map).some((key) => key.startsWith("."));
-    const target = keyed ? map[entry] : entry === "." ? map : undefined;
-    const found = typesOf(target);
-    if (found !== undefined || keyed) return found;
+  const inMap = exportTargetOf(manifest, entry);
+  if (inMap !== undefined) {
+    const found = typesOf(inMap.target);
+    if (found !== undefined || inMap.keyed) return found;
   }
   if (entry !== ".") return undefined;
   const types = manifest["types"] ?? manifest["typings"];
@@ -156,20 +180,13 @@ export function declarationsOf(manifest: Record<string, unknown>, entry: string)
 
 /** The JavaScript file of an entry of the exports map: the `import`, `node` or `default` condition. */
 export function importOf(target: unknown): string | undefined {
-  if (typeof target === "string") return /\.d\.[cm]?ts$/.test(target) ? undefined : target;
-  if (target === null || typeof target !== "object") return undefined;
-  const conditions = target as Record<string, unknown>;
-  return importOf(conditions["import"]) ?? importOf(conditions["node"]) ?? importOf(conditions["default"]);
+  return fileOfTarget(target, FILE_CONDITIONS, (file) => !isDeclaration(file));
 }
 
 /** The JavaScript file of the entry of a package, from its manifest. */
 export function entryFileOf(manifest: Record<string, unknown>, entry: string): string | undefined {
-  const exportsMap = manifest["exports"];
-  if (exportsMap !== undefined && exportsMap !== null && typeof exportsMap === "object") {
-    const map = exportsMap as Record<string, unknown>;
-    const keyed = Object.keys(map).some((key) => key.startsWith("."));
-    return importOf(keyed ? map[entry] : entry === "." ? map : undefined);
-  }
+  const inMap = exportTargetOf(manifest, entry);
+  if (inMap !== undefined) return importOf(inMap.target);
   if (entry !== ".") return undefined;
   const main = manifest["module"] ?? manifest["main"];
   return typeof main === "string" ? main : undefined;
@@ -177,20 +194,24 @@ export function entryFileOf(manifest: Record<string, unknown>, entry: string): s
 
 /**
  * The file that the generator reads for the entry of a package: its declaration file, or else a
- * TypeScript source file of the entry. A source package (its `main` is `src/index.ts`) has no build.
+ * TypeScript source file of the entry. A source package (its `main` is `src/index.ts`) has no build. The
+ * condition `types` of an entry can also name the source file.
  */
 export function typesFileOf(manifest: Record<string, unknown>, entry: string): string | undefined {
   const declarations = declarationsOf(manifest, entry);
   if (declarations !== undefined) return declarations;
+  const source = fileOfTarget(exportTargetOf(manifest, entry)?.target, TYPES_CONDITIONS, isTypeScriptSource);
+  if (source !== undefined) return source;
   const file = entryFileOf(manifest, entry);
-  return file !== undefined && /\.[cm]?tsx?$/.test(file) ? file : undefined;
+  return file !== undefined && isTypeScriptSource(file) ? file : undefined;
 }
 
 /**
  * The wraps of a `wrap.json`: the entry of the file, and then each entry of `entries`. Each wrap has one
  * entry and no field `entries`. The home and the field `pure` come from the file.
  *
- * @throws Error when an entry has a missing field, or when an entry or a manifest file repeats
+ * @throws Error when an entry has a missing field, or when an entry or a manifest file repeats. The paths
+ * `src/a.ts` and `./src/a.ts` name one file
  */
 export function wrapEntriesOf(wrap: WrapFile): WrapFile[] {
   const { entries = [], ...first } = wrap;
@@ -212,9 +233,11 @@ export function wrapEntriesOf(wrap: WrapFile): WrapFile[] {
   }
   const seen = new Set<string>();
   for (const each of wraps) {
-    for (const name of [`entry ${each.entry ?? "."}`, `manifest file ${each.manifest}`]) {
-      if (seen.has(name)) throw new Error(`${wrap.home}: wrap.json has the ${name} two times`);
-      seen.add(name);
+    const entry = `entry ${each.entry ?? "."}`;
+    const file = `manifest file ${each.manifest}`;
+    for (const [name, key] of [[entry, entry], [file, `file ${resolvePath(each.manifest, "/")}`]] as const) {
+      if (seen.has(key)) throw new Error(`${wrap.home}: wrap.json has the ${name} two times`);
+      seen.add(key);
     }
   }
   return wraps;
@@ -305,9 +328,14 @@ export function undescribedOutputFields(manifest: {
   return fields;
 }
 
+/** An own field of a record. A function of a home can have the name of a member of `Object.prototype`, for example `toString`. */
+function ownField<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /** The item of an entry: its own item, or the item of its kind. */
 export function itemOf(list: UnwrappedList, entry: UnwrappedEntry): string | undefined {
-  return entry.item ?? (entry.kind !== undefined ? list.kinds[entry.kind]?.item : undefined);
+  return entry.item ?? (entry.kind !== undefined ? ownField(list.kinds, entry.kind)?.item : undefined);
 }
 
 function isBlank(value: unknown): boolean {
@@ -331,10 +359,10 @@ export function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExemp
   const command = options.command ?? WRAPS_GENERATE_COMMAND;
   const usedKinds = new Set<string>();
   for (const home of homes) {
-    const entries = list.homes[home.key] ?? {};
+    const entries = ownField(list.homes, home.key) ?? {};
     const exempt = new Set(home.exempt.map(({ name }) => name));
     for (const fn of home.exempt) {
-      if (entries[fn.name] !== undefined) continue;
+      if (ownField(entries, fn.name) !== undefined) continue;
       const why = fn.reason !== undefined ? ` (${fn.reason}${fn.detail !== undefined ? `: ${fn.detail}` : ""})` : "";
       problems.push(
         `${home.dir}: ${home.key} exports ${fn.name} with no procedure${why}, and ${file} has no entry for it. Wrap it, or add an entry with the item that wraps it or keeps it unwrapped`,
@@ -350,7 +378,7 @@ export function unwrappedProblems(list: UnwrappedList, homes: readonly HomeExemp
       if (entry.item !== undefined && entry.kind !== undefined) problems.push(`${at} has an item and a kind. Give one of the two`);
       else if (entry.kind !== undefined) {
         usedKinds.add(entry.kind);
-        if (list.kinds[entry.kind] === undefined) problems.push(`${at} has the kind ${entry.kind}, which is not in kinds`);
+        if (ownField(list.kinds, entry.kind) === undefined) problems.push(`${at} has the kind ${entry.kind}, which is not in kinds`);
       } else if (entry.item === undefined) problems.push(`${at} has no item and no kind`);
       else if (!ITEM_ID.test(entry.item)) problems.push(`${at} has the item ${JSON.stringify(entry.item)}, which is not an item id`);
     }
@@ -400,11 +428,42 @@ export function prunedUnwrapped(list: UnwrappedList, homes: readonly HomeExempt[
   return { list: { kinds, homes: kept }, removed };
 }
 
-/** The list in a file, or the empty list. A file with no `kinds` or no `homes` has none. */
+/**
+ * This function gives the record in a JSON text. The messages name `file`.
+ *
+ * @throws Error when the text is not JSON, or when its value is not an object
+ */
+export function parseJsonRecord(text: string, file: string): Record<string, unknown> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`The file ${file} is not JSON: ${errorMessage(error)}`, { cause: error });
+  }
+  if (!isRecord(value)) throw new Error(`The file ${file} does not have a JSON object`);
+  return value;
+}
+
+/**
+ * The list in a file, or the empty list. A file with no `kinds` or no `homes` has none.
+ *
+ * @throws Error when the text is not JSON, or when `kinds`, `homes` or the entries of a home are not an object
+ */
 export function parseUnwrapped(text: string | undefined): UnwrappedList {
+  return unwrappedIn(text, UNWRAPPED_FILE);
+}
+
+/** The list in the text of `file`. The messages name the file. */
+export function unwrappedIn(text: string | undefined, file: string): UnwrappedList {
   if (text === undefined) return { kinds: {}, homes: {} };
-  const list = JSON.parse(text) as Partial<UnwrappedList>;
-  return { kinds: list.kinds ?? {}, homes: list.homes ?? {} };
+  const record = parseJsonRecord(text, file);
+  const kinds = record["kinds"] ?? {};
+  const homes = record["homes"] ?? {};
+  const parts: [string, unknown][] = [["kinds", kinds], ["homes", homes], ...Object.entries(homes)];
+  for (const [name, value] of parts) {
+    if (!isRecord(value)) throw new Error(`The file ${file} needs an object at ${name}`);
+  }
+  return { kinds, homes } as UnwrappedList;
 }
 
 /**

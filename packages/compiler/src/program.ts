@@ -12,7 +12,7 @@ import { manifestFacts, registryFacts, withDefinitions, type ProcedureFacts, typ
 import { findDefinitions, normalize } from "./normalize.js";
 import { bindScopes, resolveScopes } from "./scopes.js";
 import { inferEffects, toEffects, type EffectSummary } from "./effects.js";
-import { checkCalls } from "./checks.js";
+import { checkCalls, checkDefinitionOrder } from "./checks.js";
 import { hasErrors, sortDiagnostics, type Diagnostic } from "./diagnostics.js";
 import { foldProgram } from "./fold.js";
 import { compileClosure } from "./codegen-closure.js";
@@ -27,12 +27,14 @@ export interface CheckOptions {
   readonly registry?: RegistryLike | undefined;
   /** The facts of the procedures, when the caller made them already. */
   readonly facts?: ProcedureFacts | undefined;
-  /** The expose rule of the host. The default exposes each procedure. */
+  /** The expose rule of the host. The default exposes each procedure. With `facts`, a path must pass this rule and the rule of the facts. */
   readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
   /** The capability of the run. The check refuses each call that the capability refuses. */
   readonly capability?: Capability<unknown> | undefined;
   /** `exec` (the default): the program runs as `client.exec()` runs it. `body`: as the body of a defined procedure. */
   readonly mode?: "exec" | "body" | undefined;
+  /** The limit of nested calls of the host (`maxDepth` of an invocation). The default is 64, as in the client. */
+  readonly maxDepth?: number | undefined;
 }
 
 /** The effects of each run in which no call fails. */
@@ -83,7 +85,10 @@ export interface CompileResult extends CheckResult {
 
 /** The facts of the options: the facts, else the facts of the registry, else the facts of the manifest. */
 export function baseFacts(options: CheckOptions): ProcedureFacts {
-  if (options.facts) return options.facts;
+  if (options.facts) {
+    const { facts, expose } = options;
+    return expose ? { ...facts, exposed: (path) => facts.exposed(path) && expose(path) } : facts;
+  }
   if (options.registry) return registryFacts(options.registry, { expose: options.expose });
   if (options.manifest) return manifestFacts(options.manifest, { expose: options.expose });
   throw new Error("checkProgram: give a manifest, a registry or facts");
@@ -98,8 +103,14 @@ interface Analysis {
 
 function analyze(program: unknown, options: CheckOptions): Analysis {
   const definitions = findDefinitions(program);
-  const facts = withDefinitions(baseFacts(options), definitions);
+  const host = baseFacts(options);
+  const facts = withDefinitions(host, definitions);
+  const { maxDepth } = options;
   const diagnostics: Diagnostic[] = [];
+  // A list can have more items than a call can have arguments, so this is a loop and not push(...list)
+  const add = (list: readonly Diagnostic[]): void => {
+    for (const diagnostic of list) diagnostics.push(diagnostic);
+  };
 
   // The effects of a defined body: a recursive definition gives unknown effects
   const bodies = new Map<string, EffectSummary | "pending">();
@@ -111,7 +122,7 @@ function analyze(program: unknown, options: CheckOptions): Analysis {
     const body = facts.body(path);
     if (body === undefined) return undefined;
     bodies.set(key, "pending");
-    const { ir } = normalize(body, facts, { mode: "body" });
+    const { ir } = normalize(body, facts, { mode: "body", maxDepth });
     bindScopes(ir);
     const summary = inferEffects(ir.root, facts, bodyEffects).program;
     bodies.set(key, summary);
@@ -120,15 +131,18 @@ function analyze(program: unknown, options: CheckOptions): Analysis {
 
   // The bodies that the program defines are a part of the program: their problems have pointers in it
   for (const definition of definitions.values()) {
-    const body = normalize(definition.body, facts, { mode: "body", base: definition.pointer });
-    diagnostics.push(...body.diagnostics, ...resolveScopes(body.ir, facts));
-    diagnostics.push(...checkCalls(body.ir.root, facts, inferEffects(body.ir.root, facts, bodyEffects)));
+    const body = normalize(definition.body, facts, { mode: "body", base: definition.pointer, maxDepth });
+    add(body.diagnostics);
+    add(resolveScopes(body.ir, facts));
+    add(checkCalls(body.ir.root, facts, inferEffects(body.ir.root, facts, bodyEffects)));
   }
 
-  const result = normalize(program, facts, { mode: options.mode ?? "exec" });
-  diagnostics.push(...result.diagnostics, ...resolveScopes(result.ir, facts));
+  const result = normalize(program, facts, { mode: options.mode ?? "exec", maxDepth });
+  add(result.diagnostics);
+  add(resolveScopes(result.ir, facts));
   const effects = inferEffects(result.ir.root, facts, bodyEffects);
-  diagnostics.push(...checkCalls(result.ir.root, facts, effects, { capability: options.capability }));
+  add(checkCalls(result.ir.root, facts, effects, { capability: options.capability }));
+  add(checkDefinitionOrder(result.ir.root, host, definitions));
   return { facts, ir: result.ir, diagnostics, program: effects.program };
 }
 

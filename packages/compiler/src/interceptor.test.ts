@@ -15,6 +15,7 @@ import {
   type ProcedurePath,
 } from "@procedures/client/browser";
 import { makeHarness } from "../test/harness.js";
+import { registryFacts, registryFactsReader } from "./facts.js";
 import { programCheckInterceptor } from "./interceptor.js";
 
 const READ_ONLY: Capability = { effects: { writes: [] } };
@@ -144,5 +145,90 @@ describe("programCheckInterceptor (R22)", () => {
       defineProcedure({ path: ["t", "later"], input: anySchema, output: anySchema, metadata: { effects: PURE_EFFECTS }, handler: async () => "now" }),
     );
     expect(((await call(later)) as { results: unknown[] }).results).toEqual(["now"]);
+  });
+});
+
+describe("programCheckInterceptor: the facts and the input", () => {
+  const hosted = (path: string[]) => defineProcedure({ path, input: anySchema, output: anySchema, metadata: { effects: PURE_EFFECTS }, handler: async () => "now" });
+  const later = { steps: [{ $proc: ["t", "later"], input: {} }] };
+
+  it("makes its facts again for a registry that has no events, and adds no listener", async () => {
+    const harness = makeHarness();
+    const { registry } = harness;
+    let listeners = 0;
+    const plain = {
+      get: (path: ProcedurePath) => registry.get(path),
+      getAll: () => registry.getAll(),
+      on: () => {
+        listeners += 1;
+      },
+    };
+    const interceptor = programCheckInterceptor({ registry: plain });
+    const call = (input: unknown) =>
+      invokeProcedure(registry.get(["client", "chain"])!, input, { registry, interceptors: [interceptor] }).then((output) => outputValue(output));
+    await expect(call(later)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    registry.register(hosted(["t", "later"]));
+    expect(((await call(later)) as { results: unknown[] }).results).toEqual(["now"]);
+    expect(listeners).toBe(0);
+  });
+
+  it("describes only the new procedure after a change", () => {
+    const { registry } = makeHarness();
+    let reads = 0;
+    const counted = (path: string[]) => {
+      const procedure = hosted(path);
+      return new Proxy(procedure, {
+        get(target, key, receiver) {
+          if (key === "metadata") reads += 1;
+          return Reflect.get(target, key, receiver) as unknown;
+        },
+      });
+    };
+    registry.register(counted(["t", "first"]));
+    const facts = registryFactsReader(registry);
+    facts();
+    const one = reads;
+    expect(facts()).toBe(facts());
+    registry.register(hosted(["t", "second"]));
+    expect(facts().entry(["t", "second"])?.key).toBe("t.second");
+    expect(reads).toBe(one);
+    expect(facts().hash).toBe(registryFacts(registry).hash);
+  });
+
+  it("gives the reason from the diagnostic, and the code of a procedure with no handler", async () => {
+    const refused = await run({ steps: [{ $proc: ["t", "write"], input: { key: "a", value: 1 } }] }, { capability: READ_ONLY });
+    await expect(refused.outcome).rejects.toMatchObject({ code: "FORBIDDEN", reason: "effects-exceeded" });
+
+    const harness = makeHarness();
+    harness.registry.register({ path: ["t", "later"], input: anySchema, output: anySchema, metadata: { effects: PURE_EFFECTS } } as never);
+    const interceptors = [programCheckInterceptor({ registry: harness.registry })];
+    const chain = invokeProcedure(harness.registry.get(["client", "chain"])!, later, { registry: harness.registry, interceptors }).then((output) => outputValue(output));
+    await expect(chain).rejects.toMatchObject({ code: "NO_HANDLER" });
+  });
+
+  it("uses the limit of nested calls of the host", async () => {
+    const harness = makeHarness();
+    const interceptors = [programCheckInterceptor({ registry: harness.registry, maxDepth: 0 })];
+    const chain = invokeProcedure(
+      harness.registry.get(["client", "chain"])!,
+      { steps: [{ $proc: ["t", "num"], input: { value: 1 } }] },
+      { registry: harness.registry, interceptors },
+    ).then((output) => outputValue(output));
+    await expect(chain).rejects.toThrow("depth-limit at /steps/0 of the input");
+  });
+
+  it("reads the input of a defined procedure as data", async () => {
+    const harness = makeHarness();
+    const { registry } = harness;
+    const results: string[][] = [];
+    const interceptors = [programCheckInterceptor({ registry, onCheck: (_invocation, result) => results.push(result.diagnostics.map((item) => item.pointer)) })];
+    const start = (path: string[], input: unknown) => invokeProcedure(registry.get(path)!, input, { registry, interceptors }).then((output) => outputValue(output));
+    await start(["procedure", "define"], { path: ["d", "echo"], aggregation: { $proc: ["t", "echo"], input: { value: { $ref: "input.value" } } } });
+    results.length = 0;
+
+    // The value is data that looks like a call of a procedure that the host does not have
+    const value = { $proc: ["no", "such"], input: {} };
+    await expect(start(["d", "echo"], { value })).resolves.toBeDefined();
+    expect(results).toEqual([[]]);
   });
 });

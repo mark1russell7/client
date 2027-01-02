@@ -24,13 +24,11 @@ import { generateExportsManifest } from "./generate.js";
 import { exportsModule } from "./exports/load.js";
 import { reachesProgram } from "./exports/programs.js";
 import type { ExportsJsonSchema, ExportsManifest } from "./exports/types.js";
+import { GENERATE_TIMEOUT, PURE } from "../test/exports/package.js";
 import * as records from "../test/exports/records.js";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "test", "exports");
-const PURE = { reads: [], writes: [] };
 const TALLY = "records#Tally";
-// One run of the generator builds a TypeScript program with the types of Node.js: 1 to 3 s, more under coverage
-const GENERATE_TIMEOUT = 30_000;
 
 let cached: ExportsManifest | undefined;
 function manifestOf(): ExportsManifest {

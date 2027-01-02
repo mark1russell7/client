@@ -1744,6 +1744,11 @@ export const manifest: ExportsManifest = {
       "detail": "The fields value and unit of its result have no description in the library. The function gets a procedure when the library describes them."
     },
     {
+      "name": "rationals",
+      "reason": "namespace",
+      "detail": "the functions abs, add, ceil, cmp, compare, div, equals, floor, fromDecimal, fromFloat and 14 more"
+    },
+    {
       "name": "unitSystem",
       "reason": "output-not-json",
       "detail": "lookupAtom: a function"

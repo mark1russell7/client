@@ -5,7 +5,7 @@
 
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { type ApiOperation, type ApiResponse, type ApiTerm, apiOperationIssues, buildApiRequest, extractApiResponse } from "./api.js";
+import { type ApiOperation, type ApiResponse, type ApiTerm, apiOperationIssues, apiOperationUnknownKeys, buildApiRequest, extractApiResponse } from "./api.js";
 
 const op = (name: string, ...args: ApiTerm[]): ApiTerm => ({ type: ["ops", name], value: args });
 const ref = (...path: string[]): ApiTerm => ({ type: "ref", value: ["names", ...path] });
@@ -188,7 +188,7 @@ describe("buildApiRequest", () => {
 
   it("refuses a header value with a control character", () => {
     const open: ApiOperation = { ...SEND, service: { origin: "https://api.texts.example" }, input: true, request: { method: "GET", path: "/v1", headers: [["x-note", ref("input", "note")]] } };
-    expect(buildApiRequest(open, { note: "a\r\nx-evil: 1" })).toMatchObject({ ok: false, kind: "operation" });
+    for (const note of ["a\r\nx-evil: 1", "\u20ac"]) expect(buildApiRequest(open, { note })).toEqual({ ok: false, kind: "operation", errors: ["The value of the header x-note has a character that a header cannot have."] });
   });
 
   it("builds a query with a repeated name, and the bearer and header schemes", () => {
@@ -238,6 +238,98 @@ describe("buildApiRequest", () => {
     expect(apiOperationIssues({ ...SEND, response: { fields: [["ok", true]] } })).toEqual(["The field name ok of the response is reserved."]);
   });
 
+  // A minimal operation. Each row of the table of rules changes one part of it.
+  const BARE: ApiOperation = { format: "api-operation/1", service: { origin: "https://api.texts.example" }, input: true, request: { method: "POST", path: "/v1" }, response: { fields: [] } };
+  const auth = (value: Record<string, unknown>): object => ({ service: { ...BARE.service, auth: value } });
+  const errors = (value: unknown): object => ({ service: { ...BARE.service, errors: value } });
+  const request = (value: object): object => ({ request: { ...BARE.request, ...value } });
+  const response = (value: object): object => ({ response: { ...BARE.response, ...value } });
+  const ORIGIN = "The origin is not https:// and a lowercase host, with an optional port and no path.";
+  const METHOD = "The method is not GET, POST, PUT, PATCH or DELETE.";
+  const RETRY = "The retry rule has no lowercase header, no wait of 0 or more milliseconds, or a kind that is not a failure kind.";
+  const RANGE = "The success range is not a range of HTTP statuses from 100 to 599.";
+  const AUTH_HEADER = "The header of the authentication is not a lowercase token other than authorization.";
+
+  it.each<[string, object, string[]]>([
+    ["a port that no URL has", { service: { origin: "https://api.texts.example:99999" } }, [ORIGIN]],
+    ["a host with an empty label of digits", { service: { origin: "https://1.2.3.4.5" } }, [ORIGIN]],
+    ["the default port", { service: { origin: "https://api.texts.example:443" } }, []],
+    ["a method in a list", request({ method: ["GET"] }), [METHOD]],
+    ["no path", { request: { method: "POST" } }, ["The request has no term path."]],
+    ["a query that is not a list", request({ query: {} }), ["the query is not a list."]],
+    ["an entry with no term", request({ query: [["a"]] }), ["The entry 0 of the query is not a pair of a name and a term."]],
+    ["a header two times", request({ headers: [["x-a", "1"], ["x-a", "2"]] }), ['The name "x-a" occurs more than one time in the headers.']],
+    ["a header of the body", request({ headers: [["content-type", "x"]] }), ["The header content-type comes from the authentication or from the body, not from the headers."]],
+    ["a header of the Basic authentication", request({ headers: [["authorization", "x"]] }), ["The header authorization comes from the authentication or from the body, not from the headers."]],
+    ["a body of a GET request", request({ method: "GET", body: { type: "json", fields: [] } }), ["A GET request has no body."]],
+    ["a JSON field two times", request({ body: { type: "json", fields: [["a", 1], ["a", 2]] } }), ['The name "a" occurs more than one time in the body.']],
+    ["a form field two times", request({ body: { type: "form", fields: [["a", 1], ["a", 2]] } }), []],
+    ["an operation that the formula kit does not have", request({ path: op("nope", 1) }), ["The term of the path gives #NAME?: The language has no operation nope."]],
+    ["an authentication that is not a record", { service: { ...BARE.service, auth: "basic" } }, ["The authentication is not a record."]],
+    ["an authentication with no binding", auth({ scheme: "bearer", token: "t" }), ["The authentication has no name of a credential binding."]],
+    ["an authentication with no term", auth({ scheme: "basic", secret: "s", user: "u" }), ["The authentication basic has no term password."]],
+    ["an unknown scheme", auth({ scheme: "digest", secret: "s" }), ["The scheme of the authentication is not basic, bearer or header."]],
+    ["the header authorization as a key", auth({ scheme: "header", secret: "s", value: "v", header: "authorization" }), [AUTH_HEADER]],
+    ["the header content-type as a key", auth({ scheme: "header", secret: "s", value: "v", header: "content-type" }), ["The header of the authentication is content-type, which comes from the body."]],
+    ["a schema of the credential that is a text", auth({ scheme: "bearer", secret: "s", token: "t", schema: "object" }), ["The schema of the credential is not a JSON Schema."]],
+    ["a header of the request that replaces the credential", { ...auth({ scheme: "header", secret: "s", value: "v", header: "x-key" }), ...request({ headers: [["x-key", "1"]] }) }, ["The header x-key comes from the authentication or from the body, not from the headers."]],
+    ["errors that are not a record", errors([]), ["The errors of the service are not a record."]],
+    ["status rules that are not a list", errors({ statuses: {} }), ["The status rules are not a list."]],
+    ["a status rule with no range", errors({ statuses: [{ from: 500, to: 400, kind: "server", reason: "r" }] }), ["The status rule 0 has no range of HTTP statuses from 100 to 599."]],
+    ["a status rule with a kind in a list", errors({ statuses: [{ from: 400, to: 499, kind: ["server"], reason: "r" }] }), ["The status rule 0 has no failure kind."]],
+    ["a status rule with no reason", errors({ statuses: [{ from: 400, to: 499, kind: "server" }] }), ["The status rule 0 has no term reason."]],
+    ["a rule otherwise with no reason", errors({ otherwise: { kind: "server" } }), ["The rule otherwise has no failure kind or no term reason."]],
+    ["a retry rule with a negative wait", errors({ retry: { header: "retry-after", minMs: -1, kinds: [] } }), [RETRY]],
+    ["a retry rule with a kind in a list", errors({ retry: { header: "retry-after", minMs: 0, kinds: [["server"]] } }), [RETRY]],
+    ["a success range in the wrong order", response({ ok: [299, 200] }), [RANGE]],
+    ["a body of the response that is not a form", response({ body: "xml" }), ["The body of the response is not object, json or none."]],
+    ["fields that are not a list", response({ fields: {} }), ["The fields of the response are not a list."]],
+    ["a field with no term", response({ fields: [["a"]] }), ["The field 0 of the response is not a name, a term and an optional decoder."]],
+    ["a field two times", response({ fields: [["a", 1], ["a", 2]] }), ["The field a occurs more than one time in the response."]],
+    ["a decoder in a list", response({ fields: [["a", 1, ["text"]]] }), ["The decoder of the field a is not a decoder of the format."]],
+    ["an input schema that is a text", { input: "object" }, ["The input schema is not a JSON Schema."]],
+    ["a pattern that is not a regular expression", { input: { properties: { a: { pattern: "(" } } } }, ['The input schema has the pattern "(", which is not a regular expression.']],
+    ["a pattern of a property name that is not a regular expression", { input: { patternProperties: { "[": {} } } }, ['The input schema has the pattern "[", which is not a regular expression.']],
+    ["a $ref with no target", response({ schema: { items: { $ref: "#/$defs/none" } } }), ['The schema of the response has the $ref "#/$defs/none", which has no target.']],
+    ["a $ref with a target, and a pattern in a constant", { input: { $defs: { a: { type: "string" } }, properties: { a: { $ref: "#/$defs/a" }, b: { const: { pattern: "(" } } } } }, []],
+  ])("the check of a document finds %s", (_name, change, issues) => {
+    expect(apiOperationIssues({ ...BARE, ...change })).toEqual(issues);
+    if (issues.length > 0) expect(() => buildApiRequest({ ...BARE, ...change } as ApiOperation, {}, { s: {} })).toThrow(issues[0]);
+  });
+
+  it("names each key that the format does not have, and no key of a schema or a term", () => {
+    expect(apiOperationUnknownKeys(SEND)).toEqual([]);
+    const typo = {
+      ...SEND,
+      sumary: "x",
+      service: { ...SEND.service, errors: { ...SEND.service.errors, statuses: [{ from: 400, to: 499, kind: "server", reason: "r", "a/b": 1 }], retries: {} } },
+      input: { anyKey: 1 },
+      request: { ...SEND.request, path: { anyKey: 1 } },
+    };
+    expect(apiOperationUnknownKeys(typo)).toEqual(["/service/errors/statuses/0/a~1b", "/service/errors/retries", "/sumary"]);
+  });
+
+  it("keeps the document of the first call, so a later change cannot pass the check", () => {
+    const service = { origin: "https://api.texts.example" };
+    const changing: ApiOperation = { ...BARE, service };
+    expect(buildApiRequest(changing, {})).toMatchObject({ ok: true });
+    service.origin = "http://other.example/path";
+    expect(buildApiRequest(changing, {})).toMatchObject({ ok: true, request: { url: "https://api.texts.example/v1" } });
+  });
+
+  it("refuses a number that JSON cannot hold in a JSON body, also inside a list", () => {
+    const list: ApiOperation = { ...BARE, request: { ...BARE.request, body: { type: "json", fields: [["a", { type: "list", value: [ref("input", "n")] }]] } } };
+    expect(buildApiRequest(list, { n: 1 })).toMatchObject({ ok: true, request: { body: '{"a":[1]}' } });
+    for (const n of [Number.NaN, Number.POSITIVE_INFINITY]) expect(buildApiRequest(list, { n })).toMatchObject({ ok: false, kind: "operation" });
+  });
+
+  it("gives the first 100 problems of an input and the number of the others", () => {
+    const list: ApiOperation = { ...BARE, input: { type: "array", items: { type: "number" } } };
+    const built = buildApiRequest(list, Array.from({ length: 150 }, () => "x"));
+    expect(!built.ok && built.errors).toHaveLength(101);
+    expect(!built.ok && built.errors.at(-1)).toBe("There are 50 more problems.");
+  });
+
   it("gives back each field of each valid input in the form body (property)", () => {
     const digits = fc.stringMatching(/^\+[1-9][0-9]{1,14}$/);
     fc.assert(
@@ -257,6 +349,31 @@ describe("extractApiResponse", () => {
   it("reads the fields of a success with their decoders", () => {
     const read = extractApiResponse(SEND, answer(201, { sid: SID, status: "queued", num_segments: "2", date_created: "Wed, 18 Nov 2026 05:00:00 +0000", error_code: null, error_message: "" }));
     expect(read).toEqual({ ok: true, sid: SID, status: "queued", state: "pending", segments: 2, createdAt: Date.parse("2026-11-18T05:00:00Z") });
+  });
+
+  it("gives no count for a text of digits that a number cannot hold", () => {
+    const segments = (text: string): unknown => extractApiResponse(SEND, answer(200, { sid: SID, status: "queued", num_segments: text }));
+    expect(segments("9007199254740991")).toMatchObject({ segments: 9_007_199_254_740_991 });
+    expect(segments("9007199254740993")).not.toHaveProperty("segments");
+    expect(segments("9".repeat(400))).not.toHaveProperty("segments");
+  });
+
+  it("gives a failure for an answer that is nested too deep for a recursive schema", () => {
+    const tree: ApiOperation = { ...SEND, response: { body: "json", schema: { $ref: "#/$defs/tree", $defs: { tree: { type: "array", items: { $ref: "#/$defs/tree" } } } }, invalid: "The tree is not valid.", fields: [] } };
+    expect(extractApiResponse(tree, answer(200, "[[],[[]]]"))).toEqual({ ok: true });
+    expect(extractApiResponse(tree, answer(200, `${"[".repeat(50_000)}${"]".repeat(50_000)}`))).toMatchObject({ ok: false, kind: "server", errors: ["The tree is not valid."] });
+  });
+
+  it("reads the wait from seconds or from an HTTP date with the date of the answer, and holds the limit of a timer", () => {
+    const wait = (headers: Record<string, string>): number | undefined => {
+      const read = extractApiResponse(SEND, answer(503, {}, headers));
+      return read.ok ? undefined : (read as { retryAfterMs?: number }).retryAfterMs;
+    };
+    const at = "Wed, 18 Nov 2026 05:02:00 GMT";
+    expect(wait({ "retry-after": at, date: "Wed, 18 Nov 2026 05:00:00 GMT" })).toBe(120_000);
+    expect(wait({ "retry-after": at, date: "Wed, 18 Nov 2026 05:03:00 GMT" })).toBe(5000);
+    expect(wait({ "retry-after": at })).toBe(5000);
+    expect(wait({ "retry-after": "9".repeat(400) })).toBe(2_147_483_647);
   });
 
   it("computes a field with a term of the formula kit", () => {

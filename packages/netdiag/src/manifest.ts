@@ -5720,9 +5720,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "code"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -6082,9 +6079,6 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/RdapExchange"
           }
         },
-        "required": [
-          "exchange"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -6119,9 +6113,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "code"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -9027,9 +9018,6 @@ export const manifest: ExportsManifest = {
             "type": "number"
           }
         },
-        "required": [
-          "tries"
-        ],
         "additionalProperties": false
       },
       "output": {

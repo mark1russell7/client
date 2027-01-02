@@ -9,18 +9,15 @@ import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { seedOf } from "@mark1russell7/rigor-generators";
-import { Client, ProcedureRegistry, registerModules } from "@procedures/client/browser";
+import type { Client } from "@procedures/client/browser";
 import { generateExportsManifest } from "../generate.js";
-import { stubTransport } from "../../test/harness.js";
+import { GENERATE_TIMEOUT, PURE, clientOf as clientWith } from "../../test/exports/package.js";
 import * as fixture from "../../test/exports/functions.js";
 import { NON_FINITE_FORMS, codecDecoder, nonFiniteNumberSchema } from "./codecs.js";
-import { exportsModule, jsonValue } from "./load.js";
+import { jsonValue } from "./load.js";
 import { CODEC_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsManifest } from "./types.js";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "test", "exports");
-const PURE = { reads: [], writes: [] };
-// One run of the generator builds a TypeScript program with the types of Node.js: 1 to 3 s, more under coverage
-const GENERATE_TIMEOUT = 30_000;
 /** The parameters of each property: a seed from the name of the test. */
 const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`compiler non-finite: ${name}`), numRuns: 200 });
 
@@ -33,11 +30,7 @@ function manifestOf(nonFinite: boolean): ExportsManifest {
   });
 }
 
-function clientOf(manifest: ExportsManifest): Client {
-  const registry = new ProcedureRegistry();
-  registerModules(registry, [exportsModule(manifest, fixture)]);
-  return new Client({ transport: stubTransport }).useRegistry(registry);
-}
+const clientOf = (manifest: ExportsManifest): Client => clientWith(manifest, fixture);
 
 const NUMBER = nonFiniteNumberSchema();
 

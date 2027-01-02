@@ -372,7 +372,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "nodeAmqp",
       "reason": "output-not-json",
-      "detail": "Promise"
+      "detail": "an object with the method createConfirmChannel"
     },
     {
       "name": "rabbitClient",

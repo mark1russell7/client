@@ -1,0 +1,10 @@
+{
+  "homes": {
+    "@mark1russell7/predicates": {
+      "dyadic": {
+        "item": "namespace-export",
+        "reason": "It is a namespace of helper functions for exact sums of floats. The library has no entry for it, and its predicates have the procedures."
+      }
+    }
+  }
+}

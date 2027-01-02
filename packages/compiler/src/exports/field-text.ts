@@ -8,17 +8,7 @@
 
 import { pathToKey } from "@procedures/client/browser";
 import type { ExportProcedure, ExportsManifest } from "./types.js";
-import { resolvedSchema } from "./definitions.js";
-
-/** The text of a schema: its own description, or the description of the definition that it refers to. */
-function hasText(schema: unknown, defs: ExportsManifest["$defs"]): boolean {
-  if (schema === null || typeof schema !== "object") return false;
-  const own = (schema as Record<string, unknown>)["description"];
-  if (typeof own === "string" && own.trim() !== "") return true;
-  const resolved = resolvedSchema(schema, defs);
-  const text = resolved?.["description"];
-  return typeof text === "string" && text.trim() !== "";
-}
+import { followReferences, resolvedSchema } from "./definitions.js";
 
 /** The names of the properties of an object schema with no text. A schema that is not an object gives none. */
 function propertiesWithoutText(schema: unknown, defs: ExportsManifest["$defs"]): string[] {
@@ -27,7 +17,7 @@ function propertiesWithoutText(schema: unknown, defs: ExportsManifest["$defs"]):
   const properties = resolved["properties"];
   if (properties === null || typeof properties !== "object") return [];
   return Object.entries(properties as Record<string, unknown>)
-    .filter(([, property]) => !hasText(property, defs))
+    .filter(([, property]) => !followReferences(property, defs).described)
     .map(([name]) => name);
 }
 

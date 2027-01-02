@@ -7209,7 +7209,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "measures": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -7218,7 +7221,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "generics": [
         "T"

@@ -8,9 +8,9 @@
  */
 
 import {
+  MANIFEST_FORMAT,
   allCoreProcedures,
   describeProcedureEntry,
-  describeRegistry,
   hashOf,
   isControlFlowPath,
   pathToKey,
@@ -64,26 +64,57 @@ export function isStringPath(path: readonly unknown[]): path is ProcedurePath {
   return path.every((segment) => typeof segment === "string");
 }
 
+/**
+ * The key of a path of a program: the segments joined with dots, as the registry makes it. A path
+ * with a segment that has no text gives the empty key, which no procedure has.
+ */
+function keyOfPath(path: readonly unknown[]): string {
+  try {
+    return pathToKey(path as ProcedurePath);
+  } catch {
+    return "";
+  }
+}
+
 let coreDescriptions: Map<string, { procedure: AnyProcedure; hash: string }> | undefined;
 
-/** The core procedures by key, with the hash of their manifest entries. */
+/**
+ * The hash of the contract of an entry: the entry without its description texts. A host with another
+ * version of the client has other texts for the same core procedure. A schema can also have a
+ * property with the name `description`: its value is a schema and not a text, so it stays.
+ */
+function contractHash(entry: ProcedureEntry): string {
+  const contract = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(contract);
+    if (value === null || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key, item]) => !(key === "description" && typeof item === "string"))
+        .map(([key, item]) => [key, contract(item)]),
+    );
+  };
+  return hashOf(contract(entry));
+}
+
+/** The core procedures by key, with the hash of the contract of their manifest entries. */
 function coreByKey(): Map<string, { procedure: AnyProcedure; hash: string }> {
   if (!coreDescriptions) {
     coreDescriptions = new Map(
-      allCoreProcedures.map((procedure) => [pathToKey(procedure.path), { procedure, hash: hashOf(describeProcedureEntry(procedure)) }]),
+      allCoreProcedures.map((procedure) => [pathToKey(procedure.path), { procedure, hash: contractHash(describeProcedureEntry(procedure)) }]),
     );
   }
   return coreDescriptions;
 }
 
 /**
- * This function gives the core procedure that an entry describes. The entry must be the same as
- * the description of the core procedure: a host can register a different procedure at a core path.
+ * This function gives the core procedure that an entry describes. The entry must have the contract of
+ * the core procedure: a host can register a different procedure at a core path. A different
+ * description text does not count.
  */
 export function coreProcedureOf(entry: ProcedureEntry | undefined): AnyProcedure | undefined {
   if (!entry) return undefined;
   const core = coreByKey().get(entry.key);
-  return core && core.hash === hashOf(entry) ? core.procedure : undefined;
+  return core && core.hash === contractHash(entry) ? core.procedure : undefined;
 }
 
 /** The facts of a manifest. The manifest has only the procedures that its host exposes. */
@@ -92,7 +123,7 @@ export function manifestFacts(manifest: ProcedureManifest, options: FactsOptions
   const expose = options.expose;
   const rawKeys = manifest.procedures.filter((entry) => entryTakesRawInput(entry) && !isControlFlowPath(entry.path)).map((entry) => entry.key);
   // The key of a path, as the registry finds it: the segments joined with dots, also for a segment that is not a string
-  const lookup = (path: ProcedurePath): ProcedureEntry | undefined => byKey.get(pathToKey(path));
+  const lookup = (path: ProcedurePath): ProcedureEntry | undefined => byKey.get(keyOfPath(path));
   return {
     hash: manifest.hash,
     rawKeys,
@@ -113,7 +144,34 @@ export function manifestFacts(manifest: ProcedureManifest, options: FactsOptions
  * the host: the manifest of the exposed procedures.
  */
 export function registryFacts(registry: RegistryLike, options: FactsOptions = {}): ProcedureFacts {
-  const manifest = describeRegistry(registry, { withoutHandler: true });
+  return factsOfEntries(registry, registry.getAll().map((procedure) => describeProcedureEntry(procedure)), options);
+}
+
+/**
+ * This function gives a reader of the facts of a registry that can change. Each read compares the
+ * procedures of the registry with the procedures of the last read, and a registry with no events
+ * works too. A change costs the description of the new procedures only, and no listener stays.
+ */
+export function registryFactsReader(registry: RegistryLike, options: FactsOptions = {}): () => ProcedureFacts {
+  const entries = new WeakMap<AnyProcedure, ProcedureEntry>();
+  const entryOf = (procedure: AnyProcedure): ProcedureEntry => {
+    const known = entries.get(procedure);
+    if (known) return known;
+    const entry = describeProcedureEntry(procedure);
+    entries.set(procedure, entry);
+    return entry;
+  };
+  let last: { readonly procedures: readonly AnyProcedure[]; readonly facts: ProcedureFacts } | undefined;
+  return () => {
+    const procedures = registry.getAll();
+    const same = last !== undefined && last.procedures.length === procedures.length && last.procedures.every((procedure, index) => procedure === procedures[index]);
+    if (!last || !same) last = { procedures: [...procedures], facts: factsOfEntries(registry, procedures.map(entryOf), options) };
+    return last.facts;
+  };
+}
+
+function factsOfEntries(registry: RegistryLike, entries: readonly ProcedureEntry[], options: FactsOptions): ProcedureFacts {
+  const manifest: Omit<ProcedureManifest, "hash"> = { format: MANIFEST_FORMAT, procedures: [...entries].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)) };
   const expose = options.expose;
   const exposedEntries = manifest.procedures.filter((entry) => entry.hasHandler && (!expose || expose(entry.path)));
   const facts = manifestFacts({ ...manifest, hash: hashOf(exposedEntries) }, options);
@@ -158,4 +216,6 @@ export interface Definition {
   readonly body: unknown;
   /** The pointer of the aggregation in the program. */
   readonly pointer: string;
+  /** The pointer of each definition of the path, when the program defines it more than one time. */
+  readonly places?: readonly string[] | undefined;
 }

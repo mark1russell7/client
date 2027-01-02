@@ -9,8 +9,7 @@
  * coeval on the run document of the program (`names.ts`). This pass gives their diagnostics too.
  */
 
-import { isPlainObject } from "@procedures/client/browser";
-import { isOutputRef } from "./refs.js";
+import { isOutputRef, isPlainObject } from "@procedures/client/browser";
 import { childPointer, type Binding, type IRNode, type ItemsSpec, type Pointer, type ProgramIR, type ReferenceNode, type ScopeFrame, type ScopeSnapshot } from "./ir.js";
 import type { Diagnostic } from "./diagnostics.js";
 import type { ProcedureFacts } from "./facts.js";
@@ -36,7 +35,7 @@ type Env = readonly Frame[] | undefined;
 export function resolveScopes(ir: ProgramIR, facts?: Pick<ProcedureFacts, "rawInput">): Diagnostic[] {
   const diagnostics = bindScopes(ir);
   const rawInput = facts ? (path: readonly string[]) => facts.rawInput(path as string[]) : undefined;
-  diagnostics.push(...nameDiagnostics(ir.program, { mode: ir.mode, base: ir.base, rawInput }));
+  for (const diagnostic of nameDiagnostics(ir.program, { mode: ir.mode, base: ir.base, rawInput })) diagnostics.push(diagnostic);
   return diagnostics;
 }
 
@@ -162,6 +161,8 @@ function visit(node: IRNode, env: Env, diagnostics: Diagnostic[]): void {
  * name is a warning.
  */
 function scanRaw(node: IRNode, env: Env, diagnostics: Diagnostic[]): void {
+  // An input with the fields of two objects has a place for each field
+  if (node.kind === "object") for (const entry of node.entries) scanRaw(entry.value, env, diagnostics);
   if (node.kind !== "literal") return;
   const seen = new Set<object>();
   const walk = (value: unknown, pointer: Pointer): void => {

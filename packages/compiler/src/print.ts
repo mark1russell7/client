@@ -3,12 +3,13 @@
  * the result of the compiler use it.
  */
 
+import { truncate } from "@mark1russell7/text/length";
 import type { Binding, IRNode, ItemsSpec, ProgramIR, ScopeSnapshot } from "./ir.js";
 
 function json(value: unknown): string {
   try {
     const text = JSON.stringify(value);
-    return text === undefined ? String(value) : text.length > 80 ? `${text.slice(0, 77)}...` : text;
+    return text === undefined ? String(value) : truncate(text, 80, { mark: "..." });
   } catch {
     return "<not JSON>";
   }

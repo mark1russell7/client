@@ -31,9 +31,6 @@ export const manifest: ExportsManifest = {
             "description": "The HTML, or `undefined` for a field that is not there."
           }
         },
-        "required": [
-          "html"
-        ],
         "additionalProperties": false
       },
       "output": {

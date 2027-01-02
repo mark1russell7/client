@@ -516,6 +516,7 @@ collectionTopicRule: .#collectionTopicRule
 collectionTopicTarget: .#collectionTopicTarget
 compareStorageValues: .#compareStorageValues
 compileSelector: .#compileSelector
+conditionTruth: .#conditionTruth
 conditionalProcedure: .#conditionalProcedure
 constantProcedure: .#constantProcedure
 cookiesOf: .#cookiesOf
@@ -584,6 +585,7 @@ getAllRuntimeProcedures: .#getAllRuntimeProcedures
 getErrorMetadata: .#getErrorMetadata
 getGlobalEventBus: .#getGlobalEventBus
 getMissingPaths: .#getMissingPaths
+getPath: .#getPath
 getProcedureProcedure: .#getProcedureProcedure
 getRefName: .#getRefName
 getRefWhen: .#getRefWhen
@@ -631,6 +633,7 @@ isLocalCredentials: .#isLocalCredentials
 isLoopbackAddress: .#isLoopbackAddress
 isLoopbackHost: .#isLoopbackHost
 isOpenWorld: .#isOpenWorld
+isOutputRef: .#isOutputRef
 isPatchOperations: .#isPatchOperations
 isPlainObject: .#isPlainObject
 isProcedureRef: .#isProcedureRef
@@ -654,6 +657,7 @@ ladder: .#ladder
 lastResortError: .#lastResortError
 lazySchema: .#lazySchema
 leasedCommand: .#leasedCommand
+listItems: .#listItems
 listProceduresProcedure: .#listProceduresProcedure
 liveTopic: .#liveTopic
 liveTopicTarget: .#liveTopicTarget
@@ -777,6 +781,7 @@ tracingInterceptor: .#tracingInterceptor
 tryCatchProcedure: .#tryCatchProcedure
 typed: .#typed
 typedAnySchema: .#typedAnySchema
+unknownNameError: .#unknownNameError
 untrustedFieldsOf: .#untrustedFieldsOf
 untrustedMarkOf: .#untrustedMarkOf
 untrustedText: .#untrustedText
@@ -1305,6 +1310,7 @@ collectionTopicRule: .#collectionTopicRule
 collectionTopicTarget: .#collectionTopicTarget
 compareStorageValues: .#compareStorageValues
 compileSelector: .#compileSelector
+conditionTruth: .#conditionTruth
 conditionalProcedure: .#conditionalProcedure
 constantProcedure: .#constantProcedure
 cookiesOf: .#cookiesOf
@@ -1372,6 +1378,7 @@ getAllRuntimeProcedures: .#getAllRuntimeProcedures
 getErrorMetadata: .#getErrorMetadata
 getGlobalEventBus: .#getGlobalEventBus
 getMissingPaths: .#getMissingPaths
+getPath: .#getPath
 getProcedureProcedure: .#getProcedureProcedure
 getRefName: .#getRefName
 getRefWhen: .#getRefWhen
@@ -1415,6 +1422,7 @@ isKnownErrorCode: .#isKnownErrorCode
 isLiteral: .#isLiteral
 isLocalCredentials: .#isLocalCredentials
 isOpenWorld: .#isOpenWorld
+isOutputRef: .#isOutputRef
 isPatchOperations: .#isPatchOperations
 isPlainObject: .#isPlainObject
 isProcedureRef: .#isProcedureRef
@@ -1438,6 +1446,7 @@ ladder: .#ladder
 lastResortError: .#lastResortError
 lazySchema: .#lazySchema
 leasedCommand: .#leasedCommand
+listItems: .#listItems
 listProceduresProcedure: .#listProceduresProcedure
 liveTopic: .#liveTopic
 liveTopicTarget: .#liveTopicTarget
@@ -1560,6 +1569,7 @@ tracingInterceptor: .#tracingInterceptor
 tryCatchProcedure: .#tryCatchProcedure
 typed: .#typed
 typedAnySchema: .#typedAnySchema
+unknownNameError: .#unknownNameError
 untrustedFieldsOf: .#untrustedFieldsOf
 untrustedMarkOf: .#untrustedMarkOf
 untrustedText: .#untrustedText
@@ -2113,6 +2123,7 @@ collectionTopicRule: .#collectionTopicRule
 collectionTopicTarget: .#collectionTopicTarget
 compareStorageValues: .#compareStorageValues
 compileSelector: .#compileSelector
+conditionTruth: .#conditionTruth
 conditionalProcedure: .#conditionalProcedure
 constantProcedure: .#constantProcedure
 coreModule: .#coreModule
@@ -2156,6 +2167,7 @@ forwardedModule: .#forwardedModule
 fromEnvelopeProgram: .#fromEnvelopeProgram
 fromJson: .#fromJson
 getAllRuntimeProcedures: .#getAllRuntimeProcedures
+getPath: .#getPath
 getProcedureProcedure: .#getProcedureProcedure
 getRefName: .#getRefName
 getRefWhen: .#getRefWhen
@@ -2183,6 +2195,7 @@ isExpectedVersion: .#isExpectedVersion
 isHandleRef: .#isHandleRef
 isLiteral: .#isLiteral
 isOpenWorld: .#isOpenWorld
+isOutputRef: .#isOutputRef
 isPatchOperations: .#isPatchOperations
 isPlainObject: .#isPlainObject
 isProcedureRef: .#isProcedureRef
@@ -2201,6 +2214,7 @@ keyToPath: .#keyToPath
 ladder: .#ladder
 lazySchema: .#lazySchema
 leasedCommand: .#leasedCommand
+listItems: .#listItems
 listProceduresProcedure: .#listProceduresProcedure
 loadAllIn: .#loadAllIn
 lookupOutputRef: .#lookupOutputRef
@@ -2282,6 +2296,7 @@ traceProcedure: .#traceProcedure
 tryCatchProcedure: .#tryCatchProcedure
 typed: .#typed
 typedAnySchema: .#typedAnySchema
+unknownNameError: .#unknownNameError
 untrustedFieldsOf: .#untrustedFieldsOf
 untrustedMarkOf: .#untrustedMarkOf
 untrustedText: .#untrustedText
@@ -5968,6 +5983,9 @@ export declare function compareStorageValues(a: unknown, b: unknown): number;
 ### .#compileSelector
 export declare function compileSelector(selector: StorageSelector, policy?: StorageQueryPolicy): (item: unknown) => boolean;
 
+### .#conditionTruth
+export declare function conditionTruth(condition: unknown): boolean;
+
 ### .#conditionalProcedure
 declare const conditionalProcedure: ConditionalProcedure;
 
@@ -6192,6 +6210,9 @@ export declare function getGlobalEventBus(options?: EventBusOptions): EventBus;
 ### .#getMissingPaths
 export declare function getMissingPaths(route: Route, registry: ProcedureRegistry): ProcedurePath[];
 
+### .#getPath
+export declare function getPath(obj: unknown, path: readonly string[]): unknown;
+
 ### .#getProcedureProcedure
 export declare const getProcedureProcedure: Procedure<ProcedureGetInput, {
     found: false;
@@ -6349,6 +6370,9 @@ export declare function isLoopbackHost(host: string): boolean;
 ### .#isOpenWorld
 export declare function isOpenWorld(effects: Effects | undefined): boolean;
 
+### .#isOutputRef
+export declare function isOutputRef(value: unknown): value is OutputRef;
+
 ### .#isPatchOperations
 export declare function isPatchOperations(fields: unknown): fields is StoragePatchOperations;
 
@@ -6429,6 +6453,9 @@ export declare function lazySchema<S extends object>(build: () => S): S;
 
 ### .#leasedCommand
 export declare function leasedCommand(lease: readonly [string, ...string[]] | undefined, command: string, args: readonly string[]): JobCommand;
+
+### .#listItems
+export declare function listItems(value: unknown): unknown[];
 
 ### .#listProceduresProcedure
 export declare const listProceduresProcedure: Procedure<ProcedureListInput, {
@@ -6829,6 +6856,9 @@ export declare function typed<T>(): ZodLikeSchema<T> & StandardSchemaV1<unknown,
 
 ### .#typedAnySchema
 export declare function typedAnySchema<T>(): ZodLike<T> & StandardSchemaV1<unknown, T>;
+
+### .#unknownNameError
+export declare function unknownNameError(text: string): Error;
 
 ### .#untrustedFieldsOf
 export declare function untrustedFieldsOf(procedure: AnyProcedure): readonly string[];
