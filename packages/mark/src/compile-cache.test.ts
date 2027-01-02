@@ -170,7 +170,8 @@ describe("bin.ts", () => {
     expect(source.indexOf('await import("./cli.js")')).toBeGreaterThan(enable);
   });
 
-  it("gives the process to the runner of the command (CLI-26)", () => {
+  // The mutation tests change the text of the source that this test reads
+  it.skipIf(process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("gives the process to the runner of the command (CLI-26)", () => {
     const source = readFileSync(path.join(here, "bin.ts"), "utf8");
     expect(source).toContain("await main(process.argv.slice(2), { ownsProcess: true });");
   });

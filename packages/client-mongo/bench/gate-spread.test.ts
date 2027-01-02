@@ -1,6 +1,7 @@
 /** The tests of the measures of a paired write child and of the spread of its cases. The times are data, so the tests do not depend on the computer. */
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { childRecords, pairedChildOrder, type ChildSource } from "@mark1russell7/rigor-bench";
 import { caseLevel, heldSlowdown, WRITE_CASES } from "./gate-verdict.js";
@@ -77,7 +78,7 @@ describe("the counts of the bursts of the paired children", () => {
   });
 
   it("starts the MongoDB of the writes with its files in memory in the job of the gate", () => {
-    const action = readFileSync(new URL("../../../.github/actions/store-gate-job/action.yml", import.meta.url), "utf8");
+    const action = readFileSync(join(import.meta.dirname, "..", "..", "..", ".github", "actions", "store-gate-job", "action.yml"), "utf8");
     expect(action).toMatch(/memory-files:\n {4}description: .+\n {4}default: writes\n/);
     expect(action).toMatch(/if: inputs\.memory-files == 'writes'\n +uses: \.\/\.github\/actions\/start-mongo\n +with:\n +name: mongo-writes\n +port: "27018"\n +memory-files: "1"/);
     expect(action).toContain("MONGO_WRITE_URL: ${{ inputs.memory-files == 'writes' && 'mongodb://localhost:27018/");

@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 import { checkFreshness, cronLines, DATA_STAMP_SCHEMA, parseDataStamps } from "@mark1russell7/site-pages";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { keysOfMarkdown } from "../../scripts/measured-blocks.ts";
@@ -14,10 +14,10 @@ import { keysOfPackages, missingKeys } from "../../scripts/measured-check.ts";
 import { fillMeasured, formatMs, formatNumber, joinStamps, MEASURED_LIMITS, readMeasured, stampOfPage } from "../../scripts/measured.ts";
 import { COMPILE_CACHE_KEYS, MEASURED_SCHEMA, type MeasuredRecord } from "../../scripts/measured-record.ts";
 
-const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
+const REPO = join(import.meta.dirname, "..", "..", "..", "..");
 const WORKFLOW = ".github/workflows/nightly.yml";
 // The list of the MongoDB numbers is a file of another package with no imports. A static import leaves the root folder of this package.
-const { SITE_NUMBERS, siteNumberName } = (await import(new URL("../../../client-mongo/bench/site-numbers.ts", import.meta.url).href)) as {
+const { SITE_NUMBERS, siteNumberName } = (await import(pathToFileURL(join(import.meta.dirname, "..", "..", "..", "client-mongo", "bench", "site-numbers.ts")).href)) as {
   readonly SITE_NUMBERS: readonly unknown[];
   readonly siteNumberName: (number: unknown) => string;
 };

@@ -5,7 +5,7 @@
  *   process tree, and the servers end with the host (deep dive WRP-4, WRP-10).
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -36,13 +36,13 @@ describe("vite.build", () => {
   }, 60_000);
 
   it("builds in the current folder when cwd is not given", async () => {
-    const saved = process.cwd();
-    process.chdir(app);
+    // A worker thread has no `chdir`, and the mutation lane runs the tests in one
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(app);
     try {
       const result = await viteBuild({});
       expect(result).toEqual({ success: true, outDir: join(app, "dist") });
     } finally {
-      process.chdir(saved);
+      cwd.mockRestore();
     }
   }, 60_000);
 

@@ -187,7 +187,8 @@ describe("the follow client of a page", () => {
     );
   });
 
-  it("uses nothing from outside its body, so a page can take its source as text", async () => {
+  // The mutation tests add calls to the source, so its text then uses names from outside its body
+  it.skipIf(process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("uses nothing from outside its body, so a page can take its source as text", async () => {
     const make = new Function(`return (${createPageFollow.toString()})`)() as typeof createPageFollow;
     const lives: boolean[] = [];
     const follow = make({

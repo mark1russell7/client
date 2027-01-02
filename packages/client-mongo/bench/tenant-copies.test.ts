@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SEPARATE_ARMS } from "./tenant-cases.js";
 import { copiesOf, swap } from "./tenant-copies.js";
 
-const source = readFileSync(new URL("../src/storage/document-storage.ts", import.meta.url), "utf8");
+const source = readFileSync(join(import.meta.dirname, "../src/storage/document-storage.ts"), "utf8");
 
 describe("the copies of the store of the suite tenant-separate", () => {
   it("finds each text that it changes in the source of this tree", () => {
