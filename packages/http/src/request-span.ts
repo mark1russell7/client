@@ -49,6 +49,19 @@ export interface SpannedRequest {
   readonly redirects: number;
   /** True when the URL has the origin of the first request of the call. */
   readonly firstOrigin: boolean;
+  /** The time of the start, before the look-up of the host. */
+  readonly from: SpanStart;
+}
+
+/** The start of a request on two clocks: the time of day for the span, and the steady clock for the duration. */
+export interface SpanStart {
+  readonly timeMs: number;
+  readonly steadyMs: number;
+}
+
+/** This function reads the two clocks. */
+export function spanStart(): SpanStart {
+  return { timeMs: Date.now(), steadyMs: performance.now() };
 }
 
 /** The span of one request. */
@@ -76,9 +89,9 @@ export function startRequestSpan(request: SpannedRequest): RequestSpan {
   };
   const parent = context.active();
   const more = request.redirects === 0 ? attributes : { ...attributes, "http.request.resend_count": request.redirects };
-  const span = trace.getTracer(REQUEST_SCOPE).startSpan(method, { kind: SpanKind.CLIENT, attributes: more }, parent);
+  const span = trace.getTracer(REQUEST_SCOPE).startSpan(method, { kind: SpanKind.CLIENT, attributes: more, startTime: request.from.timeMs }, parent);
   const active = trace.setSpan(parent, span);
-  const started = performance.now();
+  const started = request.from.steadyMs;
   let status: number | undefined;
   let ended = false;
   return {
@@ -89,7 +102,8 @@ export function startRequestSpan(request: SpannedRequest): RequestSpan {
       // A trace state belongs to its trace parent: the two come from one side
       if (headers["traceparent"] !== undefined) return { ...headers };
       const own = Object.entries(carrier).filter(([name]) => allowed.includes(name.toLowerCase()));
-      return { ...Object.fromEntries(own), ...headers };
+      const given = Object.entries(headers).filter(([name]) => name !== "tracestate" || !own.some(([key]) => key.toLowerCase() === "traceparent"));
+      return { ...Object.fromEntries(own), ...Object.fromEntries(given) };
     },
     answered(code) {
       status = code;

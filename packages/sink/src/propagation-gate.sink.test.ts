@@ -58,7 +58,7 @@ beforeAll(async () => {
   sink = await startFakeSink({ token: TOKEN, onRequest: reached });
   registry = createRegistry(
     createSinkModule({
-      fetch: createHostFetch({ allow: [`127.0.0.1:${sink.port}`], publicHosts: false }),
+      fetch: createHostFetch({ allow: [`127.0.0.1:${sink.port}`], publicHosts: false, requestSpans: false }),
       writeFetch: defaultSinkWriteFetch([`127.0.0.1:${sink.port}`]),
       noteHeaders: () => ({ authorization: `Bearer ${TOKEN}` }),
       silenceHeaders: () => ({ authorization: `Bearer ${TOKEN}` }),
@@ -97,11 +97,15 @@ describe("the telemetry of a request to the sink", () => {
     expect(client!.status.code).toBe(SpanStatusCode.UNSET);
     expect(spans.find((span) => span.name === "GET /api/chart-events")?.attributes["url.template"]).toBe("/api/chart-events");
 
+    // Each request has one client span and one value of the duration
+    expect(spans.filter((span) => span.kind === SpanKind.CLIENT).map((span) => span.name).sort()).toEqual(["GET /api/chart-events", "POST /api/annotations"]);
+
     // The sink gets the trace of the client span
     const traceparent = String(sink.seen[0]?.headers["traceparent"]);
     expect(traceparent).toBe(`00-${client!.spanContext().traceId}-${client!.spanContext().spanId}-01`);
 
     const points = (await capture.metricPoints()).filter((point) => point.name === SINK_REQUEST_DURATION);
+    expect(points).toHaveLength(2);
     expect(points.map((point) => point.attributes)).toEqual(
       expect.arrayContaining([
         { "http.request.method": "POST", "url.template": "/api/annotations", "server.address": "127.0.0.1", "server.port": sink.port, "http.response.status_code": 200 },

@@ -14,8 +14,8 @@ import { PassThrough, pipeline, type Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { ProcedurePath } from "@procedures/client";
 import { HttpError } from "./errors.js";
-import { startRequestSpan, type RequestSpan } from "./request-span.js";
-import { checkHost, DEFAULT_HOST_POLICY, type AllowedTarget, type HostPolicy } from "./policy.js";
+import { spanStart, startRequestSpan, type RequestSpan } from "./request-span.js";
+import { checkHost, DEFAULT_HOST_POLICY, isHostNotAllowed, type AllowedTarget, type HostPolicy } from "./policy.js";
 import type { CallScope } from "./scope.js";
 
 /** One mebibyte. */
@@ -318,7 +318,9 @@ function untilStopped<T>(promise: Promise<T>, scope: CallScope): Promise<T> {
 
 /** The code of a failure for the telemetry: the code of the error, for example `ECONNREFUSED` or `TIMEOUT`. */
 function failureCode(error: unknown): string {
-  const code = (error as { code?: unknown } | null | undefined)?.code;
+  const codeOf = (value: unknown): unknown => (value as { code?: unknown } | null | undefined)?.code;
+  // The error of a failed look-up has the code of the resolver in its cause
+  const code = codeOf(error) ?? codeOf((error as { cause?: unknown } | null | undefined)?.cause);
   return typeof code === "string" && code !== "" ? code : "_OTHER";
 }
 
@@ -349,14 +351,24 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
   let headers = { ...request.headers };
   const redirects: string[] = [];
   for (;;) {
-    // The look-up of the DNS has no signal: the stop of the scope ends the wait
-    const target = await untilStopped(
-      checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${url.href}`, { signal: scope.signal, remainingMs: scope.remainingMs }),
-      scope,
-    );
-    if (scope.reason !== undefined) throw scope.error();
+    // The span contains the look-up of the host
+    const spanned = { url, method, redirects: redirects.length, firstOrigin: url.origin === request.url.origin, from: spanStart() };
+    const startSpan = (): RequestSpan | undefined => (request.spans === false ? undefined : startRequestSpan(spanned));
+    let target: AllowedTarget;
+    try {
+      // The look-up of the DNS has no signal: the stop of the scope ends the wait
+      target = await untilStopped(
+        checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${url.href}`, { signal: scope.signal, remainingMs: scope.remainingMs }),
+        scope,
+      );
+      if (scope.reason !== undefined) throw scope.error();
+    } catch (error) {
+      // A host that the policy refuses is no request, so it has no span
+      if (!isHostNotAllowed(error)) startSpan()?.end(failureCode(error));
+      throw error;
+    }
     let response: IncomingMessage;
-    const span = request.spans === false ? undefined : startRequestSpan({ url, method, redirects: redirects.length, firstOrigin: url.origin === request.url.origin });
+    const span = startSpan();
     const sent = span === undefined ? headers : span.headers(headers);
     try {
       response = await send({ url, method, headers: sent, body, checks: request.checks }, target, scope);

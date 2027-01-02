@@ -144,6 +144,30 @@ describe("the client span", () => {
     expect(points.reduce((sum, point) => sum + (point.value as { count: number }).count, 0)).toBe(types.length);
   });
 
+  it("has an error for a host with no address, and for a look-up that is too slow", async () => {
+    const waitMs = 60;
+    const failing = httpSettings({
+      allow: ["gone.test", "slow.test"],
+      resolve: async (name) => {
+        if (name === "slow.test") return new Promise(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), { code: "ENOTFOUND" });
+      },
+    });
+    await expect(httpRequest({ url: "http://gone.test/" }, {}, failing)).rejects.toThrow("has no address (ENOTFOUND)");
+    await expect(httpRequest({ url: "http://slow.test:81/", timeoutMs: 50 }, {}, failing)).rejects.toMatchObject({ code: "TIMEOUT" });
+    const spans = await clientSpans();
+    expect(spans.map((span) => [span.attributes["server.address"], span.attributes["server.port"], span.attributes["error.type"], span.status.code])).toEqual([
+      ["gone.test", 80, "ENOTFOUND", SpanStatusCode.ERROR],
+      ["slow.test", 81, "TIMEOUT", SpanStatusCode.ERROR],
+    ]);
+    // The time of the look-up is a part of the span and of the duration. A timer can end one millisecond early
+    expect(secondsOf(spans[0]!)).toBeGreaterThanOrEqual((waitMs - 2) / 1000);
+    const points = await durations();
+    expect(points.map((point) => point.attributes["error.type"]).sort()).toEqual(["ENOTFOUND", "TIMEOUT"]);
+    for (const point of points) expect((point.value as { sum: number }).sum).toBeGreaterThan(0.04);
+  });
+
   it("contains the body of a whole response, and ends with the head of a stream", async () => {
     await httpRequest({ url: `${base}/slow-body` }, {}, settings);
     expect(secondsOf((await clientSpans())[0]!)).toBeGreaterThan(0.1);
@@ -196,5 +220,13 @@ describe("the trace headers", () => {
     const traceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
     await httpRequest({ url: `${base}/a`, headers: { Traceparent: traceparent } }, {}, settings);
     expect(at("/a")["traceparent"]).toBe(traceparent);
+  });
+
+  it("drop a trace state of the caller that has no trace parent", async () => {
+    await httpRequest({ url: `${base}/a`, headers: { TraceState: "other=1" } }, {}, settings);
+    expect(at("/a")).toHaveProperty("traceparent");
+    expect(at("/a")).not.toHaveProperty("tracestate");
+    await httpRequest({ url: `${base}/b`, headers: { traceparent: "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01", tracestate: "other=1" } }, {}, settings);
+    expect(at("/b")["tracestate"]).toBe("other=1");
   });
 });

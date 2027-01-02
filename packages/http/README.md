@@ -232,10 +232,11 @@ Each request on the network has one client span and one point of a histogram. A 
 | Histogram | `http.client.request.duration`, in seconds | The attributes of the span, without `http.request.resend_count`. |
 
 - The scope of the two signals is `@procedures/http`.
-- A status of 400 or more, and each failure, set `error.type` and the status of the span. A failure has its code, for example `ECONNREFUSED`, `TIMEOUT` or `RESPONSE_TOO_LARGE`.
+- A status of 400 or more, and each failure, set `error.type` and the status of the span. A failure has its code, for example `ENOTFOUND`, `ECONNREFUSED`, `TIMEOUT` or `RESPONSE_TOO_LARGE`.
+- The span contains the look-up of the host name. A host that the policy refuses gets no request, so it has no span.
 - No signal has the path or the query, because each can hold a token.
 - The span of `http.request` and `http.json` ends after the body. The span of a stream ends after the head of the response.
-- Each request carries the trace context of its span in `traceparent` and `tracestate`. A `traceparent` of the caller stays.
+- Each request carries the trace context of its span in `traceparent` and `tracestate`. A `traceparent` of the caller stays, with its `tracestate`.
 - The baggage goes only with an internal call, and only to the first origin. `withInternalCall()` of `@mark1russell7/otel-ts/context` marks an internal call.
 
 ## Errors

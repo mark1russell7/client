@@ -238,7 +238,7 @@ export interface SinkProceduresOptions {
   /**
    * The function that sends the request. The default is `defaultSinkFetch()`: only the sink on the loopback
    * addresses, at port 4328. A host with a sink on another port gives `createHostFetch({ allow: ["127.0.0.1:4400"],
-   * publicHosts: false })`.
+   * publicHosts: false, requestSpans: false })`. The procedures make the client span, so the fetch makes none.
    */
   readonly fetch?: SinkFetch | undefined;
   /**
