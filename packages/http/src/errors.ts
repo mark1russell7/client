@@ -25,14 +25,24 @@ export type HttpErrorCode =
   | "BAD_JSON"
   /** The content type of an event stream is not `text/event-stream`. */
   | "BAD_CONTENT_TYPE"
-  /** The connection failed: no answer, a reset, a TLS error. */
+  /** The body has a content encoding that the package cannot decode. */
+  | "BAD_ENCODING"
+  /** The connection failed: a host name with no address, no answer, a reset, a TLS error. */
   | "CONNECTION";
+
+/** The options of `HttpError`. */
+export interface HttpErrorOptions extends ErrorOptions {
+  /** The time of the `retry-after` header of the response, in milliseconds. */
+  readonly retryAfterMs?: number | undefined;
+}
 
 /** An error of an HTTP procedure. */
 export class HttpError extends Error {
   readonly code: HttpErrorCode;
   /** The status of the response, when the server answered. */
   readonly status?: number | undefined;
+  /** The time that the server asks a caller to wait, in milliseconds. An `HTTP_STATUS` error has it when the response has `retry-after`. */
+  readonly retryAfterMs?: number | undefined;
 
   override readonly name = "HttpError";
 
@@ -40,10 +50,11 @@ export class HttpError extends Error {
     code: HttpErrorCode,
     message: string,
     status?: number,
-    options?: ErrorOptions,
+    options?: HttpErrorOptions,
   ) {
     super(message, options);
     this.code = code;
     this.status = status;
+    this.retryAfterMs = options?.retryAfterMs;
   }
 }

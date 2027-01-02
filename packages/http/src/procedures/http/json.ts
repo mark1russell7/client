@@ -6,7 +6,7 @@
  */
 
 import { HttpError } from "../../errors.js";
-import { DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, excerpt, exchange, isOk, prepare, readBody, responseHeaders, type HttpSettings } from "../../exchange.js";
+import { bodyOf, checkEncoding, DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, excerpt, exchange, getOrPost, isOk, prepare, readBody, responseHeaders, statusFailure, type HttpSettings } from "../../exchange.js";
 import { CallScope, type ScopeContext } from "../../scope.js";
 import type { HttpJsonInput, HttpJsonOutput } from "../../types.js";
 
@@ -16,12 +16,11 @@ const PATH = ["http", "json"];
  * Send a GET or a POST of JSON and give the parsed JSON response
  */
 export async function httpJson(input: HttpJsonInput, ctx: ScopeContext = {}, settings: HttpSettings = DEFAULT_SETTINGS): Promise<HttpJsonOutput> {
-  const method = input.method ?? (input.json !== undefined ? "POST" : "GET");
-  if (method === "GET" && input.json !== undefined) throw new Error("http.json: a GET request has no body: use the method POST");
-  const body = input.json !== undefined ? Buffer.from(JSON.stringify(input.json), "utf8") : undefined;
+  const body = bodyOf({ json: input.json }, PATH, "json");
+  const method = getOrPost(input.method, body, PATH);
   const headers: Record<string, string> = { accept: "application/json" };
-  if (body !== undefined) headers["content-type"] = "application/json";
-  const prepared = prepare({ ...input, method }, PATH, settings, { headers, body });
+  if (body !== undefined) headers["content-type"] = body.type;
+  const prepared = prepare({ ...input, method }, PATH, settings, { headers, body: body?.bytes });
   const scope = new CallScope(PATH, ctx, { timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS });
   try {
     const opened = await exchange(prepared, settings.policy, scope);
@@ -29,10 +28,8 @@ export async function httpJson(input: HttpJsonInput, ctx: ScopeContext = {}, set
     const limit = Math.min(input.maxResponseBytes ?? settings.maxResponseBytes, settings.maxResponseBytes);
     const bytes = await readBody(opened.body, limit, scope, opened.response);
     const text = bytes.toString("utf8");
-    if (!isOk(status) && (input.failOnStatus ?? true)) {
-      const reason = opened.response.statusMessage ? ` ${opened.response.statusMessage}` : "";
-      throw new HttpError("HTTP_STATUS", `http.json: the server answered ${status}${reason}${text ? `: ${excerpt(text)}` : ""}`, status);
-    }
+    if (!isOk(status) && (input.failOnStatus ?? true)) throw statusFailure(opened, PATH, text);
+    if (bytes.length > 0) checkEncoding(opened, PATH);
     let data: unknown = null;
     if (text.trim() !== "") {
       try {

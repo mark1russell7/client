@@ -6,21 +6,12 @@
  */
 
 import { HttpError } from "../../errors.js";
-import { DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, exchange, isOk, prepare, readBody, responseHeaders, type HttpSettings } from "../../exchange.js";
+import { bodyOf, checkEncoding, DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, exchange, isOk, prepare, readBody, responseHeaders, type HttpSettings } from "../../exchange.js";
+import { inputError } from "../../faults.js";
 import { CallScope, type ScopeContext } from "../../scope.js";
 import type { HttpRequestInput, HttpRequestOutput } from "../../types.js";
 
 const PATH = ["http", "request"];
-
-/** The body of an input and its content type, or undefined. */
-function bodyOf(input: HttpRequestInput): { body: Buffer; type: string } | undefined {
-  const given = [input.body, input.json, input.bodyBase64].filter((value) => value !== undefined).length;
-  if (given > 1) throw new Error("http.request: give only one of body, json and bodyBase64");
-  if (input.body !== undefined) return { body: Buffer.from(input.body, "utf8"), type: "text/plain; charset=utf-8" };
-  if (input.json !== undefined) return { body: Buffer.from(JSON.stringify(input.json), "utf8"), type: "application/json" };
-  if (input.bodyBase64 !== undefined) return { body: Buffer.from(input.bodyBase64, "base64"), type: "application/octet-stream" };
-  return undefined;
-}
 
 /** The body of the response in the form of `responseType`. */
 function decode(bytes: Buffer, responseType: HttpRequestInput["responseType"], status: number): unknown {
@@ -40,19 +31,21 @@ function decode(bytes: Buffer, responseType: HttpRequestInput["responseType"], s
  */
 export async function httpRequest(input: HttpRequestInput, ctx: ScopeContext = {}, settings: HttpSettings = DEFAULT_SETTINGS): Promise<HttpRequestOutput> {
   const method = input.method ?? "GET";
-  const body = bodyOf(input);
+  const body = bodyOf(input, PATH, "body, json and bodyBase64");
   if (body !== undefined && (method === "GET" || method === "HEAD")) {
-    throw new Error(`http.request: a ${method} request has no body`);
+    throw inputError(PATH, `a ${method} request has no body`);
   }
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = body.type;
   if (input.responseType === "json") headers["accept"] = "application/json";
-  const prepared = prepare({ ...input, method }, PATH, settings, { headers, body: body?.body });
+  const prepared = prepare({ ...input, method }, PATH, settings, { headers, body: body?.bytes });
   const scope = new CallScope(PATH, ctx, { timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS });
   try {
     const opened = await exchange(prepared, settings.policy, scope);
     const limit = Math.min(input.maxResponseBytes ?? settings.maxResponseBytes, settings.maxResponseBytes);
     const bytes = await readBody(opened.body, limit, scope, opened.response);
+    // The form "bytes" is for a caller that reads the encoding itself
+    if (bytes.length > 0 && input.responseType !== "bytes") checkEncoding(opened, PATH);
     const status = opened.response.statusCode ?? 0;
     return {
       status,

@@ -41,7 +41,7 @@ export interface ProxyRefusal {
   readonly method: string;
   /** The target of the request: `host:port` for `CONNECT`, else the URL. */
   readonly target: string;
-  /** The reason of the refusal: the message of the host check. */
+  /** The reason of the refusal: the message of the host check, and for a name its refused addresses. Only the host gets it. */
   readonly reason: string;
 }
 
@@ -109,6 +109,12 @@ function endToEnd(headers: IncomingHttpHeaders): OutgoingHttpHeaders {
     if (!HOP_BY_HOP.has(name) && !named.has(name)) out[name] = value;
   }
   return out;
+}
+
+/** The framing of the body of a request. The proxy gives it again, because a `GET` or a `DELETE` of Node.js has no framing of its own. */
+function bodyFraming(headers: IncomingHttpHeaders): OutgoingHttpHeaders {
+  const coding = headers["transfer-encoding"];
+  return coding === undefined ? {} : { "transfer-encoding": coding };
 }
 
 /** The target of `CONNECT`: a host name, an IPv4 address or an IPv6 address in brackets, then a port. */
@@ -206,7 +212,8 @@ export async function startPolicyProxy(options: PolicyProxyOptions = {}): Promis
     } catch (error) {
       if (!isHostNotAllowed(error)) return { status: 502, message: NO_CONNECTION };
       // isHostNotAllowed gives true only for an InvocationError
-      const refusal: ProxyRefusal = { method, target, reason: (error as Error).message };
+      const { message, cause } = error as Error;
+      const refusal: ProxyRefusal = { method, target, reason: cause instanceof Error ? `${message}: ${cause.message}` : message };
       if (refusals.length < MAX_PROXY_REFUSALS) refusals.push(refusal);
       try {
         options.onRefusal?.(refusal);
@@ -287,7 +294,7 @@ export async function startPolicyProxy(options: PolicyProxyOptions = {}): Promis
       method,
       path: `${url.pathname}${url.search}`,
       // A proxy sends the host of the URL, not the host header of the request (RFC 9112, section 3.2.2)
-      headers: { ...endToEnd(request.headers), host: url.host },
+      headers: { ...endToEnd(request.headers), ...bodyFraming(request.headers), host: url.host },
       setHost: false,
       lookup: pinnedLookup(checked),
       // A connection of its own: a pooled socket could belong to another check

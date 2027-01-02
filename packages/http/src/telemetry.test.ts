@@ -11,10 +11,15 @@ import { createHttpModule } from "./module.js";
 /** A text of the caller that no telemetry can hold */
 const SECRET = "zq-private";
 
-const server = createServer((_request, response) => response.end(SECRET));
+/** The body of each answer: one JSON value, one line of NDJSON, or one event */
+const BODIES: Record<string, string> = { "/text": SECRET, "/json": JSON.stringify({ text: SECRET }), "/sse": `data: ${SECRET}\n\n` };
+const server = createServer((request, response) => {
+  const body = BODIES[request.url?.split("?")[0] ?? ""];
+  response.writeHead(body === undefined ? 500 : 200, { "content-type": "text/event-stream" }).end(body);
+});
 beforeAll(() => new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve)));
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
-const urlOf = (): string => `http://127.0.0.1:${(server.address() as AddressInfo).port}/text?q=${SECRET}`;
+const urlOf = (path: string): string => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}?q=${SECRET}`;
 
 describeCallTelemetry(
   { describe, it, beforeAll, afterAll, expect },
@@ -23,8 +28,13 @@ describeCallTelemetry(
     registry: createRegistry(createHttpModule({ allow: ["127.0.0.1"] })),
     capture: captureTelemetry(),
     cases: [
-      { path: ["http", "request"], input: () => ({ url: urlOf() }), secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },
-      { path: ["http", "request"], input: { url: `http://10.0.0.1/?q=${SECRET}` }, error: "FORBIDDEN" },
+      { path: ["http", "request"], input: () => ({ url: urlOf("/text") }), secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },
+      { path: ["http", "json"], input: () => ({ url: urlOf("/json") }), secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },
+      { path: ["http", "ndjson"], input: () => ({ url: urlOf("/json") }), secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },
+      { path: ["http", "sse"], input: () => ({ url: urlOf("/sse") }), secret: SECRET, output: (output) => expect(JSON.stringify(output)).toContain(SECRET) },
+      // The answer of the server, its status line and the URL are not in the telemetry of a failed call
+      { path: ["http", "json"], input: () => ({ url: urlOf("/missing") }), secret: SECRET, error: "HTTP_STATUS" },
+      { path: ["http", "request"], input: { url: `http://10.0.0.1/?q=${SECRET}` }, secret: SECRET, error: "FORBIDDEN" },
       { path: ["http", "request"], input: { url: 7 }, error: "VALIDATION_ERROR" },
     ],
   },

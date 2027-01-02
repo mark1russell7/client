@@ -21,15 +21,17 @@
  * signal of the caller aborts, the function throws the reason of the signal, as `fetch` does.
  */
 
+import { InvocationError } from "@procedures/client";
 import type { HttpModuleOptions } from "./module.js";
 import { httpSettings } from "./module.js";
-import { checkHost, hostNotAllowed, isHostNotAllowed, MAX_LOOPBACK_WAIT_MS, portOf } from "./policy.js";
+import { untilAborted, withCause } from "./faults.js";
+import { checkHost, hostNotAllowed, hostOf, isHostNotAllowed, MAX_LOOPBACK_WAIT_MS, parseHostEntry, portOf, urlListed } from "./policy.js";
 import { httpRequest } from "./procedures/http/request.js";
 
 /** The time before the limit of the caller that the new lookups keep free, in milliseconds. */
 const LOOKUP_MARGIN_MS = 1_000;
 
-/** The longest time of a request of `http.request`: the signal of the caller is the real limit. */
+/** The longest time of a request of `http.request`: the limits of the caller are the real ones. */
 const LONGEST_MS = 86_400_000;
 
 /** The options of one request. */
@@ -46,8 +48,9 @@ export interface HostFetchInit {
   /** The signal that stops the request. */
   readonly signal?: AbortSignal | undefined;
   /**
-   * The time limit that the signal has, in milliseconds. It does not stop the request. The new lookups after a loopback answer end
-   * before it, so the caller gets the refusal and not a time-out. The default is no limit.
+   * The time limit of the whole request, in milliseconds. At this time the fetch throws a `TimeoutError`, as a request with
+   * `AbortSignal.timeout()` does. The new lookups after a loopback answer end before it, so the caller gets the refusal and not a
+   * time-out. The default is no limit.
    */
   readonly timeoutMs?: number | undefined;
 }
@@ -63,52 +66,13 @@ export interface HostFetchOptions extends HttpModuleOptions {
   readonly readOnlyPost?: readonly string[] | undefined;
 }
 
-/** One entry of `readOnlyPost`. */
-interface PostEntry {
-  readonly hostname: string;
-  readonly port: number | undefined;
-}
-
-/** This function gives the host name of a URL without brackets and without a final dot, in lowercase. */
-function bareHostname(url: URL): string {
-  const name = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname;
-  return name.toLowerCase().replace(/\.$/, "");
-}
-
-/** This function parses one entry of `readOnlyPost`. A bad entry throws, so a host finds it at the start. */
-function parsePostEntry(text: string): PostEntry {
-  const entry = text.trim().toLowerCase();
-  const withPort = /^(.*[^:]):([0-9]{1,5})$/.exec(entry);
-  const head = withPort && (!withPort[1]!.includes(":") || withPort[1]!.endsWith("]")) ? withPort[1]! : entry;
-  const port = head === entry ? undefined : Number(withPort![2]);
-  let url: URL | undefined;
-  if (head !== "" && !/[*/@?#\\%\s]/.test(head)) {
-    try {
-      url = new URL(`http://${head.includes(":") && !head.startsWith("[") ? `[${head}]` : head}/`);
-    } catch {
-      url = undefined;
-    }
-  }
-  if (url === undefined || (port !== undefined && (port < 1 || port > 65535))) {
-    throw new Error(`The readOnlyPost entry "${text}" is not a host name or an IP address, with a port or without one`);
-  }
-  return { hostname: bareHostname(url), port };
-}
-
-/** True when an entry of the list names the host and the port of the URL. */
-function takesPost(entries: readonly PostEntry[], url: URL): boolean {
-  const hostname = bareHostname(url);
-  const port = portOf(url);
-  return entries.some((entry) => entry.hostname === hostname && (entry.port === undefined || entry.port === port));
-}
-
 /** The response of a request: the parts of a `Response` of `fetch` that the procedures use. */
 export interface HostFetchResponse {
   readonly ok: boolean;
   readonly status: number;
   /** The URL of the response: the last URL after the redirects. */
   readonly url: string;
-  /** The headers of the response, with names in lowercase. A header that repeats, for example `set-cookie`, is a list. */
+  /** The headers of the response, with names in lowercase. `set-cookie` is a list. Another header that repeats is one text, with a comma between its values. */
   readonly headers: Readonly<Record<string, string | readonly string[]>>;
   text(): Promise<string>;
   json(): Promise<unknown>;
@@ -152,7 +116,12 @@ const REQUEST_PATH = ["http", "request"];
  */
 export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { readonly check: HostFetchCheck } {
   const settings = httpSettings(options);
-  const postEntries = (options.readOnlyPost ?? []).map(parsePostEntry);
+  const postEntries = (options.readOnlyPost ?? []).map((entry) => parseHostEntry(entry, "readOnlyPost"));
+  /** This function refuses a POST to a host that is not in `readOnlyPost`. */
+  const checkPost = (target: URL): void => {
+    if (urlListed(postEntries, target)) return;
+    throw hostNotAllowed(REQUEST_PATH, `the host ${hostOf(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
+  };
   const check: HostFetchCheck = async (url, init = {}) => {
     let target: URL;
     try {
@@ -161,11 +130,10 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { r
       return;
     }
     if (target.protocol !== "http:" && target.protocol !== "https:") return;
-    if (init.method === "POST" && !takesPost(postEntries, target)) {
-      throw hostNotAllowed(REQUEST_PATH, `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
-    }
+    if (init.method === "POST") checkPost(target);
     try {
-      await checkHost(settings.policy, target, REQUEST_PATH, "the URL", { signal: init.signal, remainingMs: init.timeoutMs });
+      // A look-up of the DNS has no signal: the abort ends the wait
+      await untilAborted(checkHost(settings.policy, target, REQUEST_PATH, "the URL", { signal: init.signal, remainingMs: init.timeoutMs }), init.signal);
     } catch (error) {
       if (init.signal?.aborted) throw init.signal.reason;
       if (isHostNotAllowed(error)) throw error;
@@ -181,14 +149,13 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { r
       } catch (error) {
         throw new Error(`The URL ${JSON.stringify(url)} of the POST is not a URL`, { cause: error });
       }
-      if (!takesPost(postEntries, target)) {
-        throw hostNotAllowed(REQUEST_PATH, `the host ${bareHostname(target)}:${portOf(target)} takes no POST: it is not in readOnlyPost of createHostFetch`);
-      }
+      checkPost(target);
     }
     const { policy } = settings;
     const { loopbackWaitMs = MAX_LOOPBACK_WAIT_MS } = policy;
     // The least wait is 1 ms: with 0, the check writes no telemetry of a loopback answer
     const waitMs = init.timeoutMs === undefined ? loopbackWaitMs : Math.min(loopbackWaitMs, Math.max(1, init.timeoutMs - LOOKUP_MARGIN_MS));
+    const limitMs = init.timeoutMs === undefined ? undefined : Math.min(LONGEST_MS, Math.max(1, init.timeoutMs));
     let output;
     try {
       output = await httpRequest(
@@ -200,13 +167,17 @@ export function createHostFetch(options: HostFetchOptions = {}): HostFetch & { r
           // A POST stays on its host: the fetch gives the response of a redirect, and does not follow it
           ...(method === "POST" ? { redirect: "manual" as const } : {}),
           responseType: "text",
-          timeoutMs: LONGEST_MS,
+          timeoutMs: limitMs ?? LONGEST_MS,
         },
         { signal: init.signal },
         { ...settings, policy: { ...policy, loopbackWaitMs: waitMs } },
       );
     } catch (error) {
       if (init.signal?.aborted) throw init.signal.reason;
+      // The signal of AbortSignal.timeout() gives this error: a caller reads one kind of time-out
+      if (limitMs !== undefined && error instanceof InvocationError && error.code === "TIMEOUT") {
+        throw withCause(new DOMException(`The request took more than ${limitMs} ms (timeoutMs)`, "TimeoutError"), error);
+      }
       throw error;
     }
     const text = typeof output.body === "string" ? output.body : "";

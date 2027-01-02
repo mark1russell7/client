@@ -6,6 +6,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServer, type RequestListener } from "node:http";
 import { Socket, type AddressInfo } from "node:net";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { gzipSync } from "node:zlib";
 import type { Fault, FaultAction, FaultPoint } from "@mark1russell7/rigor-chaos";
 import { startFaultProxy } from "@mark1russell7/rigor-proxy";
@@ -248,5 +250,65 @@ describe("the fetch with no time limit on a faulty network", () => {
     const reason = new Error("the caller stopped");
     stop.abort(reason);
     expect(await failed).toBe(reason);
+  });
+});
+
+describe("the body of a request and of an answer", () => {
+  it("gives no body for HEAD, as the global fetch does", async () => {
+    const url = await serve((_request, response) => response.writeHead(200, { "content-length": "5" }).end());
+    for (const send of [fetch, longFetch]) {
+      const response = await send(url, { method: "HEAD" });
+      expect(response.body).toBeNull();
+      expect(response.headers.get("content-length")).toBe("5");
+    }
+  });
+
+  it("stops at the signal while it reads a request body that gives no part", async () => {
+    const url = await serve((_request, response) => response.end("ok"));
+    let stopped: unknown;
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => controller.enqueue(new Uint8Array([1])),
+      cancel: (reason) => void (stopped = reason),
+    });
+    const stop = new AbortController();
+    const reason = new Error("the caller stopped");
+    setTimeout(() => stop.abort(reason), 20);
+    expect(await errorOf(longFetch(url, { method: "POST", body, signal: stop.signal, duplex: "half" } as RequestInit))).toBe(reason);
+    expect(stopped).toBe(reason);
+  });
+
+  it("sends a request body that is a stream, and fails when the stream fails", async () => {
+    const got: string[] = [];
+    const url = await serve((request, response) => {
+      request.setEncoding("utf8").on("data", (text: string) => got.push(text));
+      request.on("end", () => response.end("ok"));
+    });
+    const streamOf = (fails: boolean): ReadableStream<Uint8Array> =>
+      new ReadableStream({
+        start: (controller) => {
+          controller.enqueue(Buffer.from("one "));
+          if (fails) return controller.error(new Error("no more"));
+          controller.enqueue(Buffer.from("two"));
+          controller.close();
+        },
+      });
+    await longFetch(url, { method: "POST", body: streamOf(false), duplex: "half" } as RequestInit);
+    expect(got.join("")).toBe("one two");
+    expect(await errorOf(longFetch(url, { method: "POST", body: streamOf(true), duplex: "half" } as RequestInit))).toMatchObject({ name: "TypeError", message: "fetch failed" });
+  });
+
+  it("closes the connection of a body that nobody can read any more", async () => {
+    setFlagsFromString("--expose_gc");
+    const collect = runInNewContext("gc") as () => void;
+    let gone = 0;
+    const url = await serve((_request, response) => {
+      response.once("close", () => (gone += 1));
+      response.writeHead(200).write("a part");
+    });
+    expect((await longFetch(url)).status).toBe(200);
+    await vi.waitFor(() => {
+      collect();
+      expect(gone).toBe(1);
+    }, { timeout: 4_000, interval: 50 });
   });
 });

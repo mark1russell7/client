@@ -3,6 +3,7 @@
  * lines, line ends and characters at each place.
  */
 
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { HttpError } from "./errors.js";
 import { ndjsonLines, sseEvents, type ServerSentEvent } from "./parsers.js";
@@ -111,5 +112,145 @@ describe("sseEvents", () => {
       for (;;) yield Buffer.alloc(1000, 0x61);
     };
     await expect(collect(sseEvents(endless(), 5000))).rejects.toBeInstanceOf(HttpError);
+  });
+
+  it("keeps the reconnection time of a block without data for the next event", async () => {
+    expect(await events("retry: 3000\n\ndata: a\n\ndata: b\n\n")).toEqual([
+      { event: "message", data: "a", retry: 3000 },
+      { event: "message", data: "b" },
+    ]);
+  });
+
+  it("ignores a reconnection time that is not a safe integer, and the stream goes on", async () => {
+    for (const time of ["9007199254740993", "9".repeat(400)]) {
+      expect(await events(`retry: ${time}\ndata: a\n\n`), time).toEqual([{ event: "message", data: "a" }]);
+    }
+    expect(await events("retry: 9007199254740991\ndata: a\n\n")).toEqual([{ event: "message", data: "a", retry: 9007199254740991 }]);
+  });
+
+  it("removes the byte order mark of text chunks, as it does of bytes", async () => {
+    const texts = async function* (): AsyncGenerator<string> {
+      yield* ["", "\uFEFFdata: a\n\n", "\uFEFFdata: b\n\n"];
+    };
+    // A mark after the start is a part of the name of the field
+    expect(await collect(sseEvents(texts(), 1000))).toEqual([{ event: "message", data: "a" }]);
+  });
+
+  it("counts the bytes of a part of a line as it counts the bytes of a complete line", async () => {
+    // 8 bytes of data in a line of 14 bytes
+    const text = "data: 12345678\n\n";
+    for (const [first, second] of splits(text)) expect(await collect(sseEvents(chunksOf(first, second), 8))).toEqual([{ event: "message", data: "12345678" }]);
+    for (const [first, second] of splits("data: 123456789\n\n")) {
+      await expect(collect(sseEvents(chunksOf(first, second), 8))).rejects.toMatchObject({ code: "EVENT_TOO_LARGE" });
+    }
+    // The value of another field has the same limit, in one chunk and in two
+    for (const [first, second] of splits("id: 123456789\ndata: a\n\n")) {
+      await expect(collect(sseEvents(chunksOf(first, second), 8))).rejects.toMatchObject({ code: "EVENT_TOO_LARGE" });
+    }
+  });
+
+  it("does not count a comment or an unknown field, in one chunk or in many", async () => {
+    const long = "c".repeat(100);
+    const text = `: ${long}\n${long}\nother: ${long}\ndata: a\n\n`;
+    for (const [first, second] of splits(text)) expect(await collect(sseEvents(chunksOf(first, second), 8))).toEqual([{ event: "message", data: "a" }]);
+  });
+
+  it("takes a CRLF whose bytes are in two chunks as one line end", async () => {
+    // Two line ends would be a blank line: two events and not one
+    expect(await collect(sseEvents(chunksOf("data: a\r", "\ndata: b\n\n"), 1000))).toEqual([{ event: "message", data: "a\nb" }]);
+  });
+});
+
+describe("the parsers at each cut and at the limit", () => {
+  /** The items before the end, and the code of the error. */
+  async function outcome<T>(items: AsyncIterable<T>): Promise<{ items: T[]; code: string | undefined }> {
+    const out: T[] = [];
+    try {
+      for await (const item of items) out.push(item);
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+      return { items: out, code: error.code };
+    }
+    return { items: out, code: undefined };
+  }
+
+  /** The bytes of a text in chunks. Each cut is a number that the length of the text brings into its range. */
+  function cutAt(text: string, cuts: readonly number[]): Uint8Array[] {
+    const bytes = Buffer.from(text);
+    const places = [0, ...cuts.map((cut) => cut % (bytes.length + 1)).sort((a, b) => a - b), bytes.length];
+    return places.slice(1).map((end, index) => bytes.subarray(places[index], end));
+  }
+
+  const cuts = fc.array(fc.nat(), { maxLength: 8 });
+  const limit = fc.integer({ min: 1, max: 12 });
+  const textOf = (...pieces: string[]) => fc.array(fc.constantFrom(...pieces), { maxLength: 30 }).map((list) => list.join(""));
+
+  it("gives the same events and the same error for each list of cuts", async () => {
+    const text = textOf("data: ", "data", ":", "id:", "event: ", "retry: 12", "\n", "\r", "\r\n", "\n\n", "é", "🎉", "a", " ", "\uFEFF", "other");
+    await fc.assert(
+      fc.asyncProperty(text, cuts, limit, async (stream, at, max) => {
+        const whole = await outcome(sseEvents(chunksOf(stream), max));
+        expect(await outcome(sseEvents(chunksOf(...cutAt(stream, at)), max))).toEqual(whole);
+      }),
+      { numRuns: 500 },
+    );
+  });
+
+  it("gives the same lines and the same error for each list of cuts", async () => {
+    const text = textOf("[1]", "\n", "\r\n", "\r", "é", "🎉", "a", " ", "\uFEFF", "12345");
+    await fc.assert(
+      fc.asyncProperty(text, cuts, limit, async (stream, at, max) => {
+        const whole = await outcome(ndjsonLines(chunksOf(stream), max));
+        expect(await outcome(ndjsonLines(chunksOf(...cutAt(stream, at)), max))).toEqual(whole);
+      }),
+      { numRuns: 500 },
+    );
+  });
+});
+
+describe("the work for one long line in small chunks", () => {
+  /** This function counts the characters and the bytes that the search functions get during the work. */
+  async function countWork(work: () => Promise<void>): Promise<number> {
+    let count = 0;
+    const restore: Array<() => void> = [];
+    const watch = <K extends string>(owner: Record<K, (...args: never[]) => unknown>, name: K, cost: (self: unknown, args: readonly unknown[]) => number): void => {
+      const original = owner[name];
+      restore.push(() => (owner[name] = original));
+      owner[name] = function (this: unknown, ...args: never[]): unknown {
+        count += cost(this, args);
+        return original.apply(this, args);
+      };
+    };
+    const ownSize = (self: unknown): number => (self as string).length;
+    const firstSize = (_self: unknown, args: readonly unknown[]): number => (args[0] as string).length;
+    watch(String.prototype, "charCodeAt", () => 1);
+    watch(String.prototype, "indexOf", ownSize);
+    watch(RegExp.prototype, "exec", firstSize);
+    watch(Buffer, "byteLength", firstSize);
+    watch(Buffer, "concat", (_self, args) => (args[0] as readonly Uint8Array[]).reduce((sum, part) => sum + part.length, 0));
+    watch(Buffer.prototype, "indexOf", ownSize);
+    try {
+      await work();
+    } finally {
+      for (const undo of restore) undo();
+    }
+    return count;
+  }
+
+  it.each(["sse", "ndjson"] as const)("grows as the line does in %s, not as its square", async (format) => {
+    const work = (size: number): Promise<number> => {
+      const line = Buffer.from(format === "sse" ? `data: ${"x".repeat(size)}\n\n` : `"${"x".repeat(size)}"\n`);
+      const chunks = async function* (): AsyncGenerator<Uint8Array> {
+        for (let at = 0; at < line.length; at += 16) yield line.subarray(at, at + 16);
+      };
+      return countWork(async () => {
+        let items = 0;
+        for await (const item of format === "sse" ? sseEvents(chunks(), 1_000_000) : ndjsonLines(chunks(), 1_000_000)) items += item === undefined ? 0 : 1;
+        if (items !== 1) throw new Error(`${items} items`);
+      });
+    };
+    const growth = (await work(8_000)) / (await work(2_000));
+    expect(growth).toBeGreaterThan(3);
+    expect(growth).toBeLessThan(5);
   });
 });
