@@ -1,6 +1,6 @@
 /**
- * The decisions of `HybridStorage` at the edges: the limits of the queue, the status, the equality of two values and the
- * options that the constructor refuses.
+ * The decisions of `HybridStorage` at the edges. They are the limits of the queue, the status, the equality of two values
+ * and the options that the constructor refuses.
  */
 
 import { describe, expect, it, vi } from "vitest";

@@ -935,8 +935,8 @@ function checkMaxOfflineOps(limit: number): number {
 }
 
 /**
- * This function gives the conflict policy. It throws for an unknown policy, and for `merge` without `mergeFn`: the first
- * conflict would stop each sync.
+ * This function gives the conflict policy. It throws for an unknown policy, and for `merge` without `mergeFn`, because
+ * the first conflict then stops each sync.
  */
 function checkPolicy(policy: ConflictResolution, mergeFn: HybridStorageOptions["mergeFn"]): ConflictResolution {
   if (!POLICIES.has(policy)) throw new TypeError(`Unknown conflictResolution ${JSON.stringify(policy)}: use local, remote, merge or error`);

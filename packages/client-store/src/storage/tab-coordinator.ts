@@ -188,8 +188,8 @@ export interface TabCoordinatorOptions<T> {
   rememberedWrites?: number;
 
   /**
-   * The lock manager. `null` sets the single mode. In the single mode, give each tab its own queue store: the tabs do
-   * not see each other, and the queue of one tab replaces the queue of another tab in the same store.
+   * The lock manager. `null` sets the single mode. In the single mode, give each tab its own queue store. The tabs do
+   * not see each other there, and the queue of one tab replaces the queue of another tab in the same store.
    * @default `navigator.locks`, when the browser has it
    */
   locks?: TabLockManagerLike | null;
@@ -388,8 +388,9 @@ interface SentBatch<T> {
    */
   readonly applied?: SnapshotSeqs | undefined;
   /**
-   * The time of the batch: the `wallClock` of `hybrid`, or else `Date.now()`. The tabs of a browser have one clock, so it gives the order of two writes when
-   * no tab had the write of the other one. A tab of an older release sends no time.
+   * The time of the batch: the `wallClock` of `hybrid`, or else `Date.now()`. The tabs of a browser have
+   * one clock. Thus it gives the order of two writes when no tab had the write of the other one. A tab of an older
+   * release sends no time.
    */
   readonly at?: number | undefined;
   /** True: the values of the leader for the ids that two tabs wrote at the same time. Many copies have them already. */

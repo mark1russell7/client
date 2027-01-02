@@ -1,6 +1,9 @@
 /**
- * Faults of the tabs of a browser: a close from a listener, a stolen lock, a read that fails, a value that does not
- * clone, two writes of the same time, and the limits of the memory of a tab.
+ * Faults of the tabs of a browser.
+ *
+ * - A listener closes the coordinator, or another page takes the lock.
+ * - A read of the local copy fails, or a value does not clone.
+ * - Two tabs write one id at the same time, or a tab writes more ids than it remembers.
  */
 
 import { describe, it, expect, vi } from "vitest";

@@ -84,8 +84,8 @@ export class MemoryQueueStore implements QueueStore {
 }
 
 /**
- * The ids that an operation changes ("*" for clear). An item can have the id "*" too: `touches` tells if an operation
- * changes an id, and the type of the operation tells if it is a clear.
+ * The ids that an operation changes ("*" for clear). An item can have the id "*" too. Thus `touches` tells if an
+ * operation changes an id, and the type of the operation tells if it is a clear.
  */
 export function idsOf(op: QueuedOperation): string[] {
   const data = op.data as { id?: string; ids?: string[]; items?: Array<[string, unknown]> };

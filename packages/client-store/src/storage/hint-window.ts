@@ -112,7 +112,7 @@ export function joinHints<T>(feed: RemoteChangeFeed<T>, options: JoinHintsOption
         });
         send(hint);
       };
-      /** Gives the joined hint before a delta. Without one, the window goes on. */
+      /** This function gives the joined hint before a delta. Without one, the window goes on. */
       const flush = (): void => {
         if (pending === undefined) return;
         const hint = take();
