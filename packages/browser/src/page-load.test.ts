@@ -201,6 +201,19 @@ describe("the dialogs of a page", () => {
     page.emit("Page.javascriptDialogOpening", { type: "alert" });
     expect(page.commands).toHaveLength(4);
   });
+
+  it("leaves no unhandled error when the browser stops before it takes the answer", async () => {
+    const unhandled: unknown[] = [];
+    const note = (error: unknown): void => void unhandled.push(error);
+    process.on("unhandledRejection", note);
+    const page = scripted();
+    page.emit("Page.javascriptDialogOpening", { type: "alert" });
+    page.crash();
+    await sleep(20);
+    process.off("unhandledRejection", note);
+    expect(page.commands).toHaveLength(1);
+    expect(unhandled).toEqual([]);
+  });
 });
 
 describe("PageWatch.spend", () => {
