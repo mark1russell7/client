@@ -65,7 +65,10 @@ describe("joinHints", () => {
     feed.listener!.onHint!(hint("0", "1", ["a"]));
     feed.listener!.onHint!(hint("1", "2", ["b"]));
     feed.listener!.onChanges({ since: "2", version: "3", full: false, changed: [], deleted: [] });
+    // The hint before the delta started a window: the next hints wait for its end
     feed.listener!.onHint!(hint("3", "4", ["a"]));
+    expect(log).toEqual(["hint 1", "hint 2", "changes 3"]);
+    await clock.advance(100);
     feed.listener!.onHint!(hint("4", "5", ["b"]));
     feed.listener!.onGap();
     feed.listener!.onHint!(hint("5", "6", ["a"]));
@@ -78,6 +81,16 @@ describe("joinHints", () => {
     await clock.advance(1000);
     expect(log.at(-1)).toBe("hint 8");
     expect(feed.listener).toBeUndefined();
+  });
+
+  it("a delta in a window without a joined hint does not end the window", async () => {
+    const { clock, feed, log } = setup();
+    feed.listener!.onHint!(hint("0", "1", ["a"]));
+    feed.listener!.onChanges({ since: "1", version: "2", full: false, changed: [], deleted: [] });
+    feed.listener!.onHint!(hint("2", "3", ["a"]));
+    expect(log).toEqual(["hint 1", "changes 2"]);
+    await clock.advance(100);
+    expect(log).toEqual(["hint 1", "changes 2", "hint 3"]);
   });
 
   it("a window of 0 and a listener without onHint use the feed directly", () => {

@@ -288,8 +288,12 @@ export class EventsChangeFeed<T> implements RemoteChangeFeed<T> {
       },
       onError: (error) => {
         if (stopped) return;
-        this.onError?.(error);
-        listener.onError?.(error);
+        // The storage first: an error of the function of the application does not hide the end of the feed from it
+        try {
+          listener.onError?.(error);
+        } finally {
+          this.onError?.(error);
+        }
       },
     };
     const unsubscribe = isSubscriber(this.source)

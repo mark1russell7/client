@@ -328,6 +328,16 @@ describe("EventsChangeFeed (CLI-15)", () => {
     expect(listener.log.map(([kind]) => kind)).toEqual(["changes", "gap", "changes", "error"]);
   });
 
+  it("tells the listener the end of the subscription, also when the function of the application throws", () => {
+    const source = new FakeSource();
+    const listener = recorder();
+    const feed = new EventsChangeFeed<Item>(source, { collection: "items", onError: () => { throw new Error("the log is down"); } });
+    feed.subscribe(listener);
+    const failure = Object.assign(new Error("gone"), { code: "TOPIC_CLEARED", retryable: false });
+    expect(() => source.options?.onError?.(failure as never)).toThrow("the log is down");
+    expect(listener.log).toEqual([["error", failure]]);
+  });
+
   it("needs a collection or a topic", () => {
     expect(() => new EventsChangeFeed<Item>(new FakeSource(), {})).toThrow(TypeError);
     expect(() => new EventsChangeFeed<Item>(new FakeSource(), { topic: "" })).toThrow(TypeError);

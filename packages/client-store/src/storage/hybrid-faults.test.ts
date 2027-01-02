@@ -7,7 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import { InMemoryStorage, type StorageChangeBatch } from "@procedures/collections";
 import { ms, seconds } from "@procedures/client";
 import { fakeClock } from "@mark1russell7/service/testing";
-import { HybridStorage, PendingWriteError, type DroppedWrite, type HybridStorageOptions, type RefusedWrite } from "./hybrid.js";
+import { HybridStorage, PendingWriteError, QueueStoreError, StorageClosedError, type DroppedWrite, type HybridStorageOptions, type RefusedWrite } from "./hybrid.js";
+import type { RemoteChangeListener } from "./feed.js";
 import { MemoryQueueStore } from "./queue.js";
 
 type Item = { id: string; n: number; rev?: string };
@@ -277,6 +278,322 @@ describe("the echo ledger", () => {
     await hybrid.syncFromRemote();
     expect(hybrid.getPendingOpsCount()).toBe(1);
     expect(await hybrid.get("a")).toEqual(item("a", 25, "L25"));
+    await hybrid.close();
+  });
+});
+
+/** A hold for the calls of one method: `hold()` waits until `open()`. */
+function valve(): { hold: () => Promise<void>; readonly waiting: () => number; close: () => void; open: () => void } {
+  let closed = false;
+  const waiters: (() => void)[] = [];
+  return {
+    hold: () => (closed ? new Promise((resolve) => waiters.push(resolve)) : Promise.resolve()),
+    waiting: () => waiters.length,
+    close: () => { closed = true; },
+    open: () => {
+      closed = false;
+      for (const resolve of waiters.splice(0)) resolve();
+    },
+  };
+}
+
+/** This function makes one method of a storage wait for a valve, after its work. */
+function held<K extends "get" | "getBatch" | "set">(storage: InMemoryStorage<Item>, method: K): ReturnType<typeof valve> {
+  const gate = valve();
+  const original = (storage[method] as (...args: unknown[]) => Promise<unknown>).bind(storage);
+  Object.assign(storage, {
+    [method]: async (...args: unknown[]) => {
+      const result = original(...args);
+      await gate.hold();
+      return result;
+    },
+  });
+  return gate;
+}
+
+describe("a newer write during a read or a send", () => {
+  it("keeps the newer write when a pull reads the local item", async () => {
+    const remote = new InMemoryStorage<Item>();
+    const local = new InMemoryStorage<Item>();
+    await remote.set("a", item("a", 1));
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, local });
+    await hybrid.syncFromRemote();
+    await remote.set("a", item("a", 2));
+    const gate = held(local, "get");
+    gate.close();
+    const pull = hybrid.syncFromRemote();
+    await vi.waitFor(() => expect(gate.waiting()).toBe(1));
+    await hybrid.set("a", item("a", 5));
+    gate.open();
+    await pull;
+    expect(await hybrid.get("a")).toEqual(item("a", 5));
+    expect(await remote.get("a")).toEqual(item("a", 5));
+    await hybrid.close();
+  });
+
+  it("keeps the newer write when a refusal reads the remote values", async () => {
+    const remote = new FlakyRemote();
+    await remote.set("a", item("a", 1));
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, mode: "write-back" });
+    await hybrid.set("a", item("a", 2));
+    const gate = held(remote, "getBatch");
+    gate.close();
+    vi.spyOn(remote, "set").mockRejectedValueOnce(coded("FORBIDDEN"));
+    const push = hybrid.syncToRemote();
+    await vi.waitFor(() => expect(gate.waiting()).toBe(1));
+    await hybrid.set("a", item("a", 3));
+    gate.open();
+    await push;
+    expect(await hybrid.get("a")).toEqual(item("a", 3));
+    expect(await remote.get("a")).toEqual(item("a", 3));
+    await hybrid.close();
+  });
+
+  it("keeps the newer write when a get reads the missing item from the remote", async () => {
+    const remote = new InMemoryStorage<Item>();
+    const hybrid = new HybridStorage<Item>(remote, quiet);
+    await remote.set("a", item("a", 1));
+    const gate = held(remote, "get");
+    gate.close();
+    const reading = hybrid.get("a");
+    await vi.waitFor(() => expect(gate.waiting()).toBe(1));
+    await hybrid.set("a", item("a", 2));
+    gate.open();
+    expect(await reading).toEqual(item("a", 1));
+    expect(await hybrid.get("a")).toEqual(item("a", 2));
+    await hybrid.close();
+  });
+
+  it("does not put an older item back when a clear came after the refused write", async () => {
+    const remote = new InMemoryStorage<Item>();
+    const hybrid = new HybridStorage<Item>(remote, quiet);
+    await hybrid.set("a", item("a", 1));
+    const refusal = Promise.withResolvers<void>();
+    const set = vi.spyOn(remote, "set").mockImplementation(() => refusal.promise);
+    const write = hybrid.set("a", item("a", 2));
+    await vi.waitFor(() => expect(set).toHaveBeenCalledTimes(1));
+    await hybrid.clear();
+    refusal.reject(coded("FORBIDDEN"));
+    await expect(write).rejects.toThrow("FORBIDDEN");
+    expect(await hybrid.getEntries()).toEqual([]);
+    await hybrid.close();
+  });
+});
+
+describe("the queue of the write-through mode", () => {
+  it("refuses and undoes a write when the remote is down and the queue is full", async () => {
+    const remote = new FlakyRemote();
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, maxOfflineOps: 1 });
+    const failure = coded("ECONNREFUSED");
+    remote.failure = failure;
+    await expect(hybrid.set("a", item("a", 1))).rejects.toBeInstanceOf(PendingWriteError);
+    await expect(hybrid.set("b", item("b", 1))).rejects.toBe(failure);
+    expect(await hybrid.getEntries()).toEqual([["a", item("a", 1)]]);
+    expect(hybrid.getPendingOpsCount()).toBe(1);
+    remote.failure = undefined;
+    await hybrid.close();
+  });
+
+  it("gives the queued write the version of the remote item that it changes", async () => {
+    const remote = new InMemoryStorage<Item>({ versionOf });
+    await remote.set("a", item("a", 1, "1"));
+    const queueStore = new MemoryQueueStore();
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, versionOf, queueStore });
+    await hybrid.syncFromRemote();
+    vi.spyOn(remote, "set").mockRejectedValueOnce(coded("ECONNREFUSED"));
+    await expect(hybrid.set("a", item("a", 2, "L"))).rejects.toBeInstanceOf(PendingWriteError);
+    expect(await queueStore.load()).toMatchObject([{ type: "set", base: [["a", "1"]] }]);
+    await hybrid.close();
+  });
+
+  it("writes the whole queue after a failed write of the queue store", async () => {
+    const queueStore = new MemoryQueueStore();
+    const hybrid = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...quiet, mode: "write-back", queueStore });
+    await hybrid.set("a", item("a", 1));
+    // The queue goes to the remote, and the store keeps the sent write
+    vi.spyOn(queueStore, "clear").mockRejectedValueOnce(new Error("the disk is full"));
+    await hybrid.syncToRemote();
+    expect(await queueStore.load()).toHaveLength(1);
+    await hybrid.set("b", item("b", 1));
+    expect(await queueStore.load()).toMatchObject([{ type: "set", data: { id: "b" } }]);
+    await hybrid.close();
+  });
+
+  it("refuses a loaded record that is not an operation", async () => {
+    const queueStore = new MemoryQueueStore();
+    queueStore.load = async () => [{ type: "set", data: { id: "a", value: 1 }, timestamp: 1 }, { type: "sett" }] as never;
+    const hybrid = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...quiet, queueStore });
+    const error = await hybrid.set("a", item("a", 1)).then(() => undefined, (reason: unknown) => reason);
+    expect(error).toBeInstanceOf(QueueStoreError);
+    expect((error as Error).cause).toMatchObject({ message: expect.stringContaining("record 1") });
+    await expect(hybrid.close()).resolves.toBeUndefined();
+  });
+
+  it("gives the errors of a closed storage and of a failed load a class and a code", async () => {
+    const queueStore = new MemoryQueueStore();
+    await queueStore.replace([{ type: "set", data: { id: "a", value: item("a", 1) }, timestamp: 1 }]);
+    const local = new InMemoryStorage<Item>();
+    vi.spyOn(local, "set").mockRejectedValue(new Error("read only"));
+    const broken = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...quiet, queueStore, local });
+    const error = await broken.getAll().then(() => undefined, (reason: unknown) => reason);
+    expect(error).toBeInstanceOf(QueueStoreError);
+    expect(error).toMatchObject({ code: "QUEUE_STORE", message: expect.stringContaining("local copy") });
+    await broken.close();
+    const closed = await broken.getAll().then(() => undefined, (reason: unknown) => reason);
+    expect(closed).toBeInstanceOf(StorageClosedError);
+    expect(closed).toMatchObject({ code: "STORAGE_CLOSED" });
+  });
+});
+
+describe("the calls of the remote", () => {
+  it("asks an old server for its changes only one time", async () => {
+    const remote = new InMemoryStorage<Item>();
+    const changes = vi.spyOn(remote, "getChangesSince").mockRejectedValue(coded("NOT_FOUND"));
+    const hybrid = new HybridStorage<Item>(remote, quiet);
+    await hybrid.syncFromRemote();
+    await remote.set("a", item("a", 1));
+    await hybrid.syncFromRemote();
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(await hybrid.getEntries()).toEqual([["a", item("a", 1)]]);
+    await hybrid.close();
+  });
+
+  it("joins the reads of one missing id, and gives each caller its own copy", async () => {
+    const remote = new FlakyRemote();
+    await remote.set("a", item("a", 1));
+    const hybrid = new HybridStorage<Item>(remote, quiet);
+    const [first, second] = await Promise.all([hybrid.get("a"), hybrid.get("a")]);
+    expect(first).toEqual(item("a", 1));
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+    expect(remote.calls.filter((call) => call === "get a")).toHaveLength(1);
+    await hybrid.close();
+  });
+
+  it("does not join a read that started before a local delete", async () => {
+    const remote = new InMemoryStorage<Item>();
+    await remote.set("a", item("a", 1));
+    const hybrid = new HybridStorage<Item>(remote, quiet);
+    const gate = held(remote, "get");
+    gate.close();
+    const older = hybrid.get("a");
+    await vi.waitFor(() => expect(gate.waiting()).toBe(1));
+    await hybrid.delete("a");
+    const newer = hybrid.get("a");
+    await vi.waitFor(() => expect(gate.waiting()).toBe(2));
+    gate.open();
+    expect(await older).toEqual(item("a", 1));
+    expect(await newer).toBeUndefined();
+    await hybrid.close();
+  });
+
+  it("reads an item that the local copy does not have before it tests an expected version", async () => {
+    const remote = new InMemoryStorage<Item>({ versionOf });
+    await remote.setBatch([["a", item("a", 1, "1")], ["b", item("b", 1, "1")], ["c", item("c", 1, "1")]]);
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, versionOf });
+    await hybrid.set("a", item("a", 2, "2"), { expectedVersion: "1" });
+    expect(await hybrid.delete("b", { expectedVersion: "1" })).toBe(true);
+    await hybrid.setBatch([["c", item("c", 2, "2")]], { expectedVersions: [["c", "1"]] });
+    await expect(hybrid.set("a", item("a", 3, "3"), { expectedVersion: "1" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(await remote.getEntries()).toEqual([["a", item("a", 2, "2")], ["c", item("c", 2, "2")]]);
+    await hybrid.close();
+  });
+
+  it("makes one pull for the deltas that come after a lost delta", async () => {
+    const remote = new InMemoryStorage<Item>();
+    const changes = vi.spyOn(remote, "getChangesSince");
+    let listener: RemoteChangeListener<Item> | undefined;
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, feed: { subscribe: (given) => { listener = given; return () => undefined; } } });
+    await hybrid.syncFromRemote();
+    await remote.set("a", item("a", 1));
+    changes.mockClear();
+    for (const n of [1, 2, 3, 4, 5]) listener!.onChanges({ since: `x${n}`, version: `x${n + 1}`, full: false, changed: [], deleted: [] });
+    await vi.waitFor(async () => expect(await hybrid.getEntries()).toEqual([["a", item("a", 1)]]));
+    await hybrid.syncToRemote();
+    expect(changes.mock.calls.length).toBeLessThanOrEqual(2);
+    await hybrid.close();
+  });
+});
+
+describe("the hooks and the clock", () => {
+  it("counts an error of a hook, and tells a failed read of the remote values", async () => {
+    const remote = new FlakyRemote();
+    const refusals: RefusedWrite[] = [];
+    const hybrid = new HybridStorage<Item>(remote, {
+      ...quiet, mode: "write-back",
+      onRefused: (refusal) => {
+        refusals.push(refusal);
+        throw new Error("the hook failed");
+      },
+    });
+    await hybrid.set("a", item("a", 1));
+    remote.failure = coded("FORBIDDEN");
+    await hybrid.syncToRemote();
+    expect(refusals).toMatchObject([{ ids: ["a"], restored: false }]);
+    expect((await hybrid.getMetadata()).stats?.["hookErrors"]).toBe(1);
+    remote.failure = undefined;
+    await hybrid.close();
+  });
+
+  it("takes the instants from the wall clock of the options", async () => {
+    const queueStore = new MemoryQueueStore();
+    const hybrid = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...quiet, mode: "write-back", queueStore, wallClock: { now: () => 1234 } });
+    await hybrid.set("a", item("a", 1));
+    expect(await queueStore.load()).toMatchObject([{ timestamp: 1234 }]);
+    await hybrid.syncFromRemote();
+    expect(hybrid.getStatus().lastSync).toBe(1234);
+    await hybrid.close();
+  });
+});
+
+describe("settleConflict ends a conflict of the policy error", () => {
+  /** A storage whose queued write of "a" meets a newer remote item, with a queued write of "b" behind it. */
+  async function conflicted(): Promise<{ remote: InMemoryStorage<Item>; hybrid: HybridStorage<Item>; drops: DroppedWrite[] }> {
+    const remote = new InMemoryStorage<Item>({ versionOf });
+    await remote.set("a", item("a", 1, "1"));
+    const drops: DroppedWrite[] = [];
+    const hybrid = new HybridStorage<Item>(remote, {
+      ...quiet, mode: "write-back", versionOf, conflictResolution: "error", onDropped: (drop) => { drops.push(drop); },
+    });
+    await hybrid.syncFromRemote();
+    await hybrid.set("a", item("a", 2, "L"));
+    await hybrid.set("b", item("b", 2, "L"));
+    await remote.set("a", item("a", 9, "9"));
+    await expect(hybrid.syncFromRemote()).rejects.toMatchObject({ ids: ["a"] });
+    await expect(hybrid.syncToRemote()).rejects.toMatchObject({ ids: ["a"] });
+    return { remote, hybrid, drops };
+  }
+
+  it.each([
+    ["remote" as const, item("a", 9, "9")],
+    ["local" as const, item("a", 2, "L")],
+    [{ value: item("a", 11, "M") }, item("a", 11, "M")],
+  ])("with the choice %j", async (choice, wanted) => {
+    const { remote, hybrid, drops } = await conflicted();
+    await hybrid.settleConflict("a", choice);
+    await hybrid.sync();
+    expect(await hybrid.get("a")).toEqual(wanted);
+    expect(await remote.getEntries()).toEqual([["a", wanted], ["b", item("b", 2, "L")]]);
+    expect(drops).toHaveLength(choice === "remote" ? 1 : 0);
+    expect(hybrid.getStatus().error).toBeUndefined();
+    await hybrid.close();
+  });
+
+  it("writes the local item when no write waits in the queue", async () => {
+    const remote = new InMemoryStorage<Item>();
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, conflictResolution: "error" });
+    await hybrid.set("a", item("a", 1));
+    await remote.set("a", item("a", 2));
+    await expect(hybrid.syncFromRemote()).rejects.toMatchObject({ ids: ["a"] });
+    await hybrid.settleConflict("a", "local");
+    expect(await remote.get("a")).toEqual(item("a", 1));
+    await hybrid.syncFromRemote();
+    await hybrid.close();
+  });
+
+  it("refuses a mode with no conflict", async () => {
+    const hybrid = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...quiet, mode: "local-only" });
+    await expect(hybrid.settleConflict("a", "local")).rejects.toThrow("local-only");
     await hybrid.close();
   });
 });
