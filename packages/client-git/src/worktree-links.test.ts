@@ -7,7 +7,7 @@ import { SpanStatusCode } from "@opentelemetry/api";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { gitWorktreeUnlink } from "./procedures/git/worktree/unlink.js";
 import { gitDirsOf } from "./procedures/git/files.js";
-import { gitDirOf, outsideLinks, removeLink, unlinkOutside, unlinkRefusal } from "./worktree-links.js";
+import { gitDirOf, outsideLinks, removeLink, unlinkOutside, UnlinkOutsideError, unlinkRefusal, type OutsideLink } from "./worktree-links.js";
 
 const capture = captureTelemetry();
 const container = (main: string): string => `${main}-wt`;
@@ -79,6 +79,53 @@ describe("the links of a worktree", () => {
     expect(outsideLinks(tree).map(({ path }) => path)).toEqual([join(tree, "node_modules", "gone"), join(tree, "node_modules", "left")]);
   });
 
+  it("keeps a link to an absent place in the tree, also through a second name of the tree", () => {
+    link(base, join(main, "alias"));
+    const alias = join(main, "alias", "app-wt", "one");
+    mkdirSync(join(tree, "node_modules"));
+    link(join(alias, "build", "later"), join(tree, "node_modules", "later"));
+    expect(outsideLinks(tree)).toEqual([]);
+    expect(unlinkRefusal(alias, { container: () => join(main, "alias", "no-folder") })).toBe(`${alias} is not in ${join(base, "no-folder")}, the folder of the worktrees of ${main}`);
+  });
+
+  it("removes a link of node_modules that git tracks too, and git brings it back", () => {
+    mkdirSync(join(tree, "node_modules"));
+    link(join(main, "node_modules", "left"), join(tree, "node_modules", "left"));
+    const git = (...args: string[]): void => void execFileSync("git", ["-C", tree, ...args], { stdio: "ignore" });
+    git("add", "-f", "node_modules/left");
+    expect(unlinkOutside(tree)).toMatchObject({ ok: true, removed: [{ path: join(tree, "node_modules", "left") }] });
+    git("checkout", "--", "node_modules/left");
+    expect(existsSync(join(tree, "node_modules", "left", "index.js"))).toBe(true);
+  });
+
+  it("tries each link when one stays, and the error has the removed links and the reason of the others", async (context) => {
+    context.skip(process.platform === "win32" || process.getuid?.() === 0, "the system does not refuse the removal of a link for this user");
+    const closed = join(tree, "a", "node_modules");
+    mkdirSync(closed, { recursive: true });
+    mkdirSync(join(tree, "b", "node_modules"), { recursive: true });
+    const target = join(main, "node_modules", "left");
+    const [stays, goes]: OutsideLink[] = [{ path: join(closed, "left"), target }, { path: join(tree, "b", "node_modules", "left"), target }] as const;
+    for (const each of [stays, goes]) link(each.target, each.path);
+    chmodSync(closed, 0o500);
+    const told: unknown[] = [];
+    let fault: unknown;
+    try {
+      unlinkOutside(tree, { report: (each, reason) => told.push([each, reason]) });
+    } catch (error) {
+      fault = error;
+    } finally {
+      chmodSync(closed, 0o700);
+    }
+    const reason = expect.stringMatching(/^EACCES: /) as string;
+    expect(fault).toBeInstanceOf(UnlinkOutsideError);
+    expect(fault).toMatchObject({ code: "EACCES", message: expect.stringContaining("1 of 2 links stay in the tree: EACCES: "), removed: [goes], failed: [{ ...stays, reason }] });
+    expect(told).toEqual([[stays, reason], [goes, undefined]]);
+    expect((await capture.spans())[0]).toMatchObject({ attributes: { "git.unlink.outcome": "failed", "error.type": "EACCES" } });
+    told.length = 0;
+    unlinkOutside(tree, { dryRun: true, report: (each) => told.push(each) });
+    expect(told).toEqual([stays]);
+  });
+
   it("is the work of git.worktree.unlink, with a path from the working folder and the refusal as an answer", () => {
     link(join(main, "node_modules"), join(tree, "node_modules"));
     const removed = [{ path: join(tree, "node_modules"), target: join(main, "node_modules") }];
@@ -103,6 +150,11 @@ describe("the links of a worktree", () => {
     mkdirSync(module);
     writeFileSync(join(module, ".git"), `gitdir: ${join(main, ".git", "modules", "module")}\n`);
     expect(unlinkRefusal(module)).toMatch(/is not a linked worktree/);
+    // The name of a submodule can have a folder with the name of the folder of the worktrees
+    const named = join(main, ".git", "modules", "worktrees", "module");
+    mkdirSync(named, { recursive: true });
+    writeFileSync(join(module, ".git"), `gitdir: ${named}\n`);
+    expect(unlinkRefusal(module)).toMatch(/is not a linked worktree/);
     expect(unlinkRefusal(join(base, "absent"))).toMatch(/does not exist/);
     link(tree, join(base, "alias"));
     expect(unlinkRefusal(join(base, "alias"))).toMatch(/is itself a link/);
@@ -112,8 +164,8 @@ describe("the links of a worktree", () => {
     expect((await capture.spans())[0]?.attributes).toEqual({ "git.unlink.outcome": "refused" });
   });
 
-  it("marks the span of a read that fails", async () => {
-    if (process.platform === "win32" || process.getuid?.() === 0) return;
+  it("marks the span of a read that fails", async (context) => {
+    context.skip(process.platform === "win32" || process.getuid?.() === 0, "the system does not refuse a read for this user");
     const closed = join(tree, "closed");
     mkdirSync(closed);
     chmodSync(closed, 0);
