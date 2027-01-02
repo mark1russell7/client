@@ -297,7 +297,9 @@ const found = address && locateAddress({ address, addresses: numbers.collection.
 ```
 
 - `parseStreetAddress` reads a house number with a hyphen, as `79-01` in Queens. With the option `numberWords`, "One Main Plaza" gives the number `1`.
-- `normalizeStreet` writes each street name in one form, so "St. Mark's Avenue" and "Saint Marks Ave" are equal. `STREET_WORDS` is the table of the street words of the United States. A caller gives a different table for a different country.
+- `normalizeStreet` writes each street name in one form, so "St. Mark's Avenue" and "Saint Marks Ave" are equal. A letter that is the name of a street stays a letter, so "E Street" and "East Street" are different.
+- `STREET_WORDS` is the table of the street words of the United States: the street types and the directions of [Publication 28](https://pe.usps.com/text/pub28/welcome.htm) of the postal service. It also has the ordinal numbers to 20. A caller gives a different table for a different country.
+- On a street with the numbers of Queens, the value of a number has the block and the house. Thus `79-01`, `79-40` and `81-01` have three places. On other streets, `5-7` is a range, and its value is 5.
 - `townBox` gives the box of the administrative boundaries with the name of a town, and the areas with its postal code.
 - An element with the street and the number gives the point. The result has the kind `match`, the ids of the elements, and their spread in metres.
 - Else the result has the kind `interpolation`. The function joins the ways of the street with `joinLines` of `@mark1russell7/geo`, and uses the line with the most known numbers.
