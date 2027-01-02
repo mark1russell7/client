@@ -128,6 +128,17 @@ export const FileType = {
 /** This type is the union of the values of `FileType`. */
 export type FileType = (typeof FileType)[keyof typeof FileType];
 
+/** The types of an entry in the list of `fs.readdir`. Only a list has the type `symlink`: `fs.stat` gives the type of the target. */
+export const EntryType = {
+  File: "file",
+  Directory: "directory",
+  Symlink: "symlink",
+  Other: "other",
+} as const;
+
+/** This type is the union of the values of `EntryType`. */
+export type EntryType = (typeof EntryType)[keyof typeof EntryType];
+
 export type ExistsOutput = {exists : false} | {exists : true, stats : StatOutput};
 
 // =============================================================================
@@ -206,8 +217,8 @@ export interface ReaddirEntry {
   name: string;
   /** Full path */
   path: string;
-  /** Type of the entry: file, directory, or other. A symlink has the type other. This is deprecated: a later release gives it the type symlink. */
-  type: FileType;
+  /** Type of the entry: file, directory, symlink, or other */
+  type: EntryType;
   /**
    * The stats, with `includeStats`. For a symlink, they are the stats of its target. An entry has none when the system does
    * not give them: a symlink with no target, an entry that went away, a refused access, or an entry outside the root.
@@ -451,7 +462,7 @@ export const ReaddirOutputSchema: z.ZodType<ReaddirOutput> = z.looseObject({
       z.looseObject({
         name: z.string().describe("The name of the entry"),
         path: z.string().describe("The full path of the entry"),
-        type: fileType,
+        type: z.enum(EntryType).describe("file, directory, symlink or other"),
         stats: StatOutputSchema.optional().describe("The stats, with includeStats"),
       })
     )
