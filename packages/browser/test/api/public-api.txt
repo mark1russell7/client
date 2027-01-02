@@ -61,6 +61,7 @@ RenderScreenshotBytesResult: .#RenderScreenshotBytesResult
 RenderScreenshotOptions: .#RenderScreenshotOptions
 RenderScreenshotResult: .#RenderScreenshotResult
 SCREENSHOT_EXTENSIONS: .#SCREENSHOT_EXTENSIONS
+SHOT_CLOSE_EVENT: .#SHOT_CLOSE_EVENT
 SHOT_IDLE_MS: .#SHOT_IDLE_MS
 SHOT_LOAD_MS: .#SHOT_LOAD_MS
 SHOT_SPAN_ATTRIBUTES: .#SHOT_SPAN_ATTRIBUTES
@@ -312,6 +313,7 @@ export interface HeadlessOptions extends FindBrowserOptions {
     readonly runner?: CommandRunner | undefined;
     readonly hostPolicy?: HostPolicy | undefined;
     readonly onHostRefusal?: ((refusal: ProxyRefusal) => void) | undefined;
+    readonly localFiles?: boolean | undefined;
 }
 
 ### .#LAUNCH_SPAN_ATTRIBUTES
@@ -450,6 +452,9 @@ export interface RenderScreenshotResult extends RenderResult {
 ### .#SCREENSHOT_EXTENSIONS
 export declare const SCREENSHOT_EXTENSIONS: Readonly<Record<ScreenshotFormat, string>>;
 
+### .#SHOT_CLOSE_EVENT
+export declare const SHOT_CLOSE_EVENT = "browser.close.failed";
+
 ### .#SHOT_IDLE_MS
 export declare const SHOT_IDLE_MS = 6000;
 
@@ -527,6 +532,7 @@ export interface ShotPage {
         timeout: number;
     }): Promise<void>;
     readonly on?: QuietPage["on"];
+    readonly url?: (() => string) | undefined;
     screenshot(options: {
         path: string;
         animations: "disabled";
@@ -619,7 +625,7 @@ export declare const pipeLauncher: BrowserLauncher;
 export declare function playwrightBrowsersFolder(options?: PlaywrightFolderOptions): string | undefined;
 
 ### .#policyProxyArgs
-export declare function policyProxyArgs(proxyUrl: string): string[];
+export declare function policyProxyArgs(proxyUrl: string, direct?: string): string[];
 
 ### .#profileNames
 export declare function profileNames(localState: unknown): Map<string, string>;
