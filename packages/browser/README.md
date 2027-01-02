@@ -147,7 +147,8 @@ The second step waits for the end of the browser, at most 5 seconds. Then it sto
 - An existing output file changes only after the check of the new file. Thus a failed render keeps an old output file.
 - Each render removes its temporary page and profile, also after an error. For a file that Windows holds, the removal tries again 3 times.
 - A host that a signal stops must first abort the `signal` of its renders and wait for their end. Otherwise the temporary profile stays in the temporary folder.
-- The browser starts with flags that stop its own traffic: the background services, the updates of components and the sync. A test of CI counts no request for a page with no request.
+- The browser starts with flags that stop a part of its own traffic: the background services, the updates of components and the sync.
+- The flags do not stop all of it. In a run of CI, Google Chrome still sent requests to `clients2.google.com`, `accounts.google.com`, `www.google.com` and `www.gstatic.com`. With `hostPolicy`, these requests go through the policy proxy, and the policy decides on each one.
 
 ### The result
 

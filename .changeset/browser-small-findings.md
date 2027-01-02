@@ -10,7 +10,7 @@ Repairs of the renders and of the session:
 - The option `timeout` has one rule in each render and in a session. 0 and `Infinity` are no limit, and a negative number is an error. A limit longer than 24.8 days does not end after 1 ms.
 - A browser that ends with any exit code and makes no file starts the next browser, also for a screenshot. When the second browser also fails, the error names the two browsers.
 - A page file that does not exist gives an error. Before, `renderScreenshot` gave a picture of the error page of the browser.
-- The browser sends no requests to the services of its maker during a render.
+- Three more flags stop the background services, the updates of components and the sync of the browser. The browser can still ask its maker for the time, the sign-in and the search.
 - A flag with a space before it does not go past the check of the proxy flags.
 - The raw connection keeps its work when a listener throws, and it stops the child processes of a browser that ended.
 

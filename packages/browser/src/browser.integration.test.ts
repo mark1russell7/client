@@ -4,7 +4,7 @@
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer, type RequestListener, type Server } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -26,7 +26,7 @@ const linuxCi = process.platform === "linux" && process.env["CI"] !== undefined;
 const extra = linuxCi || (process.platform !== "win32" && process.getuid?.() === 0) ? ["--no-sandbox"] : [];
 
 /** This function starts a server on this computer for one test, and gives its address. */
-async function serve(listener: RequestListener): Promise<{ address: string; port: number; server: Server; stop: () => Promise<void> }> {
+async function serve(listener: RequestListener): Promise<{ address: string; port: number; stop: () => Promise<void> }> {
   const server = createServer(listener);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
@@ -35,7 +35,7 @@ async function serve(listener: RequestListener): Promise<{ address: string; port
     await new Promise<void>((resolve) => server.close(() => resolve()));
   };
   onTestFinished(stop);
-  return { address: `http://127.0.0.1:${port}/`, port, server, stop };
+  return { address: `http://127.0.0.1:${port}/`, port, stop };
 }
 
 describe.skipIf(browser === undefined)("renderPdf with a real browser", () => {
@@ -198,16 +198,6 @@ describe.skipIf(browser === undefined)("a page of a server with a real browser",
       await session.printPdf({ html }, join(folder, "a.pdf"), { paper: { width: 4, height: 6 }, footer: '<span class="pageNumber" style="font-size: 10px"></span>' });
     });
     expect(readFileSync(join(folder, "a.pdf"), "latin1")).toMatch(/\/MediaBox\s*\[\s*0 0 288 432\s*\]/);
-  }, 120_000);
-
-  it("sends no request of the browser itself for a page with no request", async () => {
-    const hosts: string[] = [];
-    const { port, server } = await serve((request, response) => (hosts.push(request.url ?? ""), void response.writeHead(403).end()));
-    // A request over https comes as the method CONNECT
-    server.on("connect", (request, socket) => (hosts.push(request.url ?? ""), void socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")));
-    // The services of the browser start some time after its start, so the page waits 5 s
-    await renderPdf({ html: "<p>Blank</p>", waitFor: "performance.now() > 5000", folder: scratch(), args: [...extra, `--proxy-server=http://127.0.0.1:${port}`], timeout: 60_000 });
-    expect(hosts).toEqual([]);
   }, 120_000);
 
   // The load of a shared computer changes the times, so this test runs in CI only

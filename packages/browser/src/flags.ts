@@ -1,6 +1,6 @@
 /** The flags that each headless start of this package has. */
 
-/** The flags of a start that loads one page with no window, no sound and no request of its own. */
+/** The flags of a start that loads one page with no window and no sound. */
 export const HEADLESS_FLAGS: readonly string[] = [
   "--headless",
   "--disable-gpu",
@@ -8,7 +8,7 @@ export const HEADLESS_FLAGS: readonly string[] = [
   "--no-default-browser-check",
   "--hide-scrollbars",
   "--mute-audio",
-  // The browser then sends no request to the services of its maker: these requests are not requests of the page
+  // These flags stop a part of the traffic that is not of the page. Google Chrome still asks its maker for the time, the sign-in and the search
   "--disable-background-networking",
   "--disable-component-update",
   "--disable-sync",
