@@ -112,6 +112,8 @@ interface GitStatusInput {
   paths?: string[];
   /** `--untracked-files`: "no", "normal" (a new folder is one entry) or "all" (each file) */
   untrackedFiles?: "no" | "normal" | "all";
+  /** The start of the paths of the output: the top of the repository ("top", the default), or `cwd` ("cwd") */
+  pathsFrom?: "top" | "cwd";
 }
 
 interface GitStatusFile {
@@ -119,8 +121,13 @@ interface GitStatusFile {
   path: string;
   /** For a rename or a copy, the old path */
   from?: string;
-  status: "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "ignored";
+  /** `unmerged` is a file with a conflict */
+  status: "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "ignored" | "unmerged";
   staged: boolean;
+  /** The change in the index, when there is one */
+  index?: "modified" | "added" | "deleted" | "renamed" | "copied";
+  /** The change in the working tree, when there is one */
+  worktree?: "modified" | "added" | "deleted" | "renamed" | "copied";
 }
 
 interface GitStatusOutput {
@@ -148,6 +155,9 @@ const notes = await client.exec(["git", "status"], { cwd: "./my-repo", paths: ["
 - Without `paths` and `untrackedFiles`, the procedure starts the same git command as before.
 - After `--`, git reads each path as a pathspec. A path that starts with `-` is not an option.
 - Without `untrackedFiles: "all"`, git gives a new folder as one entry, for example `notes/`.
+- The paths of the output start at the top of the repository. The `paths` of `git.add` and `git.restore` start at `cwd`.
+- When `cwd` is a folder of the repository, use `pathsFrom: "cwd"`. Then `git.add` and `git.restore` can read the paths.
+- A file can have one change in the index and one in the working tree. `index` and `worktree` give both, and `status` gives the change in the index.
 
 #### `git.log`
 
@@ -436,6 +446,7 @@ await client.exec(["git", "commit"], { message: "ledger: the day", paths: ["ledg
 - With `paths`, a change of a tracked file counts, staged or not. When no tracked file of the paths changed, the output has `skipped: true`.
 - git does not commit an untracked file. Add a new file with `git.add` first.
 - git refuses `-a` with paths. Thus `all` and `paths` together give an error.
+- During a merge, a cherry-pick or a revert, the procedure always starts `git commit`. Thus it concludes a merge that keeps all of your files.
 
 #### `git.checkout`
 
@@ -498,6 +509,7 @@ interface GitPushInput {
 interface GitPushOutput {
   remote: string;
   branch: string;
+  /** The commits of the pushed branch that the remote did not have */
   commits: number;
 }
 ```
@@ -526,9 +538,9 @@ Pull changes from remote repository.
 
 ```typescript
 interface GitPullInput {
-  /** Remote name (default: origin) */
+  /** Remote name (default: the remote of the upstream, or origin) */
   remote?: string;
-  /** Branch to pull (default: current branch) */
+  /** Branch of the remote (default: the upstream, or the branch with the same name) */
   branch?: string;
   /** Rebase instead of merge (default: false) */
   rebase?: boolean;
@@ -538,11 +550,22 @@ interface GitPullInput {
 
 interface GitPullOutput {
   remote: string;
+  /** The branch of the remote */
   branch: string;
+  /** The commits of the remote that the branch did not have */
   commits: number;
+  /** True when the branch moved to the commit of the remote, with no merge commit */
   fastForward: boolean;
+  /** True when the pull stopped on conflicts */
+  conflict?: boolean;
+  /** The files with conflicts */
+  conflicts?: string[];
 }
 ```
+
+- A pull that stops on conflicts is a result, not an error, as for `git.merge`.
+- After the conflicts of a merge, resolve them and call `git.commit`, or call `git.merge.abort`. After a rebase, use `git.rebase.continue` or `git.rebase.abort`.
+- On a detached `HEAD` there is no upstream. Then give the `branch`.
 
 #### `git.fetch`
 
@@ -649,6 +672,10 @@ interface GitRemoteSetInput {
 
 These procedures return boolean predicates useful for conditional logic.
 
+- Each one reads the whole repository, also when `cwd` is a folder in it.
+- Outside a repository, the value is `false`. `git.isClean` gives the error of git there.
+- When git cannot read the repository, the procedure gives the error of git. An example is a damaged index.
+
 #### `git.hasChanges`
 
 Check if there are any changes (unstaged, staged, or untracked).
@@ -736,6 +763,8 @@ interface GitStashListOutput {
 }
 ```
 
+An empty list means that there are no stashes. When git fails, for example outside a repository, the procedure gives the error of git.
+
 #### `git.stash.push`
 
 Save changes to stash.
@@ -788,6 +817,8 @@ interface GitStashPopOutput {
   dropped: boolean;
   /** Whether there was a merge conflict */
   conflict?: boolean;
+  /** The error of git, when it is no conflict */
+  error?: string;
 }
 ```
 
@@ -811,6 +842,8 @@ interface GitStashApplyOutput {
   ref: string;
   /** Whether there was a merge conflict */
   conflict?: boolean;
+  /** The error of git, when it is no conflict */
+  error?: string;
 }
 ```
 
@@ -832,6 +865,8 @@ interface GitStashDropOutput {
   dropped: boolean;
   /** Stash reference that was dropped */
   ref: string;
+  /** The error of git, when the stash was not dropped */
+  error?: string;
 }
 ```
 
@@ -948,6 +983,7 @@ Each procedure takes `cwd`, the folder of the repository. A value that starts wi
 - `git.tag.add` and `git.branch.add` never move a ref. An existing tag or branch is an error.
 - `git.branch.delete` and `git.tag.delete` give the deleted hash. `git.branch.add` with it makes the branch again.
 - `git.branch.list` works in a repository without commits. Then `branches` is empty and `current` is the branch that `HEAD` names.
+- `git.branch.list` gives branches only. A detached `HEAD` and `refs/remotes/origin/HEAD` are not in the list.
 
 ```typescript
 const merge = await client.exec(["git", "merge"], { ref: "feature", cwd: "./repo" });
@@ -1100,14 +1136,14 @@ These entries register no procedures. A tool uses them when it commits its own f
 |---|---|
 | `@procedures/git/objects` | `readObjects` and `readObjectsSync` read many objects with one start of git. `catFileReader` reads the output in chunks, with no buffer limit. |
 | `@procedures/git/work-files` | `headBlobs` records the base of each work file. `workOntoHead` merges the work file with a newer `HEAD` before a commit. `setAside` copies a file with a conflict to an archive. |
-| `@procedures/git/ask` | `askGit` asks git a question. Its end is `yes` with the output, `no`, or `fault` with the cause. `isGitAnswer` is the rule for a "no". |
+| `@procedures/git/ask` | `askGit` asks git a question. Its end is `yes` with the output, `no`, or `fault` with the cause. `isGitAnswer` is the rule for a "no". A repository that is there and that git cannot read is a `fault`. |
 | `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
 | `@procedures/git/change-notes` | `oldestChangeNote` gives the change note that waits the longest for a release, with its age. It has no I/O. `readChangeNotes` reads the notes of a branch from git. |
 | `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
 | `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |
 | `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
 | `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
-| `@procedures/git/push-remote` | `pushRepo` gives the GitHub repository that a `git push` in a folder goes to, with no credential of the URL. `gitHubRepoOf` reads the URL of a remote. `ownerRepoOf` reads a value that a person typed, for example the value of `gh --repo`. |
+| `@procedures/git/push-remote` | `pushRepo` gives the GitHub repository that a `git push` in a folder goes to, with no credential of the URL. It gives nothing when git cannot tell it. `gitHubRepoOf` reads the URL of a remote, in each form that GitHub takes. `ownerRepoOf` reads a value that a person typed, for example the value of `gh --repo`. |
 | `@procedures/git/worktree-links` | `unlinkOutside` removes the links of a worktree that go into a different checkout. Use it before a recursive delete of the worktree. |
 
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
@@ -1404,7 +1440,8 @@ The entry `@procedures/git/repo-files` reads the facts of a repository from the 
 
 - `GitRepoFiles` reads the refs, the loose objects and the pack files with their deltas. `unpushed(commit)` counts the commits on no remote, as `git rev-list --count <commit> --not --remotes` does.
 - `worktreesFromFiles(main, repo, files)` gives the worktrees, as `git worktree list --porcelain` gives them.
-- `cleanFromFiles(tree, repo, files)` tells if a linked tree is clean, as `git status --porcelain` gives no line. It reads the index and the rules of each `.gitignore` file.
+- `cleanFromFiles(tree, repo, files)` tells if a linked tree is clean, as `git status --porcelain` gives no line. It reads the index and the rules of each `.gitignore` file. It gives `null` when a file outside the sparse checkout is present.
+- `refs(prefix)` gives each ref with its commit. A loose ref file takes the place of its old line in `packed-refs`.
 - `parseIndex(bytes)` reads the index of git, versions 2, 3 and 4. `applyDelta(base, delta)` applies a delta of a pack.
 
 Each read gives a fact only when it is sure. Otherwise it gives `null`, and the caller asks git. A test compares each fact with the answer of git.

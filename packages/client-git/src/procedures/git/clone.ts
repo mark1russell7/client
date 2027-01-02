@@ -4,9 +4,10 @@
  * Clone repository
  */
 
-import { join, basename } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { gitArg } from "./args.js";
 import { git, type GitContext } from "./run.js";
+import { currentBranch } from "./refs.js";
 import { remoteUrlUnderGitLimits } from "./limits.js";
 import { pathInGitRoot, remoteUrlInGitRoot } from "./root.js";
 import type { GitCloneInput, GitCloneOutput } from "../../types.js";
@@ -19,7 +20,8 @@ export async function gitClone(input: GitCloneInput, ctx: GitContext = {}): Prom
 
   // Determine destination directory
   const destDir = dest || basename(url, ".git").replace(/\.git$/, "");
-  const fullPath = cwd ? join(cwd, destDir) : destDir;
+  // git reads the folder from `cwd`, and an absolute folder as it is
+  const fullPath = cwd && !isAbsolute(destDir) ? join(cwd, destDir) : destDir;
   // Under a root, the folder of the clone is in the root, also when it comes from the URL ("..")
   await pathInGitRoot(fullPath);
   remoteUrlUnderGitLimits(remoteUrlInGitRoot(url));
@@ -31,8 +33,8 @@ export async function gitClone(input: GitCloneInput, ctx: GitContext = {}): Prom
 
   await git(args, { cwd, signal: ctx.signal });
 
-  // Get the branch that was checked out
-  const clonedBranch = (await git(["rev-parse", "--abbrev-ref", "HEAD"], { cwd: fullPath, signal: ctx.signal })).trim();
+  // The branch that HEAD names. A clone of a repository with no commit has one too, and there `git rev-parse HEAD` fails.
+  const clonedBranch = await currentBranch({ cwd: fullPath, signal: ctx.signal });
 
   return { path: fullPath, branch: clonedBranch };
 }

@@ -9,8 +9,9 @@
  * so a path with a space kept its quotes, and a rename gave the text "old -> new" as the path.
  */
 
+import { posix } from "node:path";
 import { git, zFields, type GitContext } from "./run.js";
-import { classifyStatus as classify } from "./porcelain.js";
+import { changesOf, classifyStatus } from "./porcelain.js";
 import type { GitStatusInput, GitStatusOutput, GitStatusFile } from "../../types.js";
 
 /** The text after the first `count` space-separated fields of a line. */
@@ -20,8 +21,18 @@ function afterFields(line: string, count: number): string {
   return line.slice(at);
 }
 
+/** This function gives the state of a tracked file from its two status letters. */
+const classify = (xy: string): Omit<GitStatusFile, "path" | "from"> => ({ ...classifyStatus(xy), ...changesOf(xy) });
+
+/** This function gives a path from the top of the repository as a path from the folder `prefix` of it. It keeps the end slash of a folder. */
+function fromPrefix(prefix: string, path: string): string {
+  const relative = posix.relative(`/${prefix}`, `/${path}`);
+  return `${relative === "" ? "." : relative}${path.endsWith("/") ? "/" : ""}`;
+}
+
 /**
  * This function gives the git status. With `paths`, it gives only the files of those pathspecs.
+ * With `pathsFrom: "cwd"`, the paths of the output start at `cwd`, as git.add and git.restore read them.
  * With `untrackedFiles`, git lists the untracked files in that mode: "all" lists each file of a
  * new folder.
  */
@@ -65,7 +76,7 @@ export async function gitStatus(input: GitStatusInput, ctx: GitContext = {}): Pr
       // An unmerged path: u XY sub m1 m2 m3 mW h1 h2 h3 path
       const xy = field.slice(2, 4);
       const path = afterFields(field, 10);
-      files.push({ path, status: "modified", staged: false });
+      files.push({ path, ...classifyStatus(xy) });
       lines.push(`${xy} ${path}`);
     } else if (field.startsWith("? ")) {
       const path = field.slice(2);
@@ -75,6 +86,15 @@ export async function gitStatus(input: GitStatusInput, ctx: GitContext = {}): Pr
       const path = field.slice(2);
       files.push({ path, status: "ignored", staged: false });
       lines.push(`!! ${path}`);
+    }
+  }
+
+  if (input.pathsFrom === "cwd") {
+    // The folder of `cwd` from the top, with an end slash. It is empty at the top
+    const prefix = (await git(["rev-parse", "--show-prefix"], { cwd: input.cwd, signal: ctx.signal })).replace(/\r?\n$/, "");
+    for (const file of files) {
+      file.path = fromPrefix(prefix, file.path);
+      if (file.from !== undefined) file.from = fromPrefix(prefix, file.from);
     }
   }
 

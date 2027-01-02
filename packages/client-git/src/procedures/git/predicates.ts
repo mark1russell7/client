@@ -5,7 +5,7 @@
  * These return true/false based on git repository state.
  */
 
-import { ASK_ENV, isGitAnswer } from "../../ask.js";
+import { ASK_ENV, isGitAnswer, questionFolder } from "../../ask.js";
 import { git, GitError, type GitContext } from "./run.js";
 
 export interface GitPredicateInput {
@@ -19,14 +19,17 @@ export interface GitPredicateOutput {
 }
 
 /**
- * The output of a git command, or null when git fails (for example outside a repository).
- * An aborted signal still throws. A "no" of git, for example a branch with no upstream, gives its span no error.
+ * The output of a git command, or null when the answer of git is "no": a folder in no repository, or a branch with no
+ * upstream. Such a "no" gives its span no error. Each other failure throws, for example a damaged index or a repository of
+ * another user: then the state is not known, and "no changes" is not true.
  */
 async function gitOrNull(args: string[], cwd: string | undefined, ctx: GitContext): Promise<string | null> {
+  const folder = await questionFolder(args, cwd);
+  const isAnswer = (result: { readonly exitCode: number; readonly stderr: string }): boolean => isGitAnswer(result, folder);
   try {
-    return (await git(args, { cwd, signal: ctx.signal, env: { ...ASK_ENV }, isAnswer: isGitAnswer })).trim();
+    return (await git(args, { cwd, signal: ctx.signal, env: { ...ASK_ENV }, isAnswer })).trim();
   } catch (error) {
-    if (error instanceof GitError) return null;
+    if (error instanceof GitError && isAnswer(error)) return null;
     throw error;
   }
 }
@@ -61,8 +64,8 @@ export async function gitHasUnstagedChanges(input: GitPredicateInput, ctx: GitCo
  * Check if there are any untracked files
  */
 export async function gitHasUntrackedFiles(input: GitPredicateInput, ctx: GitContext = {}): Promise<GitPredicateOutput> {
-  // List untracked files only
-  const untracked = await gitOrNull(["ls-files", "--others", "--exclude-standard"], input.cwd, ctx);
+  // List untracked files only. ":/" is the top of the repository: without it, git lists only the folder of `cwd`
+  const untracked = await gitOrNull(["ls-files", "--others", "--exclude-standard", "--", ":/"], input.cwd, ctx);
   return { value: untracked !== null && untracked.length > 0 };
 }
 

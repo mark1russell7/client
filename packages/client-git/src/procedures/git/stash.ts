@@ -50,15 +50,8 @@ function stashRef(index: number | undefined): string {
 export async function gitStashList(input: GitStashListInput, ctx: GitContext = {}): Promise<GitStashListOutput> {
   const cwd = input.cwd || process.cwd();
 
-  let output: string;
-  try {
-    // Get stash list with format: stash@{n}: WIP on branch: message
-    output = await git(["stash", "list", "--format=%H%x00%gd%x00%gs"], { cwd, signal: ctx.signal });
-  } catch (error) {
-    // No stashes or not a git repo
-    failure(error);
-    return { stashes: [], count: 0 };
-  }
+  // A repository with no stash gives an empty output. Each failure of git goes to the caller: it is no empty list.
+  const output = await git(["stash", "list", "--format=%H%x00%gd%x00%gs"], { cwd, signal: ctx.signal });
 
   const stashes: GitStashEntry[] = [];
   for (const line of output.split("\n").filter(Boolean)) {
@@ -143,8 +136,7 @@ export async function gitStashPop(input: GitStashPopInput, ctx: GitContext = {})
     if (isConflict(error)) {
       return { applied: false, ref, dropped: false, conflict: true };
     }
-    failure(error);
-    return { applied: false, ref, dropped: false };
+    return { applied: false, ref, dropped: false, error: failure(error) };
   }
 }
 
@@ -162,8 +154,7 @@ export async function gitStashApply(input: GitStashApplyInput, ctx: GitContext =
     if (isConflict(error)) {
       return { applied: false, ref, conflict: true };
     }
-    failure(error);
-    return { applied: false, ref };
+    return { applied: false, ref, error: failure(error) };
   }
 }
 
@@ -178,8 +169,7 @@ export async function gitStashDrop(input: GitStashDropInput, ctx: GitContext = {
     await git(["stash", "drop", gitArg("ref", ref)], { cwd, signal: ctx.signal });
     return { dropped: true, ref };
   } catch (error) {
-    failure(error);
-    return { dropped: false, ref };
+    return { dropped: false, ref, error: failure(error) };
   }
 }
 

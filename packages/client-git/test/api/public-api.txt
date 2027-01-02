@@ -101,6 +101,7 @@ IndexEntry: ./repo-files#IndexEntry
 REMOTE_WALK_MAX: ./repo-files#REMOTE_WALK_MAX
 applyDelta: ./repo-files#applyDelta
 cleanFromFiles: ./repo-files#cleanFromFiles
+headOf: ./repo-files#headOf
 nodeGitFileAccess: ./repo-files#nodeGitFileAccess
 parseIndex: ./repo-files#parseIndex
 worktreesFromFiles: ./repo-files#worktreesFromFiles
@@ -189,6 +190,7 @@ GitAnswer: ./ask#GitAnswer
 GitFault: ./ask#GitFault
 askGit: ./ask#askGit
 isGitAnswer: ./ask#isGitAnswer
+questionFolder: ./ask#questionFolder
 
 ## ./network (dist/network.d.ts): names
 
@@ -595,7 +597,10 @@ export declare function askGit(args: readonly string[], options?: AskGitOptions)
 export declare function isGitAnswer(result: {
     readonly exitCode: number;
     readonly stderr: string;
-}): boolean;
+}, folder?: string): boolean;
+
+### ./ask#questionFolder
+export declare function questionFolder(args: readonly string[], cwd: string | undefined): Promise<string>;
 
 ### ./change-notes#CHANGE_NOTE_FOLDER
 export declare const CHANGE_NOTE_FOLDER = ".changeset";
@@ -1068,8 +1073,9 @@ export interface GitObject {
 export declare class GitRepoFiles {
     readonly common: string;
     constructor(common: string, files: GitFileAccess);
-    ref(name: string): string | null;
+    ref(name: string, depth?: number): string | null;
     packedRefs(): Map<string, string>;
+    refs(prefix?: string): Map<string, string>;
     remoteTips(): Set<string>;
     object(id: string, depth?: number): GitObject | null;
     commit(id: string): {
@@ -1115,6 +1121,12 @@ export declare function applyDelta(base: Buffer, delta: Buffer): Buffer | null;
 
 ### ./repo-files#cleanFromFiles
 export declare function cleanFromFiles(tree: string, repo: GitRepoFiles, files: GitFileAccess): boolean | null;
+
+### ./repo-files#headOf
+export declare function headOf(repo: GitRepoFiles, gitDir: string, files: GitFileAccess): {
+    head: string | null;
+    branch: string | null;
+} | null;
 
 ### ./repo-files#nodeGitFileAccess
 export declare function nodeGitFileAccess(platform?: NodeJS.Platform): GitFileAccess;

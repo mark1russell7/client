@@ -2,12 +2,13 @@
  * The questions to git (`ask.ts`) with the real git: each "no" is an answer with no error in its span, and each fault has its cause.
  */
 
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { SeverityNumber, SpanStatusCode } from "@opentelemetry/api";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
-import { ASK_SCOPE, askGit, isGitAnswer } from "./ask.js";
+import { ASK_SCOPE, askGit, type GitAnswer, isGitAnswer } from "./ask.js";
 import type { GitPredicateOutput } from "./types.js";
 
 const repos = useRepos();
@@ -64,6 +65,38 @@ describe("askGit", () => {
     const slow = ["-c", "alias.wait=!sleep 5", "wait"];
     expect(await askGit(slow, { cwd: repos.repo, timeout: 100 })).toMatchObject({ kind: "fault", fault: { end: "timeout" } });
     expect(await askGit(["status"], { cwd: repos.repo, signal: AbortSignal.abort() })).toMatchObject({ kind: "fault", fault: { end: "aborted" } });
+  });
+});
+
+describe("askGit in a damaged repository", () => {
+  const damaged = (answer: GitAnswer): string => (answer.kind === "fault" ? answer.fault.words : answer.kind);
+
+  it("gives a fault for a repository that is there and that git cannot read", async () => {
+    const { base, repo } = repos;
+    mkdirSync(join(repo, "sub"));
+    writeFileSync(join(repo, ".git", "HEAD"), "");
+    for (const cwd of [repo, join(repo, "sub")]) expect(damaged(await askGit(["remote", "get-url", "origin"], { cwd }))).toMatch(/not a git repository/);
+    expect(damaged(await askGit(["-C", repo, "remote"], { cwd: base }))).toMatch(/not a git repository/);
+    // A linked worktree whose admin folder is gone
+    mkdirSync(join(base, "tree"));
+    writeFileSync(join(base, "tree", ".git"), `gitdir: ${join(base, "gone", "worktrees", "tree")}\n`);
+    expect(damaged(await askGit(["remote"], { cwd: join(base, "tree") }))).toMatch(/not a git repository/);
+    expect((await capture.logRecords()).length).toBe(4);
+  });
+
+  it("gives a fault for a ref file that holds no hash", async () => {
+    writeFileSync(join(repos.repo, ".git", "refs", "heads", "broken"), "no hash\n");
+    expect(await askGit(["rev-parse", "--verify", "broken"], { cwd: repos.repo })).toMatchObject({ kind: "fault" });
+  });
+
+  it("reads the plain no of more questions as an answer, with no record", async () => {
+    const { repo } = repos;
+    const none = "0123456789012345678901234567890123456789";
+    for (const args of [["show", "HEAD:nofile"], ["cat-file", "-t", none], ["cat-file", "-p", "HEAD:nofile"], ["describe"], ["describe", "--exact-match"], ["log", "nothing", "--"]])
+      expect(await askGit(args, { cwd: repo }), args.join(" ")).toEqual(NO);
+    git(repo, "checkout", "-q", "--orphan", "new");
+    expect(await askGit(["log"], { cwd: repo })).toEqual(NO);
+    expect(await capture.logRecords()).toEqual([]);
   });
 });
 

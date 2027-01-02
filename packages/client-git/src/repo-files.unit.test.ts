@@ -378,6 +378,30 @@ describe("GitRepoFiles: refs and history", () => {
     expect(repo.remoteHistory().complete).toBe(true);
   });
 
+  it("counts from the loose remote ref, and not from its old line in packed-refs", () => {
+    const files = history();
+    // A forced push moved the remote branch back to c1. The packed line still names c3.
+    files.file(join(COMMON, "packed-refs"), `${id("c3")} refs/remotes/origin/main\n${id("c3")} refs/heads/main\n`);
+    files.file(join(COMMON, "refs", "remotes", "origin", "main"), `${id("c1")}\n`);
+    const repo = new GitRepoFiles(COMMON, files);
+    expect([...repo.remoteTips()]).toEqual([id("c1")]);
+    expect(repo.unpushed(id("c3"))).toBe(2);
+  });
+
+  it("gives each ref by its full name, with no lock file, no broken ref and no loop of symbolic refs", () => {
+    const files = history();
+    files.file(join(COMMON, "refs", "heads", "a.lock"), `${id("c1")}\n`);
+    files.file(join(COMMON, "refs", "heads", "broken"), "no hash\n");
+    files.file(join(COMMON, "refs", "heads", "loop"), "ref: refs/heads/loop\n");
+    files.file(join(COMMON, "refs", "heads", "gone"), "ref: refs/heads/absent\n");
+    expect(Object.fromEntries(new GitRepoFiles(COMMON, files).refs())).toEqual({
+      "refs/heads/main": id("c3"),
+      "refs/remotes/origin/HEAD": id("c2"),
+      "refs/remotes/origin/main": id("c2"),
+      "refs/remotes/up/old": id("c1"),
+    });
+  });
+
   it("is not sure when a commit is not readable, in the remote history or in the local one", () => {
     const remote = history();
     remote.file(join(COMMON, "refs", "remotes", "origin", "gone"), `${id("d1")}\n`);
@@ -454,6 +478,7 @@ describe("worktreesFromFiles", () => {
   it("gives null with no HEAD, an unreadable worktrees folder, a tree with no gitdir, or a tree with no HEAD", () => {
     const cases: Record<string, (files: FakeFiles) => void> = {
       head: (files) => files.file(join(COMMON, "HEAD"), "  \n"),
+      damagedHead: (files) => files.file(join(COMMON, "HEAD"), "no ref and no hash\n"),
       folder: (files) => {
         files.dir(ADMIN);
         files.unlistable.add(join(ADMIN));
@@ -637,6 +662,11 @@ describe("cleanFromFiles", () => {
     })) {
       expect([name, cleanFromFiles(TREE, made.repo, made.files)]).toEqual([name, false]);
     }
+  });
+
+  it("is not sure when a file outside the sparse checkout is present, because it can have changes", () => {
+    const { files, repo } = setup({ edit: (made) => made.file(join(TREE, "sparse", "file"), "changed\n") });
+    expect(cleanFromFiles(TREE, repo, files)).toBeNull();
   });
 
   it("is not sure in each case that git status must decide", () => {

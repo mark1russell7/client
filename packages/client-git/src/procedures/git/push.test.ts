@@ -1,6 +1,6 @@
 /**
- * The guards of git.push run before the first git call. `git rev-list` reads the range
- * `<remote>/<branch>..HEAD` too, so a remote or a branch that starts with "-" does not reach git.
+ * The guards of git.push run before the first git call. `git rev-list` reads the
+ * names too, so a remote or a branch that starts with "-" does not reach git.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -13,7 +13,11 @@ vi.mock("./run.js", async (importOriginal) => {
     ...actual,
     git: vi.fn(async (args: string[]) => {
       calls.push(args);
-      return "0\n";
+      return "To origin\n \trefs/heads/main:refs/heads/main\t1111111..2222222\nDone\n";
+    }),
+    gitTry: vi.fn(async (args: string[]) => {
+      calls.push(args);
+      return { exitCode: 0, stdout: "3\n", stderr: "", success: true, aborted: false, timedOut: false, truncated: false };
     }),
   };
 });
@@ -37,10 +41,11 @@ describe("git.push guards", () => {
   });
 
   it("gives the checked remote and branch to git rev-list and git push", async () => {
-    expect(await gitPush({ remote: "origin", branch: "main" } as Parameters<typeof gitPush>[0])).toEqual({ remote: "origin", branch: "main", commits: 0 });
+    expect(await gitPush({ remote: "origin", branch: "main" } as Parameters<typeof gitPush>[0])).toEqual({ remote: "origin", branch: "main", commits: 3 });
     expect(calls).toEqual([
-      ["rev-list", "--count", "origin/main..HEAD"],
-      ["push", "origin", "main"],
+      ["rev-list", "--count", "main", "--not", "--remotes=origin"],
+      ["push", "--porcelain", "origin", "main"],
+      ["rev-list", "--count", "2222222", "^1111111"],
     ]);
   });
 });

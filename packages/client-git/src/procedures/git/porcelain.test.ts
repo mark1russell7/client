@@ -36,12 +36,12 @@ describe("parsePorcelainV1", () => {
     ]);
   });
 
-  it("reads a conflict as a change that is not staged, and skips the branch line", () => {
+  it("reads a conflict as unmerged, and not staged, and skips the branch line", () => {
     const output = ["## main...origin/main [ahead 1]", "UU both.txt", "AA added.txt", "DU deleted.txt", ""].join("\0");
     expect(parsePorcelainV1(output).map((entry) => [entry.xy, entry.path, entry.status, entry.staged])).toEqual([
-      ["UU", "both.txt", "modified", false],
-      ["AA", "added.txt", "modified", false],
-      ["DU", "deleted.txt", "modified", false],
+      ["UU", "both.txt", "unmerged", false],
+      ["AA", "added.txt", "unmerged", false],
+      ["DU", "deleted.txt", "unmerged", false],
     ]);
   });
 
