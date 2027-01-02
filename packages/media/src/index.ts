@@ -4,6 +4,7 @@ export * from "./types.js";
 
 // The pure core of media documents. It has no Node.js import, so it runs in a browser too.
 export {
+  MAX_DOCUMENT_DEPTH,
   MEDIA_STATES,
   assertMediaDocument,
   checkMediaDocument,

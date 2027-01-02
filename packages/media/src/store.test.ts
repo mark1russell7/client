@@ -104,6 +104,17 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
   return "no error";
 }
 
+describe("a deep document", () => {
+  it("is refused by media.put as BAD_DOCUMENT, and the store keeps nothing", async () => {
+    const blobs = blobStore(memoryBytes());
+    const { call } = setup(blobs);
+    const depth = 100_000;
+    const document = JSON.parse(`{"$media":{},"$data":${"[".repeat(depth)}${"]".repeat(depth)}}`) as unknown;
+    expect(await codeOf(call("media.put", { name: "deep", document }))).toBe("BAD_DOCUMENT");
+    expect(await blobs.refs.get("media/docs/deep")).toBeUndefined();
+  });
+});
+
 describe("the module", () => {
   it("has no procedure without a store, so an import or a register registers nothing", () => {
     expect(mediaModule.procedures).toHaveLength(0);

@@ -193,6 +193,7 @@ Each error is a `JsonError`. A server sends it with its code and its message, an
 | `INVALID_YAML` | The YAML text is not correct, or it has a value that JSON does not have. |
 | `INVALID_SCHEMA` | The schema is not an object or a boolean. |
 | `INVALID_CSV` | The CSV text is not correct, for example a quote without its closing quote. A row, a field or a delimiter of the writer is not correct. The message tells the line or the row. |
+| `LIMIT` | The value has more levels than `maxDepth` of `assertJson(value, label, maxDepth)`. The default has no limit. |
 
 ## Related packages
 

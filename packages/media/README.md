@@ -40,6 +40,8 @@ A small file can stay in the document (`embedMedia`), or it can be at a URL (`li
 
 `checkMediaDocument` examines an unknown value. It gives `ok(document)`, or `err(issues)` with each problem and its JSON Pointer. `assertMediaDocument` throws a `MediaDocumentError` instead.
 
+`$data` has at most 1000 levels of arrays and objects (`MAX_DOCUMENT_DEPTH`). A deeper document gives the issue `TOO_DEEP`. Thus one small request cannot use the memory of the host.
+
 ## File references in other documents
 
 A document of any type can hold a stored file: a page, a board, a comment, a table row or a message. It holds a reference value at any place of its JSON:

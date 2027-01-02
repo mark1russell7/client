@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createRegistry } from "@procedures/client";
 import {
   DEFAULT_MAX_EMBEDDED_BYTES,
+  MAX_DOCUMENT_DEPTH,
   MediaDocumentError,
   addMedia,
   checkMediaDocument,
@@ -45,6 +46,26 @@ function sample(): MediaDocument {
     $data: { a: A, b: B, c: C },
   };
 }
+
+describe("the depth of a document", () => {
+  const nested = (levels: number): unknown => {
+    let value: unknown = 0;
+    for (let level = 0; level < levels; level++) value = [value];
+    return value;
+  };
+
+  it("accepts a document at the limit, and refuses one level more with TOO_DEEP", () => {
+    expect(codes({ $media: {}, $data: nested(MAX_DOCUMENT_DEPTH) })).toEqual([]);
+    const result = checkMediaDocument({ $media: {}, $data: nested(MAX_DOCUMENT_DEPTH + 1) });
+    expect(result).toMatchObject({ tag: "err", error: [{ at: "/$data", code: "TOO_DEEP", message: "$data: the value has more than 1000 levels of arrays and objects" }] });
+  });
+
+  it("refuses a document with a depth of 100,000, also as the text of a request of 200 KB", () => {
+    const depth = 100_000;
+    const document = JSON.parse(`{"$media":{},"$data":${"[".repeat(depth)}${"]".repeat(depth)}}`) as unknown;
+    expect(codes(document)).toEqual(["TOO_DEEP"]);
+  });
+});
 
 describe("the transfer steps at their edges", () => {
   it("embeds only a known, stored file that is small enough, and refuses bytes of the wrong size", () => {
