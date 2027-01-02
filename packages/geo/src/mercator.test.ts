@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TILE_SIZE, fitZoom, project, tilesFor } from "./mercator.js";
+import { TILE_SIZE, fitCenter, fitZoom, project, tilesFor } from "./mercator.js";
 
 describe("Web Mercator", () => {
   it("puts the point 0, 0 in the middle of the world, and the antimeridian at the edge", () => {
@@ -36,6 +36,37 @@ describe("Web Mercator", () => {
     expect(fitZoom([{ lat: 1, lon: 1 }], 100, 100)).toBe(14);
     expect(fitZoom([], 100, 100, { single: 12 })).toBe(12);
     expect(fitZoom([{ lat: -80, lon: -170 }, { lat: 80, lon: 170 }], 10, 10)).toBe(1);
+  });
+
+  it("gives the same zoom for a gap at the antimeridian as for the same gap at longitude 0", () => {
+    const fiji = [{ lat: -17, lon: 179.9 }, { lat: -17.1, lon: -179.9 }];
+    const same = [{ lat: -17, lon: -0.1 }, { lat: -17.1, lon: 0.1 }];
+    expect(fitZoom(fiji, 600, 400)).toBe(fitZoom(same, 600, 400));
+    expect(fitZoom(fiji, 600, 400)).toBeGreaterThan(8);
+    // A third point at 179 is the west end of the arc, for each order of the points
+    expect(fitZoom([...fiji, { lat: -17, lon: 179 }], 600, 400)).toBe(fitZoom([...same, { lat: -17, lon: -1 }], 600, 400));
+  });
+
+  it("gives the middle of the points, and a view around it has all of them", () => {
+    const fiji = [{ lat: -17, lon: 179.9 }, { lat: -17.1, lon: -179.9 }];
+    const zoom = fitZoom(fiji, 600, 400);
+    const world = TILE_SIZE * 2 ** zoom;
+    const middle = fitCenter(fiji, zoom);
+    expect(middle.x).toBeCloseTo(world, 6);
+    for (const { lat, lon } of fiji) {
+      const at = project(lat, lon, zoom);
+      const across = Math.abs(at.x - (middle.x % world));
+      expect(Math.min(across, world - across)).toBeLessThanOrEqual(300);
+      expect(Math.abs(at.y - middle.y)).toBeLessThanOrEqual(200);
+    }
+    expect(fitCenter([{ lat: 10, lon: 20 }, { lat: 10, lon: 40 }], 3).x).toBeCloseTo(project(10, 30, 3).x, 9);
+    expect(fitCenter([], 2)).toEqual(project(0, 0, 2));
+  });
+
+  it("uses the same arc for a longitude outside -180 to 180, and gives the zoom 1 for a longitude that is no number", () => {
+    const points = [{ lat: -17, lon: 179.9 }, { lat: -17.1, lon: 180.1 }];
+    expect(fitZoom(points, 600, 400)).toBe(fitZoom([{ lat: -17, lon: 179.9 }, { lat: -17.1, lon: -179.9 }], 600, 400));
+    expect(fitZoom([{ lat: 1, lon: Number.NaN }, { lat: 2, lon: 3 }], 600, 400)).toBe(1);
   });
 
   it("lists the tiles of a view, wraps x around the world and leaves out the rows outside it", () => {

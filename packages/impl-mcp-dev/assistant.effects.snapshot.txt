@@ -28,6 +28,7 @@ geo.distanceMeters: read only
 geo.distanceToGeometryKm: read only
 geo.distanceToGeometryMeters: read only
 geo.earthquakes: read only, open world
+geo.elevation: read only, open world
 geo.followsRightHandRule: read only
 geo.fromGeoJsonBBox: read only
 geo.fromPosition: read only

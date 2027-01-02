@@ -1,6 +1,6 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`,
+ * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.elevation`, `geo.addressPoint`, `geo.solarAtPoint`,
  * `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`, `geo.distance`, `geo.geohash`,
  * `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference`.
  *
@@ -13,11 +13,14 @@
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
 import * as z from "zod";
 import type { Pace } from "polite-crawler/api";
+import { OSM_ATTRIBUTION } from "./features.js";
 import type { GeocodeResult } from "./geo.js";
+import { OSRM_ATTRIBUTION } from "./osrm.js";
 import { geoPace, type GeoFetch } from "./polite.js";
 import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoDistance } from "./procedures/geo/distance.js";
+import { geoElevation } from "./procedures/geo/elevation.js";
 import { geoGeocode } from "./procedures/geo/geocode.js";
 import { geoGeohash } from "./procedures/geo/geohash.js";
 import { geoLineReference } from "./procedures/geo/lineReference.js";
@@ -70,6 +73,10 @@ import {
   GeoSoilAtPointOutputSchema,
   type GeoSoilAtPointInput,
   type GeoSoilAtPointOutput,
+  GeoElevationInputSchema,
+  GeoElevationOutputSchema,
+  type GeoElevationInput,
+  type GeoElevationOutput,
   GeoSolarAtPointInputSchema,
   GeoWeatherAlertsInputSchema,
   GeoWeatherAlertsOutputSchema,
@@ -116,7 +123,7 @@ export interface GeoProceduresOptions {
   readonly fetch?: GeoFetch | undefined;
   /**
    * The pace of the procedures that use the network (`geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`,
-   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
+   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.elevation`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -144,10 +151,12 @@ type GeocodeInput = z.infer<typeof GeocodeInputSchema>;
 interface GeocodeOutput {
   found: boolean;
   result?: GeocodeResult | undefined;
+  attribution?: string | undefined;
 }
 const GeocodeOutputSchema = z.object({
   found: z.boolean(),
   result: z.object({ lat: z.number(), lon: z.number(), displayName: z.string() }).optional(),
+  attribution: z.string().optional().describe("The copyright text of the data, when there is a result. A map or a list of the results shows it"),
 });
 
 function geocodeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
@@ -163,7 +172,7 @@ function geocodeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): 
     })
     .handler(async (input: GeocodeInput, ctx?: ProcedureContext): Promise<GeocodeOutput> => {
       const result = await geoGeocode(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
-      return result === undefined ? { found: false } : { found: true, result };
+      return result === undefined ? { found: false } : { found: true, result, attribution: OSM_ATTRIBUTION };
     })
     .build();
 }
@@ -185,6 +194,7 @@ const RouteOutputSchema = z.object({
   km: z.number(),
   minutes: z.number(),
   line: z.array(z.object({ lat: z.number(), lon: z.number() })).optional(),
+  attribution: z.string().describe("The copyright text of the road data. A map or a list of the results shows it"),
 });
 type RouteOutput = z.infer<typeof RouteOutputSchema>;
 
@@ -202,7 +212,8 @@ function routeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): An
       async (input: RouteInput, ctx?: ProcedureContext): Promise<RouteOutput> => {
         const route = await geoRoute(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
         // The output schema has a mutable array, so the line is a copy of the readonly line of the result.
-        return route.line ? { km: route.km, minutes: route.minutes, line: [...route.line] } : { km: route.km, minutes: route.minutes };
+        const output = { km: route.km, minutes: route.minutes, attribution: OSRM_ATTRIBUTION };
+        return route.line ? { ...output, line: [...route.line] } : output;
       }
     )
     .build();
@@ -277,6 +288,23 @@ function soilAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefine
     .handler(
       async (input: GeoSoilAtPointInput, ctx?: ProcedureContext): Promise<GeoSoilAtPointOutput> =>
         geoSoilAtPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
+function elevationProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "elevation"])
+    .input(GeoElevationInputSchema)
+    .output(GeoElevationOutputSchema)
+    .meta({
+      description: "Give the elevation in metres at one or more points of the United States, from the USGS 3D Elevation Program (3DEP)",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoElevationInput, ctx?: ProcedureContext): Promise<GeoElevationOutput> =>
+        geoElevation(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
     )
     .build();
 }
@@ -440,6 +468,8 @@ export const geoOgcFeaturesProcedure: AnyProcedure = ogcFeaturesProcedure(undefi
 
 export const geoSoilAtPointProcedure: AnyProcedure = soilAtPointProcedure(undefined, undefined);
 
+export const geoElevationProcedure: AnyProcedure = elevationProcedure(undefined, undefined);
+
 export const geoAddressPointProcedure: AnyProcedure = addressPointProcedure(undefined, undefined);
 
 export const geoSolarAtPointProcedure: AnyProcedure = solarAtPointProcedure(undefined, undefined);
@@ -555,6 +585,7 @@ export const geoProcedures: AnyProcedure[] = [
   geoArcgisFeaturesProcedure,
   geoOgcFeaturesProcedure,
   geoSoilAtPointProcedure,
+  geoElevationProcedure,
   geoAddressPointProcedure,
   geoSolarAtPointProcedure,
   geoWeatherAlertsProcedure,
@@ -579,6 +610,7 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     arcgisFeaturesProcedure(options.fetch, options.pace),
     ogcFeaturesProcedure(options.fetch, options.pace),
     soilAtPointProcedure(options.fetch, options.pace),
+    elevationProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
     solarAtPointProcedure(options.fetch, options.pace),
     weatherAlertsProcedure(options.fetch, options.pace),

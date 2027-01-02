@@ -167,11 +167,16 @@ export interface ZoneCounty {
   readonly county: string;
   readonly fips: string;
   readonly source: "nws.zone-county";
+  /** The count of the zones of this county in the text of the row. `parseZoneCounty` gives it. */
+  readonly countyZones?: number | undefined;
+  /** The count of the counties of this zone in the text of the row. `parseZoneCounty` gives it. */
+  readonly zoneCounties?: number | undefined;
 }
 
 /**
  * This function reads the text of a zone-county correlation file of the NWS.
- * It gives one row for each line. The function skips the empty lines.
+ * It gives one row for each line. The function skips the empty lines. Each row has the count of the zones of its county and the
+ * count of the counties of its zone, so `zonePeople` is correct also for a part of the rows.
  * A line with fewer than 7 fields, a bad zone or a bad FIPS code gives an `Error` with its line number.
  */
 export function parseZoneCounty(text: string): ZoneCounty[] {
@@ -185,7 +190,19 @@ export function parseZoneCounty(text: string): ZoneCounty[] {
     }
     rows.push({ zone, name, office, county, fips, source: "nws.zone-county" });
   });
-  return rows;
+  const { zonesOf, countiesOf } = zoneTable(rows);
+  return rows.map((row) => ({ ...row, countyZones: zonesOf.get(row.fips)?.size, zoneCounties: countiesOf.get(row.zone)?.size }));
+}
+
+/** This function gives the zones of each county and the counties of each zone that the rows name. */
+function zoneTable(rows: readonly ZoneCounty[]): { zonesOf: Map<string, Set<string>>; countiesOf: Map<string, Set<string>> } {
+  const zonesOf = new Map<string, Set<string>>();
+  const countiesOf = new Map<string, Set<string>>();
+  for (const { zone, fips } of rows) {
+    zonesOf.set(fips, (zonesOf.get(fips) ?? new Set<string>()).add(zone));
+    countiesOf.set(zone, (countiesOf.get(zone) ?? new Set<string>()).add(fips));
+  }
+  return { zonesOf, countiesOf };
 }
 
 /** The part of the people of one county that `zonePeople` gives to a zone. */
@@ -215,6 +232,16 @@ export interface ZonePeople {
   readonly year: number;
   readonly counties: readonly ZoneCountyPart[];
   readonly method: "equal-split";
+  /**
+   * The FIPS codes of the counties of the same state that no zone row names. The field is absent when there is none.
+   * With it, the rows are possibly only a part of the file. When the text was not complete, `low` and `value` can be too high.
+   */
+  readonly unnamed?: readonly string[] | undefined;
+  /**
+   * The count of the counties of the zone that the file has and the rows do not. The field is absent when there is none.
+   * With it, `low`, `value` and `high` do not have the people of those counties, so they can be too low.
+   */
+  readonly absentCounties?: number | undefined;
   /** The sources of the zone: the zone-county file and the sources of each county row. */
   readonly sources: readonly PopulationSourceId[];
 }
@@ -227,30 +254,51 @@ export interface NoZonePeople {
   readonly missing: readonly string[];
 }
 
+/** The options of `zonePeople`. */
+export interface ZonePeopleOptions {
+  /** The zones of the result, for example `["NM201"]`. The default is each zone of the rows. A zone with no row has no entry. */
+  readonly zones?: readonly string[] | undefined;
+}
+
 /**
  * This function gives the people of each zone of the correlation rows, from the people of the counties.
  * A zone with a county that has no row in `counties` gives a no read, not a part count.
  * Two rows of `counties` with the same FIPS code, or rows of two years, give an `Error`.
+ *
+ * Give all the rows of the zone-county file, and for the zones of one alert the option `zones`. A row of `parseZoneCounty` has the
+ * count of the zones of its county in the file. So a part of these rows gives the same split, and the field `absentCounties` tells of a
+ * county of the zone that has no row. For rows with no such count, the function counts the zones in `rows`. Then a part of the file
+ * gives a `low` and a `value` that are too high. When the rows name no zone for a county of a state, each zone of that state has the
+ * field `unnamed`.
  */
-export function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, ZonePeople | NoZonePeople> {
-  const entries = new Map<string, { readonly row: CountyPeople; readonly zones: Set<string> }>();
+export function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[], options: ZonePeopleOptions = {}): ReadonlyMap<string, ZonePeople | NoZonePeople> {
+  const { zonesOf, countiesOf } = zoneTable(rows);
+  const entries = new Map<string, CountyPeople>();
   const years = new Set<number>();
   for (const row of counties) {
     if (entries.has(row.fips)) throw new Error(`The county table has two rows for the FIPS code ${row.fips}`);
-    entries.set(row.fips, { row, zones: new Set<string>() });
+    entries.set(row.fips, row);
     years.add(row.year);
   }
   if (years.size > 1) throw new Error(`The county table has the years ${[...years].sort().join(", ")}. Give the rows of one year`);
   const year = [...years][0] ?? 0;
-  const countiesOf = new Map<string, Set<string>>();
-  for (const row of rows) {
-    entries.get(row.fips)?.zones.add(row.zone);
-    const set = countiesOf.get(row.zone) ?? new Set<string>();
-    set.add(row.fips);
-    countiesOf.set(row.zone, set);
+  // A count of the file is never below the count of the rows, so the larger count is the better one
+  const splits = new Map([...zonesOf].map(([fips, zones]) => [fips, zones.size]));
+  const stated = new Map<string, number>();
+  for (const { zone, fips, countyZones = 0, zoneCounties = 0 } of rows) {
+    splits.set(fips, Math.max(splits.get(fips) ?? 0, countyZones));
+    stated.set(zone, Math.max(stated.get(zone) ?? 0, zoneCounties));
   }
+  const unnamed = new Map<string, string[]>();
+  for (const code of entries.keys()) {
+    if (zonesOf.has(code)) continue;
+    const state = code.slice(0, 2);
+    unnamed.set(state, [...(unnamed.get(state) ?? []), code].sort());
+  }
+  const wanted = options.zones === undefined ? undefined : new Set(options.zones);
   const result = new Map<string, ZonePeople | NoZonePeople>();
   for (const [zone, fipsSet] of countiesOf) {
+    if (wanted !== undefined && !wanted.has(zone)) continue;
     const fips = [...fipsSet].sort();
     const found = fips.flatMap((code) => {
       const entry = entries.get(code);
@@ -260,7 +308,9 @@ export function zonePeople(rows: readonly ZoneCounty[], counties: readonly Count
       result.set(zone, { read: false, zone, missing: fips.filter((code) => !entries.has(code)) });
       continue;
     }
-    const parts = found.map(({ row, zones }): ZoneCountyPart => ({ fips: row.fips, zones: zones.size, people: row.people }));
+    const absent = [...new Set(fips.map((code) => code.slice(0, 2)))].flatMap((state) => unnamed.get(state) ?? []);
+    const parts = found.map((row): ZoneCountyPart => ({ fips: row.fips, zones: splits.get(row.fips) ?? 1, people: row.people }));
+    const absentCounties = Math.max(0, (stated.get(zone) ?? 0) - fips.length);
     result.set(zone, {
       read: true,
       zone,
@@ -270,7 +320,9 @@ export function zonePeople(rows: readonly ZoneCounty[], counties: readonly Count
       year,
       counties: parts,
       method: "equal-split",
-      sources: [...new Set<PopulationSourceId>(["nws.zone-county", ...found.flatMap(({ row }) => row.sources)])],
+      ...(absent.length > 0 ? { unnamed: absent } : {}),
+      ...(absentCounties > 0 ? { absentCounties } : {}),
+      sources: [...new Set<PopulationSourceId>(["nws.zone-county", ...found.flatMap((row) => row.sources)])],
     });
   }
   return result;
@@ -406,6 +458,7 @@ const FIRST_JULY_CODE = 2;
  * It gives one row for each municipio, with the column `POPESTIMATE` of the year. The default year is the last estimate of the file.
  * The column `YEAR` is a code: 2 is July 1, 2020, and each next code is the next July 1.
  * A text with no needed column, a quoted field, a bad row or a year that the file does not have gives an `Error`.
+ * The rows of the code 1 are the base of April 1, 2020, not an estimate. So a year before 2020 also gives an `Error`.
  */
 export function parsePuertoRicoEstimates(text: string, year?: number): CountyPeople[] {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
@@ -423,6 +476,7 @@ export function parsePuertoRicoEstimates(text: string, year?: number): CountyPeo
   });
   if (cells.length === 0) throw new Error("The municipio totals have no row");
   const at = year ?? Math.max(...cells.map((row) => row.code)) - FIRST_JULY_CODE + 2020;
+  if (at < 2020) throw new Error(`The municipio totals have no row for July 1, ${at}: their first estimate is July 1, 2020`);
   const want = at - 2020 + FIRST_JULY_CODE;
   const rows: CountyPeople[] = [];
   for (const row of cells) {
@@ -529,24 +583,41 @@ export interface UgcPeople {
   readonly year: number;
   /** `county` for a county, with one exact count. `equal-split` for a zone, as in `zonePeople`. */
   readonly method: "county" | "equal-split";
+  /**
+   * The FIPS codes of the counties of the same state that no zone row names. The field is absent when there is none.
+   * With it, the rows are possibly only a part of the file. When the text was not complete, `low` and `value` of a zone can be too high.
+   */
+  readonly unnamed?: readonly string[] | undefined;
+  /** The count of the counties of a zone that the file has and the rows do not, as in `zonePeople`. Absent when there is none. */
+  readonly absentCounties?: number | undefined;
   readonly sources: readonly PopulationSourceId[];
 }
 
-/** No read of the people of a UGC code: a county of the zone has no row in the county table. */
+/** No read of the people of a UGC code: a county has no row in the county table, or the code is a fire weather zone. */
 export interface NoUgcPeople {
   readonly read: false;
   readonly ugc: string;
+  /** The FIPS codes of the counties with no row. */
   readonly missing: readonly string[];
+  /** `fire-zone` when the code names a fire weather zone (`peopleOfUgc`). Absent for a county with no row. */
+  readonly reason?: "fire-zone" | undefined;
+}
+
+/** This function gives the UGC code of a county from its FIPS code, or `undefined` for a state code that `usState` does not know. */
+function countyUgc(fips: string): string | undefined {
+  const state = usState(fips.slice(0, 2));
+  return state === undefined ? undefined : `${state.usps}C${fips.slice(2)}`;
 }
 
 /**
  * This function gives the people of each county and each public forecast zone, by its UGC code.
- * An alert of the NWS names its areas by these codes. So a sum over the areas of the alerts needs no other table.
- * A county gets the code of its state, `C` and its 3 digits.
+ * An alert of the NWS names its areas by these codes. But a fire weather alert names fire weather zones, which have the
+ * same form of code and other borders. So get the people of an area of an alert with `peopleOfUgc`, which reads the event.
  *
- * A county with a state code that `usState` does not know has no entry.
+ * A county gets the code of its state, `C` and its 3 digits. A county that the zone rows name and that has no row in
+ * `counties` gives a no read with its FIPS code. A county with a state code that `usState` does not know has no entry.
  * A zone gets its value of `zonePeople`, with the code of its state, `Z` and its 3 digits.
- * The errors are those of `zonePeople`.
+ * The errors are those of `zonePeople`. As for `zonePeople`, give all the rows of the zone-county file.
  */
 export function ugcPeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, UgcPeople | NoUgcPeople> {
   const result = new Map<string, UgcPeople | NoUgcPeople>();
@@ -555,15 +626,36 @@ export function ugcPeople(rows: readonly ZoneCounty[], counties: readonly County
     result.set(
       ugc,
       people.read
-        ? { read: true, ugc, low: people.low, value: people.value, high: people.high, year: people.year, method: "equal-split", sources: people.sources }
+        ? { read: true, ugc, low: people.low, value: people.value, high: people.high, year: people.year, method: "equal-split", ...(people.unnamed !== undefined ? { unnamed: people.unnamed } : {}), ...(people.absentCounties !== undefined ? { absentCounties: people.absentCounties } : {}), sources: people.sources }
         : { read: false, ugc, missing: people.missing },
     );
   }
+  const known = new Set(counties.map(({ fips }) => fips));
+  for (const fips of new Set(rows.map((row) => row.fips))) {
+    const ugc = known.has(fips) ? undefined : countyUgc(fips);
+    if (ugc !== undefined) result.set(ugc, { read: false, ugc, missing: [fips] });
+  }
   for (const county of counties) {
-    const state = usState(county.fips.slice(0, 2));
-    if (state === undefined) continue;
-    const ugc = `${state.usps}C${county.fips.slice(2)}`;
+    const ugc = countyUgc(county.fips);
+    if (ugc === undefined) continue;
     result.set(ugc, { read: true, ugc, low: county.people, value: county.people, high: county.people, year: county.year, method: "county", sources: county.sources });
   }
   return result;
+}
+
+/** The events of the NWS alerts that name fire weather zones, not public forecast zones. */
+export const FIRE_ZONE_EVENTS: readonly string[] = ["Fire Weather Watch", "Red Flag Warning"];
+
+/**
+ * This function gives the people of one area of an alert, from the result of `ugcPeople`.
+ *
+ * The code of a fire weather zone has the form of a public zone, for example `NMZ101`, but the zone is a different area.
+ * The zone-county file has only the public zones. So a zone of an event of `FIRE_ZONE_EVENTS` gives a no read with the
+ * reason `fire-zone`. A county keeps its people for each event. A code with no entry gives `undefined`.
+ *
+ * @param event - The name of the event of the alert, for example `Red Flag Warning`.
+ */
+export function peopleOfUgc(people: ReadonlyMap<string, UgcPeople | NoUgcPeople>, ugc: string, event: string): UgcPeople | NoUgcPeople | undefined {
+  if (/^[A-Z]{2}Z\d{3}$/.test(ugc) && FIRE_ZONE_EVENTS.includes(event)) return { read: false, ugc, missing: [], reason: "fire-zone" };
+  return people.get(ugc);
 }

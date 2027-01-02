@@ -307,12 +307,20 @@ export interface GeoArcgisFeaturesOutput {
   collection: GeoFeatureCollectionOutput;
   requests: number;
   truncated: boolean;
+  skipped?: { id: string; reason: string }[] | undefined;
 }
+
+/** The features with a geometry that is not valid. The other features of the page are in the collection. */
+const skippedFeatures = z
+  .array(z.object({ id: z.string(), reason: z.string() }))
+  .optional()
+  .describe("The features with a geometry that is not valid, and the reason. They are not in the collection. Absent when there is none");
 
 export const GeoArcgisFeaturesOutputSchema: z.ZodType<GeoArcgisFeaturesOutput> = z.object({
   collection: featureCollection,
   requests: z.number().int().describe("The number of requests to the layer"),
   truncated: z.boolean().describe("True when the layer has more features than maxFeatures, or when it stopped the pages"),
+  skipped: skippedFeatures,
 });
 
 /** The input of `geo.ogcFeatures`: the items of a collection, a box, the filters, the properties and the limits. */
@@ -355,12 +363,14 @@ export interface GeoOgcFeaturesOutput {
   collection: GeoFeatureCollectionOutput;
   requests: number;
   truncated: boolean;
+  skipped?: { id: string; reason: string }[] | undefined;
 }
 
 export const GeoOgcFeaturesOutputSchema: z.ZodType<GeoOgcFeaturesOutput> = z.object({
   collection: featureCollection,
   requests: z.number().int().describe("The number of requests to the server"),
   truncated: z.boolean().describe("True when the collection has more features than maxFeatures, or when the pages do not end"),
+  skipped: skippedFeatures,
 });
 
 /** The input of `geo.soilAtPoint`: a point, and the User-Agent of the request. */
@@ -403,6 +413,46 @@ export const GeoSoilAtPointOutputSchema: z.ZodType<GeoSoilAtPointOutput> = z.obj
     )
     .describe("The major components of the map unit at the point, the largest first. An empty list: the survey has no map unit at the point"),
   attribution: z.string().describe("The citation of the soil data (SSURGO, public domain)"),
+});
+
+/** The input of `geo.elevation`: the points, and the User-Agent of the request. */
+export interface GeoElevationInput {
+  points: { lat: number; lon: number }[];
+  interpolation?: "nearest" | "bilinear" | undefined;
+  userAgent: string;
+  timeoutMs?: number | undefined;
+}
+
+export const GeoElevationInputSchema: z.ZodType<GeoElevationInput> = z.object({
+  points: z
+    .array(z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }))
+    .min(1)
+    .max(1000)
+    .describe("The points, in degrees (WGS84). Each 100 points are one request"),
+  interpolation: z.enum(["nearest", "bilinear"]).optional().describe("The way to give a value between the cells of the image (default: bilinear)"),
+  userAgent,
+  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of one request, in milliseconds (default: 30000)"),
+});
+
+/** The output of `geo.elevation`: the elevation of each point, in the order of the input, and the citation of the data. */
+export interface GeoElevationOutput {
+  points: { lat: number; lon: number; meters: number | null; resolution: number | null; noSample?: true | undefined }[];
+  attribution: string;
+}
+
+export const GeoElevationOutputSchema: z.ZodType<GeoElevationOutput> = z.object({
+  points: z
+    .array(
+      z.object({
+        lat: z.number(),
+        lon: z.number(),
+        meters: nullableNumber.describe("The elevation in metres above the vertical datum NAVD88, or null when the service has no data at the point"),
+        resolution: nullableNumber.describe("The size of a cell of the image that gave the value, in the units of the service, or null"),
+        noSample: z.literal(true).optional().describe("True when the answer of the service has no sample for the point: the elevation is not known, so ask again. Absent for the other points"),
+      })
+    )
+    .describe("The elevation of each point, in the order of the input"),
+  attribution: z.string().describe("The citation of the elevation data (USGS 3DEP, public domain)"),
 });
 
 /** The input of `geo.addressPoint`: a street address of the United States in parts, and the User-Agent of the request. */

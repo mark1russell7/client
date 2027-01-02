@@ -19,7 +19,7 @@ MCP_BUNDLES=@procedures/bundle-mcp,@procedures/bundle-assistant mark mcp
 | `ics.parse`, `ics.occurrences` | They read a calendar file and its repeated events. They are pure. |
 | `ics.write` | It writes a calendar file from events. It is pure. |
 | `mail.parse` | It reads the headers and the text of a message. It is pure. |
-| `geo.geocode`, `geo.route`, `geo.soilAtPoint`, `geo.solarAtPoint` | They read one public service each. `geo.soilAtPoint` sends a POST that only reads, and only to Soil Data Access. |
+| `geo.geocode`, `geo.route`, `geo.soilAtPoint`, `geo.elevation`, `geo.solarAtPoint` | They read one public service each. `geo.soilAtPoint` sends a POST that only reads, and only to Soil Data Access. |
 | `geo.distanceKm`, `geo.geohash` | They give the distance between two points and the geohash of a point. They are pure. |
 | `geo.distance` | It gives the same distance as `geo.distanceKm` with `radiusKm: 6371`. It is deprecated: use `geo.distanceKm`. |
 | 74 generated `geo` procedures | The functions of `@mark1russell7/geo` with a description for each field, for example `geo.areaSquareMeters`, `geo.sunPosition` and `geo.viewshed`. They are pure. |
@@ -51,4 +51,4 @@ These procedures are not tools:
 - `geo.pointLocator` and `geo.regionSimplifier` have a field with no description. The bundle has them, so a call in process can use them.
 - `notify.send`, `restic.run` and `tailscale.run` are not in the bundle. The first one posts to any topic of a public server, and the others run destructive commands.
 
-A test pins the list of tools: 93 tools. Each tool changes nothing. Each tool adds approximately 386 tokens to the tool list of a session that lists each tool. The search listing of the MCP server does not have this cost.
+A test pins the list of tools: 94 tools. Each tool changes nothing. Each tool adds approximately 386 tokens to the tool list of a session that lists each tool. The search listing of the MCP server does not have this cost.

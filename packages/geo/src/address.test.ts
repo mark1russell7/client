@@ -37,6 +37,50 @@ describe("normalizeStreet", () => {
     expect(normalizeStreet("Elmstreet")).toBe("elmstreet");
   });
 
+  it("gives one form to the short and the full form of a usual street word", () => {
+    const pairs: readonly [string, string][] = [
+      ["NE 5th Ave", "Northeast 5th Avenue"],
+      ["SW Oak Trl", "Southwest Oak Trail"],
+      ["Ft Hill Rd", "Fort Hill Road"],
+      ["Mt. Hope Tpke", "Mount Hope Turnpike"],
+      ["Oak Aly", "Oak Alley"],
+      ["Oak Xing", "Oak Crossing"],
+      ["Long Island Expy", "Long Island Expressway"],
+      ["Oak Cv", "Oak Cove"],
+      ["1st St", "First Street"],
+      ["Elm St Ext", "Elm Street Extension"],
+      ["E St. Louis St", "East Saint Louis Street"],
+      ["Ave. E", "Avenue E"],
+      ["Hwy 5 N", "Highway 5 North"],
+      ["E Broadway", "East Broadway"],
+      ["E St NE", "E Street Northeast"],
+      ["Old N Rd", "Old North Road"],
+    ];
+    for (const [short, full] of pairs) expect(normalizeStreet(short), short).toBe(normalizeStreet(full));
+  });
+
+  it("keeps two different streets different", () => {
+    const pairs: readonly [string, string][] = [
+      ["E Street", "East Street"],
+      ["N St", "North St"],
+      ["E Street NE", "East Street NE"],
+      ["Avenue E", "East Avenue"],
+      ["Avenue N", "Avenue North"],
+      ["St. John Street", "Street John St"],
+      ["Elm Saint", "Elm Street"],
+      ["Park Avenue", "Parks Avenue"],
+      ["NE 5th Ave", "NW 5th Ave"],
+    ];
+    for (const [one, other] of pairs) expect(normalizeStreet(one), one).not.toBe(normalizeStreet(other));
+  });
+
+  it("has each word of the table under one key only, in lower case", () => {
+    const all = Object.entries(STREET_WORDS).flatMap(([key, forms]) => [key, ...forms]);
+    expect(all.filter((word, index) => all.indexOf(word) !== index)).toEqual([]);
+    expect(all.filter((word) => !/^[a-z0-9]+$/.test(word))).toEqual([]);
+    expect(all.length).toBeGreaterThan(350);
+  });
+
   it("uses the table of the caller", () => {
     const words = { str: ["strasse", "straße"], pl: ["platz"] };
     expect(normalizeStreet("Linden Straße", words)).toBe(normalizeStreet("Linden Str.", words));
@@ -227,6 +271,88 @@ describe("locateAddress: an interpolation", () => {
       const found = locateAddress({ address: { number: String(target), street: "Elm Street" }, addresses: houses(numbers), streets: elmWays });
       expect(found.kind, `run ${run}`).toBe("interpolation");
       expect(found.kind === "interpolation" && error(found.point, target), `run ${run}`).toBeLessThan(0.5);
+    }
+  });
+});
+
+describe("locateAddress: a street whose name is a letter", () => {
+  it("gives no point of East Street for an address on E Street", () => {
+    const addresses = [houseFeature(12, "East Street")];
+    expect(locateAddress({ address: { number: "12", street: "E Street" }, addresses })).toEqual({ kind: "none", reason: "no-street-line" });
+    expect(locateAddress({ address: { number: "12", street: "East St" }, addresses })).toMatchObject({ kind: "match", ids: ["node/12"] });
+  });
+});
+
+describe("locateAddress: the house numbers of Queens", () => {
+  /** House `h` of the block `b`: a block is 500 m long and starts at cross street `b`, and the houses are 5 m apart. */
+  const place = (block: number, h: number): { x: number; y: number } => ({ x: 20 + 500 * (block - 79) + 5 * h, y: h % 2 === 0 ? 12 : -12 });
+  const text = (block: number, h: number): string => `${block}-${String(h).padStart(2, "0")}`;
+  const queens = (block: number, h: number): OsmFeature => {
+    const { x, y } = place(block, h);
+    return feature(`node/${text(block, h)}`, { type: "Point", coordinates: position(x, y) }, { "addr:housenumber": text(block, h), "addr:street": "Elm Street" });
+  };
+  const locate = (number: string, addresses: readonly OsmFeature[]) => locateAddress({ address: { number, street: "Elm Street" }, addresses: [...addresses], streets: elmWays });
+
+  it("puts a house between the two houses of its own block, on its own side", () => {
+    for (const house of [41, 40, 7]) {
+      const near = house % 2 === 0 ? [2, 98] : [1, 99];
+      const found = locate(text(79, house), [...near.map((h) => queens(79, h)), queens(79, 30), queens(79, 31), queens(80, 1), queens(80, 2)]) as AddressInterpolation;
+      expect(found).toMatchObject({ kind: "interpolation", bracketed: true, numbers: 6, sameSide: 4 });
+      const { x, y } = place(79, house);
+      expect(distanceMeters(found.point, at(x, y))).toBeLessThan(0.5);
+    }
+  });
+
+  it("finds a house from two known houses of one block", () => {
+    const found = locate("79-51", [queens(79, 1), queens(79, 99)]) as AddressInterpolation;
+    expect(found).toMatchObject({ kind: "interpolation", bracketed: true, numbers: 2 });
+    expect(distanceMeters(found.point, at(place(79, 51).x, -12))).toBeLessThan(0.5);
+  });
+
+  it("gives different points to different houses, also for a house with three digits", () => {
+    const known = [queens(79, 1), queens(79, 99), queens(80, 1), queens(80, 99)];
+    const points = ["79-11", "79-51", "80-11", "79-100"].map((number) => JSON.stringify((locate(number, known) as AddressInterpolation).point));
+    expect(new Set(points).size).toBe(4);
+  });
+
+  it("gives no point to a plain number on a street with the form of Queens", () => {
+    expect(locate("40", [queens(79, 1), queens(79, 99), queens(80, 1)])).toEqual({ kind: "none", reason: "no-number" });
+  });
+
+  it("reads a number with a hyphen on a street of plain numbers as a range", () => {
+    const row = (from: number): OsmFeature => ({ ...houseFeature(from), properties: { "addr:housenumber": `${from}-${from + 2}`, "addr:street": "Elm Street" } });
+    for (const number of ["25", "25-27"]) {
+      const found = locate(number, [row(11), houseFeature(20), houseFeature(21), row(31), row(41)]) as AddressInterpolation;
+      expect(found).toMatchObject({ kind: "interpolation", numbers: 5, bracketed: true });
+      expect(error(found.point, 25)).toBeLessThan(0.5);
+    }
+  });
+});
+
+describe("locateAddress: a street with ranges", () => {
+  /** The building of the house `n`, with the text of its range. */
+  const building = (n: number, text: string): OsmFeature => ({ ...houseFeature(n), properties: { "addr:housenumber": text, "addr:street": "Elm Street" } });
+  const locate = (number: string, addresses: readonly OsmFeature[]) => locateAddress({ address: { number, street: "Elm Street" }, addresses: [...addresses], streets: elmWays });
+
+  it("reads a range with a short end as a range", () => {
+    const known = [building(121, "121-23"), building(125, "125-27"), houseFeature(131)];
+    const found = locate("129", known) as AddressInterpolation;
+    expect(found).toMatchObject({ kind: "interpolation", bracketed: true, numbers: 3 });
+    expect(error(found.point, 129)).toBeLessThan(0.5);
+  });
+
+  it("reads two ranges with one start as ranges", () => {
+    const known = [building(5, "5-7"), building(5, "5-9"), building(13, "13-15"), houseFeature(21)];
+    const found = locate("17", known) as AddressInterpolation;
+    expect(found).toMatchObject({ kind: "interpolation", bracketed: true, numbers: 3 });
+    expect(error(found.point, 17)).toBeLessThan(0.5);
+  });
+
+  it("reads blocks and houses with no zero and no house below its block", () => {
+    const blocks = ["5-11", "5-13", "5-15", "6-11", "6-13"];
+    for (const texts of [blocks.slice(0, 3), [...blocks.slice(0, 2), ...blocks.slice(3)]]) {
+      const known = texts.map((text, index) => building(2 * index + 1, text));
+      expect(locate("5", known)).toEqual({ kind: "none", reason: "no-number" });
     }
   });
 });

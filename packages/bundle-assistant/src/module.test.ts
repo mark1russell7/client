@@ -42,6 +42,7 @@ const TOOLS = [
   "geo.distanceToGeometryKm",
   "geo.distanceToGeometryMeters",
   "geo.earthquakes",
+  "geo.elevation",
   "geo.followsRightHandRule",
   "geo.fromGeoJsonBBox",
   "geo.fromPosition",

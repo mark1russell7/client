@@ -4,6 +4,8 @@
  * view. The functions are pure and need no network, so a browser bundle can use them.
  */
 
+import { bboxOfPoints } from "@mark1russell7/geo";
+
 /** The size of a map tile, in pixels. */
 export const TILE_SIZE = 256;
 
@@ -23,6 +25,17 @@ export const project = (lat: number, lon: number, zoom: number): Pixel => {
   };
 };
 
+/**
+ * The smallest arc of longitudes that holds all the points: its west end, from -180 to 180, and its size in degrees.
+ * For a longitude that is not a finite number, the two values are `NaN`.
+ */
+function longitudeArc(points: ReadonlyArray<{ readonly lon: number }>): { readonly west: number; readonly size: number } {
+  const box = points.every(({ lon }) => Number.isFinite(lon)) ? bboxOfPoints(points.map(({ lon }) => ({ lat: 0, lon }))) : undefined;
+  if (box === undefined) return { west: Number.NaN, size: Number.NaN };
+  // The east of a box across the antimeridian is less than its west
+  return { west: box.west, size: box.east - box.west + (box.east < box.west ? 360 : 0) };
+}
+
 /** The options of `fitZoom`. */
 export interface FitZoomOptions {
   /** The deepest zoom to try (default 17). */
@@ -36,6 +49,9 @@ export interface FitZoomOptions {
 /**
  * This function gives the deepest zoom at which all the points fit in a box of `width` by
  * `height` pixels, with a margin. It tries each zoom from `deepest` down, and gives 1 when none fits.
+ *
+ * The points can be on the two sides of the antimeridian, for example in Fiji. The function uses the smallest arc of
+ * longitudes that holds them. `fitCenter` gives the middle of the same arc, for the top left corner of `tilesFor`.
  */
 export const fitZoom = (
   points: ReadonlyArray<{ readonly lat: number; readonly lon: number }>,
@@ -45,15 +61,27 @@ export const fitZoom = (
 ): number => {
   if (points.length <= 1) return options.single ?? 14;
   const margin = options.margin ?? 0.85;
+  const { size } = longitudeArc(points);
   for (let zoom = options.deepest ?? 17; zoom > 1; zoom -= 1) {
-    const pixels = points.map((point) => project(point.lat, point.lon, zoom));
-    const xs = pixels.map((pixel) => pixel.x);
-    const ys = pixels.map((pixel) => pixel.y);
-    if (Math.max(...xs) - Math.min(...xs) <= width * margin && Math.max(...ys) - Math.min(...ys) <= height * margin) {
+    const ys = points.map((point) => project(point.lat, 0, zoom).y);
+    if ((size / 360) * TILE_SIZE * 2 ** zoom <= width * margin && Math.max(...ys) - Math.min(...ys) <= height * margin) {
       return zoom;
     }
   }
   return 1;
+};
+
+/**
+ * This function gives the pixel of the middle of the points at a zoom level, for a view that `fitZoom` fits. The top left
+ * corner of a view is this pixel less half of its width and its height. For points on the two sides of the
+ * antimeridian, the middle is between them, and `x` can be more than the width of the world: `tilesFor` wraps it.
+ * For no points, the function gives the middle of the world.
+ */
+export const fitCenter = (points: ReadonlyArray<{ readonly lat: number; readonly lon: number }>, zoom: number): Pixel => {
+  if (points.length === 0) return project(0, 0, zoom);
+  const { west, size } = longitudeArc(points);
+  const ys = points.map((point) => project(point.lat, 0, zoom).y);
+  return { x: project(0, west + size / 2, zoom).x, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
 };
 
 /** A tile of a view: its tile numbers (`x` wraps around the world) and its place in the view. */

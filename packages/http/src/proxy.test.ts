@@ -376,6 +376,14 @@ describe("startPolicyProxy", () => {
     expect(proxy.requests).toBe(2);
   });
 
+  it("gives 502 for a host that switches the protocol, and for a host that closes with no response", { timeout: 5000 }, async () => {
+    const switches = await rawServer((socket) => socket.write("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"));
+    const switched = await viaProxy(await startFor(switches), `http://127.0.0.1:${switches}/`);
+    expect(switched).toMatchObject({ status: 502, body: "The host gave a response that the proxy cannot send on.\n" });
+    const closes = await rawServer((socket) => socket.end());
+    expect((await viaProxy(await startFor(closes), `http://127.0.0.1:${closes}/`)).status).toBe(502);
+  });
+
   it("gives 400 for a request that is not CONNECT or an absolute http: URL", async () => {
     const { proxy } = await start();
     expect((await viaProxy(proxy, "/relative")).status).toBe(400);

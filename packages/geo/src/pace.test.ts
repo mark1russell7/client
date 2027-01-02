@@ -7,6 +7,7 @@ import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoOgcFeatures } from "./procedures/geo/ogcFeatures.js";
 import { geoOsmFeatures } from "./procedures/geo/osmFeatures.js";
+import { geoElevation } from "./procedures/geo/elevation.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
 import { geoTable } from "./procedures/geo/table.js";
@@ -145,12 +146,13 @@ describe("the pace and a refusal of the host policy", () => {
     expect(clock.pending).toBe(0);
   });
 
-  // Each procedure that sends through geoSend: osm, arcgis, ogc, soil, address, solar, table and trip
+  // Each procedure that sends through geoSend: osm, arcgis, ogc, soil, elevation, address, solar, table and trip
   const procedures: readonly [string, (context: MapDataContext) => Promise<unknown>, "GET" | "POST"][] = [
     ["geo.osmFeatures", (context) => geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity" }], userAgent, baseUrl: "http://10.0.0.5/api/interpreter" }, context), "GET"],
     ["geo.arcgisFeatures", arcgis, "GET"],
     ["geo.ogcFeatures", ogc, "GET"],
     ["geo.soilAtPoint", (context) => geoSoilAtPoint({ lat: 44.9, lon: -69.2, userAgent }, context), "POST"],
+    ["geo.elevation", (context) => geoElevation({ points: [{ lat: 44.9, lon: -69.2 }], userAgent }, context), "GET"],
     ["geo.addressPoint", (context) => geoAddressPoint({ street: "12 Made Up Rd", city: "Sometown", state: "VT", userAgent }, context), "GET"],
     ["geo.solarAtPoint", (context) => geoSolarAtPoint({ lat: 39.05, lon: -95.68, userAgent }, context), "GET"],
     ["geo.table", (context) => geoTable({ points: [{ lat: 52.52, lon: 13.38 }, { lat: 52.51, lon: 13.41 }], userAgent }, context), "GET"],

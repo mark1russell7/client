@@ -11,13 +11,14 @@
  */
 
 import { lstat } from "node:fs/promises";
-import { posix, resolve } from "node:path";
+import { resolve } from "node:path";
 import { matchesGlob, toPosix } from "@mark1russell7/files";
 import type { GlobInput } from "../../types.js";
 import { realPathIsInside, type ResolvedRoot } from "../../root.js";
 import { throwIfStopped } from "../../stop.js";
 import { checkEntries, entriesUnder } from "./entries.js";
 import { GLOB } from "./glob.js";
+import { matchesNodeGlob } from "./node-glob.js";
 
 /** A name of a pattern that is not only text: a wildcard, a set, braces, a group or an escape. */
 const WILDCARD = /[*?[{\\]|[!+@]\(/;
@@ -46,7 +47,7 @@ function partsOf(pattern: string): PatternParts | undefined {
 
 /** This function gives the match rule of a search: the rule of `node:fs`, or the rule with dot entries. */
 function ruleOf(dot: boolean): (path: string, pattern: string) => boolean {
-  return dot ? (path, pattern) => matchesGlob(path, pattern, { dot: true }) : (path, pattern) => posix.matchesGlob(path, pattern);
+  return dot ? (path, pattern) => matchesGlob(path, pattern, { dot: true }) : matchesNodeGlob;
 }
 
 /** This function tells if a path leads to a place in the root. A symlink with no real path does not. */

@@ -12,6 +12,7 @@
  */
 
 import { InvocationError, type ProcedurePath } from "@procedures/client";
+import { HttpError } from "./errors.js";
 
 /** The cause of a stop. */
 export type StopReason = "timeout" | "idle" | "deadline" | "aborted";
@@ -131,9 +132,13 @@ export class CallScope {
     }
   }
 
-  /** The error to throw for a failure: the error of the stop after a stop, or the failure. */
+  /**
+   * The error to throw for a failure: the error of the stop after a stop, or the failure. The
+   * `HTTP_STATUS` error stays after a time limit, because the server answered before it.
+   */
   translate(error: unknown): unknown {
-    return this.#reason !== undefined ? this.error() : error;
+    if (this.#reason === undefined) return error;
+    return this.#reason !== "aborted" && error instanceof HttpError && error.code === "HTTP_STATUS" ? error : this.error();
   }
 
   /** This function removes the timers and the listener. */

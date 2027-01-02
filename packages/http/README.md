@@ -50,6 +50,13 @@ for await (const event of events) console.log(event.data);
 - A POST of a stream gets the same host check, size limit of the request, time limits and deadline as the other requests.
 - Two bodies, or a `GET` with a body, fail before the request.
 
+## The end of a call and its errors
+
+- A call always ends. A server that answers `101 Switching Protocols`, or that closes the connection with no response, gives `CONNECTION`.
+- A stream call that gets an error status reads the start of the body for at most one second. Then it fails with `HTTP_STATUS`.
+- A time limit that passes during that read gives `HTTP_STATUS` too, because the server answered before the limit.
+- The message of an error shows the protocol, the host and the path of a URL. It does not show the user name, the password, the query or the fragment.
+
 ## The hosts
 
 The default module (`httpModule`) reaches each public host. It refuses these addresses:
@@ -57,6 +64,7 @@ The default module (`httpModule`) reaches each public host. It refuses these add
 - Loopback: `127.0.0.0/8` and `::1`
 - Private: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `fc00::/7`
 - Link-local: `169.254.0.0/16` and `fe80::/10`, with the cloud metadata address `169.254.169.254`
+- The metadata address of Azure: `168.63.129.16`
 - Shared, multicast, documentation, benchmarking and reserved addresses
 - An IPv6 address that holds one of these IPv4 addresses: IPv4-mapped, NAT64 and 6to4
 

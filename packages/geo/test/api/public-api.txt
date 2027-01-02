@@ -33,6 +33,7 @@ EARTH_RADIUS_KM: .#EARTH_RADIUS_KM
 ELEVATION_ATTRIBUTION: .#ELEVATION_ATTRIBUTION
 ELEVATION_URL: .#ELEVATION_URL
 type Earthquake: .#Earthquake
+FIRE_ZONE_EVENTS: .#FIRE_ZONE_EVENTS
 FIRST_ZCTA_GAZETTEER_YEAR: .#FIRST_ZCTA_GAZETTEER_YEAR
 FetchJson: .#FetchJson
 FitZoomOptions: .#FitZoomOptions
@@ -58,6 +59,10 @@ GeoEarthquakesInput: .#GeoEarthquakesInput
 GeoEarthquakesInputSchema: .#GeoEarthquakesInputSchema
 GeoEarthquakesOutput: .#GeoEarthquakesOutput
 GeoEarthquakesOutputSchema: .#GeoEarthquakesOutputSchema
+GeoElevationInput: .#GeoElevationInput
+GeoElevationInputSchema: .#GeoElevationInputSchema
+GeoElevationOutput: .#GeoElevationOutput
+GeoElevationOutputSchema: .#GeoElevationOutputSchema
 GeoErrorRecord: .#GeoErrorRecord
 GeoFeatureCollectionOutput: .#GeoFeatureCollectionOutput
 GeoFeatureOutput: .#GeoFeatureOutput
@@ -197,7 +202,7 @@ SolarMonthRow: .#SolarMonthRow
 SolarOptions: .#SolarOptions
 SolarRadiation: .#SolarRadiation
 StreetAddress: .#StreetAddress
-StreetWords: .#StreetWords
+type StreetWords: .#StreetWords
 TILE_SIZE: .#TILE_SIZE
 TRANSIENT_STATUSES: .#TRANSIENT_STATUSES
 TownPeople: .#TownPeople
@@ -213,6 +218,7 @@ ZctaCenter: .#ZctaCenter
 ZoneCounty: .#ZoneCounty
 ZoneCountyPart: .#ZoneCountyPart
 ZonePeople: .#ZonePeople
+ZonePeopleOptions: .#ZonePeopleOptions
 answerJson: .#answerJson
 arcgisExchange: .#arcgisExchange
 arcgisPage: .#arcgisPage
@@ -227,6 +233,7 @@ createGeoProcedures: .#createGeoProcedures
 decodeGeohash: .#decodeGeohash
 drivingRoute: .#drivingRoute
 fetchLikeOf: .#fetchLikeOf
+fitCenter: .#fitCenter
 fitZoom: .#fitZoom
 geoAddressPointProcedure: .#geoAddressPointProcedure
 geoAdmin1Manifest: .:geoAdmin1Manifest#manifest
@@ -234,6 +241,7 @@ geoArcgisFeaturesProcedure: .#geoArcgisFeaturesProcedure
 geoArchivedAlertsProcedure: .#geoArchivedAlertsProcedure
 geoDistanceProcedure: .#geoDistanceProcedure
 geoEarthquakesProcedure: .#geoEarthquakesProcedure
+geoElevationProcedure: .#geoElevationProcedure
 geoFipsManifest: .:geoFipsManifest#manifest
 geoGeocodeProcedure: .#geoGeocodeProcedure
 geoGeohashProcedure: .#geoGeohashProcedure
@@ -299,6 +307,7 @@ parseStreetAddress: .#parseStreetAddress
 parseTownEstimates: .#parseTownEstimates
 parseZctaGazetteer: .#parseZctaGazetteer
 parseZoneCounty: .#parseZoneCounty
+peopleOfUgc: .#peopleOfUgc
 placesBox: .#placesBox
 project: .#project
 puertoRicoEstimatesUrl: .#puertoRicoEstimatesUrl
@@ -408,6 +417,7 @@ export type ArcgisFeature = {
 export type ArcgisPage = {
     readonly features: readonly ArcgisFeature[];
     readonly more: boolean;
+    readonly skipped?: readonly SkippedElement[] | undefined;
 };
 
 ### .#ArcgisQuery
@@ -541,6 +551,9 @@ export interface Earthquake {
     url?: string | undefined;
 }
 
+### .#FIRE_ZONE_EVENTS
+export declare const FIRE_ZONE_EVENTS: readonly string[];
+
 ### .#FIRST_ZCTA_GAZETTEER_YEAR
 export declare const FIRST_ZCTA_GAZETTEER_YEAR = 2012;
 
@@ -609,6 +622,10 @@ export interface GeoArcgisFeaturesOutput {
     collection: GeoFeatureCollectionOutput;
     requests: number;
     truncated: boolean;
+    skipped?: {
+        id: string;
+        reason: string;
+    }[] | undefined;
 }
 
 ### .#GeoArcgisFeaturesOutputSchema
@@ -688,6 +705,35 @@ export interface GeoEarthquakesOutput {
 
 ### .#GeoEarthquakesOutputSchema
 export declare const GeoEarthquakesOutputSchema: z.ZodType<GeoEarthquakesOutput>;
+
+### .#GeoElevationInput
+export interface GeoElevationInput {
+    points: {
+        lat: number;
+        lon: number;
+    }[];
+    interpolation?: "nearest" | "bilinear" | undefined;
+    userAgent: string;
+    timeoutMs?: number | undefined;
+}
+
+### .#GeoElevationInputSchema
+export declare const GeoElevationInputSchema: z.ZodType<GeoElevationInput>;
+
+### .#GeoElevationOutput
+export interface GeoElevationOutput {
+    points: {
+        lat: number;
+        lon: number;
+        meters: number | null;
+        resolution: number | null;
+        noSample?: true | undefined;
+    }[];
+    attribution: string;
+}
+
+### .#GeoElevationOutputSchema
+export declare const GeoElevationOutputSchema: z.ZodType<GeoElevationOutput>;
 
 ### .#GeoErrorRecord
 export interface GeoErrorRecord {
@@ -814,6 +860,10 @@ export interface GeoOgcFeaturesOutput {
     collection: GeoFeatureCollectionOutput;
     requests: number;
     truncated: boolean;
+    skipped?: {
+        id: string;
+        reason: string;
+    }[] | undefined;
 }
 
 ### .#GeoOgcFeaturesOutputSchema
@@ -1167,6 +1217,7 @@ export interface NoUgcPeople {
     readonly read: false;
     readonly ugc: string;
     readonly missing: readonly string[];
+    readonly reason?: "fire-zone" | undefined;
 }
 
 ### .#NoZonePeople
@@ -1234,6 +1285,7 @@ export type OgcPage = {
     readonly features: readonly OgcFeature[];
     readonly next: string | null;
     readonly more: boolean;
+    readonly skipped?: readonly SkippedElement[] | undefined;
     readonly numberMatched?: number | undefined;
     readonly numberReturned?: number | undefined;
 };
@@ -1562,6 +1614,8 @@ export interface UgcPeople {
     readonly high: number;
     readonly year: number;
     readonly method: "county" | "equal-split";
+    readonly unnamed?: readonly string[] | undefined;
+    readonly absentCounties?: number | undefined;
     readonly sources: readonly PopulationSourceId[];
 }
 
@@ -1615,6 +1669,8 @@ export interface ZoneCounty {
     readonly county: string;
     readonly fips: string;
     readonly source: "nws.zone-county";
+    readonly countyZones?: number | undefined;
+    readonly zoneCounties?: number | undefined;
 }
 
 ### .#ZoneCountyPart
@@ -1634,7 +1690,14 @@ export interface ZonePeople {
     readonly year: number;
     readonly counties: readonly ZoneCountyPart[];
     readonly method: "equal-split";
+    readonly unnamed?: readonly string[] | undefined;
+    readonly absentCounties?: number | undefined;
     readonly sources: readonly PopulationSourceId[];
+}
+
+### .#ZonePeopleOptions
+export interface ZonePeopleOptions {
+    readonly zones?: readonly string[] | undefined;
 }
 
 ### .#answerJson
@@ -1685,6 +1748,12 @@ export declare function drivingRoute(from: Point, to: Point, options: {
 ### .#fetchLikeOf
 export declare function fetchLikeOf(fetch: GeoFetch, readOnlyPost?: boolean, timeoutMs?: number): FetchLike;
 
+### .#fitCenter
+export declare const fitCenter: (points: ReadonlyArray<{
+    readonly lat: number;
+    readonly lon: number;
+}>, zoom: number) => Pixel;
+
 ### .#fitZoom
 export declare const fitZoom: (points: ReadonlyArray<{
     readonly lat: number;
@@ -1705,6 +1774,9 @@ export declare const geoDistanceProcedure: AnyProcedure;
 
 ### .#geoEarthquakesProcedure
 export declare const geoEarthquakesProcedure: AnyProcedure;
+
+### .#geoElevationProcedure
+export declare const geoElevationProcedure: AnyProcedure;
 
 ### .#geoGeocodeProcedure
 export declare const geoGeocodeProcedure: AnyProcedure;
@@ -1904,6 +1976,9 @@ export declare function parseZctaGazetteer(text: string): ZctaCenter[];
 ### .#parseZoneCounty
 export declare function parseZoneCounty(text: string): ZoneCounty[];
 
+### .#peopleOfUgc
+export declare function peopleOfUgc(people: ReadonlyMap<string, UgcPeople | NoUgcPeople>, ugc: string, event: string): UgcPeople | NoUgcPeople | undefined;
+
 ### .#placesBox
 export declare function placesBox(center: Point, radiusKm: number): BBox;
 
@@ -1962,7 +2037,7 @@ export declare function zipCenter(zip: string, index: ReadonlyMap<string, ZctaCe
 export declare function zoneCountyUrl(file?: string): string;
 
 ### .#zonePeople
-export declare function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, ZonePeople | NoZonePeople>;
+export declare function zonePeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[], options?: ZonePeopleOptions): ReadonlyMap<string, ZonePeople | NoZonePeople>;
 
 ### ./tiles#CachedTileOptions
 export interface CachedTileOptions {
@@ -1973,17 +2048,22 @@ export interface CachedTileOptions {
     readonly timeoutMs?: number | undefined;
     readonly maxBytes?: number | undefined;
     readonly fetch?: FetchBytes | undefined;
+    readonly pace?: Pace | undefined;
+    readonly signal?: AbortSignal | undefined;
 }
 
 ### ./tiles#FetchBytes
-export type FetchBytes = (url: string, init: {
+export type FetchBytes = ((url: string, init: {
     headers: Record<string, string>;
     signal: AbortSignal;
 }) => Promise<{
     ok: boolean;
     status: number;
+    readonly headers?: GeoFetchHeaders | undefined;
     arrayBuffer(): Promise<ArrayBuffer>;
-}>;
+}>) & {
+    readonly check?: GeoFetch["check"];
+};
 
 ### ./tiles#OSM_TILES
 export declare const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";

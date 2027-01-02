@@ -7,6 +7,9 @@
 import { bboxCenter, bboxOfGeoJson, distanceMeters, joinLines, lineReference, parseGeometry, type BBox, type Geometry, type LatLon, type LineReference, type Position } from "@mark1russell7/geo";
 import { azimuthalEquidistant, type PlanePoint } from "@mark1russell7/geo/projection";
 import { leastSquares, median } from "@mark1russell7/rigor-statistics";
+import { STREET_TYPES, STREET_WORDS, type StreetWords } from "./street-words.js";
+
+export { STREET_WORDS, type StreetWords } from "./street-words.js";
 
 /**
  * A feature of the map data, as the function `osmFeatures` or the procedure `geo.osmFeatures` gives it.
@@ -31,34 +34,6 @@ function geometryOf(feature: MapFeature): Geometry | undefined {
   return parsed.tag === "ok" ? parsed.value : undefined;
 }
 
-/** A table of street words: each key is a short form, and its list has the other forms with the same meaning. */
-export type StreetWords = Readonly<Record<string, readonly string[]>>;
-
-/**
- * The words of the street names of the United States with the same meaning. `normalizeStreet` writes each form as its key.
- * A caller with street names of a different country gives its own table.
- */
-export const STREET_WORDS: StreetWords = Object.freeze({
-  st: ["street", "saint"],
-  ave: ["avenue", "av"],
-  rd: ["road"],
-  dr: ["drive"],
-  ln: ["lane"],
-  blvd: ["boulevard"],
-  pl: ["place"],
-  ter: ["terrace"],
-  ct: ["court"],
-  cir: ["circle"],
-  pkwy: ["parkway"],
-  hwy: ["highway"],
-  sq: ["square"],
-  mt: ["mount"],
-  n: ["north"],
-  s: ["south"],
-  e: ["east"],
-  w: ["west"],
-});
-
 const shortForms = new WeakMap<StreetWords, ReadonlyMap<string, string>>();
 
 /** This function gives the map from each form of a table to its key. */
@@ -71,20 +46,46 @@ function shortFormsOf(words: StreetWords): ReadonlyMap<string, string> {
   return forms;
 }
 
+/** The keys of the directions that are one letter. A street can have a letter as its name, for example "E Street". */
+const LETTER_DIRECTIONS: ReadonlySet<string> = new Set(["n", "s", "e", "w"]);
+
+/** The keys of all the directions. */
+const DIRECTIONS: ReadonlySet<string> = new Set([...LETTER_DIRECTIONS, "ne", "nw", "se", "sw"]);
+
 /**
  * This function gives the form of a street name that `locateAddress` compares. The form has lower case, and no accents,
  * points, commas or apostrophes. Each whole word of `words` becomes its key. Thus "St. Mark's Avenue" and "Saint Marks Ave" give the same form.
+ *
+ * The place of a word in the name gives its meaning, so these words stay as they are:
+ * - The letter or the direction that is the name itself: "E Street" gives `e st`, and "East Street" gives `east st`.
+ * - The word `street` at the start, because `st` is there the short form of `saint`.
+ * - The word `saint` at the place of the street type.
  */
 export function normalizeStreet(name: string, words: StreetWords = STREET_WORDS): string {
   const forms = shortFormsOf(words);
-  return name
+  const parts = name
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[.,'’]/g, "")
     .split(/\s+/)
-    .filter((word) => word !== "")
-    .map((word) => forms.get(word) ?? word)
+    .filter((word) => word !== "");
+  const keys = parts.map((word) => forms.get(word) ?? word);
+  const isDirection = (index: number): boolean => DIRECTIONS.has(keys[index] as string);
+  const isType = (index: number): boolean => STREET_TYPES.has(keys[index] as string) && parts[index] !== "saint";
+  // The street type is the last word before the directions at the end: the "St" of "E St NE"
+  let type = keys.length - 1;
+  while (type > 0 && isDirection(type)) type -= 1;
+  const end = type > 0 && isType(type) ? type : keys.length;
+  const before = keys.slice(0, end).map((_, index) => index);
+  // With no other word before the type, the last direction there is the name of the street
+  const named = before.some((index) => !isDirection(index) && (end < keys.length || !isType(index)));
+  const letter = named ? -1 : (before.findLast((index) => LETTER_DIRECTIONS.has(keys[index] as string)) ?? -1);
+  return parts
+    .map((word, index) => {
+      const stays = index === letter || (index === 0 && word === "street") || (index === type && index > 0 && word === "saint");
+      return stays ? word : keys[index];
+    })
     .join(" ");
 }
 
@@ -267,7 +268,7 @@ export interface AddressInterpolation {
 /** The map data does not give a point for the address. */
 export interface AddressMiss {
   readonly kind: "none";
-  /** The reason: the address has no number, the street has no line, or the line has fewer than 2 known numbers. */
+  /** The reason: the address has no number of the form that the street uses, the street has no line, or the line has fewer than 2 known numbers. */
   readonly reason: "no-number" | "no-street-line" | "too-few-numbers";
 }
 
@@ -334,7 +335,8 @@ export function locateAddress(input: LocateAddressInput): AddressPoint {
     const ids = hits.flatMap((hit) => (hit.id === undefined ? [] : [String(hit.id)]));
     return { kind: "match", point: first.center, ids, spreadMeters };
   }
-  const target = numberValue(number);
+  const valueOf = numberValues([number, ...onStreet.flatMap((element) => element.numbers)]);
+  const target = valueOf(number);
   if (target === undefined) return { kind: "none", reason: "no-number" };
   const lines = (input.streets ?? []).filter((feature) => normalizeStreet(tagOf(feature, "name"), words) === street).flatMap((feature) => linesOf(geometryOf(feature)));
   const box = lines.length === 0 ? undefined : bboxOfGeoJson({ type: "MultiLineString", coordinates: lines });
@@ -344,7 +346,7 @@ export function locateAddress(input: LocateAddressInput): AddressPoint {
   const points = onStreet.flatMap((element, index) => {
     const at = projection.toPlane(element.center);
     return element.numbers.flatMap((text) => {
-      const value = numberValue(text);
+      const value = valueOf(text);
       return value === undefined ? [] : [{ element: index, number: value, center: element.center, at }];
     });
   });
@@ -401,10 +403,57 @@ function linesOf(geometry: Geometry | undefined): (readonly Position[])[] {
   return lines.filter((line) => line.length >= 2);
 }
 
-/** This function gives the value of the digits at the start of a house number, or `undefined` when it starts with no digit. */
-function numberValue(text: string): number | undefined {
-  const digits = /^\d+/.exec(text);
-  return digits === null ? undefined : Number.parseInt(digits[0], 10);
+/** The digits of a house number: the first part, and the part after a hyphen. */
+interface NumberParts {
+  readonly first: number;
+  readonly second: string | undefined;
+}
+
+/** This function gives the parts of a house number, or `undefined` when it starts with no digit. */
+function numberParts(text: string): NumberParts | undefined {
+  const found = /^(\d+)[a-z]?(?:-(\d+))?/.exec(text);
+  return found === null ? undefined : { first: Number.parseInt(found[1] as string, 10), second: found[2] };
+}
+
+/**
+ * True when the numbers with a hyphen on a street have the form of Queens, a block and a house: `79-01`. Else they are ranges, for example `5-7`.
+ * The form of Queens has one of these signs:
+ * - A zero at the start of the house, for example `79-01`.
+ * - A house that is no end of a range, for example `79-40`. A range can have a short end: `121-23` is 121 to 123.
+ * - Three houses in one block, or two houses in each of two blocks. Two ranges can have one start, for example `5-7` and `5-9`.
+ *
+ * A street with more plain numbers than numbers with a hyphen has ranges.
+ */
+function hasBlocks(numbers: readonly NumberParts[]): boolean {
+  const pairs = numbers.filter((parts) => parts.second !== undefined);
+  if (pairs.length === 0 || pairs.length < numbers.length - pairs.length) return false;
+  const houses = new Map<number, Set<string>>();
+  for (const { first, second = "" } of pairs) {
+    const start = String(first);
+    const end = second.length < start.length ? `${start.slice(0, -second.length)}${second}` : second;
+    if (second.startsWith("0") || Number(end) <= first) return true;
+    houses.set(first, (houses.get(first) ?? new Set<string>()).add(second));
+  }
+  const counts = [...houses.values()].map((block) => block.size);
+  return counts.some((count) => count >= 3) || counts.filter((count) => count >= 2).length >= 2;
+}
+
+/**
+ * This function gives the value of each house number of a street. The parity of the value is the side of the street.
+ * - A plain number has the value of its digits, and a range has the value of its first number.
+ * - On a street with the form of Queens, the value has the block and the house. Thus `79-01`, `79-40` and `81-01` have three values in this order.
+ *   A plain number has no value there.
+ * - A number that starts with no digit has no value.
+ */
+function numberValues(texts: readonly string[]): (text: string) => number | undefined {
+  const all = texts.map(numberParts).filter((parts) => parts !== undefined);
+  if (!hasBlocks(all)) return (text) => numberParts(text)?.first;
+  // The room of a block is a power of 10 above each house, and at least 100. An even room keeps the parity of the house
+  const digits = Math.max(2, ...all.map((parts) => parts.second?.length ?? 0));
+  return (text) => {
+    const parts = numberParts(text);
+    return parts?.second === undefined ? undefined : parts.first * 10 ** digits + Number(parts.second);
+  };
 }
 
 /** This function gives the index of the line nearest to a point. A tie keeps the first line. */

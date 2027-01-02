@@ -21,6 +21,7 @@ A host registers the procedures with `createRegistry(geoModule)`, or with `impor
 | `geo.osmFeatures` | reads `network` | Gives the features of OpenStreetMap in a box, as GeoJSON. |
 | `geo.arcgisFeatures` | reads `network` | Gives the features of an ArcGIS layer in a box, as GeoJSON. |
 | `geo.ogcFeatures` | reads `network` | Gives the items of an OGC API Features collection in a box, as GeoJSON. |
+| `geo.elevation` | reads `network` | Gives the elevation in metres at points of the United States, from the USGS 3D Elevation Program. |
 | `geo.soilAtPoint` | reads `network` | Gives the soil at a point, from USDA Soil Data Access (SSURGO): the septic rating, the slope, the drainage and the hydric rating of each major component. |
 | `geo.addressPoint` | reads `network` | Gives the point of a street address of the United States on its address range, from the Census Geocoder. The point is on the street line, near the road, not in the lot. |
 | `geo.solarAtPoint` | reads `network` | Gives the monthly solar irradiation at a point from PVGIS: on a horizontal plane, on the optimal plane and on a plane at an angle. |
@@ -157,6 +158,7 @@ const springs = await client.exec(["geo", "ogcFeatures"], {
 - `where` and `outFields` select the features and their fields.
 - The procedure asks for the pages in sequence, until the last page or `maxFeatures` (default 10000). `truncated` tells if the limit stopped the pages.
 - An error of the layer, for example a bad condition or a token that it needs, is an error.
+- A feature with a geometry that is not valid goes to `skipped`, with its id and the reason. The other features stay in the collection. `geo.ogcFeatures` does the same.
 
 `geo.ogcFeatures` asks a collection of an OGC API Features server for the items in the box:
 
@@ -297,7 +299,9 @@ const found = address && locateAddress({ address, addresses: numbers.collection.
 ```
 
 - `parseStreetAddress` reads a house number with a hyphen, as `79-01` in Queens. With the option `numberWords`, "One Main Plaza" gives the number `1`.
-- `normalizeStreet` writes each street name in one form, so "St. Mark's Avenue" and "Saint Marks Ave" are equal. `STREET_WORDS` is the table of the street words of the United States. A caller gives a different table for a different country.
+- `normalizeStreet` writes each street name in one form, so "St. Mark's Avenue" and "Saint Marks Ave" are equal. A letter that is the name of a street stays a letter, so "E Street" and "East Street" are different.
+- `STREET_WORDS` is the table of the street words of the United States: the street types and the directions of [Publication 28](https://pe.usps.com/text/pub28/welcome.htm) of the postal service. It also has the ordinal numbers to 20. A caller gives a different table for a different country.
+- On a street with the numbers of Queens, the value of a number has the block and the house. Thus `79-01`, `79-40` and `81-01` have three places. On other streets, `5-7` is a range, and its value is 5.
 - `townBox` gives the box of the administrative boundaries with the name of a town, and the areas with its postal code.
 - An element with the street and the number gives the point. The result has the kind `match`, the ids of the elements, and their spread in metres.
 - Else the result has the kind `interpolation`. The function joins the ways of the street with `joinLines` of `@mark1russell7/geo`, and uses the line with the most known numbers.
@@ -346,6 +350,24 @@ const point = zipCenter("00001-0002", index);
 - The internal point is in the area, but it is not the center of the population. Its error can be some kilometres in a large rural area.
 - The files are public domain. `ZCTA_GAZETTEER_ATTRIBUTION` names the source.
 
+## The elevation at a point
+
+`geo.elevation` gives the elevation at 1 to 1000 points of the United States, from the 3D Elevation Program (3DEP) of the USGS:
+
+```ts
+const { points, attribution } = await client.exec(["geo", "elevation"], {
+  points: [{ lat: 44.2706, lon: -71.3033 }],
+  userAgent: "my-app/1.0 (me@example.org)",
+});
+// points[0].meters: approximately 1912, above the datum NAVD88
+```
+
+- Each 100 points are one GET, at the pace of the host. The requests go only to the service of 3DEP.
+- A point with no data has `meters: null`, for example a point that is not in the United States.
+- `interpolation` is `bilinear` by default. With `nearest`, the value is the value of the nearest cell.
+- `imageSamplesExchange` and `imageSamples` are the pure parts. They also read a different ArcGIS image service, with the option `serviceUrl`.
+- The data is public domain. `ELEVATION_ATTRIBUTION` names the source.
+
 ## The people of a county and of a forecast zone
 
 The functions of `population.ts` give the people of each US county, and of each public forecast zone of the National Weather Service (NWS). A forecast zone is the area of a warning. So a rate of harm for each event over a zone becomes a rate for each person. The caller downloads the public files one time. No request names a place.
@@ -364,8 +386,13 @@ const zone = zones.get("NM201"); // { read: true, low, value, high, year, counti
 - `zoneCountyUrl` gives the zone-county correlation file of the NWS. `ZONE_COUNTY_FILE` is the name of the current file. The NWS replaces it a few times each year.
 - `zonePeople` gives the people of each zone as an interval. `low` is the people of the counties that touch only this zone. `high` is the people of all the counties that the zone touches.
 - `value` splits the people of each county into equal parts, one for each zone of the county. This split is an estimate. The people of a county are not spread equally over its zones.
+- Give all the rows of the zone-county file. For the zones of one alert, use the option `zones`: `zonePeople(rows, counties, { zones: ["NM201"] })`.
+- A row of `parseZoneCounty` has the count of the zones of its county in the file. So a part of these rows gives the same split.
+- The field `absentCounties` of a zone is the count of its counties that the rows do not have. With it, the three numbers can be too low.
+- With a text that is not complete, `low` and `value` can be too high. The field `unnamed` of a zone is the sign: it names the counties of the state that no row names.
 - A zone with a county that has no row gives a no read with the missing FIPS codes.
-- `ugcPeople` gives the same values by the UGC codes of the NWS alerts: `NMZ201` for a zone. A county, for example `NMC031`, has its exact count.
+- `ugcPeople` gives the same values by the UGC codes of the NWS alerts: `NMZ201` for a zone. A county, for example `NMC031`, has its exact count. A county with no row gives a no read.
+- `peopleOfUgc(people, ugc, event)` gives the people of one area of an alert. A `Red Flag Warning` and a `Fire Weather Watch` name fire weather zones. These zones have codes of the same form and other borders, so they give a no read with the reason `fire-zone`.
 - The county totals have no row for Puerto Rico. `parsePuertoRicoEstimates` of `puertoRicoEstimatesUrl(2025)` gives its municipios, in the same form.
 - The island areas (60, 66, 69 and 78) have no Population Estimates. `parseIslandAreaCounts` of `islandAreaCountsUrl(area)` gives the counties of each area from the 2020 Census, with the year 2020.
 - `ISLAND_AREAS` names the four areas. The reader checks that the sum of the county rows equals the total of the area.
@@ -406,8 +433,12 @@ if (isTile(tile)) {
 }
 ```
 
-- `cachedTile` gets a tile from the server one time and keeps it as `<dir>/<z>/<x>/<y>.png`. After that, it gives the kept file without a request.
+- `cachedTile` gets a tile from the server one time and keeps it. After that, it gives the kept file without a request.
+- Each source has its own folder: `<dir>/<server>-<hash of the source>/<z>/<x>/<y>.png`. The path and the errors do not show the query of the address, because a query can have a key.
+- The requests go at the pace of the host: one request at a time, with a rest of at least one second. After a 403 the host gets no request for one hour.
+- Your own tile server can be faster. Give its pace with the option `pace`. The option `signal` stops the wait and the request.
 - The default server is `OSM_TILES`, the standard tiles of OpenStreetMap. Their policy asks for a real `User-Agent` and for a cache, so `userAgent` is necessary.
 - The options `source`, `extension`, `timeoutMs`, `maxBytes` and `fetch` change the server, the file extension, the time limit, the largest tile and the fetch function.
-- An HTTP error, no answer, or a body larger than `maxBytes` throws an error, and nothing is kept. Each file is written to a temporary name and then renamed.
+- An HTTP error, no answer, an empty body, or a body larger than `maxBytes` throws an error, and nothing is kept.
+- A body that is not an image also throws, for example the login page of a network. With the extension `mvt` or `pbf`, a tile is a vector tile. Each file is written to a temporary name and then renamed.
 - `isTile(tile, maxZoom)` tells if a tile exists at its zoom level. `tileUrl(template, tile)` fills `{z}`, `{x}` and `{y}`.

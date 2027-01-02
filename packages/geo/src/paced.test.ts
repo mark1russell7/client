@@ -8,6 +8,7 @@ import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { NOMINATIM_URL, OSRM_URL, nominatimFirst, nominatimSearchUrl, osrmRouteResult, osrmRouteUrl } from "./geo.js";
 import { createGeoModule } from "./module.js";
+import { OSRM_ATTRIBUTION } from "./osrm.js";
 import type { GeoFetch } from "./polite.js";
 import { geoGeocode } from "./procedures/geo/geocode.js";
 import { geoRoute } from "./procedures/geo/route.js";
@@ -107,7 +108,7 @@ describe("geoRoute", () => {
     const { fetch, requests } = scriptedFetch(pace, [{ status: 200, body: { code: "Ok", routes: [{ ...route.routes[0], geometry }] } }]);
     const registry = createRegistry(createGeoModule({ fetch, pace }));
     const output = await invokePath(["geo", "route"], { from, to, line: "full", userAgent }, { registry });
-    expect(await outputValue(output, ["geo", "route"])).toEqual({ km: 3, minutes: 7, line: [from, to] });
+    expect(await outputValue(output, ["geo", "route"])).toEqual({ km: 3, minutes: 7, line: [from, to], attribution: OSRM_ATTRIBUTION });
     expect(requests[0]?.url).toContain("?overview=full&geometries=geojson");
     expect(requests[0]?.headers["user-agent"]).toBe(userAgent);
   });

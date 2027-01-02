@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   countyEstimatesUrl,
+  FIRE_ZONE_EVENTS,
   ISLAND_AREAS,
   islandAreaCountsUrl,
   oldCountyPeople,
@@ -8,6 +9,7 @@ import {
   parseCountyEstimates,
   parseIslandAreaCounts,
   parsePuertoRicoEstimates,
+  peopleOfUgc,
   parseTownEstimates,
   parseZoneCounty,
   POPULATION_SOURCES,
@@ -121,6 +123,12 @@ describe("the municipio totals of Puerto Rico", () => {
     expect(() => parsePuertoRicoEstimates("SUMLEV,NAME")).toThrow(/no column/);
   });
 
+  it("does not give the base of April 1, 2020 as an estimate", () => {
+    expect(() => parsePuertoRicoEstimates(TEXT, 2019)).toThrow(/no row for July 1, 2019.*July 1, 2020/);
+    // A file with only the base has no estimate
+    expect(() => parsePuertoRicoEstimates(TEXT.split("\n").slice(0, 2).join("\n"))).toThrow(/no row for July 1, 2019/);
+  });
+
   it("skips a blank line, and refuses a quoted field and a bad row", () => {
     const lines = TEXT.split("\n");
     expect(parsePuertoRicoEstimates([lines[0], "", ...lines.slice(1)].join("\n"))).toHaveLength(2);
@@ -170,6 +178,34 @@ describe("the people of each zone", () => {
     expect(() => parseCountyChange("no rows")).toThrow(/no row/);
     expect(() => parseZoneCounty("NM|201|ABQ|x|NM2|y|35031")).toThrow(/line 1/i);
     expect(() => parseZoneCounty("NM|201|ABQ")).toThrow(/line 1/i);
+  });
+
+  it("shows that the zone rows are possibly only a part of the file, and gives one zone from all the rows", () => {
+    const rows = parseZoneCounty(ZONES);
+    // The full file names each county of the state, so the zones have no sign
+    expect(zones.get("NM202")).not.toHaveProperty("unnamed");
+    const part = zonePeople(rows.filter((row) => row.zone === "NM202"), counties);
+    expect(part.get("NM202")).toMatchObject({ read: true, low: 0, value: 35250, high: 70500, unnamed: counties.map(({ fips }) => fips).filter((fips) => fips !== "35031").sort() });
+    const one = zonePeople(rows, counties, { zones: ["NM202", "NM999"] });
+    expect([...one.keys()]).toEqual(["NM202"]);
+    expect(one.get("NM202")).toEqual(zones.get("NM202"));
+  });
+
+  it("gives the same split for a part of the rows that still names each county", () => {
+    // Without the row of NM202, McKinley has one row, but the file gives the county two zones
+    const rows = parseZoneCounty(ZONES).filter((row) => row.zone !== "NM202");
+    expect(zonePeople(rows, counties).get("NM201")).toEqual(zones.get("NM201"));
+    // Rows with no count of the file, for example from an old store, count only the rows
+    const bare = rows.map(({ countyZones: _, zoneCounties: __, ...row }) => row);
+    expect(zonePeople(bare, counties).get("NM201")).toMatchObject({ low: 191500, value: 191500 });
+  });
+
+  it("tells of a county of the zone that the rows do not have", () => {
+    const rows = parseZoneCounty(ZONES).filter((row) => !(row.zone === "NM201" && row.fips === "35045"));
+    expect(zonePeople(rows, counties).get("NM201")).toMatchObject({ low: 0, value: 35250, high: 70500, absentCounties: 1 });
+    expect(ugcPeople(rows, counties).get("NMZ201")).toMatchObject({ high: 70500, absentCounties: 1 });
+    expect(zones.get("NM201")).not.toHaveProperty("absentCounties");
+    expect(ugcPeople(parseZoneCounty(ZONES), counties).get("NMZ201")).not.toHaveProperty("absentCounties");
   });
 
   it("gives no zone for no rows", () => {
@@ -262,5 +298,27 @@ describe("the 2020 Census counts of the island areas", () => {
     expect(() => parseIslandAreaCounts(`${VIRGIN}\r\nSt. John Island,1,1,0,0,`, "virgin-islands")).toThrow(/2 rows St. John Island/);
     expect(() => parseIslandAreaCounts(VIRGIN.replace('"3,881"', "X"), "virgin-islands")).toThrow(/St. John Island .*bad count/);
     expect(() => parseIslandAreaCounts(VIRGIN.replace('"42,261"', "42260"), "virgin-islands")).toThrow(/add to 87145, not to the total 87146/);
+  });
+});
+
+describe("the people of an area of an alert", () => {
+  const rows = parseZoneCounty(ZONES);
+  const people = ugcPeople(rows, parseCountyEstimates(COUNTIES));
+
+  it("names a county of the zone rows that has no count", () => {
+    expect(people.get("CTZ009")).toEqual({ read: false, ugc: "CTZ009", missing: ["09001"] });
+    expect(people.get("CTC001")).toEqual({ read: false, ugc: "CTC001", missing: ["09001"] });
+  });
+
+  it("shows the sign of a part of the zone rows", () => {
+    expect(ugcPeople(rows.filter((row) => row.zone === "NM202"), parseCountyEstimates(COUNTIES)).get("NMZ202")).toHaveProperty("unnamed");
+    expect(people.get("NMZ202")).not.toHaveProperty("unnamed");
+  });
+
+  it("does not give the people of a public zone to a fire weather zone with the same code", () => {
+    for (const event of FIRE_ZONE_EVENTS) expect(peopleOfUgc(people, "NMZ201", event)).toEqual({ read: false, ugc: "NMZ201", missing: [], reason: "fire-zone" });
+    expect(peopleOfUgc(people, "NMZ201", "Winter Storm Warning")).toBe(people.get("NMZ201"));
+    expect(peopleOfUgc(people, "NMC031", "Red Flag Warning")).toMatchObject({ read: true, method: "county" });
+    expect(peopleOfUgc(people, "XXZ001", "Flood Watch")).toBeUndefined();
   });
 });
