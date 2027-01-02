@@ -16,8 +16,11 @@ A host registers the procedure with `createRegistry(pdfModule)`, or with `import
 |---|---|---|
 | `pdf.render` | It prints an HTML text or an HTML file to a PDF file, and gives the path and the size of the file. | reads `fs`, `network` and `process`, writes `fs` and `process`, destructive |
 | `pdf.join` | It joins PDF files into one PDF file, in order, and gives the path and the size of the file. | reads `fs` and `process`, writes `fs` and `process`, destructive |
+| `pdf.pages` | It counts the pages of a PDF file, and gives the path and the size of the file. It starts no program. | reads `fs` |
 
 The section [The join](#the-join) tells about `pdf.join`.
+
+The input of `pdf.pages` is `file`. The largest file has 512 MiB, because the count reads the full file into the memory.
 
 ### `pdf.render`
 

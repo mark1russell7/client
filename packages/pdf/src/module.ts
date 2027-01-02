@@ -11,19 +11,25 @@ import {
   type AnyProcedure,
   type ProcedureModule,
   createProcedure,
+  withPrivateMessage,
   type PackageDefinition,
   type ProcedureContext,
 } from "@procedures/client";
 import shellModule from "@procedures/shell/module";
 import { pdfJoin } from "./procedures/pdf/join.js";
+import { pdfPages } from "./procedures/pdf/pages.js";
 import { pdfRender } from "./procedures/pdf/render.js";
 import {
   PdfJoinInputSchema,
   PdfJoinOutputSchema,
+  PdfPagesInputSchema,
+  PdfPagesOutputSchema,
   PdfRenderInputSchema,
   PdfRenderOutputSchema,
   type PdfJoinInput,
   type PdfJoinOutput,
+  type PdfPagesInput,
+  type PdfPagesOutput,
   type PdfRenderInput,
   type PdfRenderOutput,
 } from "./types.js";
@@ -62,7 +68,29 @@ export const pdfJoinProcedure: AnyProcedure = createProcedure()
   .handler(async (input: PdfJoinInput, ctx: ProcedureContext): Promise<PdfJoinOutput> => pdfJoin(input, ctx))
   .build();
 
-export const pdfProcedures: AnyProcedure[] = [pdfRenderProcedure, pdfJoinProcedure];
+export const pdfPagesProcedure: AnyProcedure = createProcedure()
+  .path(["pdf", "pages"])
+  .input(PdfPagesInputSchema)
+  .output(PdfPagesOutputSchema)
+  .meta({
+    description: "Count the pages of a PDF file",
+    args: ["file"],
+    shorts: {},
+    output: "json",
+    effects: { reads: ["fs"], writes: [] },
+    fsRoot: { paths: ["file"] },
+  })
+  .handler(async (input: PdfPagesInput, ctx: ProcedureContext): Promise<PdfPagesOutput> => {
+    try {
+      return await pdfPages(input, ctx);
+    } catch (error) {
+      // The message has the path of the caller. The caller gets it, and the spans and the log records get only the code
+      throw withPrivateMessage(error);
+    }
+  })
+  .build();
+
+export const pdfProcedures: AnyProcedure[] = [pdfRenderProcedure, pdfJoinProcedure, pdfPagesProcedure];
 
 const pdfPackage: PackageDefinition = definePackage("@procedures/pdf", pdfProcedures, [shellModule]);
 

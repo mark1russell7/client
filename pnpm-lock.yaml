@@ -725,12 +725,18 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
+      '@procedures/client':
+        specifier: workspace:^
+        version: link:../client
       '@procedures/http':
         specifier: workspace:^
         version: link:../http
       '@procedures/shell':
         specifier: workspace:^
         version: link:../client-shell
+      zod:
+        specifier: ^4.6.5
+        version: 4.6.7
     devDependencies:
       '@mark1russell7/cue':
         specifier: ^2.1.1
@@ -4540,6 +4546,9 @@ importers:
       '@procedures/boundaries':
         specifier: workspace:*
         version: link:../boundaries
+      '@procedures/browser':
+        specifier: workspace:*
+        version: link:../browser
       '@procedures/chaos':
         specifier: workspace:*
         version: link:../chaos

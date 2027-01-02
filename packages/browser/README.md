@@ -10,7 +10,51 @@ This package finds a Chromium browser that is already on the host: Microsoft Edg
 
 Each render uses one headless run. The run starts the browser one time, with argv, in a new temporary folder with its own profile. The renders give only their flags and the check of their file. A screenshot is a browser session of one page.
 
-The package has no procedures. The procedure `pdf.render` is in [`@procedures/pdf`](../pdf).
+The package also has [procedures](#the-procedures). The procedures of PDF files, `pdf.render`, `pdf.join` and `pdf.pages`, are in [`@procedures/pdf`](../pdf).
+
+## The procedures
+
+| Procedure | What it does | Effects |
+|---|---|---|
+| `browser.screenshot` | It takes a picture of a page, and gives the path, the size and the format of the picture. | reads `fs`, `network` and `process`, writes `fs` and `process`, destructive |
+| `browser.find` | It gives the browser programs of this computer. | reads `env` and `fs` |
+| `browser.bookmarks.list` | It gives the bookmarks files of the profiles, each with an id and with no path. | reads `env` and `fs` |
+| `browser.bookmarks.read` | It gives the folders and the sites of one bookmarks file, by its id. | reads `env` and `fs` |
+
+```ts
+import "@procedures/browser/register";
+
+const { path, refused } = await client.call(["browser", "screenshot"], {
+  url: "https://example.com/",
+  output: "example.png",
+  width: 390,
+});
+```
+
+- The input has one of `url`, `html` and `file`. The address of `url` starts with `http:` or `https:`.
+- Each request goes through [the host policy](#the-host-policy). The page reaches public hosts only. The output names the hosts that the policy refused in `refused`.
+- A caller cannot name a program or a flag for the browser. Only the host sets them, with `createBrowserModule`.
+- The host policy is for the network only. A page from `html` or `file` can show other files of this computer. So the procedure refuses a call through a host that limits its files to a root folder.
+- An existing output file is replaced. So the procedure is destructive.
+- An unknown id of a bookmarks file gives the code `NOT_FOUND`.
+
+`createBrowserModule(options)` gives the procedures with the settings of a host:
+
+```ts
+import { createRegistry, registerModules } from "@procedures/client";
+import { createBrowserModule } from "@procedures/browser/module";
+
+const registry = createRegistry();
+registerModules([createBrowserModule({ allow: ["wiki.intranet.example"], args: ["--no-sandbox"] })], registry);
+```
+
+| Option | What it does |
+|---|---|
+| `allow` and the other options of `createHostPolicy` | The hosts that a page can reach, in addition to the public hosts. |
+| `search` | The search of the browser program. `search.executable` names the program. |
+| `args` | More flags for the browser. |
+| `launcher` | The function that starts the browser. The tests give their own. |
+| `dataFolders` and `files` | The folders of the browser profiles, and the file operations of the bookmarks. |
 
 ## A screenshot
 
@@ -97,8 +141,26 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 - `session.launches` is the number of browsers that the session started. It is 1.
 - `session.close()` stops the browser and its process tree, and removes the temporary profile.
 - The browser starts with the flag `--remote-debugging-pipe`, so the session uses no network port. `sessionArgs(profile, extra)` gives the argv.
-- `new CdpConnection(pipeLauncher(program, sessionArgs(profile)))` gives the calls and the events of the protocol. It is for a test that clicks, types or drops a file.
+- `new CdpConnection(pipeLauncher(program, sessionArgs(profile)))` gives the calls and the events of the protocol. Use it for work that `session.page` does not do, for example a second tab.
 - The session has no option `hostPolicy`. For a page that you do not trust, use `renderScreenshot` or `renderPdf` with `hostPolicy`.
+
+### A script in a page
+
+`session.page(source, use, options)` opens a page, gives it to `use`, and closes its tab after `use`.
+
+```ts
+const rows = await session.page({ url: "https://example.com/table" }, async (page) => {
+  await page.evaluate("document.querySelector('button').click()");
+  await page.waitFor("document.querySelectorAll('tr').length > 10");
+  return page.evaluate("document.querySelectorAll('tr').length");
+});
+```
+
+- `page.evaluate(expression)` gives the JSON value of an expression in the page. It waits for a promise. An error of the script becomes an error of the call.
+- `page.waitFor(expression, options)` waits until the expression gives a true value. At its time limit, it gives an error.
+- `page.text()` gives the text that the page shows.
+- `page.send(method, params)` sends a call of the protocol to the tab, for example for a click or a key.
+- The `timeout` of the session, or of the options, is the time limit of `use`. At the limit, the tab closes.
 
 ## The options of each render
 

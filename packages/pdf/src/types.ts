@@ -71,3 +71,29 @@ export const PdfJoinOutputSchema: z.ZodType<PdfJoinOutput> = z.object({
   bytes: z.number().describe("The size of the PDF file, in bytes"),
   files: z.number().describe("The number of input files"),
 });
+
+// =============================================================================
+// pdf.pages: the page count of a PDF file
+// =============================================================================
+
+/** The input of `pdf.pages`. */
+export interface PdfPagesInput {
+  file: string;
+}
+
+export const PdfPagesInputSchema: z.ZodType<PdfPagesInput> = z.object({
+  file: z.string().min(1).describe("The path of the PDF file"),
+});
+
+/** The output of `pdf.pages`. */
+export interface PdfPagesOutput {
+  path: string;
+  bytes: number;
+  pages: number;
+}
+
+export const PdfPagesOutputSchema: z.ZodType<PdfPagesOutput> = z.object({
+  path: z.string().describe("The absolute path of the PDF file"),
+  bytes: z.number().describe("The size of the PDF file, in bytes"),
+  pages: z.number().describe("The number of pages"),
+});

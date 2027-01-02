@@ -5,6 +5,7 @@
  *
  * The session prints a PDF file with the settings of `renderPdf`. These settings are: no header
  * and no footer, the page size of the CSS, and the backgrounds. The session can also take a screenshot.
+ * With `session.page`, a caller runs scripts in a page, waits for a state of the page and reads its text.
  */
 
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
@@ -12,7 +13,7 @@ import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { FindBrowserOptions } from "./browser.js";
-import { CdpConnection, pipeLauncher, type BrowserLauncher } from "./cdp.js";
+import { CdpConnection, CdpError, pipeLauncher, type BrowserLauncher } from "./cdp.js";
 import { isPdfFile } from "./pdf.js";
 import { checkPageUrl, DEFAULT_TIMEOUT_MS, pageAddress, removeFolder, requireBrowser, type PageSource, type RenderResult } from "./run.js";
 import type { RenderScreenshotResult } from "./screenshot.js";
@@ -73,6 +74,40 @@ export interface SessionScreenshotOptions extends SessionPageOptions {
   readonly errorPage?: boolean | undefined;
 }
 
+/** The options of `session.page`. */
+export interface SessionUseOptions extends SessionPageOptions {
+  /** The size of the window (default: 1280 by 800). */
+  readonly size?: ScreenshotSize | undefined;
+  /** When true, a page that does not load gives the error page of the browser to `use`. The default is false: it gives an error. */
+  readonly errorPage?: boolean | undefined;
+}
+
+/** The options of `page.waitFor`. */
+export interface PageWaitOptions {
+  /** The time limit of the wait, in milliseconds. Without it, the time limit of the page ends the wait. */
+  readonly timeout?: number | undefined;
+  /** The time between two reads, in milliseconds (default: 50). */
+  readonly every?: number | undefined;
+}
+
+/** A loaded page of a session. It works only until the function that got it ends. */
+export interface SessionPage {
+  /** This function sends one call of the Chrome DevTools Protocol to the tab of the page, for example `Input.insertText`. */
+  send(method: string, params?: Readonly<Record<string, unknown>>): Promise<Record<string, unknown>>;
+  /**
+   * This function runs a script in the page, and gives its value as JSON data. When the value is a promise, the function
+   * waits for it. An error of the script gives an error with its text. The type `T` is the word of the caller: nothing checks it.
+   */
+  evaluate<T = unknown>(expression: string): Promise<T>;
+  /**
+   * This function runs a script again and again until its value is true, and gives that value. A navigation of the page
+   * during the wait does not stop the wait. An error of the script stops it.
+   */
+  waitFor<T = unknown>(expression: string, options?: PageWaitOptions): Promise<T>;
+  /** This function gives the text of the page as a reader sees it, with no text of hidden parts. */
+  text(): Promise<string>;
+}
+
 /** One headless browser that prints many pages. */
 export interface BrowserSession {
   /** The browser program. */
@@ -86,6 +121,11 @@ export interface BrowserSession {
   printPdf(source: PageSource, output: string, options?: SessionPageOptions): Promise<RenderResult>;
   /** This function takes a screenshot of a page in a new target, and writes it to `output`. */
   screenshot(source: PageSource, output: string, options?: SessionScreenshotOptions): Promise<RenderScreenshotResult>;
+  /**
+   * This function loads a page in a new target, gives the page to `use`, and closes the target, also when `use` throws.
+   * It gives the value of `use`. The time limit of the page holds for the load and for `use`.
+   */
+  page<T>(source: PageSource, use: (page: SessionPage) => Promise<T>, options?: SessionUseOptions): Promise<T>;
   /** This function stops the browser and its process tree, and removes the temporary profile. A second call does nothing. */
   close(): Promise<void>;
 }
@@ -153,6 +193,24 @@ function removeFile(path: string): void {
   } catch {
     // The file goes with the folder of the session
   }
+}
+
+/** The time between two reads of `page.waitFor`, in milliseconds. */
+const WAIT_EVERY_MS = 50;
+
+/** The script of `page.text`. A page with no body, for example an SVG picture, gives the text of its root. */
+const TEXT_SCRIPT = "document.body?.innerText ?? document.documentElement?.textContent ?? \"\"";
+
+/** The messages of the protocol for a script whose page went away: the page navigated during the script. */
+const PAGE_WENT = /Execution context was destroyed|Cannot find (?:default execution )?context|Inspected target navigated or closed/;
+
+/** This function gives the error text of a script from the exception of the protocol. */
+function scriptError(details: unknown): string {
+  const { text, exception } = details as { text?: unknown; exception?: { description?: unknown; value?: unknown } };
+  if (typeof exception?.description === "string") return exception.description;
+  // A script can throw a value that is not an error, for example a text
+  if (exception?.value !== undefined) return typeof exception.value === "string" ? exception.value : JSON.stringify(exception.value);
+  return typeof text === "string" ? text : "no text";
 }
 
 /** The flag that sets the number of pixels of the picture for each CSS pixel. */
@@ -369,6 +427,53 @@ class Session implements BrowserSession {
     } finally {
       await file.close();
       await this.#send("IO.close", { handle }, sessionId).catch(() => {});
+    }
+  }
+
+  /** This function runs a script in the target of `sessionId`, and gives its value as JSON data. */
+  async #evaluate(sessionId: string, expression: string): Promise<unknown> {
+    const answer = await this.#send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId);
+    if (answer["exceptionDetails"] !== undefined) throw new Error(`The script of the page failed: ${scriptError(answer["exceptionDetails"])}`);
+    return (answer["result"] as { value?: unknown } | undefined)?.value;
+  }
+
+  /** This function runs a script until its value is true. A closed tab and a stopped browser give an error to the next read. */
+  async #waitFor(sessionId: string, expression: string, options: PageWaitOptions): Promise<unknown> {
+    const { timeout, every = WAIT_EVERY_MS } = options;
+    const end = timeout === undefined ? Number.POSITIVE_INFINITY : performance.now() + timeout;
+    for (;;) {
+      let value: unknown;
+      try {
+        value = await this.#evaluate(sessionId, expression);
+      } catch (error) {
+        // The next page answers the next read
+        if (!(error instanceof CdpError && PAGE_WENT.test(error.message))) throw error;
+      }
+      if (value) return value;
+      if (performance.now() >= end) throw new Error(`The page did not get to the state in ${timeout} ms: ${expression}`);
+      await new Promise((next) => setTimeout(next, every));
+    }
+  }
+
+  async page<T>(source: PageSource, use: (page: SessionPage) => Promise<T>, options: SessionUseOptions = {}): Promise<T> {
+    checkSource(source, "page");
+    const size = screenshotSizeOf(options.size);
+    this.#checkOpen();
+    const files = this.#nextFiles(".txt");
+    try {
+      const url = pageAddress(source, files.html);
+      return await this.#page(options, async (sessionId) => {
+        await this.#send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: this.#scale, mobile: false }, sessionId);
+        await this.#load(sessionId, url, options.errorPage);
+        return use({
+          send: (method, params = {}) => this.#send(method, params, sessionId),
+          evaluate: <V>(expression: string) => this.#evaluate(sessionId, expression) as Promise<V>,
+          waitFor: <V>(expression: string, wait: PageWaitOptions = {}) => this.#waitFor(sessionId, expression, wait) as Promise<V>,
+          text: async () => String(await this.#evaluate(sessionId, TEXT_SCRIPT)),
+        });
+      });
+    } finally {
+      removeFile(files.html);
     }
   }
 

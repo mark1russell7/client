@@ -42,6 +42,8 @@ export interface FakeSettings {
   plain?: boolean;
   /** When true, the screenshot has no data. */
   noShotData?: boolean;
+  /** The answer of each script of a page: the result of `Runtime.evaluate`, or the message of an error of the protocol. */
+  script?: (expression: string, url: string) => Record<string, unknown> | string;
 }
 
 /** A fake browser: a transport that answers the messages of the protocol, as Chrome does. */
@@ -184,6 +186,11 @@ export class FakeBrowser implements CdpTransport {
         this.#emit("Emulation.virtualTimeBudgetExpired", {}, "session-other");
         if (this.settings.noBudgetEnd !== true) this.#emit("Emulation.virtualTimeBudgetExpired", {}, sessionId);
         return this.#reply(id, { virtualTimeTicksBase: 0 }, sessionId);
+      }
+      case "Runtime.evaluate": {
+        const answer = this.settings.script?.(String(params["expression"]), this.#urlOf.get(sessionId!) ?? "") ?? { result: { type: "undefined" } };
+        if (typeof answer === "string") return this.#message(JSON.stringify({ id, error: { code: -32000, message: answer }, sessionId }));
+        return this.#reply(id, answer, sessionId);
       }
       case "Page.captureScreenshot":
         return this.#reply(id, this.settings.noShotData === true ? {} : { data: PNG.toString("base64") }, sessionId);

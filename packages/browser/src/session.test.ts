@@ -391,3 +391,87 @@ describe("a browser session", () => {
     expect(browsers[0]!.sent.find((each) => each.method === "Page.captureScreenshot")!.params).toEqual({ format: "png" });
   });
 });
+
+describe("a page of a session", () => {
+  it("runs a script, reads the text, sends a call of the protocol, and closes its tab", async () => {
+    const script = (expression: string, url: string) => ({ result: { value: expression.includes("innerText") ? `Text of ${url}` : { title: expression } } });
+    const { launcher, browsers } = fakeLauncher({ script });
+    await withBrowserSession(options(launcher), async (session) => {
+      const seen = await session.page(
+        { url: "https://example.com/" },
+        async (page) => {
+          await page.send("Input.insertText", { text: "fig" });
+          return [await page.evaluate<{ title: string }>("document.title"), await page.text()];
+        },
+        { size: { width: 390, height: 800 } },
+      );
+      expect(seen).toEqual([{ title: "document.title" }, "Text of https://example.com/"]);
+      const fake = browsers[0]!;
+      expect(fake.closedTargets).toHaveLength(1);
+      expect(fake.targets.size).toBe(0);
+      const sent = (method: string) => fake.sent.find((each) => each.method === method)!;
+      expect(sent("Runtime.evaluate").params).toEqual({ expression: "document.title", awaitPromise: true, returnByValue: true });
+      expect(sent("Input.insertText")).toMatchObject({ params: { text: "fig" }, sessionId: sent("Runtime.evaluate").sessionId });
+      expect(sent("Emulation.setDeviceMetricsOverride").params).toMatchObject({ width: 390, height: 800 });
+      // The script comes after the load of the page
+      expect(fake.methods().indexOf("Input.insertText")).toBeGreaterThan(fake.methods().indexOf("Page.navigate"));
+    });
+  });
+
+  it("gives the text of each kind of script error, and closes the tab", async () => {
+    const errors: [Record<string, unknown>, string][] = [
+      [{ text: "Uncaught", exception: { description: "TypeError: x is not a function\n    at <anonymous>:1:1" } }, "TypeError: x is not a function"],
+      [{ text: "Uncaught", exception: { value: "no fig" } }, "failed: no fig"],
+      [{ text: "Uncaught", exception: { value: { code: 7 } } }, 'failed: {"code":7}'],
+      [{ text: "Uncaught SyntaxError" }, "failed: Uncaught SyntaxError"],
+      [{}, "failed: no text"],
+    ];
+    for (const [exceptionDetails, message] of errors) {
+      const { launcher, browsers } = fakeLauncher({ script: () => ({ result: {}, exceptionDetails }) });
+      await withBrowserSession(options(launcher), async (session) => {
+        await expect(session.page({ html: "x" }, (page) => page.evaluate("f()"))).rejects.toThrow(message);
+        // A wait does not hide the error of its script
+        await expect(session.page({ html: "x" }, (page) => page.waitFor("f()"))).rejects.toThrow(message);
+      });
+      expect(browsers[0]!.closedTargets).toHaveLength(2);
+    }
+  });
+
+  it("waits for a state, also across a navigation of the page", async () => {
+    const answers = [{ result: { value: false } }, "Execution context was destroyed.", "Cannot find context with specified id", { result: {} }, { result: { value: "ready" } }];
+    const { launcher, browsers } = fakeLauncher({ script: () => answers.shift()! });
+    await withBrowserSession(options(launcher), async (session) => {
+      await expect(session.page({ html: "x" }, (page) => page.waitFor("state()", { every: 1 }))).resolves.toBe("ready");
+    });
+    expect(answers).toEqual([]);
+    expect(browsers[0]!.methods().filter((method) => method === "Runtime.evaluate")).toHaveLength(5);
+  });
+
+  it("stops a wait at its own limit, at the limit of the page, and after another error of the protocol", async () => {
+    const { launcher, browsers } = fakeLauncher();
+    await withBrowserSession(options(launcher), async (session) => {
+      await expect(session.page({ html: "x" }, (page) => page.waitFor("ready()", { timeout: 20, every: 1 }))).rejects.toThrow("The page did not get to the state in 20 ms: ready()");
+      await expect(session.page({ html: "x" }, (page) => page.waitFor("ready()", { every: 1 }), { timeout: 40 })).rejects.toThrow(/did not finish in 40 ms/);
+    });
+    expect(browsers[0]!.targets.size).toBe(0);
+    const lost = fakeLauncher({ script: () => "Session with given id not found." });
+    await withBrowserSession(options(lost.launcher), async (session) => {
+      await expect(session.page({ html: "x" }, (page) => page.waitFor("ready()"))).rejects.toThrow("Session with given id not found.");
+    });
+  });
+
+  it("gives the error of use, removes its temporary page, and gives an error page only with errorPage", async () => {
+    const { launcher, browsers } = fakeLauncher({ navigationError: (url) => (url.startsWith("https:") ? "net::ERR_CONNECTION_REFUSED" : undefined), errorPage: true, script: () => ({ result: { value: "refused" } }) });
+    const folder = scratch();
+    await withBrowserSession(options(launcher, { folder }), async (session) => {
+      const failed = session.page({ html: "x" }, () => Promise.reject(new Error("the reader failed")));
+      await expect(failed).rejects.toThrow("the reader failed");
+      const work = readdirSync(folder);
+      expect(readdirSync(join(folder, work[0]!))).toEqual([]);
+      await expect(session.page({ url: "https://example.com/" }, (page) => page.text())).rejects.toThrow(/did not load: net::ERR_CONNECTION_REFUSED/);
+      await expect(session.page({ url: "https://example.com/" }, (page) => page.text(), { errorPage: true })).resolves.toBe("refused");
+      await expect(session.page({ url: "--flag" }, (page) => page.text())).rejects.toThrow(/page needs an http, https or file address/);
+    });
+    expect(browsers[0]!.closedTargets).toHaveLength(3);
+  });
+});
