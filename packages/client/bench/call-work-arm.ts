@@ -24,7 +24,7 @@ import { CALL_WORK_CASES, type CallWork, type CallWorkCase } from "./call-work-l
 const { values } = parseArgs({
   options: {
     case: { type: "string" },
-    src: { type: "string", default: fileURLToPath(new URL("../src", import.meta.url)) },
+    src: { type: "string", default: fileURLToPath(new URL("../src/", import.meta.url)) },
     calls: { type: "string", default: "20" },
     top: { type: "string", default: "10" },
   },

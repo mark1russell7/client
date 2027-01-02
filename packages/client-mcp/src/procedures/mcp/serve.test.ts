@@ -39,7 +39,8 @@ describe("mcp.serve tool surface", () => {
     }
   });
 
-  it("takes the surface of the bundles of a project", async () => {
+  // The mutation tests run in a copy of this one package, so impl-mcp-dev is not next to it
+  it.skipIf(process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("takes the surface of the bundles of a project", async () => {
     // impl-mcp-dev depends on bundle-mcp, so the bundle resolves from its folder
     const { expose, warning } = await prepareServe({}, join(packageDir, "..", "impl-mcp-dev"));
     expect(warning).toBeUndefined();

@@ -48,7 +48,7 @@ const INSTALL_SCRIPTS: ReadonlySet<string> = new Set(["preinstall", "install", "
 const NO_EFFECT = [
   /^(?:\.changeset|\.github|harness|notes|scripts)\//,
   /^[^/]+\.md$/,
-  /^(?:LICENSE|\.gitattributes|\.gitignore|\.dependency-cruiser\.ts|mutation(?:-costs)?\.json|programs\.json|renovate\.json|ste\.config\.json|tsconfig\.scripts\.json|wraps\.kinds\.json)$/,
+  /^(?:LICENSE|\.gitattributes|\.gitignore|\.dependency-cruiser\.ts|mutation(?:-(?:costs|disables|gaps))?\.json|programs\.json|renovate\.json|ste\.config\.json|tsconfig\.scripts\.json|wraps\.kinds\.json)$/,
 ];
 
 /** The files that decide the plan: a change of one of them starts each job. */

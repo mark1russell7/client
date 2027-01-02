@@ -272,7 +272,8 @@ describe("pdfPageCount on a large damaged file", () => {
 
   it("stops with an error when the scan of many damaged objects needs too many steps", () => {
     // Each object has a string that does not end, so the read of each one goes to the end of the file.
-    const file = pdf(catalog, pages(6), trailer(3), "9 0 obj\n<< /A (".repeat(100_000));
+    // The limit of 16 steps for each byte stops the scan at 32 objects, so 4,000 objects are enough, and the instrumented code of a mutation run is fast.
+    const file = pdf(catalog, pages(6), trailer(3), "9 0 obj\n<< /A (".repeat(4_000));
     expect(() => pdfPageCount(file)).toThrow(/the file is damaged: its scan needs more than 16 steps for each byte/);
   });
 });

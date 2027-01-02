@@ -1,0 +1,14 @@
+[
+  {
+    "file": "packages/site/src/data/docs-content.ts",
+    "comment": "// Stryker disable next-line StringLiteral: Vite reads the pattern as text when it builds, so a mutant of it cannot start"
+  },
+  {
+    "file": "packages/site/src/data/schemas.ts",
+    "comment": "// Stryker disable next-line StringLiteral: Vite reads the pattern as text when it builds, so a mutant of it cannot start"
+  },
+  {
+    "file": "packages/site/src/data/summaries.ts",
+    "comment": "// Stryker disable next-line StringLiteral: Vite reads the pattern as text when it builds, so a mutant of it cannot start"
+  }
+]
