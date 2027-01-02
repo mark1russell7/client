@@ -69,6 +69,7 @@ export function useHostileConfig(path: string): void {
     "log.follow": "true",
     "log.showRoot": "false",
     "log.showSignature": "true",
+    "submodule.recurse": "true",
   };
   for (const [name, value] of Object.entries(config)) git(path, "config", name, value);
   // The attributes file of a user can make a text file a binary file

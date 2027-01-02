@@ -98,20 +98,28 @@ export interface PathFacts {
   readonly targetPaths: ReadonlyMap<string, readonly string[]>;
   /** The state of each path before the member. A path that had the content already is no move. */
   readonly base: ReadonlyMap<string, PathState>;
+  /** All the changes of the member. A member can write one content to two paths, and the second one is no move. */
+  readonly changes: readonly PathChange[];
   /** False when the head of the member is no ancestor of the join. Then no history tells about the path. */
   readonly joined: boolean;
 }
 
 const sameId = (a: PathState | undefined, b: PathState | undefined): boolean => a?.id === b?.id;
 
-/** The ids of a file with no byte (SHA-1 and SHA-256). Each such file has the same content, so the content does not show a move. */
-const EMPTY: ReadonlySet<string> = new Set(["e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813"]);
+/** True when the target has the content of the member at a different path, and that path got it by a move. */
+function hasMoved(change: PathChange, id: string, { targetPaths, join, base, changes, joined }: PathFacts): boolean {
+  const others = (targetPaths.get(id) ?? []).filter((path) => path !== change.path);
+  // A move after the join: the join has the file at its path, and not at the other one
+  if (joined && join.get(change.path)?.id === id) return others.some((path) => join.get(path)?.id !== id);
+  // In the join, the history shows each move (`isLost`). A second file with the same content hides no loss
+  if (joined) return false;
+  return others.some((path) => base.get(path)?.id !== id && !changes.some((one) => one.path === path && one.to?.id === id));
+}
 
-/** True when the target has the content of the member at a different path, and that path did not have it before the member. */
-function hasMoved(change: PathChange, id: string, { targetPaths, base, joined }: PathFacts): boolean {
-  // In a join, the history shows the move of an empty file
-  if (joined && EMPTY.has(id)) return false;
-  return (targetPaths.get(id) ?? []).some((path) => path !== change.path && base.get(path)?.id !== id);
+/** The paths to which a merge can have moved the content of a change. A merge does this when the other side renamed the folder. */
+export function movePaths(change: PathChange, { targetPaths, base, joined }: PathFacts): string[] {
+  const id = change.to?.id;
+  return !joined || id === undefined ? [] : (targetPaths.get(id) ?? []).filter((path) => path !== change.path && base.get(path)?.id !== id);
 }
 
 /** This function gives the parts of a change that the target does not have. It does not read the history. */
@@ -139,7 +147,8 @@ export function mergedIds(path: string, history: readonly PathHistory[]): string
 
 /**
  * This function tells if a missing part is a loss, and not a later change. `history` has the commits from the head of the
- * member to the join that changed the path. `carried` has the contents of merges that have the change of the member.
+ * member to the join that changed the path or one of its `movePaths`. `carried` has the contents of merges that have the
+ * change of the member.
  */
 export function isLost(change: PathChange, part: LostPart, facts: PathFacts, history: readonly PathHistory[], carried: ReadonlySet<string> = new Set()): boolean {
   const read = (state: PathState | undefined): string | undefined => (part === "mode" ? state?.mode : state?.id);
@@ -147,6 +156,9 @@ export function isLost(change: PathChange, part: LostPart, facts: PathFacts, his
   const isBefore = read(facts.target.get(change.path)) === read(change.from);
   // With no history of the member, or after a join that had the path, only the state from before the member is a loss
   if (!facts.joined || hasPart(facts.join.get(change.path))) return isBefore;
+  // A merge made the content at a path where no side had it: the merge moved the file
+  const id = part === "mode" ? undefined : change.to?.id;
+  if (id !== undefined && movePaths(change, facts).some((path) => mergedIds(path, history).includes(id))) return false;
   return !history.some(({ parents, changes }) => parents < 2 && changes.some((one) => one.path === change.path && hasPart(one.from) && !hasPart(one.to)));
 }
 

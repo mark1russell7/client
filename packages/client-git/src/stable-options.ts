@@ -37,5 +37,5 @@ export const STABLE_LOG = ["--no-show-signature", "--no-follow"] as const;
 /** The diff of a merge: one for each parent. The option `-m` has the form that the configuration `log.diffMerges` gives. */
 export const EACH_PARENT = "--diff-merges=separate";
 
-/** The options of each grep: a line of the output is the line of the file, with no number and no column. */
-export const STABLE_GREP = ["--no-color", "--no-line-number", "--no-column"] as const;
+/** The options of each grep: a line of the output is the line of the file, with no number and no column. No line comes from a submodule. */
+export const STABLE_GREP = ["--no-color", "--no-line-number", "--no-column", "--no-recurse-submodules"] as const;

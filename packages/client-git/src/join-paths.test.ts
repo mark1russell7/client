@@ -1,7 +1,7 @@
 /** The comparison of the paths of a member with the target (`join-paths.ts`), with no git. */
 
 import { describe, expect, it } from "vitest";
-import { isLost, mergedIds, missingParts, pathHolds, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
+import { isLost, mergedIds, missingParts, movePaths, pathHolds, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
 
 const id = (letter: string): string => letter.repeat(40);
 const NONE = "0".repeat(40);
@@ -12,6 +12,7 @@ const facts = (target: PathState | undefined, join: PathState | undefined = targ
   join: states(join),
   targetPaths: new Map(target === undefined ? [] : [[target.id, ["x"]]]),
   base: states(file("a")),
+  changes: [],
   joined,
 });
 
@@ -64,19 +65,26 @@ describe("the part that the target does not have", () => {
     expect(missingParts({ path: "x", from: undefined, to: file("b", "100755") }, facts(file("c")))).toEqual(["content", "mode"]);
   });
 
-  it("is nothing when the content moved, but a path that had the content before the member is no move", () => {
-    const moved: PathFacts = { ...facts(undefined), targetPaths: new Map([[id("b"), ["y"]]]) };
+  it("is nothing when the content of a member outside the join moved, but a second file with the content is no move", () => {
+    const moved: PathFacts = { ...facts(undefined, undefined, false), targetPaths: new Map([[id("b"), ["y"]]]) };
     expect(missingParts(changed, moved)).toEqual([]);
     expect(missingParts(changed, { ...moved, base: new Map([["y", file("b")]]) })).toEqual(["file"]);
     expect(missingParts(changed, { ...moved, base: new Map([["y", file("c")]]) })).toEqual([]);
+    expect(missingParts(changed, { ...moved, changes: [{ path: "y", from: undefined, to: file("b") }] })).toEqual(["file"]);
   });
 
-  it("is an empty file of a join, also when another path has a new empty file", () => {
-    const empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
-    const added: PathChange = { path: "x", from: undefined, to: { mode: "100644", id: empty } };
-    const other = { ...facts(undefined), targetPaths: new Map([[empty, ["y"]]]) };
-    expect(missingParts(added, other)).toEqual(["file"]);
-    expect(missingParts(added, { ...other, joined: false })).toEqual([]);
+  it("is nothing when the content moved after the join, or when a merge moved it", () => {
+    const twin: PathFacts = { ...facts(undefined), targetPaths: new Map([[id("b"), ["y"]]]) };
+    // The join has the file at its path
+    expect(missingParts(changed, { ...twin, join: states(file("b")) })).toEqual([]);
+    // The join has it at the two paths already
+    expect(missingParts(changed, { ...twin, join: new Map([["x", file("b")], ["y", file("b")]]) })).toEqual(["file"]);
+    // The join does not have it at its path: the history decides
+    expect(missingParts(changed, twin)).toEqual(["file"]);
+    const made = { commit: "1", parents: 2, changes: [{ path: "y", from: undefined, to: file("b") }] };
+    expect(movePaths(changed, twin)).toEqual(["y"]);
+    expect(isLost(changed, "file", twin, [made])).toBe(true);
+    expect(isLost(changed, "file", twin, [made, made])).toBe(false);
   });
 
   it("is no loss when a later commit changed the content that a merge made from the member and another side", () => {

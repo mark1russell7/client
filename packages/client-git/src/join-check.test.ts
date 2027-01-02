@@ -4,14 +4,14 @@
  * the lines of another member out. A merge kept the other side of a third member, and a fourth member is not in the join.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { call, git, useHostileConfig, useRepos } from "../test/repos.js";
+import { call, git, initRepo, useHostileConfig, useRepos } from "../test/repos.js";
 import {
   addedLines,
   checkJoin,
@@ -334,6 +334,49 @@ describe("git.join.check", () => {
     ]);
   });
 
+  it("holds a dropped file that has a twin: in the same member, in another member, or in files that have all its lines", async () => {
+    const config = '{ "extends": "../base.json" }\n{ "more": "options" }\n';
+    start({ "few.ts": text("few"), "common.ts": "export default config;\nexport const all = more(1);\n" });
+    member("first", { "a/tsconfig.json": config, "b/tsconfig.json": config, "a/x.png": AFTER, "few.ts": `${text("few")}export default config;\nexport const all = more(1);\n` });
+    member("last", { "c/tsconfig.json": config, "c/x.png": AFTER, "few.ts": text("few").replace("compute(28)", "last(28)") });
+    joinOf("last");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first");
+    git(repos.repo, "rm", "-q", "-f", "b/tsconfig.json", "a/x.png");
+    // The merge keeps the side of the last member
+    git(repos.repo, "checkout", "-q", "last", "--", "few.ts");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map(({ missing, lost }) => ({ missing, lost }))).toEqual([
+      {
+        missing: 0,
+        lost: [
+          { path: "a/x.png", lost: "file" },
+          { path: "b/tsconfig.json", lost: "file" },
+          { path: "few.ts", lost: "content" },
+        ],
+      },
+      { missing: 0, lost: [] },
+    ]);
+  });
+
+  it("holds no file that a merge moved into the folder that the other side renamed, and no file that moved after the join", async () => {
+    start({ "old/one.ts": text("one"), "old/two.ts": text("two") });
+    member("adds", { "old/new.png": AFTER, "old/empty": "", "late.png": AFTER + "late" });
+    git(repos.repo, "checkout", "-q", "main");
+    git(repos.repo, "checkout", "-q", "-b", "renames");
+    git(repos.repo, "mv", "old", "next");
+    git(repos.repo, "commit", "-q", "-m", "rename the folder");
+    git(repos.repo, "config", "merge.directoryRenames", "true");
+    joinOf("renames", "adds");
+    expect(existsSync(join(repos.repo, "next", "new.png"))).toBe(true);
+    squash();
+    git(repos.repo, "mv", "late.png", "later.png");
+    commit("move it", {});
+    const result = await check({ members: [{ head: "adds" }, { head: "renames" }] });
+    expect(result.members.map((one) => one.holds)).toEqual([[], []]);
+  });
+
   it("holds the mode of a file in which the merge combined the lines of two members", async () => {
     start({ "run.sh": text("run") });
     member("first", { "run.sh": text("run").replace("compute(1)", "first(1)") });
@@ -393,6 +436,56 @@ describe("git.join.check", () => {
     squash();
     const result = await check({ members: [{ head: "first" }, { head: "last" }] });
     expect(result.members.map((one) => one.lost)).toEqual([[{ path: "bad.txt", lost: "content" }], []]);
+  });
+
+  it("holds no later change when the member removed one of two equal lines", async () => {
+    const source = ["return result;", "a", "b", "c", "d", "e", "f", "return result;", "g", "h", "i", "j"];
+    const withLines = (changes: Readonly<Record<number, string>>): string => `${source.map((line, at) => changes[at] ?? line).join("\n")}\n`;
+    start({ "two.txt": withLines({}) });
+    member("first", { "two.txt": withLines({ 0: "return other;" }) });
+    member("last", { "two.txt": withLines({ 11: "j1" }) });
+    joinOf("first", "last");
+    commit("write it again", { "two.txt": "x\ny\n" });
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map((one) => one.lost)).toEqual([[], []]);
+  });
+
+  it("reads no line of a submodule, with and without the configuration that reads submodules", async () => {
+    const inner = join(repos.base, "inner");
+    initRepo(inner);
+    writeFileSync(join(inner, "same.ts"), text("lost"));
+    git(inner, "add", "-A");
+    git(inner, "commit", "-q", "-m", "inner");
+    git(repos.repo, "checkout", "-q", "main");
+    git(repos.repo, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", inner, "inner");
+    git(repos.repo, "commit", "-q", "-m", "submodule");
+    member("lost", { "lost.ts": text("lost"), "kept.ts": text("kept") });
+    joinOf("lost");
+    commit("take it out", { "lost.ts": null });
+    squash();
+    const input = { members: [{ head: "lost" }] };
+    const plain = await check(input);
+    expect(plain.members[0]?.missing).toBe(30);
+    git(repos.repo, "config", "submodule.recurse", "true");
+    expect(await check(input)).toEqual(plain);
+  });
+
+  it.skipIf(process.platform === "win32")("stops the attributes file of the system in each patch", async () => {
+    // git has the path of this file in its program, so the test reads the variable that the commands get
+    const bin = join(repos.base, "bin");
+    const seen = join(repos.base, "seen");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "git"), `#!/bin/sh\nPATH="$REAL_PATH"\necho "$GIT_ATTR_NOSYSTEM $*" >> "$SEEN"\nexec git "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
+    member("kept", { "kept.ts": text("kept") });
+    joinOf("kept");
+    squash();
+    const path = process.env["PATH"] ?? "";
+    await checkJoin({ target: "main", join: "joined", members: [{ head: "kept" }] }, { cwd: repos.repo, env: { PATH: `${bin}${delimiter}${path}`, REAL_PATH: path, SEEN: seen } });
+    const patches = readFileSync(seen, "utf8").split("\n").filter((line) => / (?:diff|log|grep) /.test(line));
+    expect(patches.length).toBeGreaterThan(1);
+    expect(patches.filter((line) => !line.startsWith("1 "))).toEqual([]);
   });
 
   it("has the same answer with each configuration of the user that changes the output of git", async () => {

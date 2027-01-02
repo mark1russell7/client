@@ -18,8 +18,8 @@
 
 import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { rename, rm, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { readdir, rename, rm, stat } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { withLock } from "@procedures/fs/files";
 import { answerCode, runCommand } from "@procedures/shell/command";
@@ -92,6 +92,9 @@ export interface MergeProbeOptions {
 export const MERGE_PROBE_FETCH_MS = 120_000;
 /** The time limit of `git init` and of `git merge-tree`. */
 export const MERGE_PROBE_GIT_MS = 30_000;
+
+/** The variables of each command. This file reads the English texts of git, so the language of the host must have no effect. */
+const PROBE_ENV: Readonly<Record<string, string>> = Object.freeze({ ...NO_PROMPT_ENV, LC_ALL: "C" });
 
 /** The flags of each fetch of the cache: no maintenance, no gc and no commit graph after the fetch. */
 const LEAN = ["-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "fetch.writeCommitGraph=false"] as const;
@@ -169,13 +172,16 @@ const saysOf = (pattern: RegExp, result: ProbeRunResult): boolean => result.code
 /** The most refs that a repair reads one by one. A cache with more refs starts again, and that costs fewer commands. */
 const MAX_READ_REFS = 200;
 
-/** This function deletes each ref of the cache whose commit is lost, and gives their count. The next fetch brings the refs that it needs. */
-async function dropLostRefs(dir: string, env: Readonly<Record<string, string>>, run: ProbeRun): Promise<number> {
+/**
+ * This function deletes each ref of the cache whose commit is lost, and gives their count. The next fetch brings the refs that it
+ * needs. The answer is undefined for a cache with more than `MAX_READ_REFS` refs.
+ */
+async function dropLostRefs(dir: string, env: Readonly<Record<string, string>>, run: ProbeRun): Promise<number | undefined> {
   const options = { cwd: dir, timeoutMs: MERGE_PROBE_GIT_MS, env };
   // The names and the ids come from the refs, so this read opens no lost object
   const refs = await run("git", ["--git-dir", dir, "for-each-ref", `--count=${MAX_READ_REFS + 1}`, "--format=%(refname) %(objectname)", "refs/remotes"], options);
   const lines = refs.code === 0 ? linesOf(refs.stdout) : [];
-  if (lines.length > MAX_READ_REFS) return 0;
+  if (lines.length > MAX_READ_REFS) return undefined;
   let dropped = 0;
   for (const line of lines) {
     const [ref = "", id = ""] = line.split(" ");
@@ -231,34 +237,48 @@ export async function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "b
   return inTurn(dir, () => tryCache(dir, (at) => fetchInTurn(t, pulls, options, run, at), (fetched) => ("why" in fetched ? fetched.why : undefined)));
 }
 
+/** The name of a cache that a repair moved away is the name of the cache, this text and a random id. */
+const OLD = ".old-";
+
 /**
- * This function gives the folder of a cache a different name, and gives that name. The folder has only copies of the remote. A
- * rename is one step, so no process sees a folder from which a part is gone.
+ * This function gives the folder of a cache a different name. The folder has only copies of the remote. A rename is one step, so no
+ * process sees a folder from which a part is gone. The answer is the text of a failure, or undefined.
  */
 async function moveAway(dir: string): Promise<string | undefined> {
-  const old = `${dir}.old-${randomUUID()}`;
   try {
-    await rename(dir, old);
-    return old;
+    await rename(dir, `${dir}${OLD}${randomUUID()}`);
+    return undefined;
   } catch (error) {
-    // A different process deleted the folder first
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
+    const code = (error as NodeJS.ErrnoException).code ?? "unknown error";
+    // A different process moved the folder first
+    return code === "ENOENT" ? undefined : `git init: the old cache stays in its place: ${code}`;
   }
+}
+
+/**
+ * This function deletes the caches that a repair moved away, also the ones of a repair that did not end. A folder that stays is no
+ * failure of the test: the next repair deletes it.
+ */
+async function deleteOld(dir: string): Promise<void> {
+  const parent = dirname(dir);
+  const names = await readdir(parent).catch((): string[] => []);
+  const old = names.filter((name) => name.startsWith(`${basename(dir)}${OLD}`));
+  await Promise.allSettled(old.map((name) => rm(join(parent, name), { recursive: true, force: true, maxRetries: 3 })));
 }
 
 /** The work of `fetchCache` in the turn of the caller. With `renew`, the cache starts again with no object. */
 async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run: ProbeRun, at: CacheTry, renew = false): Promise<CacheFetch> {
   const dir = cacheDir(options.cache, t);
-  const env = { ...NO_PROMPT_ENV, ...(options.objects ? { GIT_ALTERNATE_OBJECT_DIRECTORIES: options.objects } : {}) };
+  const env = { ...PROBE_ENV, ...(options.objects ? { GIT_ALTERNATE_OBJECT_DIRECTORIES: options.objects } : {}) };
   // When a different process replaced the folder after the failure, its new cache stays
-  const old = renew && (await folderId(dir)) === at.folder ? await moveAway(dir) : undefined;
+  const stays = renew && (await folderId(dir)) === at.folder ? await moveAway(dir) : undefined;
+  if (stays !== undefined) return { why: stays };
   if (renew || at.again || !(options.exists ?? existsSync)(dir)) {
-    const init = await run("git", ["init", "-q", "--bare", dir], { timeoutMs: MERGE_PROBE_GIT_MS, env: NO_PROMPT_ENV });
+    const init = await run("git", ["init", "-q", "--bare", dir], { timeoutMs: MERGE_PROBE_GIT_MS, env: PROBE_ENV });
+    // The old folder goes after the new one is there, so the new one has a different id. It goes after a failure too
+    if (renew) await deleteOld(dir);
     if (init.code !== 0) return { why: reasonOf("init", init) };
   }
-  // The old folder goes after the new one is there, so the new one has a different id
-  if (old !== undefined) await rm(old, { recursive: true, force: true, maxRetries: 3 });
   at.folder = await folderId(dir);
   const base = `refs/remotes/origin/${t.base}`;
   const url = options.url ?? `https://github.com/${t.owner}/${t.repo}.git`;
@@ -269,10 +289,10 @@ async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">,
   if (saysOf(LOCKED_REF, fetch)) fetch = await fetchOnce();
   let repair: CacheRepair | undefined = renew ? "cache" : undefined;
   if (!renew && saysOf(LOST_OBJECT, fetch)) {
-    if ((await dropLostRefs(dir, env, run)) > 0) {
-      fetch = await fetchOnce();
-      repair = "refs";
-    }
+    const dropped = await dropLostRefs(dir, env, run);
+    // With no lost ref, a different process can have repaired the cache after the failure. Only a fetch shows it
+    if (dropped !== undefined) fetch = await fetchOnce();
+    if (dropped !== undefined && dropped > 0) repair = "refs";
     if (saysOf(LOST_OBJECT, fetch)) return fetchInTurn(t, pulls, options, run, at, true);
   }
   return fetch.code === 0 ? { dir, env, base, ...(repair === undefined ? {} : { repair }) } : { why: reasonOf("fetch", fetch) };

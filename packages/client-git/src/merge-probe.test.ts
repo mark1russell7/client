@@ -239,6 +239,39 @@ describe("a cache that two processes use", () => {
     expect(existsSync(join(dirOf(), "of-the-other"))).toBe(true);
   });
 
+  it("fetches again when the other process dropped the lost refs first, and keeps the cache", async () => {
+    const steps: string[] = [];
+    const run: ProbeRun = async (_cmd, args) => {
+      const step = args.find((arg) => ["init", "fetch", "for-each-ref", "merge-tree"].includes(arg)) ?? "";
+      steps.push(step);
+      return step === "fetch" && steps.length === 1 ? { code: 128, stdout: "", stderr: "fatal: bad object refs/remotes/pull/3\n" } : { code: 0, stdout: "", stderr: "" };
+    };
+    expect(await probeMerge(target(8), { ...cached(), exists: () => true }, run)).toEqual({ outcome: "clean" });
+    expect(steps).toEqual(["fetch", "for-each-ref", "fetch", "merge-tree"]);
+  });
+
+  it("deletes the old folder also when the new cache fails, and a folder that an earlier repair left", async () => {
+    await probeMerge(target(8), cached());
+    mkdirSync(`${dirOf()}.old-left`);
+    const run: ProbeRun = async (_cmd, args) => {
+      if (args.includes("init")) return { code: 128, stdout: "", stderr: "fatal: no space left on device" };
+      if (args.includes("merge-tree")) return { code: 128, stdout: "", stderr: `fatal: unable to read tree (${"a".repeat(40)})` };
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "failed", why: "git init: fatal: no space left on device" });
+    expect(readdirSync(join(cached().cache, "o"))).toEqual([]);
+  });
+
+  it("gets the English texts of git from each runner", async () => {
+    const languages: (string | undefined)[] = [];
+    const run: ProbeRun = async (_cmd, _args, options) => {
+      languages.push(options?.env?.["LC_ALL"]);
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    await probeMerge(target(8), cached(), run);
+    expect(languages).toEqual(["C", "C", "C"]);
+  });
+
   it("gives each of two callers with no common turn the right answer, on the first use and after a lost object", async () => {
     // A turn is for one path. A second path of the same folder has its own turn, as a second process has
     const other = join(repos.base, "same-cache");
