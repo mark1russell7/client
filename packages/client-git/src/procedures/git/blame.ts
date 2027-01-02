@@ -11,6 +11,12 @@ import { gitArg } from "./args.js";
 import { git, type GitContext } from "./run.js";
 import type { GitBlameInput, GitBlameLine, GitBlameOutput } from "../../types.js";
 
+/** This function gives the time of a commit as an ISO 8601 string. A time out of the range of a date gives an empty text. */
+function isoDate(seconds: number | undefined): string {
+  const date = new Date((seconds ?? Number.NaN) * 1000);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
+
 /** This function reads the output of `git blame --line-porcelain`. */
 export function parseBlame(output: string): GitBlameLine[] {
   const lines: GitBlameLine[] = [];
@@ -23,7 +29,7 @@ export function parseBlame(output: string): GitBlameLine[] {
         hash: current.hash ?? "",
         author: current.author ?? "",
         email: current.email ?? "",
-        date: current.time !== undefined ? new Date(current.time * 1000).toISOString() : "",
+        date: isoDate(current.time),
         summary: current.summary ?? "",
         content: row.slice(1),
       });

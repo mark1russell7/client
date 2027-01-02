@@ -25,6 +25,7 @@ import {
   type ContractFace,
   type ContractSpec,
 } from "@procedures/client/testing";
+import { cleanupAfterEach } from "../../test/support.js";
 
 /** The server of the options of the spec. */
 function serverOf(spec: ContractSpec): ProcedureServer {
@@ -91,7 +92,7 @@ const faces: ContractFace[] = [
       });
       await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
       const url = new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
-      return {
+          return {
         connect: async (bearer) =>
           mcpCaller(async () => {
             const client = new McpClient({ name: "contract", version: "0" });
@@ -110,11 +111,7 @@ const faces: ContractFace[] = [
 
 for (const face of faces) describeTransportContract(face, { describe, it, afterEach, expect });
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 describe("the time limit of an MCP host (R18)", () => {
   it("gives the time limit of the host to the handler as its deadline", async () => {

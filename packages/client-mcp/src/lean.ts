@@ -14,12 +14,12 @@
  * - The server runs under `run()` of `@mark1russell7/service`. The end of the stdio input stops it.
  */
 
-import { createRegistry, ms, seconds, type ProcedureModule } from "@procedures/client";
+import { createRegistry, ms, type ProcedureModule } from "@procedures/client";
 import { ephemeral, service, type Lifecycle, type RunOptions } from "@mark1russell7/service";
 import { createMcpHost, redirectConsoleToStderr, type McpHost, type McpHostFaces } from "./host.js";
 import { isModuleFile, loadBundleModule, loadModuleFile, type LoadedModuleExports } from "./module-file.js";
-import { parseListing, parseTimeout } from "./server-config.js";
-import { mergeContent, mergeInstructions, mergeSurfaces } from "./surface.js";
+import { DEFAULT_LEAN_NAME, DEFAULT_SERVER_VERSION, parseListing, textSetting, timeoutSetting } from "./server-config.js";
+import { mergeContent, mergeInstructions, mergeSurfaces, surfaceGaps, warnOfGaps } from "./surface.js";
 import type { McpToolListing } from "./transport/search-listing.js";
 
 /** The configuration of the lean server. */
@@ -63,29 +63,47 @@ export function leanConfig(env: Readonly<Record<string, string | undefined>> = p
     throw new Error("MCP_BUNDLES names no bundle: give a package with a module entry or the path of a module file, for example MCP_BUNDLES=./tools.mjs");
   }
   const listing = parseListing(env["MCP_LISTING"]);
-  const on = (name: string): boolean => env[name] === "true" || env[name] === "1";
+  const on = (name: string): boolean => ["true", "1"].includes(textSetting(env[name], ""));
   return {
     bundles,
-    serverName: env["MCP_SERVER_NAME"] ?? "procedures-mcp",
-    serverVersion: env["MCP_SERVER_VERSION"] ?? "1.0.0",
-    toolTimeoutMs: parseTimeout(env["MCP_TOOL_TIMEOUT_MS"]),
+    serverName: textSetting(env["MCP_SERVER_NAME"], DEFAULT_LEAN_NAME),
+    serverVersion: textSetting(env["MCP_SERVER_VERSION"], DEFAULT_SERVER_VERSION),
+    toolTimeoutMs: timeoutSetting(env["MCP_TOOL_TIMEOUT_MS"]),
     readOnly: on("MCP_READ_ONLY"),
     debug: on("MCP_DEBUG"),
     ...(listing ? { listing } : {}),
   };
 }
 
-/** This function builds the host of the bundles. It starts no face. A test gives its own faces. */
-export async function createLeanHost(config: LeanServerConfig, faces: McpHostFaces = { stdio: true }): Promise<McpHost> {
+/** The time limit of the load of one bundle, in milliseconds. */
+const BUNDLE_LOAD_LIMIT_MS = 30_000;
+
+/** This function loads one bundle. A load that does not end is an error with the name of the bundle, and not a silent start. */
+async function loadWithin(bundle: string, limitMs: number): Promise<LoadedModuleExports> {
+  const late = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    late.reject(new Error(`MCP_BUNDLES: the bundle ${bundle} did not finish its load in ${String(limitMs / 1000)} s`));
+  }, limitMs);
+  try {
+    return await Promise.race([isModuleFile(bundle) ? loadModuleFile(bundle) : loadBundleModule(bundle), late.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** This function builds the host of the bundles. It starts no face. A test gives its own faces and load limit. */
+export async function createLeanHost(config: LeanServerConfig, faces: McpHostFaces = { stdio: true }, loadLimitMs: number = BUNDLE_LOAD_LIMIT_MS): Promise<McpHost> {
   const loaded: LoadedModuleExports[] = [];
-  for (const bundle of config.bundles) loaded.push(isModuleFile(bundle) ? await loadModuleFile(bundle) : await loadBundleModule(bundle));
+  for (const bundle of config.bundles) loaded.push(await loadWithin(bundle, loadLimitMs));
   // In one createRegistry() call, the first module of a name counts: the host modules replace the modules of the bundles
   const modules: ProcedureModule[] = [...loaded.flatMap((exports) => exports.mcpHostModules ?? []), ...loaded.map((exports) => exports.default)];
   const surface = mergeSurfaces(loaded);
   const instructions = mergeInstructions(loaded);
   const content = mergeContent(loaded);
+  const registry = createRegistry(...modules);
+  if (surface) warnOfGaps(surfaceGaps(surface, registry));
   return createMcpHost({
-    registry: createRegistry(...modules),
+    registry,
     ...(surface ? { surface } : {}),
     readOnly: config.readOnly,
     policy: { strictCalls: true, timeout: ms(config.toolTimeoutMs) },
@@ -113,8 +131,5 @@ export async function runLeanServer(config: LeanServerConfig = leanConfig(), run
   redirectConsoleToStderr();
   const host = await createLeanHost(config, faces);
   const svc = host.declare(service("procedures-mcp").profile(ephemeral));
-  if (!ephemeral.readiness) svc.readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 });
-  if (!ephemeral.liveness) svc.liveness({ type: "window", failAfter: seconds(45) });
-  if (!ephemeral.startup) svc.startup(seconds(30));
   return { host, life: await svc.run(run) };
 }

@@ -1,6 +1,6 @@
 /** The base of a work file and its merge on `HEAD` (`work-files.ts`), and the procedure `git.mergeFile`. */
 
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
 import { mergeFileOutcome } from "./procedures/git/mergeFile.js";
 import { GitError } from "./procedures/git/run.js";
+import { GIT_STEP_ATTRIBUTES, GIT_STEP_DURATION } from "./step-duration.js";
 import { headBlobs, mergeTextsSync, runGitSync, setAside, WORK_FILES_ATTRIBUTES, WORK_FILES_SCOPE, workOntoHead, type GitSyncRunner, type WorkBases, type WorkMergeRules } from "./work-files.js";
 
 const repos = useRepos();
@@ -93,14 +94,34 @@ describe("workOntoHead", () => {
   });
 
   it("gives a conflict when the merge of a JSON file does not parse", () => {
-    const base = '{\n"a": 1\n,\n"b": 2,\n"c": 3\n}\n';
-    const head = base.replace(',\n"b"', '\n"b"');
-    // The two texts merge as lines, and the merge has no comma after the first field
-    const work = base.replace('"c": 3', '"c": 4');
+    // Two new fields, each at its place. The two sides parse, and the merge has no comma between the fields.
+    const base = "{\n \n  \n   \n    \n     \n}\n";
+    const head = base.replace("\n \n", '\n"a": 1\n');
+    const work = base.replace("\n     \n", '\n"c": 4\n');
     expect(onto(diverge("n.txt", base, head, work)).merged).toEqual(["n.txt"]);
     const bases = diverge("n.json", base, head, work);
     expect(onto(bases)).toEqual({ merged: [], conflicts: ["n.json"] });
-    expect(read("n.json")).toContain('"c": 4');
+    expect(read("n.json")).toBe(work);
+  });
+
+  it("merges a JSON file with comments, because its two sides do not parse too", () => {
+    const base = `// a comment\n{\n${LINES}}\n`;
+    expect(onto(diverge("tsconfig.json", base, base.replace("1\n", "one\n"), base.replace("7\n", "seven\n")))).toEqual({ merged: ["tsconfig.json"], conflicts: [] });
+    expect(read("tsconfig.json")).toBe(base.replace("1\n", "one\n").replace("7\n", "seven\n"));
+  });
+
+  it("gives a conflict for a path where HEAD has a folder", () => {
+    mkdirSync(join(repos.repo, "dir"));
+    commit("dir/x.txt", "x\n");
+    rmSync(join(repos.repo, "dir"), { recursive: true });
+    write("dir", "work\n");
+    expect(onto(new Map([["dir", null]]))).toEqual({ merged: [], conflicts: ["dir"] });
+    expect(read("dir")).toBe("work\n");
+  });
+
+  it("refuses a path that is not in the root, before it starts git", () => {
+    const bases: WorkBases = new Map([["sub/../../out.txt", null]]);
+    expect(() => onto(bases, {}, failing("cat-file"))).toThrow(/not a file in the root/);
   });
 
   it("follows HEAD for a work file with no change, also when HEAD deletes the file", () => {
@@ -175,6 +196,18 @@ describe("the span of workOntoHead", () => {
     expect(span?.status).toEqual({ code: SpanStatusCode.ERROR });
   });
 
+  it("gives one point of the duration histogram for each step, with its outcome", async () => {
+    onto(diverge("n.txt", LINES, LINES.replace("1\n", "one\n"), LINES.replace("7\n", "seven\n")));
+    setAside(repos.repo, ["a.txt"], join(repos.base, "archive"));
+    expect(() => setAside(repos.repo, ["a.txt"], join(repos.base, "archive"), new Date(0), failing("cat-file"))).toThrow();
+    const points = (await capture.metricPoints()).filter((point) => point.name === GIT_STEP_DURATION).map((point) => point.attributes);
+    expect(points).toEqual([
+      { [GIT_STEP_ATTRIBUTES.step]: "git.work_files.onto_head", [GIT_STEP_ATTRIBUTES.outcome]: "merged" },
+      { [GIT_STEP_ATTRIBUTES.step]: "git.work_files.set_aside", [GIT_STEP_ATTRIBUTES.outcome]: "done" },
+      { [GIT_STEP_ATTRIBUTES.step]: "git.work_files.set_aside", [GIT_STEP_ATTRIBUTES.outcome]: "failed", [GIT_STEP_ATTRIBUTES.errorType]: "GitError" },
+    ]);
+  });
+
   it("does not come for a call with no path to check", async () => {
     onto(new Map());
     expect(await spanOf()).toBeUndefined();
@@ -208,9 +241,42 @@ describe("setAside", () => {
     expect(existsSync(archive)).toBe(false);
   });
 
+  it("keeps the first copy when a second call has the same time", () => {
+    const archive = join(repos.base, "archive");
+    const copies = ["first\n", "second\n", "third\n"].flatMap((text) => {
+      write("a.txt", text);
+      return setAside(repos.repo, ["a.txt"], archive, now);
+    });
+    expect(copies.map(({ copy }) => readFileSync(copy, "utf8"))).toEqual(["first\n", "second\n", "third\n"]);
+  });
+
+  it("deletes no file out of the root, and no file below a folder of HEAD", () => {
+    const out = join(repos.base, "out.txt");
+    writeFileSync(out, "out\n");
+    write("a.txt", "work\n");
+    const archive = join(repos.base, "archive");
+    for (const path of ["sub/../../out.txt", out, "", "."]) expect(() => setAside(repos.repo, ["a.txt", path], archive, now), path).toThrow(/not a file in the root/);
+    expect([readFileSync(out, "utf8"), read("a.txt")]).toEqual(["out\n", "work\n"]);
+    mkdirSync(join(repos.repo, "dir"));
+    commit("dir/x.txt", "x\n");
+    rmSync(join(repos.repo, "dir"), { recursive: true });
+    write("dir", "work\n");
+    expect(() => setAside(repos.repo, ["dir"], archive, now)).toThrow(/HEAD has no file/);
+    expect(read("dir")).toBe("work\n");
+  });
+
+  it.skipIf(process.platform === "win32")("gives a file the text of HEAD when its name has a line end", () => {
+    const path = "two\nlines.txt";
+    commit(path, "head\n");
+    expect(headBlobs(repos.repo, [path])).toEqual(new Map([[path, git(repos.repo, "rev-parse", `HEAD:${path}`).trim()]]));
+    write(path, "work\n");
+    expect(setAside(repos.repo, [path], join(repos.base, "archive"), now)).toHaveLength(1);
+    expect(read(path)).toBe("head\n");
+  });
+
   it("changes no file when git fails", () => {
     write("a.txt", "work\n");
-    expect(() => setAside(repos.repo, ["a.txt"], join(repos.base, "archive"), now, failing("cat-file"))).toThrow(GitError);
+    expect(() => setAside(repos.repo, ["a.txt"], join(repos.base, "archive"), now, failing("cat-file"))).toThrow(/git is broken/);
     expect(read("a.txt")).toBe("work\n");
   });
 });

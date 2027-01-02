@@ -9,15 +9,34 @@
  * 2. The `Host` header must be a loopback name. A request through a proxy usually has the public name.
  * 3. The request must have no header of a browser or a proxy. A browser always sends `Sec-Fetch-*` or `Origin`.
  *    The `fetch` of Node.js also sends `Sec-Fetch-Mode`. Only a route with the option `nodeFetch` lets this one header pass.
+ *
+ * The check knows the headers of common proxies only. A proxy on this computer that writes its own `Host` header and adds no header
+ * passes the check. Thus a route behind a proxy needs a token.
  */
 
 import { hostNameOf, isLoopbackAddress, isLoopbackHost, type Credentials, type RequestConnection } from "@procedures/client";
 
 /** The headers that a browser or a proxy adds, by their full name. A command-line client has none of them. */
-export const REFUSED_HEADERS: readonly string[] = Object.freeze(["origin", "referer", "cookie", "forwarded"]);
+export const REFUSED_HEADERS: readonly string[] = Object.freeze([
+  "origin",
+  "referer",
+  "cookie",
+  "forwarded",
+  "via",
+  "x-forwarded",
+  "x-real-ip",
+  "x-client-ip",
+  "x-cluster-client-ip",
+  "true-client-ip",
+  "fastly-client-ip",
+  "fly-client-ip",
+  "x-original-forwarded-for",
+  "x-amzn-trace-id",
+  "cdn-loop",
+]);
 
-/** The starts of the names of the other headers that a browser or a proxy adds. `tailscale serve` adds `Tailscale-*`. */
-export const REFUSED_PREFIXES: readonly string[] = Object.freeze(["sec-fetch-", "tailscale-", "x-forwarded-"]);
+/** The starts of the names of the other headers that a browser or a proxy adds. `tailscale serve` adds `Tailscale-*`, and Cloudflare adds `Cf-*`. */
+export const REFUSED_PREFIXES: readonly string[] = Object.freeze(["sec-fetch-", "tailscale-", "x-forwarded-", "cf-", "x-envoy-"]);
 
 /** The header that the `fetch` of Node.js adds to each request to a loopback address. It has no `Origin` and no other `Sec-Fetch-*` header. */
 export const NODE_FETCH_HEADER: string = "sec-fetch-mode";
@@ -32,7 +51,10 @@ export interface LocalOptions {
 }
 
 /** The parts of the credentials of a request that the check reads. */
-export type LocalFacts = Pick<Credentials, "headers" | "connection">;
+export interface LocalFacts extends Pick<Credentials, "connection"> {
+  /** The headers, as `credentials.headers` of a procedure or as `headers` of a request of Node.js */
+  readonly headers?: Readonly<Record<string, unknown>> | undefined;
+}
 
 /** This function tells if the TCP peer of a connection is on the loopback address: `127.0.0.0/8`, `::1`, or IPv4 in IPv6. */
 export function isLoopbackPeer(connection: RequestConnection | undefined): boolean {

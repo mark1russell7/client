@@ -445,6 +445,9 @@
       "stryker": {
         "ignoreStatic": true
       },
+      "notRead": {
+        "src/test-environment.git.test.ts": "it tests the git environment of the tests, and it loads no source of the package"
+      },
       "gateOver": "package",
       "cuts": {
         "all": {

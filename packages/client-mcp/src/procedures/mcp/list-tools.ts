@@ -21,26 +21,22 @@ const McpListToolsInputSchema = z.object({
 
 type McpListToolsInput = z.infer<typeof McpListToolsInputSchema>;
 
-interface McpToolInfo {
-  name: string;
-  description: string | undefined;
-  path: string[];
-  streaming: boolean | undefined;
-  tags: string[] | undefined;
-}
+const McpToolInfoSchema = z.object({
+  /** The key of the procedure. A host with `toolName` or with the search listing gives the tool another name. */
+  name: z.string().describe("The key of the procedure, the default name of its tool. A host can give the tool another name."),
+  description: z.string().optional().describe("What the tool does"),
+  path: z.array(z.string()).describe("The path of the procedure"),
+  streaming: z.boolean().optional().describe("True: the tool gives a stream"),
+  tags: z.array(z.string()).optional().describe("The tags of the procedure"),
+});
 
-interface McpListToolsOutput {
-  tools: McpToolInfo[];
-  count: number;
-}
+const McpListToolsOutputSchema = z.object({
+  tools: z.array(McpToolInfoSchema).describe("The procedures that the caller can use as tools"),
+  count: z.number().int().min(0).describe("The count of the tools"),
+});
 
-const McpListToolsOutputSchema: {
-  parse: (data: unknown) => McpListToolsOutput;
-  safeParse: (data: unknown) => { success: true; data: McpListToolsOutput };
-} = {
-  parse: (data: unknown) => data as McpListToolsOutput,
-  safeParse: (data: unknown) => ({ success: true as const, data: data as McpListToolsOutput }),
-};
+type McpToolInfo = z.infer<typeof McpToolInfoSchema>;
+type McpListToolsOutput = z.infer<typeof McpListToolsOutputSchema>;
 
 export const mcpListToolsProcedure: AnyProcedure = defineProcedure({
   path: ["mcp", "list-tools"],

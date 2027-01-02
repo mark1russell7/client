@@ -8,6 +8,7 @@
 import {
   Client,
   HttpTransport,
+  WebSocketState,
   defaultUrlPattern,
   postOnlyStrategy,
   type HttpTransportOptions,
@@ -34,7 +35,7 @@ const log = diagnostics("@procedures/peer");
 export interface ConnectOptions {
   /** Remote address (URL) */
   address: string;
-  /** Transport type (auto-detected from URL if not specified) */
+  /** The transport: `http` or `websocket`. The default comes from the URL. `local` is an error: use `localFace()` for calls in this process. */
   transport?: TransportType;
   /** The time limit of the connection, for example `seconds(10)` */
   timeout?: Duration;
@@ -60,6 +61,27 @@ export interface Connection {
 /** Active connections */
 const connections = new Map<string, Connection>();
 
+/** The WebSocket transport of a client, which knows the state of its socket. */
+const sockets = new WeakMap<Client, WebSocketTransport>();
+
+/**
+ * This function gives the state of a connection. An HTTP connection keeps no socket between two calls, so it is
+ * `connected` until its `disconnect()`.
+ */
+function stateNow(client: Client, closed: boolean): PeerConnection["state"] {
+  if (closed) return "disconnected";
+  switch (sockets.get(client)?.getState()) {
+    case WebSocketState.CONNECTING:
+    case WebSocketState.RECONNECTING:
+      return "connecting";
+    case WebSocketState.DISCONNECTING:
+    case WebSocketState.DISCONNECTED:
+      return "disconnected";
+    default:
+      return "connected";
+  }
+}
+
 /**
  * Connect to a remote peer
  */
@@ -76,18 +98,22 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
   const remoteProcedures = await discoverProcedures(client, options.localPeerId);
 
   // Create connection object
+  let closed = false;
   const connection: Connection = {
     id: connectionId,
     remote: {
       id: connectionId,
       remotePeerId: remoteProcedures.peerId,
       transport,
-      state: "connected",
+      get state() {
+        return stateNow(client, closed);
+      },
       remoteProcedures: remoteProcedures.procedures,
       connectedAt: new Date(),
     },
     client,
     async disconnect() {
+      closed = true;
       await client.close();
       connections.delete(connectionId);
     },
@@ -167,20 +193,22 @@ function createClient(
       });
     }
 
-    case "websocket":
-      return new Client({
-        transport: new WebSocketTransport({
-          url: address,
-          connectionTimeout: timeout ?? ms(10000),
-          reconnect: {
-            enabled: true,
-            maxAttempts: 3,
-          },
-        }),
+    case "websocket": {
+      const socket = new WebSocketTransport({
+        url: address,
+        connectionTimeout: timeout ?? ms(10000),
+        reconnect: {
+          enabled: true,
+          maxAttempts: 3,
+        },
       });
+      const client = new Client({ transport: socket });
+      sockets.set(client, socket);
+      return client;
+    }
 
     case "local":
-      throw new Error("Local transport for outbound connections not yet implemented");
+      throw new Error("connect() has no local transport. For calls in this process, give the transport of localFace() to a Client");
 
     default:
       throw new Error(`Unknown transport type: ${transport}`);

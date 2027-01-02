@@ -5,20 +5,9 @@
 
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
-import { createProcedure, outputSchema, ProcedureRegistry, type AnyProcedure } from "@procedures/client";
-import { createProcedureCli, type CliClient, type ProcedureCliOptions } from "./cli.js";
-import type { Print } from "./format.js";
-import type { CLIMeta } from "./fields.js";
-
-function procedure(path: string[], schema: z.ZodTypeAny, meta: CLIMeta, handler: (input: never) => unknown): AnyProcedure {
-  return createProcedure()
-    .path(path)
-    .input(schema)
-    .output(outputSchema<unknown>())
-    .meta(meta as Record<string, unknown>)
-    .handler(async (input: unknown) => handler(input as never))
-    .build() as unknown as AnyProcedure;
-}
+import { ProcedureRegistry, type AnyProcedure } from "@procedures/client";
+import { fakeCli, procedure, TERMINAL } from "../test/fakes.js";
+import type { CliClient, ProcedureCliOptions } from "./cli.js";
 
 /** The fake procedures: a greeting, a job status, a failure and a sum. */
 function fakeProcedures(): AnyProcedure[] {
@@ -45,38 +34,7 @@ function fakeProcedures(): AnyProcedure[] {
   ];
 }
 
-/** A print that records each message. */
-function recorder(): { print: Print; out: string[]; err: string[] } {
-  const out: string[] = [];
-  const err: string[] = [];
-  const print: Print = {
-    info: (m) => out.push(m),
-    success: (m) => out.push(m),
-    warning: (m) => err.push(m),
-    error: (m) => err.push(m),
-    table: (rows) => out.push(rows.map((row) => row.join("|")).join("\n")),
-    spin: (m) => ({ stop: () => {}, succeed: () => {}, fail: () => {}, text: m }),
-  };
-  return { print, out, err };
-}
-
-const NO_TERMINAL = { stdinIsTTY: false, stdoutIsTTY: false, env: {} };
-
-function cli(options: Partial<ProcedureCliOptions> = {}) {
-  const rec = recorder();
-  const program = createProcedureCli({
-    name: "tool",
-    version: "1.2.3",
-    procedures: fakeProcedures(),
-    print: rec.print,
-    terminal: NO_TERMINAL,
-    readFile: () => {
-      throw new Error("no file");
-    },
-    ...options,
-  });
-  return { program, ...rec };
-}
+const cli = (options: Partial<ProcedureCliOptions> = {}) => fakeCli({ procedures: fakeProcedures(), ...options });
 
 describe("createProcedureCli", () => {
   it("runs a command with a positional argument and a short flag", async () => {
@@ -157,7 +115,7 @@ describe("createProcedureCli", () => {
   it("asks for a missing argument in a terminal", async () => {
     const asked: string[] = [];
     const { program, out } = cli({
-      terminal: { stdinIsTTY: true, stdoutIsTTY: true, env: {} },
+      terminal: TERMINAL,
       ask: async (field) => {
         asked.push(field.name);
         return { value: "kay" };
@@ -170,7 +128,7 @@ describe("createProcedureCli", () => {
 
   it("does not ask with --no-input, and reports the missing argument", async () => {
     const { program, err } = cli({
-      terminal: { stdinIsTTY: true, stdoutIsTTY: true, env: {} },
+      terminal: TERMINAL,
       ask: async () => {
         throw new Error("asked");
       },
@@ -207,15 +165,16 @@ describe("createProcedureCli", () => {
   it("gives exit code 1 for an unknown command, an unknown flag and a failed result", async () => {
     const unknown = cli();
     expect(await unknown.program.run(["nope"])).toBe(1);
-    expect(unknown.err).toEqual(["Unknown command: tool nope"]);
+    expect(unknown.err).toEqual(["Unknown command: tool nope", "Run 'tool --help' for available commands."]);
 
     const flag = cli();
     expect(await flag.program.run(["greet", "ada", "--bogus"])).toBe(1);
-    expect(flag.err).toEqual(["Unknown option for tool greet: --bogus"]);
+    expect(flag.err).toEqual(["Unknown option for tool greet: --bogus", "Run 'tool greet --help' for the options."]);
 
     const failed = cli();
     expect(await failed.program.run(["job", "fail"])).toBe(1);
-    expect(failed.err).toContain("tool job fail failed: no slot");
+    // The result prints its error, so the last line does not say it again
+    expect(failed.err).toEqual(["no slot", "tool job fail failed"]);
   });
 
   it("runs on a registry", async () => {

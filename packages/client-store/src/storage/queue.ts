@@ -1,5 +1,5 @@
 /**
- * The queue of `HybridStorage` and the store that keeps it (roadmap R28).
+ * The queue of `HybridStorage` and the store that keeps it.
  *
  * A write that waits for the remote is a `QueuedOperation`. The storage keeps the queue in
  * memory and writes each change to a `QueueStore` before it acknowledges the write. A new storage
@@ -9,7 +9,7 @@
  *   same instance loads its queue, so the tests can simulate a restart.
  * - `FileQueueStore` keeps the queue in a JSON Lines file. It is in `@procedures/store/file-queue`,
  *   because it uses `node:fs`. The root of the package stays usable in a browser.
- * - `IndexedDbQueueStore` keeps the queue in IndexedDB, for a browser (roadmap R45). It is in
+ * - `IndexedDbQueueStore` keeps the queue in IndexedDB, for a browser. It is in
  *   `@procedures/store/indexeddb`, and it implements the four methods of `QueueStore` on one
  *   object store.
  */
@@ -32,7 +32,7 @@ export interface QueuedOperation {
    */
   base?: Array<[string, string | null]>;
   /**
-   * The remote value at the version of `base`, for each id with a known value (roadmap CLI-109). `null`: the remote had
+   * The remote value at the version of `base`, for each id with a known value. `null`: the remote had
    * no item. Only a storage with `versionOf` and the policy `merge` writes it, and `mergeFn` gets it as the base of a
    * three-way merge. An operation from before this field loads, and its merge gets no base.
    */
@@ -40,7 +40,7 @@ export interface QueuedOperation {
 }
 
 /**
- * The store that keeps the queue of a `HybridStorage` (roadmap R28). The storage calls the
+ * The store that keeps the queue of a `HybridStorage`. The storage calls the
  * methods one at a time, in the order of the changes.
  */
 export interface QueueStore {
@@ -83,7 +83,10 @@ export class MemoryQueueStore implements QueueStore {
   }
 }
 
-/** The ids that an operation changes ("*" for clear). */
+/**
+ * The ids that an operation changes ("*" for clear). An item can have the id "*" too. Thus `touches` tells if an
+ * operation changes an id, and the type of the operation tells if it is a clear.
+ */
 export function idsOf(op: QueuedOperation): string[] {
   const data = op.data as { id?: string; ids?: string[]; items?: Array<[string, unknown]> };
   switch (op.type) {
@@ -99,23 +102,36 @@ export function idsOf(op: QueuedOperation): string[] {
   }
 }
 
+/** True when an operation changes an id. A clear changes each id. */
+export function touches(op: QueuedOperation, id: string): boolean {
+  return op.type === "clear" || idsOf(op).includes(id);
+}
+
+/** The base versions and the base values of an operation for the ids that pass `keep`. An empty list goes away. */
+function basesFor(op: QueuedOperation, keep: (id: string) => boolean): Pick<QueuedOperation, "base" | "baseValues"> {
+  const base = op.base?.filter(([id]) => keep(id)) ?? [];
+  const baseValues = op.baseValues?.filter(([id]) => keep(id)) ?? [];
+  return { ...(base.length > 0 && { base }), ...(baseValues.length > 0 && { baseValues }) };
+}
+
 /**
- * The operation without the id, or undefined when nothing stays. A clear cannot lose an id: it
- * stays as it is.
+ * The operation without the id, its base version and its base value, or undefined when nothing stays. A clear cannot
+ * lose an id: it stays as it is.
  */
 export function withoutId(op: QueuedOperation, id: string): QueuedOperation | undefined {
   const data = op.data as { id?: string; ids?: string[]; items?: Array<[string, unknown]> };
+  const bases = (): Pick<QueuedOperation, "base" | "baseValues"> => basesFor(op, (other) => other !== id);
   switch (op.type) {
     case "set":
     case "delete":
       return data.id === id ? undefined : op;
     case "setBatch": {
       const items = (data.items ?? []).filter(([itemId]) => itemId !== id);
-      return items.length === 0 ? undefined : { ...op, data: { items } };
+      return items.length === 0 ? undefined : { type: op.type, data: { items }, timestamp: op.timestamp, ...bases() };
     }
     case "deleteBatch": {
       const ids = (data.ids ?? []).filter((other) => other !== id);
-      return ids.length === 0 ? undefined : { ...op, data: { ids } };
+      return ids.length === 0 ? undefined : { type: op.type, data: { ids }, timestamp: op.timestamp, ...bases() };
     }
     case "clear":
       return op;
@@ -123,14 +139,16 @@ export function withoutId(op: QueuedOperation, id: string): QueuedOperation | un
 }
 
 /**
- * The operations of one id each that a batch holds, in its order, with the base version of each id (roadmap CLI-108).
+ * The operations of one id each that a batch holds, in its order, with the base version of each id.
  * A set, a delete and a clear give an array of the operation itself.
  */
 export function singlesOf(op: QueuedOperation): QueuedOperation[] {
   const data = op.data as { ids?: string[]; items?: Array<[string, unknown]> };
+  const bases = new Map(op.base?.map((base) => [base[0], base]));
+  const baseValues = new Map(op.baseValues?.map((value) => [value[0], value]));
   const baseOf = (id: string): Pick<QueuedOperation, "base" | "baseValues"> => {
-    const base = op.base?.find(([baseId]) => baseId === id);
-    const value = op.baseValues?.find(([valueId]) => valueId === id);
+    const base = bases.get(id);
+    const value = baseValues.get(id);
     return { ...(base !== undefined && { base: [base] }), ...(value !== undefined && { baseValues: [value] }) };
   };
   switch (op.type) {
@@ -145,8 +163,8 @@ export function singlesOf(op: QueuedOperation): QueuedOperation[] {
 
 /**
  * This function cuts a batch into batches of consecutive ids within the caps, in its order, with the base version of
- * each id (roadmap CLI-121). The size of an entry is the length of its JSON text. An entry over `maxBytes` goes in a
- * chunk alone. A set, a delete and a clear give an array of the operation itself.
+ * each id. The size of a chunk is the UTF-8 bytes of the JSON texts of its entries with the commas
+ * between them. An entry over `maxBytes` goes in a chunk alone. A set, a delete and a clear give an array of the operation itself.
  */
 export function chunksOf(op: QueuedOperation, maxItems: number, maxBytes: number): QueuedOperation[] {
   if (op.type !== "setBatch" && op.type !== "deleteBatch") return [op];
@@ -156,38 +174,73 @@ export function chunksOf(op: QueuedOperation, maxItems: number, maxBytes: number
   let group: Array<string | [string, unknown]> = [];
   let bytes = 0;
   for (const entry of entries) {
-    const size = JSON.stringify(entry)?.length ?? 0;
-    if (group.length > 0 && (group.length + 1 > maxItems || bytes + size > maxBytes)) {
+    const size = jsonBytes(entry);
+    if (group.length > 0 && (group.length + 1 > maxItems || bytes + 1 + size > maxBytes)) {
       groups.push(group);
       group = [];
       bytes = 0;
     }
+    // The comma between two entries is one byte
+    bytes += size + (group.length > 0 ? 1 : 0);
     group.push(entry);
-    bytes += size;
   }
   if (group.length > 0) groups.push(group);
   if (groups.length <= 1) return [op];
   return groups.map((chunk) => {
     const ids = new Set(chunk.map((entry) => (typeof entry === "string" ? entry : entry[0])));
-    const base = op.base?.filter(([id]) => ids.has(id));
-    const baseValues = op.baseValues?.filter(([id]) => ids.has(id));
     return {
       type: op.type,
       data: op.type === "setBatch" ? { items: chunk as Array<[string, unknown]> } : { ids: chunk as string[] },
       timestamp: op.timestamp,
-      ...(base !== undefined && base.length > 0 && { base }),
-      ...(baseValues !== undefined && baseValues.length > 0 && { baseValues }),
+      ...basesFor(op, (id) => ids.has(id)),
     };
   });
 }
 
-/** True when a value has the shape of a queued operation. A loaded file can hold anything. */
+const encoder = new TextEncoder();
+
+/** The number of the UTF-8 bytes of the JSON text of a value. A value without a JSON text has 0. */
+export function jsonBytes(value: unknown): number {
+  let text: string | undefined;
+  try {
+    text = JSON.stringify(value) as string | undefined;
+  } catch {
+    // For example a BigInt: a transport of its own can send it
+  }
+  return text === undefined ? 0 : encoder.encode(text).byteLength;
+}
+
+/** True when a value is a list of pairs with a string first. A pair without a second value is a pair with no value. */
+function isPairs(value: unknown, second: (item: unknown) => boolean = () => true): boolean {
+  return Array.isArray(value) && value.every((pair: unknown) => Array.isArray(pair) && typeof pair[0] === "string" && second(pair[1]));
+}
+
+/** True when the data of an operation has the fields of its type. JSON drops an undefined `value`, so a set can lack it. */
+function hasDataOf(type: unknown, data: { id?: unknown; ids?: unknown; items?: unknown }): boolean {
+  switch (type) {
+    case "set":
+    case "delete":
+      return typeof data.id === "string";
+    case "setBatch":
+      return isPairs(data.items);
+    case "deleteBatch":
+      return Array.isArray(data.ids) && data.ids.every((id) => typeof id === "string");
+    case "clear":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** True when a value is a queued operation with the data of its type. A loaded file can hold anything. */
 export function isQueuedOperation(value: unknown): value is QueuedOperation {
   if (typeof value !== "object" || value === null) return false;
-  const { type, data, timestamp } = value as Partial<QueuedOperation>;
+  const { type, data, timestamp, base, baseValues } = value as Partial<Record<keyof QueuedOperation, unknown>>;
   return (
-    (type === "set" || type === "delete" || type === "setBatch" || type === "deleteBatch" || type === "clear") &&
+    typeof timestamp === "number" &&
     typeof data === "object" && data !== null &&
-    typeof timestamp === "number"
+    hasDataOf(type, data) &&
+    (base === undefined || isPairs(base, (version) => version === null || typeof version === "string")) &&
+    (baseValues === undefined || isPairs(baseValues))
   );
 }

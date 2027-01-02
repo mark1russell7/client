@@ -8,7 +8,7 @@
 
 ## Overview
 
-`client-server` is a comprehensive server infrastructure package that enables transport-agnostic bidirectional RPC communication. It provides a peer-to-peer architecture where each peer can both expose procedures and call procedures on remote peers. The package supports multiple transport layers (HTTP, WebSocket, local) and includes automatic procedure discovery and manifest generation.
+`client-server` is a comprehensive server infrastructure package that enables transport-agnostic bidirectional RPC communication. It gives a peer-to-peer architecture where each peer can both expose procedures and call procedures on remote peers. The package supports multiple transport layers (HTTP, WebSocket, local) and includes automatic procedure discovery and manifest generation.
 
 ### Key Features
 
@@ -106,9 +106,10 @@ pnpm add @procedures/peer
 This package depends on:
 - `@procedures/client` - Core client/procedure system
 - `zod` - Schema validation
-- `zod-to-json-schema` - JSON schema generation
 - `@mark1russell7/service` - The runner: the contracts of the parts, and `httpTransport` of `./http`
 - `@mark1russell7/files` - The containment check of the paths of `staticFace()`
+- `@mark1russell7/otel-ts` - The spans, the log records and the context of a call
+- `@mark1russell7/text` - The text of a thrown value, and the escapes of a page
 
 ## Usage
 
@@ -142,6 +143,10 @@ await svc.run();
 - **The local face.** `localFace()` gives a face factory and a transport of `@procedures/client` (CLI-26). A `Client` on the transport sends its calls to the host from the same process, through the request tracking of the service. Each call has `LOCAL_CREDENTIALS`, and the drain aborts its signal. Each call has a handle scope, and its end closes the objects that are still open. The cold mode of `mark` uses it.
 
 ```typescript
+import { ephemeral, service } from "@mark1russell7/service";
+import { Client } from "@procedures/client";
+import { createProcedureHost, localFace } from "@procedures/peer";
+
 const local = localFace();
 const host = createProcedureHost({ registry, faces: { local: local.face } });
 const life = await host.declare(service("tool").profile(ephemeral)).run();
@@ -168,7 +173,7 @@ const client = new Client({ transport: local.transport });
 - **No `/health` route.** The probes come from the runner (`probeHandler` or `probeServer`). A client checks a lockfile with `host.info` and the token of the lockfile.
 - **The probes.** Each listener of the host answers the probes of the service under `/_probes` (CLI-9, decision D5). The handler is `probeHandler()` of `@mark1russell7/service/http`, and it mounts before the faces.
   - `GET /_probes/startup`, `/_probes/readiness` and `/_probes/liveness` answer 200, or 503 with `Retry-After`. `/_probes/readiness/<controller>` gives the readiness of one controller.
-  - The probes answer each caller without the token and the browser checks. They give only the status. Each other path goes to the faces, with the token and the browser checks as before.
+  - The probes answer each caller without the token and the browser checks. They give only the status and the name of the service. Each other path goes to the faces, with the token and the browser checks as before.
   - A listener does not answer the report (`/_probes/report`), because it names the checks and the dependencies. `host.health` gives the details with the token.
   - The probes stop when the intake stops. Then the listener closes, as without the probes, and a new connection is refused. `probes: { until: "close transports" }` keeps the listener open through the drain: the probes answer 503, and each other request gets 503 with `Retry-After`. A face until `close transports` keeps the listener open in the same way, for example the MCP face (CLI-74).
   - `probes: { prefix }` changes the prefix. `probes: false` turns the probes off, for example when the process has a probe server on a port of its own (`probeServer()`, or the option `probes` of `runProcedureHost()`).
@@ -225,11 +230,14 @@ const host = createProcedureHost({
 - Each path stays in `root`. A path that leaves it, also through a symbolic link, gets 404.
 - A path with a segment that starts with `.` gets 404, so the `.env` or `.git` of a root stay hidden. Only `.well-known` is served.
 - A missing root gives 404. The next request reads the root again, so the files of a later build are served.
-- A folder gives its `index.html`. A path with no file and no extension is a route of the page. A request that accepts `text/html` gets the `fallback` file (default `index.html`). Another request, for example a probe, gets 404. With `fallback: false`, each route gets 404.
+- The option `types` adds content types by the extension of a file, for example `{ ".wgsl": "text/wgsl" }`.
+- A `GET` request with one byte range gets 206 with that part. A range after the end of the file gets 416.
+- A folder gives its `index.html`. A path of a folder with no `/` at its end gets 301 to the path with the `/`, so the relative links of the page work. A path with no file and no extension is a route of the page. A request that accepts `text/html` gets the `fallback` file (default `index.html`). Another request, for example a probe, gets 404. With `fallback: false`, each route gets 404.
 - A route with a dot in its last segment, for example `/u/john.doe`, has an extension. It gets 404, not the fallback.
 - By default, only a page of the same origin can show the files in a frame: `DEFAULT_STATIC_HEADERS` has `Content-Security-Policy: frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
 - A header of `headers` replaces the default header of the same name, in any case. A policy of your own replaces the default policy, so put a `frame-ancestors` rule in it.
-- Each response also has `X-Content-Type-Options: nosniff`. A file has an `ETag`, and the same tag in `If-None-Match` gets 304.
+- Each response also has `X-Content-Type-Options: nosniff`. A file has an `ETag`, and the same tag in `If-None-Match` gets 304, also in a list of tags.
+- A read that fails gives 500, and its log record has the error and the path.
 - The request tracking of the host tracks each request, so the drain of a stop waits for it.
 
 ### Parts for a handler of your own
@@ -240,13 +248,14 @@ A host can have a route that is not a procedure, for example a webhook, or a wra
 | --- | --- |
 | `@procedures/peer/http` | `readBytes` and `readBody` read a body to a limit, with a result and no throw. `sendJson` sends an answer that no cache keeps. `keepStage` gives a wrapper the mount stage of its face. `staleCheck`, `keepBody` and `limitConnect` are the parts of one retry of a forwarder. |
 | `@procedures/peer/local-caller` | `localRefusal` gives the reason why a request does not come from a program of this computer: its peer, its `Host` header, or a header of a browser or a proxy. |
-| `@procedures/peer/page-follow` | `createPageFollow` keeps an event stream of a page open. It opens the stream again from the last cursor after a cut or a silence. |
+| `@procedures/peer/page-follow` | `createPageFollow` keeps an event stream of a page open. It opens the stream again from the last cursor after a cut or a silence. The option `reset` tells the page that the server does not know the cursor, so the page reads all its data again. |
 
 ```typescript
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { readBytes, sendJson } from "@procedures/peer/http";
 import { localRefusal } from "@procedures/peer/local-caller";
 
-async function hook(req, res) {
+async function hook(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const refusal = localRefusal({ headers: req.headers, connection: { remoteAddress: req.socket.remoteAddress } });
   if (refusal !== null) return sendJson(res, 403, { error: refusal });
   const body = await readBytes(req, 64 * 1024);
@@ -270,6 +279,7 @@ const { outcome, candidate } = copyVerdict(session, candidates, copyFactsIn(stdo
 - The command reads only ids, counts and folders. No text of a transcript is in its output.
 - `copyCommand` throws for a word that needs a quote in a shell. With `ssh: true`, the script has its quotes, because ssh joins the words.
 - A line of a live session that does not parse fails the read: that session can be the old one.
+- Two folders can have a session with the same id. The output then has one line for each folder, with the key of its folder, and the verdict keeps them apart.
 - The procedures `session.copy.command` and `session.copy.verdict` give the same answers over each transport.
 
 ### Creating a Server Peer
@@ -322,7 +332,7 @@ await peer.stop();
 import { Client, LocalTransport, PROCEDURE_REGISTRY } from "@procedures/client";
 import "@procedures/peer/register"; // registers its procedures
 
-const client = new Client(new LocalTransport({ registry: PROCEDURE_REGISTRY }));
+const client = new Client({ transport: new LocalTransport({ registry: PROCEDURE_REGISTRY }) });
 
 // Create a server
 const result = await client.exec(["server", "create"], {
@@ -342,11 +352,15 @@ console.log(result);
 //   ],
 //   procedureCount: 42
 // }
+
+// Stop the server and free its ports
+await client.exec(["server", "close"], { serverId: "peer-1234567890-abc123" });
 ```
 
 ### Connecting to Remote Peers
 
 ```typescript
+import { seconds } from "@procedures/client";
 import { connect } from "@procedures/peer";
 
 // Connect to a remote peer
@@ -372,7 +386,7 @@ console.log(connection.remote);
 // }
 
 // Call procedures on the remote peer
-const gitStatus = await connection.client.call(["git", "status"], { cwd: "/path" });
+const gitStatus = await connection.client.exec(["git", "status"], { cwd: "/path" });
 
 // Disconnect
 await connection.disconnect();
@@ -408,12 +422,13 @@ unwatch();
 Generate TypeScript declarations or JSON manifests from registered procedures:
 
 ```typescript
-import { generateTypeScript, generateJson, generateJsonString } from "@procedures/peer";
+import { generateTypeScript, generateJson, generateJsonString, getProcedureInfos } from "@procedures/peer";
+
+// The git.* procedures of a registry. The types need the option `schemas`
+const procedures = getProcedureInfos(registry, ([first]) => first === "git", { schemas: true });
 
 // Generate TypeScript declaration
-const tsDeclaration = generateTypeScript({
-  namespace: ["git"], // Only include git.* procedures
-});
+const tsDeclaration = generateTypeScript(procedures);
 
 console.log(tsDeclaration);
 // export interface Procedures {
@@ -423,9 +438,7 @@ console.log(tsDeclaration);
 // }
 
 // Generate JSON manifest
-const manifest = generateJson({
-  namespace: ["git"],
-});
+const manifest = generateJson(procedures);
 
 console.log(manifest);
 // {
@@ -443,7 +456,10 @@ console.log(manifest);
 // }
 
 // Generate JSON string
-const jsonString = generateJsonString({ namespace: ["git"] });
+const jsonString = generateJsonString(procedures);
+
+// With a fixed time, equal procedures give an equal text
+const fixed = generateJsonString(procedures, { generatedAt: "2025-01-15T10:30:00.000Z" });
 ```
 
 ### Using with Procedure Calls
@@ -472,7 +488,7 @@ console.log(manifest);
 // {
 //   json: { procedures: [...], generatedAt: "...", version: "..." },
 //   typescript: "export interface Procedures { ... }",
-//   filesWritten: ["./generated/manifest.json", "./generated/manifest.d.ts"]
+//   filesWritten: ["./generated/procedures.json", "./generated/procedures.d.ts"]
 // }
 ```
 
@@ -482,7 +498,7 @@ console.log(manifest);
 
 #### `createPeer(options: PeerOptions): Promise<Peer>`
 
-Create a new peer instance.
+This function makes a new peer.
 
 **Options:**
 - `id: string` - Unique peer ID
@@ -509,7 +525,10 @@ Create a new peer instance.
   host?: string,        // Default: "127.0.0.1"
   basePath?: string,    // Default: "/api"
   cors?: boolean,       // Default: false
-  corsOrigins?: string[] // Allowed origins
+  corsOrigins?: string[], // Allowed origins
+  urlStrategy?: "rest" | "rpc", // Default: "rest"
+  token?: string,       // The secret that each request must send
+  bodyLimit?: number    // The largest body in bytes. Default: 1 MiB
 }
 ```
 
@@ -520,7 +539,9 @@ Create a new peer instance.
   type: "websocket",
   port?: number,        // Default: 3001
   host?: string,        // Default: "127.0.0.1"
-  path?: string         // Default: "/ws"
+  path?: string,        // Default: "/ws"
+  origins?: string[],   // Allowed origins, besides the loopback origins
+  token?: string        // The secret that each connection must send
 }
 ```
 
@@ -540,7 +561,7 @@ Connect to a remote peer.
 
 **Options:**
 - `address: string` - Remote server URL
-- `transport?: TransportType` - Transport type (auto-detected from URL)
+- `transport?: TransportType` - `http` or `websocket` (auto-detected from URL). `local` is an error: for calls in one process, use `localFace()`
 - `timeout?: number` - Connection timeout in ms
 - `localPeerId?: string` - Local peer ID to identify ourselves
 
@@ -566,11 +587,11 @@ Get all active connection IDs.
 
 #### `discoveryAnnounceProcedure`
 
-Internal procedure for procedure discovery. Automatically called when peers connect.
+The procedure `_discovery.announce`. `connect()` calls it at the peer. It gives the id of the host and the procedures that the host serves.
 
-#### `getProcedureInfos(): ProcedureInfo[]`
+#### `getProcedureInfos(registry?, expose?, options?): ProcedureInfo[]`
 
-Get information about all registered procedures.
+This function gives the procedures of a registry. The default is the global registry. `expose` is a function that gives true for each path of the result. With `{ schemas: true }`, each procedure has the JSON Schemas of its input and its output.
 
 #### `watchProcedures(callback: (event, info) => void): () => void`
 
@@ -578,19 +599,19 @@ Watch for procedure registration/unregistration events.
 
 ### Manifest Generation
 
-#### `generateTypeScript(options?): string`
+#### `generateTypeScript(procedures, options?): string`
 
-Generate TypeScript declaration from registered procedures.
-
-**Options:**
-- `namespace?: string[]` - Filter procedures by namespace
-
-#### `generateJson(options?): ProcedureManifest`
-
-Generate JSON manifest from registered procedures.
+This function gives the text of a declaration file. Each procedure needs its schemas, or its types are `unknown`.
 
 **Options:**
-- `namespace?: string[]` - Filter procedures by namespace
+- `generatedAt?: string | Date` - The time that the text shows (default: the time of the call)
+
+#### `generateJson(procedures, options?): ProcedureManifest`
+
+This function gives the JSON manifest of the procedures.
+
+**Options:**
+- `generatedAt?: string | Date` - The time that the manifest shows (default: the time of the call)
 
 **Returns:**
 ```typescript
@@ -601,21 +622,23 @@ Generate JSON manifest from registered procedures.
 }
 ```
 
-#### `generateJsonString(options?): string`
+#### `generateJsonString(procedures, options?): string`
 
-Generate JSON manifest as string.
+This function gives the JSON manifest as a text.
 
 ## Procedures
 
 ### `server.create`
 
-Create a transport-agnostic peer that exposes procedures.
+This procedure makes a peer that serves procedures, and starts it.
 
 **Input:**
 ```typescript
 {
   transports?: TransportConfig[],  // Default: [{ type: "http", port: 3000 }]
-  autoRegister?: boolean           // Default: true
+  autoRegister?: boolean,          // Default: true
+  token?: string,                  // The secret that each request must send
+  expose?: string[]                // The procedures to serve. Default: each procedure
 }
 ```
 
@@ -625,6 +648,24 @@ Create a transport-agnostic peer that exposes procedures.
   serverId: string,
   endpoints: Array<{ type: TransportType, address: string }>,
   procedureCount: number
+}
+```
+
+### `server.close`
+
+This procedure stops a server of `server.create` and frees its ports.
+
+**Input:**
+```typescript
+{
+  serverId: string
+}
+```
+
+**Output:**
+```typescript
+{
+  success: boolean  // False when no server with this id runs
 }
 ```
 
@@ -668,6 +709,28 @@ Disconnect from a remote server.
 }
 ```
 
+### `server.connections`
+
+This procedure gives the open connections of `server.connect`. The state is the present state: a WebSocket connection with no peer is not `connected`.
+
+**Output:** `{ connections: { connectionId, remotePeerId, transport, state, remoteProcedureCount, connectedAt? }[] }`
+
+### `server.call`
+
+This procedure calls a procedure of a remote peer. Give the id of a connection, or an address for a connection that lives for one call.
+
+**Input:**
+```typescript
+{
+  connectionId?: string,
+  address?: string,
+  path: string | string[],  // For example "git.status"
+  input?: unknown           // Default: {}
+}
+```
+
+**Output:** `{ result: unknown }`
+
 ### `manifest.generate`
 
 Generate procedure manifests in various formats.
@@ -677,7 +740,8 @@ Generate procedure manifests in various formats.
 {
   formats?: ("json" | "typescript")[],  // Default: ["json"]
   namespace?: string[],                 // Filter by namespace
-  outputDir?: string                    // Write files to directory
+  outputDir?: string,                   // The folder of procedures.json and procedures.d.ts
+  generatedAt?: string                  // The time that the files show, in ISO 8601. Default: the time of the call
 }
 ```
 
@@ -696,7 +760,7 @@ Generate procedure manifests in various formats.
 
 ### `_discovery.announce`
 
-Internal procedure for exchanging procedure manifests (used by connection system).
+`connect()` calls this internal procedure at the peer. It gives the id of the host and the procedures that the host serves.
 
 ### `session.copy.command`
 
@@ -749,7 +813,7 @@ export interface PeerConnection {
   id: string;
   remotePeerId: string;
   transport: TransportType;
-  state: "connecting" | "connected" | "disconnected" | "error";
+  readonly state: "connecting" | "connected" | "disconnected" | "error";
   remoteProcedures: ProcedureInfo[];
   connectedAt?: Date;
 }
@@ -762,6 +826,8 @@ export interface PeerConnection {
 By default, peers auto-register all procedures from the global `PROCEDURE_REGISTRY`. Disable this for manual control:
 
 ```typescript
+import { createPeer } from "@procedures/peer";
+
 const peer = await createPeer({
   id: "my-server",
   transports: [{ type: "http" }],
@@ -769,7 +835,7 @@ const peer = await createPeer({
 });
 
 // Manually register procedures
-peer.getServer().register(myProcedure);
+peer.getServer().registerProcedures([myProcedure]);
 ```
 
 ### CORS Configuration
@@ -777,11 +843,11 @@ peer.getServer().register(myProcedure);
 Configure CORS for HTTP transport:
 
 ```typescript
-{
+const transport: HttpTransportConfig = {
   type: "http",
   cors: true,
-  corsOrigins: ["http://localhost:3000", "https://example.com"]
-}
+  corsOrigins: ["http://localhost:3000", "https://example.com"],
+};
 ```
 
 ## Integration with Ecosystem
@@ -794,7 +860,7 @@ The `bundle-dev` package includes `client-server` for development workflows:
 import "@procedures/bundle-dev/register"; // registers its procedures
 
 // server.* procedures are now available
-await client.exec(["server", "create"], { ... });
+await client.exec(["server", "create"], { transports: [{ type: "http", port: 3000 }] });
 ```
 
 ### With client packages
@@ -820,11 +886,7 @@ await peer.start();
 ### Custom Transport Configuration
 
 ```typescript
-import express from "express";
 import { createPeer } from "@procedures/peer";
-
-// Use existing Express app
-const app = express();
 
 const peer = await createPeer({
   id: "custom-server",
@@ -833,10 +895,7 @@ const peer = await createPeer({
       type: "http",
       port: 4000,
       basePath: "/rpc",
-      cors: {
-        origin: ["http://localhost:3000"],
-        credentials: true,
-      },
+      corsOrigins: ["http://localhost:5173"], // the browser origins that can call the peer
     },
   ],
 });
@@ -870,35 +929,32 @@ await privatePeer.start();
 Generate manifests for specific namespaces:
 
 ```typescript
-import { generateJson } from "@procedures/peer";
+import { generateJson, getProcedureInfos } from "@procedures/peer";
+
+const procedures = getProcedureInfos(registry);
 
 // Only git procedures
-const gitManifest = generateJson({ namespace: ["git"] });
+const gitManifest = generateJson(procedures.filter(({ path }) => path[0] === "git"));
 
 // Only fs procedures
-const fsManifest = generateJson({ namespace: ["fs"] });
+const fsManifest = generateJson(procedures.filter(({ path }) => path[0] === "fs"));
 ```
 
 ## Error Handling
 
 ```typescript
+import { ClientError, seconds } from "@procedures/client";
 import { connect } from "@procedures/peer";
 
+const connection = await connect({ address: "http://localhost:3000/api", timeout: seconds(5) });
 try {
-  const connection = await connect({
-    address: "http://localhost:3000/api",
-    timeout: seconds(5),
-  });
-
-  // Use connection
+  await connection.client.exec(["git", "status"], {});
 } catch (error) {
-  if (error.code === "ECONNREFUSED") {
-    console.error("Server is not running");
-  } else if (error.message.includes("timeout")) {
-    console.error("Connection timed out");
-  } else {
-    console.error("Connection failed:", error);
-  }
+  // Each failure of a call is a ClientError with a code
+  if (!(error instanceof ClientError)) throw error;
+  console.error(`The call failed with ${error.code}: ${error.message}`);
+} finally {
+  await connection.disconnect();
 }
 ```
 
@@ -920,7 +976,7 @@ MIT
 
 ## Repository
 
-https://github.com/mark1russell7/client-server
+https://github.com/mark1russell7/client/tree/main/packages/client-server
 
 ## Related Packages
 

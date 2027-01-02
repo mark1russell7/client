@@ -350,7 +350,7 @@ describe("git.worktree.*", () => {
       [real(join(repo, "-wt")), undefined, true],
     ]);
 
-    expect(await call<GitWorktreeRemoveOutput>(["git", "worktree", "remove"], { cwd: repo, path: "-wt" })).toEqual({ path: "-wt" });
+    expect(await call<GitWorktreeRemoveOutput>(["git", "worktree", "remove"], { cwd: repo, path: "-wt" })).toEqual({ path: join(repo, "-wt") });
     expect(existsSync(join(repo, "-wt"))).toBe(false);
     await call(["git", "worktree", "remove"], { cwd: repo, path: join(base, "feature") });
     expect((await call<GitWorktreeListOutput>(["git", "worktree", "list"], { cwd: repo })).worktrees).toHaveLength(1);

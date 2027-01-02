@@ -4,17 +4,14 @@
  * tool call (10 minutes).
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ProcedureRegistry, ProcedureServer, defineProcedure, outputSchema, ms } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
+import { cleanupAfterEach } from "../../test/support.js";
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 /** A stream without an end: one tick each 5 ms. `stopped` is true when its reader stopped it. */
 function ticker(unbounded: boolean, state: { stopped: boolean }) {

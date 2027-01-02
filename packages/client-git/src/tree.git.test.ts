@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import * as fc from "fast-check";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { call, git, initRepo, useRepos } from "../test/repos.js";
 import type { GitRefUpdateOutput, GitTreeCommitOutput, GitTreeWriteOutput } from "./types.js";
@@ -105,7 +106,7 @@ describe("a commit from data", () => {
         expect(Object.keys(filesOf(tree)).sort()).toEqual(entries.map((entry) => entry.path).sort());
         expect((await write({ base: tree, entries: entries.map(({ path }) => ({ path, remove: true })) })).tree).toBe((await write({ entries: [] })).tree);
       }),
-      { numRuns: 8 },
+      { numRuns: 8, seed: seedOf("the tree that git gives for the same files") },
     );
   });
 

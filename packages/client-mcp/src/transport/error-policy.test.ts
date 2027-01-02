@@ -7,12 +7,13 @@
  * The HTTP and WebSocket faces have the same cases in `client/src/server/error-policy.test.ts`.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ProcedureRegistry, ProcedureServer, ServerError, createProcedure, withPrivateMessage, type ErrorCall, type ServerErrorPolicy } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
+import { cleanupAfterEach } from "../../test/support.js";
 
 const READS = { reads: [], writes: [] };
 
@@ -62,11 +63,7 @@ function registryOf(): ProcedureRegistry {
   return registry;
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 /** An MCP client of a server with the error policy, and the errors that the logger of the server got. */
 async function start(errors: ServerErrorPolicy | undefined, onRequest?: () => void) {

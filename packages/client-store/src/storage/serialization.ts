@@ -127,17 +127,7 @@ export async function deserializeProcedure(
   data: SerializedProcedure,
   options: DeserializeOptions = {}
 ): Promise<AnyProcedure> {
-  const procedure: AnyProcedure = {
-    path: data.path,
-    input: anySchema,
-    output: anySchema,
-    metadata: { ...data.metadata },
-  };
-
-  // Set streaming if present
-  if (data.streaming !== undefined) {
-    procedure.streaming = data.streaming;
-  }
+  const procedure = deserializeProcedureSync(data);
 
   // Try to load handler if reference exists and loader is provided
   if (data.handlerRef && options.handlerLoader) {
@@ -249,7 +239,7 @@ export async function deserializeProcedures(
  *
  * @example
  * ```typescript
- * const loader = createDynamicHandlerLoader(["@procedures/*"]);
+ * const loader = createDynamicHandlerLoader(["@procedures/cli-run"]);
  * const handler = await loader.load({
  *   module: "@procedures/cli-run",
  *   export: "libScanHandler",

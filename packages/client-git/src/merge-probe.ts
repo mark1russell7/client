@@ -11,16 +11,23 @@
  *   request again, so the answer is of the current base.
  * - `objects` is an object store to borrow from, for example the objects of a local clone. Then the fetch gets only the
  *   objects that the clone does not have. The cache does not write to that store.
+ * - The trees that a merge test makes go to a temporary folder, so a test leaves no object in the cache.
  * - The fetch uses the credential helper of the GitHub CLI, and git asks for nothing (`NO_PROMPT_ENV`).
  *
  * This entry point registers no procedures. The procedure of the merge test is `git.merge.probe`.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join, resolve } from "node:path";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { answerCode, runCommand } from "@procedures/shell/command";
 import { GH_CREDENTIAL_ARGS } from "./network.js";
+import { GitRepoFiles, nodeGitFileAccess } from "./repo-files.js";
+import { gitSubcommand } from "./shared-tree.js";
+import { startStep } from "./step-duration.js";
 
 /** The name of the tracer of the merge test */
 export const MERGE_PROBE_SCOPE = "@procedures/git/merge-probe";
@@ -60,16 +67,22 @@ export interface ProbeRunOptions {
   readonly cwd?: string;
   readonly timeoutMs?: number;
   readonly env?: Readonly<Record<string, string>>;
+  /** The signal that stops git. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** This function runs one git command with argv and no shell. It does not throw. */
 export type ProbeRun = (cmd: "git", args: readonly string[], options?: ProbeRunOptions) => Promise<ProbeRunResult>;
 
-/** The result of a merge test: the conflicting paths, a clean merge, or a failure of git with its reason. */
-export type MergeProbe =
+/**
+ * The result of a merge test: the conflicting paths, a clean merge, or a failure of git with its reason. `movedTo` is the head of
+ * the pull request when it is not the head of the target. Then the result is of an old head, and the caller tests the new one.
+ */
+export type MergeProbe = (
   | { readonly outcome: "conflict"; readonly paths: readonly string[] }
   | { readonly outcome: "clean" }
-  | { readonly outcome: "failed"; readonly why: string };
+  | { readonly outcome: "failed"; readonly why: string }
+) & { readonly movedTo?: string };
 
 /** The options of a merge test. */
 export interface MergeProbeOptions {
@@ -77,10 +90,19 @@ export interface MergeProbeOptions {
   readonly cache: string;
   /** An object store to borrow from (`GIT_ALTERNATE_OBJECT_DIRECTORIES`), or none. */
   readonly objects?: string | undefined;
-  /** This function tells if a path exists, so an existing cache gets no `git init`. The default reads the disk. */
+  /**
+   * This function tells if a path exists. The path is a folder that `git init` makes at its end, so a whole cache gets no second
+   * `git init`, and an empty folder gets one. The default reads the disk.
+   */
   readonly exists?: ((path: string) => boolean) | undefined;
   /** The URL of the repository to fetch. The default is the repository on GitHub. */
   readonly url?: string | undefined;
+  /** The time limit of the fetch in milliseconds. The default is `MERGE_PROBE_FETCH_MS`. */
+  readonly fetchMs?: number | undefined;
+  /** The time limit of each other git command in milliseconds. The default is `MERGE_PROBE_GIT_MS`. */
+  readonly gitMs?: number | undefined;
+  /** The signal that stops the test. Then the outcome is `failed`. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** The time limit of the fetch. The first fetch into an empty cache gets all the objects of the repository. */
@@ -92,7 +114,11 @@ export const MERGE_PROBE_GIT_MS = 30_000;
 const LEAN = ["-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "fetch.writeCommitGraph=false"] as const;
 
 const NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
-const BRANCH = /^[A-Za-z0-9_][A-Za-z0-9_./-]*$/;
+/** The name of a repository on GitHub, for example `.github`. It is a part of a URL and of a path, so a first "-" is safe. */
+const REPO = /^[A-Za-z0-9_.-]+$/;
+/** What `git check-ref-format` refuses in the name of a branch. A first "-" is an option for git. */
+// eslint-disable-next-line no-control-regex
+const NO_BRANCH = /^-|[\u0000- \u007f~^:?*[\\]|\.\.|@\{|\/\/|(?:^|\/)\.|^\/|[/.]$|\.lock(?:\/|$)|^@?$/;
 /** A full commit id (SHA-1 or SHA-256) */
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
 /** The id of a tree in the output of `merge-tree --write-tree` (SHA-1 or SHA-256) */
@@ -100,15 +126,15 @@ const TREE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 /** The default runner: `runCommand`, which stops the whole tree of git at the time limit. */
 const runGit: ProbeRun = async (_cmd, args, options) => {
-  const result = await runCommand("git", { args: [...args], cwd: options?.cwd, timeout: options?.timeoutMs, env: { ...options?.env, LC_ALL: "C" }, maxOutputBytes: 16 * 1024 * 1024 });
+  const result = await runCommand("git", { args: [...args], cwd: options?.cwd, timeout: options?.timeoutMs, signal: options?.signal, env: { ...options?.env, LC_ALL: "C" }, maxOutputBytes: 16 * 1024 * 1024 });
   return { code: answerCode(result) ?? null, stdout: result.stdout, stderr: result.error ?? result.stderr };
 };
 
 /** This function gives the reason why the target is not safe for the argv of git, or undefined for a good target. */
 export function badTarget(t: MergeProbeTarget): string | undefined {
-  if (!NAME.test(t.owner) || !NAME.test(t.repo) || /^\.+$/.test(t.owner) || /^\.+$/.test(t.repo)) return `the repository name ${t.owner}/${t.repo} is not plain`;
+  if (!NAME.test(t.owner) || !REPO.test(t.repo) || /^\.+$/.test(t.owner) || /^\.+$/.test(t.repo)) return `the repository name ${t.owner}/${t.repo} is not plain`;
   if (!/^\d+$/.test(String(t.n))) return `the pull request number ${String(t.n)} is not a number`;
-  if (!BRANCH.test(t.base) || t.base.includes("..") || t.base.endsWith("/") || t.base.endsWith(".lock")) return `the base branch name ${t.base} is not plain`;
+  if (NO_BRANCH.test(t.base)) return `the base branch name ${t.base} is not plain`;
   if (!SHA.test(t.head)) return `the head ${t.head} is not a full commit id`;
   return undefined;
 }
@@ -126,8 +152,22 @@ export function reasonOf(what: string, r: ProbeRunResult): string {
   return `git ${what}: ${line ?? (r.code === null ? "did not end" : `exit ${r.code}`)}`.slice(0, 160);
 }
 
-/** This function gives the conflicted paths in the output of `merge-tree --write-tree --name-only`: the lines after the tree id. */
+/** This function gives the id of the tree in the output of `merge-tree --write-tree`, or undefined for a merge that did not start. */
+export function mergedTree(out: string): string | undefined {
+  const [first = ""] = out.split(/\r?\n|\0/, 1);
+  return TREE.test(first) ? first : undefined;
+}
+
+/**
+ * This function gives the conflicted paths in the output of `merge-tree --write-tree --name-only`: the lines after the tree id.
+ * It also reads the output of `-z`. Only there, git quotes no path.
+ */
 export function conflictedPaths(out: string): string[] {
+  if (out.includes("\0")) {
+    if (mergedTree(out) === undefined) return [];
+    const fields = out.split("\0").slice(1);
+    return fields.slice(0, fields.indexOf(""));
+  }
   const lines = out.split("\n").map((line) => line.trim());
   const start = lines.findIndex((line) => TREE.test(line));
   if (start < 0) return [];
@@ -145,41 +185,66 @@ export type CacheFetch = { readonly dir: string; readonly env: Readonly<Record<s
 export const pullRef = (n: string | number): string => `refs/remotes/pull/${String(n)}`;
 
 /**
+ * This function gives the ref of a base branch in the cache. Its name has no folder, because the ref of a branch `a` that is gone
+ * stops a ref `a/b`.
+ */
+const baseRef = (base: string): string => `refs/remotes/base/${createHash("sha256").update(base).digest("hex")}`;
+
+/** This function gives a folder as one entry of `GIT_ALTERNATE_OBJECT_DIRECTORIES`. Git reads a quoted entry with the delimiter in it. */
+const alternate = (folder: string): string => (folder.includes(delimiter) || folder.startsWith('"') ? JSON.stringify(folder) : folder);
+
+/** This function gives the variables of a git command that writes its objects to a folder and reads the objects of the cache. */
+const writesTo = (folder: string, dir: string, objects: string | undefined): Readonly<Record<string, string>> => ({
+  GIT_OBJECT_DIRECTORY: folder,
+  GIT_ALTERNATE_OBJECT_DIRECTORIES: [alternate(join(resolve(dir), "objects")), ...(objects ? [objects] : [])].join(delimiter),
+});
+
+/**
  * This function fetches the base branch and the heads of pull requests into the bare cache of their repository. It makes the cache when
  * none exists. The caller examines the names first (`badTarget`).
  */
 export async function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run: ProbeRun = runGit): Promise<CacheFetch> {
   const dir = cacheDir(options.cache, t);
   const env = { ...NO_PROMPT_ENV, ...(options.objects ? { GIT_ALTERNATE_OBJECT_DIRECTORIES: options.objects } : {}) };
-  if (!(options.exists ?? existsSync)(dir)) {
-    const init = await run("git", ["init", "-q", "--bare", dir], { timeoutMs: MERGE_PROBE_GIT_MS, env: NO_PROMPT_ENV });
+  if (!(options.exists ?? existsSync)(join(dir, "objects", "info"))) {
+    const init = await run("git", ["init", "-q", "--bare", dir], { timeoutMs: options.gitMs ?? MERGE_PROBE_GIT_MS, env: NO_PROMPT_ENV, signal: options.signal });
     if (init.code !== 0) return { why: reasonOf("init", init) };
   }
-  const base = `refs/remotes/origin/${t.base}`;
+  const base = baseRef(t.base);
   const url = options.url ?? `https://github.com/${t.owner}/${t.repo}.git`;
   const refs = [`+refs/heads/${t.base}:${base}`, ...pulls.map((n) => `+refs/pull/${String(n)}/head:${pullRef(n)}`)];
   const args = [...LEAN, ...GH_CREDENTIAL_ARGS, "--git-dir", dir, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", url, ...refs];
-  const fetch = await run("git", args, { cwd: dir, timeoutMs: MERGE_PROBE_FETCH_MS, env });
+  const fetch = await run("git", args, { cwd: dir, timeoutMs: options.fetchMs ?? MERGE_PROBE_FETCH_MS, env, signal: options.signal });
   return fetch.code === 0 ? { dir, env, base } : { why: reasonOf("fetch", fetch) };
 }
 
 async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: ProbeRun): Promise<MergeProbe> {
   const bad = badTarget(t);
   if (bad !== undefined) return { outcome: "failed", why: bad };
+  let made: string | undefined;
+  let moved: { readonly movedTo?: string } = {};
   try {
     const cache = await fetchCache(t, [t.n], options, run);
     if ("why" in cache) return { outcome: "failed", why: cache.why };
     const { dir, env, base } = cache;
-    const args = ["-c", "core.quotePath=false", "--git-dir", dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", base, t.head.toLowerCase()];
-    const merge = await run("git", args, { cwd: dir, timeoutMs: MERGE_PROBE_GIT_MS, env });
-    if (merge.code === 0) return { outcome: "clean" };
+    const now = new GitRepoFiles(resolve(dir), nodeGitFileAccess()).ref(pullRef(t.n));
+    if (now !== null && now !== t.head.toLowerCase()) moved = { movedTo: now };
+    made = await mkdtemp(join(tmpdir(), "git-merge-probe-"));
+    const args = ["-c", "core.quotePath=false", "--git-dir", dir, "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", base, t.head.toLowerCase()];
+    const merge = await run("git", args, { cwd: dir, timeoutMs: options.gitMs ?? MERGE_PROBE_GIT_MS, env: { ...env, ...writesTo(made, dir, options.objects) }, signal: options.signal });
+    if (merge.code === 0) return { outcome: "clean", ...moved };
     // Exit 1 is also the exit of "not something we can merge" (a head that the fetch did not bring). A conflict writes
-    // the id of its tree on the first line: no tree id is a failure, not a conflict.
-    const out = merge.stdout.replace(/\r/g, "");
-    if (merge.code === 1 && TREE.test(out.split("\n")[0]?.trim() ?? "")) return { outcome: "conflict", paths: conflictedPaths(out) };
-    return { outcome: "failed", why: reasonOf("merge-tree", merge) };
+    // the id of its tree first: no tree id is a failure, not a conflict.
+    if (merge.code === 1 && mergedTree(merge.stdout) !== undefined) return { outcome: "conflict", paths: conflictedPaths(merge.stdout), ...moved };
+    return { outcome: "failed", why: reasonOf("merge-tree", merge), ...moved };
   } catch (e) {
-    return { outcome: "failed", why: `git: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160) };
+    return { outcome: "failed", why: `git: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160), ...moved };
+  } finally {
+    try {
+      if (made !== undefined) await rm(made, { recursive: true, force: true });
+    } catch {
+      // A folder that stays is no fault of the test: the system cleans its temporary folder
+    }
   }
 }
 
@@ -190,12 +255,19 @@ async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: P
  */
 export async function probeMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: ProbeRun = runGit): Promise<MergeProbe> {
   return trace.getTracer(MERGE_PROBE_SCOPE).startActiveSpan("git.merge_probe", { kind: SpanKind.INTERNAL }, async (span) => {
-    const result = await testMerge(t, options, run);
+    const timer = startStep("git.merge_probe");
+    // The step of a failure is the git command that started last, and no part of its text
+    let step = "target";
+    const result = await testMerge(t, options, (cmd, args, given) => {
+      step = gitSubcommand(args);
+      return run(cmd, args, given);
+    });
+    timer.end(result.outcome, result.outcome === "failed" ? step : undefined);
     span.setAttribute(MERGE_PROBE_ATTRIBUTES.outcome, result.outcome);
     if (result.outcome === "conflict") span.setAttribute(MERGE_PROBE_ATTRIBUTES.conflicts, result.paths.length);
     if (result.outcome === "failed") {
       // The reason can hold the name of a repository or a path, so the span gets only the step
-      span.setAttribute(MERGE_PROBE_ATTRIBUTES.errorType, /^git ([a-z-]+): /.exec(result.why)?.[1] ?? "target");
+      span.setAttribute(MERGE_PROBE_ATTRIBUTES.errorType, step);
       span.setStatus({ code: SpanStatusCode.ERROR });
     }
     span.end();
@@ -219,8 +291,9 @@ export interface TakeBaseRule {
 }
 
 /**
- * This function gives the next step of a pull request with a merge conflict: merge the base into the branch, take the base
- * version of each file of `takeBase`, fix the other paths, and push. `paths` is undefined when only GitHub told the conflict.
+ * This function gives the next step of a pull request with a merge conflict. The step merges the base into the branch, and takes
+ * the base version of each file of `takeBase`. Then it repairs the other paths and pushes. `paths` is undefined when only GitHub
+ * told the conflict.
  */
 export function conflictNext(t: Pick<MergeProbeTarget, "base">, paths?: readonly string[], takeBase?: TakeBaseRule): string {
   const take = takeBase === undefined ? [] : [`take the version of origin/${t.base} for each ${takeBase.label} file (git checkout origin/${t.base} -- <path>)`];

@@ -10,6 +10,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { configFlag, configValue, gitDirFromLink } from "./repo-format.js";
 import {
   applyDelta,
   cleanFromFiles,
@@ -19,6 +21,7 @@ import {
   nodeGitFileAccess,
   parseIndex,
   REMOTE_WALK_MAX,
+  REPO_FILES_ATTRIBUTES,
   worktreesFromFiles,
 } from "./repo-files.js";
 
@@ -34,6 +37,12 @@ class FakeFiles implements GitFileAccess {
   readonly nodes = new Map<string, FakeNode>();
   /** The folders that exist, but that the reader cannot list. */
   readonly unlistable = new Set<string>();
+  /** The files that exist, but that the reader cannot open. */
+  readonly unreadable = new Set<string>();
+  /** The files that the owner can execute. Without a value, the access does not tell the execute bit. */
+  executables: Set<string> | undefined;
+  /** The count of the calls of `readAt`. */
+  reads = 0;
 
   file(path: string, data: string | Buffer, times: { mtimeNs?: bigint; ctimeNs?: bigint } = {}): this {
     const key = join(path);
@@ -69,17 +78,18 @@ class FakeFiles implements GitFileAccess {
 
   readText(path: string): string | null {
     const node = this.nodes.get(join(path));
-    return node?.kind === "file" ? node.data.toString("utf8") : null;
+    return node?.kind === "file" && !this.unreadable.has(join(path)) ? node.data.toString("utf8") : null;
   }
 
   readAt(path: string, position: number, length: number): Uint8Array | null {
+    this.reads += 1;
     const node = this.nodes.get(join(path));
     return node?.kind === "file" ? node.data.subarray(position, position + length) : null;
   }
 
   fileStat(path: string): GitFileStat | null {
     const node = this.nodes.get(join(path));
-    return node === undefined ? null : { kind: node.kind, size: node.data.length, mtimeNs: node.mtimeNs, ctimeNs: node.ctimeNs };
+    return node === undefined ? null : { kind: node.kind, size: node.data.length, mtimeNs: node.mtimeNs, ctimeNs: node.ctimeNs, executable: this.executables?.has(join(path)) };
   }
 }
 
@@ -229,6 +239,14 @@ describe("GitRepoFiles: loose objects", () => {
     expect(repo.object(id("bb"))?.type).toBe("tree");
   });
 
+  it("gives no object with more bytes than the limit, from a small file that grows", () => {
+    const files = new FakeFiles();
+    const size = 128 * 1024 * 1024 + 1;
+    // 128 MB of zeros make a file of some hundred KB
+    loose(files, id("12"), "blob", Buffer.alloc(size));
+    expect(new GitRepoFiles(COMMON, files).object(id("12"))).toBeNull();
+  });
+
   it("gives no object that is not loose when a pack folder is not readable", () => {
     const files = new FakeFiles();
     files.dir(join(OBJECTS, "pack"));
@@ -302,6 +320,39 @@ describe("GitRepoFiles: packs", () => {
     expect(repo.object(id("30"), 64)).toBeNull();
   });
 
+  it("refuses a size over the limit before it takes the memory, and a base that is the object itself", () => {
+    const pack = new PackBuilder();
+    const huge = pack.add(packHeader(3, 2 ** 40), deflateSync(base));
+    const self = pack.add(packHeader(6, 4), Buffer.from([0]), deflateSync(Buffer.from("abcd")));
+    const files = new FakeFiles();
+    files.file(join(OBJECTS, "pack", "pack-1.idx"), packIndex([{ id: id("01"), offset: huge }, { id: id("02"), offset: self }]));
+    files.file(join(OBJECTS, "pack", "pack-1.pack"), pack.bytes());
+    const repo = new GitRepoFiles(COMMON, files);
+    expect(repo.object(id("01"))).toBeNull();
+    files.reads = 0;
+    expect(repo.object(id("02"))).toBeNull();
+    expect(files.reads).toBeLessThan(10);
+  });
+
+  it("reads the same bytes in blocks: an object over the edge of a block, and one larger than a block", () => {
+    const pack = new PackBuilder();
+    const small = noise(60_000, "first");
+    const middle = noise(20_000, "over the edge");
+    const large = noise(200_000, "large");
+    const entries = [
+      { id: id("01"), offset: pack.add(packHeader(3, small.length), deflateSync(small)) },
+      { id: id("02"), offset: pack.add(packHeader(3, middle.length), deflateSync(middle)) },
+      { id: id("03"), offset: pack.add(packHeader(3, large.length), deflateSync(large)) },
+    ];
+    const files = new FakeFiles();
+    files.file(join(OBJECTS, "pack", "pack-1.idx"), packIndex(entries));
+    files.file(join(OBJECTS, "pack", "pack-1.pack"), pack.bytes());
+    const repo = new GitRepoFiles(COMMON, files);
+    expect(repo.object(id("01"))?.body.equals(small)).toBe(true);
+    expect(repo.object(id("02"))?.body.equals(middle)).toBe(true);
+    expect(repo.object(id("03"))?.body.equals(large)).toBe(true);
+  });
+
   it("gives no object when the index or the pack is not readable", () => {
     const { pack, index } = build();
     const count = 12;
@@ -346,6 +397,61 @@ describe("GitRepoFiles: refs and history", () => {
     expect(repo.packedRefs().size).toBe(2);
   });
 
+  it("follows no name out of the refs, no loop, and gives no text that is not a hash", () => {
+    const files = new FakeFiles();
+    files.file(join(COMMON, "refs", "heads", "out"), "ref: ../../secret\n");
+    files.file(join(ROOT, "secret"), `${id("09")}\n`);
+    files.file(join(COMMON, "refs", "heads", "up"), "ref: refs/../../../secret\n");
+    files.file(join(COMMON, "refs", "heads", "loop"), "ref: refs/heads/loop\n");
+    files.file(join(COMMON, "refs", "heads", "text"), "no hash\n");
+    files.file(join(COMMON, "refs", "heads", "short"), "abc123\n");
+    const repo = new GitRepoFiles(COMMON, files);
+    for (const name of ["out", "up", "loop", "text", "short"]) expect([name, repo.ref(`refs/heads/${name}`)]).toEqual([name, null]);
+    expect(repo.ref("../../secret")).toBeNull();
+  });
+
+  it("tells a ref that does not exist from a ref that it cannot read", () => {
+    const files = new FakeFiles();
+    const heads = join(COMMON, "refs", "heads");
+    files.file(join(heads, "closed"), `${id("01")}\n`);
+    files.unreadable.add(join(heads, "closed"));
+    files.dir(join(heads, "folder"));
+    files.file(join(heads, "hidden", "x"), `${id("01")}\n`);
+    files.unreadable.add(join(heads, "hidden", "x"));
+    files.unlistable.add(join(heads, "hidden"));
+    files.file(join(COMMON, "packed-refs"), `${id("02")} refs/heads/closed\n${id("03")} refs/heads/folder\n`);
+    const repo = new GitRepoFiles(COMMON, files);
+    // The packed line of an unreadable loose ref can be old
+    expect([repo.ref("refs/heads/closed"), repo.refIsAbsent("refs/heads/closed")]).toEqual([null, false]);
+    // git leaves the empty folder of a deleted ref
+    expect(repo.ref("refs/heads/folder")).toBe(id("03"));
+    expect(repo.refIsAbsent("refs/heads/none")).toBe(true);
+    expect(repo.refIsAbsent("refs/heads/hidden/x")).toBe(false);
+    files.unreadable.add(join(COMMON, "packed-refs"));
+    expect(new GitRepoFiles(COMMON, files).refIsAbsent("refs/heads/none")).toBe(false);
+  });
+
+  it("reads packed-refs again after a change of the file", () => {
+    const files = new FakeFiles();
+    files.file(join(COMMON, "packed-refs"), `${id("02")} refs/heads/main\n`);
+    const repo = new GitRepoFiles(COMMON, files);
+    expect(repo.ref("refs/heads/main")).toBe(id("02"));
+    files.file(join(COMMON, "packed-refs"), `${id("03")} refs/heads/main\n`, { mtimeNs: 2n });
+    expect(repo.ref("refs/heads/main")).toBe(id("03"));
+  });
+
+  it("gives no ref and no count for a repository with refs in another format", () => {
+    const files = new FakeFiles();
+    files.file(join(COMMON, "config"), "[core]\n\tbare = false\n[extensions]\n\trefStorage = reftable\n");
+    files.file(join(COMMON, "HEAD"), "ref: refs/heads/.invalid\n");
+    loose(files, id("c1"), "commit", commitBody(tree, []));
+    const repo = new GitRepoFiles(COMMON, files);
+    expect(repo.refsInFiles).toBe(false);
+    expect(repo.ref("HEAD")).toBeNull();
+    expect(repo.unpushed(id("c1"))).toBeNull();
+    expect(worktreesFromFiles(join(ROOT, "repo"), repo, files)).toBeNull();
+  });
+
   it("gives the commit of a commit object only, with its tree", () => {
     const files = new FakeFiles();
     loose(files, id("01"), "blob", "not a commit");
@@ -387,8 +493,39 @@ describe("GitRepoFiles: refs and history", () => {
     expect(new GitRepoFiles(COMMON, local).unpushed(id("c4"))).toBeNull();
   });
 
+  it("is not sure when a remote ref or a folder of remote refs is not readable", () => {
+    const cases: Record<string, (files: FakeFiles) => void> = {
+      ref: (files) => files.unreadable.add(join(COMMON, "refs", "remotes", "origin", "main")),
+      folder: (files) => files.unlistable.add(join(COMMON, "refs", "remotes", "origin")),
+      packed: (files) => files.unreadable.add(join(COMMON, "packed-refs")),
+    };
+    for (const [name, change] of Object.entries(cases)) {
+      const files = history();
+      change(files);
+      expect([name, new GitRepoFiles(COMMON, files).unpushed(id("c3"))]).toEqual([name, null]);
+    }
+  });
+
+  it("opens the pack files only some times for a walk of many commits", () => {
+    const files = new FakeFiles();
+    const pack = new PackBuilder();
+    const length = 2000;
+    const entries = Array.from({ length }, (_, n) => {
+      const body = Buffer.from(commitBody(tree, n === 0 ? [] : [idOf(n - 1)]));
+      return { id: idOf(n), offset: pack.add(packHeader(1, body.length), deflateSync(body)) };
+    });
+    files.file(join(OBJECTS, "pack", "pack-1.idx"), packIndex(entries));
+    files.file(join(OBJECTS, "pack", "pack-1.pack"), pack.bytes());
+    files.file(join(COMMON, "refs", "remotes", "origin", "main"), idOf(length - 1));
+    const repo = new GitRepoFiles(COMMON, files);
+    expect(repo.remoteHistory().set.size).toBe(length);
+    // One read for each part of each object is more than 20000 reads
+    expect(files.reads).toBeLessThan(100);
+  });
+
   it("is not sure when replace refs or grafts change the parents", () => {
     const cases: Record<string, (files: FakeFiles) => void> = {
+      closed: (files) => files.dir(join(COMMON, "refs", "replace")).unlistable.add(join(COMMON, "refs", "replace")),
       loose: (files) => files.file(join(COMMON, "refs", "replace", id("c1")), id("c2")),
       packed: (files) => files.file(join(COMMON, "packed-refs"), `${id("c1")} refs/replace/${id("c2")}\n`),
       grafts: (files) => files.file(join(COMMON, "info", "grafts"), `${id("c1")}\n`),
@@ -423,6 +560,11 @@ describe("applyDelta", () => {
     expect(applyDelta(base, whole)).toEqual(base.subarray(0, 0x10000));
     const all = Buffer.from([...deltaSize(base.length), ...deltaSize(2), 0xff, 0x01, 0x01, 0x00, 0x00, 0x02, 0x00, 0x00]);
     expect(applyDelta(base, all)).toEqual(base.subarray(0x0101, 0x0103));
+  });
+
+  it("refuses a result over the limit before it takes the memory", () => {
+    const base = Buffer.from("abc");
+    for (const size of [2 ** 30, 2 ** 52]) expect(applyDelta(base, Buffer.from([3, ...deltaSize(size), 1, 0x41]))).toBeNull();
   });
 
   it("refuses a copy out of the base, an insert past the end, and a short result", () => {
@@ -467,6 +609,22 @@ describe("worktreesFromFiles", () => {
     }
   });
 
+  it("gives a bare repository with no head and no branch, and is not sure when only the folder looks bare", () => {
+    const bare = repoWith((files) => files.file(join(COMMON, "config"), "[core]\n\tbare = true ; a comment\n"));
+    expect(worktreesFromFiles(COMMON, bare.repo, bare.files)).toEqual([{ path: COMMON, head: null, branch: null, bare: true, locked: false, prunable: false }]);
+    const own = repoWith((files) => files.file(join(COMMON, "config"), "[core]\n\tbare = false\n[extensions]\n\tworktreeConfig = true\n").file(join(COMMON, "config.worktree"), "[core]\n\tbare\n"));
+    expect(worktreesFromFiles(MAIN, own.repo, own.files)?.[0]).toMatchObject({ head: null, branch: null, bare: true });
+    const open = repoWith((files) => files.file(join(COMMON, "config"), "[user]\n\tname = bare\n"));
+    expect(worktreesFromFiles(COMMON, open.repo, open.files)).toBeNull();
+  });
+
+  it("gives null for a HEAD that is no hash, and for a branch that it cannot read", () => {
+    const text = repoWith((files) => files.file(join(COMMON, "HEAD"), "damaged\n"));
+    expect(worktreesFromFiles(MAIN, text.repo, text.files)).toBeNull();
+    const closed = repoWith((files) => files.unreadable.add(join(COMMON, "refs", "heads", "main")));
+    expect(worktreesFromFiles(MAIN, closed.repo, closed.files)).toBeNull();
+  });
+
   it("reads relative and absolute gitdir files, a locked tree and a prunable tree, in the order of the names", () => {
     const { files, repo } = repoWith((f) => {
       f.file(join(ADMIN, "note.txt"), "a file, not a tree");
@@ -499,6 +657,7 @@ interface EntrySpec {
   readonly stage?: number;
   readonly skipWorktree?: boolean;
   readonly intentToAdd?: boolean;
+  readonly assumeUnchanged?: boolean;
 }
 
 /** One extension of the index: its signature, its size and its body. */
@@ -520,8 +679,9 @@ const indexFile = (version: number, entries: readonly EntrySpec[], extensions: r
   head.writeUInt32BE(version, 4);
   head.writeUInt32BE(entries.length, 8);
   const parts: Buffer[] = [head];
-  let previous = "";
+  let previous = Buffer.alloc(0);
   for (const entry of entries) {
+    const path = Buffer.from(entry.path, "utf8");
     const extended = entry.skipWorktree === true || entry.intentToAdd === true;
     const fixed = Buffer.alloc(40 + hashLength + 2 + (extended ? 2 : 0));
     fixed.writeUInt32BE(entry.ctimeS ?? 1, 0);
@@ -530,21 +690,21 @@ const indexFile = (version: number, entries: readonly EntrySpec[], extensions: r
     fixed.writeUInt32BE(entry.mtimeNs ?? 0, 12);
     fixed.writeUInt32BE(entry.mode ?? 0o100644, 24);
     fixed.writeUInt32BE(entry.size ?? 0, 36);
-    fixed.writeUInt16BE(((entry.stage ?? 0) << 12) | (extended ? 0x4000 : 0) | Math.min(entry.path.length, 0xfff), 40 + hashLength);
+    fixed.writeUInt16BE(((entry.stage ?? 0) << 12) | (entry.assumeUnchanged === true ? 0x8000 : 0) | (extended ? 0x4000 : 0) | Math.min(path.length, 0xfff), 40 + hashLength);
     if (extended) fixed.writeUInt16BE((entry.skipWorktree === true ? 0x4000 : 0) | (entry.intentToAdd === true ? 0x2000 : 0), 42 + hashLength);
     if (version === 4) {
       let common = 0;
-      while (common < previous.length && common < entry.path.length && previous[common] === entry.path[common]) common++;
+      while (common < previous.length && common < path.length && previous[common] === path[common]) common++;
       const strip = previous.length - common;
       const varint = strip < 128 ? [strip] : [0x80 | ((strip >> 7) - 1), strip & 0x7f];
-      parts.push(fixed, Buffer.from(varint), Buffer.from(`${entry.path.slice(common)}\0`, "utf8"));
+      parts.push(fixed, Buffer.from(varint), path.subarray(common), Buffer.alloc(1));
     } else {
-      const length = Math.ceil((fixed.length + Buffer.byteLength(entry.path) + 1) / 8) * 8;
+      const length = Math.ceil((fixed.length + path.length + 1) / 8) * 8;
       const padded = Buffer.alloc(length - fixed.length);
       padded.write(entry.path, 0, "utf8");
       parts.push(fixed, padded);
     }
-    previous = entry.path;
+    previous = path;
   }
   return Buffer.concat([...parts, ...extensions, Buffer.alloc(hashLength)]);
 };
@@ -559,6 +719,9 @@ describe("parseIndex", () => {
     const long = `${"d".repeat(199)}/x`;
     const v4 = parseIndex(indexFile(4, [{ path: "dir/a" }, { path: "dir/b" }, { path: long }, { path: "e" }]));
     expect(v4?.entries.map((entry) => entry.path)).toEqual(["dir/a", "dir/b", long, "e"]);
+    // The two letters have the same first byte, so git keeps one half of a letter
+    const accents = ["é", "é/à", "è", "🙂a", "🙃a"];
+    expect(parseIndex(indexFile(4, accents.map((path) => ({ path }))))?.entries.map((entry) => entry.path)).toEqual(accents);
     const tree256 = "7e".repeat(32);
     const sha256 = parseIndex(indexFile(2, [{ path: "a" }], [treeExtension(tree256)], 32), 32);
     expect(sha256?.rootTree).toBe(tree256);
@@ -593,6 +756,23 @@ describe("parseIndex", () => {
     const prefix = indexFile(4, [{ path: "a" }]);
     prefix[12 + 62] = 5;
     expect(parseIndex(prefix)).toBeNull();
+  });
+});
+
+describe("the formats of a git folder", () => {
+  it("reads the line of a .git file, and refuses other text", () => {
+    const folder = join(ROOT, "trees", "a");
+    expect(gitDirFromLink("gitdir: /x/y z\r\n", folder)).toBe("/x/y z");
+    expect(gitDirFromLink("gitdir:../../repo/.git/worktrees/a\n", folder)).toBe(join(COMMON, "worktrees", "a"));
+    for (const text of ["", "gitdir:\n", "gitdir: \n/x", "x gitdir: /x"]) expect([text, gitDirFromLink(text, folder)]).toEqual([text, undefined]);
+  });
+
+  it("gives the last value of a key of a section, with its comments and quotes", () => {
+    const text = '[core] bare = no\n[remote "core"]\n bare = yes\n[CORE]\n\tBare = "true" # text\n[user]\n bare = 0\n';
+    expect(configValue(text, "core", "bare")).toBe("true");
+    expect(configValue("[core]bare=no", "core", "bare")).toBe("no");
+    expect(configValue(text, "core", "other")).toBeUndefined();
+    expect(["true", "YES", "on", "1", "false", "", "0", "off"].map(configFlag)).toEqual([true, true, true, true, false, false, false, false]);
   });
 });
 
@@ -639,8 +819,39 @@ describe("cleanFromFiles", () => {
     }
   });
 
+  it("compares the execute bit when the access gives it", () => {
+    const same = setup({ edit: (files) => { files.executables = new Set(); } });
+    expect(cleanFromFiles(TREE, same.repo, same.files)).toBe(true);
+    const changed = setup({ edit: (files) => { files.executables = new Set([join(TREE, "a.txt")]); } });
+    expect(cleanFromFiles(TREE, changed.repo, changed.files)).toBeNull();
+  });
+
+  it("tells in its span why a read is not sure, with no path", async () => {
+    const telemetry = captureTelemetry();
+    const unregister = telemetry.register();
+    try {
+      const sure = setup();
+      cleanFromFiles(TREE, sure.repo, sure.files);
+      const unsure = setup({ edit: (files) => files.file(join(TREE, "sub", "new.txt"), "") });
+      cleanFromFiles(TREE, unsure.repo, unsure.files);
+      worktreesFromFiles(join(ROOT, "repo"), unsure.repo, unsure.files);
+      expect((await telemetry.spans()).map((span) => [span.name, span.attributes])).toEqual([
+        ["git.repo_files.clean", { [REPO_FILES_ATTRIBUTES.outcome]: "sure" }],
+        ["git.repo_files.clean", { [REPO_FILES_ATTRIBUTES.outcome]: "unsure", [REPO_FILES_ATTRIBUTES.cause]: "untracked-file" }],
+        ["git.repo_files.worktrees", { [REPO_FILES_ATTRIBUTES.outcome]: "unsure", [REPO_FILES_ATTRIBUTES.cause]: "head" }],
+      ]);
+    } finally {
+      unregister();
+      await telemetry.shutdown();
+    }
+  });
+
   it("is not sure in each case that git status must decide", () => {
     const plain = (path: string, extra: Partial<EntrySpec> = {}): EntrySpec => ({ path, size: 3, mtimeS: 1, mtimeNs: 123, ctimeS: 1, ctimeNs: 456, ...extra });
+    /** The index of a case can have only `a.txt`, so the files with ignore rules must be ignored too. */
+    const ignoreIgnoreFiles = (files: FakeFiles): void => {
+      files.file(join(COMMON, "info", "exclude"), "secret\n.gitignore\n");
+    };
     const cases: Record<string, Parameters<typeof setup>[0]> = {
       noGitFile: { edit: (files) => files.nodes.delete(join(TREE, ".git")) },
       notGitdir: { edit: (files) => files.file(join(TREE, ".git"), "something else") },
@@ -663,6 +874,10 @@ describe("cleanFromFiles", () => {
       badIgnore: { edit: (files) => files.file(join(TREE, "sub", ".gitignore"), "[x\n") },
       unlistable: { edit: (files) => files.unlistable.add(join(TREE, "sub")) },
       nested: { edit: (files) => files.dir(join(TREE, "sub", "inner", ".git")) },
+      replaced: { edit: (files) => files.file(join(COMMON, "refs", "replace", HEAD), id("c2")) },
+      grafts: { edit: (files) => files.file(join(COMMON, "info", "grafts"), HEAD) },
+      assumeUnchanged: { entries: [plain("a.txt", { assumeUnchanged: true })], edit: ignoreIgnoreFiles },
+      byteRule: { edit: (files) => files.file(join(COMMON, "info", "exclude"), "secret\n?.txt\n").file(join(TREE, "é.txt"), "") },
       untracked: { edit: (files) => files.file(join(TREE, "sub", "new.txt"), "") },
     };
     for (const [name, change] of Object.entries(cases)) {

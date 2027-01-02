@@ -8,9 +8,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import fc from "fast-check";
 import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -22,6 +20,9 @@ import { fakeShell, type FakeShell, type FakeShellResults } from "@procedures/sh
 import { CLI_TOOL_ATTRIBUTES, CLI_TOOL_DURATION, CLI_TOOL_SCOPE } from "@procedures/shell/cli";
 import { createPnpmModule, pnpmModule } from "./module.js";
 import { PNPM_LEASE_ATTRIBUTE, PNPM_OPERATIONS, pnpmOperation, selectionArgs } from "./procedures/pnpm/shared.js";
+import { usePnpmEnv } from "../test/pnpm-env.js";
+
+const env = usePnpmEnv();
 
 /** The number of runs of each property */
 const RUNS = 60;
@@ -33,14 +34,11 @@ const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`pnpm tele
 const LEASE = ["/opt/lease/bin/lease-run", "run", "--mem", "auto", "--"];
 
 const capture = captureTelemetry();
-const saved = process.env["npm_execpath"];
 let shell: FakeShell;
 
 /** This function gives a fake shell, with pnpm found as a script that Node runs. */
 function useShell(results: FakeShellResults = { stdout: "[]" }): FakeShell {
-  const script = join(mkdtempSync(join(tmpdir(), "pnpm-telemetry-")), "pnpm.cjs");
-  writeFileSync(script, "");
-  process.env["npm_execpath"] = script;
+  env.script();
   shell = fakeShell(results);
   return shell;
 }
@@ -90,8 +88,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   await capture.reset();
-  if (saved === undefined) delete process.env["npm_execpath"];
-  else process.env["npm_execpath"] = saved;
 });
 
 describe("the span of a pnpm command", () => {
@@ -120,6 +116,7 @@ describe("the span of a pnpm command", () => {
       [CLI_TOOL_ATTRIBUTES.operation]: "install",
       [CLI_TOOL_ATTRIBUTES.command]: "lease-run",
       [CLI_TOOL_ATTRIBUTES.exitCode]: 0,
+      [CLI_TOOL_ATTRIBUTES.leased]: true,
       [PNPM_LEASE_ATTRIBUTE]: true,
     });
   });
@@ -128,6 +125,7 @@ describe("the span of a pnpm command", () => {
     await call(pnpmModule, ["pnpm", "install"], {});
     const [span] = await pnpmSpans();
     expect(span?.attributes[PNPM_LEASE_ATTRIBUTE]).toBe(false);
+    expect(span?.attributes).not.toHaveProperty(CLI_TOOL_ATTRIBUTES.leased);
     expect(span?.attributes[CLI_TOOL_ATTRIBUTES.command]).toBe(basename(process.execPath));
   });
 
@@ -187,11 +185,12 @@ describe("the metric of the pnpm commands", () => {
     await call(createPnpmModule({ lease: LEASE }), ["pnpm", "install"], {});
     await call(pnpmModule, ["pnpm", "install"], {});
     const install = { [CLI_TOOL_ATTRIBUTES.executableName]: "pnpm", [CLI_TOOL_ATTRIBUTES.operation]: "install" };
+    const leased = { [PNPM_LEASE_ATTRIBUTE]: true, [CLI_TOOL_ATTRIBUTES.leased]: true };
     const counts = await durationCounts();
     expect(counts).toEqual(
       new Map([
-        [pointKey({ ...install, [PNPM_LEASE_ATTRIBUTE]: true }), 2],
-        [pointKey({ ...install, [PNPM_LEASE_ATTRIBUTE]: true, [CLI_TOOL_ATTRIBUTES.errorType]: "1" }), 1],
+        [pointKey({ ...install, ...leased }), 2],
+        [pointKey({ ...install, ...leased, [CLI_TOOL_ATTRIBUTES.errorType]: "1" }), 1],
         [pointKey({ ...install, [PNPM_LEASE_ATTRIBUTE]: false }), 1],
       ])
     );
@@ -249,7 +248,19 @@ describe("the lease of the job of a call", () => {
     expect(args.slice(0, 7)).toEqual(["run", "--mem", "auto", "--key", '{"procedure":"pnpm.install","kind":"install","filter":["core"],"input":{"frozen":true}}', "--", process.execPath]);
     expect(args).toContain("install");
     const [span] = await pnpmSpans();
-    expect(span?.attributes[PNPM_LEASE_ATTRIBUTE]).toBe(true);
+    expect(span?.attributes).toMatchObject({ [PNPM_LEASE_ATTRIBUTE]: true, [CLI_TOOL_ATTRIBUTES.leased]: true });
+  });
+
+  it("gives each job procedure a lease with its own options in the typed call", async () => {
+    const keyOf = async (name: string, input: object): Promise<unknown> => {
+      useShell();
+      await run(pnpmModule, ["pnpm", name], input);
+      return (JSON.parse(shell.args()[4]!) as { input: unknown }).input;
+    };
+    expect(await keyOf("update", { latest: true, prod: true })).toEqual({ latest: true, prod: true });
+    expect(await keyOf("add", { packages: ["zod"], global: true })).toEqual({ packages: ["zod"], global: true });
+    expect(await keyOf("remove", { packages: ["zod"], global: true })).toEqual({ packages: ["zod"], global: true });
+    expect(await keyOf("link", { path: "../lib" })).toEqual({ path: "../lib" });
   });
 
   it("never puts two leases before pnpm: the lease of the module comes first", async () => {

@@ -1,5 +1,5 @@
 /**
- * A queue store in a JSON Lines file, for Node (roadmap R28).
+ * A queue store in a JSON Lines file, for Node.
  *
  * This module is the entry `@procedures/store/file-queue`. It uses `node:fs`, so the root of the
  * package does not import it.
@@ -9,10 +9,12 @@
  *   never sees a part of a replace.
  * - A process that stops during an append can leave a part of a line at the end. `load` drops
  *   that part and writes the file again. Its write was not acknowledged.
+ * - An append that failed can leave such a part too. The next append cuts the file after its last
+ *   full line first, so its own line does not join that part.
  * - One storage uses one file. Two processes must not use the same file.
  */
 
-import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, truncate } from "node:fs/promises";
 import { dirname } from "node:path";
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import { retryOnContention } from "../program-store/file.js";
@@ -26,6 +28,8 @@ export class FileQueueStore implements QueueStore {
 
   /** The calls of this instance, one at a time */
   private chain: Promise<unknown> = Promise.resolve();
+  /** True after a failed append: the file can end with a part of its line */
+  private torn = false;
 
   /** @param path - The file. The store makes it, and its folder, at the first write. */
   constructor(path: string) {
@@ -63,7 +67,16 @@ export class FileQueueStore implements QueueStore {
   append(operation: QueuedOperation): Promise<void> {
     return this.serial(async () => {
       await mkdir(dirname(this.path), { recursive: true });
-      await retryOnContention(() => appendFile(this.path, `${JSON.stringify(operation)}\n`, "utf8"));
+      const line = `${JSON.stringify(operation)}\n`;
+      await retryOnContention(async () => {
+        if (this.torn) await this.cutTail();
+        try {
+          await appendFile(this.path, line, "utf8");
+        } catch (error) {
+          this.torn = true;
+          throw error;
+        }
+      });
     });
   }
 
@@ -88,11 +101,25 @@ export class FileQueueStore implements QueueStore {
     return value;
   }
 
+  /** This method removes the bytes after the last newline of the file. */
+  private async cutTail(): Promise<void> {
+    try {
+      const bytes = await readFile(this.path);
+      const end = bytes.lastIndexOf(0x0a) + 1;
+      if (end < bytes.length) await truncate(this.path, end);
+    } catch (error) {
+      // The failed append did not make the file
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    this.torn = false;
+  }
+
   /** Write the file through a temporary file and a rename. */
   private async write(operations: QueuedOperation[]): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true });
     // An append does not wait for the disk, so a replace does not wait for it either.
     await writeFileAtomic(this.path, operations.map((operation) => `${JSON.stringify(operation)}\n`).join(""), { fsync: false });
+    this.torn = false;
   }
 
   private serial<R>(run: () => Promise<R>): Promise<R> {

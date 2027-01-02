@@ -178,6 +178,7 @@ export declare const MCP_TASK_LIMITS: {
     readonly maxStoredPerSession: 100;
     readonly maxStored: 1000;
     readonly reserveDivisor: 10;
+    readonly maxStoredBytes: 268435456;
 };
 
 ### .#McpFace
@@ -278,6 +279,7 @@ export interface McpHostOptions {
     streamLimits?: {
         items?: number;
         time?: Duration;
+        bytes?: number;
     } | undefined;
     debug?: boolean | undefined;
     tasks?: McpTasksOptions | undefined;
@@ -356,6 +358,7 @@ export interface McpServerTransportOptions {
     streamLimits?: {
         items?: number;
         time?: Duration;
+        bytes?: number;
     } | undefined;
     tasks?: McpTasksOptions | undefined;
 }
@@ -437,6 +440,7 @@ export interface McpTaskStoreOptions {
     readonly maxStored?: number | undefined;
     readonly reserve?: number | undefined;
     readonly shareKey?: ((context: McpTaskShareContext) => string) | undefined;
+    readonly maxStoredBytes?: number | undefined;
     readonly ttl?: Duration | undefined;
     readonly clock?: Clock | undefined;
     readonly onChange?: (() => void) | undefined;

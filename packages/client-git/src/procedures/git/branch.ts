@@ -2,7 +2,7 @@
  * git.branch procedure (deprecated)
  *
  * Branch operations. Since roadmap R40, git.branch.list, git.branch.add and git.branch.delete do
- * this, one procedure for each operation. This procedure stays for one release, and calls them.
+ * this, one procedure for each operation. This procedure calls them, until a later minor version removes it.
  * Its inputs and outputs do not change. The current branch comes from `git symbolic-ref`, so a
  * repository without commits works now too (before, `git rev-parse --abbrev-ref HEAD` failed).
  */

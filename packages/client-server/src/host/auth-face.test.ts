@@ -8,30 +8,13 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { service, type ServiceBuilder } from "@mark1russell7/service";
 import { fakeClock, fakeProcess, seeded } from "@mark1russell7/service/testing";
-import { createRegistry, ms, seconds } from "@procedures/client";
+import { createRegistry } from "@procedures/client";
 import { betterAuthFace } from "@procedures/better-auth";
 import { createProcedureHost } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const PAGE = "http://localhost:5173";
-
-/** A service with short stages: the drain waits one second on the fake clock. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
-}
 
 /** A tick of the event loop: the work of the promises and of the sockets goes on. */
 const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));

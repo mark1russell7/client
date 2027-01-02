@@ -13,6 +13,7 @@ import * as z from "zod";
 import { lazySchema, type ZodLikeSchema } from "@procedures/client";
 import type {
   ManifestGenerateInput,
+  ServerCloseInput,
   ServerConnectInput,
   ServerCreateInput,
   ServerDisconnectInput,
@@ -67,6 +68,10 @@ export const serverDisconnectInputSchema: ZodLikeSchema<ServerDisconnectInput> =
     connectionId: z.string().min(1).describe("The connection id from server connect"),
   }));
 
+export const serverCloseInputSchema: ZodLikeSchema<ServerCloseInput> = lazySchema(() => z.object({
+    serverId: z.string().min(1).describe("The server id from server create"),
+  }));
+
 export const serverCallInputSchema: ZodLikeSchema<ServerCallInput> = lazySchema(() => z
     .object({
       connectionId: z.string().min(1).optional().describe("The connection id from server connect"),
@@ -86,4 +91,5 @@ export const manifestGenerateInputSchema: ZodLikeSchema<ManifestGenerateInput> =
     formats: z.array(z.enum(["json", "typescript"])).optional().describe("The manifest formats (default: json)"),
     namespace: z.array(z.string()).optional().describe("Only the procedures under this path"),
     outputDir: z.string().optional().describe("The folder for the manifest files"),
+    generatedAt: z.iso.datetime({ offset: true }).optional().describe("The time that the files show (default: now). A fixed time gives equal files for equal procedures"),
   }));

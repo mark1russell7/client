@@ -2,31 +2,21 @@
  * pnpm runs without a shell (deep dive WRP-5).
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { describe, it, expect } from "vitest";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { delimiter, join, relative } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import { fakeShell, type FakeShellInput } from "@procedures/shell/testing";
 import { pnpmAdd } from "./add.js";
 import { pnpmRun } from "./run.js";
-import { installedPnpmVersion, resolvePnpm } from "./shared.js";
+import { installedPnpmVersion, pnpmErrorCode, resolvePnpm } from "./shared.js";
+import { usePnpmEnv } from "../../../test/pnpm-env.js";
 
-const savedExecPath = process.env["npm_execpath"];
-const savedPath = process.env["PATH"];
-const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
-afterEach(() => {
-  if (savedExecPath === undefined) delete process.env["npm_execpath"];
-  else process.env["npm_execpath"] = savedExecPath;
-  process.env["PATH"] = savedPath;
-  Object.defineProperty(process, "platform", platform);
-});
+const env = usePnpmEnv();
 
 /** A context whose shell.run records its input, with pnpm resolved to a fake script. */
 function setup(): { ctx: ProcedureContext; calls: FakeShellInput[]; script: string } {
-  const script = join(mkdtempSync(join(tmpdir(), "pnpm-")), "pnpm.cjs");
-  writeFileSync(script, "");
-  process.env["npm_execpath"] = script;
+  const script = env.script();
   const shell = fakeShell();
   return { ctx: { client: shell.client } as unknown as ProcedureContext, calls: shell.calls, script };
 }
@@ -34,7 +24,7 @@ function setup(): { ctx: ProcedureContext; calls: FakeShellInput[]; script: stri
 describe("pnpm procedures", () => {
   it("pass a hostile package name as one argument to shell.run", async () => {
     const { ctx, calls, script } = setup();
-    await pnpmAdd({ packages: ["lodash & echo marker"], dev: true } as never, ctx);
+    await pnpmAdd({ packages: ["lodash & echo marker"], dev: true }, ctx);
     const input = calls[0]!;
     expect(input.command).toBe(process.execPath);
     expect(input.args).toEqual([script, "add", "lodash & echo marker", "--save-dev"]);
@@ -42,8 +32,8 @@ describe("pnpm procedures", () => {
 
   it("reject a package or a script that pnpm would read as an option", async () => {
     const { ctx, calls } = setup();
-    await expect(pnpmAdd({ packages: ["--global"] } as never, ctx)).rejects.toThrow("starts with");
-    await expect(pnpmRun({ script: "--help" } as never, ctx)).rejects.toThrow("starts with");
+    await expect(pnpmAdd({ packages: ["--global"] }, ctx)).rejects.toThrow("starts with");
+    await expect(pnpmRun({ script: "--help" }, ctx)).rejects.toThrow("starts with");
     expect(calls).toEqual([]);
   });
 
@@ -53,7 +43,7 @@ describe("pnpm procedures", () => {
   });
 
   it("resolve pnpm from npm_execpath when it is the executable of pnpm 12", () => {
-    const folder = mkdtempSync(join(tmpdir(), "pnpm-"));
+    const folder = env.folder();
     for (const name of ["pnpm.exe", "pnpm"]) {
       const executable = join(folder, name);
       writeFileSync(executable, "");
@@ -65,7 +55,7 @@ describe("pnpm procedures", () => {
 
 /** This function makes a package folder with a package.json and an empty program file, and gives the program. */
 function pnpmPackage(name: string, version: string, program: string): string {
-  const folder = mkdtempSync(join(tmpdir(), "pnpm-version-"));
+  const folder = env.folder();
   writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version }));
   const file = join(folder, program);
   mkdirSync(join(file, ".."), { recursive: true });
@@ -89,7 +79,7 @@ describe("installedPnpmVersion", () => {
   it("gives undefined when the package beside the program is not a pnpm package", () => {
     process.env["npm_execpath"] = pnpmPackage("corepack", "0.34.0", join("bin", "pnpm.cjs"));
     expect(installedPnpmVersion()).toBeUndefined();
-    const folder = mkdtempSync(join(tmpdir(), "pnpm-version-"));
+    const folder = env.folder();
     writeFileSync(join(folder, "package.json"), "{");
     process.env["npm_execpath"] = join(folder, "pnpm");
     writeFileSync(join(folder, "pnpm"), "");
@@ -99,7 +89,7 @@ describe("installedPnpmVersion", () => {
   it("reads the version of the target of a global shim of pnpm 12", () => {
     const target = pnpmPackage("pnpm", "12.18.0", "pnpm");
     for (const [name, encoding] of [["pnpm", "utf8"], ["pnpm.exe", "utf16le"]] as const) {
-      const bin = shimFolder();
+      const bin = env.folder();
       writeFileSync(join(bin, name), "the executable of pnpm");
       writeFileSync(join(bin, ".pnpm-shim-v1-pnpm-target"), Buffer.from(target, encoding));
       process.env["npm_execpath"] = join(bin, name);
@@ -109,7 +99,7 @@ describe("installedPnpmVersion", () => {
 
   it("reads the version of the target of a shell shim, relative to the folder of the shim", () => {
     const target = pnpmPackage("@pnpm/exe.linux-x64", "12.18.1", "pnpm");
-    const bin = shimFolder();
+    const bin = env.folder();
     writeFileSync(join(bin, "pnpm"), `#!/bin/sh\nexec "$basedir/.pnpm-shim-v1" --shim pnpm "$0" -- "$@"\n# cmd-shim-target=${relative(bin, target)}\n`);
     process.env["npm_execpath"] = join(bin, "pnpm");
     expect(installedPnpmVersion()).toBe("12.18.1");
@@ -126,7 +116,7 @@ describe("installedPnpmVersion", () => {
       (bin) => writeFileSync(join(bin, "pnpm"), "# cmd-shim-target=x\n".repeat(4000)),
     ];
     for (const write of cases) {
-      const bin = shimFolder();
+      const bin = env.folder();
       writeFileSync(join(bin, "pnpm"), "the executable of pnpm");
       write(bin);
       process.env["npm_execpath"] = join(bin, "pnpm");
@@ -136,25 +126,55 @@ describe("installedPnpmVersion", () => {
 
   it("finds a pnpm by its name in PATH, and gives undefined when PATH has no pnpm", () => {
     delete process.env["npm_execpath"];
-    Object.defineProperty(process, "platform", { ...platform, value: "linux" });
-    const bin = shimFolder();
+    env.platform("linux");
+    const bin = env.folder();
     writeFileSync(join(bin, "pnpm"), "the executable of pnpm");
     writeFileSync(join(bin, ".pnpm-shim-v1-pnpm-target"), pnpmPackage("pnpm", "12.19.0", "pnpm"));
     process.env["PATH"] = bin;
     expect(installedPnpmVersion()).toBe("12.19.0");
-    process.env["PATH"] = shimFolder();
+    process.env["PATH"] = env.folder();
     expect(installedPnpmVersion()).toBeUndefined();
+  });
+
+  it("does not stop at a folder with the name pnpm in PATH", () => {
+    delete process.env["npm_execpath"];
+    env.platform("linux");
+    const withFolder = env.folder();
+    mkdirSync(join(withFolder, "pnpm"));
+    const bin = env.folder();
+    symlinkSync(pnpmPackage("pnpm", "12.19.1", "pnpm"), join(bin, "pnpm"));
+    process.env["PATH"] = [withFolder, bin].join(delimiter);
+    expect(installedPnpmVersion()).toBe("12.19.1");
+  });
+
+  it("reads the version of a shim through a symbolic link", () => {
+    const bin = env.folder();
+    writeFileSync(join(bin, "pnpm"), "the executable of pnpm");
+    writeFileSync(join(bin, ".pnpm-shim-v1-pnpm-target"), pnpmPackage("pnpm", "12.18.2", "pnpm"));
+    const link = join(env.folder(), "pnpm");
+    symlinkSync(join(bin, "pnpm"), link);
+    process.env["npm_execpath"] = link;
+    expect(installedPnpmVersion()).toBe("12.18.2");
   });
 
   it("gives undefined when resolvePnpm finds no pnpm", () => {
     delete process.env["npm_execpath"];
-    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
-    process.env["PATH"] = shimFolder();
+    env.platform("win32");
+    process.env["PATH"] = env.folder();
     expect(installedPnpmVersion()).toBeUndefined();
   });
 });
 
-/** This function makes an empty folder for the shims of a test. */
-function shimFolder(): string {
-  return mkdtempSync(join(tmpdir(), "pnpm-shim-"));
-}
+describe("pnpmErrorCode", () => {
+  const failed = { success: false, stdout: "", stderr: "" };
+
+  it("reads the code from the standard error of pnpm 12 and from the standard output of pnpm 10", () => {
+    expect(pnpmErrorCode({ ...failed, stderr: "Error: ERR_PNPM_LINK_BAD_PARAMS\n\n  × You must provide a parameter." })).toBe("ERR_PNPM_LINK_BAD_PARAMS");
+    expect(pnpmErrorCode({ ...failed, stdout: " ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with frozen-lockfile" })).toBe("ERR_PNPM_OUTDATED_LOCKFILE");
+  });
+
+  it("gives undefined for a failure with no code, and for a success", () => {
+    expect(pnpmErrorCode({ ...failed, stderr: "error: unexpected argument" })).toBeUndefined();
+    expect(pnpmErrorCode({ success: true, stdout: "ERR_PNPM_OF_A_SCRIPT", stderr: "" })).toBeUndefined();
+  });
+});

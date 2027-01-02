@@ -26,7 +26,7 @@
 
 import type { McpToolListing } from "./transport/search-listing.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { format } from "node:util";
+import { Console } from "node:console";
 import type { Transport as SdkTransport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   PROCEDURE_REGISTRY,
@@ -48,6 +48,8 @@ import {
   type Duration,
 } from "@procedures/client";
 import { proceduresToMcpTools, type McpTool, type McpToolFilter } from "@procedures/mcp";
+import { log, warnOf } from "./log.js";
+import { DEFAULT_SERVER_NAME, DEFAULT_SERVER_VERSION } from "./server-config.js";
 import { throughTheDrain } from "./transport/http.js";
 import { McpServerTransport, distinctTools, httpEndpointOf, namedTools } from "./transport/mcp-transport.js";
 import type {
@@ -159,7 +161,7 @@ export interface McpHostOptions {
   /** How each face lists the tools: `"each"` (the default) or `"search"`, three search tools. */
   listing?: McpToolListing | undefined;
   /** The limits of a stream that can continue without an end. */
-  streamLimits?: { items?: number; time?: Duration } | undefined;
+  streamLimits?: { items?: number; time?: Duration; bytes?: number } | undefined;
   /** True: debug lines go to stderr. */
   debug?: boolean | undefined;
   /**
@@ -227,14 +229,17 @@ export interface McpHost {
   readonly closed: Promise<void>;
   /** This function starts each face. A host that `declare()` gave to a service starts under `run()`. */
   start(): Promise<void>;
-  /** This function stops the server and each face. The calls in flight get the grace time. */
+  /**
+   * This function stops the server and each face. The calls in flight get the grace time. Under
+   * `run()`, it starts the staged stop of the service. Then the stages of the service give the time.
+   */
   stop(options?: { grace?: Duration | undefined }): Promise<void>;
   /**
    * This function declares the host on the builder of a service, for `run()` of
    * `@mark1russell7/service` (CLI-11). The server is a transport part, and each storage is a
-   * dependency. A host with a stdio face declares the trigger `stdin-close`. Then the runner owns
-   * the stop: the end of the input starts the staged stop, and the stdio face does not stop the
-   * host by itself. A host declares one time. At the stop of the intake, the HTTP face ends the GET
+   * dependency. A host with a stdio face declares the trigger `stdin-close`, but not with
+   * `stopOnEnd: false`. Then the runner owns the stop. The end of the input starts the staged stop,
+   * and the stdio face does not stop the host by itself. A host declares one time. At the stop of the intake, the HTTP face ends the GET
    * stream of each session without a task in progress (CLI-72).
    */
   declare<S extends McpServiceBuilder>(svc: S): S;
@@ -256,18 +261,29 @@ export interface McpHost {
 }
 
 /**
- * This function sends `console.log` to stderr. Over stdio, stdout carries the protocol: a stray
- * `console.log` of a procedure or a dependency corrupts it. The MCP SDK writes with
- * `process.stdout.write`, so it is not affected. A second call changes nothing.
+ * The console methods of Node.js that write to stdout, and the methods that share their state.
+ * That state is the indent of a group, a count and a timer. `warn`, `error`, `trace` and `assert` write to stderr already.
+ */
+const STDOUT_METHODS = [
+  "log", "info", "debug", "dir", "dirxml", "table",
+  "group", "groupCollapsed", "groupEnd",
+  "count", "countReset",
+  "time", "timeLog", "timeEnd",
+] as const;
+
+/**
+ * This function sends each console method that writes to stdout to stderr: `console.log`, `info`,
+ * `debug`, `dir`, `table` and the others. Over stdio, stdout carries the protocol: a stray line of a
+ * procedure or a dependency corrupts it. The MCP SDK writes with `process.stdout.write`, so it is
+ * not affected. A second call changes nothing.
  */
 export function redirectConsoleToStderr(): void {
-  const marked = console.log as { mcpRedirected?: boolean };
-  if (marked.mcpRedirected) return;
-  const log = (...args: unknown[]): void => {
-    process.stderr.write(`${format(...args)}\n`);
-  };
-  (log as { mcpRedirected?: boolean }).mcpRedirected = true;
-  console.log = log;
+  const target = new Console(process.stderr, process.stderr);
+  for (const name of STDOUT_METHODS) {
+    if ((console[name] as { mcpRedirected?: boolean }).mcpRedirected) continue;
+    const write = (...args: unknown[]): void => (target[name] as (...args: unknown[]) => void)(...args);
+    console[name] = Object.assign(write, { mcpRedirected: true });
+  }
 }
 
 /** True when the SDK option of the faces is a list of transports. */
@@ -277,6 +293,16 @@ function isTransportList(value: SdkTransport | readonly SdkTransport[]): value i
 
 /** The operations of a storage as a dependency of the runner: a read can go again, a write cannot. */
 const STORAGE_OPERATIONS = Object.freeze({ read: { idempotent: true }, write: { idempotent: false } });
+
+/** What a host uses of the lifecycle of its service: the request of the staged stop. */
+interface McpServiceLife {
+  shutdown(cause?: string): Promise<unknown>;
+}
+
+/** True when the runner gave its lifecycle to the part. A part that a test starts gets another value. */
+function isServiceLife(value: unknown): value is McpServiceLife {
+  return typeof (value as Partial<McpServiceLife> | null | undefined)?.shutdown === "function";
+}
 
 /** The read-only capability of a host: no effect can write. */
 const READ_ONLY_REQUEST = { effects: { writes: [] as readonly string[] } };
@@ -341,8 +367,9 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
   // A host has one token, and its server checks it (CLI-2b): the token of the HTTP face goes to the policy
   const token = hostToken(options.policy?.token, options.faces?.http?.token);
   const policy = hostPolicy({
-    strictCalls: true,
     ...options.policy,
+    // After the spread: an undefined value of the caller does not turn the safe default off
+    strictCalls: options.policy?.strictCalls ?? true,
     ...(token !== undefined ? { token } : {}),
     ...(expose ? { expose } : {}),
     ...(options.readOnly === true ? { readOnly: true } : {}),
@@ -361,11 +388,18 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
   let running = false;
   // True after declare(): the runner starts and stops the host
   let managed = false;
+  // The lifecycle of the service, from the start of the part: a stop of the host goes to it
+  let life: McpServiceLife | undefined;
   // Both stop paths close a task store that the host made: stop(), and the close of the runner part
   const closeTasks = async (): Promise<void> => {
     if (tasks?.owned) await tasks.store.close().catch(() => undefined);
   };
   const stop = (stopOptions: { grace?: Duration | undefined } = {}): Promise<void> => {
+    if (life) {
+      // The runner owns the stages of the stop. Its exit code tells of an error, not this promise
+      life.shutdown("the MCP host stops").catch((error: unknown) => log.error("The stop of the service of the MCP host failed", error));
+      return closed;
+    }
     stopping ??= server
       .stop(stopOptions.grace !== undefined ? { grace: stopOptions.grace } : {})
       .finally(async () => {
@@ -380,7 +414,7 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
   const toolFilter: McpToolFilter = { ...options.toolFilter, ...(policy.expose ? { include: policy.expose } : {}) };
   const common: McpServerTransportOptions = {
     registry,
-    serverInfo: { name: options.name ?? "procedure-server", version: options.version ?? "1.0.0" },
+    serverInfo: { name: options.name ?? DEFAULT_SERVER_NAME, version: options.version ?? DEFAULT_SERVER_VERSION },
     toolFilter,
     ...(options.toolName ? { toolName: options.toolName } : {}),
     ...(options.listing ? { listing: options.listing } : {}),
@@ -397,6 +431,7 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
   const faces = options.faces ?? { stdio: true };
   const transports: McpServerTransport[] = [];
   const stdio: McpStdioFace | undefined = faces.stdio === true ? {} : faces.stdio === false ? undefined : faces.stdio;
+  const stopsOnEnd = stdio !== undefined && stdio.stopOnEnd !== false;
   if (stdio) {
     transports.push(
       new McpServerTransport(server, {
@@ -406,7 +441,7 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
           ...(stdio.stdin ? { stdin: stdio.stdin } : {}),
           ...(stdio.stdout ? { stdout: stdio.stdout } : {}),
           // Under run(), the trigger stdin-close of the runner starts the stop
-          ...(stdio.stopOnEnd !== false ? { onEnd: () => void (managed ? undefined : stop()) } : {}),
+          ...(stopsOnEnd ? { onEnd: () => (managed ? undefined : void stop().catch((error: unknown) => log.error("The stop of the MCP host at the end of its input failed", error))) } : {}),
         },
       }),
     );
@@ -444,7 +479,13 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
   const begin = async (): Promise<void> => {
     if (stopping) throw new Error("This MCP host stopped. A host stops one time: create a new host.");
     if (stdio && stdio.redirectConsole !== false) redirectConsoleToStderr();
-    await server.start();
+    try {
+      await server.start();
+    } catch (error) {
+      // The faces that started before the failure close: no client talks to a host that did not start
+      await server.close().catch((failure: unknown) => warnOf("A face did not close after the failed start of the MCP host", failure));
+      throw error;
+    }
     running = true;
   };
 
@@ -464,13 +505,15 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
     declare(svc) {
       if (managed) throw new Error("This MCP host is declared on a service already. A host declares one time.");
       if (running || stopping) throw new Error("This MCP host started without a service. Declare it before it starts.");
-      managed = true;
       // The storages and the partitions connect before the server starts, and close after it (as the procedures host does).
       for (const handle of [...server.storageHandles(), ...server.partitionHandles()]) {
         svc.dependency(handle.name, { system: null, knobs: {}, operations: STORAGE_OPERATIONS }, handle);
       }
       svc.server("mcp", {}, {
-        start: () => begin(),
+        start: async (_signal, serviceLife) => {
+          await begin();
+          if (isServiceLife(serviceLife)) life = serviceLife;
+        },
         stopIntake: () => {
           server.stopIntake();
           // The HTTP face ends the GET stream of each session without a task in progress, so the drain
@@ -489,7 +532,9 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
           }
         },
       });
-      if (stdio) svc.trigger("stdin-close");
+      if (stopsOnEnd) svc.trigger("stdin-close");
+      // The service took each part: an error of the builder above leaves the host free
+      managed = true;
       return svc;
     },
     handleHttp,

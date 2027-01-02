@@ -135,6 +135,56 @@ describe("programs.* over the store of each partition", () => {
     await expect(call("list", { partition: "a b" }, ann)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
+  it("refuses a partition of the resolver that is not valid, and asks for no store", async () => {
+    for (const partition of ["", "a b", "x".repeat(257)]) {
+      const { call, stores } = host(() => partition);
+      for (const [operation, input] of [["save", { path: "a.b", program: add(1, 1) }], ["get", { path: "a.b" }], ["list", {}], ["remove", { path: "a.b" }]] as const) {
+        await expect(call(operation, input, ann), `${operation} "${partition.slice(0, 5)}"`).rejects.toThrow("The partition resolver gave a partition that is not valid");
+      }
+      expect(stores.size).toBe(0);
+    }
+  });
+
+  it("refuses a segment that the key of a record cannot keep, with the code and the field", async () => {
+    const { call } = host();
+    for (const path of [["a", "b.c"], ["50%"], "a..b", "a%2Eb"]) {
+      await expect(call("save", { path, program: add(1, 1) }, ann), String(path)).rejects.toMatchObject({
+        code: "VALIDATION_ERROR",
+        message: expect.stringContaining("path"),
+      });
+    }
+    expect(await call("list", {}, ann)).toEqual([]);
+  });
+
+  it("refuses a program over the size limit before the write, and a limit that is not a number of bytes", async () => {
+    const store = new MemoryProgramStore();
+    const saveOf = (maxProgramBytes?: number) => {
+      const [save] = createProgramProcedures({ partition: () => undefined, storeFor: () => store, maxProgramBytes });
+      const registry = createRegistry();
+      registry.register(save!);
+      return async (text: string) => outputValue(await invokeProcedure(save!, { path: "a.b", program: { $proc: ["x"], input: text } }, { registry }), save!.path);
+    };
+    // {"$proc":["x"],"input":""} has 26 bytes, and "é" has 2 bytes
+    await saveOf(28)("é");
+    await expect(saveOf(28)("éa")).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining("29 bytes") });
+    expect((await store.get("a.b"))?.program).toEqual({ $proc: ["x"], input: "é" });
+    const large = "a".repeat(1_048_576);
+    await expect(saveOf()(large)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await saveOf(Infinity)(large);
+    for (const bad of [-1, 1.5, NaN]) expect(() => saveOf(bad)).toThrow(RangeError);
+  });
+
+  it("lists the programs in pages: a limit, and the key of the last program", async () => {
+    const { call } = host();
+    for (const path of ["a.c", "b", "a.a", "a.b"]) await call("save", { path, program: add(1, 1) }, ann);
+    const keys = async (input: object) => (await call<StoredProgram[]>("list", input, ann)).map((p) => p.key);
+    expect(await keys({ limit: 2 })).toEqual(["a.a", "a.b"]);
+    expect(await keys({ limit: 2, after: "a.b" })).toEqual(["a.c", "b"]);
+    expect(await keys({ prefix: "a", after: "a.b" })).toEqual(["a.c"]);
+    expect(await keys({ after: "b" })).toEqual([]);
+    for (const limit of [0, -1, 1.5]) await expect(call("list", { limit }, ann)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+
   it("writes with the expected version, and refuses a stale version with VersionConflictError", async () => {
     const { call } = host();
     const first = await call<StoredProgram>("save", { path: "a.b", program: add(1, 1), expectedVersion: null }, ann);

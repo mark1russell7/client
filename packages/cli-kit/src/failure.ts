@@ -8,6 +8,10 @@
  *    for example the list of problems of `lib audit`.
  * 3. It returns an object with a numeric `exitCode` that is not 0. Use this for a procedure that
  *    runs an external command (`vitest run`, `shell run`), so the caller sees the command's result.
+ *    An `exitCode` of null with a `signal` is also a failure: the signal stopped the command.
+ *
+ * An object with only an `error` text prints as an error, and it is not a failure: the contract of
+ * the exit code reads `success` and `exitCode`.
  *
  * For a streaming procedure, each item is examined: one failed item makes the command fail.
  */
@@ -21,6 +25,10 @@ export function failureOf(result: unknown): string | undefined {
   const exitCode = record["exitCode"];
   if (typeof exitCode === "number" && exitCode !== 0) {
     return `exit code ${exitCode}`;
+  }
+  const signal = record["signal"];
+  if (exitCode === null && typeof signal === "string" && signal.length > 0) {
+    return `stopped by ${signal}`;
   }
   if (record["success"] === false) {
     return firstText(record["error"]) ?? firstText(record["errors"]) ?? firstText(record["message"]) ?? "success: false";

@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import { fakeClock } from "@mark1russell7/service/testing";
-import { InMemoryStorage, type StorageChangeBatch } from "@procedures/collections";
+import { InMemoryStorage, type CollectionStorage, type StorageChangeBatch } from "@procedures/collections";
 import { contractVersionOf, describeCollectionStorageContract, type ContractItem } from "@procedures/collections/testing";
 import { VersionConflictError } from "@procedures/client/query";
 import { HybridStorage } from "./hybrid.js";
@@ -58,6 +58,44 @@ describe("mapStorageKeys: the keys inside and the ids outside", () => {
     expect(error).toBeInstanceOf(VersionConflictError);
     expect((error as VersionConflictError).conflicts.map(({ id, version }) => [id, version])).toEqual([["a", "v1"]]);
     expect((error as VersionConflictError).message).not.toContain("board:7");
+  });
+
+  it("two maps share one storage inside, and each one sees only its own items", async () => {
+    const inner = new InMemoryStorage<ContractItem>();
+    const seven = mapStorageKeys(inner, map);
+    const eight = mapStorageKeys(inner, prefixKeyMap("board:8|"));
+    const seen: string[] = [];
+    seven.observe!((batch) => seen.push(batch.map((change) => (change.type === "clear" ? "clear" : `${change.type} ${change.id}`)).join()));
+    await eight.setBatch([["a", { id: "a", n: 8 }], ["b", { id: "b", n: 8 }]]);
+    const { version } = await seven.getChangesSince!();
+    await seven.setBatch([["a", { id: "a", n: 7 }], ["c", { id: "c", n: 7 }]]);
+    await eight.delete("b");
+
+    expect(await seven.getEntries()).toEqual([["a", { id: "a", n: 7 }], ["c", { id: "c", n: 7 }]]);
+    expect(await seven.getIds!()).toEqual(["a", "c"]);
+    expect(await seven.getAll()).toEqual([{ id: "a", n: 7 }, { id: "c", n: 7 }]);
+    expect(await seven.size()).toBe(2);
+    expect((await (seven as CollectionStorage<ContractItem>).getMetadata!()).size).toBe(2);
+    expect(await seven.find((item) => item.id === "a")).toEqual([{ id: "a", n: 7 }]);
+    expect(await seven.query!({}, { skip: 1, limit: 1 })).toEqual([["c", { id: "c", n: 7 }]]);
+    const changes = await seven.getChangesSince!(version);
+    expect([changes.changed.map(([id]) => id), changes.deleted]).toEqual([["a", "c"], []]);
+    expect(seen).toEqual(["set a,set c"]);
+
+    await seven.clear();
+    expect(await seven.size()).toBe(0);
+    expect(await eight.getEntries()).toEqual([["a", { id: "a", n: 8 }]]);
+  });
+
+  it("a map without owns gives each item of the storage inside", async () => {
+    const inner = new InMemoryStorage<ContractItem>();
+    const storage = mapStorageKeys(inner, { toKey: (id) => `k${id}`, toId: (key) => key.slice(1) });
+    await storage.setBatch([["a", { id: "a", n: 1 }], ["b", { id: "b", n: 2 }]]);
+    expect(await storage.size()).toBe(2);
+    expect(await storage.query!({ n: 2 })).toEqual([["b", { id: "b", n: 2 }]]);
+    expect(await storage.find((item) => item.n === 1)).toEqual([{ id: "a", n: 1 }]);
+    await storage.clear();
+    expect(await inner.size()).toBe(0);
   });
 
   it("the result has no optional method that the storage inside does not have", () => {

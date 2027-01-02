@@ -89,6 +89,14 @@ export interface FaceHandlerOptions {
 /** A part of the stream of a call: the head of the response first, then each item of a stream. */
 type Part = { readonly head: ServerResponse; readonly streams: boolean } | { readonly value: unknown };
 
+/**
+ * The HTTP status of the error of an end: 503 when a retry is safe, and 500 for each other error. The HTTP
+ * face of `@procedures/client` has the same rule, so a cut gets one status on each route of the host.
+ */
+function httpStatusOf(error: { readonly code: string; readonly retryable?: boolean | undefined }): number {
+  return error.code === "UNAVAILABLE" && error.retryable === true ? 503 : 500;
+}
+
 /** The response of an error, in wire v1. */
 function failure(id: string, code: string, message: string, retryable: boolean): ServerResponse {
   return { id, status: { type: "error", code, message, retryable }, metadata: {} };
@@ -264,8 +272,9 @@ export function faceHandler(options: FaceHandlerOptions): FaceHandler {
  * - The operation of the request gives its idempotency. The default: `repeatable` for `GET` and
  *   `HEAD`, `once` for another method.
  * - A refusal, a cut before the response starts and an error get a JSON error of wire v1:
- *   `UNAVAILABLE` (503, retryable) or `INTERNAL_ERROR` (500).
- * - Without a service, `serve` starts at once.
+ *   `UNAVAILABLE` or `INTERNAL_ERROR`. The status is 503 when a retry is safe, and 500 in each other case.
+ *   Thus a cut of a `POST` gets 500, as a cut of a call that can have had its effect.
+ * - Without a service, `serve` starts at once. Its signal aborts when the connection of the response closes early.
  */
 export type HttpTracker = (
   req: IncomingMessage,
@@ -295,7 +304,7 @@ function writeEnd(res: NodeResponse, end: RequestEnd): void {
   }
   const { status } = endResponse("", end);
   if (status.type !== "error") return;
-  res.statusCode = status.code === "UNAVAILABLE" ? 503 : 500;
+  res.statusCode = httpStatusOf(status);
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify({ error: status.message, code: status.code, retryable: status.retryable }));
 }
@@ -317,8 +326,13 @@ export function httpTracker(options: HttpTrackerOptions): HttpTracker {
       });
     const life = options.life();
     if (!life) {
+      // With no service, the close of the response is the only end that the handler can learn of
+      const controller = new AbortController();
+      res.once("close", () => {
+        if (!res.writableFinished) controller.abort(new Error("The connection of the caller closed"));
+      });
       try {
-        await work(new AbortController().signal);
+        await work(controller.signal);
       } catch (error) {
         writeEnd(res, { kind: "failed", error, delivered: 0 });
       }

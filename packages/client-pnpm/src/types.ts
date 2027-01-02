@@ -33,6 +33,24 @@ const FILTER = z
 /** `--recursive`: pnpm runs the command in each package of the workspace. */
 const RECURSIVE = z.boolean().optional().describe("Run in each package of the workspace (--recursive)");
 
+/** `--fail-if-no-match`: without it, pnpm gives success when the selectors match no package. */
+const FAIL_IF_NO_MATCH = z
+  .boolean()
+  .optional()
+  .describe("Fail when the filter matches no package (--fail-if-no-match). Without it, pnpm then does nothing and gives success");
+
+/** The folder in which pnpm starts. */
+const CWD = z.string().optional().describe("Working directory");
+
+/** The time limit, with the rule of `shell.run`: a negative number is refused. */
+const TIMEOUT = z.number().min(0).optional().describe("Timeout in milliseconds. At the timeout, pnpm and its children end. 0 is no limit");
+
+/** `--prod`: pnpm takes the kinds that the options name, so the two options together give the two kinds. */
+const PROD = z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod). With dev: the two kinds");
+
+/** `--dev`, for a command that reads or updates the dependencies. */
+const DEV = z.boolean().optional().describe("Only the dev dependencies (--dev). With prod: the two kinds");
+
 // =============================================================================
 // pnpm.install Types
 // =============================================================================
@@ -48,32 +66,26 @@ export const PnpmInstallInputSchema: z.ZodObject<{
   lockfileOnly: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  /** Packages to install. If not provided, installs from package.json */
   packages: z.array(z.string()).optional().describe("Packages to install. If not provided, installs from package.json"),
-  /** Save as dev dependency */
-  dev: z.boolean().optional().describe("Save as dev dependency"),
-  /** Use frozen lockfile (--frozen-lockfile) */
+  dev: z.boolean().optional().describe("Save the packages as dev dependencies (--save-dev). It needs packages"),
   frozen: z.boolean().optional().describe("Use frozen lockfile (--frozen-lockfile)"),
-  /** Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile) */
-  noFrozen: z.boolean().optional().describe("Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile)"),
-  /** Read the packages from the store only, and fail for a package that is not there (--offline) */
+  noFrozen: z.boolean().optional().describe("Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile). With packages, pnpm does this without the option"),
   offline: z.boolean().optional().describe("Read the packages from the store only, and fail for a package that is not there (--offline)"),
-  /** Ask the registry only for the data that the store does not have (--prefer-offline) */
   preferOffline: z.boolean().optional().describe("Ask the registry only for the data that the store does not have (--prefer-offline)"),
-  /** Start no lifecycle script (--ignore-scripts) */
   ignoreScripts: z.boolean().optional().describe("Start no lifecycle script (--ignore-scripts)"),
-  /** Write the lockfile, and change no node_modules (--lockfile-only) */
   lockfileOnly: z.boolean().optional().describe("Write the lockfile, and change no node_modules (--lockfile-only)"),
   filter: FILTER,
   recursive: RECURSIVE,
-  /** Working directory */
-  cwd: z.string().optional().describe("Working directory"),
-  /** Timeout in milliseconds */
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
-}).refine((input) => !(input.frozen === true && input.noFrozen === true), { message: "pnpm.install takes frozen or noFrozen, and not the two", path: ["noFrozen"] });
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
+})
+  .refine((input) => !(input.frozen === true && input.noFrozen === true), { message: "pnpm.install takes frozen or noFrozen, and not the two", path: ["noFrozen"] })
+  .refine((input) => !(input.dev === true && (input.packages ?? []).length === 0), { message: "pnpm.install takes dev only with packages: it saves them as dev dependencies", path: ["dev"] });
 
 export type PnpmInstallInput = z.infer<typeof PnpmInstallInputSchema>;
 
@@ -87,21 +99,18 @@ export const PnpmAddInputSchema: z.ZodObject<{
   global: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  /** Packages to add */
-  packages: z.array(z.string()).describe("Packages to add"),
-  /** Save as dev dependency */
+  packages: z.array(z.string()).min(1).describe("Packages to add"),
   dev: z.boolean().optional().describe("Save as dev dependency"),
-  /** Install globally */
   global: z.boolean().optional().describe("Install globally"),
   filter: FILTER,
   recursive: RECURSIVE,
-  /** Working directory */
-  cwd: z.string().optional().describe("Working directory"),
-  /** Timeout in milliseconds */
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmAddInput = z.infer<typeof PnpmAddInputSchema>;
@@ -115,19 +124,17 @@ export const PnpmRemoveInputSchema: z.ZodObject<{
   global: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  /** Packages to remove */
-  packages: z.array(z.string()).describe("Packages to remove"),
-  /** Remove from global */
+  packages: z.array(z.string()).min(1).describe("Packages to remove"),
   global: z.boolean().optional().describe("Remove from global"),
   filter: FILTER,
   recursive: RECURSIVE,
-  /** Working directory */
-  cwd: z.string().optional().describe("Working directory"),
-  /** Timeout in milliseconds */
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmRemoveInput = z.infer<typeof PnpmRemoveInputSchema>;
@@ -142,14 +149,10 @@ export const PnpmLinkInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  /** Path to package to link. If not provided, links current directory globally */
-  path: z.string().optional().describe("Path to package to link. If not provided, links current directory globally"),
-  /** Link globally */
-  global: z.boolean().optional().describe("Link globally"),
-  /** Working directory */
-  cwd: z.string().optional().describe("Working directory"),
-  /** Timeout in milliseconds */
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  path: z.string().optional().describe("The path of the package to link. pnpm 12 needs it. Without a path, pnpm 10 links the working directory globally"),
+  global: z.boolean().optional().describe("Link globally (--global), for pnpm 10 and older. pnpm 12 refuses the option"),
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmLinkInput = z.infer<typeof PnpmLinkInputSchema>;
@@ -163,19 +166,17 @@ export const PnpmRunInputSchema: z.ZodObject<{
   args: z.ZodOptional<z.ZodArray<z.ZodString>>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  /** Script name to run */
   script: z.string().describe("Script name to run"),
-  /** Additional arguments to pass to the script */
   args: z.array(z.string()).optional().describe("Additional arguments to pass to the script"),
   filter: FILTER,
   recursive: RECURSIVE,
-  /** Working directory */
-  cwd: z.string().optional().describe("Working directory"),
-  /** Timeout in milliseconds */
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmRunInput = z.infer<typeof PnpmRunInputSchema>;
@@ -186,9 +187,10 @@ export type PnpmRunInput = z.infer<typeof PnpmRunInputSchema>;
 
 export const PnpmStorePathInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  /** Working directory (affects store path on some configurations) */
   cwd: z.string().optional().describe("Working directory (affects store path on some configurations)"),
+  timeout: TIMEOUT,
 });
 
 export type PnpmStorePathInput = z.infer<typeof PnpmStorePathInputSchema>;
@@ -200,18 +202,27 @@ export interface PnpmStorePathOutput {
   exists: boolean;
   /** Platform (win32, darwin, linux) */
   platform: string;
+  /** True when pnpm gave the path. False: pnpm gave no path, and `path` is the default path of the platform */
+  success: boolean;
+  /** The exit code of pnpm */
+  exitCode: number;
+  /** The standard error of pnpm: the reason of a failure */
+  stderr: string;
 }
 
 // Output schemas (roadmap 2.1). Loose objects: a field that a schema does not name stays in the
 // result (a strict schema would remove it when the output is validated).
 
-/** The result of a pnpm command: add, install, remove, link and run give it. */
+/** The result of a pnpm command: each command with no JSON output gives it. */
 export const PnpmCommandOutputSchema: z.ZodType<PnpmCommandOutput> = cliToolOutputSchema("pnpm");
 
 export const PnpmStorePathOutputSchema: z.ZodType<PnpmStorePathOutput> = z.looseObject({
   path: z.string().describe("The absolute path of the pnpm store"),
   exists: z.boolean().describe("True when the store folder exists"),
   platform: z.string().describe("The platform (win32, darwin, linux)"),
+  success: z.boolean().describe("True when pnpm gave the path. False: pnpm gave no path, and path is the default path of the platform"),
+  exitCode: z.number().describe("The exit code of pnpm"),
+  stderr: z.string().describe("The standard error of pnpm: the reason of a failure"),
 });
 
 /** The result of a pnpm command that writes JSON: list, why, outdated and pack give it. */
@@ -226,6 +237,7 @@ export const PnpmExecInputSchema: z.ZodObject<{
   args: z.ZodOptional<z.ZodArray<z.ZodString>>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
@@ -233,8 +245,9 @@ export const PnpmExecInputSchema: z.ZodObject<{
   args: z.array(z.string()).optional().describe("The arguments of the program. No shell reads them"),
   filter: FILTER,
   recursive: RECURSIVE,
-  cwd: z.string().optional().describe("Working directory"),
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmExecInput = z.infer<typeof PnpmExecInputSchema>;
@@ -254,17 +267,19 @@ export const PnpmListInputSchema: z.ZodObject<{
   dev: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   packages: z.array(z.string()).optional().describe("List only these packages (names or patterns)"),
   depth: z.number().int().min(0).optional().describe("The depth of the dependency tree (default: 0, the direct dependencies)"),
-  prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
-  dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
+  prod: PROD,
+  dev: DEV,
   filter: FILTER,
   recursive: RECURSIVE,
-  cwd: z.string().optional().describe("Working directory"),
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmListInput = z.infer<typeof PnpmListInputSchema>;
@@ -284,17 +299,19 @@ export const PnpmWhyInputSchema: z.ZodObject<{
   dev: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   packages: z.array(z.string()).min(1).describe("The packages (names or patterns)"),
   depth: z.number().int().min(0).optional().describe("The depth of the dependency tree"),
-  prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
-  dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
+  prod: PROD,
+  dev: DEV,
   filter: FILTER,
   recursive: RECURSIVE,
-  cwd: z.string().optional().describe("Working directory"),
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmWhyInput = z.infer<typeof PnpmWhyInputSchema>;
@@ -313,16 +330,18 @@ export const PnpmOutdatedInputSchema: z.ZodObject<{
   dev: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   packages: z.array(z.string()).optional().describe("Examine only these packages (names or patterns)"),
-  prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
-  dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
+  prod: PROD,
+  dev: DEV,
   filter: FILTER,
   recursive: RECURSIVE,
-  cwd: z.string().optional().describe("Working directory"),
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmOutdatedInput = z.infer<typeof PnpmOutdatedInputSchema>;
@@ -342,17 +361,19 @@ export const PnpmUpdateInputSchema: z.ZodObject<{
   dev: z.ZodOptional<z.ZodBoolean>;
   filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
   recursive: z.ZodOptional<z.ZodBoolean>;
+  failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   packages: z.array(z.string()).optional().describe("Update only these packages (names or patterns). Default: all"),
   latest: z.boolean().optional().describe("Update to the latest versions, also out of the ranges of package.json (--latest)"),
-  prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
-  dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
+  prod: PROD,
+  dev: DEV,
   filter: FILTER,
   recursive: RECURSIVE,
-  cwd: z.string().optional().describe("Working directory"),
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  failIfNoMatch: FAIL_IF_NO_MATCH,
+  cwd: CWD,
+  timeout: TIMEOUT,
 });
 
 export type PnpmUpdateInput = z.infer<typeof PnpmUpdateInputSchema>;
@@ -374,7 +395,7 @@ export const PnpmPackInputSchema: z.ZodObject<{
   destination: z.string().optional().describe("The folder of the tarball (default: the folder of the package)"),
   dryRun: z.boolean().optional().describe("Give the files of the tarball, and write no tarball (--dry-run, default: false)"),
   cwd: z.string().optional().describe("The folder of the package"),
-  timeout: z.number().optional().describe("Timeout in milliseconds"),
+  timeout: TIMEOUT,
 });
 
 export type PnpmPackInput = z.infer<typeof PnpmPackInputSchema>;

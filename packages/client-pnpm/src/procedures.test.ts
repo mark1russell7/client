@@ -4,7 +4,7 @@
  * real pnpm list in a temporary project, with no network. One of the projects has a `.pnpmfile.cjs`.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,18 +22,13 @@ import { pnpmRun } from "./procedures/pnpm/run.js";
 import { pnpmUpdate } from "./procedures/pnpm/update.js";
 import { pnpmWhy } from "./procedures/pnpm/why.js";
 import type { PnpmJsonOutput } from "./types.js";
+import { usePnpmEnv } from "../test/pnpm-env.js";
 
-const savedExecPath = process.env["npm_execpath"];
-afterEach(() => {
-  if (savedExecPath === undefined) delete process.env["npm_execpath"];
-  else process.env["npm_execpath"] = savedExecPath;
-});
+const env = usePnpmEnv();
 
 /** A context whose shell.run gives `result` and records its input, with pnpm resolved to a fake script. */
 function fakeShell(result: FakeShellResult = {}) {
-  const script = join(mkdtempSync(join(tmpdir(), "pnpm-")), "pnpm.cjs");
-  writeFileSync(script, "");
-  process.env["npm_execpath"] = script;
+  const script = env.script();
   const shell = sharedFakeShell(result);
   const ctx = { client: shell.client } as unknown as ProcedureContext;
   /** The arguments of pnpm in the first shell.run call (without the script of pnpm). */

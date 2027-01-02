@@ -60,6 +60,10 @@ describe("askGit", () => {
     expect(JSON.stringify([record?.body, record?.attributes, (await capture.spans()).map((span) => span.attributes)])).not.toMatch(/a-private-argument|no-such-option/);
   });
 
+  it("gives no for a folder that is gone and for a file, and does not throw", async () => {
+    for (const cwd of ["gone", "repo/a.txt", "repo/a.txt/below"]) expect(await askGit(["status"], { cwd: join(repos.base, cwd) }), cwd).toEqual({ kind: "no" });
+  });
+
   it("gives a git that passes its time limit, and an abort, as a fault", async () => {
     const slow = ["-c", "alias.wait=!sleep 5", "wait"];
     expect(await askGit(slow, { cwd: repos.repo, timeout: 100 })).toMatchObject({ kind: "fault", fault: { end: "timeout" } });
@@ -78,8 +82,9 @@ describe("isGitAnswer", () => {
 
 describe("the predicates", () => {
   it("give no failed span for a branch with no upstream and for a folder that is no checkout", async () => {
+    // The remote has each commit of the new branch, so none of them is only local
     git(repos.repo, "checkout", "-q", "-b", "alone");
-    expect(await call<GitPredicateOutput>(["git", "hasLocalCommits"], { cwd: repos.repo })).toEqual({ value: true });
+    expect(await call<GitPredicateOutput>(["git", "hasLocalCommits"], { cwd: repos.repo })).toEqual({ value: false });
     expect(await call<GitPredicateOutput>(["git", "hasLocalCommits"], { cwd: repos.base })).toEqual({ value: false });
     expect(await call<GitPredicateOutput>(["git", "hasChanges"], { cwd: repos.base })).toEqual({ value: false });
     expect(await statuses()).toEqual(Array.from({ length: 5 }, () => SpanStatusCode.UNSET));

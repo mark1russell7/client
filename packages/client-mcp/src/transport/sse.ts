@@ -1,29 +1,15 @@
-/**
- * SSE Transport Wrapper
- *
- * Creates an MCP SSE (Server-Sent Events) transport for HTTP streaming.
- * NOTE: SSE transport requires HTTP server integration - use with Express or similar.
- */
+/** The SSE transport: a name of the API with no implementation. MCP replaced it with Streamable HTTP. */
 
 import type { SseTransportOptions } from "../types.js";
 
 /**
- * SSE transport is not yet implemented as a standalone transport.
+ * This function has no transport to give: it throws an error that names the HTTP transport.
  *
- * SSE requires HTTP server integration with:
- * - GET endpoint for SSE connection
- * - POST endpoint for messages
- *
- * For now, use stdio transport or implement SSE with your HTTP framework directly.
- *
- * @throws Error - SSE transport requires HTTP server integration
+ * @deprecated Use `transport: "http"`, or the HTTP face of `createMcpHost()`. This name goes away in 0.79.0.
+ * @throws Error - the SSE transport has no implementation
  */
-export function createSseTransport(
-  _options?: SseTransportOptions
-): never {
+export function createSseTransport(_options?: SseTransportOptions): never {
   throw new Error(
-    "SSE transport requires HTTP server integration. " +
-    "Use stdio transport for standalone MCP server, or integrate SSE " +
-    "with your HTTP framework (Express, etc.) using SSEServerTransport directly."
+    "The SSE transport of MCP has no implementation here. Use transport: 'http' (Streamable HTTP), the HTTP transport of the current MCP specification, and mount its handleHttp on your listener.",
   );
 }

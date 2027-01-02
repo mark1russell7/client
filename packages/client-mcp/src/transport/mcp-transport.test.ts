@@ -4,12 +4,13 @@
  * (deep dive roadmap 0.4).
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { ProcedureRegistry, ProcedureServer, defineProcedure, outputSchema } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
+import { cleanupAfterEach, until } from "../../test/support.js";
 
 function echo(path: string[], tag: string) {
   return defineProcedure({
@@ -21,11 +22,7 @@ function echo(path: string[], tag: string) {
   });
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function start(registry: ProcedureRegistry): Promise<{ client: McpClient; changes: () => number }> {
   const server = new ProcedureServer({ registry, autoRegister: true });
@@ -44,14 +41,6 @@ async function start(registry: ProcedureRegistry): Promise<{ client: McpClient; 
     await server.stop();
   });
   return { client, changes: () => changes };
-}
-
-async function waitFor(check: () => boolean, ms = 2000): Promise<void> {
-  const until = Date.now() + ms;
-  while (!check()) {
-    if (Date.now() > until) throw new Error("timed out");
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 describe("McpServerTransport", () => {
@@ -75,11 +64,11 @@ describe("McpServerTransport", () => {
 
     registry.register(echo(["conf", "second"], "second"));
     registry.register(echo(["conf", "third"], "third"));
-    await waitFor(() => changes() === 1);
+    await until(() => changes() === 1);
     expect((await client.listTools()).tools).toHaveLength(3);
 
     registry.unregister(["conf", "second"]);
-    await waitFor(() => changes() === 2);
+    await until(() => changes() === 2);
     expect((await client.listTools()).tools).toHaveLength(2);
   });
 
@@ -87,10 +76,15 @@ describe("McpServerTransport", () => {
     const registry = new ProcedureRegistry();
     const { client, changes } = await start(registry);
     registry.register(echo(["conf", "late"], "late"));
-    await waitFor(() => changes() === 1);
+    await until(() => changes() === 1);
     const name = (await client.listTools()).tools[0]!.name;
     const result = (await client.callTool({ name, arguments: {} })) as { content: Array<{ text: string }>; isError?: boolean };
     expect(result.isError).toBeFalsy();
     expect(JSON.parse(result.content[0]!.text)).toEqual({ tag: "late", input: {} });
+  });
+
+  it("names the HTTP transport in the error of the transport with no implementation", async () => {
+    const transport = new McpServerTransport(new ProcedureServer({ registry: new ProcedureRegistry(), autoRegister: false }), { transport: "sse" });
+    await expect(transport.start()).rejects.toThrow("Use transport: 'http'");
   });
 });

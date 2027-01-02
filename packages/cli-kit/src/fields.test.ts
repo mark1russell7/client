@@ -40,7 +40,7 @@ describe("the type of a field", () => {
     ["a whole number", { type: "integer" }, NUMBER],
     ["a boolean", { type: "boolean" }, BOOLEAN],
     ["a list", { type: "array", items: { type: "number" } }, { kind: "array", item: NUMBER }],
-    ["a list with a type for each place", { type: "array", items: [{ type: "number" }] }, { kind: "array", item: ANY }],
+    ["a list with a type for each place", { type: "array", items: [{ type: "number" }] }, { kind: "array", item: ANY, places: [NUMBER] }],
     ["a list with no item type", { type: "array" }, { kind: "array", item: ANY }],
     ["a record", { type: "object", additionalProperties: { type: "number" } }, { kind: "record", value: NUMBER }],
     ["a record with an empty list of fields", { type: "object", properties: {}, additionalProperties: { type: "string" } }, { kind: "record", value: STRING }],
@@ -57,11 +57,11 @@ describe("the type of a field", () => {
     ["a type or null", { type: ["string", "null"] }, STRING],
     ["a union", { anyOf: [{ type: "string" }, { type: "number" }] }, { kind: "union", options: [STRING, NUMBER] }],
     ["a union in oneOf", { oneOf: [{ type: "boolean" }, { type: "number" }] }, { kind: "union", options: [BOOLEAN, NUMBER] }],
-    ["a union with the type null", { anyOf: [{ type: "number" }, { type: "null" }] }, NUMBER],
-    ["a union with the constant null", { anyOf: [{ type: "number" }, { const: null }] }, NUMBER],
+    ["a union with the type null", { anyOf: [{ type: "number" }, { type: "null" }] }, { ...NUMBER, nullable: true }],
+    ["a union with the constant null", { anyOf: [{ type: "number" }, { const: null }] }, { ...NUMBER, nullable: true }],
     ["a union of text constants", { anyOf: [{ const: "a" }, { const: "b" }] }, { kind: "enum", values: ["a", "b"] }],
     ["a union of a text and a number constant", { anyOf: [{ const: "a" }, { const: 1 }] }, { kind: "union", options: [{ kind: "literal", literal: "a" }, { kind: "literal", literal: 1 }] }],
-    ["a union of one text constant", { anyOf: [{ const: "a" }, { type: "null" }] }, { kind: "literal", literal: "a" }],
+    ["a union of one text constant", { anyOf: [{ const: "a" }, { type: "null" }] }, { kind: "literal", literal: "a", nullable: true }],
     ["a schema with no type", {}, ANY],
     ["no schema", undefined, ANY],
     ["a text in the place of a schema", "string", ANY],
@@ -71,7 +71,7 @@ describe("the type of a field", () => {
 
   it("reads the schema of a library and the JSON Schema of it as the same type", () => {
     expect(fieldTypeOf(z.array(z.number()))).toEqual({ kind: "array", item: NUMBER });
-    expect(fieldTypeOf(z.enum(["a", "b"]).nullable())).toEqual({ kind: "enum", values: ["a", "b"] });
+    expect(fieldTypeOf(z.enum(["a", "b"]).nullable())).toEqual({ kind: "enum", values: ["a", "b"], nullable: true });
   });
 
   it.each<[FieldType, string]>([

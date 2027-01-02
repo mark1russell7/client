@@ -13,6 +13,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import fc from "fast-check";
+import { fakeClock } from "@mark1russell7/service/testing";
 import { InMemoryStorage, type CollectionStorage, type StorageChanges } from "@procedures/collections";
 import { Client, LocalTransport, createCollectionProcedures, invokeProcedure, outputValue } from "@procedures/client";
 import type { RepositoryProvider } from "@procedures/client";
@@ -95,8 +96,9 @@ describe("the sync needs ids (R2)", () => {
 
 describe("write-through failures (R2)", () => {
   it("keeps a write that the remote cannot take in the queue, and a timer sends it", async () => {
+    const clock = fakeClock();
     const remote = new FlakyRemote();
-    const hybrid = new HybridStorage<Item>(remote, { syncOnInit: false, syncInterval: ms(10) });
+    const hybrid = new HybridStorage<Item>(remote, { syncOnInit: false, syncInterval: ms(10), clock });
     remote.down = true;
     await expect(hybrid.set("a", { n: 1 })).rejects.toBeInstanceOf(PendingWriteError);
     // A second try of the same write does not queue it two times
@@ -104,8 +106,11 @@ describe("write-through failures (R2)", () => {
     expect(hybrid.getPendingOpsCount()).toBe(1);
     expect(await hybrid.get("a")).toEqual({ n: 2 });
     remote.down = false;
-    await new Promise((resolve) => setTimeout(resolve, 40));
-    expect(hybrid.getPendingOpsCount()).toBe(0);
+    // No try comes before the time of the timer
+    await clock.advance(9);
+    expect(hybrid.getPendingOpsCount()).toBe(1);
+    await clock.advance(1);
+    await vi.waitFor(() => expect(hybrid.getPendingOpsCount()).toBe(0));
     expect(await remote.data.get("a")).toEqual({ n: 2 });
     await hybrid.close();
   });
@@ -123,14 +128,16 @@ describe("write-through failures (R2)", () => {
   });
 
   it("keeps a write that timed out in the queue, and a timer sends it (O68)", async () => {
+    const clock = fakeClock();
     const remote = new FlakyRemote();
-    const hybrid = new HybridStorage<Item>(remote, { syncOnInit: false, syncInterval: ms(10) });
+    const hybrid = new HybridStorage<Item>(remote, { syncOnInit: false, syncInterval: ms(10), clock });
     const set = remote.set.bind(remote);
     remote.set = () => Promise.reject(Object.assign(new Error("timed out"), { code: "TIMEOUT", retryable: false }));
     await expect(hybrid.set("a", { n: 1 })).rejects.toBeInstanceOf(PendingWriteError);
     expect(hybrid.getPendingOpsCount()).toBe(1);
     expect(await hybrid.get("a")).toEqual({ n: 1 });
     remote.set = set;
+    await clock.advance(10);
     await vi.waitFor(() => expect(hybrid.getPendingOpsCount()).toBe(0));
     expect(await remote.data.get("a")).toEqual({ n: 1 });
     await hybrid.close();
@@ -292,14 +299,18 @@ describe("the reads wait for the first sync (R2)", () => {
   it("gives the remote items to a read right after the construction", async () => {
     const remote = new FlakyRemote();
     await remote.data.setBatch([["a", { n: 1 }], ["b", { n: 2 }]]);
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
     const slow = Object.assign(Object.create(remote) as FlakyRemote, {
       getEntries: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await gate;
         return remote.data.getEntries();
       },
     });
     const hybrid = new HybridStorage<Item>(slow);
-    expect(await hybrid.size()).toBe(2);
+    const size = hybrid.size();
+    open();
+    expect(await size).toBe(2);
     expect((await hybrid.getAll()).map((item) => item.n).sort()).toEqual([1, 2]);
   });
 });
@@ -377,7 +388,8 @@ describe.each(
   );
 
   it("loses no acknowledged write while the mode switches, the process restarts and the remote fails", async () => {
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // The storage gives its errors to its status and its hooks, and never to the console
+    const printed = vi.spyOn(console, "error");
     try {
       await fc.assert(
         fc.asyncProperty(fc.array(op, { maxLength: 40 }), async (ops) => {
@@ -496,8 +508,9 @@ describe.each(
         }),
         { numRuns: Number(process.env["MODEL_RUNS"] ?? 150) },
       );
+      expect(printed).not.toHaveBeenCalled();
     } finally {
-      quiet.mockRestore();
+      printed.mockRestore();
     }
   });
 });

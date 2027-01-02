@@ -102,7 +102,57 @@ describe("the program store procedures", () => {
   it("stores only programs: a code procedure is NOT_A_PROGRAM", async () => {
     const { client } = startProcess(new MemoryProgramStore());
     await expect(client.exec(["procedure", "store"], { path: ["client", "add"] })).rejects.toMatchObject({ code: "NOT_A_PROGRAM" });
-    await expect(client.exec(["procedure", "store"], { path: "no.such" })).rejects.toThrow("Procedure not found");
+    await expect(client.exec(["procedure", "store"], { path: "no.such" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: expect.stringContaining("Procedure not found: no.such"),
+    });
+  });
+
+  it("stores with the expected version: a program of another host stays, and the output has the new version", async () => {
+    const store = new MemoryProgramStore();
+    const [one, two] = [startProcess(store), startProcess(store)];
+    await define(one.client, ["v", "sum"], add(1, 1));
+    await define(two.client, ["v", "sum"], add(2, 2));
+    const input = { path: "v.sum" };
+    const first = await one.client.exec<{ version: number }>(["procedure", "store"], { ...input, expectedVersion: null });
+    expect(first.version).toBe((await store.get("v.sum"))?.version);
+    await expect(two.client.exec(["procedure", "store"], { ...input, expectedVersion: null })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect((await store.get("v.sum"))?.program).toEqual(add(1, 1));
+    const second = await two.client.exec<{ version: number }>(["procedure", "store"], { ...input, expectedVersion: first.version });
+    expect(second.version).not.toBe(first.version);
+    expect((await store.get("v.sum"))?.program).toEqual(add(2, 2));
+  });
+
+  it("keeps the metadata of the definition, and no effects and no body: procedure.define sets them at the load", async () => {
+    const store = new MemoryProgramStore();
+    const { client, registry } = startProcess(store);
+    await define(client, ["math", "addTen"], add({ $ref: "input.x" }, 10), { description: "Add ten", tags: ["math"] });
+    expect(registry.get(["math", "addTen"])!.metadata.effects).toBeDefined();
+    await client.exec(["procedure", "store"], { path: "math.addTen" });
+    const record = (await store.get("math.addTen"))!;
+    expect(record.metadata).toMatchObject({ description: "Add ten", tags: ["math"] });
+    for (const field of ["effects", "aggregation", "generatedFrom"]) expect(record.metadata).not.toHaveProperty(field);
+  });
+
+  it("gives no version when another writer came between its write and its read", async () => {
+    const store = new MemoryProgramStore();
+    const put = store.put.bind(store);
+    store.put = async (record, options) => {
+      await put(record, options);
+      await put({ ...record, storedAt: record.storedAt + 1 });
+    };
+    const { client } = startProcess(store);
+    await define(client, ["v", "sum"], add(1, 1));
+    expect(await client.exec(["procedure", "store"], { path: "v.sum" })).not.toHaveProperty("version");
+  });
+
+  it("refuses a segment that the key of a record cannot keep, with the name of the field", async () => {
+    const { client } = startProcess(new MemoryProgramStore());
+    await define(client, ["v", "50%"], add(1, 1));
+    await expect(client.exec(["procedure", "store"], { path: ["v", "50%"] })).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: expect.stringMatching(/path.*Each segment|Each segment.*path/s),
+    });
   });
 
   it("reports a stored program that would replace a code procedure as a conflict, and keeps the code", async () => {
@@ -122,7 +172,7 @@ describe("the program store procedures", () => {
 
   it("needs exactly one of path, prefix or all for a load", async () => {
     const { client } = startProcess(new MemoryProgramStore());
-    await expect(client.exec(["procedure", "load"], {})).rejects.toThrow("exactly one");
+    await expect(client.exec(["procedure", "load"], {})).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining("exactly one") });
     await expect(client.exec(["procedure", "load"], { all: true, prefix: "a" })).rejects.toThrow("exactly one");
   });
 

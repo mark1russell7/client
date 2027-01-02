@@ -11,6 +11,7 @@ type CallOperation: .#CallOperation
 type ConnectOptions: .#ConnectOptions
 type Connection: .#Connection
 DEFAULT_STATIC_HEADERS: .#DEFAULT_STATIC_HEADERS
+type DiscoveryAnnounceInput: .#DiscoveryAnnounceInput
 type FaceCallRules: .#FaceCallRules
 type FaceHandler: .#FaceHandler
 type FaceHandlerOptions: .#FaceHandlerOptions
@@ -42,8 +43,10 @@ type HttpTransportConfig: .#HttpTransportConfig
 LOCAL_LISTENER_KNOBS: .#LOCAL_LISTENER_KNOBS
 type LocalFace: .#LocalFace
 type LocalTransportConfig: .#LocalTransportConfig
+type ManifestFormat: .#ManifestFormat
 type ManifestGenerateInput: .#ManifestGenerateInput
 type ManifestGenerateOutput: .#ManifestGenerateOutput
+type ManifestOptions: .#ManifestOptions
 PEER_PROFILE: .#PEER_PROFILE
 type Peer: .#Peer
 type PeerConnection: .#PeerConnection
@@ -54,8 +57,11 @@ type ProcedureHost: .#ProcedureHost
 type ProcedureHostFaces: .#ProcedureHostFaces
 type ProcedureHostOptions: .#ProcedureHostOptions
 type ProcedureInfo: .#ProcedureInfo
+type ProcedureInfosOptions: .#ProcedureInfosOptions
 type ProcedureManifest: .#ProcedureManifest
 type ProcedureUpdateMessage: .#ProcedureUpdateMessage
+type ServerCloseInput: .#ServerCloseInput
+type ServerCloseOutput: .#ServerCloseOutput
 type ServerConnectInput: .#ServerConnectInput
 type ServerConnectOutput: .#ServerConnectOutput
 type ServerCreateInput: .#ServerCreateInput
@@ -93,6 +99,7 @@ peerHostOptions: .#peerHostOptions
 procedures: .#procedures
 recordLogger: .#recordLogger
 registerServerProcedures: .#registerServerProcedures
+serverCloseProcedure: .#serverCloseProcedure
 serverConnectProcedure: .#serverConnectProcedure
 serverCreateProcedure: .#serverCreateProcedure
 serverDisconnectProcedure: .#serverDisconnectProcedure
@@ -119,6 +126,8 @@ type ManifestGenerateInput: .#ManifestGenerateInput
 type ManifestGenerateOutput: .#ManifestGenerateOutput
 type ServerCallInput: ./procedures#ServerCallInput
 type ServerCallOutput: ./procedures#ServerCallOutput
+type ServerCloseInput: .#ServerCloseInput
+type ServerCloseOutput: .#ServerCloseOutput
 type ServerConnectInput: .#ServerConnectInput
 type ServerConnectOutput: .#ServerConnectOutput
 type ServerConnectionsInput: ./procedures#ServerConnectionsInput
@@ -135,6 +144,7 @@ getActivePeerIds: .#getActivePeerIds
 getPeer: .#getPeer
 manifestGenerateProcedure: .#manifestGenerateProcedure
 serverCallProcedure: ./procedures#serverCallProcedure
+serverCloseProcedure: .#serverCloseProcedure
 serverConnectProcedure: .#serverConnectProcedure
 serverConnectionsProcedure: ./procedures#serverConnectionsProcedure
 serverCreateProcedure: .#serverCreateProcedure
@@ -247,6 +257,11 @@ export interface Connection {
 
 ### .#DEFAULT_STATIC_HEADERS
 export declare const DEFAULT_STATIC_HEADERS: Readonly<Record<string, string>>;
+
+### .#DiscoveryAnnounceInput
+export interface DiscoveryAnnounceInput {
+    peerId?: string;
+}
 
 ### .#FaceCallRules
 export interface FaceCallRules {
@@ -438,11 +453,15 @@ export interface LocalTransportConfig {
     type: "local";
 }
 
+### .#ManifestFormat
+export type ManifestFormat = "json" | "typescript";
+
 ### .#ManifestGenerateInput
 export interface ManifestGenerateInput {
     formats?: ManifestFormat[] | undefined;
     namespace?: string[] | undefined;
     outputDir?: string | undefined;
+    generatedAt?: string | undefined;
 }
 
 ### .#ManifestGenerateOutput
@@ -454,6 +473,11 @@ export interface ManifestGenerateOutput {
     } | undefined;
     typescript?: string | undefined;
     filesWritten?: string[] | undefined;
+}
+
+### .#ManifestOptions
+export interface ManifestOptions {
+    generatedAt?: string | Date | undefined;
 }
 
 ### .#PEER_PROFILE
@@ -476,7 +500,7 @@ export interface PeerConnection {
     id: string;
     remotePeerId: string;
     transport: TransportType;
-    state: "connecting" | "connected" | "disconnected" | "error";
+    readonly state: "connecting" | "connected" | "disconnected" | "error";
     remoteProcedures: ProcedureInfo[];
     connectedAt?: Date;
 }
@@ -514,8 +538,12 @@ export interface ProcedureHost {
     readonly server: ProcedureServer;
     readonly registry: ProcedureRegistry;
     readonly policy: HostPolicy;
-    readonly handler: (req: IncomingMessage, res: NodeResponse) => boolean;
-    readonly upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
+    readonly handler: ((req: IncomingMessage, res: NodeResponse, scope?: Scope) => boolean) & {
+        readonly until?: MountStage;
+    };
+    readonly upgrade: ((req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope) => boolean) & {
+        readonly until?: MountStage;
+    };
     readonly parts: readonly HostPart[];
     readonly dependencies: readonly HostDependency[];
     readonly checks: readonly HostCheck[];
@@ -564,6 +592,11 @@ export interface ProcedureInfo {
     outputSchema?: Record<string, unknown> | undefined;
 }
 
+### .#ProcedureInfosOptions
+export interface ProcedureInfosOptions {
+    schemas?: boolean | undefined;
+}
+
 ### .#ProcedureManifest
 export interface ProcedureManifest {
     version: string;
@@ -577,6 +610,16 @@ export interface ProcedureUpdateMessage {
     peerId: string;
     added?: ProcedureInfo[];
     removed?: string[];
+}
+
+### .#ServerCloseInput
+export interface ServerCloseInput {
+    serverId: string;
+}
+
+### .#ServerCloseOutput
+export interface ServerCloseOutput {
+    success: boolean;
 }
 
 ### .#ServerConnectInput
@@ -628,6 +671,7 @@ export interface StaticFaceOptions {
     readonly fallback?: string | false | undefined;
     readonly index?: string | undefined;
     readonly headers?: Readonly<Record<string, string>> | undefined;
+    readonly types?: Readonly<Record<string, string>> | undefined;
 }
 
 ### .#TransportConfig
@@ -657,7 +701,7 @@ export declare function callOperations(keyedWindowMs: number | undefined): Reado
 export declare function connect(options: ConnectOptions): Promise<Connection>;
 
 ### .#contentTypeOf
-export declare function contentTypeOf(path: string): string;
+export declare function contentTypeOf(path: string, more?: Readonly<Record<string, string>>): string;
 
 ### .#createPeer
 export declare function createPeer(options: PeerOptions): Promise<Peer>;
@@ -682,13 +726,13 @@ export declare function exposeRule(patterns: readonly string[]): (path: Procedur
 export declare function faceHandler(options: FaceHandlerOptions): FaceHandler;
 
 ### .#generateJson
-export declare function generateJson(procedures: ProcedureInfo[]): ProcedureManifest;
+export declare function generateJson(procedures: ProcedureInfo[], options?: ManifestOptions): ProcedureManifest;
 
 ### .#generateJsonString
-export declare function generateJsonString(procedures: ProcedureInfo[]): string;
+export declare function generateJsonString(procedures: ProcedureInfo[], options?: ManifestOptions): string;
 
 ### .#generateTypeScript
-export declare function generateTypeScript(procedures: ProcedureInfo[]): string;
+export declare function generateTypeScript(procedures: ProcedureInfo[], options?: ManifestOptions): string;
 
 ### .#getActivePeerIds
 export declare function getActivePeerIds(): string[];
@@ -703,7 +747,7 @@ export declare function getConnectionIds(): string[];
 export declare function getPeer(serverId: string): Peer | undefined;
 
 ### .#getProcedureInfos
-export declare function getProcedureInfos(registry?: ProcedureRegistryLike, expose?: (path: ProcedurePath) => boolean): ProcedureInfo[];
+export declare function getProcedureInfos(registry?: ProcedureRegistryLike, expose?: (path: ProcedurePath) => boolean, options?: ProcedureInfosOptions): ProcedureInfo[];
 
 ### .#httpFace
 export declare function httpFace(options?: HttpFaceOptions): HostFaceFactory;
@@ -735,6 +779,13 @@ export declare function recordLogger(next?: Logger): Logger;
 
 ### .#registerServerProcedures
 export declare const registerServerProcedures: PackageDefinition["register"];
+
+### .#serverCloseProcedure
+export declare const serverCloseProcedure: Procedure<ServerCloseInput, ServerCloseOutput, {
+    description: string;
+    effects: Effects;
+    args: string[];
+}>;
 
 ### .#serverConnectProcedure
 export declare const serverConnectProcedure: Procedure<ServerConnectInput, ServerConnectOutput, {
@@ -816,7 +867,9 @@ export declare function stageOf(handlers: readonly unknown[]): MountStage | unde
 export declare function staleCheck(upstream: ClientRequest): (error: Error) => boolean;
 
 ### ./local-caller#LocalFacts
-export type LocalFacts = Pick<Credentials, "headers" | "connection">;
+export interface LocalFacts extends Pick<Credentials, "connection"> {
+    readonly headers?: Readonly<Record<string, unknown>> | undefined;
+}
 
 ### ./local-caller#LocalOptions
 export interface LocalOptions {
@@ -922,12 +975,13 @@ export interface PageFollowItem {
 }
 
 ### ./page-follow#PageFollowOptions
-export interface PageFollowOptions {
+export interface PageFollowOptions<Item extends PageFollowItem = PageFollowItem> {
     open(input: {
         readonly cursor?: string;
         readonly reason: PageFollowReason;
     }, onItem: (item: unknown) => void, signal: unknown): Promise<void>;
-    change(item: PageFollowItem): void;
+    change(item: Item): void;
+    reset?(item: Item): void;
     live(on: boolean): void;
     refused(error: unknown): boolean;
     setTimeout(handler: () => void, ms: number): unknown;
@@ -955,7 +1009,7 @@ export interface PageFollowState {
 }
 
 ### ./page-follow#createPageFollow
-export declare function createPageFollow(options: PageFollowOptions): PageFollow;
+export declare function createPageFollow<Item extends PageFollowItem = PageFollowItem>(options: PageFollowOptions<Item>): PageFollow;
 
 ### ./procedures#ServerCallInput
 export interface ServerCallInput {
@@ -1073,6 +1127,7 @@ export interface CopyFacts {
         readonly folder: string;
     }[];
     readonly marks: ReadonlyMap<string, CopyMarks>;
+    readonly marksByFolder?: ReadonlyMap<string, CopyMarks> | undefined;
 }
 
 ### ./session-copy#CopyMarks

@@ -13,10 +13,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { request } from "node:http";
 import * as z from "zod";
-import { service, type Lifecycle, type ServiceBuilder, type TransportImpl } from "@mark1russell7/service";
+import type { Lifecycle, TransportImpl } from "@mark1russell7/service";
 import { fakeClock, fakeProcess, type FakeClock } from "@mark1russell7/service/testing";
-import { createProcedure, createRegistry, hostPolicy, ms, seconds, type ProcedureRegistry } from "@procedures/client";
+import { createProcedure, createRegistry, hostPolicy, seconds, type ProcedureRegistry } from "@procedures/client";
 import { createProcedureHost, HOST_PROBE_PREFIX, LOCAL_LISTENER_KNOBS, type ProcedureHost, type ProcedureHostOptions } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const TOKEN = "probe-token";
 
@@ -44,27 +45,6 @@ function hostOf(options: Partial<ProcedureHostOptions> = {}): ProcedureHost {
     listen: [{ port: 0, knobs: LOCAL_LISTENER_KNOBS }],
     ...options,
   });
-}
-
-/**
- * A service with short stages. With `hold`, the stage "fail readiness" holds for its cap of 2 s
- * before the intake stops, thus a test reads the probes during the shutdown.
- */
-function serviceOf(name: string, hold = false): ServiceBuilder {
-  const svc = service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10));
-  if (hold) svc.phase("fail readiness", seconds(2));
-  return svc
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
 }
 
 interface Answer {
@@ -247,7 +227,7 @@ describe("the probes of a host (CLI-9)", () => {
     const clock = fakeClock();
     const process = fakeProcess({ clock });
     const host = hostOf({ clock });
-    const life = await host.declare(serviceOf("drain", true)).run({ process, clock });
+    const life = await host.declare(serviceOf("drain", { failReadiness: seconds(2) })).run({ process, clock });
     const base = await probeBase(host);
     expect((await send(`${base}/readiness`)).status).toBe(200);
 

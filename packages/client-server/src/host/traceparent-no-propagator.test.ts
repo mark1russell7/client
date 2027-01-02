@@ -14,10 +14,11 @@ import * as z from "zod";
 import { propagation, SpanKind } from "@opentelemetry/api";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { Client, HttpTransport, WebSocketTransport, createProcedure, createRegistry, ms, pathToMethod, seconds, type ProcedureRegistry, type Transport } from "@procedures/client";
+import { Client, HttpTransport, WebSocketTransport, createProcedure, createRegistry, pathToMethod, type ProcedureRegistry, type Transport } from "@procedures/client";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS } from "./index.js";
+import { abortingServiceOf } from "../../test/service.js";
 
 const READS = { reads: [], writes: [] };
 
@@ -40,21 +41,6 @@ function registryOf(): ProcedureRegistry {
         .build(),
     ],
   });
-}
-
-/** A service with short stages, as in the other tests of the host */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("stop intake", ms(200))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(200))
-    .phase("stop the poller", ms(100))
-    .cooperativeWindow(ms(1000))
-    .cooperativeFloor("none")
-    .onRepeatSignal("ignore");
 }
 
 const capture = captureTelemetry();
@@ -85,7 +71,7 @@ type Face = "http" | "websocket";
 /** A host with the HTTP and WebSocket faces on one listener, under `run()`. It gives the address of a face. */
 async function runHost(name: string): Promise<(face: Face) => string> {
   const host = createProcedureHost({ name, registry: registryOf(), faces: { http: true, ws: true }, listen: [{ port: 0, knobs: LOCAL_LISTENER_KNOBS }] });
-  lives.push(await host.declare(serviceOf(name)).run({ process: fakeProcess() }));
+  lives.push(await host.declare(abortingServiceOf(name)).run({ process: fakeProcess() }));
   return (face) => host.info.endpoints().find((endpoint) => endpoint.type === face)!.address;
 }
 

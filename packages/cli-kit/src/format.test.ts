@@ -52,18 +52,18 @@ describe("the text form of a result", () => {
 describe("the JSON form of a result", () => {
   it("has two spaces for each level, also for a result with a message", () => {
     expect(printed({ message: "saved" }, "json")).toEqual([["info", '{\n  "message": "saved"\n}']]);
-    expect(printed(undefined, "json")).toEqual([]);
+    expect(printed(undefined, "json")).toEqual([["info", "null"]]);
   });
 });
 
 describe("the table form of a result", () => {
   it.each<[string, unknown, string[][]]>([
     ["rows with headers", { headers: ["b", "a"], rows: [{ a: 1, b: 2, c: 3 }] }, [["b", "a"], ["2", "1"]]],
-    ["the headers from the first row", { rows: [{ a: 1 }, { a: null, b: 2 }] }, [["a"], ["1"], [""]]],
+    ["the headers from all rows", { rows: [{ a: 1 }, { a: null, b: 2 }] }, [["a", "b"], ["1", ""], ["", "2"]]],
     ["rows that are lists", { headers: ["a", "b"], rows: [[1, true]] }, [["a", "b"], ["1", "true"]]],
-    ["no row for null and for a number", { headers: ["a"], rows: [null, 5, { a: 0 }] }, [["a"], ["0"]]],
+    ["a row also for null and for a number", { headers: ["a"], rows: [null, 5, { a: 0 }] }, [["a"], [""], ["5"], ["0"]]],
     ["no rows", { rows: [] }, [[]]],
-    ["a list of objects", [{ a: 1, b: "x" }, { b: "y" }, null, 5], [["a", "b"], ["1", "x"], ["", "y"]]],
+    ["a list of objects", [{ a: 1, b: "x" }, { b: "y" }, null, 5], [["a", "b"], ["1", "x"], ["", "y"], [""], ["5"]]],
   ])("prints %s", (_name, result, table) => {
     expect(printed(result, "table")).toEqual([["table", table]]);
   });

@@ -9,7 +9,7 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
-import { catFileReader, objectNames, parseObjects, readObjects, readObjectsSync, runGitSync, type GitSyncRunner } from "./objects.js";
+import { catFileReader, objectNames, parseObjects, readObjects, readObjectsOrThrow, readObjectsOrThrowSync, readObjectsSync, runGitSync, type GitSyncRunner } from "./objects.js";
 import type { GitObjectsReadOutput } from "./types.js";
 
 const SHA = "a".repeat(40);
@@ -79,7 +79,7 @@ describe("parseObjects", () => {
   });
 
   it("gives null for a head line that is no head line of an object", () => {
-    for (const head of ["", "HEAD:x ambiguous", `${SHA} blob`, `${SHA} blob -1`, `${SHA} blob 1.5`, `${SHA} blob x`]) expect(parseObjects(Buffer.from(`${head}\nabc\n`), ["HEAD:x"]), head).toBeNull();
+    for (const head of ["", "HEAD:y ambiguous", `${SHA} blob`, `${SHA} blob -1`, `${SHA} blob 1.5`, `${SHA} blob x`]) expect(parseObjects(Buffer.from(`${head}\nabc\n`), ["HEAD:x"]), head).toBeNull();
   });
 
   it("does not take an object whose content ends in the word missing as a missing name", () => {
@@ -120,6 +120,32 @@ describe("the reads of objects", () => {
 
   it("drop a name with a line end, because git reads it as two names", () => {
     expect(objectNames(["a", "b\nc", "d\r", "a"])).toEqual(["a"]);
+  });
+
+  it("give a state of its own to an ambiguous short hash, and read the other names", async () => {
+    // Two blobs whose hashes start with the same 4 digits
+    for (const text of ["142", "784"]) {
+      writeFileSync(join(repos.repo, "blob"), text);
+      git(repos.repo, "hash-object", "-w", "blob");
+    }
+    const short = git(repos.repo, "hash-object", "blob").slice(0, 4);
+    const objects = readObjectsSync(repos.repo, [short, "HEAD:a.txt"]);
+    expect(objects?.get(short)).toEqual({ type: "ambiguous", oid: null, body: null });
+    expect(objects?.get("HEAD:a.txt")?.type).toBe("blob");
+    expect(await readObjects([short, "HEAD:a.txt"], { cwd: repos.repo })).toEqual(objects);
+  });
+
+  it("read a name with a line end and give the error of git, in the forms that throw", async () => {
+    const names = ["HEAD:none\nhere", "HEAD:a.txt", "HEAD:a.txt"];
+    const sync = readObjectsOrThrowSync(repos.repo, names);
+    expect([...sync].map(([name, object]) => [name, object.type])).toEqual([["HEAD:none\nhere", "missing"], ["HEAD:a.txt", "blob"]]);
+    expect(await readObjectsOrThrow(names, { cwd: repos.repo })).toEqual(sync);
+    expect(() => readObjectsOrThrowSync(repos.base, ["HEAD"])).toThrow(/not a git repository/);
+    // Git ends before it reads this input, and its own text stays the reason
+    expect(() => readObjectsOrThrowSync(repos.base, ["HEAD", "x".repeat(4_000_000)])).toThrow(/not a git repository/);
+    await expect(readObjectsOrThrow(["HEAD"], { cwd: repos.base })).rejects.toThrow(/not a git repository/);
+    await expect(readObjectsOrThrow(["HEAD"], { cwd: repos.repo, signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
+    expect(() => readObjectsOrThrowSync(repos.repo, ["HEAD"], () => ({ exitCode: 0, stdout: Buffer.from("x"), stderr: "" }))).toThrow(/not complete/);
   });
 
   it("give null outside a repository", async () => {

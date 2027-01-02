@@ -54,7 +54,7 @@ describe("the missing fields", () => {
 
   it("have a question with the name, the type and the description", () => {
     expect(questionOf(field("name"))).toBe("name (string): The name");
-    expect(questionOf(field("sizes"))).toBe("sizes (number[]) (separate the values with spaces)");
+    expect(questionOf(field("sizes"))).toBe("sizes (number[]) (separate the values with spaces, and put quotes around a value with a space)");
   });
 });
 

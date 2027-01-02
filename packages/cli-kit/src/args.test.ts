@@ -174,10 +174,11 @@ describe("the global flags", () => {
     expect(parsed.problems).toEqual([
       problem("UNKNOWN_GLOBAL", "Unknown option before the command: --nope=1", "--nope"),
       problem("UNKNOWN_GLOBAL", "Unknown option before the command: -x", "-x"),
-      problem("UNKNOWN_GLOBAL", "Unknown option before the command: -jq", "-jq"),
       problem("NEEDS_VALUE", "--server needs a value", "--server", "server"),
     ]);
     expect(parsed.errors).toEqual(parsed.problems.map(({ message }) => message));
+    // Two known short flags can be in one word, as after the command
+    expect(parsed.globals).toMatchObject({ json: true, quiet: true });
   });
 
   it("work after the command when the command has no such flag", () => {
@@ -190,7 +191,7 @@ describe("the command of a command line", () => {
     expect(parse(["fs", "read", "json"])).toMatchObject({ path: ["fs", "read", "json"], procedure: COMMANDS[2], defaulted: false });
     expect(parse(["fs", "read", "a.txt"])).toMatchObject({ path: ["fs", "read"], procedure: COMMANDS[1], input: { path: "a.txt" } });
     expect(parse(["fs", "write"])).toMatchObject({ path: ["fs", "write"], procedure: undefined });
-    expect(parse(["fs", "--json", "read"])).toMatchObject({ path: ["fs"], globals: { json: true } });
+    expect(parse(["fs", "--json", "read"])).toMatchObject({ path: ["fs", "read"], globals: { json: true } });
     expect(parse(["none", "x"])).toMatchObject({ path: ["none"], procedure: undefined, extraArguments: ["x"], errors: [] });
     expect(parse(["none", "--x"]).errors).toEqual(["Unknown option for tool none: --x"]);
     expect(parse([])).toMatchObject({ path: [], errors: [] });

@@ -95,7 +95,7 @@ describe("buildMarkArgs through commandLineOf", () => {
 
   it("gives the same argv as the mapping before, for each generated input", () => {
     const key = fc.string({ minLength: 1 }).filter((text) => !text.includes("="));
-    const value = fc.oneof(fc.string(), fc.double(), fc.integer(), fc.boolean());
+    const value = fc.oneof(fc.string(), fc.double({ noNaN: true, noDefaultInfinity: true }), fc.integer(), fc.boolean());
     const input = fc.record(
       {
         path: fc.array(fc.string({ minLength: 1 }), { minLength: 1, maxLength: 3 }),
@@ -110,6 +110,12 @@ describe("buildMarkArgs through commandLineOf", () => {
       }),
       { seed: seedOf("cli-run argv: same as before"), numRuns: 300 }
     );
+  });
+
+  it("refuses a number that JSON writes as null, which the mapping before sent as another value", () => {
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => buildMarkArgs({ path: ["x"], args: { limit: value } })).toThrow(expect.objectContaining({ code: "NOT_EXACT", field: "limit" }));
+    }
   });
 
   it("refuses a key that contains =, which the mapping before sent as a wrong flag", () => {

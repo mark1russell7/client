@@ -2,15 +2,19 @@
  * Command Line Splitting
  *
  * This module splits the argv of a program into the global flags, the command path, and the
- * input of the procedure. The rules (deep dive CLI-7, CLI-9, CLI-10, CLI-11):
+ * input of the procedure. The rules:
  *
- * - A flag before the command path is a global flag.
+ * - A flag before the command path, or between two words of a group, is a global flag.
  * - After the path, a flag is the procedure's when the procedure declares it (its field name, the
  *   kebab-case name, or its short letter). Otherwise it is a global flag. Otherwise it is an error.
- *   So `mark docker compose down -v` gives `-v` to the procedure, not to `--version`.
+ *   So `tool docker compose down -v` gives `-v` to the procedure, not to `--version`.
  * - Each value is converted by the type of its field: a string field keeps its text.
  * - A repeated array flag collects its values. A repeated record flag (`--env A=1 --env B=2`) merges.
- * - A boolean flag takes `true`/`false` after it, or `--flag=false`, or `--no-flag`.
+ * - A boolean flag of a command takes `true`/`false` after it, or `--flag=false`, or `--no-flag`.
+ *   A boolean global flag takes only `--flag=false`, because the word after it can be the command.
+ * - Short flags are `-x`, `-x=value`, `-xvalue` (a flag with a value) or `-abc` (boolean flags).
+ *   `-x=` gives the empty text. The rules are the same before and after the command.
+ * - The word `null` gives null in a field that takes null and takes no text.
  * - A repeated global flag with a value keeps the last value. A repeatable one (`--events`)
  *   collects its values, separated by commas.
  * - A negative number is a value, not a flag. `--` ends the flags.
@@ -25,13 +29,15 @@
  *   `errors` list holds the texts of the same records, in the same order.
  */
 
-import { errorMessage } from "@mark1russell7/text";
+import { readAtFile } from "./at-file.js";
 import {
   convertList,
   convertValue,
   fieldsOf,
+  isBooleanType,
+  itemTypeAt,
   listedProblem,
-  mergeValue,
+  ownValue,
   toCamel,
   toKebab,
   type CLIMeta,
@@ -99,6 +105,13 @@ export interface ParseOptions {
  * - `FILE_NOT_READ`: the file of a value `@<file>` cannot be read.
  * - `GIVEN_TWICE`: a field has a value from an argument and from a flag.
  * - `EXTRA_ARGUMENTS`: arguments that no positional field takes.
+ *
+ * A program of `createProcedureCli()` adds four kinds after the parse. The parse never gives them:
+ *
+ * - `UNKNOWN_COMMAND`: no command and no group has the path.
+ * - `BAD_FORMAT`: the value of `--format` is not an output format.
+ * - `BAD_DATA`: the value of `--data` is not a JSON object, or its file cannot be read.
+ * - `INVALID_INPUT`: the schema or the client refuses the input, or an argument is missing.
  */
 export const PARSE_PROBLEM_CODES = [
   "UNKNOWN_GLOBAL",
@@ -109,9 +122,13 @@ export const PARSE_PROBLEM_CODES = [
   "FILE_NOT_READ",
   "GIVEN_TWICE",
   "EXTRA_ARGUMENTS",
+  "UNKNOWN_COMMAND",
+  "BAD_FORMAT",
+  "BAD_DATA",
+  "INVALID_INPUT",
 ] as const;
 
-/** The kind of a problem of a parse: one of `PARSE_PROBLEM_CODES`. */
+/** The kind of a problem of a command line: one of `PARSE_PROBLEM_CODES`. */
 export type ParseProblemCode = (typeof PARSE_PROBLEM_CODES)[number];
 
 /** One problem of a parse, as a record. */
@@ -127,7 +144,7 @@ export interface ParseProblem {
 }
 
 /** This function makes a problem record. */
-function problemOf(code: ParseProblemCode, message: string, flag?: string, field?: string): ParseProblem {
+export function problemOf(code: ParseProblemCode, message: string, flag?: string, field?: string): ParseProblem {
   return { code, flag, field, message };
 }
 
@@ -179,57 +196,72 @@ export function findChildren<T extends CommandLike>(procedures: readonly T[], pa
   return procedures.filter((p) => p.path.length > path.length && path.every((seg, i) => seg === p.path[i]));
 }
 
-interface FlagSpec {
+/** The flag of one field of a command. */
+export interface FlagSpec {
+  /** The name of the field */
   field: string;
+  /** The type of the field */
   type: FieldType;
   /** The text between the items of an array field in one flag value */
   separator?: string | undefined;
 }
 
-interface ProcedureFlags {
+/** The flags that a command declares, from `procedureFlags()`. */
+export interface ProcedureFlags {
+  /** The flags by each long name, without "--" */
   long: Map<string, FlagSpec>;
+  /** The flags by their short letter */
   short: Map<string, FlagSpec>;
   /** The field types by field name */
   fields: Map<string, FieldType>;
   /** True when the schema has readable fields: then an unknown flag is an error */
   typed: boolean;
+  /** The CLI metadata of the command */
   meta: CLIMeta;
 }
+
+/** A name that no flag sets: an assignment to it changes the prototype of an object. */
+const PROTOTYPE_NAME = "__proto__";
 
 /**
  * The flags a procedure declares: each field of its input schema (camelCase and kebab-case
  * names), and the short letters, the more names and the separators of its metadata. A name of a
- * field is always the flag of that field: an alias does not replace it.
+ * field is always the flag of that field: an alias or the kebab-case name of another field does
+ * not replace it. A field `__proto__` has no flag.
  */
 export function procedureFlags(procedure: CommandLike | undefined): ProcedureFlags {
   const meta = (procedure?.metadata ?? {}) as CLIMeta;
   const schemaFields = procedure ? fieldsOf(procedure) : [];
-  const fields = new Map(schemaFields.map((field) => [field.name, field.fieldType]));
+  const fields = new Map(schemaFields.filter((field) => field.name !== PROTOTYPE_NAME).map((field) => [field.name, field.fieldType]));
   const long = new Map<string, FlagSpec>();
   const short = new Map<string, FlagSpec>();
 
-  const addLong = (field: string): void => {
+  const specOf = (field: string): FlagSpec => {
     const type = fields.get(field) ?? ANY;
-    const separator = type.kind === "array" ? meta.separators?.[field] : undefined;
-    const spec: FlagSpec = separator ? { field, type, separator } : { field, type };
-    long.set(field, spec);
-    long.set(toKebab(field), spec);
+    const separator = type.kind === "array" ? ownValue(meta.separators, field) : undefined;
+    return separator ? { field, type, separator } : { field, type };
   };
-  for (const field of fields.keys()) {
-    addLong(field);
-  }
+  /** The flag of a field that the metadata names. A field that is not in the schema gets one. */
+  const metaSpec = (field: string): FlagSpec => {
+    const known = long.get(field);
+    if (known) return known;
+    const spec = specOf(field);
+    long.set(field, spec);
+    if (!long.has(toKebab(field))) long.set(toKebab(field), spec);
+    return spec;
+  };
+  const specs = [...fields.keys()].map(specOf);
+  // The exact names go after the kebab-case names, so `dry-run` stays the flag of the field `dry-run`
+  for (const spec of specs) long.set(toKebab(spec.field), spec);
+  for (const spec of specs) long.set(spec.field, spec);
   for (const [field, letter] of Object.entries(meta.shorts ?? {})) {
-    if (!long.has(field)) {
-      addLong(field);
-    }
-    short.set(letter, long.get(field)!);
+    if (field !== PROTOTYPE_NAME) short.set(letter, metaSpec(field));
   }
   for (const [field, names] of Object.entries(meta.aliases ?? {})) {
-    if (!long.has(field)) {
-      addLong(field);
-    }
+    if (field === PROTOTYPE_NAME) continue;
+    const spec = metaSpec(field);
     for (const name of names) {
-      if (!long.has(name)) long.set(name, long.get(field)!);
+      if (!long.has(name)) long.set(name, spec);
     }
   }
 
@@ -276,10 +308,44 @@ class TokenReader {
   }
 }
 
-/** Split "--name=value" (or "-n=value") into the name and the inline value */
+/** Split "--name=value" into the name and the inline value */
 function splitInline(body: string): { name: string; inline: string | undefined } {
   const eq = body.indexOf("=");
   return eq === -1 ? { name: body, inline: undefined } : { name: body.slice(0, eq), inline: body.slice(eq + 1) };
+}
+
+/** One letter of a token of short flags: whether it takes a value, and the function that reads it. */
+interface ShortFlag {
+  takesValue: boolean;
+  /** `alone` is false when more letters come after this one: then the next token is not its value */
+  read(label: string, inline: string | undefined, alone: boolean): void;
+}
+
+/**
+ * This function reads one token of short flags: `-x`, `-x=value`, `-xvalue` or `-abc`. The
+ * flags before the command and after it use it. A flag with a value takes the rest of the token,
+ * without one "=" at its start. `unknown` gets the first letter that is no flag, and its value.
+ */
+function readShortToken(
+  token: string,
+  find: (letter: string) => ShortFlag | undefined,
+  unknown: (letter: string, inline: string | undefined, first: boolean) => void
+): void {
+  for (let k = 1; k < token.length; k++) {
+    const letter = token[k]!;
+    const rest = token.slice(k + 1);
+    const inline = rest.startsWith("=") ? rest.slice(1) : undefined;
+    const flag = find(letter);
+    if (!flag) {
+      unknown(letter, inline, k === 1);
+      return;
+    }
+    if (flag.takesValue || inline !== undefined || rest === "") {
+      flag.read(`-${letter}`, inline ?? (rest === "" ? undefined : rest), true);
+      return;
+    }
+    flag.read(`-${letter}`, undefined, false);
+  }
 }
 
 /** Read one global flag. Returns a problem, or undefined. */
@@ -297,7 +363,7 @@ function readGlobal(
       return problemOf("NEEDS_VALUE", `${label} needs a value`, label, name);
     }
     // A repeatable flag (--events) collects its values, separated by commas
-    const previous = globals[name];
+    const previous = ownValue(globals, name);
     globals[name] = flag.repeatable && typeof previous === "string" ? `${previous},${value}` : value;
     return undefined;
   }
@@ -308,9 +374,51 @@ function readGlobal(
   return undefined;
 }
 
+/** This function gives a global flag as the flag of a letter. */
+function shortGlobal(flag: GlobalFlag, reader: TokenReader, globals: Globals, problems: ParseProblem[]): ShortFlag {
+  return {
+    takesValue: flag.takesValue,
+    read: (label, inline) => {
+      const problem = readGlobal(flag, label, inline, reader, globals);
+      if (problem) problems.push(problem);
+    },
+  };
+}
+
+/** This function tells whether the first flag of a token is a global flag. */
+function startsGlobal(flags: readonly GlobalFlag[], token: string): boolean {
+  return token.startsWith("--")
+    ? findGlobalFlag(flags, splitInline(token.slice(2)).name, false) !== undefined
+    : findGlobalFlag(flags, token[1] ?? "", true) !== undefined;
+}
+
+/** This function reads the token of the reader as global flags. A flag that is not global is a problem. */
+function readGlobalToken(flags: readonly GlobalFlag[], reader: TokenReader, globals: Globals, problems: ParseProblem[]): void {
+  const token = reader.current!;
+  const unknown = (label: string): void => {
+    problems.push(problemOf("UNKNOWN_GLOBAL", `Unknown option before the command: ${token}`, label));
+  };
+  if (!token.startsWith("--")) {
+    const find = (letter: string): ShortFlag | undefined => {
+      const flag = findGlobalFlag(flags, letter, true);
+      return flag && shortGlobal(flag, reader, globals, problems);
+    };
+    readShortToken(token, find, (letter, _inline, first) => unknown(first ? `-${splitInline(token.slice(1)).name}` : `-${letter}`));
+    return;
+  }
+  const { name, inline } = splitInline(token.slice(2));
+  const flag = findGlobalFlag(flags, name, false);
+  if (!flag) {
+    unknown(`--${name}`);
+    return;
+  }
+  const problem = readGlobal(flag, `--${name}`, inline, reader, globals);
+  if (problem) problems.push(problem);
+}
+
 /**
- * This function reads the global flags before the command path. It needs no procedures: `mark`
- * reads them before it loads the procedures (`--version`, `--server`, `-i`).
+ * This function reads the global flags before the command path. It needs no procedures, so a
+ * program can read them before it loads the procedures.
  */
 export function parseLeadingGlobals(
   argv: readonly string[],
@@ -325,17 +433,7 @@ export function parseLeadingGlobals(
     if (!isFlag(token) || token === "--") {
       break;
     }
-    const isLong = token.startsWith("--");
-    const { name, inline } = splitInline(token.slice(isLong ? 2 : 1));
-    const flag = isLong || name.length === 1 ? findGlobalFlag(options.globals, name, !isLong) : undefined;
-    if (!flag) {
-      problems.push(problemOf("UNKNOWN_GLOBAL", `Unknown option before the command: ${token}`, isLong ? `--${name}` : `-${name}`));
-      continue;
-    }
-    const problem = readGlobal(flag, isLong ? `--${name}` : `-${name}`, inline, reader, globals);
-    if (problem) {
-      problems.push(problem);
-    }
+    readGlobalToken(options.globals, reader, globals, problems);
   }
 
   const rest = argv.slice(reader.index);
@@ -348,20 +446,35 @@ export function parseLeadingGlobals(
 /**
  * The command path at the start of the tokens: the longest run of words that names a procedure
  * or a group of procedures. The first word is part of the path even when it names nothing (the
- * command is then unknown).
+ * command is then unknown). The function gives the path and the tokens after it.
  *
- * A procedure can also be a group: `fs read` and `fs read json` are both procedures (roadmap
- * CLI-75). The words go on while a longer path can match, and the path is the longest one that
- * names a procedure. Thus `fs read json` names `fs.read.json`, and `fs read notes.txt` names
- * `fs.read` with the argument `notes.txt`.
+ * A procedure can also be a group: `fs read` and `fs read json` are both procedures. The words go
+ * on while a longer path can match, and the path is the longest one that names a procedure. Thus
+ * `fs read json` names `fs.read.json`, and `fs read notes.txt` names `fs.read` with the argument
+ * `notes.txt`.
+ *
+ * A global flag can be between two words of a group, as in `tool job --json status`. After a word
+ * that names a procedure, a flag is for that procedure.
  */
-function readPath(tokens: readonly string[], procedures: readonly CommandLike[]): string[] {
+function readPath(
+  tokens: readonly string[],
+  procedures: readonly CommandLike[],
+  globalFlags: readonly GlobalFlag[],
+  globals: Globals,
+  problems: ParseProblem[]
+): { path: string[]; tokens: readonly string[] } {
   const path: string[] = [];
-  // The length of the longest path that names a procedure
+  const reader = new TokenReader(tokens);
+  // The length of the longest path that names a procedure, and the index of the token after it
   let named = 0;
-  for (const token of tokens) {
-    if (isFlag(token) || token === "--") {
-      break;
+  let end = 0;
+  for (; reader.index < tokens.length; reader.index++) {
+    const token = reader.current!;
+    if (token === "--") break;
+    if (isFlag(token)) {
+      if (named > 0 || path.length === 0 || !startsGlobal(globalFlags, token)) break;
+      readGlobalToken(globalFlags, reader, globals, problems);
+      continue;
     }
     const testPath = [...path, token];
     const procedure = findProcedure(procedures, testPath) !== undefined;
@@ -370,12 +483,16 @@ function readPath(tokens: readonly string[], procedures: readonly CommandLike[])
       break;
     }
     path.push(token);
-    if (procedure) named = path.length;
+    if (procedure) {
+      named = path.length;
+      end = reader.index + 1;
+    }
     if (!group) {
+      reader.index++;
       break;
     }
   }
-  return named > 0 ? path.slice(0, named) : path;
+  return named > 0 ? { path: path.slice(0, named), tokens: tokens.slice(end) } : { path, tokens: tokens.slice(reader.index) };
 }
 
 /** The start of a command line: the globals before the command, the path and the other tokens. */
@@ -411,8 +528,230 @@ function readStart(argv: readonly string[], procedures: readonly CommandLike[], 
       return { globals: {}, problems: [], path: [...defaultCommand], tokens: argv, defaulted: true };
     }
   }
-  const path = readPath(rest, procedures);
-  return { globals, problems, path, tokens: rest.slice(path.length), defaulted: false };
+  const { path, tokens } = readPath(rest, procedures, options.globals, globals, problems);
+  return { globals, problems, path, tokens, defaulted: false };
+}
+
+/** A converted value, or no value: the problem is then in the list of the parse. */
+type Read = { ok: true; value: unknown } | { ok: false };
+
+/** The parse of the tokens after the command path: the flags first, then the arguments. */
+class InputReader {
+  readonly input: Record<string, unknown> = {};
+  readonly #flags: ProcedureFlags;
+  readonly #procedure: CommandLike | undefined;
+  /** The name of the command in the messages */
+  readonly #command: string;
+  readonly #start: CommandStart;
+  readonly #options: ParseOptions;
+  readonly #reader: TokenReader;
+  readonly #fromFlag = new Set<string>();
+  /** The lists and the records that this parse made. The values of a repeated flag go into them. */
+  readonly #owned = new Set<unknown>();
+
+  constructor(procedure: CommandLike | undefined, command: string, start: CommandStart, options: ParseOptions) {
+    this.#flags = procedureFlags(procedure);
+    this.#procedure = procedure;
+    this.#command = command;
+    this.#start = start;
+    this.#options = options;
+    this.#reader = new TokenReader(start.tokens);
+  }
+
+  #problem(code: ParseProblemCode, message: string, flag?: string, field?: string): void {
+    this.#start.problems.push(problemOf(code, message, flag, field));
+  }
+
+  /** The conversion of a value, after the read of `@<file>`. A separator splits a list. */
+  #convert(raw: string, type: FieldType, label: string, field: string, place = 0, separator?: string): Read {
+    const { readFile, checkValues } = this.#options;
+    let text = raw;
+    if (readFile && !isBooleanType(type)) {
+      const read = readAtFile(raw, label, readFile);
+      if (!read.ok) {
+        this.#problem("FILE_NOT_READ", read.error, flagOf(label), field);
+        return { ok: false };
+      }
+      text = read.text;
+    }
+    const converted = separator ? convertList(text, type, separator, label, place) : convertValue(text, type, label, place);
+    const problem = !converted.ok ? converted.error : checkValues ? listedProblem(converted.value, type, label, place) : undefined;
+    if (problem !== undefined) {
+      this.#problem("BAD_VALUE", problem, flagOf(label), field);
+      return { ok: false };
+    }
+    return converted;
+  }
+
+  /** Put the value of a flag into the input. The values of a repeated list or record flag add up. */
+  #setField(spec: FlagSpec, raw: string, label: string): void {
+    const { field, type } = spec;
+    const previous = ownValue(this.input, field);
+    const place = Array.isArray(previous) ? previous.length : 0;
+    const converted = this.#convert(raw, type, label, field, place, spec.separator);
+    if (!converted.ok) {
+      return;
+    }
+    const value = converted.value;
+    this.#fromFlag.add(field);
+    if (type.kind === "array" && Array.isArray(value)) {
+      // One list takes the values of all the flags: a copy for each flag costs quadratic time
+      const list: unknown[] = Array.isArray(previous) && this.#owned.has(previous) ? previous : this.#own([]);
+      for (const item of value) list.push(item);
+      this.input[field] = list;
+      return;
+    }
+    if (type.kind === "record" && value && typeof value === "object") {
+      const record = previous && this.#owned.has(previous) ? previous : this.#own({});
+      // An assignment to the key `__proto__` changes the prototype: a definition does not
+      for (const [key, one] of Object.entries(value)) {
+        Object.defineProperty(record, key, { value: one, writable: true, enumerable: true, configurable: true });
+      }
+      this.input[field] = record;
+      return;
+    }
+    this.input[field] = value;
+  }
+
+  #own<T>(value: T): T {
+    this.#owned.add(value);
+    return value;
+  }
+
+  /** Read the flag of a field. */
+  #readFlag(spec: FlagSpec, label: string, inline: string | undefined): void {
+    if (isBooleanType(spec.type)) {
+      this.#setField(spec, this.#reader.takeBoolean(inline) ?? "true", label);
+      return;
+    }
+    const value = this.#reader.takeValue(inline);
+    if (value === undefined) {
+      this.#problem("NEEDS_VALUE", `${label} needs a value`, label, spec.field);
+      return;
+    }
+    this.#setField(spec, value, label);
+  }
+
+  /** A flag that neither the procedure nor the globals have */
+  #readOther(name: string, label: string, inline: string | undefined): void {
+    const field = toCamel(name);
+    if (this.#procedure && !this.#flags.typed && field !== PROTOTYPE_NAME) {
+      // The schema has no readable fields: pass the flag through, as JSON or text
+      const value = this.#reader.takeValue(inline);
+      this.#setField({ field, type: ANY }, value ?? "true", label);
+      return;
+    }
+    const where = this.#start.path.length > 0 ? ` for ${this.#command}` : "";
+    this.#problem("UNKNOWN_FLAG", `Unknown option${where}: ${label}`, label);
+  }
+
+  /** Read a token `--name`, `--name=value` or `--no-name`. */
+  #readLong(token: string): void {
+    const { name, inline } = splitInline(token.slice(2));
+    const label = `--${name}`;
+    const spec = this.#flags.long.get(name);
+    if (spec) {
+      this.#readFlag(spec, label, inline);
+      return;
+    }
+    // --no-<flag> sets a boolean field to false
+    const negated = name.startsWith("no-") ? this.#flags.long.get(name.slice(3)) : undefined;
+    if (negated && isBooleanType(negated.type)) {
+      if (inline !== undefined) this.#problem("TAKES_NO_VALUE", `${label} takes no value`, label, negated.field);
+      else this.#setField(negated, "false", label);
+      return;
+    }
+    const global = findGlobalFlag(this.#options.globals, name, false);
+    if (!global) {
+      this.#readOther(name, label, inline);
+      return;
+    }
+    const problem = readGlobal(global, label, inline, this.#reader, this.#start.globals);
+    if (problem) this.#start.problems.push(problem);
+  }
+
+  /** The short flag of a letter: of the procedure first, then of the program. */
+  #shortFlag(letter: string): ShortFlag | undefined {
+    const spec = this.#flags.short.get(letter);
+    if (spec) {
+      return {
+        takesValue: !isBooleanType(spec.type),
+        read: (label, inline, alone) => (alone ? this.#readFlag(spec, label, inline) : this.#setField(spec, "true", label)),
+      };
+    }
+    const global = findGlobalFlag(this.#options.globals, letter, true);
+    return global && shortGlobal(global, this.#reader, this.#start.globals, this.#start.problems);
+  }
+
+  /** Read a token of short flags. */
+  #readShort(token: string): void {
+    readShortToken(
+      token,
+      (letter) => this.#shortFlag(letter),
+      (letter, inline, first) => {
+        if (first && (token.length === 2 || inline !== undefined)) this.#readOther(letter, `-${letter}`, inline);
+        else this.#problem("UNKNOWN_FLAG", `Unknown option -${letter} in ${token}`, `-${letter}`);
+      }
+    );
+  }
+
+  /** Read all the flags. The function gives the other tokens: the arguments. */
+  readFlags(): string[] {
+    const reader = this.#reader;
+    const positionals: string[] = [];
+    let onlyPositionals = false;
+    for (; reader.index < reader.tokens.length; reader.index++) {
+      const token = reader.current!;
+      if (onlyPositionals || !isFlag(token)) positionals.push(token);
+      else if (token === "--") onlyPositionals = true;
+      else if (token.startsWith("--")) this.#readLong(token);
+      else this.#readShort(token);
+    }
+    return positionals;
+  }
+
+  /**
+   * Put the arguments into the positional fields, in order. A last array field takes the rest.
+   * The function gives the arguments that no field takes.
+   */
+  readArguments(positionals: readonly string[]): string[] {
+    if (!this.#procedure) return [...positionals];
+    const names = (this.#flags.meta.args ?? []).filter((field) => field !== PROTOTYPE_NAME);
+    let next = 0;
+    for (const [k, field] of names.entries()) {
+      if (next >= positionals.length) break;
+      const type = this.#flags.fields.get(field) ?? ANY;
+      const many = type.kind === "array" && k === names.length - 1;
+      const texts = many ? positionals.slice(next) : [positionals[next]!];
+      next += texts.length;
+      if (this.#fromFlag.has(field)) {
+        const flag = `--${toKebab(field)}`;
+        this.#problem("GIVEN_TWICE", `${field} is given twice: as an argument and as ${flag}`, flag, field);
+        continue;
+      }
+      const converted = many ? this.#convertItems(texts, type, field) : this.#convert(texts[0]!, type, field, field);
+      if (converted.ok) this.input[field] = converted.value;
+    }
+    const extra = positionals.slice(next);
+    if (extra.length > 0) {
+      this.#problem("EXTRA_ARGUMENTS", `Unexpected argument${extra.length > 1 ? "s" : ""} for ${this.#command}: ${extra.join(" ")}`);
+    }
+    return extra;
+  }
+
+  /**
+   * Each argument of a last array field is one item, also when there is only one. Thus `[]` is an
+   * item and not an empty list.
+   */
+  #convertItems(texts: readonly string[], type: FieldType, field: string): Read {
+    const items: unknown[] = [];
+    for (const [place, text] of texts.entries()) {
+      const converted = this.#convert(text, itemTypeAt(type, place), field, field);
+      if (!converted.ok) return converted;
+      items.push(converted.value);
+    }
+    return { ok: true, value: items };
+  }
 }
 
 /**
@@ -426,224 +765,13 @@ export function parseCommandLine<T extends CommandLike>(
   procedures: readonly T[],
   options: ParseOptions
 ): ParsedCommandLine<T> {
-  const { name: program, globals: globalFlags, readFile } = options;
-  const { globals, problems, path, tokens, defaulted } = readStart(argv, procedures, options);
+  const start = readStart(argv, procedures, options);
+  const { globals, problems, path, defaulted } = start;
   // A person typed no command word for the default command, so no message names it
-  const command = defaulted ? program : `${program} ${path.join(" ")}`;
+  const command = defaulted ? options.name : `${options.name} ${path.join(" ")}`;
   const procedure = findProcedure(procedures, path);
-  const flags = procedureFlags(procedure);
-  const input: Record<string, unknown> = {};
-  const fromFlag = new Set<string>();
-  const positionals: string[] = [];
-
-  /** The text of a value: the text of a file for `@<file>`, when the options can read files. */
-  const expandAtFile = (text: string, label: string, field: string | undefined): string | undefined => {
-    if (!readFile || !text.startsWith("@") || text.length < 2) {
-      return text;
-    }
-    if (text.startsWith("@@")) {
-      return text.slice(1);
-    }
-    try {
-      return readFile(text.slice(1));
-    } catch (error) {
-      const message = `${label}: cannot read ${text.slice(1)}: ${errorMessage(error)}`;
-      problems.push(problemOf("FILE_NOT_READ", message, flagOf(label), field));
-      return undefined;
-    }
-  };
-
-  /** The conversion of a value, after `expandAtFile()`. A problem goes to `problems`. A separator splits a list. */
-  const convert = (
-    raw: string,
-    type: FieldType,
-    label: string,
-    field: string | undefined,
-    separator?: string
-  ): { ok: true; value: unknown } | { ok: false } => {
-    const text = type.kind === "boolean" ? raw : expandAtFile(raw, label, field);
-    if (text === undefined) {
-      return { ok: false };
-    }
-    const converted = separator ? convertList(text, type, separator, label) : convertValue(text, type, label);
-    const problem = !converted.ok ? converted.error : options.checkValues ? listedProblem(converted.value, type, label) : undefined;
-    if (problem !== undefined) {
-      problems.push(problemOf("BAD_VALUE", problem, flagOf(label), field));
-      return { ok: false };
-    }
-    return converted;
-  };
-
-  const setField = (spec: FlagSpec, raw: string, label: string): void => {
-    const converted = convert(raw, spec.type, label, spec.field, spec.separator);
-    if (!converted.ok) {
-      return;
-    }
-    input[spec.field] = mergeValue(input[spec.field], converted.value, spec.type);
-    fromFlag.add(spec.field);
-  };
-
-  /** Read one procedure flag. Returns false when the procedure does not declare it. */
-  const readProcedureFlag = (
-    spec: FlagSpec | undefined,
-    label: string,
-    inline: string | undefined,
-    reader: TokenReader
-  ): boolean => {
-    if (!spec) {
-      return false;
-    }
-    if (spec.type.kind === "boolean") {
-      setField(spec, reader.takeBoolean(inline) ?? "true", label);
-      return true;
-    }
-    const value = reader.takeValue(inline);
-    if (value === undefined) {
-      problems.push(problemOf("NEEDS_VALUE", `${label} needs a value`, label, spec.field));
-      return true;
-    }
-    setField(spec, value, label);
-    return true;
-  };
-
-  /** A flag that neither the procedure nor the globals have */
-  const readOther = (name: string, label: string, inline: string | undefined, reader: TokenReader): void => {
-    if (procedure && !flags.typed) {
-      // The schema has no readable fields: pass the flag through, as JSON or text
-      const value = reader.takeValue(inline);
-      setField({ field: toCamel(name), type: ANY }, value ?? "true", label);
-      return;
-    }
-    const where = path.length > 0 ? ` for ${command}` : "";
-    problems.push(problemOf("UNKNOWN_FLAG", `Unknown option${where}: ${label}`, label));
-  };
-
-  const reader = new TokenReader(tokens);
-  let onlyPositionals = false;
-
-  for (; reader.index < tokens.length; reader.index++) {
-    const token = reader.current!;
-
-    if (onlyPositionals || !isFlag(token)) {
-      positionals.push(token);
-      continue;
-    }
-    if (token === "--") {
-      onlyPositionals = true;
-      continue;
-    }
-
-    if (token.startsWith("--")) {
-      const { name, inline } = splitInline(token.slice(2));
-      const label = `--${name}`;
-      if (readProcedureFlag(flags.long.get(name), label, inline, reader)) {
-        continue;
-      }
-      // --no-<flag> sets a boolean field to false
-      const negated = name.startsWith("no-") ? flags.long.get(name.slice(3)) : undefined;
-      if (negated?.type.kind === "boolean") {
-        if (inline !== undefined) {
-          problems.push(problemOf("TAKES_NO_VALUE", `${label} takes no value`, label, negated.field));
-        } else {
-          setField(negated, "false", label);
-        }
-        continue;
-      }
-      const global = findGlobalFlag(globalFlags, name, false);
-      if (global) {
-        const problem = readGlobal(global, label, inline, reader, globals);
-        if (problem) problems.push(problem);
-        continue;
-      }
-      readOther(name, label, inline, reader);
-      continue;
-    }
-
-    // Short flags: "-x", "-x=value", "-xvalue" (a flag with a value), or "-abc" (boolean flags)
-    const { name: body, inline } = splitInline(token.slice(1));
-    for (let k = 0; k < body.length; k++) {
-      const letter = body[k]!;
-      const label = `-${letter}`;
-      const last = k === body.length - 1;
-      const attached = last ? inline : body.slice(k + 1);
-      const spec = flags.short.get(letter);
-      const global = spec ? undefined : findGlobalFlag(globalFlags, letter, true);
-      const takesValue = spec ? spec.type.kind !== "boolean" : global?.takesValue === true;
-
-      if (!spec && !global) {
-        if (body.length === 1) {
-          readOther(letter, label, inline, reader);
-        } else {
-          problems.push(problemOf("UNKNOWN_FLAG", `Unknown option ${label} in ${token}`, label));
-        }
-        break;
-      }
-      if (takesValue || last) {
-        // The rest of the token (or the next token) is the value of this flag
-        if (spec) {
-          readProcedureFlag(spec, label, attached === "" ? undefined : attached, reader);
-        } else {
-          const problem = readGlobal(global!, label, attached === "" ? undefined : attached, reader, globals);
-          if (problem) problems.push(problem);
-        }
-        break;
-      }
-      if (spec) {
-        setField(spec, "true", label);
-      } else {
-        globals[global!.long] = true;
-      }
-    }
-  }
-
-  // Positional fields take the arguments in order; a last array field takes the rest
-  const positionalFields = flags.meta.args ?? [];
-  let next = 0;
-  if (procedure) {
-    positionalFields.forEach((field, k) => {
-      if (next >= positionals.length) {
-        return;
-      }
-      const type = flags.fields.get(field) ?? ANY;
-      const many = type.kind === "array" && k === positionalFields.length - 1;
-      const texts = many ? positionals.slice(next) : [positionals[next]!];
-      next += texts.length;
-      if (fromFlag.has(field)) {
-        problems.push(problemOf("GIVEN_TWICE", `${field} is given twice: as an argument and as --${toKebab(field)}`, `--${toKebab(field)}`, field));
-        return;
-      }
-      let value: unknown;
-      // Each argument of a last array field is one item, also when there is only one. Before, one
-      // argument was converted as the whole array, so `[]` gave no item and `["a","b"]` two.
-      if (many) {
-        const items: unknown[] = [];
-        for (const text of texts) {
-          const converted = convert(text, type.item ?? ANY, field, field);
-          if (!converted.ok) {
-            return;
-          }
-          items.push(converted.value);
-        }
-        value = items;
-      } else {
-        const converted = convert(texts[0]!, type, field, field);
-        if (!converted.ok) {
-          return;
-        }
-        value = converted.value;
-      }
-      input[field] = value;
-    });
-  }
-  const extraArguments = positionals.slice(next);
-  if (procedure && extraArguments.length > 0) {
-    problems.push(
-      problemOf(
-        "EXTRA_ARGUMENTS",
-        `Unexpected argument${extraArguments.length > 1 ? "s" : ""} for ${command}: ${extraArguments.join(" ")}`
-      )
-    );
-  }
-
-  return { path, defaulted, procedure, input, globals, extraArguments, errors: problems.map((problem) => problem.message), problems };
+  const reader = new InputReader(procedure, command, start, options);
+  const positionals = reader.readFlags();
+  const extraArguments = reader.readArguments(positionals);
+  return { path, defaulted, procedure, input: reader.input, globals, extraArguments, errors: problems.map((problem) => problem.message), problems };
 }

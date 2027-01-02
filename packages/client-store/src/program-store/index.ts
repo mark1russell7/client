@@ -3,6 +3,8 @@
  */
 
 export type { ProgramStore, ProgramWriteOptions, StoredProgram } from "./types.js";
+export type { StoredProgramFacts } from "./record.js";
+export { storedProgram } from "./record.js";
 export { checkStoredProgram, storedProgramVersion } from "./types.js";
 export { MemoryProgramStore } from "./memory.js";
 export { FileProgramStore } from "./file.js";

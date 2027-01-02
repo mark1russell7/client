@@ -68,6 +68,11 @@
  * - The leader reads all the entries of a snapshot at one time, and the new tab keeps all the chunks
  *   until the last one. Thus a snapshot is for a local copy that fits in the memory of a tab.
  * - `snapshot.chunk` counts the entries of a message, not its bytes: large items give large messages.
+ * - Each tab remembers the last write of `rememberedWrites` ids, with its value. When a tab forgot an id, a late message
+ *   with an older write of that id replaces the newer value.
+ * - Each tab keeps two numbers for each tab that it got a batch from, until it closes. Each batch has these numbers.
+ * - In the single mode, each tab runs its own sync. The tabs do not see each other, and the queue of one tab replaces
+ *   the queue of another tab in the same store. Give each tab its own queue store there.
  * - A `TabCoordinator` and a `TabGroup` of one collection do not see each other. When tabs of both
  *   releases are open, two tabs lead the collection. Give the group a new queue store, or close
  *   the tabs of the older release first.
@@ -86,7 +91,8 @@ import type {
 import { StorageListeners, reportListenerError, type ListenerErrorHandler } from "@procedures/collections";
 import { optionalMs, realClock, type Cancel, type Clock, type Duration } from "@procedures/client/browser";
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
-import { HybridStorage, type HybridStorageOptions, type LocalCopyStorage } from "./hybrid.js";
+import { DEFAULT_SYNC_ORIGIN, HybridStorage, type HybridStorageOptions, type LocalCopyStorage } from "./hybrid.js";
+import { sameValue } from "./same-value.js";
 import type { SyncError, SyncStatus } from "./types.js";
 
 /** The signal that stops a lock request that waits. The `AbortSignal` of a browser fits it. */
@@ -175,7 +181,15 @@ export interface TabCoordinatorOptions<T> {
   snapshot?: boolean | TabSnapshotOptions;
 
   /**
-   * The lock manager. `null` sets the single mode.
+   * The largest number of ids for which the tab remembers the last write, 1 or more. The tab uses it to put two writes
+   * of one id in their order. Give a larger number when the tabs write more ids than this in a short time.
+   * @default 10000
+   */
+  rememberedWrites?: number;
+
+  /**
+   * The lock manager. `null` sets the single mode. In the single mode, give each tab its own queue store. The tabs do
+   * not see each other there, and the queue of one tab replaces the queue of another tab in the same store.
    * @default `navigator.locks`, when the browser has it
    */
   locks?: TabLockManagerLike | null;
@@ -269,6 +283,8 @@ export interface TabCollectionOptions<T> {
 
   /** The snapshot for a new tab (roadmap CLI-66), as the option `snapshot` of a `TabCoordinator`. @default false */
   snapshot?: boolean | TabSnapshotOptions;
+  /** The largest number of ids for which the tab remembers the last write, as for a `TabCoordinator`. @default 10000 */
+  rememberedWrites?: number;
 }
 
 /** The options of a `TabGroup` (roadmap CLI-64). */
@@ -372,8 +388,9 @@ interface SentBatch<T> {
    */
   readonly applied?: SnapshotSeqs | undefined;
   /**
-   * The time of the batch (`Date.now()`). The tabs of a browser have one clock, so it gives the order of two writes when
-   * no tab had the write of the other one. A tab of an older release sends no time.
+   * The time of the batch: the `wallClock` of `hybrid`, or else `Date.now()`. The tabs of a browser have
+   * one clock. Thus it gives the order of two writes when no tab had the write of the other one. A tab of an older
+   * release sends no time.
    */
   readonly at?: number | undefined;
   /** True: the values of the leader for the ids that two tabs wrote at the same time. Many copies have them already. */
@@ -430,8 +447,8 @@ const SNAPSHOT_CHUNK = 500;
 const SNAPSHOT_TIMEOUT = 10_000;
 /** The largest number of renewals of the wait for a snapshot in the tab that holds the lock. */
 const SNAPSHOT_RENEWALS = 5;
-/** The largest number of ids for which a tab keeps the last writer. */
-const MAX_WRITERS = 10_000;
+/** The default of `rememberedWrites`. */
+const REMEMBERED_WRITES = 10_000;
 
 /** The fields of each message. A message of a `TabGroup` has `collection`, except `leader` for all the collections. */
 interface MessageBase {
@@ -722,6 +739,8 @@ export class TabGroup {
 interface CollectionSettings {
   /** The longest number of entries in a chunk, and the wait for a chunk. `want` is true with the option `snapshot`. */
   readonly snapshot: { readonly want: boolean; readonly chunk: number; readonly timeout: number };
+  /** The largest number of ids for which the tab remembers the last write. */
+  readonly rememberedWrites: number;
 }
 
 /** The options of the engine of a group. */
@@ -865,7 +884,12 @@ class GroupEngine {
   }
 
   close(): Promise<void> {
-    if (!this.closing) this.closing = this.shutDown();
+    if (!this.closing) {
+      // A role listener can call close() during the shutdown: it gets this promise
+      let end: (shutDown: Promise<void>) => void;
+      this.closing = new Promise<void>((resolve) => (end = resolve));
+      end!(this.shutDown());
+    }
     return this.closing;
   }
 
@@ -924,8 +948,14 @@ class GroupEngine {
       request = Promise.reject(error);
     }
     request.then(undefined, (error: unknown) => {
-      // The abort of close(), or a tab that leads already
-      if (this.closed || this.lease) return;
+      // The abort of close()
+      if (this.closed) return;
+      if (this.lease) {
+        // Another page took the lock, with the option `steal` of the Web Locks API
+        this.onError(error);
+        this.loseLock();
+        return;
+      }
       // The lock manager refused the request: this tab runs the sync alone
       this.onError(error);
       this.stopChannel();
@@ -977,7 +1007,19 @@ class GroupEngine {
     }
     this.stepDown();
     this.setRole("follower");
-    // The lock callback then asks for the lock again after the backoff
+    this.endHold();
+  }
+
+  /** This method runs when the lock went to another page. Each collection becomes a follower, and the tab asks for the lock again. */
+  private loseLock(): void {
+    this.stepDown();
+    for (const member of [...this.members.values()]) member.stepDown();
+    this.setRole("follower");
+    this.endHold();
+  }
+
+  /** This method ends the hold of the lock. The lock callback then asks for the lock again after the backoff. */
+  private endHold(): void {
     const release = this.releaseLock;
     this.releaseLock = undefined;
     release?.();
@@ -1088,6 +1130,10 @@ class CollectionSync<T> implements TabCollection<T> {
   /** The origin of the `HybridStorage` and of the writes of the coordinator to the local copy. */
   private readonly tag: string;
   private readonly writeOptions: StorageWriteOptions;
+  /** The origin of the changes of the sync. */
+  private readonly syncOrigin: string;
+  /** The clock of the time of a batch: the tabs of a browser have one clock. */
+  private readonly wallClock: { now(): number };
   private readonly observers: StorageListeners<StorageChangeBatch<T>>;
   private readonly roleListeners: StorageListeners<TabRole>;
   private readonly statusListeners: StorageListeners<SyncStatus>;
@@ -1114,8 +1160,10 @@ class CollectionSync<T> implements TabCollection<T> {
   private capturing = false;
   /** The number of the last batch of this tab */
   private seq = 0;
-  /** The batches of this tab that no leader acknowledged, the oldest first */
+  /** The batches of this tab that no leader acknowledged, the oldest first. They hold one write of an id, the last one. */
   private outbox: SentBatch<T>[] = [];
+  /** The number of the last batch that went in the outbox with each id. The batch can be gone already. */
+  private readonly outboxOf = new Map<string, number>();
   /** The number of the last batch of each other tab that this tab copied */
   private readonly seen = new Map<string, number>();
   /** The number of the last batch of each other tab that the local copy of this tab holds (roadmap CLI-66) */
@@ -1125,6 +1173,9 @@ class CollectionSync<T> implements TabCollection<T> {
   private lastClear: Writer | undefined;
   /** The ids that two tabs wrote at the same time. The copies of the tabs can differ there until the leader sends its values. */
   private readonly contested = new Set<string>();
+  /** The stop of the wait before the next send of the contested values, and the number of the failed reads in a row */
+  private cancelSettle: Cancel | undefined;
+  private settleFailures = 0;
   /** The last write of an application to each id, in the order in which this tab got the batches, and the last clear. The oldest id is first. */
   private readonly lastWrites = new Map<string, LastWrite<T>>();
   private lastWriteClear: LastWrite<T> | undefined;
@@ -1158,6 +1209,8 @@ class CollectionSync<T> implements TabCollection<T> {
     this.settings = settings;
     this.tag = this.hybridOptions.origin ?? `tab-${group.id}`;
     this.writeOptions = { origin: this.tag };
+    this.syncOrigin = this.hybridOptions.syncOrigin ?? DEFAULT_SYNC_ORIGIN;
+    this.wallClock = this.hybridOptions.wallClock ?? Date;
     this.observers = new StorageListeners<StorageChangeBatch<T>>(group.onError);
     this.roleListeners = new StorageListeners<TabRole>(group.onError);
     this.statusListeners = new StorageListeners<SyncStatus>(group.onError);
@@ -1221,6 +1274,8 @@ class CollectionSync<T> implements TabCollection<T> {
     this.stopTap = undefined;
     this.cancelRetry?.();
     this.cancelRetry = undefined;
+    this.cancelSettle?.();
+    this.cancelSettle = undefined;
     this.cancelSnapshotWait?.();
     this.cancelSnapshotWait = undefined;
     this.snapshot = undefined;
@@ -1260,6 +1315,28 @@ class CollectionSync<T> implements TabCollection<T> {
     void this.takeLead(lease, announce).then((led) => {
       if (!led && !this.closed && this.group.lease === lease) this.group.afterFailedSetup(this, lease);
     });
+  }
+
+  /**
+   * This method runs when the lock of this tab went to another page: the collection becomes a follower again. Its
+   * storage sends its queue to the remote, or keeps it in the queue store. The new leader gets the next batches.
+   * A storage that still loads its queue closes at the end of its load.
+   */
+  stepDown(): void {
+    const hybrid = this.hybrid;
+    if (!hybrid) return;
+    this.hybrid = undefined;
+    this.stopStatus?.();
+    this.stopStatus = undefined;
+    // The observer of the follower starts before the capture stops: no change of the local copy goes between them
+    const stopLeader = this.stopTap;
+    this.stopTap = this.local.observe!((batch) => this.onFollowerBatch(batch));
+    stopLeader?.();
+    this.captured.clear();
+    this.announcedBy = undefined;
+    this.setRole("follower");
+    hybrid.close().catch((error: unknown) => this.group.onError(error));
+    this.hello();
   }
 
   /** This method stops the wait before the next try of the setup. */
@@ -1437,6 +1514,8 @@ class CollectionSync<T> implements TabCollection<T> {
     // The copy of this tab is now the copy that the other tabs get: a snapshot that waits ends without entries
     this.endSnapshot();
     this.setRole(role);
+    // A role listener can close the coordinator
+    if (this.closed) return;
     if (announce) this.post({ v: PROTOCOL, type: "leader", from: this.group.id });
     // The old leader can have died before it sent its values
     this.incoming = this.incoming.then(() => this.settleContested()).catch((error: unknown) => this.group.onError(error));
@@ -1560,13 +1639,51 @@ class CollectionSync<T> implements TabCollection<T> {
     this.noteWrites(this.group.id, batch);
     if (this.snapshot) this.noteOwn(changes, seq);
     this.observers.emit(changes);
-    const sent = this.post({ v: PROTOCOL, type: "changes", from: this.group.id, ...batch });
-    if (keep && (sent || !this.group.hasChannel)) this.outbox.push(batch);
+    const sent = this.send(batch);
+    if (keep && sent) this.enterOutbox(sent);
+  }
+
+  /**
+   * This method sends a batch of this tab. The channel refuses a whole message when one value does not clone, for example
+   * a function. Then the other changes go alone, and `onError` gets the ids of the refused changes.
+   *
+   * @returns The batch without the refused changes, or undefined when it has no change left
+   */
+  private send(batch: SentBatch<T>): SentBatch<T> | undefined {
+    if (this.post({ v: PROTOCOL, type: "changes", from: this.group.id, ...batch }) || !this.group.hasChannel) return batch;
+    const changes = batch.changes.filter(clones);
+    // The channel failed for another reason: the batch waits for the next leader
+    if (changes.length === batch.changes.length) return batch;
+    const ids = batch.changes.flatMap((change) => (change.type === "clear" || changes.includes(change) ? [] : [change.id]));
+    this.group.onError(new Error(`The other tabs and the remote do not get ${ids.map((id) => JSON.stringify(id)).join(", ")}: the value does not clone`));
+    return changes.length > 0 ? this.send({ ...batch, changes }) : undefined;
+  }
+
+  /** This method keeps a batch for the next leader. An older write of an id leaves the outbox when a newer one comes. */
+  private enterOutbox(batch: SentBatch<T>): void {
+    if (batch.changes.some((change) => change.type === "clear")) this.outbox = [];
+    if (this.outbox.length === 0) this.outboxOf.clear();
+    const again = new Map<number, Set<string>>();
+    for (const change of batch.changes) {
+      if (change.type === "clear") continue;
+      const older = this.outboxOf.get(change.id);
+      if (older !== undefined && older !== batch.seq) again.set(older, (again.get(older) ?? new Set()).add(change.id));
+      this.outboxOf.set(change.id, batch.seq);
+    }
+    if (again.size > 0) {
+      this.outbox = this.outbox.flatMap((older) => {
+        const ids = again.get(older.seq);
+        if (!ids) return [older];
+        const changes = older.changes.filter((change) => change.type === "clear" || !ids.has(change.id));
+        return changes.length > 0 ? [{ ...older, changes }] : [];
+      });
+    }
+    this.outbox.push(batch);
   }
 
   /** An own batch for the other tabs, with its time and the numbers of the batches that this tab had. */
   private batchOf(seq: number, changes: StorageChangeBatch<T>): SentBatch<T> {
-    const at = Date.now();
+    const at = this.wallClock.now();
     if (this.shared) return { seq, changes, applied: [...this.seen], at };
     const batch: SentBatch<T> = { seq, changes, applied: [...this.applied], at };
     this.noteWriter(this.group.id, batch);
@@ -1698,7 +1815,7 @@ class CollectionSync<T> implements TabCollection<T> {
    * that newer write already, or gets it next, so the older one must not replace it. A clear keeps the newer writes.
    */
   private withoutOlder(from: string, batch: SentBatch<T>): StorageChangeBatch<T> {
-    const origin = this.hybridOptions.syncOrigin ?? "sync";
+    const origin = this.syncOrigin;
     // The writer of a write that had this batch wrote after it: the two batches go in their order
     const wins = (last: LastWrite<T>): boolean => last.from !== from && (last.applied.get(from) ?? 0) < batch.seq && isAfter(last, from, batch);
     return batch.changes.flatMap((change): StorageChangeEvent<T>[] => {
@@ -1715,7 +1832,7 @@ class CollectionSync<T> implements TabCollection<T> {
     return changes.filter((change) => {
       if (change.type === "clear") return true;
       const value = values.get(change.id);
-      return change.type === "delete" ? value !== undefined : value === undefined || JSON.stringify(value) !== JSON.stringify(change.value);
+      return change.type === "delete" ? value !== undefined : value === undefined || !sameValue(value, change.value);
     });
   }
 
@@ -1727,7 +1844,7 @@ class CollectionSync<T> implements TabCollection<T> {
     const had = new Map(this.seen).set(this.group.id, this.seq);
     const applied = new Map(batch.applied ?? []);
     for (const [tab, seq] of applied) had.set(tab, Math.max(had.get(tab) ?? 0, seq));
-    const origin = this.hybridOptions.syncOrigin ?? "sync";
+    const origin = this.syncOrigin;
     for (const change of batch.changes) {
       if (change.origin === origin) continue;
       const write: LastWrite<T> = { from, seq: batch.seq, change, had, applied, at: batch.at };
@@ -1740,7 +1857,7 @@ class CollectionSync<T> implements TabCollection<T> {
       }
     }
     for (const id of this.lastWrites.keys()) {
-      if (this.lastWrites.size <= MAX_WRITERS) break;
+      if (this.lastWrites.size <= this.settings.rememberedWrites) break;
       this.lastWrites.delete(id);
     }
   }
@@ -1797,7 +1914,7 @@ class CollectionSync<T> implements TabCollection<T> {
       this.writers.set(change.id, writer);
     }
     for (const id of this.writers.keys()) {
-      if (this.writers.size <= MAX_WRITERS) break;
+      if (this.writers.size <= this.settings.rememberedWrites) break;
       this.writers.delete(id);
     }
   }
@@ -1810,9 +1927,18 @@ class CollectionSync<T> implements TabCollection<T> {
     while (this.contested.size > 0 && !this.closed && this.hybrid && this.currentRole === "leader") {
       const asked = [...this.contested].map((id) => [id, this.writers.get(id)] as const);
       this.contested.clear();
-      const values = await this.local.getBatch(asked.map(([id]) => id));
+      let values: Map<string, T>;
+      try {
+        values = await this.local.getBatch(asked.map(([id]) => id));
+      } catch (error) {
+        // The copies of the tabs still differ there: a later try sends the values
+        for (const [id] of asked) this.contested.add(id);
+        this.settleLater();
+        throw error;
+      }
+      this.settleFailures = 0;
       if (this.closed) return;
-      const origin = this.hybridOptions.syncOrigin ?? "sync";
+      const origin = this.syncOrigin;
       const changes: StorageChangeEvent<T>[] = [];
       for (const [id, writer] of asked) {
         const value = values.get(id);
@@ -1821,8 +1947,22 @@ class CollectionSync<T> implements TabCollection<T> {
         else changes.push(value === undefined ? { type: "delete", id, origin } : { type: "set", id, value, origin });
       }
       // The copy of this tab has the values already, so its observers get nothing
-      if (changes.length > 0) this.post({ v: PROTOCOL, type: "changes", from: this.group.id, ...this.batchOf(++this.seq, changes), settles: true });
+      if (changes.length > 0) this.send({ ...this.batchOf(++this.seq, changes), settles: true });
     }
+  }
+
+  /** This method sends the values of the contested ids again after the backoff, when the local copy refused the read. */
+  private settleLater(): void {
+    if (this.closed || this.cancelSettle) return;
+    this.settleFailures++;
+    const wait = backoffDelay(this.group.backoff, this.settleFailures, this.group.random);
+    const cancel = this.group.clock.after(wait, () => {
+      this.cancelSettle = undefined;
+      this.incoming = this.incoming.then(() => this.settleContested()).catch((error: unknown) => this.group.onError(error));
+    });
+    // The wait must not keep a Node process alive
+    cancel.unref?.();
+    this.cancelSettle = cancel;
   }
 
   /**
@@ -1967,7 +2107,7 @@ class CollectionSync<T> implements TabCollection<T> {
     seqs.delete(this.group.id);
     // A batch that the snapshot holds and that comes later is not new
     for (const [from, seq] of seqs) if (seq > (this.seen.get(from) ?? 0)) this.seen.set(from, seq);
-    const origin = this.hybridOptions.syncOrigin ?? "sync";
+    const origin = this.syncOrigin;
     this.incoming = this.incoming
       .then(async () => {
         if (this.closed) return;
@@ -2009,7 +2149,7 @@ class CollectionSync<T> implements TabCollection<T> {
  * The settings of the options of a collection.
  *
  * @throws TypeError for a local copy without `observe()`, an unknown `copy`, no `remote`, or a snapshot of a shared copy
- * @throws RangeError for a `snapshot.chunk` that is not a whole number of 1 or more
+ * @throws RangeError for a `snapshot.chunk` or a `rememberedWrites` that is not a whole number of 1 or more
  */
 function collectionSettings<T>(options: TabCollectionOptions<T>, owner: string): CollectionSettings {
   if (typeof options?.local?.observe !== "function") throw new TypeError(`${owner} needs a local copy with observe()`);
@@ -2025,7 +2165,11 @@ function collectionSettings<T>(options: TabCollectionOptions<T>, owner: string):
   if (!(Number.isSafeInteger(chunk) && chunk >= 1)) throw new RangeError(`snapshot.chunk must be a whole number of 1 or more, not ${chunk}`);
   const timeout = optionalMs(details.timeout, "snapshot.timeout") ?? SNAPSHOT_TIMEOUT;
   if (!(timeout > 0)) throw new RangeError(`snapshot.timeout must be a time of more than zero, not ${timeout} ms`);
-  return { snapshot: { want, chunk, timeout } };
+  const rememberedWrites = options.rememberedWrites ?? REMEMBERED_WRITES;
+  if (!(Number.isSafeInteger(rememberedWrites) && rememberedWrites >= 1)) {
+    throw new RangeError(`rememberedWrites must be a whole number of 1 or more, not ${rememberedWrites}`);
+  }
+  return { snapshot: { want, chunk, timeout }, rememberedWrites };
 }
 
 /**
@@ -2135,8 +2279,15 @@ function statusOf(status: PortableStatus): SyncStatus {
   };
 }
 
-const MODES: ReadonlySet<string> = new Set<NonNullable<SyncStatus["mode"]>>(["local-only", "write-through", "write-back", "remote-only"]);
-const OPERATIONS: ReadonlySet<string> = new Set<SyncError["operation"]>(["load", "push", "pull", "sync", "store"]);
+/** Each mode and each operation of a status. A record has each value of its type, so the compiler finds a new value that is not here. */
+const MODES: Readonly<Record<NonNullable<SyncStatus["mode"]>, true>> = {
+  "local-only": true,
+  "write-through": true,
+  "write-back": true,
+  "remote-only": true,
+  "read-only": true,
+};
+const OPERATIONS: Readonly<Record<SyncError["operation"], true>> = { load: true, push: true, pull: true, sync: true, store: true };
 
 /** True when a value is the status of a message. */
 function isPortableStatus(value: unknown): value is PortableStatus {
@@ -2145,13 +2296,13 @@ function isPortableStatus(value: unknown): value is PortableStatus {
   if (typeof status.connected !== "boolean" || typeof status.syncing !== "boolean" || !isSeq(status.pendingChanges)) return false;
   if (status.endpoint !== undefined && typeof status.endpoint !== "string") return false;
   if (status.lastSync !== undefined && typeof status.lastSync !== "number") return false;
-  if (status.mode !== undefined && !(typeof status.mode === "string" && MODES.has(status.mode))) return false;
+  if (status.mode !== undefined && !(typeof status.mode === "string" && Object.hasOwn(MODES, status.mode))) return false;
   if (status.error === undefined) return true;
   if (typeof status.error !== "object" || status.error === null) return false;
   const { operation, name, message, code } = status.error as { operation?: unknown; name?: unknown; message?: unknown; code?: unknown };
   return (
     typeof operation === "string" &&
-    OPERATIONS.has(operation) &&
+    Object.hasOwn(OPERATIONS, operation) &&
     typeof name === "string" &&
     typeof message === "string" &&
     (code === undefined || typeof code === "string" || typeof code === "number")
@@ -2178,6 +2329,16 @@ function globalChannelFactory(): TabChannelFactory | undefined {
 function globalAbortController(): (new () => { readonly signal: TabAbortSignalLike; abort(): void }) | undefined {
   const Controller = (globalThis as { AbortController?: new () => { readonly signal: TabAbortSignalLike; abort(): void } }).AbortController;
   return typeof Controller === "function" ? Controller : undefined;
+}
+
+/** True when the channel can clone a change. Without `structuredClone`, no change passes. */
+function clones(change: StorageChangeEvent<unknown>): boolean {
+  try {
+    structuredClone(change);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function isSeq(value: unknown): value is number {

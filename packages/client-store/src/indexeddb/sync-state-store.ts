@@ -57,8 +57,7 @@ export class IndexedDbSyncStateStore implements SyncStateStore {
    * @param options - The IndexedDB factory. The default is the `indexedDB` of the global scope.
    */
   constructor(name: string, options: IndexedDbOptions = {}) {
-    if (typeof name !== "string" || name === "") throw new TypeError("IndexedDbSyncStateStore needs the name of a database");
-    this.connection = new IdbStoreConnection(name, "state", {}, options.indexedDB);
+    this.connection = new IdbStoreConnection(name, "state", {}, options);
   }
 
   /** The name of the database. */
@@ -73,7 +72,9 @@ export class IndexedDbSyncStateStore implements SyncStateStore {
     });
   }
 
-  async write(change: SyncStateChange): Promise<void> {
+  async write(input: SyncStateChange): Promise<void> {
+    // The copy comes before the first wait: a later change of the caller does not go to the database
+    const change = structuredClone(input);
     await this.connection.run("readwrite", (store) => {
       if (change.reset) store.clear();
       const cursor: StateRecord = change.cursor === undefined ? { kind: "cursor" } : { kind: "cursor", cursor: change.cursor };

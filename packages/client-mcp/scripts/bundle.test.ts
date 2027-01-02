@@ -3,6 +3,7 @@
  * in a folder like the folder of npx. The test builds its own files, so it needs no `dist` of this package.
  */
 
+import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -44,6 +45,9 @@ async function withServer<T>(project: string, bundles: string, use: (client: Cli
   }
 }
 
+/** The range of the client in the manifest of this package. */
+const manifestRange = (): string => (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { peerDependencies: Record<string, string> }).peerDependencies["@procedures/client"]!;
+
 const resultText = (result: unknown): string => (result as { content: { text?: string }[] }).content.map(({ text }) => text ?? "").join("\n");
 
 beforeAll(async () => {
@@ -73,6 +77,24 @@ describe("the built files", () => {
       expect(text).toContain(`\n${name} ${version} (`);
       expect(text).toContain(license);
     }
+  });
+});
+
+describe("the module entry", () => {
+  /** The files that a file loads at its start: its static imports, at each depth. */
+  const loadedWith = (file: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(file)) return seen;
+    seen.add(file);
+    const text = readFileSync(join(folder, "dist", file), "utf8");
+    for (const [, path] of text.matchAll(/^(?:import|export)\s*(?:[^"';]*?from\s*)?"(\.{1,2}\/[^"]+)"/gm)) loadedWith(join(file, "..", path!), seen);
+    return seen;
+  };
+  const transportIn = (files: Iterable<string>): string[] => [...files].filter((file) => /class McpServerTransport\b|McpServerTransport = class/.test(readFileSync(join(folder, "dist", file), "utf8")));
+
+  it("loads no MCP transport: only a server loads it", () => {
+    expect(transportIn(loadedWith("index.js"))).toHaveLength(1);
+    expect(transportIn(loadedWith("module.js"))).toEqual([]);
+    expect(transportIn(loadedWith("register.js"))).toEqual([]);
   });
 });
 
@@ -161,6 +183,55 @@ describe("the checks of the build", () => {
 });
 
 describe("the start of the bin", () => {
+  it("names the two versions when the installed client is not the client of the server", () => {
+    const project = install("old-client", false);
+    const client = join(project, "node_modules", "@procedures", "client");
+    mkdirSync(client);
+    writeFileSync(join(client, "package.json"), JSON.stringify({ name: "@procedures/client", version: "0.1.2", type: "module", exports: "./index.js" }));
+    writeFileSync(join(client, "index.js"), "export const old = true;\n");
+    const run = spawnSync(process.execPath, [join(project, "node_modules", "@procedures", "mcp-server", "dist", "bin.js")], { cwd: project, encoding: "utf8", env: { MCP_BUNDLES: "@procedures/mcp-server" }, timeout: 20_000 });
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain("installed @procedures/client 0.1.2");
+    expect(run.stderr).toContain(`made for ${manifestRange()}`);
+  });
+
+  it("keeps stdout for the protocol when a tool writes with each method of the console", async () => {
+    const project = install("console", false);
+    writeFileSync(join(project, "tools.mjs"), `
+const any = { "~standard": { version: 1, vendor: "probe", validate: (value) => ({ value }) } };
+const talk = () => {
+  for (const name of ["log", "info", "debug", "dirxml", "group", "groupCollapsed"]) console[name]("stray " + name);
+  console.dir({ stray: "dir" });
+  console.table([{ stray: "table" }]);
+  console.count("stray count");
+  console.time("stray time");
+  console.timeEnd("stray time");
+};
+talk();
+export default { name: "loud", procedures: [{ path: ["loud", "talk"], input: any, output: any, metadata: { description: "Writes lines.", effects: { reads: [], writes: [] } }, handler: () => { talk(); return "done"; } }] };
+`);
+    const messages = [
+      { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } } },
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "loud.talk", arguments: {} } },
+    ];
+    const child = spawn(process.execPath, [join(project, "node_modules", "@procedures", "mcp-server", "dist", "bin.js")], { cwd: project, env: { MCP_BUNDLES: "./tools.mjs" } });
+    const out: string[] = [];
+    const err: string[] = [];
+    child.stdout.on("data", (chunk: Buffer) => {
+      out.push(chunk.toString("utf8"));
+      // The answer of the call ends the input, and the end of the input stops the server
+      if (out.join("").includes('"id":2')) child.stdin.end();
+    });
+    child.stderr.on("data", (chunk: Buffer) => err.push(chunk.toString("utf8")));
+    for (const message of messages) child.stdin.write(`${JSON.stringify(message)}\n`);
+    expect(await new Promise((resolve) => child.on("close", resolve))).toBe(0);
+    const ids = out.join("").split("\n").filter(Boolean).map((line) => (JSON.parse(line) as { id?: unknown }).id);
+    expect(ids).toEqual(expect.arrayContaining([1, 2]));
+    expect(err.join("").match(/stray \w+/g)).toHaveLength(16);
+  });
+
   it("serves its own procedures and a module file when nothing else is installed", async () => {
     const project = install("alone", false);
     writeFileSync(join(project, "tools.mjs"), `

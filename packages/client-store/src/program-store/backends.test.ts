@@ -10,12 +10,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { IDBFactory } from "fake-indexeddb";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { InMemoryStorage } from "@procedures/collections";
 import { VersionConflictError } from "@procedures/client";
 import { MemoryProgramStore } from "./memory.js";
 import { FileProgramStore } from "./file.js";
 import { CollectionProgramStore } from "./collection.js";
 import { IndexedDbProgramStore } from "../indexeddb/program-store.js";
+import { storedProgram } from "./record.js";
 import { storedProgramVersion, type ProgramStore, type StoredProgram } from "./types.js";
 
 const folders: string[] = [];
@@ -147,6 +150,24 @@ for (const [name, make] of backends) {
       await store.close?.();
     });
 
+    it("keeps a program with the name of a field of each object, as the first program and after another one", async () => {
+      for (const before of [[], ["a.b"]]) {
+        const store = make();
+        for (const key of before) await store.put(program(key));
+        const names = ["__proto__", "constructor", "toString"];
+        for (const key of names) {
+          expect(await store.get(key), key).toBeUndefined();
+          expect(await store.delete(key), key).toBe(false);
+          await store.put(program(key), { expectedVersion: null });
+          expect((await store.get(key))?.program, key).toEqual(program(key).program);
+        }
+        expect((await store.list()).map((p) => p.key)).toEqual([...names, ...before].sort());
+        for (const key of names) expect(await store.delete(key), key).toBe(true);
+        expect((await store.list()).map((p) => p.key)).toEqual(before);
+        await store.close?.();
+      }
+    });
+
     it("writes without the option as before: the last write wins", async () => {
       const store = make();
       await store.put(program("v.four", 1));
@@ -167,6 +188,23 @@ describe("CollectionProgramStore on a storage without versionOf", () => {
     await expect(store.put(program("a.b"), { expectedVersion: "1" })).rejects.toMatchObject({ code: "PRECONDITION_NOT_SUPPORTED" });
     await expect(store.delete("a.b", { expectedVersion: "1" })).rejects.toMatchObject({ code: "PRECONDITION_NOT_SUPPORTED" });
     expect(await store.delete("a.b")).toBe(true);
+  });
+});
+
+describe("storedProgram", () => {
+  it("makes a record that each store takes, with the facts of the caller", async () => {
+    const before = Date.now();
+    const made = storedProgram(["reports", "weekly"], program("x").program, { name: "Weekly", description: undefined });
+    expect(made).toEqual({ key: "reports.weekly", path: ["reports", "weekly"], program: program("x").program, name: "Weekly", storedAt: expect.any(Number) });
+    expect(made).not.toHaveProperty("description");
+    expect(made.storedAt).toBeGreaterThanOrEqual(before);
+    expect(storedProgram(["a"], program("x").program, { storedAt: 7, metadata: { tags: [] } })).toMatchObject({ storedAt: 7, metadata: { tags: [] } });
+    for (const [, make] of backends) await make().put(made);
+  });
+
+  it("refuses a path that the key of a record cannot keep, and a program that is not a ref", () => {
+    for (const path of [[], [""], ["a.b"], ["50%"], ["a", ".."]]) expect(() => storedProgram(path, program("x").program)).toThrow(TypeError);
+    expect(() => storedProgram(["a"], { input: 1 } as never)).toThrow("procedure ref");
   });
 });
 
@@ -231,6 +269,52 @@ describe("FileProgramStore", () => {
     });
     expect(readFileSync(lock, "utf8")).toBe("another writer");
   }, 30_000);
+
+  it("refuses a value that JSON changes, with its place, and writes nothing", async () => {
+    const path = tempFile();
+    const store = new FileProgramStore(path);
+    const values: unknown[] = [NaN, Infinity, new Date(0), new Map(), 1n, [1, undefined]];
+    for (const value of values) {
+      const bad = { ...program("a.b"), program: { $proc: ["client", "identity"], input: { "x/y": value } } };
+      await expect(store.put(bad), String(value)).rejects.toThrow(/a\.b has a value that is not JSON at \/program\/input\/x~1y/);
+    }
+    expect(existsSync(path)).toBe(false);
+    // JSON leaves an undefined field out, so it is no fault
+    await store.put({ ...program("a.b"), program: { $proc: ["client", "identity"], input: { value: undefined, list: [null] } } });
+    expect((await store.get("a.b"))?.program).toEqual({ $proc: ["client", "identity"], input: { list: [null] } });
+  });
+
+  it("keeps each program of two Node processes that write one file at the same time", async () => {
+    const path = tempFile();
+    const source = new URL("./file.ts", import.meta.url);
+    // Node reads TypeScript, and the hook gives the .ts file of each .js import of the sources
+    const code = `
+      import { registerHooks } from "node:module";
+      registerHooks({ resolve: (name, context, next) => next(name.startsWith(".") && context.parentURL?.endsWith(".ts") ? name.replace(/\\.js$/, ".ts") : name, context) });
+      const { FileProgramStore } = await import(process.argv[1]);
+      const store = new FileProgramStore(process.argv[2]);
+      for (let i = 0; i < 15; i++) {
+        const key = process.argv[3] + ".p" + i;
+        await store.put({ key, path: key.split("."), program: { $proc: ["client", "add"], input: { a: i, b: 1 } }, storedAt: 1 });
+      }`;
+    const run = (name: string): Promise<string> =>
+      new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, ["--input-type=module", "-e", code, source.href, path, name], {
+          stdio: ["ignore", "ignore", "pipe"],
+          cwd: dirname(fileURLToPath(source)),
+        });
+        let errors = "";
+        child.stderr.on("data", (chunk) => (errors += String(chunk)));
+        child.on("error", reject);
+        child.on("close", (exit) => resolve(exit === 0 ? "" : `exit ${exit}: ${errors}`));
+      });
+    expect(await Promise.all([run("one"), run("two")])).toEqual(["", ""]);
+    const store = new FileProgramStore(path);
+    expect(await store.list("one")).toHaveLength(15);
+    expect(await store.list("two")).toHaveLength(15);
+    // Each write took its own version, so no write used the state of another one
+    expect(new Set((await store.list()).map((p) => p.version)).size).toBe(30);
+  }, 60_000);
 
   it("is empty before the first write, and does not write over a file that is not JSON", async () => {
     const path = tempFile();

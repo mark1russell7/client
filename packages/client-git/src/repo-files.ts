@@ -18,9 +18,41 @@
  */
 
 import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { constants, inflateSync } from "node:zlib";
 import { compileIgnore, isIgnored, type IgnoreRule } from "@mark1russell7/files/ignore";
+import { SpanKind, trace } from "@opentelemetry/api";
+import { blockReader, keepLast, type ReadAt } from "./pack-cache.js";
+import { absolute, configFlag, configValue, fromFolder, gitDirFromLink } from "./repo-format.js";
+
+/** The name of the tracer of the scan functions. */
+export const REPO_FILES_SCOPE = "@procedures/git/repo-files";
+
+/** The names of the attributes of the spans of `worktreesFromFiles` and `cleanFromFiles`. No attribute has a path or a name. */
+export const REPO_FILES_ATTRIBUTES = {
+  /** The end of the read: `sure` or `unsure`. After `unsure`, the caller asks git */
+  outcome: "procedure.git.repo_files.outcome",
+  /** The part of the files that made the read not sure, for example `index`. Absent for a sure read */
+  cause: "procedure.git.repo_files.cause",
+} as const;
+
+/** This function does one read in a span. The read names the cause of an answer that is not sure. */
+function inReadSpan<T>(name: string, read: (because: (cause: string) => null) => T | null): T | null {
+  return trace.getTracer(REPO_FILES_SCOPE).startActiveSpan(name, { kind: SpanKind.INTERNAL }, (span) => {
+    let cause = "tracked-file";
+    try {
+      const answer = read((part) => {
+        cause = part;
+        return null;
+      });
+      span.setAttribute(REPO_FILES_ATTRIBUTES.outcome, answer === null ? "unsure" : "sure");
+      if (answer === null) span.setAttribute(REPO_FILES_ATTRIBUTES.cause, cause);
+      return answer;
+    } finally {
+      span.end();
+    }
+  });
+}
 
 /** The data of one file that the index of git also holds. */
 export interface GitFileStat {
@@ -33,6 +65,8 @@ export interface GitFileStat {
    * other systems. In ns.
    */
   readonly ctimeNs: bigint;
+  /** True when the file is a program for its owner. Without this value, the check of a clean tree does not compare that bit. */
+  readonly executable?: boolean | undefined;
 }
 
 /** The access to the files that the reads use. The tests can replace it. */
@@ -54,29 +88,47 @@ export interface GitWorktreeEntry {
   readonly prunable: boolean;
 }
 
-/** One object of git. */
-export interface GitObject {
+/** One object of git from its files. */
+export interface StoredObject {
   readonly type: "commit" | "tree" | "blob" | "tag";
   readonly body: Buffer;
 }
 
+/** @deprecated Use `StoredObject`. The entry `@procedures/git/objects` has another type with the name `GitObject`. A later version removes this name. */
+export type GitObject = StoredObject;
+
 /** The most commits that one walk of the remote history reads: 5,000. Past it, the walk gives `null` and git counts. */
 export const REMOTE_WALK_MAX = 5000;
+
+/** The most steps of a symbolic ref to its commit. Git stops at 5 too. */
+const SYMREF_DEPTH_MAX = 5;
+
+/** A full hash of an object: 40 hex digits (SHA-1) or 64 (SHA-256). */
+const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+/** The most bytes of one object: 128 MB. A damaged file can name each size, so the reader gives no larger object. */
+const OBJECT_SIZE_MAX = 128 * 1024 * 1024;
+
+/** The most delta bases in memory, and the most bytes of one of them: 16 MB for all. */
+const BASES_MAX = 512;
+const BASE_SIZE_MAX = 32 * 1024;
 
 /** The deepest chain of deltas that the reader follows. */
 const DELTA_DEPTH_MAX = 64;
 
 const OBJECT_TYPES = [null, "commit", "tree", "blob", "tag", null, "ofs-delta", "ref-delta"] as const;
 
-/** This function tells if a path is absolute, also a Windows path with a drive on another system. */
-function absolute(path: string): boolean {
-  return isAbsolute(path) || /^[a-z]:[\\/]/i.test(path);
-}
+/**
+ * This function tells if a name is the name of a ref of git. Such a name is below `refs/`, or it has only capital letters, for example `HEAD`.
+ * Other names can leave the git folder.
+ */
+const isRefName = (name: string): boolean =>
+  /^(?:refs\/.+|[A-Z][A-Z_]*)$/.test(name) && !/[\0-\x20\x7f~^:?*[\\]/.test(name) && name.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 
-/** This function gives all the bytes of a small file, or `null`. */
-function readAll(files: GitFileAccess, path: string): Buffer | null {
+/** This function gives all the bytes of a file, or `null`. A file with more bytes than `most` also gives `null`. */
+function readAll(files: GitFileAccess, path: string, most = Number.POSITIVE_INFINITY): Buffer | null {
   const stat = files.fileStat(path);
-  if (stat === null || stat.kind !== "file") return null;
+  if (stat === null || stat.kind !== "file" || stat.size > most) return null;
   const bytes = files.readAt(path, 0, stat.size);
   return bytes === null || bytes.length !== stat.size ? null : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
 }
@@ -87,22 +139,40 @@ function readTrim(files: GitFileAccess, path: string): string | null {
   return text === null ? null : text.trim();
 }
 
-/** The reads of one repository: its common git folder, its refs and its objects. Keep one for each repository of a scan. */
+/**
+ * The reads of one repository: its common git folder, its refs and its objects. Keep one for each repository of a scan, and make a
+ * new one for the next scan. It reads `packed-refs` again after a change, but it keeps the list of the packs and the remote history.
+ */
 export class GitRepoFiles {
   readonly #files: GitFileAccess;
   readonly #packs: { idx: string; pack: string; fanout: Buffer | null; hashLength: number }[] | null;
   readonly #objectDirs: string[];
+  readonly #packRead: ReadAt;
+  readonly #bases = new Map<string, StoredObject>();
   #packed: Map<string, string> | null = null;
+  #packedStamp = "";
   #remoteSet: Set<string> | null = null;
   #remoteComplete = false;
 
   /** The common git folder: the `.git` folder of the main checkout. */
   readonly common: string;
 
+  /** False when the repository keeps its refs in another format, for example `reftable`. Then no read of a ref is sure. */
+  readonly refsInFiles: boolean;
+
+  /** The value of `core.bare`, or `undefined` when the configuration does not have it. */
+  readonly bare: boolean | undefined;
+
   // Node strips the types of a .ts file, and it cannot run a parameter property. Thus the fields are set here.
   constructor(common: string, files: GitFileAccess) {
     this.common = common;
     this.#files = files;
+    this.#packRead = blockReader((path, position, length) => files.readAt(path, position, length));
+    const config = files.readText(join(common, "config")) ?? "";
+    this.refsInFiles = (configValue(config, "extensions", "refStorage") ?? "files").toLowerCase() === "files";
+    const own = configFlag(configValue(config, "extensions", "worktreeConfig") ?? "") ? files.readText(join(common, "config.worktree")) : null;
+    const bare = configValue(own ?? "", "core", "bare") ?? configValue(config, "core", "bare");
+    this.bare = bare === undefined ? undefined : configFlag(bare);
     this.#objectDirs = [join(common, "objects")];
     const alternates = files.readText(join(common, "objects", "info", "alternates"));
     for (const line of (alternates ?? "").replace(/\r/g, "").split("\n")) {
@@ -128,16 +198,88 @@ export class GitRepoFiles {
     this.#packs = readable ? packs : null;
   }
 
-  /** This function gives the commit of a ref, for example `refs/heads/main`, from its loose file or `packed-refs`. */
-  ref(name: string): string | null {
-    const loose = readTrim(this.#files, join(this.common, ...name.split("/")));
-    if (loose !== null && loose !== "") return loose.startsWith("ref:") ? this.ref(loose.slice(4).trim()) : loose;
+  /**
+   * This function gives the commit of a ref, for example `refs/heads/main`, from its loose file or `packed-refs`. It gives `null`
+   * for no such ref, and also for a ref that it cannot read. `refIsAbsent` tells the two apart.
+   */
+  ref(name: string, depth = 0): string | null {
+    if (!this.refsInFiles || !isRefName(name)) return null;
+    const path = join(this.common, ...name.split("/"));
+    const loose = readTrim(this.#files, path);
+    if (loose !== null && loose !== "") {
+      if (!loose.startsWith("ref:")) return HASH.test(loose.toLowerCase()) ? loose.toLowerCase() : null;
+      return depth >= SYMREF_DEPTH_MAX ? null : this.ref(loose.slice(4).trim(), depth + 1);
+    }
+    // The line in packed-refs can be old, so it is no answer for a loose file that the reader cannot read
+    if (loose === null && !this.#isAbsent(path)) return null;
     return this.packedRefs().get(name) ?? null;
   }
 
-  /** This function gives the refs of `packed-refs`, by name. */
+  /** This function tells if the files are sure that a ref does not exist. A ref that the reader cannot read gives `false`. */
+  refIsAbsent(name: string, depth = 0): boolean {
+    if (!this.refsInFiles || !isRefName(name) || depth > SYMREF_DEPTH_MAX) return false;
+    const path = join(this.common, ...name.split("/"));
+    const loose = readTrim(this.#files, path);
+    if (loose !== null && loose !== "") return loose.startsWith("ref:") && this.refIsAbsent(loose.slice(4).trim(), depth + 1);
+    return (loose === "" || this.#isAbsent(path)) && this.#packedReadable() && !this.packedRefs().has(name);
+  }
+
+  /** This function tells if there is no file at a path of the git folder. A folder that the reader cannot list is no proof. */
+  #isAbsent(path: string): boolean {
+    const stat = this.#files.fileStat(path);
+    // git leaves the empty folder of a ref that it deleted
+    if (stat !== null) return stat.kind === "dir";
+    for (let child = path, folder = dirname(path); folder !== child; child = folder, folder = dirname(folder)) {
+      const entries = this.#files.entries(folder);
+      if (entries !== null) return !entries.some((entry) => entry.name === basename(child));
+      // Below a file there is no other file. A folder that the reader cannot list, and a link, are no proof.
+      const kind = this.#files.fileStat(folder)?.kind;
+      if (kind !== undefined) return kind === "file";
+    }
+    return true;
+  }
+
+  /** This function tells if `packed-refs` is readable, or if there is none. */
+  #packedReadable(): boolean {
+    const path = join(this.common, "packed-refs");
+    return this.#files.readText(path) !== null || this.#isAbsent(path);
+  }
+
+  /** This function tells if the reader can read each file and each folder of the remote refs. Otherwise a commit that is on a remote can count as not pushed. */
+  #remotesReadable(): boolean {
+    const stack = [join(this.common, "refs", "remotes")];
+    while (stack.length > 0) {
+      const folder = stack.pop() as string;
+      const entries = this.#files.entries(folder);
+      if (entries === null && !this.#isAbsent(folder)) return false;
+      // An absent folder and a folder that the reader cannot list have the same answer, and only the second one has a stat
+      if (entries === null && this.#files.fileStat(folder) !== null) return false;
+      for (const entry of entries ?? []) {
+        const path = join(folder, entry.name);
+        if (entry.kind === "dir") stack.push(path);
+        else if (entry.kind === "file" && !entry.name.endsWith(".lock") && this.#files.readText(path) === null) return false;
+      }
+    }
+    return this.#packedReadable();
+  }
+
+  /** This function tells if replace refs or grafts change the objects that git reads. The reader does not apply them, so git decides. */
+  hasReplacements(): boolean {
+    const folder = join(this.common, "refs", "replace");
+    const loose = this.#files.entries(folder);
+    return (
+      (loose === null ? this.#files.fileStat(folder) !== null : loose.length > 0) ||
+      [...this.packedRefs().keys()].some((name) => name.startsWith("refs/replace/")) ||
+      this.#files.fileStat(join(this.common, "info", "grafts")) !== null
+    );
+  }
+
+  /** This function gives the refs of `packed-refs`, by name. It reads the file again after a change, for example after `git pack-refs`. */
   packedRefs(): Map<string, string> {
-    if (this.#packed !== null) return this.#packed;
+    const stat = this.#files.fileStat(join(this.common, "packed-refs"));
+    const stamp = stat === null ? "" : `${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+    if (this.#packed !== null && stamp === this.#packedStamp) return this.#packed;
+    this.#packedStamp = stamp;
     const map = new Map<string, string>();
     for (const line of (this.#files.readText(join(this.common, "packed-refs")) ?? "").replace(/\r/g, "").split("\n")) {
       if (line.startsWith("#") || line.startsWith("^")) continue;
@@ -169,13 +311,13 @@ export class GitRepoFiles {
   }
 
   /** This function gives an object, or `null` when the reader cannot find it or read it. */
-  object(id: string, depth = 0): GitObject | null {
+  object(id: string, depth = 0): StoredObject | null {
     if (!/^[0-9a-f]{40}$|^[0-9a-f]{64}$/.test(id) || depth > DELTA_DEPTH_MAX) return null;
     for (const dir of this.#objectDirs) {
-      const raw = readAll(this.#files, join(dir, id.slice(0, 2), id.slice(2)));
+      const raw = readAll(this.#files, join(dir, id.slice(0, 2), id.slice(2)), OBJECT_SIZE_MAX);
       if (raw === null) continue;
       try {
-        const data = inflateSync(raw);
+        const data = inflateSync(raw, { maxOutputLength: OBJECT_SIZE_MAX });
         const zero = data.indexOf(0);
         const [type, size] = data.subarray(0, zero).toString("latin1").split(" ");
         if (type !== "commit" && type !== "tree" && type !== "blob" && type !== "tag") return null;
@@ -196,7 +338,7 @@ export class GitRepoFiles {
 
   /** This function gives the offset of an object in a pack. It gives `null` when the pack does not hold it, and `undefined` when the index is not readable. */
   #offsetIn(pack: { idx: string; fanout: Buffer | null; hashLength: number }, id: string): number | null | undefined {
-    const files = this.#files;
+    const files = { readAt: this.#packRead };
     if (pack.fanout === null) {
       const head = files.readAt(pack.idx, 0, 8 + 1024);
       if (head === null || head.length !== 1032) return undefined;
@@ -235,9 +377,20 @@ export class GitRepoFiles {
   }
 
   /** This function reads the object at an offset of a pack, and applies its deltas. */
-  #fromPack(path: string, offset: number, pack: { idx: string; fanout: Buffer | null; hashLength: number }, depth: number): GitObject | null {
+  #fromPack(path: string, offset: number, pack: { idx: string; fanout: Buffer | null; hashLength: number }, depth: number): StoredObject | null {
     if (depth > DELTA_DEPTH_MAX) return null;
-    const head = this.#files.readAt(path, offset, 32 + pack.hashLength);
+    const key = `${offset}:${path}`;
+    const known = depth === 0 ? undefined : this.#bases.get(key);
+    if (known !== undefined) return known;
+    const found = this.#readPacked(path, offset, pack, depth);
+    // The objects near each other in a history have the same bases
+    if (found !== null && depth > 0 && found.body.length <= BASE_SIZE_MAX) keepLast(this.#bases, key, found, BASES_MAX);
+    return found;
+  }
+
+  /** This function reads the object at an offset of a pack from its bytes. */
+  #readPacked(path: string, offset: number, pack: { idx: string; fanout: Buffer | null; hashLength: number }, depth: number): StoredObject | null {
+    const head = this.#packRead(path, offset, 32 + pack.hashLength);
     if (head === null || head.length < 2) return null;
     let at = 0;
     let byte = head[at++] as number;
@@ -249,8 +402,8 @@ export class GitRepoFiles {
       size += (byte & 0x7f) * 2 ** shift;
       shift += 7;
     }
-    if (kind === null) return null;
-    let base: GitObject | null = null;
+    if (kind === null || size > OBJECT_SIZE_MAX) return null;
+    let base: StoredObject | null = null;
     if (kind === "ofs-delta") {
       byte = head[at++] as number;
       let back = byte & 0x7f;
@@ -258,7 +411,7 @@ export class GitRepoFiles {
         byte = head[at++] as number;
         back = (back + 1) * 128 + (byte & 0x7f);
       }
-      base = this.#fromPack(path, offset - back, pack, depth + 1);
+      base = back === 0 ? null : this.#fromPack(path, offset - back, pack, depth + 1);
     } else if (kind === "ref-delta") {
       const id = Buffer.from(head.subarray(at, at + pack.hashLength)).toString("hex");
       at += pack.hashLength;
@@ -266,12 +419,12 @@ export class GitRepoFiles {
     }
     // The deflate data of an object is at most a little longer than the object: 5 bytes for each block of 16 KB, and 11 more.
     const room = size + Math.ceil(size / 16_384) * 5 + 64;
-    const raw = this.#files.readAt(path, offset + at, room);
+    const raw = this.#packRead(path, offset + at, room);
     if (raw === null) return null;
     let data: Buffer;
     try {
       // The read can hold the bytes of the next object after the end of this one. zlib stops at the end of the stream.
-      data = inflateSync(raw, { finishFlush: constants.Z_SYNC_FLUSH });
+      data = inflateSync(raw, { finishFlush: constants.Z_SYNC_FLUSH, maxOutputLength: Math.max(1, size) });
     } catch {
       return null;
     }
@@ -304,20 +457,16 @@ export class GitRepoFiles {
   remoteHistory(): { set: ReadonlySet<string>; complete: boolean } {
     if (this.#remoteSet !== null) return { set: this.#remoteSet, complete: this.#remoteComplete };
     const set = new Set<string>();
-    // Replace refs and grafts change the parents that git reads. The reader does not apply them, so git counts.
-    const replaced =
-      (this.#files.entries(join(this.common, "refs", "replace"))?.length ?? 0) > 0 ||
-      [...this.packedRefs().keys()].some((name) => name.startsWith("refs/replace/")) ||
-      this.#files.fileStat(join(this.common, "info", "grafts")) !== null;
-    if (replaced) {
+    // A tip that the reader does not see makes a pushed commit look like a commit on no remote, so git counts.
+    if (!this.refsInFiles || this.hasReplacements() || !this.#remotesReadable()) {
       this.#remoteSet = set;
       this.#remoteComplete = false;
       return { set, complete: false };
     }
     const queue = [...this.remoteTips()];
     let complete = true;
-    while (queue.length > 0) {
-      const id = queue.shift() as string;
+    // The loop also reads the parents that it adds at the end
+    for (const id of queue) {
       if (set.has(id)) continue;
       if (set.size >= REMOTE_WALK_MAX) {
         complete = false;
@@ -375,7 +524,9 @@ export function applyDelta(base: Buffer, delta: Buffer): Buffer | null {
     return value;
   };
   if (size() !== base.length) return null;
-  const out = Buffer.alloc(size());
+  const length = size();
+  if (length > OBJECT_SIZE_MAX) return null;
+  const out = Buffer.alloc(length);
   let written = 0;
   while (at < delta.length) {
     const op = delta[at++] as number;
@@ -398,32 +549,38 @@ export function applyDelta(base: Buffer, delta: Buffer): Buffer | null {
   return written === out.length ? out : null;
 }
 
-/** This function resolves a path from a git file: relative paths are relative to `folder`. */
-function fromFolder(folder: string, target: string): string {
-  return absolute(target) ? target : join(folder, target);
-}
-
 /** This function gives the commit and the branch of a `HEAD` file. */
 function headOf(repo: GitRepoFiles, gitDir: string, files: GitFileAccess): { head: string | null; branch: string | null } | null {
   const text = readTrim(files, join(gitDir, "HEAD"));
   if (text === null || text === "") return null;
-  if (!text.startsWith("ref:")) return { head: text, branch: null };
+  // A file with no ref and no hash is damaged: then the head is not known
+  if (!text.startsWith("ref:")) return HASH.test(text.toLowerCase()) ? { head: text.toLowerCase(), branch: null } : null;
   const ref = text.slice(4).trim();
-  // A new branch with no commit has no ref file: git gives no HEAD line.
-  return { head: repo.ref(ref), branch: ref.replace(/^refs\/heads\//, "") };
+  const head = repo.ref(ref);
+  // A new branch with no commit has no ref file: git gives no HEAD line. A ref that the reader cannot read is no new branch.
+  if (head === null && !repo.refIsAbsent(ref)) return null;
+  return { head, branch: ref.replace(/^refs\/heads\//, "") };
 }
 
 /**
  * This function gives the worktrees of a main checkout from the files of git, as `git worktree list --porcelain` gives
- * them: the main checkout first. It gives `null` when it cannot read a file that it needs.
+ * them: the main checkout first. A bare repository has no head and no branch in the list, as in git. The function gives `null`
+ * when it cannot read a file that it needs. The read is one span with its outcome and the cause of a read that is not sure.
  */
 export function worktreesFromFiles(main: string, repo: GitRepoFiles, files: GitFileAccess): GitWorktreeEntry[] | null {
-  const mainHead = headOf(repo, repo.common, files);
-  if (mainHead === null) return null;
-  const list: GitWorktreeEntry[] = [{ path: main, ...mainHead, bare: false, locked: false, prunable: false }];
+  return inReadSpan("git.repo_files.worktrees", (because) => readWorktrees(main, repo, files, because));
+}
+
+function readWorktrees(main: string, repo: GitRepoFiles, files: GitFileAccess, because: (cause: string) => null): GitWorktreeEntry[] | null {
+  if (!repo.refsInFiles) return because("ref-storage");
+  // With no core.bare, git decides from the name of the folder and from the variables of the process
+  if (repo.bare === undefined && join(main) === join(repo.common)) return because("bare");
+  const mainHead = repo.bare === true ? { head: null, branch: null } : headOf(repo, repo.common, files);
+  if (mainHead === null) return because("head");
+  const list: GitWorktreeEntry[] = [{ path: main, ...mainHead, bare: repo.bare === true, locked: false, prunable: false }];
   const admin = join(repo.common, "worktrees");
   const entries = files.entries(admin);
-  if (entries === null) return files.fileStat(admin) === null ? list : null;
+  if (entries === null) return files.fileStat(admin) === null ? list : because("worktrees-folder");
   for (const entry of [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     if (entry.kind !== "dir") continue;
     const folder = join(admin, entry.name);
@@ -431,14 +588,14 @@ export function worktreesFromFiles(main: string, repo: GitRepoFiles, files: GitF
     const pointer = readTrim(files, join(folder, "gitdir"));
     if (pointer === null || pointer === "") {
       // git marks a tree with no gitdir file prunable, also a locked one. The path of the tree is not known.
-      return null;
+      return because("gitdir-file");
     }
     const dotGit = fromFolder(folder, pointer);
     const path = /[\\/]\.git$/.test(dotGit) ? dotGit.slice(0, -5) : dirname(dotGit);
     // git marks a tree prunable when its gitdir file points to a missing location, except a locked tree.
     const prunable = !locked && files.fileStat(dotGit) === null;
     const head = headOf(repo, folder, files);
-    if (head === null) return null;
+    if (head === null) return because("head");
     list.push({ path, ...head, bare: false, locked, prunable });
   }
   return list;
@@ -456,6 +613,8 @@ export interface IndexEntry {
   readonly stage: number;
   readonly skipWorktree: boolean;
   readonly intentToAdd: boolean;
+  /** True after `git update-index --assume-unchanged`: git does not compare the file. */
+  readonly assumeUnchanged: boolean;
 }
 
 /** The parts of the index that the check of a clean tree uses. */
@@ -479,7 +638,8 @@ export function parseIndex(data: Buffer, hashLength = 20): GitIndex | null {
   const end = data.length - hashLength;
   const entries: IndexEntry[] = [];
   let at = 12;
-  let previous = "";
+  // Version 4 removes bytes from the end of the path before, and not characters
+  let previous: Buffer = Buffer.alloc(0);
   for (let index = 0; index < count; index++) {
     const start = at;
     if (at + 40 + hashLength + 2 > end) return null;
@@ -491,7 +651,7 @@ export function parseIndex(data: Buffer, hashLength = 20): GitIndex | null {
       extended = data.readUInt16BE(at);
       at += 2;
     }
-    let path: string;
+    let name: Buffer;
     if (version === 4) {
       let strip = 0;
       let byte: number;
@@ -501,19 +661,19 @@ export function parseIndex(data: Buffer, hashLength = 20): GitIndex | null {
         if ((byte & 0x80) !== 0) strip += 1;
       } while ((byte & 0x80) !== 0);
       const zero = data.indexOf(0, at);
-      if (zero < 0 || strip > previous.length) return null;
-      path = previous.slice(0, previous.length - strip) + data.toString("utf8", at, zero);
+      if (zero < 0 || strip < 0 || strip > previous.length) return null;
+      name = Buffer.concat([previous.subarray(0, previous.length - strip), data.subarray(at, zero)]);
       at = zero + 1;
     } else {
       const zero = data.indexOf(0, at);
       if (zero < 0) return null;
-      path = data.toString("utf8", at, zero);
+      name = data.subarray(at, zero);
       // The entries of versions 2 and 3 end with 1 to 8 zero bytes, to a multiple of 8 bytes.
       at = start + Math.ceil((zero + 1 - start) / 8) * 8;
     }
-    previous = path;
+    previous = name;
     entries.push({
-      path,
+      path: name.toString("utf8"),
       ctimeS: data.readUInt32BE(start),
       ctimeNs: data.readUInt32BE(start + 4),
       mtimeS: data.readUInt32BE(start + 8),
@@ -523,6 +683,7 @@ export function parseIndex(data: Buffer, hashLength = 20): GitIndex | null {
       stage: (flags >> 12) & 3,
       skipWorktree: (extended & 0x4000) !== 0,
       intentToAdd: (extended & 0x2000) !== 0,
+      assumeUnchanged: (flags & 0x8000) !== 0,
     });
   }
   let rootTree: string | null = null;
@@ -549,6 +710,7 @@ function sameStat(entry: IndexEntry, stat: GitFileStat): boolean {
   const seconds = (ns: bigint): number => Number((ns / 1_000_000_000n) & 0xffff_ffffn);
   const nanos = (ns: bigint): number => Number(ns % 1_000_000_000n);
   if (stat.kind !== "file" || stat.size % 2 ** 32 !== entry.size) return false;
+  if (stat.executable !== undefined && stat.executable !== ((entry.mode & 0o100) !== 0)) return false;
   if (seconds(stat.mtimeNs) !== entry.mtimeS || seconds(stat.ctimeNs) !== entry.ctimeS) return false;
   // A git with no nanoseconds writes 0, and then compares only the seconds.
   if (entry.mtimeNs !== 0 && nanos(stat.mtimeNs) !== entry.mtimeNs) return false;
@@ -564,26 +726,38 @@ function sameStat(entry: IndexEntry, stat: GitFileStat): boolean {
  *
  * - The cache tree of the index is valid for the top folder, and it is the tree of the commit of HEAD. Thus the index has
  *   no staged change.
- * - Each tracked file has the data of the index: the size, the time of change and the `ctime`. git then also reads no file.
+ * - Each tracked file has the data of the index: the size, the program bit, the time of change and the `ctime`. Then git reads no file too.
  * - The index is older than each tracked file, so no file has a change in the same instant as the index ("racy git").
  * - Each other file outside `.git` is ignored by a rule of `.gitignore` or `info/exclude`.
+ *
+ * The read is one span with its outcome and the cause of a read that is not sure.
  */
 export function cleanFromFiles(tree: string, repo: GitRepoFiles, files: GitFileAccess): boolean | null {
-  const pointer = readTrim(files, join(tree, ".git"));
-  if (pointer === null || !pointer.startsWith("gitdir:")) return null;
-  const gitDir = fromFolder(tree, pointer.slice(7).trim());
+  return inReadSpan("git.repo_files.clean", (because) => readClean(tree, repo, files, because));
+}
+
+/** The signs of a rule that match one byte in git, and one character in the rules of `@mark1russell7/files`. */
+const BYTE_RULE = /[?[]/;
+
+function readClean(tree: string, repo: GitRepoFiles, files: GitFileAccess, because: (cause: string) => null): boolean | null {
+  const gitDir = gitDirFromLink(files.readText(join(tree, ".git")) ?? "", tree);
+  if (gitDir === undefined) return because("git-file");
+  // A replacement of the commit has another tree
+  if (repo.hasReplacements()) return because("replacements");
   const head = headOf(repo, gitDir, files)?.head ?? null;
   const commit = head === null ? null : repo.commit(head);
-  if (head === null || commit === null) return null;
+  if (head === null || commit === null) return because("head");
   const indexPath = join(gitDir, "index");
   const indexStat = files.fileStat(indexPath);
   const data = readAll(files, indexPath);
   const index = data === null ? null : parseIndex(data, head.length / 2);
-  if (index === null || indexStat === null || index.unsure) return null;
+  if (index === null || indexStat === null || index.unsure) return because("index");
   if (index.rootTree !== null && index.rootTree !== commit.tree) return false;
-  if (index.rootTree === null) return null;
+  if (index.rootTree === null) return because("index");
   const tracked = new Set<string>();
   for (const entry of index.entries) {
+    // A file that git does not compare, and a name that is no UTF-8 text: git status decides.
+    if (entry.assumeUnchanged || entry.path.includes("\uFFFD")) return null;
     tracked.add(entry.path);
     // A conflict, an entry of `git add -N`, a submodule, a link or a sparse folder: git status decides.
     if (entry.stage !== 0 || entry.intentToAdd || (entry.mode & 0o170000) !== 0o100000) return null;
@@ -594,31 +768,38 @@ export function cleanFromFiles(tree: string, repo: GitRepoFiles, files: GitFileA
     const entryNs = BigInt(entry.mtimeS) * 1_000_000_000n + BigInt(entry.mtimeNs);
     if (entryNs >= indexStat.mtimeNs) return null;
   }
-  const rules = compileIgnore(files.readText(join(repo.common, "info", "exclude")) ?? "", "");
-  if (rules === null) return null;
+  const exclude = files.readText(join(repo.common, "info", "exclude")) ?? "";
+  const rules = compileIgnore(exclude, "");
+  if (rules === null) return because("ignore-rules");
+  let byteRules = BYTE_RULE.test(exclude);
   // Each folder adds the rules of its own `.gitignore` after the rules of the folders above it.
   const stack: { folder: string; relative: string; rules: IgnoreRule[] }[] = [{ folder: tree, relative: "", rules }];
   while (stack.length > 0) {
     const { folder, relative, rules: above } = stack.pop() as { folder: string; relative: string; rules: IgnoreRule[] };
     const entries = files.entries(folder);
-    if (entries === null) return null;
+    if (entries === null) return because("folder");
     let here = above;
     if (entries.some((entry) => entry.name === ".gitignore" && entry.kind === "file")) {
-      const own = compileIgnore(files.readText(join(folder, ".gitignore")) ?? "", relative);
-      if (own === null) return null;
+      const text = files.readText(join(folder, ".gitignore")) ?? "";
+      const own = compileIgnore(text, relative);
+      if (own === null) return because("ignore-rules");
+      byteRules ||= BYTE_RULE.test(text);
       here = [...above, ...own];
     }
     for (const entry of entries) {
       const path = relative === "" ? entry.name : `${relative}/${entry.name}`;
       if (relative === "" && entry.name === ".git") continue;
       // A `.git` below the top is a repository in the tree: git status decides.
-      if (entry.name === ".git") return null;
+      if (entry.name === ".git") return because("nested-repository");
+      // A letter that is not ASCII has more than one byte, so such a rule can ignore more here than in git
+      // eslint-disable-next-line no-control-regex
+      if (byteRules && /[^\0-\x7f]/.test(path) && !tracked.has(path)) return because("ignore-rules");
       if (entry.kind === "dir") {
         if (!isIgnored(path, true, here)) stack.push({ folder: join(folder, entry.name), relative: path, rules: here });
         continue;
       }
       if (tracked.has(path) || isIgnored(path, false, here)) continue;
-      return null;
+      return because("untracked-file");
     }
   }
   return true;
@@ -666,7 +847,8 @@ export function nodeGitFileAccess(platform: NodeJS.Platform = process.platform):
       try {
         const stats = lstatSync(path, { bigint: true });
         const ctimeNs = platform === "win32" ? stats.birthtimeNs : stats.ctimeNs;
-        return { kind: kindOf(stats), size: Number(stats.size), mtimeNs: stats.mtimeNs, ctimeNs };
+        // Windows has no execute bit
+        return { kind: kindOf(stats), size: Number(stats.size), mtimeNs: stats.mtimeNs, ctimeNs, ...(platform === "win32" ? {} : { executable: (stats.mode & 0o100n) !== 0n }) };
       } catch {
         return null;
       }

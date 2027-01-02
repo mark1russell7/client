@@ -9,12 +9,14 @@ import { errorMessage } from "@mark1russell7/text";
 import type { GlobalFlag } from "./args.js";
 import { findChildren, findProcedure, procedureFlags } from "./args.js";
 import {
+  acceptedText,
   extractSchemaFields,
   fieldsOf,
   fieldWithoutSchema,
+  isBooleanType,
+  ownValue,
   resultFieldsOf,
   toKebab,
-  typeName,
   type CLIMeta,
   type CommandLike,
   type SchemaFieldInfo,
@@ -22,7 +24,7 @@ import {
 
 /** The options of the help text. */
 export interface HelpOptions {
-  /** The name of the program, as a person types it, for example `mark`. */
+  /** The name of the program, as a person types it, for example `tool`. */
   name: string;
   /** The global flags that the help lists. The help lists each flag that is not `hidden`. */
   globals?: readonly GlobalFlag[] | undefined;
@@ -31,24 +33,42 @@ export interface HelpOptions {
 /** This function gives the hint of a field on the command line, for the help text. */
 function valueHint(field: SchemaFieldInfo, separator: string | undefined): string {
   const type = field.fieldType;
+  if (isBooleanType(type)) return "";
   switch (type.kind) {
-    case "boolean":
-      return "";
-    case "array":
-      if (separator) {
-        return ` <${typeName(type.item ?? { kind: "any" })}>... (repeat the flag, or put "${separator}" between the values, or give a JSON array)`;
-      }
-      return ` <${typeName(type.item ?? { kind: "any" })}>... (repeat the flag, or give a JSON array)`;
+    case "array": {
+      // A list with a type for each place shows all of them
+      const item = acceptedText(type.places ? type : (type.item ?? { kind: "any" }));
+      const between = separator ? `, or put "${separator}" between the values` : "";
+      return ` <${item}>... (repeat the flag${between}, or give a JSON array)`;
+    }
     case "record":
       return " <key=value>... (repeat the flag, or give a JSON object)";
     case "object":
     case "any":
       return " <json>";
-    case "enum":
-      return ` <${(field.enumValues ?? []).join("|")}>`;
     default:
-      return ` <${typeName(type)}>`;
+      return ` <${acceptedText(type)}>`;
   }
+}
+
+/** This function gives the section of the global flags, after an empty line. No flag gives no line. */
+function globalLines(flags: readonly GlobalFlag[] | undefined): string[] {
+  const shown = (flags ?? []).filter((flag) => !flag.hidden);
+  if (shown.length === 0) return [];
+  return [
+    "",
+    "Global Options (before the command, or after it when the command has no flag of that name):",
+    ...shown.map((flag) => {
+      const name = flag.short ? `-${flag.short}, --${flag.long}` : `    --${flag.long}`;
+      return `  ${name.padEnd(18)} ${flag.description}`;
+    }),
+  ];
+}
+
+/** This function gives the first line of the help of a program: its name, its version and its text. */
+export function programTitle(program: { name: string; version?: string | undefined; description?: string | undefined }): string {
+  const version = program.version !== undefined ? ` v${program.version}` : "";
+  return `${program.name}${version}${program.description ? ` - ${program.description}` : ""}`;
 }
 
 /**
@@ -75,12 +95,14 @@ export function generateHelp(
       : [];
   const schemaFieldMap = new Map(schemaFields.map((f) => [f.name, f]));
 
-  // Command signature: the last positional array takes the rest of the arguments
+  // Command signature: the last positional array takes the rest of the arguments. Square brackets
+  // hold an argument that the command does not need.
   const cmdName = [options.name, ...path].join(" ");
   const posStr = positionalArgs
     .map((a, i) => {
-      const many = i === positionalArgs.length - 1 && schemaFieldMap.get(a)?.fieldType.kind === "array";
-      return many ? `<${a}...>` : `<${a}>`;
+      const info = schemaFieldMap.get(a);
+      const text = i === positionalArgs.length - 1 && info?.fieldType.kind === "array" ? `${a}...` : a;
+      return info && !info.required ? `[${text}]` : `<${text}>`;
     })
     .join(" ");
   lines.push(`Usage: ${cmdName}${posStr ? " " + posStr : ""} [options]`);
@@ -95,7 +117,7 @@ export function generateHelp(
     lines.push("Arguments:");
     for (const arg of positionalArgs) {
       const fieldInfo = schemaFieldMap.get(arg);
-      const typeStr = fieldInfo ? ` (${fieldInfo.type})` : "";
+      const typeStr = fieldInfo ? ` (${acceptedText(fieldInfo.fieldType)})` : "";
       const reqStr = fieldInfo?.required ? " [required]" : "";
       const descStr = fieldInfo?.description ? `  ${fieldInfo.description}` : "";
       lines.push(`  ${arg}${typeStr}${reqStr}`);
@@ -114,21 +136,21 @@ export function generateHelp(
   const listed = new Set<string>();
   const optionFields = [
     ...Object.keys(shorts).map((name) => schemaFieldMap.get(name) ?? fieldWithoutSchema(name)),
-    ...schemaFields.filter((field) => !(field.name in shorts) && !positionalSet.has(field.name)),
+    ...schemaFields.filter((field) => !Object.hasOwn(shorts, field.name) && !positionalSet.has(field.name)),
   ];
   for (const field of optionFields) {
     if (listed.has(field.name)) {
       continue;
     }
     listed.add(field.name);
-    const short = shorts[field.name];
+    const short = ownValue(shorts, field.name);
     const kebab = toKebab(field.name);
-    const names = [kebab, ...(meta.aliases?.[field.name] ?? []).filter((name) => flags.get(name)?.field === field.name)].map((name) => `--${name}`).join(", ");
+    const names = [kebab, ...(ownValue(meta.aliases, field.name) ?? []).filter((name) => flags.get(name)?.field === field.name)].map((name) => `--${name}`).join(", ");
     const flag = short ? `  -${short}, ${names}` : `      ${names}`;
     const negation = field.fieldType.kind === "boolean" ? ` (or --no-${kebab})` : "";
     const reqStr = field.required ? " [required]" : "";
     const defaultStr = field.defaultValue !== undefined ? ` (default: ${JSON.stringify(field.defaultValue)})` : "";
-    optionLines.push(`${flag}${valueHint(field, meta.separators?.[field.name])}${negation}${reqStr}${defaultStr}`);
+    optionLines.push(`${flag}${valueHint(field, ownValue(meta.separators, field.name))}${negation}${reqStr}${defaultStr}`);
     if (field.description) {
       optionLines.push(`        ${field.description}`);
     }
@@ -151,16 +173,7 @@ export function generateHelp(
     }
   }
 
-  const globals = (options.globals ?? []).filter((flag) => !flag.hidden);
-  if (globals.length > 0) {
-    lines.push("");
-    lines.push("Global Options (before the command, or after it when the command has no flag of that name):");
-    for (const flag of globals) {
-      const name = flag.short ? `-${flag.short}, --${flag.long}` : `    --${flag.long}`;
-      lines.push(`  ${name.padEnd(18)} ${flag.description}`);
-    }
-  }
-
+  lines.push(...globalLines(options.globals));
   return lines.join("\n");
 }
 
@@ -209,6 +222,8 @@ export interface RootHelpOptions {
   footer?: readonly string[] | undefined;
   /** The path of the command that starts when the command line names no command. */
   defaultCommand?: readonly string[] | undefined;
+  /** The global flags that the help lists after the commands. The help lists each flag that is not `hidden`. */
+  globals?: readonly GlobalFlag[] | undefined;
 }
 
 /**
@@ -238,15 +253,15 @@ export function rootHelp(commands: readonly CommandLike[], options: RootHelpOpti
 
   if (options.defaultCommand) lines.push(`With no command, the program starts '${[name, ...options.defaultCommand].join(" ")}'.`);
   lines.push(`Run '${name} <command> --help' for more information.`);
+  const globals = globalLines(options.globals);
+  lines.push(...globals);
+  if (globals.length > 0 && options.footer && options.footer.length > 0) lines.push("");
   lines.push(...(options.footer ?? []));
   return lines;
 }
 
 /** The options of the help of a program that can have a default command. */
-export interface ProgramHelpOptions extends RootHelpOptions {
-  /** The global flags that the help of the only command lists. */
-  globals?: readonly GlobalFlag[] | undefined;
-}
+export type ProgramHelpOptions = RootHelpOptions;
 
 /**
  * This function gives the help of the whole program. A program whose only command is the default
@@ -262,13 +277,38 @@ export function programHelp(commands: readonly CommandLike[], options: ProgramHe
   return [`${title ?? name}\n`, help, ...(footer && footer.length > 0 ? ["", ...footer] : [])];
 }
 
-/** This function gives the message of a validation error: one line for each issue of a Zod error. */
-export function validationMessage(error: unknown): string {
-  const issues = (error as { issues?: Array<{ path?: unknown[]; message?: string }> }).issues;
-  if (Array.isArray(issues) && issues.length > 0) {
-    return issues
-      .map((issue) => `${(issue.path ?? []).join(".") || "input"}: ${issue.message ?? "invalid"}`)
-      .join("\n  ");
-  }
-  return errorMessage(error);
+/** One issue of a Zod error: the place of the value and the text. */
+interface ValidationIssue {
+  path?: readonly PropertyKey[];
+  message?: string;
+  code?: string;
+}
+
+/**
+ * This function gives the name of a field as a person types it: the flag (`--dry-run`), or the
+ * name of the argument for a field of `meta.args`.
+ */
+export function typedName(command: CommandLike, field: string): string {
+  const args = ((command.metadata ?? {}) as CLIMeta).args ?? [];
+  return args.includes(field) || !fieldsOf(command).some((one) => one.name === field) ? field : `--${toKebab(field)}`;
+}
+
+/**
+ * This function gives the message of a validation error: one line for each issue of a Zod error.
+ * With `command`, each line names the flag or the argument. A wrong value of a union also gets
+ * the types that the field takes, because Zod gives no reason for it.
+ */
+export function validationMessage(error: unknown, command?: CommandLike): string {
+  const issues = (error as { issues?: readonly ValidationIssue[] } | null | undefined)?.issues;
+  if (!Array.isArray(issues) || issues.length === 0) return errorMessage(error);
+  return (issues as readonly ValidationIssue[])
+    .map((issue) => {
+      const [first, ...rest] = (issue.path ?? []).map(String);
+      const text = issue.message ?? "invalid";
+      if (first === undefined) return `input: ${text}`;
+      const field = command && fieldsOf(command).find((one) => one.name === first);
+      const needs = field && rest.length === 0 && issue.code === "invalid_union" ? ` (needs ${acceptedText(field.fieldType)})` : "";
+      return `${[command ? typedName(command, first) : first, ...rest].join(".")}: ${text}${needs}`;
+    })
+    .join("\n  ");
 }

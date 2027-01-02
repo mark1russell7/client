@@ -11,9 +11,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema, CreateTaskResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { LEAN_SERVER_HELP } from "./lean-help.js";
 import { createLeanHost, FULL_SERVER_SETTINGS, leanConfig, runLeanServer, type LeanServerConfig } from "./lean.js";
+import { log } from "./log.js";
 import { loadBundleModule } from "./module-file.js";
 
 const module = (name: string, writes: string): string => `
@@ -62,6 +63,35 @@ describe("the configuration of the lean server", () => {
     expect(LEAN_SERVER_HELP.match(/MCP_[A-Z_]+/g)).toEqual(settings);
   });
 
+  it("gives the default of each setting in the text of --help, and the values of the listing", () => {
+    const { serverName, serverVersion, toolTimeoutMs, readOnly, debug } = leanConfig({ MCP_BUNDLES: "a" });
+    const line = (name: string): string => LEAN_SERVER_HELP.split("\n").find((text) => text.includes(name)) ?? "";
+    for (const [name, value] of Object.entries({ MCP_SERVER_NAME: serverName, MCP_SERVER_VERSION: serverVersion, MCP_TOOL_TIMEOUT_MS: toolTimeoutMs, MCP_READ_ONLY: readOnly, MCP_DEBUG: debug })) {
+      expect(line(name)).toMatch(new RegExp(`Default: ${String(value).replaceAll(".", "\\.")}$`));
+    }
+    for (const listing of ["each", "search"]) expect(line("MCP_LISTING")).toContain(`${listing}: `);
+  });
+
+  it("uses the default for an empty text, and no space at the ends of a text", () => {
+    for (const empty of ["", "  "]) {
+      expect(leanConfig({ MCP_BUNDLES: "a", MCP_SERVER_NAME: empty, MCP_SERVER_VERSION: empty, MCP_TOOL_TIMEOUT_MS: empty, MCP_READ_ONLY: empty })).toEqual(leanConfig({ MCP_BUNDLES: "a" }));
+    }
+    expect(leanConfig({ MCP_BUNDLES: "a", MCP_SERVER_NAME: " vex ", MCP_READ_ONLY: " true " })).toMatchObject({ serverName: "vex", readOnly: true });
+  });
+
+  it("refuses a time limit that is not a number of zero or more", () => {
+    for (const wrong of ["10m", "-1", "Infinity", "NaN"]) expect(() => leanConfig({ MCP_BUNDLES: "a", MCP_TOOL_TIMEOUT_MS: wrong }), wrong).toThrow(`not "${wrong}"`);
+    expect(leanConfig({ MCP_BUNDLES: "a", MCP_TOOL_TIMEOUT_MS: "0" }).toolTimeoutMs).toBe(0);
+  });
+
+  it("knows each setting of the full server: it reads the setting, or it refuses it", () => {
+    const full = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "impl-mcp-dev", "src", "config.ts"), "utf8");
+    const names = new Set([...full.matchAll(/process\.env\["(MCP_[A-Z_]+)"\]/g)].map((match) => match[1]));
+    expect(names.size).toBeGreaterThan(10);
+    const known = new Set([...(LEAN_SERVER_HELP.match(/MCP_[A-Z_]+/g) ?? []), ...FULL_SERVER_SETTINGS]);
+    expect([...names].filter((name) => !known.has(name!))).toEqual([]);
+  });
+
   it("reads the bundles, the name, the listing, the time limit and the read-only rule", () => {
     expect(leanConfig({ MCP_BUNDLES: "a, ./b.mjs", MCP_SERVER_NAME: "vex", MCP_SERVER_VERSION: "2", MCP_LISTING: "search", MCP_TOOL_TIMEOUT_MS: "5", MCP_READ_ONLY: "1", MCP_DEBUG: "true" })).toEqual({
       bundles: ["a", "./b.mjs"],
@@ -90,6 +120,46 @@ describe("the bundles of the lean server", () => {
   it("gives an error with the name of a bundle that is not there, and keeps the reason of a bundle that throws", async () => {
     await expect(loadBundleModule("no-such-bundle", folder)).rejects.toThrow(/the bundle no-such-bundle did not load its module entry: .*no-such-bundle/);
     await expect(loadBundleModule("broken-bundle", folder)).rejects.toThrow(/the bundle broken-bundle did not load its module entry: the bundle stops/);
+  });
+
+  it("gives an error with the name of a bundle whose load does not end", async () => {
+    const slow = join(folder, "slow.mjs");
+    writeFileSync(slow, "await new Promise(() => {});\n");
+    // The slow bundle is the first one, so the limit of 20 ms does not depend on the load time of the other bundle.
+    await expect(createLeanHost({ ...config, bundles: [slow, probe] }, {}, 20)).rejects.toThrow(`MCP_BUNDLES: the bundle ${slow} did not finish its load in 0.02 s`);
+  });
+
+  it("writes a warning for an excluded key that hides nothing", async () => {
+    const warn = vi.spyOn(log, "warn");
+    const file = join(folder, "exclude.mjs");
+    writeFileSync(file, `${module("exclude", "fs")}export const mcpExclude = ["exclude.sav", "exclude.echo"];\n`);
+    const host = await createLeanHost({ ...config, bundles: [file] }, {});
+    expect(host.tools().map((tool) => tool.name)).toEqual(["exclude.save"]);
+    expect(warn.mock.calls).toEqual([["An excluded key matches no procedure, so it hides nothing", { "mcp.exclude": "exclude.sav" }]]);
+    warn.mockRestore();
+  });
+
+  it("refuses the call of a tool to a procedure that is not a tool, when the tool does not declare it", async () => {
+    const file = join(folder, "strict.mjs");
+    const call = (calls: string): string =>
+      module("strict", "fs").replace("handler: (input) => input", 'handler: (input, ctx) => ctx.client.call(["stricthelper", "run"], {})').replace('description: "Gives its input."', `${calls}description: "Calls the helper."`);
+    writeFileSync(file, call(""));
+    const declared = join(folder, "declared.mjs");
+    writeFileSync(declared, call('calls: ["stricthelper.run"], '));
+    const answer = async (bundle: string): Promise<{ isError?: boolean; text: string }> => {
+      const [near, far] = InMemoryTransport.createLinkedPair();
+      const host = await createLeanHost({ ...config, bundles: [bundle] }, { sdk: far });
+      await host.start();
+      const client = new Client({ name: "lean-test", version: "0" });
+      await client.connect(near);
+      const result = await client.request({ method: "tools/call", params: { name: "strict.echo", arguments: {} } }, CallToolResultSchema);
+      await host.stop();
+      return { isError: result.isError === true, text: (result.content[0] as { text: string }).text };
+    };
+    const refused = await answer(file);
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("stricthelper");
+    expect(await answer(declared)).toMatchObject({ isError: false, text: expect.stringContaining("helper") as string });
   });
 
   it("gives only the own procedures of a module as tools, and with read-only only those that change nothing", async () => {

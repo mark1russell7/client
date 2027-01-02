@@ -3,6 +3,7 @@
  */
 
 import * as z from "zod";
+import { FULL_HASH } from "./full-hash.js";
 import type { BranchJoinResult } from "./join-branches.js";
 import type { JoinCheckResult } from "./join-check.js";
 
@@ -70,6 +71,7 @@ export const GitAddInputSchema: z.ZodObject<{
 export type GitAddInput = z.infer<typeof GitAddInputSchema>;
 
 export interface GitAddOutput {
+  /** All the staged files after the call, also the files that were staged before it */
   staged: string[];
 }
 
@@ -106,6 +108,7 @@ export type GitCommitInput = z.infer<typeof GitCommitInputSchema>;
 
 export interface GitCommitOutput {
   hash: string;
+  /** The subject of the commit message: its first line */
   message: string;
   author: string;
   date: string;
@@ -191,7 +194,7 @@ export const GitCloneInputSchema: z.ZodObject<{
   /** Branch to clone (default: default branch) */
   branch: z.string().optional().describe("Branch to clone (default: default branch)"),
   /** Create shallow clone with depth (default: full clone) */
-  depth: z.number().optional().describe("Create shallow clone with depth (default: full clone)"),
+  depth: z.number().int().min(1).optional().describe("Create shallow clone with depth (default: full clone)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -277,14 +280,17 @@ export const GitLogInputSchema: z.ZodObject<{
   count: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   oneline: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   ref: z.ZodOptional<z.ZodString>;
+  body: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Number of commits to show (default: 10) */
-  count: z.number().optional().default(10).describe("Number of commits to show (default: 10)"),
+  count: z.number().int().min(0).optional().default(10).describe("Number of commits to show (default: 10)"),
   /** One line per commit (default: false) */
   oneline: z.boolean().optional().default(false).describe("One line per commit (default: false)"),
   /** Branch/tag/commit to start from (default: HEAD) */
   ref: z.string().optional().describe("Branch/tag/commit to start from (default: HEAD)"),
+  /** Give the text of each message after its subject (default: false) */
+  body: z.boolean().optional().describe("Give the text of each message after its subject (default: false)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -297,7 +303,10 @@ export interface GitLogCommit {
   author: string;
   email: string;
   date: string;
+  /** The subject of the commit message */
   message: string;
+  /** With `body: true`: the commit message after the subject */
+  body?: string | undefined;
 }
 
 export interface GitLogOutput {
@@ -441,12 +450,15 @@ export type GitRemoteInput = z.infer<typeof GitRemoteInputSchema>;
 export const GitRemoteSetInputSchema: z.ZodObject<{
   name: z.ZodDefault<z.ZodOptional<z.ZodString>>;
   url: z.ZodString;
+  pushUrl: z.ZodOptional<z.ZodNullable<z.ZodString>>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Remote name (default: origin) */
   name: z.string().optional().default("origin").describe("Remote name (default: origin)"),
   /** The URL of the remote: it replaces the URL, or adds the remote when it is missing */
   url: z.string().describe("The URL of the remote: it replaces the URL, or adds the remote when it is missing"),
+  /** The URL of a push. It replaces the push URLs of the remote, and null removes them. Without it, they stay */
+  pushUrl: z.string().nullable().optional().describe("The URL of a push. It replaces the push URLs of the remote, and null removes them. Without it, they stay"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -458,6 +470,8 @@ export interface GitRemoteOutput {
   name: string;
   /** Remote URL */
   url: string;
+  /** For git.remote.set: the push URLs of the remote, when it has them. A push goes to them and not to `url` */
+  pushUrls?: string[] | undefined;
 }
 
 // =============================================================================
@@ -476,7 +490,7 @@ export const GitFetchInputSchema: z.ZodObject<{
   /** Specific branch to fetch (default: all) */
   branch: z.string().optional().describe("Specific branch to fetch (default: all)"),
   /** Fetch all remotes (default: false) */
-  all: z.boolean().optional().default(false).describe("Fetch all remotes (default: false)"),
+  all: z.boolean().optional().default(false).describe("Fetch all remotes (default: false). Then the call takes no remote and no branch"),
   /** Prune deleted branches (default: false) */
   prune: z.boolean().optional().default(false).describe("Prune deleted branches (default: false)"),
   /** Working directory */
@@ -486,7 +500,10 @@ export const GitFetchInputSchema: z.ZodObject<{
 export type GitFetchInput = z.infer<typeof GitFetchInputSchema>;
 
 export interface GitFetchOutput {
+  /** The remote. With `all`, it is origin or the first remote, and it is empty in a repository with no remote */
   remote: string;
+  /** With `all`: each remote of the repository */
+  remotes?: string[] | undefined;
   fetched: boolean;
 }
 
@@ -580,7 +597,7 @@ export const GitStashPopInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Stash index to pop (default: 0 = most recent) */
-  index: z.number().optional().describe("Stash index to pop (default: 0 = most recent)"),
+  index: z.number().int().min(0).optional().describe("Stash index to pop (default: 0 = most recent)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -604,7 +621,7 @@ export const GitStashApplyInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Stash index to apply (default: 0 = most recent) */
-  index: z.number().optional().describe("Stash index to apply (default: 0 = most recent)"),
+  index: z.number().int().min(0).optional().describe("Stash index to apply (default: 0 = most recent)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -626,7 +643,7 @@ export const GitStashDropInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Stash index to drop (default: 0 = most recent) */
-  index: z.number().optional().describe("Stash index to drop (default: 0 = most recent)"),
+  index: z.number().int().min(0).optional().describe("Stash index to drop (default: 0 = most recent)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -646,7 +663,7 @@ export const GitStashExportInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Stash index to export (default: 0 = most recent) */
-  index: z.number().optional().describe("Stash index to export (default: 0 = most recent)"),
+  index: z.number().int().min(0).optional().describe("Stash index to export (default: 0 = most recent)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -712,6 +729,20 @@ const statusFile = z.looseObject({
   staged: z.boolean().describe("True when the change is in the index"),
 });
 
+const diffFile = z.looseObject({
+  path: z.string().describe("The path of the file (for a rename, the new path)"),
+  from: z.string().optional().describe("For a rename, the old path"),
+  additions: z.number().describe("The added lines (0 for a binary file)"),
+  deletions: z.number().describe("The deleted lines (0 for a binary file)"),
+});
+
+const branchInfo = z.looseObject({
+  name: z.string().describe("The branch name"),
+  current: z.boolean().describe("True for the current branch"),
+  remote: z.boolean().describe("True for a remote-tracking branch"),
+  tracking: z.string().optional().describe("The upstream of the branch"),
+});
+
 export const GitStatusOutputSchema: z.ZodType<GitStatusOutput> = z.looseObject({
   branch: z.string().describe('The current branch ("HEAD" when detached)'),
   ahead: z.number().describe("The commits that the upstream does not have"),
@@ -722,12 +753,12 @@ export const GitStatusOutputSchema: z.ZodType<GitStatusOutput> = z.looseObject({
 });
 
 export const GitAddOutputSchema: z.ZodType<GitAddOutput> = z.looseObject({
-  staged: z.array(z.string()).describe("The files that the call staged"),
+  staged: z.array(z.string()).describe("All the staged files after the call, also the files that were staged before it"),
 });
 
 export const GitCommitOutputSchema: z.ZodType<GitCommitOutput> = z.looseObject({
   hash: z.string().describe("The hash of the new commit"),
-  message: z.string().describe("The commit message"),
+  message: z.string().describe("The subject of the commit message"),
   author: z.string().describe("The author"),
   date: z.string().describe("The date of the commit"),
   skipped: z.boolean().optional().describe("True when there was nothing to commit"),
@@ -758,14 +789,7 @@ export const GitCheckoutOutputSchema: z.ZodType<GitCheckoutOutput> = z.looseObje
 
 export const GitBranchOutputSchema: z.ZodType<GitBranchOutput> = z.looseObject({
   branches: z
-    .array(
-      z.looseObject({
-        name: z.string().describe("The branch name"),
-        current: z.boolean().describe("True for the current branch"),
-        remote: z.boolean().describe("True for a remote-tracking branch"),
-        tracking: z.string().optional().describe("The upstream of the branch"),
-      })
-    )
+    .array(branchInfo)
     .optional()
     .describe("The branches, for a list"),
   created: z.string().optional().describe("The branch that the call made"),
@@ -782,7 +806,8 @@ export const GitLogOutputSchema: z.ZodType<GitLogOutput> = z.looseObject({
         author: z.string().describe("The author name"),
         email: z.string().describe("The author email"),
         date: z.string().describe("The author date"),
-        message: z.string().describe("The commit message"),
+        message: z.string().describe("The subject of the commit message"),
+        body: z.string().optional().describe("With body: true, the commit message after the subject"),
       })
     )
     .describe("The commits, newest first"),
@@ -790,16 +815,7 @@ export const GitLogOutputSchema: z.ZodType<GitLogOutput> = z.looseObject({
 });
 
 export const GitDiffOutputSchema: z.ZodType<GitDiffOutput> = z.looseObject({
-  files: z
-    .array(
-      z.looseObject({
-        path: z.string().describe("The path of the file (for a rename, the new path)"),
-        from: z.string().optional().describe("For a rename, the old path"),
-        additions: z.number().describe("The added lines (0 for a binary file)"),
-        deletions: z.number().describe("The deleted lines (0 for a binary file)"),
-      })
-    )
-    .describe("The changed files"),
+  files: z.array(diffFile).describe("The changed files"),
   additions: z.number().describe("The added lines of all files"),
   deletions: z.number().describe("The deleted lines of all files"),
   diff: z.string().optional().describe("The text of the diff"),
@@ -827,10 +843,12 @@ export const GitInitOutputSchema: z.ZodType<GitInitOutput> = z.looseObject({
 export const GitRemoteOutputSchema: z.ZodType<GitRemoteOutput> = z.looseObject({
   name: z.string().describe("The remote name"),
   url: z.string().describe("The remote URL"),
+  pushUrls: z.array(z.string()).optional().describe("For git.remote.set: the push URLs of the remote, when it has them. A push goes to them and not to url"),
 });
 
 export const GitFetchOutputSchema: z.ZodType<GitFetchOutput> = z.looseObject({
-  remote: z.string().describe("The remote"),
+  remote: z.string().describe("The remote. With all, it is origin or the first remote"),
+  remotes: z.array(z.string()).optional().describe("With all: each remote of the repository"),
   fetched: z.boolean().describe("True when the fetch ran"),
 });
 
@@ -902,7 +920,7 @@ export const GitShowInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   ref: z.string().optional().describe("The commit, branch or tag (default: HEAD)"),
-  path: z.string().optional().describe("A file, relative to the root of the repository: the call gives its content at the commit"),
+  path: z.string().optional().describe("A file, relative to the root of the repository: the call gives its content at the commit. A path that starts with ./ is relative to the working directory"),
   stat: z.boolean().optional().describe("Give the counts of the files, without the text of the diff (default: false)"),
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -934,8 +952,12 @@ export interface GitShowOutput {
   diff?: string | undefined;
   /** With `path`: the file */
   path?: string | undefined;
-  /** With `path`: the content of the file at the commit */
+  /** With `path`: the content of the file at the commit. A file that is not UTF-8 is in base64 */
   content?: string | undefined;
+  /** With `path`: the encoding of `content`, when it is not UTF-8 text */
+  encoding?: "base64" | undefined;
+  /** With `path`: true for a file that is not UTF-8 text */
+  binary?: boolean | undefined;
 }
 
 // =============================================================================
@@ -949,7 +971,7 @@ export const GitBlameInputSchema: z.ZodObject<{
   endLine: z.ZodOptional<z.ZodNumber>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  path: z.string().describe("The file"),
+  path: z.string().describe("The file, relative to the working directory. The path of git.show is relative to the root of the repository"),
   ref: z.string().optional().describe("The commit (default: the working tree)"),
   startLine: z.number().int().positive().optional().describe("The first line (default: 1)"),
   endLine: z.number().int().positive().optional().describe("The last line (default: the last line of the file)"),
@@ -965,7 +987,7 @@ export interface GitBlameLine {
   hash: string;
   author: string;
   email: string;
-  /** The author date, as an ISO 8601 string */
+  /** The author date, as an ISO 8601 string. It is empty for a time that is no date */
   date: string;
   /** The subject of the commit */
   summary: string;
@@ -1053,10 +1075,9 @@ export interface GitTreeWriteOutput {
   baseTree?: string | undefined;
   /** False when the new tree is the base tree */
   changed: boolean;
+  /** The removed paths that the base does not have. Such a path changes nothing */
+  missing?: string[] | undefined;
 }
-
-/** A full hash of an object: 40 hex digits (SHA-1) or 64 (SHA-256). */
-const FULL_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 export const GitTreeWriteInputSchema: z.ZodType<GitTreeWriteInput> = z.object({
   base: z.string().optional().describe("The commit or the tree to start from. Without it, the new tree has only the entries"),
@@ -1066,7 +1087,7 @@ export const GitTreeWriteInputSchema: z.ZodType<GitTreeWriteInput> = z.object({
         path: z.string().describe("The path of the file from the top of the repository"),
         content: z.string().optional().describe("The new text of the file"),
         hash: z.string().regex(FULL_HASH).optional().describe("The full hash of a file content (blob) that the repository has"),
-        remove: z.boolean().optional().describe("True removes the file from the tree"),
+        remove: z.boolean().optional().describe("True removes the file from the tree. A folder is refused, and a path that the base does not have changes nothing"),
         mode: z.enum(["100644", "100755", "120000"]).optional().describe("The mode: a file (default), a program or a symbolic link"),
       }),
     )
@@ -1147,7 +1168,7 @@ export const GitRevParseInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   ref: z.string().optional().describe("The ref, for example HEAD, main, v1.0 or HEAD~2 (default: HEAD)"),
-  abbrevRef: z.boolean().optional().describe("Give the short name of the ref, for example main for HEAD (default: false)"),
+  abbrevRef: z.boolean().optional().describe("Give the short name of the ref, for example main for HEAD (default: false). The call fails for a hash, because it has no name"),
   short: z.boolean().optional().describe("Give the short hash (default: false)"),
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -1184,7 +1205,7 @@ export type GitResetInput = z.infer<typeof GitResetInputSchema>;
 export interface GitResetOutput {
   ref: string;
   mode: "soft" | "mixed" | "hard" | "merge" | "keep";
-  /** HEAD after the reset */
+  /** HEAD after the reset. It is empty in a repository with no commit */
   hash: string;
 }
 
@@ -1199,7 +1220,7 @@ export const GitRestoreInputSchema: z.ZodObject<{
   worktree: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  paths: z.array(z.string()).min(1).describe("The paths to restore"),
+  paths: z.array(z.string()).min(1).describe("The paths to restore: files or folders. A path is no pattern, so page-[id].ts names only that file"),
   source: z.string().optional().describe("The commit to restore from (default: the index for the working tree, HEAD for the index)"),
   staged: z.boolean().optional().describe("Restore the index: this unstages the changes (default: false)"),
   worktree: z.boolean().optional().describe("Restore the working tree (default: true without staged, false with staged)"),
@@ -1285,20 +1306,36 @@ export const GitMergeProbeInputSchema: z.ZodObject<{
 export type GitMergeProbeInput = z.infer<typeof GitMergeProbeInputSchema>;
 
 /** The result of a merge test: a clean merge, or the paths with a conflict */
-export type GitMergeProbeOutput = { conflict: false } | { conflict: true; conflicts: string[] };
+export type GitMergeProbeOutput = ({ conflict: false } | { conflict: true; conflicts: string[] }) & {
+  /** The head that the pull request has on GitHub, when it is not the head of the input */
+  movedTo?: string | undefined;
+};
+
+const MOVED_TO = z.string().optional().describe("The head that the pull request has on GitHub, when it is not the head of the input. The test used the head of the input");
 
 export const GitMergeProbeOutputSchema: z.ZodType<GitMergeProbeOutput> = z.discriminatedUnion("conflict", [
-  z.looseObject({ conflict: z.literal(false).describe("False when the pull request merges with no conflict") }),
+  z.looseObject({ conflict: z.literal(false).describe("False when the pull request merges with no conflict"), movedTo: MOVED_TO }),
   z.looseObject({
     conflict: z.literal(true).describe("True when the merge has a conflict"),
     conflicts: z.array(z.string()).describe("The files with conflicts"),
+    movedTo: MOVED_TO,
   }),
 ]);
+
+/** The members that a join or its check could not read */
+const MEMBER_FAULTS = z
+  .array(z.looseObject({ name: z.string(), reason: z.string() }))
+  .optional()
+  .describe("The members that git could not read, with the reasons. Only a call with leaveFaults gives it");
+
+const LEAVE_FAULTS = z.boolean().optional().describe("With true, a member with a wrong name stays out and is in faults. The default is an error for the whole call");
 
 export const GitJoinMakeInputSchema: z.ZodObject<{
   base: z.ZodString;
   members: z.ZodArray<z.ZodObject<{ head: z.ZodString; name: z.ZodOptional<z.ZodString> }>>;
   branch: z.ZodOptional<z.ZodString>;
+  leaveFaults: z.ZodOptional<z.ZodBoolean>;
+  refuseMergeDrivers: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   base: z.string().min(1).describe("The commit or the ref that the join starts from, for example origin/main"),
@@ -1312,6 +1349,8 @@ export const GitJoinMakeInputSchema: z.ZodObject<{
     .min(1)
     .describe("The branches to join, in the order of their merges"),
   branch: z.string().min(1).optional().describe("The short name of the new branch. With no name, the join is a commit that no branch has"),
+  leaveFaults: LEAVE_FAULTS,
+  refuseMergeDrivers: z.boolean().optional().describe("With true, the join refuses a repository whose configuration names a merge program, because git starts it"),
   cwd: z.string().optional().describe("Working directory"),
 });
 
@@ -1331,6 +1370,7 @@ export const GitJoinMakeOutputSchema: z.ZodType<GitJoinMakeOutput> = z.looseObje
     ]),
   ),
   left: z.number().describe("The count of the branches that stay out"),
+  faults: MEMBER_FAULTS,
 });
 
 export const GitJoinCheckInputSchema: z.ZodObject<{
@@ -1339,6 +1379,7 @@ export const GitJoinCheckInputSchema: z.ZodObject<{
   members: z.ZodArray<z.ZodObject<{ head: z.ZodString; base: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString> }>>;
   exclude: z.ZodOptional<z.ZodArray<z.ZodString>>;
   limits: z.ZodOptional<z.ZodObject<{ share: z.ZodOptional<z.ZodNumber>; fileLines: z.ZodOptional<z.ZodNumber>; fileShare: z.ZodOptional<z.ZodNumber>; historyFiles: z.ZodOptional<z.ZodNumber>; removals: z.ZodOptional<z.ZodNumber> }>>;
+  leaveFaults: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   target: z.string().min(1).describe("The commit or the ref whose files must have the lines, for example origin/main"),
@@ -1364,6 +1405,7 @@ export const GitJoinCheckInputSchema: z.ZodObject<{
     })
     .optional()
     .describe("The limits of the check"),
+  leaveFaults: LEAVE_FAULTS,
   cwd: z.string().optional().describe("Working directory"),
 });
 
@@ -1386,7 +1428,8 @@ export const GitJoinCheckOutputSchema: z.ZodType<GitJoinCheckOutput> = z.looseOb
       holds: z.array(z.string()).describe("The reasons to keep the member open. With none, the target has its content"),
     }),
   ),
-  held: z.number().describe("The count of the members with a hold"),
+  held: z.number().describe("The count of the members with a hold. A member in faults has one too"),
+  faults: MEMBER_FAULTS,
 });
 
 // =============================================================================
@@ -1513,7 +1556,7 @@ export const GitWorktreeRemoveInputSchema: z.ZodObject<{
 export type GitWorktreeRemoveInput = z.infer<typeof GitWorktreeRemoveInputSchema>;
 
 export interface GitWorktreeRemoveOutput {
-  /** The path of the removed working tree */
+  /** The absolute path of the removed working tree */
   path: string;
 }
 
@@ -1629,13 +1672,6 @@ export interface GitBranchDeleteOutput {
 // Output schemas of the procedures of roadmap R40
 // =============================================================================
 
-const diffFile = z.looseObject({
-  path: z.string().describe("The path of the file (for a rename, the new path)"),
-  from: z.string().optional().describe("For a rename, the old path"),
-  additions: z.number().describe("The added lines (0 for a binary file)"),
-  deletions: z.number().describe("The deleted lines (0 for a binary file)"),
-});
-
 export const GitShowOutputSchema: z.ZodType<GitShowOutput> = z.looseObject({
   ref: z.string().describe("The ref of the input"),
   hash: z.string().describe("The hash of the commit"),
@@ -1650,7 +1686,9 @@ export const GitShowOutputSchema: z.ZodType<GitShowOutput> = z.looseObject({
   deletions: z.number().optional().describe("The deleted lines of all files"),
   diff: z.string().optional().describe("The text of the diff"),
   path: z.string().optional().describe("With path: the file"),
-  content: z.string().optional().describe("With path: the content of the file at the commit"),
+  content: z.string().optional().describe("With path: the content of the file at the commit. A file that is not UTF-8 is in base64"),
+  encoding: z.literal("base64").optional().describe("With path: the encoding of content, when it is not UTF-8 text"),
+  binary: z.boolean().optional().describe("With path: true for a file that is not UTF-8 text"),
 });
 
 export const GitBlameOutputSchema: z.ZodType<GitBlameOutput> = z.looseObject({
@@ -1662,7 +1700,7 @@ export const GitBlameOutputSchema: z.ZodType<GitBlameOutput> = z.looseObject({
         hash: z.string().describe("The commit that last changed the line (zeros when it is not committed)"),
         author: z.string().describe("The author name"),
         email: z.string().describe("The author email"),
-        date: z.string().describe("The author date, as an ISO 8601 string"),
+        date: z.string().describe("The author date, as an ISO 8601 string. It is empty for a time that is no date"),
         summary: z.string().describe("The subject of the commit"),
         content: z.string().describe("The text of the line"),
       })
@@ -1702,7 +1740,7 @@ export const GitRevParseOutputSchema: z.ZodType<GitRevParseOutput> = z.looseObje
 export const GitResetOutputSchema: z.ZodType<GitResetOutput> = z.looseObject({
   ref: z.string().describe("The commit of the reset"),
   mode: z.enum(["soft", "mixed", "hard", "merge", "keep"]).describe("The mode of the reset"),
-  hash: z.string().describe("HEAD after the reset"),
+  hash: z.string().describe("HEAD after the reset. It is empty in a repository with no commit"),
 });
 
 export const GitRestoreOutputSchema: z.ZodType<GitRestoreOutput> = z.looseObject({
@@ -1761,14 +1799,7 @@ export const GitWorktreeAddOutputSchema: z.ZodType<GitWorktreeAddOutput> = z.loo
 });
 
 export const GitWorktreeRemoveOutputSchema: z.ZodType<GitWorktreeRemoveOutput> = z.looseObject({
-  path: z.string().describe("The path of the removed working tree"),
-});
-
-const branchInfo = z.looseObject({
-  name: z.string().describe("The branch name"),
-  current: z.boolean().describe("True for the current branch"),
-  remote: z.boolean().describe("True for a remote-tracking branch"),
-  tracking: z.string().optional().describe("The upstream of the branch"),
+  path: z.string().describe("The absolute path of the removed working tree"),
 });
 
 export const GitBranchListOutputSchema: z.ZodType<GitBranchListOutput> = z.looseObject({
@@ -1821,30 +1852,38 @@ export const GitObjectsReadOutputSchema: z.ZodType<GitObjectsReadOutput> = z.loo
     .describe("One entry for each different name, in the order of the names"),
 });
 
+/** A name in a conflict mark. A mark is one line. */
+const MARK_LABEL = z.string().regex(/^[^\r\n\0]*$/);
+
 export const GitMergeFileInputSchema: z.ZodObject<{
   ours: z.ZodString;
   base: z.ZodString;
   theirs: z.ZodString;
   union: z.ZodOptional<z.ZodBoolean>;
+  labels: z.ZodOptional<z.ZodObject<{ ours: z.ZodOptional<z.ZodString>; base: z.ZodOptional<z.ZodString>; theirs: z.ZodOptional<z.ZodString> }>>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
   ours: z.string().describe("The first text that comes from the base"),
   base: z.string().describe("The text from which the two others come"),
   theirs: z.string().describe("The second text that comes from the base"),
   union: z.boolean().optional().describe("Keep the lines of both texts at a conflict, as merge=union of .gitattributes does (default: false)"),
+  labels: z
+    .object({ ours: MARK_LABEL.optional(), base: MARK_LABEL.optional(), theirs: MARK_LABEL.optional() })
+    .optional()
+    .describe("The names of the texts in the conflict marks (default: ours, base and theirs)"),
   cwd: z.string().optional().describe("Working directory"),
 });
 
 export type GitMergeFileInput = z.infer<typeof GitMergeFileInputSchema>;
 
-/** The merge of three texts. With a conflict, the text has the conflict marks of git. */
+/** The merge of three texts. With a conflict, the text has the conflict marks of git. The count of the conflicts stops at 127. */
 export type GitMergeFileOutput = { conflict: false; text: string } | { conflict: true; conflicts: number; text: string };
 
 export const GitMergeFileOutputSchema: z.ZodType<GitMergeFileOutput> = z.discriminatedUnion("conflict", [
   z.looseObject({ conflict: z.literal(false).describe("False when git merged the texts"), text: z.string().describe("The merged text") }),
   z.looseObject({
     conflict: z.literal(true).describe("True when the two texts change the same lines"),
-    conflicts: z.number().describe("The count of the conflicts"),
+    conflicts: z.number().describe("The count of the conflicts. Git counts to 127, so 127 is 127 or more"),
     text: z.string().describe("The merged text, with conflict marks"),
   }),
 ]);
@@ -1910,6 +1949,7 @@ export const GitTreeWriteOutputSchema: z.ZodType<GitTreeWriteOutput> = z.looseOb
   tree: z.string().describe("The hash of the new tree"),
   baseTree: z.string().optional().describe("The hash of the base tree. A call with no base has none"),
   changed: z.boolean().describe("False when the new tree is the base tree, so a commit of it is empty"),
+  missing: z.array(z.string()).optional().describe("The removed paths that the base does not have"),
 });
 
 export const GitTreeCommitOutputSchema: z.ZodType<GitTreeCommitOutput> = z.looseObject({

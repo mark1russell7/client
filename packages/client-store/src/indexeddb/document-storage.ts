@@ -53,7 +53,8 @@ import {
   type StorageQueryPolicy,
   type StorageSelector,
 } from "@procedures/client/query";
-import { IdbConnection, onResult, type IdbIndexLike, type IdbObjectStoreLike, type IdbStoreSchema, type IndexedDbOptions } from "./idb.js";
+import { isCount, randomText } from "../internal.js";
+import { IdbConnection, keysAfter, onResult, type IdbIndexLike, type IdbObjectStoreLike, type IdbStoreSchema, type IndexedDbOptions } from "./idb.js";
 
 /** The options of an `IndexedDbStorage`. */
 export interface IndexedDbStorageOptions<T = unknown> extends IndexedDbOptions {
@@ -73,7 +74,8 @@ export interface IndexedDbStorageOptions<T = unknown> extends IndexedDbOptions {
   versionOf?: ((item: T) => string | undefined) | undefined;
   /**
    * The number of deletes that the change log keeps (roadmap R28). After more deletes, the log
-   * drops the oldest ones, and `getChangesSince` of an older version gives all items.
+   * drops the oldest ones, and `getChangesSince` of an older version gives all items. The number is
+   * a whole number of 0 or more, or `Infinity` to keep each delete.
    * @default 10000
    */
   maxTombstones?: number;
@@ -141,11 +143,6 @@ function isTombstone(record: StoredRecord): record is TombstoneRecord {
   return "deletedAt" in record;
 }
 
-/** True for a whole number of 0 or more. */
-function isCount(value: unknown): value is number {
-  return Number.isSafeInteger(value) && (value as number) >= 0;
-}
-
 /** The record of a raw value of the object store `items`, or undefined for a value of another form. */
 function recordOf(raw: unknown): StoredRecord | undefined {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
@@ -168,7 +165,7 @@ function counterOf(raw: unknown): Counter | undefined {
 
 /** A new epoch: a version of another database does not match it. */
 function newEpoch(): string {
-  return Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+  return randomText() + randomText();
 }
 
 /** The number of a version of the database, or undefined for another or an unknown version. */
@@ -199,7 +196,7 @@ class Writer<T> {
   private readonly items: IdbObjectStoreLike;
   private readonly counter: Counter;
   private readonly records: Map<string, StoredRecord | undefined>;
-  private readonly live: readonly ItemRecord[];
+  private readonly live: readonly string[];
   private readonly origin: string | undefined;
 
   /** The changes for the observers, in the order of the writes. */
@@ -209,7 +206,7 @@ class Writer<T> {
     items: IdbObjectStoreLike,
     counter: Counter,
     records: Map<string, StoredRecord | undefined>,
-    live: readonly ItemRecord[],
+    live: readonly string[],
     origin: string | undefined,
   ) {
     this.items = items;
@@ -250,7 +247,7 @@ class Writer<T> {
 
   /** This method deletes each item, in the order of the entries. */
   clear(): void {
-    for (const { id } of this.live) {
+    for (const id of this.live) {
       const record: TombstoneRecord = { id, deletedAt: ++this.counter.seq };
       this.items.put(record);
       this.counter.tombstones++;
@@ -303,12 +300,15 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
    * @param options - The IndexedDB factory, the query policy, `versionOf` and the limit of the change log.
    */
   constructor(name: string, options: IndexedDbStorageOptions<T> = {}) {
-    if (typeof name !== "string" || name === "") throw new TypeError("IndexedDbStorage needs the name of a database");
-    this.connection = new IdbConnection(name, STORES, options.indexedDB, (store) => {
+    const maxTombstones = options.maxTombstones ?? 10_000;
+    if (!isCount(maxTombstones) && maxTombstones !== Number.POSITIVE_INFINITY) {
+      throw new RangeError(`maxTombstones must be a whole number of 0 or more, or Infinity, not ${maxTombstones}`);
+    }
+    this.connection = new IdbConnection(name, STORES, options, (store) => {
       const counter: Counter = { epoch: newEpoch(), seq: 0, floor: 0, tombstones: 0 };
       store(LOG).put(counter, COUNTER);
     });
-    this.maxTombstones = Math.max(0, options.maxTombstones ?? 10_000);
+    this.maxTombstones = maxTombstones;
     this.queryPolicy = options.queryPolicy;
     this.versionOf = options.versionOf;
     this.observers = new StorageListeners<StorageChangeBatch<T>>(options.onObserverError);
@@ -349,11 +349,7 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
     this.checkOpen();
     return this.connection.transaction("readonly", [ITEMS], (transaction) => {
       const request = transaction.objectStore(ITEMS).index(ORDER).getAllKeys();
-      return () =>
-        request.result.map((key, index) => {
-          if (typeof key !== "string") throw this.problem(`a record whose key is not a string (record ${index + 1})`);
-          return key;
-        });
+      return () => this.liveIds(request.result);
     });
   }
 
@@ -384,23 +380,19 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
           });
           return;
         }
-        // The newest change first, until the version: the reads skip the items that did not change
-        this.scanAfter(items.index(AT), fail, (value) => {
-          const record = this.liveRecord(value, changed.length);
-          if (record.at <= from) return false;
-          changed.push([record.id, record.value as T]);
-          return true;
+        // The reads skip the items that did not change after the version
+        this.recordsAfter(items.index(AT), from, fail, (values) => {
+          for (const value of values) {
+            const record = this.liveRecord(value, changed.length);
+            changed.push([record.id, record.value as T]);
+          }
         });
-        this.scanAfter(items.index(DELETED_AT), fail, (value) => {
-          const record = recordOf(value);
-          if (record === undefined || !isTombstone(record)) throw this.problem(`a record that is not a tombstone of an IndexedDbStorage (tombstone ${deleted.length + 1})`);
-          if (record.deletedAt <= from) return false;
-          deleted.push(record.id);
-          return true;
+        this.recordsAfter(items.index(DELETED_AT), from, fail, (values) => {
+          for (const value of values) deleted.push(this.tombstone(value, deleted.length).id);
         });
       });
       return (): StorageChanges<T> =>
-        full !== undefined ? { version, full: true, changed: full, deleted: [] } : { version, full: false, changed: changed.reverse(), deleted: deleted.reverse() };
+        full !== undefined ? { version, full: true, changed: full, deleted: [] } : { version, full: false, changed, deleted };
     });
   }
 
@@ -492,10 +484,12 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
     checkId(id);
     const [problem] = patchProblems(fields);
     if (problem !== undefined) throw new TypeError(`The patch of ${JSON.stringify(id)} is not correct: ${problem}`);
+    // The copy comes before the first wait: a later change of the caller does not go to the database
+    const patch = structuredClone(fields);
     const result = await this.write([id], false, options?.origin, (writer) => {
       const current = writer.current(id);
       if (!current.found) return undefined;
-      const next = applyPatch(current.value, fields) as unknown as T;
+      const next = applyPatch(current.value, patch) as unknown as T;
       writer.set(id, next);
       return next;
     });
@@ -529,9 +523,10 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
     this.checkOpen();
     for (const id of ids) checkId(id);
     if (ids.length === 0) return 0;
-    return this.write(ids, false, options?.origin, (writer) => {
+    const copies = [...ids];
+    return this.write(copies, false, options?.origin, (writer) => {
       let deleted = 0;
-      for (const id of ids) if (writer.delete(id)) deleted++;
+      for (const id of copies) if (writer.delete(id)) deleted++;
       return deleted;
     });
   }
@@ -611,6 +606,21 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
     return record;
   }
 
+  /** The ids of the items from the primary keys of the index `order`, in the order of the entries. */
+  private liveIds(keys: readonly unknown[]): string[] {
+    return keys.map((key, index) => {
+      if (typeof key !== "string") throw this.problem(`a record whose key is not a string (record ${index + 1})`);
+      return key;
+    });
+  }
+
+  /** The record of an entry of the index `deletedAt`. A record of another form throws. */
+  private tombstone(raw: unknown, index: number): TombstoneRecord {
+    const record = recordOf(raw);
+    if (record === undefined || !isTombstone(record)) throw this.problem(`a record that is not a tombstone of an IndexedDbStorage (tombstone ${index + 1})`);
+    return record;
+  }
+
   /** The counter of the object store `log`. A missing counter or a counter of another form throws. */
   private counter(raw: unknown): Counter {
     const counter = counterOf(raw);
@@ -618,10 +628,23 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
     return counter;
   }
 
-  /** This method reads the records of an index from the highest key, while `take` gives true. */
-  private scanAfter(index: IdbIndexLike, fail: (error: unknown) => void, take: (value: unknown) => boolean): void {
+  /**
+   * This method reads the records of an index with a key above `from`, in the order of their keys.
+   * One request with a key range reads them all. Without `IDBKeyRange`, a cursor starts at the
+   * highest key and stops at `from`.
+   */
+  private recordsAfter(index: IdbIndexLike, from: number, fail: (error: unknown) => void, then: (values: unknown[]) => void): void {
+    const range = keysAfter(from);
+    if (range !== undefined) {
+      onResult(index.getAll(range), fail, then);
+      return;
+    }
+    const values: unknown[] = [];
     onResult(index.openCursor(null, "prev"), fail, (cursor) => {
-      if (cursor !== null && take(cursor.value)) cursor.continue();
+      if (cursor !== null && typeof cursor.key === "number" && cursor.key > from) {
+        values.push(cursor.value);
+        cursor.continue();
+      } else then(values.reverse());
     });
   }
 
@@ -647,8 +670,8 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
   }
 
   /**
-   * One write in one readwrite transaction. The transaction reads the records of the ids, every
-   * item when `all` is true, and the counter. Then `change` writes with a `Writer`, the change log
+   * One write in one readwrite transaction. The transaction reads the records of the ids, the ids
+   * of all items when `all` is true, and the counter. Then `change` writes with a `Writer`, the change log
    * drops the oldest tombstones above the limit, and the counter is written. The observers get the
    * changes after the commit, before the promise resolves. A throw of `change` aborts the
    * transaction, and the promise rejects with its error.
@@ -658,14 +681,14 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
       const items = transaction.objectStore(ITEMS);
       const log = transaction.objectStore(LOG);
       const reads = [...new Set(ids)].map((id) => [id, items.get(id)] as const);
-      const every = all ? items.index(ORDER).getAll() : undefined;
+      const every = all ? items.index(ORDER).getAllKeys() : undefined;
       let done: { readonly value: R; readonly changes: Array<StorageChangeEvent<T>> } | undefined;
       // The requests of a transaction run in order: the reads before it have their results here
       onResult(log.get(COUNTER), fail, (raw) => {
         const counter = this.counter(raw);
         const records = new Map<string, StoredRecord | undefined>();
         for (const [id, request] of reads) records.set(id, this.storedRecord(request.result, id));
-        const live = every ? every.result.map((value, index) => this.liveRecord(value, index)) : [];
+        const live = every ? this.liveIds(every.result) : [];
         const writer = new Writer<T>(items, counter, records, live, origin);
         done = { value: change(writer), changes: writer.changes };
         if (writer.changes.length === 0) return;
@@ -689,8 +712,7 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
     }
     onResult(items.index(DELETED_AT).getAll(null, excess), fail, (records) => {
       records.forEach((value, index) => {
-        const record = recordOf(value);
-        if (record === undefined || !isTombstone(record)) throw this.problem(`a record that is not a tombstone of an IndexedDbStorage (tombstone ${index + 1})`);
+        const record = this.tombstone(value, index);
         items.delete(record.id);
         counter.floor = Math.max(counter.floor, record.deletedAt);
         counter.tombstones = Math.max(0, counter.tombstones - 1);

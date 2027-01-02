@@ -13,6 +13,7 @@ import fc from "fast-check";
 import { InMemoryStorage } from "@procedures/collections";
 import { describeCollectionStorageContract, type ContractItem } from "@procedures/collections/testing";
 import { ms } from "@procedures/client";
+import { preconditionNotSupported } from "@procedures/client/query";
 import { ArtifactDbError, ArtifactDbStorage, artifactDbId, artifactDbSegment, type ArtifactDb, type ArtifactDbData, type ArtifactDbDocSnapshot } from "./artifact-db.js";
 import { HybridStorage } from "./hybrid.js";
 import { MemoryQueueStore } from "./queue.js";
@@ -106,6 +107,34 @@ describe("ArtifactDbStorage: the ids, the documents and the errors", () => {
     expect(artifactDbId("~4")).toBeUndefined();
     expect(artifactDbId("~FF")).toBeUndefined();
     expect(() => artifactDbSegment("x".repeat(201))).toThrow(TypeError);
+  });
+
+  it("an id keeps its byte order mark", () => {
+    for (const id of ["\uFEFFa", "a\uFEFF", "\uFEFF"]) expect(artifactDbId(artifactDbSegment(id))).toBe(id);
+  });
+
+  it("an id with half of a surrogate pair is refused, because two of them would share one document", async () => {
+    const db = new MemoryArtifactDb();
+    const storage = new ArtifactDbStorage<number>(db, { collection: "notes" });
+    for (const id of ["\uD800", "a\uDC00", "\uDC00\uD800"]) await expect(storage.set(id, 1)).rejects.toMatchObject({ name: "TypeError", code: "VALIDATION_ERROR" });
+    expect(db.files.size).toBe(0);
+  });
+
+  it("a write with an expected version has the error of each storage without versions", async () => {
+    const db = new MemoryArtifactDb();
+    const storage = new ArtifactDbStorage<number>(db, { collection: "notes" });
+    const shared = preconditionNotSupported("The ArtifactDbStorage", "the db of an artifact page has no versions");
+    const writes = [
+      () => storage.set("a", 1, { expectedVersion: null }),
+      () => storage.delete("a", { expectedVersion: "v1" }),
+      () => storage.setBatch([["a", 1]], { expectedVersions: [["a", null]] }),
+    ];
+    for (const write of writes) {
+      const error = await write().catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(TypeError);
+      expect(error).toMatchObject({ code: shared.code, retryable: shared.retryable, message: shared.message });
+    }
+    expect(db.files.size).toBe(0);
   });
 
   it("an id is refused exactly when its segment is longer than 200 characters", () => {

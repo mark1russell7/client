@@ -15,7 +15,7 @@ import { Client, ProcedureRegistry, defineProcedure, ms, outputSchema, seconds, 
 import { ApiStorage } from "./api.js";
 import { HybridStorage, PendingWriteError, QueueStoreError } from "./hybrid.js";
 import { MemoryQueueStore, type QueueStore } from "./queue.js";
-import { SyncedProcedureRegistry } from "./synced-registry.js";
+import { getProcedureStore, SyncedProcedureRegistry } from "./synced-registry.js";
 import type { SerializedProcedure, SyncStatus } from "./types.js";
 
 type Item = { n: number };
@@ -460,10 +460,134 @@ describe("SyncedProcedureRegistry on the clock (CLI-13)", () => {
     const error = synced.getStatus().error;
     expect(error?.operation).toBe("push");
     expect((error?.error as Error).message).toBe("Failed to persist procedure w.a");
+    // The change is not lost: it waits for the next flush
+    expect(synced.getStatus().pendingChanges).toBe(1);
     storage.setBatch = setBatch;
     synced.register(procedure(["w", "b"]));
     await synced.flushWrites();
     expect(synced.getStatus().error).toBeUndefined();
+    expect(await storage.has("w.a")).toBe(false);
+    expect(await synced.flushPending()).toBe(1);
+    expect(await storage.has("w.a")).toBe(true);
+    expect(synced.getStatus().pendingChanges).toBe(0);
+    await synced.close();
+  });
+
+  it("a write-through delete that fails waits for the next flush", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-through" });
+    synced.register(procedure(["w", "a"]));
+    await synced.flushWrites();
+    const remove = storage.delete.bind(storage);
+    storage.delete = () => Promise.reject(new Error("the disk is full"));
+    synced.unregister(["w", "a"]);
+    await synced.flushWrites();
+    expect(synced.getStatus()).toMatchObject({ pendingChanges: 1, error: { operation: "push" } });
+    storage.delete = remove;
+    expect(await synced.flushPending()).toBe(1);
+    expect(synced.getStatus().error).toBeUndefined();
+    expect(await storage.has("w.a")).toBe(false);
+    await synced.close();
+  });
+
+  it("a pull does not bring back a procedure whose delete waits", async () => {
+    for (const writeStrategy of ["write-through", "write-back"] as const) {
+      const storage = new InMemoryStorage<SerializedProcedure>();
+      const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy });
+      synced.register(procedure(["w", "a"]));
+      await synced.flushPending();
+      const remove = storage.delete.bind(storage);
+      storage.delete = () => Promise.reject(new Error("the disk is full"));
+      synced.unregister(["w", "a"]);
+      await synced.flushWrites();
+      storage.delete = remove;
+      await synced.sync("both");
+      expect(synced.has(["w", "a"]), writeStrategy).toBe(false);
+      expect(await storage.has("w.a"), writeStrategy).toBe(false);
+      await synced.close();
+    }
+  });
+
+  it("close() releases the storage also when it refuses the last changes", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const registry = new ProcedureRegistry();
+    const synced = new SyncedProcedureRegistry(registry, storage, { writeStrategy: "write-through" });
+    storage.setBatch = () => Promise.reject(new Error("the disk is full"));
+    const close = vi.spyOn(storage, "close");
+    synced.register(procedure(["w", "a"]));
+    await expect(synced.close()).rejects.toThrow("the disk is full");
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(getProcedureStore(registry)).toBeUndefined();
+    await synced.close();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("close() gives the error of the last changes and the error of the storage", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-through" });
+    storage.setBatch = () => Promise.reject(new Error("the disk is full"));
+    storage.close = () => Promise.reject(new Error("the file is busy"));
+    synced.register(procedure(["w", "a"]));
+    const error = await synced.close().then(() => undefined, (cause: unknown) => cause);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).errors.map(String).join()).toMatch(/the disk is full.*the file is busy/s);
+  });
+
+  it("a pull does not bring back a procedure that the program removes while the pull runs", async () => {
+    for (const writeStrategy of ["write-through", "write-back"] as const) {
+      const storage = new InMemoryStorage<SerializedProcedure>();
+      let onLoad = (): void => undefined;
+      const handlerLoader = {
+        load: () => {
+          onLoad();
+          return Promise.resolve(() => Promise.resolve(1));
+        },
+      };
+      const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy, handlerLoader });
+      synced.register(procedure(["w", "a"]), { handlerRef: { module: "a", export: "run" } });
+      await synced.flushPending();
+      onLoad = () => void synced.unregister(["w", "a"]);
+      await synced.sync("both");
+      await synced.flushPending();
+      expect(synced.has(["w", "a"]), writeStrategy).toBe(false);
+      expect(await storage.has("w.a"), writeStrategy).toBe(false);
+      await synced.close();
+    }
+  });
+
+  it("a pull waits for a write-through delete that runs", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-through" });
+    synced.register(procedure(["w", "a"]));
+    await synced.flushWrites();
+    const remove = storage.delete.bind(storage);
+    let go = (): void => undefined;
+    const gate = new Promise<void>((resolve) => { go = resolve; });
+    storage.delete = async (id) => { await gate; return remove(id); };
+    synced.unregister(["w", "a"]);
+    const sync = synced.sync("both");
+    setImmediate(go);
+    await sync;
+    expect(synced.has(["w", "a"])).toBe(false);
+    expect(await storage.has("w.a")).toBe(false);
+    await synced.close();
+  });
+
+  it("a failed write-through write does not come back after a later write of the same path", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-through" });
+    const setBatch = storage.setBatch.bind(storage);
+    let refuse = (_error: Error): void => undefined;
+    storage.setBatch = () => new Promise((_resolve, reject) => { refuse = reject; });
+    synced.register(procedure(["w", "a"]));
+    await vi.waitFor(() => expect(refuse.length).toBe(1));
+    storage.setBatch = setBatch;
+    synced.unregister(["w", "a"]);
+    refuse(new Error("the disk is full"));
+    await synced.flushWrites();
+    expect(synced.getStatus().pendingChanges).toBe(0);
+    expect(await synced.flushPending()).toBe(0);
+    expect(await storage.has("w.a")).toBe(false);
     await synced.close();
   });
 });

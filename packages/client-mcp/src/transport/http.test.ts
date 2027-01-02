@@ -4,20 +4,15 @@
  * no listener (CLI-11): the test mounts it on a server of `node:http`.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ProcedureServer, createProcedure, createRegistry } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
+import { cleanupAfterEach, serve } from "../../test/support.js";
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function start(token?: string): Promise<string> {
   const registry = createRegistry({
@@ -40,17 +35,7 @@ async function start(token?: string): Promise<string> {
   cleanups.push(() => server.stop());
   expect(mcp.getState()).toMatchObject({ transport: "http", url: "/mcp" });
   // The listener of the test: the endpoint answers its path, and the listener answers the rest
-  const listener = createServer((req, res) => {
-    if (mcp.handleHttp(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(() => new Promise<void>((resolve) => {
-    listener.close(() => resolve());
-    listener.closeAllConnections();
-  }));
-  return `http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`;
+  return (await serve((req, res) => mcp.handleHttp(req, res), cleanups)).href;
 }
 
 async function connect(url: string, headers: Record<string, string> = {}): Promise<McpClient> {

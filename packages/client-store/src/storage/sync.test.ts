@@ -260,10 +260,12 @@ describe("HybridStorage capture: \"observe\" (CLI-21)", () => {
     await hybrid.close();
   });
 
-  it("a captured write keeps its value in a pull that runs, and the storage knows its version", async () => {
+  it("a captured write keeps its value in a pull that runs, and its base is the version that the copy had", async () => {
     const remote = remoteOf();
+    const queueStore = new MemoryQueueStore();
     const local = new InMemoryStorage<Item>();
-    const hybrid = new HybridStorage<Item>(remote.storage, { ...base, mode: "write-back", local, capture: "observe", versionOf });
+    const hybrid = new HybridStorage<Item>(remote.storage, { ...base, mode: "write-back", local, capture: "observe", versionOf, queueStore });
+    await remote.data.set("a", { n: 0, rev: "r0" });
     await hybrid.getAll();
     await remote.data.set("a", { n: 1, rev: "r1" });
     remote.hold.on = true;
@@ -274,6 +276,8 @@ describe("HybridStorage capture: \"observe\" (CLI-21)", () => {
     remote.hold.release.splice(0).forEach((resolve) => resolve());
     await pulling;
     expect(await local.get("a")).toEqual({ n: 2, rev: "local" });
+    await hybrid.whenQueued();
+    expect(await queueStore.load()).toMatchObject([{ type: "set", data: { id: "a" }, base: [["a", "r0"]] }]);
     await hybrid.close();
   });
 
@@ -474,7 +478,6 @@ describe("HybridStorage feed (CLI-21)", () => {
     const pulls = remote.count("getChangesSince");
     feed.push({ since: "older", version: cursor, full: false, changed: [["x", { n: 9 }]], deleted: [] });
     await hybrid.flush();
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(remote.count("getChangesSince")).toBe(pulls);
     expect(await hybrid.getEntries()).toEqual([]);
 
@@ -483,7 +486,9 @@ describe("HybridStorage feed (CLI-21)", () => {
     feed.push({ since: "elsewhere", version: "v-unknown", full: false, changed: [["a", { n: 1 }]], deleted: [] });
     await vi.waitFor(() => expect(remote.count("getChangesSince")).toBe(pulls + 1));
     expect(remote.sinces.at(-1)).toBe(cursor);
-    expect(await hybrid.getEntries()).toEqual([["a", { n: 1 }]]);
+    await vi.waitFor(async () => expect(await hybrid.getEntries()).toEqual([["a", { n: 1 }]]));
+    // The delta of the cursor made no late pull either
+    expect(remote.count("getChangesSince")).toBe(pulls + 1);
 
     // Three gaps while a pull waits make one more pull
     remote.hold.on = true;
@@ -495,7 +500,9 @@ describe("HybridStorage feed (CLI-21)", () => {
     remote.hold.on = false;
     remote.hold.release.splice(0).forEach((resolve) => resolve());
     await vi.waitFor(() => expect(remote.count("getChangesSince")).toBe(pulls + 3));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The next delta applies after the pulls of the gaps, and it needs no pull
+    feed.push({ since: await versionNow(remote.data), version: "after", full: false, changed: [["b", { n: 2 }]], deleted: [] });
+    await vi.waitFor(async () => expect((await hybrid.getEntries()).map(([id]) => id)).toEqual(["a", "b"]));
     expect(remote.count("getChangesSince")).toBe(pulls + 3);
     await hybrid.close();
   });
@@ -679,9 +686,10 @@ describe("The rules of the store (CLI-21)", () => {
     remote.hold.on = false;
     remote.hold.release.splice(0).forEach((resolve) => resolve());
     await pulling;
-    await hybrid.flush();
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(await hybrid.getEntries()).toEqual([["live", { n: 1 }]]);
+    // The next delta applies after the first one, and no delta made a pull
+    feed.push({ since: await versionNow(remote.data), version: "after", full: false, changed: [["next", { n: 2 }]], deleted: [] });
+    await vi.waitFor(async () => expect((await hybrid.getEntries()).map(([id]) => id)).toEqual(["live", "next"]));
     expect(remote.count("getChangesSince")).toBe(1);
     await hybrid.close();
   });
@@ -861,7 +869,7 @@ describe("An own write that waits for the remote (CLI-21)", () => {
     remote.writes.landAll();
     await writing;
     // The storage reads the id again after the write: the remote has the own write
-    await vi.waitFor(() => expect(remote.count("get")).toBe(1));
+    await vi.waitFor(() => expect(remote.count("getBatch")).toBe(1));
     await vi.waitFor(() => expect(hybrid.getStatus().syncing).toBe(false));
     expect(await localOf(hybrid, "a")).toEqual({ n: 2, rev: "r2" });
     expect(await remote.data.get("a")).toEqual({ n: 2, rev: "r2" });

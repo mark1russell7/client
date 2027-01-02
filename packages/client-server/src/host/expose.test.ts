@@ -11,7 +11,7 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
 import {
   Client,
@@ -20,15 +20,14 @@ import {
   createRegistry,
   exposePatterns,
   hostPolicy,
-  ms,
   pathToMethod,
-  seconds,
   type CollectionStorage,
   type HostPolicyOptions,
   type ProcedurePath,
   type ProcedureRegistry,
 } from "@procedures/client";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS, type ProcedureHost } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const CLEAR = ["collections", "notes", "clear"];
 const GET = ["collections", "notes", "get"];
@@ -74,23 +73,6 @@ function notesStorage(): { storage: CollectionStorage<unknown>; clears: () => nu
     close: async () => undefined,
   };
   return { storage, clears: () => clears };
-}
-
-/** A service with short stages, so a test shuts it down in a second or two. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
 }
 
 let cleanups: Array<() => Promise<unknown> | unknown> = [];

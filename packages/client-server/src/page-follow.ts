@@ -11,6 +11,8 @@
  *   the reason `drop`. The wait is 1 s, then twice the wait at each failure, to 30 s at most, with a random part. A live stream
  *   sets the wait back to 1 s. Each such open counts as one reconnect.
  * - A refusal (`refused`) stops the helper. The page then keeps its poll.
+ * - The item `reset` tells that the server does not know the cursor. The helper drops its cursor, or takes the cursor of that item, and
+ *   calls `reset`. The page then takes a new snapshot.
  * - Each item sets the time `heardAt`. A live stream with no item for `silentMs` counts as a cut: the helper closes it and opens it
  *   again. Thus a link that died with no error does not keep the page on old data. The server sends a beat in that time.
  * - `stop()` closes the stream. A later `start()` opens it again from its cursor.
@@ -22,12 +24,13 @@
 /** The reason of an open of the stream. */
 export type PageFollowReason = "first" | "renew" | "drop";
 
-/** One item of the stream. `change`, `caught-up` and `beat` are its kinds. */
+/** One item of the stream. `change`, `caught-up`, `beat` and `reset` are its kinds. A page gives a type with its own fields to `createPageFollow`. */
 export interface PageFollowItem {
   readonly kind: string;
   readonly cursor?: string;
   readonly epoch?: string;
   readonly seq?: number;
+  /** @deprecated It is a field of one application. Give a type of your own to `createPageFollow`. This field goes away in 0.79.0. */
   readonly artifact?: number;
   readonly at?: number;
 }
@@ -39,11 +42,13 @@ export interface PageFollowAbort {
 }
 
 /** The parts of the page that the helper uses. */
-export interface PageFollowOptions {
+export interface PageFollowOptions<Item extends PageFollowItem = PageFollowItem> {
   /** This function opens one stream. It resolves when the stream ends, and rejects when it fails. */
   open(input: { readonly cursor?: string; readonly reason: PageFollowReason }, onItem: (item: unknown) => void, signal: unknown): Promise<void>;
   /** This function gets each item `change`. */
-  change(item: PageFollowItem): void;
+  change(item: Item): void;
+  /** This function gets each item `reset`: the server does not know the cursor, so the page takes a new snapshot. */
+  reset?(item: Item): void;
   /** This function gets the state of the stream: true after `caught-up`, false after a failure. */
   live(on: boolean): void;
   /** This function tells if an error is a refusal, which stops the helper. */
@@ -84,7 +89,7 @@ export interface PageFollow {
 }
 
 /** This function makes the follow helper of one page. */
-export function createPageFollow(options: PageFollowOptions): PageFollow {
+export function createPageFollow<Item extends PageFollowItem = PageFollowItem>(options: PageFollowOptions<Item>): PageFollow {
   const firstWait = options.firstWaitMs ?? 1000;
   const maxWait = options.maxWaitMs ?? 30000;
   const random = options.random ?? Math.random;
@@ -106,13 +111,25 @@ export function createPageFollow(options: PageFollowOptions): PageFollow {
   const setLive = (on: boolean): void => {
     if (live === on) return;
     live = on;
+    // A live stream ends the count of a drop, so a later stop and start is a renew.
+    if (on) reason = "renew";
     options.live(on);
+  };
+
+  // An `open` that throws directly is a stream that fails, so the helper waits and opens it again.
+  const source: Pick<PageFollowOptions, "open"> = {
+    open: (input, onItem, signal) => new Promise<void>((resolve) => resolve(options.open(input, onItem, signal))),
   };
 
   const take = (gen: number, raw: unknown): void => {
     if (gen !== generation || raw === null || typeof raw !== "object") return;
-    const item = raw as PageFollowItem;
+    const item = raw as Item;
     heardAt = options.now();
+    if (item.kind === "reset") {
+      cursor = typeof item.cursor === "string" ? item.cursor : undefined;
+      options.reset?.(item);
+      return;
+    }
     if (typeof item.cursor === "string") cursor = item.cursor;
     if (item.kind === "caught-up") {
       failures = 0;
@@ -145,7 +162,7 @@ export function createPageFollow(options: PageFollowOptions): PageFollow {
     };
     options.setTimeout(watch, silentMs / 3);
     const input = cursor === undefined ? { reason } : { cursor, reason };
-    options
+    source
       .open(input, (raw) => {
         items += 1;
         take(gen, raw);

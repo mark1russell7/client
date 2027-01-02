@@ -6,9 +6,10 @@
  * changes a result does not change the store. The store checks each record that it reads: the
  * database of a browser can hold records of an older version or of another application.
  *
- * The version of a record is a counter. Each put gives one more than the highest version in the
- * store, in the transaction of the write. The database has no field for a counter. Thus after a
- * delete of the record with the highest version, a later put can give that version again.
+ * The version of a record is a revision string: a counter and a random part, as the one of
+ * `CollectionProgramStore`. Each put makes it from the record of the key, in the transaction of the
+ * write, and reads no other record. The store does not give a version again after a delete, so an
+ * old `expectedVersion` always conflicts. A number is the version of an older release.
  */
 
 import {
@@ -16,11 +17,11 @@ import {
   checkProgramVersion,
   checkStoredProgram,
   keyMatches,
-  nextCounterVersion,
   type ProgramStore,
   type ProgramWriteOptions,
   type StoredProgram,
 } from "../program-store/types.js";
+import { nextRevision } from "../program-store/revision.js";
 import { IdbStoreConnection, onResult, type IndexedDbOptions } from "./idb.js";
 
 /** The default name of the database of the programs. */
@@ -47,7 +48,7 @@ export class IndexedDbProgramStore implements ProgramStore {
    * @param options - The IndexedDB factory. The default is the `indexedDB` of the global scope.
    */
   constructor(name: string = DEFAULT_PROGRAM_DATABASE, options: IndexedDbOptions = {}) {
-    this.connection = new IdbStoreConnection(name, "programs", { keyPath: "key" }, options.indexedDB);
+    this.connection = new IdbStoreConnection(name, "programs", { keyPath: "key" }, options);
   }
 
   /** The name of the database. */
@@ -73,10 +74,10 @@ export class IndexedDbProgramStore implements ProgramStore {
     const checked = checkStoredProgram(structuredClone(program));
     await this.connection.run("readwrite", (store, fail) => {
       // The read, the test and the write are one transaction: another tab cannot write between them
-      onResult(store.getAll(), fail, (records) => {
-        const programs = records.map((record) => checkStoredProgram(record));
-        checkProgramVersion(checked.key, programs.find((current) => current.key === checked.key), options);
-        store.put({ ...checked, version: nextCounterVersion(0, programs) });
+      onResult(store.get(checked.key), fail, (record) => {
+        const current = record === undefined ? undefined : checkStoredProgram(record);
+        checkProgramVersion(checked.key, current, options);
+        store.put({ ...checked, version: nextRevision(current?.version) });
       });
       return () => undefined;
     });

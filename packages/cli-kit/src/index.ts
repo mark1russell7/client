@@ -4,7 +4,7 @@
  *
  * An import of the package root registers nothing. `createProcedureCli()` makes a whole program.
  * The other exports are its parts: the parse, the help, the questions, the output and the command
- * line of an input (`commandLineOf()`, the inverse of the parse). The `mark` CLI uses the parts.
+ * line of an input (`commandLineOf()`, the inverse of the parse).
  * The `./module` entry gives the procedures `cli.parse`, `cli.help` and `cli.argv` as data.
  */
 
@@ -28,12 +28,14 @@ export {
   parseLeadingGlobals,
   PARSE_PROBLEM_CODES,
   procedureFlags,
+  type FlagSpec,
   type GlobalFlag,
   type Globals,
   type ParsedCommandLine,
   type ParseOptions,
   type ParseProblem,
   type ParseProblemCode,
+  type ProcedureFlags,
 } from "./args.js";
 export {
   convertValue,
@@ -56,6 +58,7 @@ export {
   generateHelp,
   groupHelp,
   programHelp,
+  programTitle,
   rootHelp,
   validationMessage,
   type HelpOptions,
@@ -72,10 +75,13 @@ export {
   type Answer,
   type Asked,
   type Asker,
+  type AskerOptions,
+  type AskOptions,
   type Terminal,
 } from "./ask.js";
-export { formatOutput, plainPrint, type OutputFormat, type Print, type Spinner } from "./format.js";
+export { formatOutput, OUTPUT_FORMATS, plainPrint, type FormatOutputOptions, type OutputFormat, type Print, type Spinner } from "./format.js";
 export { failureOf } from "./failure.js";
+export { METADATA_PROBLEM_CODES, metadataProblems, type MetadataProblem, type MetadataProblemCode } from "./metadata.js";
 export { CommandLineError, commandLineOf, type CommandLineErrorCode, type CommandLineOptions } from "./argv.js";
 export { CliParseProblemSchema } from "./types.js";
 export type {

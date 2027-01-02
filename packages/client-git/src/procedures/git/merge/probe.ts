@@ -28,5 +28,6 @@ export async function gitMergeProbe(input: GitMergeProbeInput, ctx: GitContext =
   const target = { owner: input.owner, repo: input.repo, n: input.number, base: input.base, head: input.head };
   const result = await probeMerge(target, { cache, url }, run);
   if (result.outcome === "failed") throw new Error(`git.merge.probe: ${result.why}`);
-  return result.outcome === "clean" ? { conflict: false } : { conflict: true, conflicts: [...result.paths] };
+  const moved = result.movedTo === undefined ? {} : { movedTo: result.movedTo };
+  return result.outcome === "clean" ? { conflict: false, ...moved } : { conflict: true, conflicts: [...result.paths], ...moved };
 }

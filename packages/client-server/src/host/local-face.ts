@@ -134,7 +134,8 @@ async function* itemsOf<T>(id: string, response: ServerResponse, signal: AbortSi
 }
 
 /**
- * This function gives the local face of a host (CLI-26). One face serves one host.
+ * This function gives the local face of a host (CLI-26). One face serves one host: a second host that
+ * takes the same factory stops with an error, because the calls of the first client would go to it.
  *
  * @example
  * ```typescript
@@ -148,6 +149,7 @@ async function* itemsOf<T>(id: string, response: ServerResponse, signal: AbortSi
 export function localFace(): LocalFace {
   let handler: FaceHandler | undefined;
   const face: HostFaceFactory = (context) => {
+    if (handler) throw new Error("This local face has a host. Make one localFace() for each host.");
     handler = context.handler;
     return {};
   };

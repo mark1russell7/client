@@ -14,7 +14,7 @@ import type { PnpmWhyInput, PnpmWhyOutput } from "../../types.js";
  * Show why a package is installed, as JSON
  *
  * @example
- * const { data } = await client.call(["pnpm", "why"], { packages: ["zod"] });
+ * const { data } = await ctx.client.call(["pnpm", "why"], { packages: ["zod"] });
  */
 export async function pnpmWhy(input: PnpmWhyInput, ctx: ProcedureContext): Promise<PnpmWhyOutput> {
   const args = [...selectionArgs(input), "why", "--json", ...treeOptions(input)];

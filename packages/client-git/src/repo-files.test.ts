@@ -5,9 +5,10 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { random as randomOf } from "@mark1russell7/rigor-generators";
 import { parseWorktrees } from "./procedures/git/worktree/list.js";
 import { applyDelta, cleanFromFiles, GitRepoFiles, nodeGitFileAccess, parseIndex, worktreesFromFiles } from "./repo-files.js";
 
@@ -149,5 +150,115 @@ describe.skipIf(!hasGit)("the reads of git files, against git", { timeout: 180_0
     }
     expect(cleanFromFiles(trees.clean, repo, files)).toBe(true);
     expect(cleanFromFiles(trees.ignored, repo, files)).toBe(true);
+  });
+
+  /** This function compares each fact that the files are sure of with the answer of git, and gives the count of the sure facts. */
+  const compare = (trees: readonly string[], step: string): number => {
+    const repo = repoOf();
+    let sure = 0;
+    const same = (name: string, byFiles: unknown, byGit: () => unknown): void => {
+      if (byFiles === null) return;
+      sure += 1;
+      expect([step, name, byFiles]).toEqual([step, name, byGit()]);
+    };
+    const listed = worktreesFromFiles(repos.repo, repo, files);
+    same("worktrees", listed?.map((tree) => [real(tree.path), tree.head, tree.branch, tree.bare]) ?? null, () =>
+      parseWorktrees(git(repos.repo, "worktree", "list", "--porcelain", "-z")).map((tree) => [real(tree.path), tree.head ?? null, tree.branch ?? null, tree.bare ?? false]));
+    for (const line of git(repos.repo, "for-each-ref", "--format=%(refname) %(objectname)").trim().split("\n")) {
+      const [name = "", hash = ""] = line.split(" ");
+      same(name, repo.ref(name), () => hash);
+    }
+    for (const tree of trees) {
+      const head = git(tree, "rev-parse", "HEAD").trim();
+      same(`unpushed ${tree}`, repo.unpushed(head), () => Number(git(tree, "rev-list", "--count", "HEAD", "--not", "--remotes")));
+      same(`clean ${tree}`, cleanFromFiles(tree, repo, files), () => git(tree, "status", "--porcelain", "--untracked-files=normal") === "");
+    }
+    return sure;
+  };
+
+  it("is never sure of an answer that git does not give, after random changes of a repository", () => {
+    for (const seed of ["one", "two"]) {
+      const draws = randomOf(seed);
+      const pick = <T>(list: readonly T[]): T => draws.pick(list);
+      const trees = ["a", "b"].map((name) => addTree(`${seed}-${name}`));
+      // A tracked path with letters of two bytes, in an index of version 4
+      git(repos.repo, "config", "index.version", "4");
+      const write = (tree: string): void => writeFileSync(join(tree, pick(["a.txt", "é.txt", "è.txt", "new.log"])), `${draws.next()}\n`);
+      const commit = (tree: string): void => {
+        write(tree);
+        git(tree, "add", "-A");
+        git(tree, "commit", "-q", "--allow-empty", "-m", "a change");
+      };
+      const changes: Record<string, (tree: string) => void> = {
+        write,
+        commit,
+        mode: (tree) => chmodSync(join(tree, "a.txt"), pick([0o755, 0o644])),
+        reset: (tree) => git(tree, "reset", "-q", "--hard"),
+        amend: (tree) => git(tree, "commit", "-q", "--amend", "--allow-empty", "-m", "another text"),
+        detach: (tree) => git(tree, "checkout", "-q", "--detach"),
+        ignore: (tree) => writeFileSync(join(tree, ".gitignore"), pick(["*.log\n", "?.txt\n", "node_modules\n"])),
+        unchanged: (tree) => git(tree, "update-index", pick(["--assume-unchanged", "--no-assume-unchanged"]), "a.txt"),
+        pack: () => git(repos.repo, "gc", "-q"),
+        refs: () => git(repos.repo, "pack-refs", "--all"),
+        merge: (tree) => git(tree, "merge", "-q", "--no-edit", "-s", "ours", "main"),
+      };
+      let sure = 0;
+      for (let n = 0; n < 25; n++) {
+        const name = pick(Object.keys(changes));
+        changes[name]?.(pick(trees));
+        if (n % 2 === 0) sure += compare(trees, `${seed} ${n} ${name}`);
+      }
+      // The reader must also give answers: a reader with only `null` is no help
+      expect(sure).toBeGreaterThan(40);
+    }
+  });
+
+  it("is not sure of a clean tree after a change of the execute bit, of a file that git does not compare, and of a replaced commit", () => {
+    const changes: Record<string, (tree: string) => void> = {
+      unchanged: (tree) => git(tree, "update-index", "--assume-unchanged", "a.txt"),
+      // Windows has no execute bit
+      ...(process.platform === "win32" ? {} : { mode: (tree: string) => chmodSync(join(tree, "a.txt"), 0o755) }),
+      replaced: (tree) => git(tree, "replace", "HEAD", git(tree, "commit-tree", "HEAD^{tree}", "-m", "another commit").trim()),
+    };
+    for (const [name, change] of Object.entries(changes)) {
+      const tree = addTree(name);
+      expect([name, cleanFromFiles(tree, repoOf(), files)]).toEqual([name, true]);
+      change(tree);
+      expect([name, cleanFromFiles(tree, repoOf(), files)]).toEqual([name, null]);
+    }
+  });
+
+  it("reads the paths of an index of version 4 that share a part of a letter", () => {
+    const names = ["è.txt", "é.txt", "ê/à.txt", "ê/á.txt"];
+    mkdirSync(join(repos.repo, "ê"));
+    for (const name of names) writeFileSync(join(repos.repo, name), name);
+    git(repos.repo, "add", "-A");
+    git(repos.repo, "update-index", "--index-version", "4");
+    const index = parseIndex(readFileSync(join(repos.repo, ".git", "index")));
+    expect(index?.entries.map((entry) => entry.path)).toEqual(git(repos.repo, "ls-files", "-z").split("\0").filter(Boolean));
+  });
+
+  it("gives the bare entry of git for a bare repository with linked trees", () => {
+    const origin = join(repos.base, "origin.git");
+    git(origin, "worktree", "add", "-q", "-b", "linked", join(repos.base, "linked"), "main");
+    const list = worktreesFromFiles(origin, new GitRepoFiles(origin, files), files);
+    const facts = (trees: readonly { path: string; head?: string | null | undefined; branch?: string | null | undefined; bare?: boolean | undefined }[]): unknown[] =>
+      trees.map((tree) => [real(tree.path), tree.head ?? null, tree.branch ?? null, tree.bare ?? false]);
+    expect(facts(list ?? [])).toEqual(facts(parseWorktrees(git(origin, "worktree", "list", "--porcelain", "-z"))));
+  });
+
+  it("leaves each fact to git in a repository with the reftable format", (context) => {
+    const path = join(repos.base, "tables");
+    try {
+      git(repos.base, "init", "-q", "--ref-format=reftable", "--initial-branch=main", path);
+    } catch {
+      context.skip("this git has no reftable format");
+    }
+    writeFileSync(join(path, "a.txt"), "one\n");
+    git(path, "add", "a.txt");
+    git(path, "commit", "-q", "-m", "first");
+    const repo = new GitRepoFiles(join(path, ".git"), files);
+    expect(worktreesFromFiles(path, repo, files)).toBeNull();
+    expect(repo.unpushed(git(path, "rev-parse", "HEAD").trim())).toBeNull();
   });
 });

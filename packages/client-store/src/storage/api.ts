@@ -31,8 +31,9 @@ import {
 import type { Client } from "@procedures/client";
 import type { Method } from "@procedures/client";
 import type { CallOptions } from "@procedures/client/client";
-import { optionalMs, pathToKey, realClock, type Clock, type Duration } from "@procedures/client/browser";
+import { ClientError, optionalMs, pathToKey, realClock, type Clock, type Duration } from "@procedures/client/browser";
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
+import { sameJson } from "./same-value.js";
 
 /**
  * API storage configuration options.
@@ -80,14 +81,16 @@ export interface ApiStorageOptions {
   };
 
   /**
-   * Request timeout, for example `seconds(30)`. A call that takes longer fails. 0: no timeout.
+   * Request timeout, for example `seconds(30)`. A call that takes longer fails with a
+   * `ClientError` with the code `TIMEOUT`. 0: no timeout.
    * @default 30 seconds
    */
   timeout?: Duration;
 
   /**
    * Retry a call that fails with a retryable error: true (3 attempts), false (1 attempt), or the
-   * number of attempts. Each collection procedure is idempotent, so a retry is safe.
+   * number of attempts. Each collection procedure is idempotent, so a retry is safe. `close()`
+   * stops the retries. A number that is not an integer of 0 or more throws a `RangeError`.
    * @default true
    */
   retry?: boolean | number;
@@ -140,7 +143,8 @@ export interface ApiStorageOptions {
   queryPolicy?: StorageQueryPolicy;
 
   /**
-   * AbortSignal for cancelling requests
+   * The signal that stops the requests. A stopped call rejects with a `ClientError` with the code
+   * `ABORTED`. Its `retryable` is true, so a `HybridStorage` keeps the write in its queue.
    */
   signal?: AbortSignal;
 
@@ -178,10 +182,41 @@ function retryAfterOf(error: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
+/** The codes of the errors that come before the server starts the call. */
+const NOT_STARTED: ReadonlySet<unknown> = new Set(["RATE_LIMITED", "CONNECTION_CLOSED"]);
+
+/** The time after which the storage asks again for a procedure that the server did not know. */
+const ASK_AGAIN_MS = 60_000;
+
+/** What the attempts of one call tell about the write. */
+interface Attempts {
+  /** True when an attempt before the last one failed, and the server can have done its write. */
+  unsure: boolean;
+}
+
+/** The error of a call that the storage ends itself. */
+function endedCall(code: "TIMEOUT" | "ABORTED", message: string): ClientError {
+  return new ClientError({ type: "error", code, message, retryable: code === "ABORTED" }, "");
+}
+
+/** The number of attempts of the option `retry`. */
+function attemptsOf(retry: boolean | number | undefined): number {
+  if (retry === undefined || retry === true) return 3;
+  if (retry === false) return 1;
+  if (!(retry >= 0 && (Number.isInteger(retry) || retry === Number.POSITIVE_INFINITY))) {
+    throw new RangeError(`retry must be true, false or an integer of 0 or more, not ${retry}`);
+  }
+  return Math.max(1, retry);
+}
+
 /** A promise that rejects when the signal aborts first. */
 function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined, describe: () => Error): Promise<T> {
   if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(describe());
+  if (signal.aborted) {
+    // The call started and its result has no reader: its rejection must not end the process
+    promise.catch(() => undefined);
+    return Promise.reject(describe());
+  }
   return new Promise<T>((resolve, reject) => {
     const onAbort = (): void => reject(describe());
     signal.addEventListener("abort", onAbort, { once: true });
@@ -301,10 +336,12 @@ export class ApiStorage<T> implements CollectionStorage<T> {
     sendPreconditions: boolean;
   };
   private closed = false;
-  /** True when the server does not know the procedure `ids`: `getIds()` reads the entries */
-  private idsUnsupported = false;
-  /** True when the server does not know the procedure `find`: `query()` reads the entries */
-  private findUnsupported = false;
+  /** This controller aborts at `close()`: it ends the waits before a retry */
+  private readonly closing = new AbortController();
+  /** The server did not know the procedure `ids`: `getIds()` reads the entries until this time */
+  private idsAgainAt = Number.NEGATIVE_INFINITY;
+  /** The server did not know the procedure `find`: `query()` reads the entries until this time */
+  private findAgainAt = Number.NEGATIVE_INFINITY;
 
   constructor(client: Client, options: ApiStorageOptions) {
     // The service encodes a dot in the name of the collection, as `pathToMethod()` does (roadmap CLI-75)
@@ -339,8 +376,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
         ...options.operations,
       },
       timeout: optionalMs(options.timeout, "timeout") ?? 30000,
-      attempts:
-        options.retry === false ? 1 : options.retry === true || options.retry === undefined ? 3 : Math.max(1, options.retry),
+      attempts: attemptsOf(options.retry),
       backoff: {
         base: optionalMs(options.retryDelay, "retryDelay") ?? 100,
         factor,
@@ -396,10 +432,11 @@ export class ApiStorage<T> implements CollectionStorage<T> {
   /**
    * The ids of the items in the order of the entries, from the `ids` procedure of the collection.
    * The values stay on the server. An older server without the procedure answers `NOT_FOUND`.
-   * Then this call and each later call read the ids from `getEntries()`.
+   * Then this call and the calls of the next minute read the ids from `getEntries()`. After the
+   * minute the storage asks again, because a server can get the procedure later.
    */
   async getIds(): Promise<string[]> {
-    if (!this.idsUnsupported) {
+    if (this.options.clock.now() >= this.idsAgainAt) {
       try {
         const ids = await this.call<string[]>("ids", {});
         if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
@@ -408,7 +445,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
         return ids;
       } catch (error) {
         if (!isNotFound(error)) throw error;
-        this.idsUnsupported = true;
+        this.idsAgainAt = this.options.clock.now() + ASK_AGAIN_MS;
       }
     }
     return (await this.getEntries()).map(([id]) => id);
@@ -426,14 +463,15 @@ export class ApiStorage<T> implements CollectionStorage<T> {
     );
     if (
       typeof result !== "object" || result === null || typeof result.version !== "string" ||
-      typeof result.full !== "boolean" || !Array.isArray(result.changed) || !Array.isArray(result.deleted)
+      typeof result.full !== "boolean" || !Array.isArray(result.changed) ||
+      !Array.isArray(result.deleted) || !result.deleted.every((id) => typeof id === "string")
     ) {
       throw new Error(`${this.options.service}.changes did not return { version, full, changed, deleted }`);
     }
     return {
       version: result.version,
       full: result.full,
-      changed: result.changed.map((entry) => [entry.id, entry.value]),
+      changed: entriesOf<T>(result.changed, `${this.options.service}.changes`),
       deleted: result.deleted,
     };
   }
@@ -451,7 +489,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
    * The entries whose items match the selector, from the `find` procedure of the collection: the
    * server runs the selector, the order, the skip and the limit (roadmap CLI-14), under its own
    * query policy. An older server without the procedure answers `NOT_FOUND`. Then this call and
-   * each later call read the entries and run the query here, with the same result.
+   * the calls of the next minute read the entries and run the query here, with the same result.
    *
    * @param policy - The policy that the storage applies before it sends the query. The default is
    *   the option `queryPolicy`. The server applies its own policy too.
@@ -461,7 +499,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
     const limits = policy ?? this.options.queryPolicy;
     const problems = [...selectorProblems(selector, limits), ...queryOptionsProblems(options, limits)];
     if (problems.length > 0) throw new TypeError(`The query is not correct: ${problems.join(". ")}`);
-    if (!this.findUnsupported) {
+    if (this.options.clock.now() >= this.findAgainAt) {
       const input = {
         selector,
         ...(options.sort !== undefined && { sort: options.sort }),
@@ -472,18 +510,18 @@ export class ApiStorage<T> implements CollectionStorage<T> {
         return entriesOf<T>(await this.call<unknown>("find", input), `${this.options.service}.find`);
       } catch (error) {
         if (!isNotFound(error)) throw error;
-        this.findUnsupported = true;
+        this.findAgainAt = this.options.clock.now() + ASK_AGAIN_MS;
       }
     }
     return queryEntries(await this.getEntries(), selector, options, limits);
   }
 
   async has(id: string): Promise<boolean> {
-    return (await this.call<boolean>("has", { id })) === true;
+    return this.truth(await this.call<unknown>("has", { id }), "has");
   }
 
   async size(): Promise<number> {
-    return Number(await this.call<number>("size", {}));
+    return this.count(await this.call<unknown>("size", {}), "size");
   }
 
   //
@@ -494,13 +532,37 @@ export class ApiStorage<T> implements CollectionStorage<T> {
    * This method sets an item on the server. The origin of the options goes to the procedure `set`,
    * so the storage of the server and the change event of the write have it (roadmap CLI-15). The
    * expected version goes with it (roadmap CLI-16).
+   *
+   * An attempt can write the item and lose its answer. The next attempt then finds its own item as
+   * a conflict. When the current item has the value of this write, the write worked.
    */
   async set(id: string, value: T, options?: StorageItemWriteOptions): Promise<void> {
-    await this.call("set", { id, value, ...this.originOf(options), ...this.expectedVersionOf(options) });
+    const attempts: Attempts = { unsure: false };
+    try {
+      await this.call("set", { id, value, ...this.originOf(options), ...this.expectedVersionOf(options) }, attempts);
+    } catch (error) {
+      const conflicts = attempts.unsure ? asVersionConflictError(error)?.conflicts : undefined;
+      if (!conflicts?.length || !conflicts.every((conflict) => conflict.found && sameJson(conflict.value, value))) throw error;
+    }
   }
 
+  /**
+   * This method deletes an item on the server. It gives false when the server had no item of the id.
+   *
+   * After an attempt that lost its answer, a missing item gives true: this call can be the one
+   * that deleted it.
+   */
   async delete(id: string, options?: StorageItemWriteOptions): Promise<boolean> {
-    return (await this.call<boolean>("delete", { id, ...this.originOf(options), ...this.expectedVersionOf(options) })) === true;
+    const attempts: Attempts = { unsure: false };
+    try {
+      const deleted = await this.call<unknown>("delete", { id, ...this.originOf(options), ...this.expectedVersionOf(options) }, attempts);
+      // A custom service can have another output: only true is a delete
+      return attempts.unsure || (this.options.sendPreconditions ? this.truth(deleted, "delete") : deleted === true);
+    } catch (error) {
+      const conflicts = attempts.unsure ? asVersionConflictError(error)?.conflicts : undefined;
+      if (!conflicts?.length || conflicts.some((conflict) => conflict.found)) throw error;
+      return true;
+    }
   }
 
   async clear(options?: StorageWriteOptions): Promise<void> {
@@ -509,7 +571,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
 
   /**
    * This method changes an item on the server in one step: the `patch` procedure of the collection
-   * (roadmap CLI-14). The fields are a JSON Merge Patch, or the operations `$set` and `$unset`.
+   * (roadmap CLI-14). `StoragePatch` of `@procedures/client/query` describes the two forms of the fields.
    * It gives the new item, or undefined for a missing id.
    */
   async patch(id: string, fields: StoragePatch, options?: StorageWriteOptions): Promise<T | undefined> {
@@ -528,11 +590,16 @@ export class ApiStorage<T> implements CollectionStorage<T> {
    * This method sets several items on the server. The expected version of an id goes on the first
    * item of the id (roadmap CLI-16). An expected version of an id that the batch does not write
    * rejects with a `TypeError`: the procedure takes the versions only on its items.
+   *
+   * A conflict after an attempt that lost its answer is no conflict when the server has the value
+   * of each item of the batch.
    */
   async setBatch(items: Array<[string, T]>, options?: StorageBatchWriteOptions): Promise<void> {
     const expected = new Map(this.preconditionsOf(options?.expectedVersions ?? []));
-    for (const [id] of expected) {
-      if (!items.some(([itemId]) => itemId === id)) throw new TypeError(`setBatch has an expected version of ${JSON.stringify(id)}, but no item of that id`);
+    // The last value of an id wins
+    const last = new Map(items);
+    for (const id of expected.keys()) {
+      if (!last.has(id)) throw new TypeError(`setBatch has an expected version of ${JSON.stringify(id)}, but no item of that id`);
     }
     // The collection procedure takes objects, not tuples
     const sent = items.map(([id, value]) => {
@@ -541,20 +608,33 @@ export class ApiStorage<T> implements CollectionStorage<T> {
       expected.delete(id);
       return { id, value, expectedVersion };
     });
-    await this.call("setBatch", { items: sent, ...this.originOf(options) });
+    const attempts: Attempts = { unsure: false };
+    try {
+      await this.call("setBatch", { items: sent, ...this.originOf(options) }, attempts);
+    } catch (error) {
+      if (!attempts.unsure || !asVersionConflictError(error)?.conflicts.length) throw error;
+      // A failed read leaves the question open, so the conflict stays
+      const current = await this.getBatch([...last.keys()]).catch(() => new Map<string, T>());
+      for (const [id, value] of last) if (!current.has(id) || !sameJson(current.get(id), value)) throw error;
+    }
   }
 
   async deleteBatch(ids: string[], options?: StorageWriteOptions): Promise<number> {
-    return Number(await this.call<number>("deleteBatch", { ids, ...this.originOf(options) }));
+    const deleted = await this.call<unknown>("deleteBatch", { ids, ...this.originOf(options) });
+    // A custom service can have another output
+    return this.options.sendPreconditions ? this.count(deleted, "deleteBatch") : Number(deleted);
   }
 
+  /** The items of several ids, in the order of the ids. A missing id has no entry. */
   async getBatch(ids: string[]): Promise<Map<string, T>> {
     const values = (await this.call<Record<string, T> | null>("getBatch", { ids })) ?? {};
-
-    // Convert object to Map
+    if (typeof values !== "object" || Array.isArray(values)) {
+      throw new Error(`${this.options.service}.getBatch did not return an object of items`);
+    }
+    // An object puts ids such as "10" first, so its order is not the order of the ids
     const result = new Map<string, T>();
-    for (const [id, value] of Object.entries(values)) {
-      result.set(id, value);
+    for (const id of ids) {
+      if (Object.prototype.hasOwnProperty.call(values, id)) result.set(id, values[id]!);
     }
     return result;
   }
@@ -566,11 +646,13 @@ export class ApiStorage<T> implements CollectionStorage<T> {
   /**
    * This method closes the storage. After it, each operation rejects, and a second `close()` does
    * nothing. The items stay on the server. The client belongs to the caller, unless the option
-   * `closeClient` gave it to the storage.
+   * `closeClient` gave it to the storage. A call that waits for its retry rejects with its last
+   * error, and an attempt that runs gets no retry.
    */
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.closing.abort();
     if (this.options.closeClient) {
       await this.client.close();
     }
@@ -593,6 +675,18 @@ export class ApiStorage<T> implements CollectionStorage<T> {
   //
   // ═══ Internal Helpers ═══
   //
+
+  /** The output of an operation that gives true or false. Another output is an error. */
+  private truth(output: unknown, operation: keyof Required<ApiStorageOptions>["operations"]): boolean {
+    if (typeof output !== "boolean") throw new Error(`${this.options.service}.${operation} did not return true or false`);
+    return output;
+  }
+
+  /** The output of an operation that gives a count. Another output is an error. */
+  private count(output: unknown, operation: keyof Required<ApiStorageOptions>["operations"]): number {
+    if (!Number.isInteger(output) || (output as number) < 0) throw new Error(`${this.options.service}.${operation} did not return a count`);
+    return output as number;
+  }
 
   /** The field `origin` of a write input, or no field: a custom service gets no origin. */
   private originOf(options: StorageWriteOptions | undefined): { origin?: string } {
@@ -617,9 +711,13 @@ export class ApiStorage<T> implements CollectionStorage<T> {
   /**
    * Make an RPC call via the universal client, with the timeout, the signal and the retries. The
    * wait before retry `n` is `backoffDelay(backoff, n)`, or the wait that the error asks for when
-   * it is longer.
+   * it is longer. `attempts` tells the caller about the attempts before the last one.
    */
-  private async call<TRes>(operation: keyof Required<ApiStorageOptions>["operations"], payload: unknown): Promise<TRes> {
+  private async call<TRes>(
+    operation: keyof Required<ApiStorageOptions>["operations"],
+    payload: unknown,
+    attempts?: Attempts,
+  ): Promise<TRes> {
     if (this.closed) throw new Error(`The ApiStorage of ${this.options.service} is closed`);
     const method: Method = {
       service: this.options.service,
@@ -632,18 +730,21 @@ export class ApiStorage<T> implements CollectionStorage<T> {
       try {
         return await this.attempt<TRes>(method, payload, label);
       } catch (error) {
-        if (attempt >= this.options.attempts || !isRetryable(error) || this.options.signal?.aborted) {
+        if (attempt >= this.options.attempts || !isRetryable(error) || this.options.signal?.aborted || this.closed) {
           // A conflict of a precondition gives its current items (roadmap CLI-16)
           throw asVersionConflictError(error) ?? error;
         }
+        if (attempts && !NOT_STARTED.has((error as { code?: unknown }).code)) attempts.unsure = true;
         const delay = Math.max(backoffDelay(this.options.backoff, attempt, this.options.random), retryAfterOf(error));
-        await wait(this.options.clock, delay, this.options.signal, () => error as Error);
+        const stop = this.options.signal ? AbortSignal.any([this.options.signal, this.closing.signal]) : this.closing.signal;
+        await wait(this.options.clock, delay, stop, () => error as Error);
       }
     }
   }
 
   /** One attempt: the call ends at the timeout, or when the signal of the options aborts. */
   private attempt<TRes>(method: Method, payload: unknown, label: string): Promise<TRes> {
+    if (this.options.signal?.aborted) return Promise.reject(endedCall("ABORTED", `${label} was aborted`));
     const signals: AbortSignal[] = [];
     if (this.options.signal) signals.push(this.options.signal);
     const timer = this.options.timeout > 0 ? new AbortController() : undefined;
@@ -662,7 +763,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
     if (signal) callOptions.signal = signal;
     const call = this.client.call<unknown, TRes>(method, payload, callOptions);
     return untilAborted(call, signal, () =>
-      timer?.signal.aborted ? new Error(`${label} timed out after ${this.options.timeout} ms`) : new Error(`${label} was aborted`)
+      timer?.signal.aborted ? endedCall("TIMEOUT", `${label} timed out after ${this.options.timeout} ms`) : endedCall("ABORTED", `${label} was aborted`)
     ).finally(() => {
       cancelTimeout?.();
     });

@@ -63,6 +63,8 @@ npm install @procedures/pnpm
 yarn add @procedures/pnpm
 ```
 
+The package works with pnpm 10 and pnpm 12. Where the two differ, the text of the procedure says it.
+
 ## Quick Start
 
 ```typescript
@@ -88,6 +90,8 @@ await client.exec(["pnpm", "run"], {
 });
 ```
 
+The examples below use this `client`. `client.exec()` gives `unknown`: write the output type of the procedure to read its result, for example `client.exec<PnpmCommandOutput>(...)`.
+
 ## API Reference
 
 ### Procedures
@@ -103,13 +107,13 @@ interface PnpmInstallInput {
   /** Packages to install. If not provided, installs from package.json */
   packages?: string[];
 
-  /** Save as dev dependency */
+  /** Save the packages as dev dependencies (--save-dev). It needs packages */
   dev?: boolean;
 
   /** Use frozen lockfile (--frozen-lockfile) */
   frozen?: boolean;
 
-  /** Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile) */
+  /** Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile). With packages, pnpm does this without the option */
   noFrozen?: boolean;
 
   /** Read the packages from the store only, and fail for a package that is not there (--offline) */
@@ -124,10 +128,19 @@ interface PnpmInstallInput {
   /** Write the lockfile, and change no node_modules (--lockfile-only) */
   lockfileOnly?: boolean;
 
+  /** Run in the workspace packages that these pnpm selectors match (--filter) */
+  filter?: string[];
+
+  /** Run in each package of the workspace (--recursive) */
+  recursive?: boolean;
+
+  /** Fail when the filter matches no package (--fail-if-no-match) */
+  failIfNoMatch?: boolean;
+
   /** Working directory */
   cwd?: string;
 
-  /** Timeout in milliseconds */
+  /** Timeout in milliseconds. 0 is no limit */
   timeout?: number;
 }
 
@@ -184,10 +197,19 @@ interface PnpmAddInput {
   /** Install globally */
   global?: boolean;
 
+  /** Run in the workspace packages that these pnpm selectors match (--filter) */
+  filter?: string[];
+
+  /** Run in each package of the workspace (--recursive) */
+  recursive?: boolean;
+
+  /** Fail when the filter matches no package (--fail-if-no-match) */
+  failIfNoMatch?: boolean;
+
   /** Working directory */
   cwd?: string;
 
-  /** Timeout in milliseconds */
+  /** Timeout in milliseconds. 0 is no limit */
   timeout?: number;
 }
 ```
@@ -231,10 +253,19 @@ interface PnpmRemoveInput {
   /** Remove from global */
   global?: boolean;
 
+  /** Run in the workspace packages that these pnpm selectors match (--filter) */
+  filter?: string[];
+
+  /** Run in each package of the workspace (--recursive) */
+  recursive?: boolean;
+
+  /** Fail when the filter matches no package (--fail-if-no-match) */
+  failIfNoMatch?: boolean;
+
   /** Working directory */
   cwd?: string;
 
-  /** Timeout in milliseconds */
+  /** Timeout in milliseconds. 0 is no limit */
   timeout?: number;
 }
 ```
@@ -261,37 +292,25 @@ Link local packages for development.
 
 ```typescript
 interface PnpmLinkInput {
-  /** Path to package to link. If not provided, links current directory globally */
+  /** The path of the package to link. pnpm 12 needs it. Without a path, pnpm 10 links the working directory globally */
   path?: string;
 
-  /** Link globally */
+  /** Link globally (--global), for pnpm 10 and older. pnpm 12 refuses the option */
   global?: boolean;
 
   /** Working directory */
   cwd?: string;
 
-  /** Timeout in milliseconds */
+  /** Timeout in milliseconds. 0 is no limit */
   timeout?: number;
 }
 ```
 
 **Examples:**
 ```typescript
-// Link current directory globally
-await client.exec(["pnpm", "link"], {
-  global: true,
-  cwd: "/path/to/my-package",
-});
-
-// Link a local package into current project
+// Link a local package into the current project
 await client.exec(["pnpm", "link"], {
   path: "../my-local-package",
-});
-
-// Link from global to current project
-await client.exec(["pnpm", "link"], {
-  path: "my-global-package",
-  global: true,
 });
 ```
 
@@ -309,10 +328,19 @@ interface PnpmRunInput {
   /** Additional arguments to pass to the script */
   args?: string[];
 
+  /** Run in the workspace packages that these pnpm selectors match (--filter) */
+  filter?: string[];
+
+  /** Run in each package of the workspace (--recursive) */
+  recursive?: boolean;
+
+  /** Fail when the filter matches no package (--fail-if-no-match) */
+  failIfNoMatch?: boolean;
+
   /** Working directory */
   cwd?: string;
 
-  /** Timeout in milliseconds */
+  /** Timeout in milliseconds. 0 is no limit */
   timeout?: number;
 }
 ```
@@ -348,6 +376,9 @@ Get the pnpm store path for snapshot/restore operations.
 interface PnpmStorePathInput {
   /** Working directory (affects store path on some configurations) */
   cwd?: string;
+
+  /** Timeout in milliseconds. 0 is no limit */
+  timeout?: number;
 }
 
 interface PnpmStorePathOutput {
@@ -359,23 +390,39 @@ interface PnpmStorePathOutput {
 
   /** Platform (win32, darwin, linux) */
   platform: string;
+
+  /** True when pnpm gave the path. False: `path` is the default path of the platform */
+  success: boolean;
+
+  /** The exit code of pnpm */
+  exitCode: number;
+
+  /** The standard error of pnpm: the reason of a failure */
+  stderr: string;
 }
 ```
 
+When pnpm gives no path, `success` is `false` and `path` is a default: the newest store folder of the platform that exists. Read `success` before you back up or delete a store.
+
 **Example:**
 ```typescript
-const store = await client.exec(["pnpm", "store", "path"], {});
+import type { PnpmStorePathOutput } from "@procedures/pnpm";
+
+const store = await client.exec<PnpmStorePathOutput>(["pnpm", "store", "path"], {});
+if (!store.success) throw new Error(`pnpm gave no store path: ${store.stderr}`);
 console.log(`PNPM store: ${store.path}`);
 console.log(`Exists: ${store.exists}`);
-console.log(`Platform: ${store.platform}`);
 ```
 
 ### Workspace selection, and more commands (roadmap R41)
 
-`pnpm.install`, `pnpm.add`, `pnpm.remove`, `pnpm.run`, `pnpm.exec`, `pnpm.list`, `pnpm.why`, `pnpm.outdated` and `pnpm.update` take two more fields:
+`pnpm.install`, `pnpm.add`, `pnpm.remove`, `pnpm.run`, `pnpm.exec`, `pnpm.list`, `pnpm.why`, `pnpm.outdated` and `pnpm.update` take three more fields:
 
 - `filter`: a list of pnpm selectors. Each one becomes `--filter=<selector>` before the command. With `=`, a selector that starts with `-` or `!` stays a selector.
 - `recursive`: `true` adds `--recursive`. The command runs in each package of the workspace.
+- `failIfNoMatch`: `true` adds `--fail-if-no-match`. Without it, pnpm does nothing and gives success when the filter matches no package.
+
+Each procedure of this table also takes `cwd` and `timeout`. With `prod` and `dev` together, pnpm takes the two kinds.
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
@@ -394,9 +441,11 @@ console.log(`Platform: ${store.platform}`);
 - `pnpm.pack` runs the `prepack`, `prepare` and `postpack` scripts of the package. With `dryRun`, pnpm writes no tarball.
 
 ```typescript
+import type { PnpmOutdatedOutput } from "@procedures/pnpm";
+
 await client.exec(["pnpm", "run"], { script: "build", filter: ["@scope/app..."] });
 await client.exec(["pnpm", "exec"], { command: "tsc", args: ["--noEmit"], recursive: true });
-const { data } = await client.exec(["pnpm", "outdated"], { recursive: true });
+const { data } = await client.exec<PnpmOutdatedOutput>(["pnpm", "outdated"], { recursive: true });
 ```
 
 ### A lease for the commands that change the dependencies
@@ -420,7 +469,7 @@ const registry = createRegistry(createPnpmModule({ lease: ["lease", "run", "--me
 - `createPnpmModule()` throws for a lease with no word, and for a word with no text.
 - In code, the four functions take the lease as a third parameter: `pnpmInstall(input, ctx, { lease })`.
 
-The four procedures also have a resource model (`metadata.job`). A host with `jobLeaseInterceptor` of `@procedures/client` gives each of them a lease with its typed call. The lease of `createPnpmModule()` comes first, so pnpm never gets two leases. [CAPABILITIES.md](../client/docs/CAPABILITIES.md#declare-the-job-of-a-procedure) tells more.
+The four procedures and `pnpm.link` have a resource model (`metadata.job`). A host with `jobLeaseInterceptor` of `@procedures/client` gives each of the five a lease with its typed call. The lease of `createPnpmModule()` comes first, so pnpm never gets two leases. [CAPABILITIES.md](../client/docs/CAPABILITIES.md#declare-the-job-of-a-procedure) tells more.
 
 ### The telemetry of the commands
 
@@ -428,8 +477,9 @@ Each pnpm command gives the telemetry of a CLI tool of `@procedures/shell/cli`. 
 
 - The span name is `pnpm` and the pnpm command, for example `pnpm install`. Its parent is the span of the procedure call.
 - `pnpmOperation(args)` gives the pnpm command of an argument list. `PNPM_OPERATIONS` lists the twelve commands of the package.
-- The attribute `procedure.pnpm.lease` (`PNPM_LEASE_ATTRIBUTE`) is `true` for a command under a lease, and `false` for a command with no lease.
+- The attribute `procedure.cli.leased` is `true` for a command under a lease, as for each CLI tool. A command with no lease does not have it.
 - Thus a query of the histogram gives the count of the installs with no lease.
+- The attribute `procedure.pnpm.lease` (`PNPM_LEASE_ATTRIBUTE`) is deprecated: the next MINOR removes it. It is `true` or `false` for each command.
 - Exit code 1 of `pnpm.outdated` is an answer, not a failure. It gives no `error.type`.
 - No span, point or record holds a package name, a selector, a path or the output.
 
@@ -455,14 +505,16 @@ Each pnpm command gives the telemetry of a CLI tool of `@procedures/shell/cli`. 
 ### CI/CD Pipeline
 
 ```typescript
+import { pnpmErrorCode, type PnpmCommandOutput } from "@procedures/pnpm";
+
 // Frozen install for reproducible builds
-const install = await client.exec(["pnpm", "install"], {
+const install = await client.exec<PnpmCommandOutput>(["pnpm", "install"], {
   frozen: true,
   cwd: "./project",
 });
 
 if (!install.success) {
-  throw new Error(`Install failed: ${install.stderr}`);
+  throw new Error(`Install failed: ${pnpmErrorCode(install) ?? install.stderr}`);
 }
 
 // Run tests
@@ -494,12 +546,9 @@ await client.exec(["pnpm", "add"], {
 await client.exec(["pnpm", "link"], {
   path: "../shared-components",
 });
-
-// Start dev server
-await client.exec(["pnpm", "run"], {
-  script: "dev",
-});
 ```
+
+A call gives its result when the command ends, and a call with no `timeout` has no time limit. So do not start a dev server with `pnpm.run`: the call has no end. A program that runs on and gives its lines as a stream is a use of `defineCliTool().stream()` of `@procedures/shell/cli`.
 
 ### Monorepo Package Management
 
@@ -518,7 +567,7 @@ await client.exec(["pnpm", "add"], {
 // Build all packages in dependency order
 await client.exec(["pnpm", "run"], {
   script: "build",
-  args: ["--recursive"],
+  recursive: true,
   cwd: "/monorepo/root",
 });
 ```
@@ -532,12 +581,6 @@ await client.exec(["pnpm", "add"], {
   global: true,
 });
 
-// Link package globally for testing
-await client.exec(["pnpm", "link"], {
-  global: true,
-  cwd: "/path/to/my-cli-tool",
-});
-
 // Remove global package
 await client.exec(["pnpm", "remove"], {
   packages: ["old-cli"],
@@ -548,79 +591,60 @@ await client.exec(["pnpm", "remove"], {
 ### Store Management
 
 ```typescript
-// Get store path for backup/restore
-const store = await client.exec(["pnpm", "store", "path"], {});
-console.log(`Backing up store: ${store.path}`);
+import type { PnpmStorePathOutput } from "@procedures/pnpm";
 
-// Could be used to:
-// - Backup store for faster CI builds
-// - Share store between CI jobs
-// - Clean old cached packages
-if (store.exists) {
-  // Perform backup/cleanup operations
+// Get the store path for a backup, for example for faster CI builds
+const store = await client.exec<PnpmStorePathOutput>(["pnpm", "store", "path"], {});
+if (store.success && store.exists) {
+  console.log(`Backing up store: ${store.path}`);
 }
 ```
 
 ## Types & Schemas
 
-All input types have corresponding Zod schemas for validation:
+Each input type has a Zod schema. The package root also has the schemas of the outputs:
 
 ```typescript
 import {
   PnpmInstallInputSchema,
-  PnpmAddInputSchema,
-  PnpmRemoveInputSchema,
-  PnpmLinkInputSchema,
-  PnpmRunInputSchema,
   PnpmStorePathInputSchema,
+  PnpmCommandOutputSchema, // the result of a command
+  PnpmJsonOutputSchema, // the result of a command with `data`: list, why, outdated and pack
+  PnpmStorePathOutputSchema,
   type PnpmInstallInput,
-  type PnpmAddInput,
-  type PnpmRemoveInput,
-  type PnpmLinkInput,
-  type PnpmRunInput,
   type PnpmStorePathInput,
   type PnpmCommandOutput,
+  type PnpmJsonOutput,
   type PnpmStorePathOutput,
 } from "@procedures/pnpm";
 ```
 
+The [API report](test/api/public-api.txt) has each name of the package with its signature.
+
 ## Functions
 
+### Start pnpm in your own program
+
+`resolvePnpm()` gives the program of pnpm and its first arguments, so a program starts pnpm with no shell on each system. On Windows, `pnpm` is often a `.cmd` file, and Node runs a `.cmd` file only through a shell.
+
 ```typescript
-// Low-level procedure functions
-export async function pnpmInstall(
-  input: PnpmInstallInput,
-  ctx: ProcedureContext
-): Promise<PnpmCommandOutput>;
+import { execFileSync } from "node:child_process";
+import { installedPnpmVersion, resolvePnpm } from "@procedures/pnpm";
 
-export async function pnpmAdd(
-  input: PnpmAddInput,
-  ctx: ProcedureContext
-): Promise<PnpmCommandOutput>;
+const { command, prefix } = resolvePnpm();
+execFileSync(command, [...prefix, "install", "--frozen-lockfile"], { stdio: "inherit" });
 
-export async function pnpmRemove(
-  input: PnpmRemoveInput,
-  ctx: ProcedureContext
-): Promise<PnpmCommandOutput>;
-
-export async function pnpmLink(
-  input: PnpmLinkInput,
-  ctx: ProcedureContext
-): Promise<PnpmCommandOutput>;
-
-export async function pnpmRun(
-  input: PnpmRunInput,
-  ctx: ProcedureContext
-): Promise<PnpmCommandOutput>;
-
-export async function pnpmStorePath(
-  input: PnpmStorePathInput,
-  ctx: ProcedureContext
-): Promise<PnpmStorePathOutput>;
-
-// Registration function
-export function registerPnpmProcedures(): void;
+// The version from the files of pnpm: no program starts. Undefined: no pnpm, or an unknown one
+console.log(installedPnpmVersion());
 ```
+
+`resolvePnpm()` throws on Windows when it finds no pnpm. On other systems it gives the name `pnpm`, and the start of the program then fails.
+
+### The handlers and the registration
+
+Each procedure has its handler as a function, for example `pnpmInstall(input, ctx)`. The handlers of the four commands that change the dependencies take the lease as a third parameter.
+
+`registerPnpmProcedures(registry?)` registers the procedures and the ones of `@procedures/shell`. Without a registry, it uses the global one.
 
 ## Configuration
 
@@ -675,31 +699,9 @@ graph LR
 
 ### Used By
 
-```typescript
-// bundle-dev/src/register.ts
-import "@procedures/pnpm/register"; // registers its procedures
-
-// client-lib uses pnpm procedures for package management
-import { pnpmInstall, pnpmRun } from "@procedures/pnpm";
-```
-
-### Usage in client-lib
-
-The `client-lib` package uses pnpm procedures for ecosystem package management:
-
-```typescript
-// Install dependencies in a package
-await ctx.client.call(["pnpm", "install"], {
-  cwd: packagePath,
-  frozen: true,
-});
-
-// Build a package
-await ctx.client.call(["pnpm", "run"], {
-  script: "build",
-  cwd: packagePath,
-});
-```
+- `@procedures/bundle-dev` and `@procedures/bundle-mcp` have the module of this package.
+- `@procedures/mcp-dev-tools` starts its installs under a lease with `createPnpmModule({ lease })`.
+- `@procedures/snapshot` reads the version of pnpm with `installedPnpmVersion()`.
 
 ## CLI Wrapper Pattern
 
@@ -735,13 +737,15 @@ await client.exec(["pnpm", "run"], { script: "build" });
 
 ```typescript
 import { createProcedure, registerProcedures } from "@procedures/client";
-import { pnpmInstall, PnpmInstallInputSchema } from "@procedures/pnpm";
+import { pnpmInstall, PnpmCommandOutputSchema, PnpmInstallInputSchema } from "@procedures/pnpm";
 
 // Register under custom namespace
 const customInstallProcedure = createProcedure()
   .path(["custom", "pnpm", "install"])
   .input(PnpmInstallInputSchema)
-  .handler(pnpmInstall)
+  .output(PnpmCommandOutputSchema)
+  .meta({ description: "Install the dependencies", calls: ["shell.run"] })
+  .handler((input, ctx) => pnpmInstall(input, ctx))
   .build();
 
 registerProcedures([customInstallProcedure]);
@@ -749,22 +753,18 @@ registerProcedures([customInstallProcedure]);
 
 ### Error Handling
 
+A failed command does not throw: read `success`. pnpm 12 writes its errors to `stderr`, and pnpm 10 writes them to `stdout`. `pnpmErrorCode(result)` reads the two.
+
 ```typescript
-try {
-  const result = await client.exec(["pnpm", "install"], {
-    frozen: true,
-  });
+import { pnpmErrorCode, type PnpmCommandOutput } from "@procedures/pnpm";
 
-  if (!result.success) {
-    console.error(`Install failed with exit code ${result.exitCode}`);
-    console.error(`stderr: ${result.stderr}`);
+const result = await client.exec<PnpmCommandOutput>(["pnpm", "install"], { frozen: true });
 
-    if (result.stderr.includes("ERR_PNPM_OUTDATED_LOCKFILE")) {
-      console.log("Lockfile is outdated. Run pnpm install without --frozen-lockfile.");
-    }
+if (!result.success) {
+  console.error(`Install failed with exit code ${result.exitCode}`, result.stderr || result.stdout);
+  if (pnpmErrorCode(result) === "ERR_PNPM_OUTDATED_LOCKFILE") {
+    console.error("The lockfile does not fit package.json. Install with noFrozen: true.");
   }
-} catch (error) {
-  console.error("Procedure call failed:", error);
 }
 ```
 
@@ -792,16 +792,13 @@ npm install -g pnpm
 
 ### Lockfile Issues
 
-If you get lockfile errors:
-```typescript
-// Update lockfile
-await client.exec(["pnpm", "install"], {
-  // Don't use frozen: true
-});
+For a lockfile that does not fit `package.json`, let pnpm change it. In CI, pnpm does not change it without this option:
 
-// Or delete lockfile and reinstall
-await client.exec(["pnpm", "install"], {});
+```typescript
+await client.exec(["pnpm", "install"], { noFrozen: true });
 ```
+
+No option makes a new lockfile. For a broken lockfile, delete `pnpm-lock.yaml` first, then install.
 
 ### Permission Errors
 
@@ -814,8 +811,10 @@ ls -la node_modules
 
 Check store path and permissions:
 ```typescript
-const store = await client.exec(["pnpm", "store", "path"], {});
-console.log(`Store: ${store.path}, Exists: ${store.exists}`);
+import type { PnpmStorePathOutput } from "@procedures/pnpm";
+
+const store = await client.exec<PnpmStorePathOutput>(["pnpm", "store", "path"], {});
+console.log(`Store: ${store.path}, Exists: ${store.exists}, From pnpm: ${store.success}`);
 ```
 
 ## PNPM Features
@@ -870,9 +869,8 @@ MIT
 
 ## Related Packages
 
-- [@procedures/client](https://github.com/mark1russell7/client) - Core client library
-- [@procedures/shell](https://github.com/mark1russell7/client-shell) - Shell execution wrapper
-- [@procedures/lib](https://github.com/mark1russell7/client-lib) - Library management (uses pnpm procedures)
-- [@procedures/cli-run](https://github.com/mark1russell7/client-cli) - CLI wrapper
-- [@procedures/git](https://github.com/mark1russell7/client-git) - Git operations wrapper
-- [@procedures/bundle-dev](https://github.com/mark1russell7/bundle-dev) - Development bundle
+- [@procedures/client](../client) - Core client library
+- [@procedures/shell](../client-shell) - Shell execution wrapper
+- [@procedures/cli-run](../client-cli) - CLI wrapper
+- [@procedures/git](../client-git) - Git operations wrapper
+- [@procedures/bundle-dev](../bundle-dev) - Development bundle

@@ -20,8 +20,8 @@
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { jobLeaseOf, type ProcedureContext } from "@procedures/client";
-import { defineCliTool, execPathProgram, findInPath, nodeScript, parseJsonDocument, type CliProgram, type CliTool } from "@procedures/shell/cli";
+import { checkJobLease, jobLeaseOf, leasedCommand, type ProcedureContext } from "@procedures/client";
+import { CLI_TOOL_ATTRIBUTES, defineCliTool, execPathProgram, findInPath, nodeScript, parseJsonDocument, type CliProgram, type CliTool } from "@procedures/shell/cli";
 import type { PnpmCommandOutput, PnpmJsonOutput } from "../../types.js";
 
 /** A value that pnpm reads as an argument (a package, a script, a path): it must not start with "-". */
@@ -33,17 +33,24 @@ export function pnpmArg(name: string, value: string): string {
 export interface PnpmSelection {
   filter?: string[] | undefined;
   recursive?: boolean | undefined;
+  failIfNoMatch?: boolean | undefined;
 }
 
 /**
- * The selection options, before the command: `--filter=<selector>` for each selector, and
- * `--recursive`. With "=", pnpm reads each selector as the value of `--filter`, also when it
+ * The selection options, before the command: `--filter=<selector>` for each selector,
+ * `--recursive` and `--fail-if-no-match`. With "=", pnpm reads each selector as the value of `--filter`, also when it
  * starts with "-" or "!".
  */
 export function selectionArgs(input: PnpmSelection): string[] {
   const args = (input.filter ?? []).map((selector) => `--filter=${selector}`);
   if (input.recursive) args.push("--recursive");
+  if (input.failIfNoMatch) args.push("--fail-if-no-match");
   return args;
+}
+
+/** The options of the kinds of dependencies, for the commands that read or update them. The two together give the two kinds. */
+export function kindArgs(input: { prod?: boolean | undefined; dev?: boolean | undefined }): string[] {
+  return [...(input.prod ? ["--prod"] : []), ...(input.dev ? ["--dev"] : [])];
 }
 
 /** The program and the first arguments that start pnpm without a shell. */
@@ -71,12 +78,8 @@ function isPnpmPackage(name: unknown): boolean {
 
 /** This function gives the version in the `package.json` of the pnpm package that holds the program file, or undefined. */
 function pnpmPackageVersion(file: string): string | undefined {
-  let real: string;
-  try {
-    real = realpathSync(file);
-  } catch {
-    return undefined;
-  }
+  const real = realFile(file);
+  if (real === undefined) return undefined;
   // The executable of pnpm 12 is in the folder of its package, and pnpm.cjs is in the bin folder
   for (const dir of [dirname(real), dirname(dirname(real))]) {
     const manifest = join(dir, "package.json");
@@ -121,6 +124,20 @@ function shimTarget(file: string): string | undefined {
   return target === undefined || target === "" || target.startsWith("pkg:") ? undefined : resolve(dir, target);
 }
 
+/** This function gives the real path of a file, or undefined for a file that does not exist. */
+function realFile(file: string): string | undefined {
+  try {
+    return realpathSync(file);
+  } catch {
+    return undefined;
+  }
+}
+
+/** This function tells if a path is a file, also through a symbolic link. */
+function isFile(path: string): boolean {
+  return statSync(path, { throwIfNoEntry: false })?.isFile() === true;
+}
+
 /**
  * This function gives the version of the pnpm that `resolvePnpm` finds. It reads the
  * `package.json` of the pnpm package of the program, and it starts no program. For a global shim
@@ -141,19 +158,24 @@ export function installedPnpmVersion(): string | undefined {
   let file = program.prefix[0] ?? program.command;
   if (!isAbsolute(file)) {
     const name = file;
-    const found = findInPath((dir) => (existsSync(join(dir, name)) ? { command: join(dir, name), prefix: [] } : undefined));
+    const found = findInPath((dir) => (isFile(join(dir, name)) ? { command: join(dir, name), prefix: [] } : undefined));
     if (found === undefined) return undefined;
     file = found.command;
   }
   const version = pnpmPackageVersion(file);
   if (version !== undefined) return version;
-  const target = shimTarget(file);
+  // The sidecar of a shim is beside the shim. A symbolic link to the shim can be in a different folder
+  const target = shimTarget(file) ?? shimTarget(realFile(file) ?? file);
   return target === undefined ? undefined : pnpmPackageVersion(target);
 }
 
 /**
  * The name of the attribute that tells if a lease runs the command: true or false. The span and
  * each metric point of a pnpm command have it, so a query counts the installs with no lease.
+ *
+ * @deprecated Use `CLI_TOOL_ATTRIBUTES.leased` of `@procedures/shell/cli`. Each CLI tool sets it to
+ * true for a command under a lease, and pnpm sets it too. The next MINOR of this package removes
+ * this attribute.
  */
 export const PNPM_LEASE_ATTRIBUTE = "procedure.pnpm.lease";
 
@@ -195,29 +217,17 @@ export interface PnpmHostOptions {
   readonly lease?: readonly string[] | undefined;
 }
 
-/**
- * This function gives the words of a lease after a check: the program, then its first arguments.
- * It throws for a lease with no program, and for a word that is not a string with text.
- */
-export function checkPnpmLease(lease: readonly string[]): [string, ...string[]] {
-  const words: readonly unknown[] = Array.isArray(lease) ? lease : [];
-  if (words.length === 0) throw new Error("The lease of pnpm has no program: give at least one word, or give no lease");
-  if (!words.every((word): word is string => typeof word === "string" && word !== "")) {
-    throw new Error("Each word of the lease of pnpm is a string with text");
-  }
-  return [...words] as [string, ...string[]];
-}
-
-/** This function gives the program that runs `program` under a lease: the lease, then the program and its first arguments. */
-function leasedProgram(program: CliProgram, lease: readonly string[]): CliProgram {
-  const [command, ...first] = checkPnpmLease(lease);
-  return { command, prefix: [...first, program.command, ...program.prefix] };
+/** This function gives the program that runs pnpm under a lease: the lease, then pnpm and its first arguments. */
+function leasedPnpm(lease: readonly string[]): CliProgram {
+  const program = resolvePnpm();
+  const { command, args } = leasedCommand(checkJobLease(lease), program.command, program.prefix);
+  return { command, prefix: args };
 }
 
 /** The runner of pnpm under a lease, or the plain runner for no lease. It finds pnpm at each command. */
 function pnpmTool(lease: readonly string[] | undefined): CliTool {
   if (lease === undefined) return pnpm;
-  return defineCliTool({ ...PNPM_TELEMETRY, resolve: () => leasedProgram(resolvePnpm(), lease), attributes: { [PNPM_LEASE_ATTRIBUTE]: true } });
+  return defineCliTool({ ...PNPM_TELEMETRY, resolve: () => leasedPnpm(lease), attributes: { [PNPM_LEASE_ATTRIBUTE]: true, [CLI_TOOL_ATTRIBUTES.leased]: true } });
 }
 
 /**
@@ -233,6 +243,17 @@ export async function runPnpm(
 ): Promise<PnpmCommandOutput> {
   // The tool puts the lease before pnpm, so its context has no metadata: a command never gets two leases
   return pnpmTool(options.lease ?? jobLeaseOf(ctx.metadata)).run(args, { cwd: input.cwd, timeout: input.timeout }, { client: ctx.client });
+}
+
+/**
+ * This function gives the error code of a failed pnpm command, for example
+ * `ERR_PNPM_OUTDATED_LOCKFILE`, or undefined when the output has none. It reads the standard error,
+ * then the standard output: pnpm 12 writes its errors to the first, and pnpm 10 to the second.
+ */
+export function pnpmErrorCode(result: Pick<PnpmCommandOutput, "stdout" | "stderr" | "success">): string | undefined {
+  if (result.success) return undefined;
+  const code = /\bERR_PNPM_[A-Z0-9_]+/;
+  return (code.exec(result.stderr) ?? code.exec(result.stdout))?.[0];
 }
 
 /** The JSON of a pnpm output: a document that starts with "{" or "[". Other output gives undefined. */

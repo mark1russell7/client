@@ -40,6 +40,7 @@ const EXPORTS = [
   "QueueStoreError",
   "ReadOnlyError",
   "RemoteApplyHookError",
+  "StorageClosedError",
   "SyncStateError",
   "TabCoordinator",
   "TabGroup",
@@ -49,6 +50,7 @@ const EXPORTS = [
   "joinHints",
   "joinedHint",
   "mapStorageKeys",
+  "onResult",
   "prefixKeyMap",
 ];
 
@@ -102,6 +104,30 @@ describe("the entry @procedures/store/browser", () => {
       expect(sources[name], name).toBeDefined();
       expect(exported[name], name).toBe(sources[name]);
     }
+  });
+
+  it("exports each type of its modules that the root exports", () => {
+    /** The exported names of a source file, by the last part of their module. */
+    const names = (file: string): Map<string, Set<string>> => {
+      const result = new Map<string, Set<string>>();
+      for (const match of readFileSync(join(SRC, file), "utf8").matchAll(/^export\s+(?:type\s+)?\{([^}]*)\}\s*from\s+"([^"]+)"/gm)) {
+        const module = match[2]!.split("/").at(-1)!;
+        const set = result.get(module) ?? new Set<string>();
+        for (const name of match[1]!.split(",")) if (name.trim() !== "") set.add(name.trim());
+        result.set(module, set);
+      }
+      return result;
+    };
+    const entry = names("browser.ts");
+    // types.js also has the types of the synced registry, and no module of the entry uses them
+    const sync = new Set(["ConflictResolution", "SyncError", "SyncStatus", "WriteStrategy"]);
+    const missing: string[] = [];
+    for (const [module, expected] of names("storage/index.ts")) {
+      const present = entry.get(module);
+      if (!present) continue;
+      for (const name of expected) if (!present.has(name) && (module !== "types.js" || sync.has(name))) missing.push(name);
+    }
+    expect(missing).toEqual([]);
   });
 
   it("loads no module of Node and no package entry outside the browser-safe list", () => {

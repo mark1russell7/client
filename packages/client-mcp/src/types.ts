@@ -51,9 +51,6 @@ export interface McpToolContentInput extends McpToolContent {
 export type McpToolContentHook = (result: McpToolContentInput) => McpToolContent | undefined;
 
 /**
- * SSE transport configuration options.
- */
-/**
  * The options of the Streamable HTTP transport (roadmap R26). The endpoint has no listener of its
  * own (CLI-11): the owner of a listener mounts its request handler (`McpServerTransport.handleHttp`
  * or `McpHost.handleHttp`), for example a listener of the service or the procedures host.
@@ -66,7 +63,7 @@ export interface HttpTransportOptions {
    * token check of its own (CLI-2b): the server of the face checks the token in its admission of
    * each request. `createMcpHost` gives this token to its policy, as `policy.token`. Elsewhere the
    * option throws an error, because a token without its check opens the endpoint.
-   * @deprecated Give the token to the server: `policy.token` of `createMcpHost`, or `hostPolicy({ token })`.
+   * @deprecated Give the token to the server: `policy.token` of `createMcpHost`, or `hostPolicy({ token })`. This option goes away in 0.79.0.
    */
   token?: string | undefined;
   /**
@@ -81,9 +78,8 @@ export interface HttpTransportOptions {
    */
   allowedHosts?: readonly string[] | "*" | undefined;
   /**
-   * This option has no effect: the endpoint is always mounted (CLI-11). Code that followed the
-   * migration of 0.14.x gives `mount: true`, so the option stays one more release.
-   * @deprecated Remove it. A later MINOR removes the option.
+   * This option has no effect: the endpoint is always mounted.
+   * @deprecated Remove it from the call. This option goes away in 0.79.0.
    */
   mount?: boolean | undefined;
   /**
@@ -105,6 +101,11 @@ export interface HttpTransportOptions {
   maxBodyBytes?: number | undefined;
 }
 
+/**
+ * The options of the SSE transport, which has no implementation.
+ *
+ * @deprecated Use `transport: "http"` with `httpOptions`. This type goes away in 0.79.0.
+ */
 export interface SseTransportOptions {
   /** Port to listen on (default: 3002) */
   port?: number;
@@ -122,16 +123,16 @@ export interface SseTransportOptions {
 export interface McpServerTransportOptions {
   /**
    * Transport type (default: "stdio"). "http" is Streamable HTTP, the HTTP transport of the
-   * current MCP specification (roadmap R26). "sse" is not implemented.
+   * current MCP specification. "sse" has no implementation: `start()` throws an error that names
+   * "http". The value goes away in 0.79.0.
    */
   transport?: "stdio" | "sse" | "http";
 
   /**
    * The options of the Streamable HTTP transport.
    *
-   * Deprecated (CLI-2b): `httpOptions.token`. Give the token to the server of the transport,
-   * `new ProcedureServer({ token })`: the server checks it for each request. From the next MINOR,
-   * `start()` throws an error for a token in `httpOptions`.
+   * Give the token to the server of the transport, `new ProcedureServer({ token })`: the server
+   * checks it for each request. `start()` throws an error for a token in `httpOptions`.
    */
   httpOptions?: HttpTransportOptions | undefined;
 
@@ -194,7 +195,10 @@ export interface McpServerTransportOptions {
    */
   toolName?: ((path: readonly string[]) => string) | undefined;
 
-  /** SSE-specific options (when transport is "sse") */
+  /**
+   * The options of the SSE transport, which has no implementation.
+   * @deprecated Use `httpOptions`. This option goes away in 0.79.0.
+   */
   sseOptions?: SseTransportOptions;
 
   /**
@@ -214,16 +218,18 @@ export interface McpServerTransportOptions {
   /**
    * The logger of the transport (CLI-87). The debug lines go to it at the level `debug`. The
    * collisions of tool names go to it at the level `error`. The default is the logger of the server. Without
-   * both, each line goes to `console.error` as before, so stdout carries only the protocol.
+   * both, each line goes to stderr, so stdout carries only the protocol.
    */
   logger?: Logger | undefined;
 
   /**
    * The limits of a stream that can run without an end (`stream: { unbounded: true }` of its
-   * procedure): the tool stops it at the first one and gives the items that it has (roadmap R15).
-   * @default { items: 100, time: seconds(30) }
+   * procedure). The tool stops it at the first limit and gives its items (roadmap R15).
+   * `items` is an integer of 1 or more, or `Infinity`. The result of each stream has at most `bytes`
+   * bytes of text. The oldest items go first, and one line tells how many are not shown.
+   * @default { items: 100, time: seconds(30), bytes: 4194304 }
    */
-  streamLimits?: { items?: number; time?: Duration } | undefined;
+  streamLimits?: { items?: number; time?: Duration; bytes?: number } | undefined;
 
   /**
    * MCP tasks (CLI-35): a store, or the options of a new store (`maxRunning`, `maxStored`,

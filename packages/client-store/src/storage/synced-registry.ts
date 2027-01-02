@@ -7,7 +7,7 @@
 
 import { StorageListeners, type CollectionStorage } from "@procedures/collections";
 import { ProcedureRegistry } from "@procedures/client";
-import type { AnyProcedure, ProcedurePath, RegistrationOptions } from "@procedures/client";
+import type { AnyProcedure, ProcedurePath, ProcedureRegistryLike, RegistrationOptions } from "@procedures/client";
 import { pathToKey } from "@procedures/client";
 import type {
   SerializedProcedure,
@@ -19,6 +19,8 @@ import type {
   SyncConflict,
   HandlerLoader,
   HandlerReference,
+  ConflictResolution,
+  WriteStrategy,
 } from "./types.js";
 import { ProcedureStorageAdapter } from "./adapter.js";
 import { serializeProcedure, deserializeProcedure, getSerializedKey } from "./serialization.js";
@@ -58,22 +60,44 @@ export interface SyncedRegistrationOptions extends RegistrationOptions {
 // The store of a registry
 // =============================================================================
 
-const STORES = new WeakMap<ProcedureRegistry, SyncedProcedureRegistry>();
+const STORES = new WeakMap<ProcedureRegistryLike, SyncedProcedureRegistry>();
 
 /**
- * The synced registry that wraps a registry, if one does. The `procedure.store`, `load`,
- * `sync` and `remote` procedures use it.
+ * The synced registry that wraps a registry, if one does. `procedure.register` uses it. The procedures
+ * `procedure.store`, `load`, `sync` and `remote` use the program store of the registry (`getProgramStore`).
  *
  * @param registry - A procedure registry
  * @returns The synced registry of the newest wrapper that is not closed, or undefined
  */
-export function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureRegistry | undefined {
+export function getProcedureStore(registry: ProcedureRegistryLike): SyncedProcedureRegistry | undefined {
   return STORES.get(registry);
 }
 
 // =============================================================================
 // Synced Procedure Registry
 // =============================================================================
+
+const WRITE_STRATEGIES: readonly string[] = ["write-through", "write-back"] satisfies WriteStrategy[];
+const CONFLICT_RESOLUTIONS: readonly string[] = ["local", "remote", "merge", "error"] satisfies ConflictResolution[];
+
+/** An unknown option fails in the constructor. Before, an unknown `conflictResolution` gave no conflict to the caller. */
+function checkOption(name: string, value: string, allowed: readonly string[]): void {
+  if (!allowed.includes(value)) throw new TypeError(`${name} must be one of ${allowed.join(", ")}. It is ${String(value)}`);
+}
+
+/**
+ * The state of a record, to compare it with the record of the last sync. The time alone is not enough: two writes can
+ * have the same millisecond.
+ */
+function stateOf(record: SerializedProcedure): string {
+  const { storedAt = 0, metadata, streaming, handlerRef, version } = record;
+  try {
+    return JSON.stringify([storedAt, metadata, streaming, handlerRef, version]);
+  } catch {
+    // Metadata that JSON cannot write: the time is all that two records can compare
+    return String(storedAt);
+  }
+}
 
 /**
  * Procedure registry with storage synchronization.
@@ -82,9 +106,8 @@ export function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureR
  * - Automatic persistence on register (write-through/write-back)
  * - Sync from storage on demand
  * - Conflict resolution
- * - Connection management for remote storage
  *
- * A pull compares the `storedAt` of each record with the one of the last sync, and a local
+ * A pull compares each record with the record of the last sync, and a local
  * change counter for each path. A change on one side only is not a conflict: the changed side
  * wins. A change on both sides (or a path with no sync yet) is a conflict, and the
  * `conflictResolution` option decides. A record with no handler never replaces a procedure
@@ -128,8 +151,8 @@ export class SyncedProcedureRegistry {
   /** The handler reference of each path, for the stored records */
   private readonly handlerRefs = new Map<string, HandlerReference>();
 
-  /** The `storedAt` of the record of each path at its last push or pull */
-  private readonly syncedAt = new Map<string, number>();
+  /** The state of the record of each path at its last push or pull (`stateOf`) */
+  private readonly syncedRecord = new Map<string, string>();
 
   /** A counter of local changes for each path, and its value at the last push or pull */
   private readonly localVersion = new Map<string, number>();
@@ -186,6 +209,8 @@ export class SyncedProcedureRegistry {
       syncOnInit: options.syncOnInit ?? false,
     };
     this.clock = options.clock ?? realClock;
+    checkOption("writeStrategy", this.options.writeStrategy, WRITE_STRATEGIES);
+    checkOption("conflictResolution", this.options.conflictResolution, CONFLICT_RESOLUTIONS);
 
     // The storage procedures of this registry find this wrapper
     STORES.set(baseRegistry, this);
@@ -227,11 +252,17 @@ export class SyncedProcedureRegistry {
     }
     this.pendingDeletes.delete(key);
     if (this.options.writeStrategy === "write-through") {
-      // Write-through: persist now. flushWrites() waits for these writes. A failure goes to the status.
+      // Write-through: persist now. flushWrites() waits for these writes. A failure goes to the status,
+      // and the change waits for the next flush. A later write of the path takes its place.
+      this.pendingChanges.delete(key);
+      const version = this.localVersion.get(key);
       this.track(
         this.storeRecords([registered]).then(
           () => this.succeed("push"),
-          (error: unknown) => this.fail("push", new Error(`Failed to persist procedure ${key}`, { cause: error })),
+          (error: unknown) => {
+            if (this.localVersion.get(key) === version) this.pendingChanges.set(key, registered);
+            this.fail("push", new Error(`Failed to persist procedure ${key}`, { cause: error }));
+          },
         )
       );
     } else {
@@ -250,15 +281,21 @@ export class SyncedProcedureRegistry {
   unregister(path: ProcedurePath): boolean {
     const result = this.baseRegistry.unregister(path);
 
+    // A later procedure of the path does not get the handler reference of this one
+    if (result) this.handlerRefs.delete(pathToKey(path));
     if (result && !this.closed) {
       const key = pathToKey(path);
       this.pendingChanges.delete(key);
       this.touch(key);
       if (this.options.writeStrategy === "write-through") {
+        const version = this.localVersion.get(key);
         this.track(
           this.adapter.remove(path).then(
             () => this.succeed("push"),
-            (error: unknown) => this.fail("push", new Error(`Failed to remove procedure ${key} from storage`, { cause: error })),
+            (error: unknown) => {
+              if (this.localVersion.get(key) === version) this.pendingDeletes.set(key, path);
+              this.fail("push", new Error(`Failed to remove procedure ${key} from storage`, { cause: error }));
+            },
           )
         );
       } else {
@@ -314,6 +351,8 @@ export class SyncedProcedureRegistry {
    *
    * @param filter - Pull only the records for which this function gives true (default: all)
    * @returns Sync result with counts and conflicts
+   * @throws With `conflictResolution: "error"`, when a record is in conflict. The error names each path, and the pull
+   *   applies no record.
    */
   async syncFromStorage(filter?: (record: SerializedProcedure) => boolean): Promise<SyncResult> {
     this.syncing = true;
@@ -321,11 +360,23 @@ export class SyncedProcedureRegistry {
     let pulled = 0;
 
     try {
+      // A delete that runs ends first: its record is then not in the storage, or the delete waits for the next flush
+      await this.flushWrites();
+      const versions = new Map(this.localVersion);
       const records = (await this.adapter.getAllRaw()).filter((record) => !filter || filter(record));
+
+      if (this.options.conflictResolution === "error") {
+        const inConflict = records.filter((record) => this.changeOf(record) === "both").map(getSerializedKey);
+        if (inConflict.length > 0) throw new Error(`Sync conflict at ${inConflict.join(", ")}. The pull applied no record`);
+      }
 
       for (const record of records) {
         const key = getSerializedKey(record);
+        // A delete that waits for the next flush: the procedure does not come back
+        if (this.pendingDeletes.has(key)) continue;
         const remote = await deserializeProcedure(record, { handlerLoader: this.options.handlerLoader });
+        // The program removed the procedure while the pull ran
+        if (!this.baseRegistry.has(record.path) && this.localVersion.get(key) !== versions.get(key)) continue;
         if (record.handlerRef) {
           this.handlerRefs.set(key, record.handlerRef);
         }
@@ -338,14 +389,11 @@ export class SyncedProcedureRegistry {
           continue;
         }
 
-        const known = this.syncedAt.get(key);
-        const remoteChanged = known === undefined || (record.storedAt ?? 0) !== known;
-        const localChanged = known === undefined || this.isDirty(key);
-
-        if (!remoteChanged) {
+        const change = this.changeOf(record);
+        if (change === "none") {
           continue;
         }
-        if (!localChanged) {
+        if (change === "remote") {
           // Only the remote changed: it wins, and it is not a conflict
           this.baseRegistry.register(this.keepHandler(existing, remote), { override: true });
           this.markSynced(key, record);
@@ -361,7 +409,7 @@ export class SyncedProcedureRegistry {
           this.markSynced(key, record);
         } else {
           // The local version stays, and the next push stores it
-          this.syncedAt.set(key, record.storedAt ?? 0);
+          this.syncedRecord.set(key, stateOf(record));
         }
       }
 
@@ -387,13 +435,12 @@ export class SyncedProcedureRegistry {
     this.syncing = true;
 
     try {
+      const changes = new Map(this.pendingChanges);
       const procedures = this.baseRegistry.getAll();
       await this.storeRecords(procedures);
-      await this.removeRecords([...this.pendingDeletes.values()]);
-
-      // Clear pending changes
-      this.pendingChanges.clear();
-      this.pendingDeletes.clear();
+      const deletes = new Map(this.pendingDeletes);
+      await this.removeRecords([...deletes.values()]);
+      this.clearPending(changes, deletes);
 
       this.lastSyncTime = Date.now();
       return {
@@ -443,18 +490,24 @@ export class SyncedProcedureRegistry {
    */
   async flushPending(): Promise<number> {
     await this.flushWrites();
-    const procedures = Array.from(this.pendingChanges.values());
-    const deletes = Array.from(this.pendingDeletes.values());
-    if (procedures.length === 0 && deletes.length === 0) return 0;
+    const changes = new Map(this.pendingChanges);
+    const deletes = new Map(this.pendingDeletes);
 
-    if (procedures.length > 0) {
-      await this.storeRecords(procedures);
+    if (changes.size > 0) {
+      await this.storeRecords([...changes.values()]);
     }
-    await this.removeRecords(deletes);
+    await this.removeRecords([...deletes.values()]);
 
-    this.pendingChanges.clear();
-    this.pendingDeletes.clear();
-    return procedures.length + deletes.length;
+    this.clearPending(changes, deletes);
+    return changes.size + deletes.size;
+  }
+
+  /** This method takes the written changes off the queue. A change that came during the write stays for the next one. */
+  private clearPending(changes: ReadonlyMap<string, AnyProcedure>, deletes: ReadonlyMap<string, ProcedurePath>): void {
+    for (const [key, procedure] of changes) if (this.pendingChanges.get(key) === procedure) this.pendingChanges.delete(key);
+    for (const key of deletes.keys()) this.pendingDeletes.delete(key);
+    // No change waits now, so the failure of an earlier write is over
+    if (this.pendingChanges.size + this.pendingDeletes.size === 0) this.succeed("push");
   }
 
   /**
@@ -494,8 +547,9 @@ export class SyncedProcedureRegistry {
   // ===========================================================================
 
   /**
-   * Record a remote endpoint, and optionally pull from storage. This method does not change the
-   * storage: give the registry an `ApiStorage` for the endpoint when you make it.
+   * This method keeps the name of a remote endpoint for the status, and pulls from the storage with `syncOnConnect` or
+   * `syncOnInit`. It does not connect, and it does not change the storage: give the registry an `ApiStorage` for the
+   * endpoint when you make it.
    *
    * @param endpoint - Remote endpoint URL
    * @param options - Connection options
@@ -513,7 +567,7 @@ export class SyncedProcedureRegistry {
   }
 
   /**
-   * Disconnect from remote storage.
+   * This method removes the endpoint from the status and stops the auto-sync. The storage stays open, and the writes go on.
    */
   disconnect(): void {
     this.connected = false;
@@ -539,8 +593,8 @@ export class SyncedProcedureRegistry {
   }
 
   /**
-   * This method sends the status to a listener after each failure and each success of the auto-sync
-   * and of the write-through writes (roadmap CLI-13). Before, the failures went to the console.
+   * This method sends the status to a listener after each failure of the auto-sync and of the write-through writes, and
+   * after the first success that clears a failure (roadmap CLI-13). Before, the failures went to the console.
    *
    * @returns The function that stops the status. A second use of it does nothing.
    */
@@ -593,10 +647,14 @@ export class SyncedProcedureRegistry {
    * Start auto-sync at specified interval.
    *
    * @param interval - The sync interval
+   * @throws RangeError for an interval that is not a finite time above 0
    */
   startAutoSync(interval: Duration | number): void {
     // A number is the internal form of the option, in milliseconds
     const intervalMs = typeof interval === "number" ? interval : toMs(interval, "interval");
+    if (!(intervalMs > 0 && Number.isFinite(intervalMs))) {
+      throw new RangeError(`The interval of the auto-sync must be a finite time above 0 ms. It is ${intervalMs}. stopAutoSync() stops the auto-sync`);
+    }
     this.stopAutoSync();
     const loop: { cancel: Cancel | undefined } = { cancel: undefined };
     this.autoSync = loop;
@@ -717,6 +775,15 @@ export class SyncedProcedureRegistry {
     this.localVersion.set(key, (this.localVersion.get(key) ?? 0) + 1);
   }
 
+  /** The side that changed since the last push or pull of the record: a path with no sync yet changed on both sides. */
+  private changeOf(record: SerializedProcedure): "none" | "remote" | "both" {
+    const key = getSerializedKey(record);
+    const known = this.syncedRecord.get(key);
+    if (known === undefined) return this.baseRegistry.get(record.path) ? "both" : "remote";
+    if (known === stateOf(record)) return "none";
+    return this.isDirty(key) && this.baseRegistry.get(record.path) ? "both" : "remote";
+  }
+
   /** True when the path changed locally since its last push or pull. */
   private isDirty(key: string): boolean {
     return (this.localVersion.get(key) ?? 0) !== (this.syncedVersion.get(key) ?? 0);
@@ -724,7 +791,7 @@ export class SyncedProcedureRegistry {
 
   /** Record that storage and the registry agree on a path. */
   private markSynced(key: string, record: SerializedProcedure, version = this.localVersion.get(key) ?? 0): void {
-    this.syncedAt.set(key, record.storedAt ?? 0);
+    this.syncedRecord.set(key, stateOf(record));
     this.syncedVersion.set(key, version);
   }
 
@@ -745,7 +812,7 @@ export class SyncedProcedureRegistry {
     await this.adapter.removeAll(paths);
     for (const path of paths) {
       const key = pathToKey(path);
-      this.syncedAt.delete(key);
+      this.syncedRecord.delete(key);
       this.syncedVersion.set(key, this.localVersion.get(key) ?? 0);
     }
   }
@@ -788,7 +855,8 @@ export class SyncedProcedureRegistry {
    * This method closes the registry: it stops the auto-sync, waits for the sync that runs, writes
    * the pending changes, and closes the storage. After it, `register()` and `unregister()` change
    * only the registry in memory, because the storage rejects each operation. A second `close()`
-   * does nothing.
+   * does nothing. When the flush and the close of the storage both fail, the error is an
+   * `AggregateError` with the two errors.
    */
   async close(): Promise<void> {
     if (this.closed) return;
@@ -797,12 +865,13 @@ export class SyncedProcedureRegistry {
     await this.autoSyncRun;
 
     // Flush pending changes before closing
-    await this.flushPending();
-
-    await this.adapter.close();
+    const errors: unknown[] = [];
+    await this.flushPending().catch((error: unknown) => errors.push(error));
+    // The storage is released also when it refuses the last changes
     this.connected = false;
-    if (STORES.get(this.baseRegistry) === this) {
-      STORES.delete(this.baseRegistry);
-    }
+    if (STORES.get(this.baseRegistry) === this) STORES.delete(this.baseRegistry);
+    await this.adapter.close().catch((error: unknown) => errors.push(error));
+    if (errors.length > 1) throw new AggregateError(errors, `The registry did not write its last changes, and its storage did not close: ${errors.map(String).join(". ")}`);
+    if (errors.length === 1) throw errors[0];
   }
 }

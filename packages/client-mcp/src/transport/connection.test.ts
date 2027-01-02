@@ -9,9 +9,8 @@
  *   with the connection.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer, request, type IncomingHttpHeaders } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
+import { request, type IncomingHttpHeaders } from "node:http";
 import * as z from "zod";
 import {
   ProcedureServer,
@@ -24,11 +23,9 @@ import {
   type RequestHandler,
 } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
+import { cleanupAfterEach, serve } from "../../test/support.js";
 
-let cleanups: Array<() => Promise<unknown> | unknown> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
+const cleanups = cleanupAfterEach();
 
 function registryOf(): ProcedureRegistry {
   return createRegistry({
@@ -47,20 +44,8 @@ function registryOf(): ProcedureRegistry {
 
 /** A listener of `node:http` for the endpoint of the transport. It gives the port. */
 async function listen(mcp: McpServerTransport): Promise<number> {
-  const listener = createServer((req, res) => {
-    if (mcp.handleHttp(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  return (listener.address() as AddressInfo).port;
+  const url = await serve((req, res) => mcp.handleHttp(req, res), cleanups);
+  return Number(url.port);
 }
 
 /** The answer of a raw HTTP request, and the local port of the socket of the client. */

@@ -7,13 +7,14 @@
  * of the tag object. A merge commit gives its changes against its first parent.
  */
 
+import { isUtf8 } from "node:buffer";
 import { parseNumstat } from "./diff.js";
 import { git, type GitContext } from "./run.js";
 import { commitOf } from "./refs.js";
 import type { GitShowInput, GitShowOutput } from "../../types.js";
 
-// Control characters that do not occur in a name, an email, a date or a subject
-const FIELD = "\x1f";
+// The one character that a commit message cannot hold
+const FIELD = "\0";
 
 /**
  * Show a commit, or a file at a commit
@@ -26,11 +27,13 @@ export async function gitShow(input: GitShowInput, ctx: GitContext = {}): Promis
   // A file at the commit: `<hash>:<path>` starts with the hash, so a path that starts with "-"
   // stays a path
   if (input.path !== undefined) {
-    const content = await git(["show", `${hash}:${input.path}`], run);
-    return { ref, hash, path: input.path, content };
+    // One character of latin1 is one byte, so a file that is no text keeps its bytes
+    const bytes = Buffer.from(await git(["show", `${hash}:${input.path}`], { ...run, encoding: "latin1" }), "latin1");
+    const file = { ref, hash, path: input.path };
+    return isUtf8(bytes) ? { ...file, content: bytes.toString("utf8") } : { ...file, content: bytes.toString("base64"), encoding: "base64", binary: true };
   }
 
-  const format = `--format=${["%H", "%h", "%an", "%ae", "%ci", "%s", "%b"].join("%x1f")}`;
+  const format = `--format=${["%H", "%h", "%an", "%ae", "%ci", "%s", "%b"].join("%x00")}`;
   const [, shortHash = "", author = "", email = "", date = "", message = "", body = ""] = (
     await git(["show", "-s", format, hash], run)
   ).split(FIELD);

@@ -14,9 +14,9 @@
  * This entry point registers no procedures.
  */
 
-import { readObjects } from "./objects.js";
+import { readObjectsOrThrow } from "./objects.js";
 import { gitArg } from "./procedures/git/args.js";
-import { git, GitError, type GitContext } from "./procedures/git/run.js";
+import { git, type GitContext } from "./procedures/git/run.js";
 
 /** The folder of the change notes, from the top of the repository. */
 export const CHANGE_NOTE_FOLDER = ".changeset";
@@ -33,14 +33,24 @@ export interface ChangeNote {
 
 /** A change note with its wait. */
 export interface WaitingChangeNote extends ChangeNote {
-  /** The time from `addedAt` to now, in milliseconds. A note from the future has 0. */
+  /** The time from `addedAt` to the time of the question, in milliseconds. A note from the future has 0. */
   readonly ageMs: number;
 }
 
-/** This function tells if a path is a change note: a Markdown file directly in the folder, and not its README. */
+/** The Markdown files of the folder that Changesets does not read: the README in each case, and three files of instructions. */
+const NO_NOTE = /^(?:[Rr][Ee][Aa][Dd][Mm][Ee]|AGENTS|CLAUDE|GEMINI)\.md$/;
+
+/**
+ * This function tells if a path is a change note: a Markdown file directly in the folder. It uses the rule of Changesets, so a
+ * name with a dot at the start and the files of instructions are no notes.
+ */
 export function isChangeNote(path: string): boolean {
-  return /^\.changeset\/[^/]+\.md$/.test(path) && path.toLowerCase() !== `${CHANGE_NOTE_FOLDER}/readme.md`;
+  const name = /^\.changeset\/([^./][^/]*\.md)$/.exec(path)?.[1];
+  return name !== undefined && !NO_NOTE.test(name);
 }
+
+/** This function makes the error of a file that the reader cannot read, with its path. */
+const noRead = (path: string, error: unknown): Error => new Error(`No read of ${path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
 
 /**
  * This function gives the packages that get a new version from the text of a change note. The bump `none` asks for no version.
@@ -89,7 +99,13 @@ const pathBeforeMove = (path: string): string => (path.startsWith(USED_FOLDER) ?
 
 /** This function gives the notes of the files that wait for a release. `prerelease` is the text of `pre.json`, when there is one. */
 function waitingPaths(files: readonly string[], prerelease: string | undefined): string[] {
-  const { mode, changesets = [] } = JSON.parse(prerelease ?? "{}") as { readonly mode?: string; readonly changesets?: readonly string[] };
+  let state: { readonly mode?: string; readonly changesets?: readonly string[] };
+  try {
+    state = JSON.parse(prerelease ?? "{}") as typeof state;
+  } catch (error) {
+    throw noRead(PRERELEASE_FILE, error);
+  }
+  const { mode, changesets = [] } = state;
   // The stable release after the prerelease mode takes each note again
   if (mode === "exit") return files.filter((path) => isChangeNote(pathBeforeMove(path)));
   const used = new Set(changesets.map((name) => `${CHANGE_NOTE_FOLDER}/${name}.md`));
@@ -123,8 +139,7 @@ export async function readChangeNotes(ref: string, options: { readonly cwd?: str
   }
   const log = ["log", "-z", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A", "--no-renames", "--name-only", "--format=%x1e%ct"];
   const times = parseAddedTimes(await git([...log, commit, "--", `:(top)${CHANGE_NOTE_FOLDER}`], run));
-  const objects = await readObjects(paths.map((path) => `${commit}:${path}`), run);
-  if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");
+  const objects = await readObjectsOrThrow(paths.map((path) => `${commit}:${path}`), run);
   return paths.map((path) => {
     const time = times.get(pathBeforeMove(path)) ?? times.get(path), text = objects.get(`${commit}:${path}`)?.body?.toString("utf8");
     if (time === undefined) throw new Error(`The history of ${ref} has no commit that added ${path}`);
@@ -132,7 +147,7 @@ export async function readChangeNotes(ref: string, options: { readonly cwd?: str
     try {
       return { path, addedAt: new Date(time * 1000).toISOString(), packages: changeNotePackages(text) };
     } catch (error) {
-      throw new Error(`No read of ${path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      throw noRead(path, error);
     }
   });
 }

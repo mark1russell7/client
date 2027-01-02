@@ -5,21 +5,16 @@
  * stream when each request of its POST has its answer or is cancelled.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { ProcedureServer, createProcedure, createRegistry, type AnyProcedure } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
+import { cleanupAfterEach, serve } from "../../test/support.js";
 
 const PROTOCOL = "2025-06-18";
 const HEADERS = { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": PROTOCOL };
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 /** A promise and the function that resolves it. */
 interface Latch {
@@ -83,20 +78,7 @@ async function start(seen: Seen): Promise<string> {
   server.addTransport(mcp);
   await server.start();
   cleanups.push(() => server.stop());
-  const listener = createServer((req, res) => {
-    if (mcp.handleHttp(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  return `http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`;
+  return (await serve((req, res) => mcp.handleHttp(req, res), cleanups)).href;
 }
 
 /** This function sends a body in a session: one JSON-RPC message, or a batch. */
@@ -177,7 +159,9 @@ describe("the stream of a cancelled call (CLI-74)", () => {
     await cancelled.text();
     await seen.aborted.done;
     // The other call of the batch still waits for its answer on the same stream
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // A request that starts after the cancel gets its answer first: an early end of the stream comes before it
+    const ping = await post(endpoint, session, { jsonrpc: "2.0", id: 4, method: "ping" });
+    expect(idsOf(await ping.text())).toContain(4);
     expect(batch.ended()).toBe(false);
 
     seen.gate.fire();

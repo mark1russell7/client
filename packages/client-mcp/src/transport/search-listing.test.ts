@@ -3,14 +3,15 @@
  * tools, and the model finds, reads and calls each other tool through them.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ToolListChangedNotificationSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { ProcedureRegistry, ProcedureServer, defineProcedure, outputSchema } from "@procedures/client";
 import type { McpToolFilter } from "@procedures/mcp";
 import { McpServerTransport } from "./mcp-transport.js";
-import { SEARCH_LISTING_NAMES, SEARCH_LISTING_TOOLS } from "./search-listing.js";
+import { SEARCH_LISTING_NAMES, SEARCH_LISTING_TOOLS, searchListingTools } from "./search-listing.js";
+import { cleanupAfterEach } from "../../test/support.js";
 
 function tool(path: string[], description: string) {
   return defineProcedure({
@@ -31,11 +32,7 @@ function catalog(): ProcedureRegistry {
   return registry;
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function start(registry: ProcedureRegistry, toolFilter?: McpToolFilter): Promise<{ client: McpClient; changes: () => number }> {
   const server = new ProcedureServer({ registry, autoRegister: true });
@@ -73,6 +70,23 @@ describe("the search listing", () => {
   it("keeps the list small: the three tools are less than 2 KB of JSON", () => {
     // The list of each tool costs about 386 tokens for each tool (the spike of 11-16). This list costs the same for any number of tools.
     expect(JSON.stringify(SEARCH_LISTING_TOOLS).length).toBeLessThan(2048);
+  });
+
+  it("says that call_tool can run as a task only on a host with tasks", () => {
+    const support = (tasks: boolean) => searchListingTools(tasks).map((tool) => tool.execution?.taskSupport);
+    expect(support(false)).toEqual([undefined, undefined, undefined]);
+    expect(support(true)).toEqual([undefined, undefined, "optional"]);
+  });
+
+  it("reports a procedure with the name of a search tool, which only call_tool can call", async () => {
+    const registry = catalog();
+    registry.register(tool(["call_tool"], "A procedure with the name of a search tool"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    cleanups.push(() => error.mockRestore());
+    const { client } = await start(registry);
+    expect(error.mock.calls.map(String).join("\n")).toContain('has the name of the search tool "call_tool"');
+    const result = (await client.callTool({ name: "call_tool", arguments: { name: "call_tool", input: { n: 1 } } })) as CallToolResult;
+    expect(result.content[0]).toMatchObject({ text: JSON.stringify({ called: "call_tool", input: { n: 1 } }) });
   });
 
   it("finds a tool by words, the best match first", async () => {

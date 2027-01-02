@@ -1,10 +1,8 @@
 /**
  * Module (no side effects): the procedures of this package as data, for `createRegistry()`.
  *
- * Procedure Registration for git operations
- *
- * Registers git.* procedures with the client system.
- * This file is referenced by package.json's client.procedures field.
+ * An import of this file registers nothing. The field `client.procedures` of `package.json` names `register.ts`, which
+ * registers the procedures.
  */
 
 import { definePackage, createProcedure, pathToKey, type AnyProcedure, type Effects, type FsRootRules, type ProcedureContext, type ProcedureModule, type PackageDefinition } from "@procedures/client";
@@ -496,9 +494,9 @@ const gitBranchProcedure = createProcedure()
   .output(GitBranchOutputSchema)
   .meta({
     description: "Deprecated: use git.branch.list, git.branch.add or git.branch.delete. Branch operations",
-    // Roadmap R40: it stays for one release, and calls the code of the three new procedures
+    // Roadmap R40: it calls the code of the three new procedures. Its removal is a breaking change of its own
     deprecated: true,
-    deprecationMessage: "Use git.branch.list, git.branch.add or git.branch.delete. git.branch goes away in the next release.",
+    deprecationMessage: "Use git.branch.list, git.branch.add or git.branch.delete. A later minor version removes git.branch.",
     args: ["name"],
     shorts: { delete: "d", list: "l", remote: "r", cwd: "C" },
     output: "json",

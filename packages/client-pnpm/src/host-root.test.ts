@@ -5,19 +5,20 @@
  * fake `shell.run` with the rules of the real one records the command: no pnpm runs.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, it } from "vitest";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createRegistry, invokePath, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineToRoot, rootDecisionOf } from "@procedures/fs/module";
 import { fakeShell, type FakeShell } from "@procedures/shell/testing";
 import { pnpmModule } from "./module.js";
 import type { PnpmJsonOutput } from "./types.js";
+import { usePnpmEnv } from "../test/pnpm-env.js";
+
+const env = usePnpmEnv();
 
 let base: string;
 let root: string;
-const savedExecPath = process.env["npm_execpath"];
 
 /** The fake shell of each test: its shell.run records its input and writes JSON. */
 let shell: FakeShell;
@@ -34,19 +35,11 @@ async function call<T>(registry: ProcedureRegistry, key: string, input: unknown)
 
 beforeEach(() => {
   shell = fakeShell({ stdout: "[]" });
-  base = mkdtempSync(join(tmpdir(), "pnpm-host-root-"));
+  base = env.folder();
   root = join(base, "root");
   mkdirSync(join(root, "app"), { recursive: true });
   // pnpm resolves to a script that does not run: the fake shell.run gets the command
-  const script = join(base, "pnpm.cjs");
-  writeFileSync(script, "");
-  process.env["npm_execpath"] = script;
-});
-
-afterEach(() => {
-  rmSync(base, { recursive: true, force: true });
-  if (savedExecPath === undefined) delete process.env["npm_execpath"];
-  else process.env["npm_execpath"] = savedExecPath;
+  env.script();
 });
 
 describe("the pnpm procedures under the root of a host", () => {

@@ -11,8 +11,9 @@ import { manifestGenerateInputSchema } from "../input-schemas.js";
 import type { ManifestGenerateInput, ManifestGenerateOutput, ProcedureInfo } from "../types.js";
 import { generateTypeScript } from "../manifest/typescript.js";
 import { generateJson } from "../manifest/json.js";
-import { writeFile, mkdir } from "fs/promises";
-import { join, dirname } from "path";
+import { writeWholeFile } from "../whole-file.js";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 
 // Use pass-through schemas
 const manifestGenerateOutputSchema = wrapSchema<ManifestGenerateOutput>(ManifestGenerateOutputSchema);
@@ -52,31 +53,27 @@ export const manifestGenerateProcedure: Procedure<
     const formats = input.formats ?? ["json"];
     const result: ManifestGenerateOutput = {};
     const filesWritten: string[] = [];
+    const time = input.generatedAt === undefined ? {} : { generatedAt: input.generatedAt };
+    const write = async (name: string, text: string): Promise<void> => {
+      if (!input.outputDir) return;
+      await mkdir(input.outputDir, { recursive: true });
+      const filePath = join(input.outputDir, name);
+      writeWholeFile(filePath, text);
+      filesWritten.push(filePath);
+    };
 
     // Generate JSON manifest
     if (formats.includes("json")) {
-      const jsonManifest = generateJson(procedureInfos);
+      const jsonManifest = generateJson(procedureInfos, time);
       result.json = jsonManifest;
-
-      if (input.outputDir) {
-        const filePath = join(input.outputDir, "procedures.json");
-        await ensureDir(dirname(filePath));
-        await writeFile(filePath, JSON.stringify(jsonManifest, null, 2));
-        filesWritten.push(filePath);
-      }
+      await write("procedures.json", JSON.stringify(jsonManifest, null, 2));
     }
 
     // Generate TypeScript declarations
     if (formats.includes("typescript")) {
-      const typescript = generateTypeScript(procedureInfos);
+      const typescript = generateTypeScript(procedureInfos, time);
       result.typescript = typescript;
-
-      if (input.outputDir) {
-        const filePath = join(input.outputDir, "procedures.d.ts");
-        await ensureDir(dirname(filePath));
-        await writeFile(filePath, typescript);
-        filesWritten.push(filePath);
-      }
+      await write("procedures.d.ts", typescript);
     }
 
     if (filesWritten.length > 0) {
@@ -86,16 +83,5 @@ export const manifestGenerateProcedure: Procedure<
     return result;
   })
   .build();
-
-/**
- * Ensure directory exists
- */
-async function ensureDir(dir: string): Promise<void> {
-  try {
-    await mkdir(dir, { recursive: true });
-  } catch {
-    // Directory may already exist
-  }
-}
 
 export type { ManifestGenerateInput, ManifestGenerateOutput };

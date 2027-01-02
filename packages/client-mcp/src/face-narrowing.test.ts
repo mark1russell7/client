@@ -5,9 +5,7 @@
  * narrow: it gets no more than the policy of the host gives.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect, vi } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -20,13 +18,16 @@ import {
   hostPolicy,
   ladder,
   procedureServerOptions,
-  type Credentials,
   type HostPolicyOptions,
+  type Logger,
   type ProcedureRegistry,
+  type RequestHandler,
   type ServerRequest,
 } from "@procedures/client";
 import { mcpFace, type McpFaceOptions } from "./face.js";
 import { createMcpHost } from "./host.js";
+import type { McpTaskShareContext } from "./tasks.js";
+import { cleanupAfterEach, serve } from "../test/support.js";
 
 const TOKEN = "face-narrowing-token";
 const AUDIENCES = ["public", "guest", "intimate"];
@@ -67,11 +68,18 @@ function testRegistry(): ProcedureRegistry {
   });
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
+
+/** This function gives the requests that reach the server. The server is the handler itself, so no member of it is missing. */
+function requestsOf(server: ProcedureServer): ServerRequest[] {
+  const requests: ServerRequest[] = [];
+  const handle = server.handle.bind(server);
+  vi.spyOn(server, "handle").mockImplementation((request) => {
+    requests.push(request);
+    return handle(request);
+  });
+  return requests;
+}
 
 interface Started {
   readonly client: McpClient;
@@ -85,32 +93,11 @@ async function start(faceOptions: McpFaceOptions, policyOptions: HostPolicyOptio
   // The tools of the test are the notes: the server also pins its own procedures in the registry
   const policy = hostPolicy({ token: TOKEN, expose: ["notes.*"], ...policyOptions });
   const server = new ProcedureServer(procedureServerOptions(policy, registry));
-  const requests: ServerRequest[] = [];
-  const handler = {
-    handle: (request: ServerRequest) => {
-      requests.push(request);
-      return server.handle(request);
-    },
-    // The one admission of each HTTP request (CLI-2b)
-    admission: (credentials: Credentials) => server.admission(credentials),
-  };
-  const face = mcpFace({ serverInfo: { name: "face-narrowing", version: "0.0.0" }, ...faceOptions })({ handler, registry, policy });
+  const requests = requestsOf(server);
+  const face = mcpFace({ serverInfo: { name: "face-narrowing", version: "0.0.0" }, ...faceOptions })({ handler: server, registry, policy });
   await face.parts.start();
   cleanups.push(() => face.parts.close());
-  const listener: Server = createServer((req, res) => {
-    if (face.handler(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", () => resolve()));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  const url = new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
+  const url = await serve((req, res) => face.handler(req, res), cleanups);
   const client = new McpClient({ name: "test", version: "0" });
   // The SDK types do not agree with exactOptionalPropertyTypes
   await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } } }) as never);
@@ -189,34 +176,18 @@ describe("mcpFace({ narrowing }) (CLI-43)", () => {
           .build(),
       ],
     });
-    const policy = hostPolicy({ token: TOKEN, expose: ["notes.*"] });
+    const policy = hostPolicy({ expose: ["notes.*"], principalOf: ({ bearer }) => (bearer === TOKEN ? { principal: { id: "ada", via: "session" } } : undefined) });
     const server = new ProcedureServer(procedureServerOptions(policy, registry));
-    const requests: ServerRequest[] = [];
-    const handler = {
-      handle: (request: ServerRequest) => {
-        requests.push(request);
-        return server.handle(request);
-      },
-      // The one admission of each HTTP request (CLI-2b)
-      admission: (credentials: Credentials) => server.admission(credentials),
+    const requests = requestsOf(server);
+    const principals: unknown[] = [];
+    const shareKey = ({ principal }: McpTaskShareContext): string => {
+      principals.push(principal?.id);
+      return "all";
     };
-    const face = mcpFace({ serverInfo: { name: "face-narrowing", version: "0.0.0" }, narrowing: READ_ONLY, tasks: {} })({ handler, registry, policy });
+    const face = mcpFace({ serverInfo: { name: "face-narrowing", version: "0.0.0" }, narrowing: READ_ONLY, tasks: { shareKey } })({ handler: server, registry, policy });
     await face.parts.start();
     cleanups.push(() => face.parts.close());
-    const listener: Server = createServer((req, res) => {
-      if (face.handler(req, res)) return;
-      res.statusCode = 404;
-      res.end();
-    });
-    await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", () => resolve()));
-    cleanups.push(
-      () =>
-        new Promise<void>((resolve) => {
-          listener.close(() => resolve());
-          listener.closeAllConnections();
-        }),
-    );
-    const url = new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
+    const url = await serve((req, res) => face.handler(req, res), cleanups);
     const client = new McpClient({ name: "test", version: "0" });
     await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } } }) as never);
     cleanups.push(() => client.close());
@@ -232,6 +203,29 @@ describe("mcpFace({ narrowing }) (CLI-43)", () => {
     // The call of the task has the read-only capability of the face
     expect(result.structuredContent).toEqual({ writes: [] });
     expect(requests.map((request) => request.metadata[NARROWING_METADATA_KEY])).toEqual([[READ_ONLY]]);
+    // The narrowed face knows the caller before the call, so the fair share of the tasks is for each person
+    expect(principals).toEqual(["ada"]);
+  });
+
+  it("gives its transport each other member of the handler of the host", async () => {
+    const lines: string[] = [];
+    const logger: Logger = { log: (_level, message) => void lines.push(message) };
+    const registry = testRegistry();
+    const policy = hostPolicy({ token: TOKEN, expose: ["notes.*"] });
+    const server = new ProcedureServer({ ...procedureServerOptions(policy, registry), logger, ambientCredentials: "cookies" });
+    const exposed = { code: "HIDDEN", message: "hidden", retryable: false };
+    vi.spyOn(server, "exposeError").mockReturnValue(exposed);
+    const face = mcpFace({ narrowing: READ_ONLY, debug: true })({ handler: server, registry, policy });
+    const given = (face.transport as unknown as { server: RequestHandler }).server;
+    expect(given.exposeError?.(new Error("the real message"), undefined, { ...exposed, message: "raw" })).toEqual(exposed);
+    expect(given.isRepeatableCall?.({ service: "notes", operation: "read" })).toBe(server.isRepeatableCall({ service: "notes", operation: "read" }));
+    expect(given.ambientCredentials).toBe("cookies");
+    expect(await given.admission?.({ bearer: "wrong" })).toMatchObject({ ok: false });
+    expect(await given.identify?.({ bearer: TOKEN })).toEqual(await server.identify({ bearer: TOKEN }));
+    // The lines of the face go to the logger of the host
+    await face.parts.start();
+    await face.parts.close();
+    expect(lines.length).toBeGreaterThan(0);
   });
 
   it("refuses a narrowing that is not valid when the host makes the face", () => {

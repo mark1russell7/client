@@ -3,20 +3,15 @@
  * and the end of the session or the stop of the transport closes them.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ProcedureServer, createRegistry, handleModule, handleScopeOf, type AnyProcedure, type HandleRef, type ProcedureContext } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
+import { cleanupAfterEach, serve, until } from "../../test/support.js";
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 /** An object with a state that records its close. */
 interface Database {
@@ -53,17 +48,8 @@ async function start(opened: Database[], idleMs?: number): Promise<{ url: URL; m
   server.addTransport(mcp);
   await server.start();
   cleanups.push(() => server.stop());
-  const listener = createServer((req, res) => {
-    if (mcp.handleHttp(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(() => new Promise<void>((resolve) => {
-    listener.close(() => resolve());
-    listener.closeAllConnections();
-  }));
-  return { url: new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`), mcp, server };
+  const url = await serve((req, res) => mcp.handleHttp(req, res), cleanups);
+  return { url: url, mcp, server };
 }
 
 async function connect(url: URL): Promise<{ client: McpClient; transport: StreamableHTTPClientTransport }> {
@@ -85,14 +71,6 @@ async function call(client: McpClient, name: string, args: Record<string, unknow
     // An error result has a text that is not JSON
   }
   return { isError: result.isError === true, value };
-}
-
-async function until(condition: () => boolean, timeoutMs = 5_000): Promise<void> {
-  const end = Date.now() + timeoutMs;
-  while (!condition()) {
-    if (Date.now() > end) throw new Error("the condition did not become true");
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 describe("the handle scope of each MCP session", () => {

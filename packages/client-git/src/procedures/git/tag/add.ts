@@ -15,6 +15,8 @@ import type { GitTagAddInput, GitTagAddOutput } from "../../../types.js";
 export async function gitTagAdd(input: GitTagAddInput, ctx: GitContext = {}): Promise<GitTagAddOutput> {
   const { name, ref, message, cwd } = input;
   const run = { cwd, signal: ctx.signal };
+  // The target must be a commit. This check comes first, because a tag of a file or a tree would stay in the repository
+  const hash = await commitOf(ref || "HEAD", run);
 
   const args = ["tag"];
   // With -m, git makes an annotated tag and does not start an editor
@@ -23,5 +25,5 @@ export async function gitTagAdd(input: GitTagAddInput, ctx: GitContext = {}): Pr
   if (ref) args.push(gitArg("ref", ref));
   await git(args, run);
 
-  return { name, hash: await commitOf(`refs/tags/${name}`, run), annotated: message !== undefined };
+  return { name, hash, annotated: message !== undefined };
 }

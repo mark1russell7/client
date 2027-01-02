@@ -20,7 +20,7 @@ describe("the check of a local caller", () => {
   });
 
   it("refuses each header of a browser or a proxy, in each case of its name", () => {
-    for (const header of ["Origin", "referer", "Cookie", "Forwarded", "X-Forwarded-For", "tailscale-user-login", "Sec-Fetch-Site"])
+    for (const header of ["Origin", "referer", "Cookie", "Forwarded", "X-Forwarded-For", "tailscale-user-login", "Sec-Fetch-Site", "Via", "X-Real-IP", "True-Client-IP", "CF-Connecting-IP", "X-Envoy-External-Address", "CDN-Loop"])
       expect(localRefusal({ connection: local, headers: { host, [header]: "x" } }), header).toBe(`the request has the header ${header.toLowerCase()}`);
     expect(refusedHeader({ "x-forwarded-for": "x", "sec-fetch-site": "x", cookie: "x" })).toBe("cookie");
     expect(refusedHeader({ "x-forwarded-for": "x", "sec-fetch-site": "x" })).toBe("sec-fetch-site");

@@ -3,14 +3,14 @@
  *
  * Procedure Registration for pnpm operations
  *
- * Provides pnpm.install, pnpm.add, pnpm.remove, pnpm.link, pnpm.run procedures.
+ * Provides the twelve pnpm procedures.
  *
  * `createPnpmModule({ lease })` gives the module of a host with a lease. The lease runs the
  * commands that change the dependencies: install, add, remove and update.
  */
 
 
-import { defineModule, definePackage, createProcedure, type AnyProcedure, type Effects, type FsRootRules, type JobModel, type ProcedureModule, type PackageDefinition } from "@procedures/client";
+import { checkJobLease, defineModule, definePackage, createProcedure, type AnyProcedure, type Effects, type FsRootRules, type JobModel, type ProcedureModule, type PackageDefinition } from "@procedures/client";
 import shellModule from "@procedures/shell/module";
 import { pnpmInstall, pnpmAdd, pnpmRemove, pnpmLink, pnpmRun, pnpmStorePath } from "./procedures/pnpm/index.js";
 import {
@@ -38,7 +38,7 @@ import { pnpmWhy } from "./procedures/pnpm/why.js";
 import { pnpmOutdated } from "./procedures/pnpm/outdated.js";
 import { pnpmUpdate } from "./procedures/pnpm/update.js";
 import { pnpmPack } from "./procedures/pnpm/pack.js";
-import { checkPnpmLease, type PnpmHostOptions } from "./procedures/pnpm/shared.js";
+import type { PnpmHostOptions } from "./procedures/pnpm/shared.js";
 import {
   PnpmExecInputSchema,
   PnpmExecOutputSchema,
@@ -80,8 +80,14 @@ import {
  */
 const PNPM_COMMAND: Effects = { reads: ["fs", "network"], writes: ["fs", "process"] };
 
-/** The resource model of the commands that change the dependencies. */
-const INSTALL_JOB: JobModel = { kind: "install", inputs: ["packages", "dev", "frozen", "recursive"], filter: "filter" };
+/** The inputs that do not change the memory of a command, and the filter, which has its own place in the model. */
+const NOT_IN_THE_MODEL: readonly string[] = ["cwd", "filter", "failIfNoMatch", "timeout"];
+
+/** This function gives the resource model of a command that changes the dependencies. Its inputs come from the schema, so a new input is in the key of the runs. */
+function installJob(schema: { readonly shape: Readonly<Record<string, unknown>> }): JobModel {
+  const names = Object.keys(schema.shape);
+  return { kind: "install", inputs: names.filter((name) => !NOT_IN_THE_MODEL.includes(name)), ...(names.includes("filter") ? { filter: "filter" } : {}) };
+}
 
 // The four commands that change the dependencies take the settings of the host: the lease runs them
 
@@ -95,7 +101,7 @@ const pnpmInstallProcedure = (settings: PnpmHostOptions) => createProcedure()
     // pnpm reads the npm registry, rewrites node_modules and the lockfile, and runs the
     // lifecycle scripts and the pnpmfile of the project
     effects: PNPM_COMMAND,
-    job: { ...INSTALL_JOB, inputs: ["packages", "dev", "frozen", "noFrozen", "offline", "preferOffline", "ignoreScripts", "lockfileOnly", "recursive"] },
+    job: installJob(PnpmInstallInputSchema),
     shorts: { cwd: "C", dev: "D", frozen: "F" },
     output: "json",
   })
@@ -112,7 +118,7 @@ const pnpmAddProcedure = (settings: PnpmHostOptions) => createProcedure()
     description: "Add dependencies to a project with pnpm add",
     calls: ["shell.run"],
     effects: PNPM_COMMAND,
-    job: INSTALL_JOB,
+    job: installJob(PnpmAddInputSchema),
     args: ["packages"],
     shorts: { cwd: "C", dev: "D", global: "g" },
     output: "json",
@@ -131,7 +137,7 @@ const pnpmRemoveProcedure = (settings: PnpmHostOptions) => createProcedure()
     calls: ["shell.run"],
     // pnpm resolves the remaining dependencies again, so it can read the npm registry
     effects: PNPM_COMMAND,
-    job: INSTALL_JOB,
+    job: installJob(PnpmRemoveInputSchema),
     args: ["packages"],
     shorts: { cwd: "C", global: "g" },
     output: "json",
@@ -149,6 +155,8 @@ const pnpmLinkProcedure = createProcedure()
     description: "Link packages using pnpm",
     calls: ["shell.run"],
     effects: PNPM_COMMAND,
+    // pnpm installs the project after it writes the link
+    job: installJob(PnpmLinkInputSchema),
     shorts: { cwd: "C", global: "g" },
     output: "json",
   })
@@ -269,7 +277,7 @@ const pnpmUpdateProcedure = (settings: PnpmHostOptions) => createProcedure()
     calls: ["shell.run"],
     // As pnpm.install: the registry, node_modules, the lockfile and the lifecycle scripts
     effects: PNPM_COMMAND,
-    job: INSTALL_JOB,
+    job: installJob(PnpmUpdateInputSchema),
     args: ["packages"],
     shorts: { cwd: "C", latest: "L", recursive: "r" },
     output: "json",
@@ -358,7 +366,7 @@ export default pnpmModule;
  */
 export function createPnpmModule(options: PnpmHostOptions = {}): ProcedureModule {
   if (options.lease === undefined) return pnpmModule;
-  return defineModule("@procedures/pnpm", createPnpmProcedures({ lease: checkPnpmLease(options.lease) }), [shellModule]);
+  return defineModule("@procedures/pnpm", createPnpmProcedures({ lease: checkJobLease(options.lease) }), [shellModule]);
 }
 
 /**

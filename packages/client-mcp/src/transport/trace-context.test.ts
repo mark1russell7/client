@@ -6,15 +6,14 @@
  * `@procedures/client`, `tracing/otel.client.test.ts`).
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createProcedure, defineModule } from "@procedures/client";
 import { createMcpHost, type McpHost } from "../host.js";
+import { cleanupAfterEach, serve } from "../../test/support.js";
 
 const TRACEPARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
@@ -35,27 +34,10 @@ function testModule() {
   ]);
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function listenFor(host: McpHost): Promise<URL> {
-  const listener = createServer((req, res) => {
-    if (host.handleHttp(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  return new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
+  return serve((req, res) => host.handleHttp(req, res), cleanups);
 }
 
 type ToolResult = { structuredContent?: Record<string, unknown> };
@@ -93,5 +75,22 @@ describe("the trace context on the MCP face (C10)", () => {
     expect(fromHeaders.structuredContent).toEqual({ traceparent: TRACEPARENT, tracestate: null, baggage: "tenant=header" });
     const fromMeta = (await client.callTool({ name: "trace.seen", arguments: {}, _meta: { baggage: "tenant=meta" } })) as ToolResult;
     expect(fromMeta.structuredContent).toMatchObject({ baggage: "tenant=meta" });
+  });
+
+  it("takes traceparent and tracestate from one source: the state of another trace does not join", async () => {
+    const host = createMcpHost({ modules: [testModule()], faces: { http: {} } });
+    await host.start();
+    cleanups.push(() => host.stop());
+    const url = await listenFor(host);
+    const client = new McpClient({ name: "test", version: "0" });
+    const headers = { traceparent: TRACEPARENT, tracestate: "vendor=header" };
+    await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }) as never);
+    cleanups.push(() => client.close());
+    const other = TRACEPARENT.replace("0af7", "1bf8");
+    const own = (await client.callTool({ name: "trace.seen", arguments: {}, _meta: { traceparent: other } })) as ToolResult;
+    expect(own.structuredContent).toEqual({ traceparent: other, tracestate: null, baggage: null });
+    // A state with no parent belongs to no trace
+    const alone = (await client.callTool({ name: "trace.seen", arguments: {}, _meta: { tracestate: "vendor=meta" } })) as ToolResult;
+    expect(alone.structuredContent).toEqual({ traceparent: TRACEPARENT, tracestate: "vendor=header", baggage: null });
   });
 });

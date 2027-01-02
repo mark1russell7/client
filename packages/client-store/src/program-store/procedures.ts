@@ -22,6 +22,7 @@ import * as z from "zod";
 import {
   createProcedure,
   getAllRuntimeProcedures,
+  InvocationError,
   keyToPath,
   typed,
   pathToKey,
@@ -33,7 +34,8 @@ import {
 } from "@procedures/client";
 import { ProcedureStoreError } from "../errors.js";
 import { callerRegistry, getProgramStore, requireProgramStore } from "./attach.js";
-import type { ProgramStore, StoredProgram } from "./types.js";
+import { isStorablePath, storedProgram } from "./record.js";
+import type { ProgramStore, ProgramWriteOptions, StoredProgram } from "./types.js";
 
 // =============================================================================
 // Shared
@@ -50,6 +52,25 @@ export function toPath(path: ProcedurePath | string): ProcedurePath {
 }
 
 /**
+ * The schema of a path that a write stores. It refuses a segment with "." or "%", because the key of a record is its
+ * path with dots. So the error of the call names the field.
+ */
+export const storablePathField: typeof pathField = pathField.refine((path) => isStorablePath(toPath(path)), {
+  error: 'Each segment of the path of a stored program needs text, without "." and "%"',
+});
+
+/** The schema of the version that a write expects. `createProgramProcedures` uses it too. */
+export const expectedVersionField: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodNull]>> = z
+  .union([z.string().max(1024), z.number(), z.null()])
+  .optional()
+  .describe("The version that the write expects for the current program. null expects no program. Absent: the last write wins.");
+
+/** The options of a write: only a given `expectedVersion`, so a store without versions gets no field. */
+export function writeOptionsOf(expectedVersion: string | number | null | undefined): ProgramWriteOptions | undefined {
+  return expectedVersion === undefined ? undefined : { expectedVersion };
+}
+
+/**
  * The metadata to store: the procedure's metadata without the program (the store keeps that)
  * and without the effects (procedure.define sets them).
  */
@@ -59,12 +80,12 @@ function storedMetadata(metadata: Record<string, unknown> | undefined): Record<s
   return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
-/** The record of a runtime-defined procedure, or a NOT_A_PROGRAM error for a code procedure. */
+/** The record of a runtime-defined procedure. NOT_FOUND without a procedure, NOT_A_PROGRAM for a code procedure. */
 function recordOf(ctx: ProcedureContext, path: ProcedurePath): StoredProgram {
   const key = pathToKey(path);
   const procedure = callerRegistry(ctx).get(path);
   if (!procedure) {
-    throw new Error(`Procedure not found: ${key}`);
+    throw new InvocationError("NOT_FOUND", `Procedure not found: ${key}`, ctx.path);
   }
   const program = runtimeProgramOf(procedure);
   if (!program) {
@@ -73,7 +94,7 @@ function recordOf(ctx: ProcedureContext, path: ProcedurePath): StoredProgram {
       `${key} is a code procedure. Only a procedure that procedure.define made is a program: code lives in a package.`
     );
   }
-  return { key, path: [...procedure.path], program, metadata: storedMetadata(procedure.metadata), storedAt: Date.now() };
+  return storedProgram(procedure.path, program, { metadata: storedMetadata(procedure.metadata) });
 }
 
 interface LoadResult {
@@ -108,12 +129,14 @@ async function definePrograms(ctx: ProcedureContext, programs: StoredProgram[]):
 
 interface StoreInput {
   path: ProcedurePath | string;
+  expectedVersion?: string | number | null | undefined;
 }
 
 interface StoreOutput {
   stored: true;
   path: ProcedurePath;
   storedAt: number;
+  version?: string | number | undefined;
 }
 
 /**
@@ -126,12 +149,16 @@ const STORE_OF_THE_HOST: FsRootRules = Object.freeze({});
 
 export const procedureStoreProcedure: AnyProcedure = createProcedure()
   .path(["procedure", "store"])
-  .input(z.object({ path: pathField }))
+  .input(z.object({ path: storablePathField, expectedVersion: expectedVersionField }))
   .output(
     z.object({
         stored: z.literal(true).describe("True: the store has the program"),
         path: z.array(z.string()).describe("The path of the procedure"),
         storedAt: z.number().describe("When the store got the program, in milliseconds since 1970"),
+        version: z
+          .union([z.string(), z.number()])
+          .optional()
+          .describe("The version of the record, for the expectedVersion of the next write. Absent when another writer came after this write"),
       })
   )
   .meta({
@@ -145,8 +172,11 @@ export const procedureStoreProcedure: AnyProcedure = createProcedure()
   .handler(async (input: StoreInput, ctx: ProcedureContext): Promise<StoreOutput> => {
     const store = requireProgramStore(ctx, "procedure.store");
     const record = recordOf(ctx, toPath(input.path));
-    await store.put(record);
-    return { stored: true, path: record.path, storedAt: record.storedAt };
+    await store.put(record, writeOptionsOf(input.expectedVersion));
+    // The version of another writer is not the version of this write: a caller that expects it loses that program
+    const current = await store.get(record.key);
+    const version = current?.storedAt === record.storedAt ? current.version : undefined;
+    return { stored: true, path: record.path, storedAt: record.storedAt, ...(version !== undefined && { version }) };
   })
   .build();
 
@@ -202,7 +232,7 @@ export const procedureLoadProcedure: AnyProcedure = createProcedure()
   .handler(async (input: LoadInput, ctx: ProcedureContext): Promise<LoadOutput> => {
     const chosen = [input.path !== undefined, input.prefix !== undefined, input.all === true].filter(Boolean).length;
     if (chosen !== 1) {
-      throw new Error("procedure.load needs exactly one of `path`, `prefix` or `all: true`");
+      throw new InvocationError("VALIDATION_ERROR", "procedure.load needs exactly one of `path`, `prefix` or `all: true`", ctx.path);
     }
     const store = requireProgramStore(ctx, "procedure.load");
     let programs: StoredProgram[];

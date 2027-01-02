@@ -137,9 +137,10 @@ describe("the four modes (R28)", () => {
   });
 
   it("local-only makes no remote call: no read on a miss, no sync, no timer", async () => {
+    const clock = fakeClock();
     const remote = new Remote();
     await remote.data.set("x", { n: 9 });
-    const hybrid = new HybridStorage<Item>(remote, { mode: "local-only", syncInterval: ms(5), pullInterval: ms(5) });
+    const hybrid = new HybridStorage<Item>(remote, { mode: "local-only", syncInterval: ms(5), pullInterval: ms(5), clock });
     await hybrid.set("a", { n: 1 });
     await hybrid.delete("x");
     expect(await hybrid.get("x")).toBeUndefined();
@@ -147,7 +148,7 @@ describe("the four modes (R28)", () => {
     expect(await entriesOf(hybrid)).toEqual({ a: 1 });
     await hybrid.sync();
     await hybrid.flush();
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(clock.pending).toBe(0);
     await hybrid.close();
     expect(remote.calls).toEqual([]);
     // The queue waits for a remote mode

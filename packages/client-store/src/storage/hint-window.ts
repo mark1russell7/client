@@ -70,7 +70,8 @@ export function joinedHint(first: RemoteChangeHint, second: RemoteChangeHint): R
  * This function gives a feed with at most one hint in each window. The first hint goes at once. The
  * hints of the window join into one hint, and that hint goes at the end of the window.
  *
- * - A delta with values first gives the joined hint, so the order of the changes stays.
+ * - A delta with values first gives the joined hint, so the order of the changes stays. That hint comes before the end
+ *   of its window, and it starts a new window.
  * - A gap drops the joined hint, because the listener then reads all the changes.
  * - An error first gives the joined hint, because no later event of the feed repeats it.
  * - A listener without `onHint` gets the feed with no window.
@@ -111,9 +112,11 @@ export function joinHints<T>(feed: RemoteChangeFeed<T>, options: JoinHintsOption
         });
         send(hint);
       };
+      /** This function gives the joined hint before a delta. Without one, the window goes on. */
       const flush = (): void => {
+        if (pending === undefined) return;
         const hint = take();
-        if (hint !== undefined) send(hint);
+        if (hint !== undefined) start(hint);
       };
       const stop = feed.subscribe({
         onChanges: (changes) => {
@@ -129,7 +132,8 @@ export function joinHints<T>(feed: RemoteChangeFeed<T>, options: JoinHintsOption
           listener.onGap();
         },
         onError: (error) => {
-          flush();
+          const hint = take();
+          if (hint !== undefined) send(hint);
           listener.onError?.(error);
         },
       });

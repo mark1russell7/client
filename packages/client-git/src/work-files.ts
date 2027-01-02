@@ -15,11 +15,13 @@
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { isInside } from "@mark1russell7/files";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { writeFileAtomicSync } from "@procedures/fs/files";
-import { readObjectsSync } from "./objects.js";
+import { readObjectsOrThrowSync, type GitObject } from "./objects.js";
 import { isConflict, mergeFileArgs, mergeFileOutcome } from "./procedures/git/mergeFile.js";
 import { GitError } from "./procedures/git/run.js";
+import { startStep } from "./step-duration.js";
 import { runGitSync, type GitSyncRunner } from "./sync.js";
 
 export { GitError } from "./procedures/git/run.js";
@@ -60,8 +62,14 @@ export interface WorkMergeRules {
 
 /** This function gives the blob of each path at `HEAD`, or null for a path that `HEAD` does not have. It gives null when git cannot tell. */
 export function headBlobs(root: string, paths: readonly string[], run: GitSyncRunner = runGitSync): WorkBases | null {
-  const objects = readObjectsSync(root, ["HEAD", ...paths.map((path) => `HEAD:${path}`)], run);
-  if (objects === null || objects.get("HEAD")?.type !== "commit") return null;
+  let objects: Map<string, GitObject>;
+  try {
+    objects = readObjectsOrThrowSync(root, ["HEAD", ...paths.map((path) => `HEAD:${path}`)], run);
+  } catch (error) {
+    if (error instanceof GitError) return null;
+    throw error;
+  }
+  if (objects.get("HEAD")?.type !== "commit") return null;
   return new Map(paths.map((path) => [path, objects.get(`HEAD:${path}`)?.oid ?? null]));
 }
 
@@ -105,6 +113,17 @@ const isJson = (bytes: Buffer): boolean => {
   }
 };
 
+/** This function gives the file of each path, and refuses a path that is not in the root. It reads no file. */
+function filesIn(root: string, paths: readonly string[]): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const path of paths) {
+    const file = resolve(root, path);
+    if (file === resolve(root) || !isInside(root, file)) throw new Error(`This path is not a file in the root of the work files: ${JSON.stringify(path)}`);
+    files.set(path, file);
+  }
+  return files;
+}
+
 /** The merge of one work file. It gives the new bytes, null for a file that goes, or undefined for a conflict. */
 function mergeWork(gitDir: string, path: string, work: Buffer | null, base: Buffer | null, head: Buffer | null, rules: WorkMergeRules, run: GitSyncRunner): Buffer | null | undefined {
   // The work file has no change of its own.
@@ -113,8 +132,9 @@ function mergeWork(gitDir: string, path: string, work: Buffer | null, base: Buff
   const side = rules.choose?.(path, work.toString("utf8"), head.toString("utf8"));
   if (side !== undefined) return side === "head" ? head : work;
   const merged = mergeTextsSync(gitDir, work, base ?? Buffer.alloc(0), head, rules.union?.(path) ?? false, run);
-  // A merge of lines can give a JSON text that does not parse, for example with no comma between two new fields.
-  return merged !== undefined && path.endsWith(".json") && !isJson(merged) ? undefined : merged;
+  // A merge of lines can give a JSON text that does not parse, for example with no comma between two new fields. A file with
+  // comments does not parse on its two sides, so there the merge breaks nothing.
+  return merged !== undefined && path.endsWith(".json") && !isJson(merged) && isJson(work) && isJson(head) ? undefined : merged;
 }
 
 /** The result of `workOntoHead`: the paths that got the change of `HEAD`, and the paths with a conflict. */
@@ -131,17 +151,20 @@ export interface OntoHead {
 export function workOntoHead(root: string, gitDir: string, paths: readonly string[], bases: WorkBases, rules: WorkMergeRules = {}, run: GitSyncRunner = runGitSync): OntoHead {
   const tracked = [...new Set(paths)].filter((path) => bases.has(path));
   if (tracked.length === 0) return { merged: [], conflicts: [] };
+  const timer = startStep("git.work_files.onto_head");
   return trace.getTracer(WORK_FILES_SCOPE).startActiveSpan("git.work_files.onto_head", { kind: SpanKind.INTERNAL }, (span) => {
     try {
       const result = putOntoHead(root, gitDir, tracked, bases, rules, run);
       span.setAttribute(WORK_FILES_ATTRIBUTES.merged, result.merged.length);
       span.setAttribute(WORK_FILES_ATTRIBUTES.conflicts, result.conflicts.length);
       if (result.conflicts.length > 0) span.setAttribute(WORK_FILES_ATTRIBUTES.errorType, "conflict");
+      timer.end(result.conflicts.length > 0 ? "conflict" : "merged");
       return result;
     } catch (error) {
       // The status has no message: the text of the error can hold a path
       span.setAttribute(WORK_FILES_ATTRIBUTES.errorType, "git");
       span.setStatus({ code: SpanStatusCode.ERROR });
+      timer.fail(error);
       throw error;
     } finally {
       span.end();
@@ -153,13 +176,18 @@ function putOntoHead(root: string, gitDir: string, tracked: readonly string[], b
   const merged: string[] = [];
   const conflicts: string[] = [];
   const names = tracked.flatMap((path) => [`HEAD:${path}`, ...(bases.get(path) ? [bases.get(path) ?? ""] : [])]);
-  const objects = readObjectsSync(root, names, run);
-  if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer, so the base of a work file has no check");
+  const files = filesIn(root, tracked);
+  const objects = readObjectsOrThrowSync(root, names, run);
   for (const path of tracked) {
     const head = objects.get(`HEAD:${path}`);
     const base = bases.get(path) ?? null;
     if (!head || head.oid === base) continue;
-    const file = resolve(root, path);
+    if (head.type !== "blob" && head.type !== "missing") {
+      // HEAD has a folder at this path
+      conflicts.push(path);
+      continue;
+    }
+    const file = files.get(path) as string;
     const work = readWork(file);
     if (!same(work, head.body)) {
       const baseBody = base === null ? null : objects.get(base)?.body;
@@ -188,21 +216,49 @@ export interface SetAside {
 /**
  * This function copies each work file to `<archive>/<time>/<path>` and then gives the file the text of `HEAD`. Thus the change
  * stays in the archive, and no later commit can put the old file over `HEAD`. A work file with the text of `HEAD` gets no copy.
+ * A copy replaces no copy: the second one with the same time gets a number at the end of its name. The function changes no file
+ * when a path is not in the root, or when `HEAD` has a folder at a path.
  */
 export function setAside(root: string, paths: readonly string[], archive: string, now: Date = new Date(), run: GitSyncRunner = runGitSync): SetAside[] {
-  const objects = readObjectsSync(root, paths.map((path) => `HEAD:${path}`), run);
-  if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer, so no work file goes to the archive");
+  const timer = startStep("git.work_files.set_aside");
+  try {
+    const copies = putAside(root, paths, archive, now, run);
+    timer.end("done");
+    return copies;
+  } catch (error) {
+    timer.fail(error);
+    throw error;
+  }
+}
+
+/** This function writes a new file. When the name is taken, it puts a number after the name, and it gives the name. */
+function writeNew(path: string, bytes: Buffer): string {
+  for (let n = 1; ; n += 1) {
+    const name = n === 1 ? path : `${path}.${n}`;
+    try {
+      writeFileSync(name, bytes, { flag: "wx" });
+      return name;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
+}
+
+function putAside(root: string, paths: readonly string[], archive: string, now: Date, run: GitSyncRunner): SetAside[] {
+  const files = filesIn(root, paths);
+  const objects = readObjectsOrThrowSync(root, paths.map((path) => `HEAD:${path}`), run);
+  const folder = paths.find((path) => !["blob", "missing"].includes(objects.get(`HEAD:${path}`)?.type ?? ""));
+  if (folder !== undefined) throw new Error(`HEAD has no file at this path, so no work file goes to the archive: ${JSON.stringify(folder)}`);
   const copies: SetAside[] = [];
   for (const path of paths) {
-    const file = resolve(root, path);
+    const file = files.get(path) as string;
     const work = readWork(file);
     const head = objects.get(`HEAD:${path}`)?.body ?? null;
     if (same(work, head)) continue;
     if (work !== null) {
       const copy = join(archive, now.toISOString().replace(/:/g, "-"), ...path.split("/"));
       mkdirSync(dirname(copy), { recursive: true });
-      writeFileSync(copy, work);
-      copies.push({ path, copy });
+      copies.push({ path, copy: writeNew(copy, work) });
     }
     if (head === null) rmSync(file, { force: true });
     else writeFileAtomicSync(file, head);

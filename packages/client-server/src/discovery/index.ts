@@ -1,8 +1,7 @@
 /**
  * Discovery Module
  *
- * Implements procedure discovery protocol for peers.
- * Peers exchange procedure manifests on connection.
+ * This module has the procedure that gives the manifest of a peer. A connection calls it at its start.
  */
 
 import {
@@ -20,6 +19,7 @@ import {
   type ProcedurePath,
 } from "@procedures/client";
 import { schema } from "../schema.js";
+import { hostIdOf } from "../host/host-id.js";
 import type {
   ProcedureInfo,
   ProcedureAnnounceMessage,
@@ -29,7 +29,8 @@ import type {
 // Types
 // =============================================================================
 
-interface DiscoveryAnnounceInput {
+/** The input of `_discovery.announce`. */
+export interface DiscoveryAnnounceInput {
   /** Optional peer ID of the connecting peer */
   peerId?: string;
 }
@@ -68,12 +69,9 @@ export const discoveryAnnounceProcedure: Procedure<
     });
     const procedureInfos: ProcedureInfo[] = manifest.procedures.map(infoOf);
 
-    // Generate a peer ID based on process (could be configured)
-    const peerId = `peer-${process.pid}-${Date.now().toString(36)}`;
-
     return {
       type: "procedure-announce" as const,
-      peerId,
+      peerId: hostIdOf(ctx),
       procedures: procedureInfos,
     };
   })
@@ -83,15 +81,22 @@ export const discoveryAnnounceProcedure: Procedure<
 // Utility Functions
 // =============================================================================
 
+/** The options of `getProcedureInfos`. */
+export interface ProcedureInfosOptions {
+  /** True: each procedure has the JSON Schemas of its input and its output, as `generateTypeScript` needs them. The default is false. */
+  schemas?: boolean | undefined;
+}
+
 /**
- * Get procedure info for all registered procedures of a registry (default: the global registry)
+ * This function gives the procedures of a registry. The default is the global registry.
  */
 export function getProcedureInfos(
   registry: ProcedureRegistryLike = PROCEDURE_REGISTRY,
-  expose?: (path: ProcedurePath) => boolean
+  expose?: (path: ProcedurePath) => boolean,
+  options: ProcedureInfosOptions = {}
 ): ProcedureInfo[] {
-  // The one manifest of the core (roadmap R17), without the schemas
-  return describeRegistry(registry, { schemas: false, ...(expose ? { expose } : {}) }).procedures.map(infoOf);
+  // The one manifest of the core (roadmap R17)
+  return describeRegistry(registry, { schemas: options.schemas === true, ...(expose ? { expose } : {}) }).procedures.map(infoOf);
 }
 
 /** The ProcedureInfo of a manifest entry: the form that the peers exchange. */

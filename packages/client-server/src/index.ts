@@ -14,10 +14,13 @@ export type {
   LocalTransportConfig,
   ServerCreateInput,
   ServerCreateOutput,
+  ServerCloseInput,
+  ServerCloseOutput,
   ServerConnectInput,
   ServerConnectOutput,
   ServerDisconnectInput,
   ServerDisconnectOutput,
+  ManifestFormat,
   ManifestGenerateInput,
   ManifestGenerateOutput,
   ProcedureInfo,
@@ -88,6 +91,7 @@ export {
   serverCreateProcedure,
   getPeer,
   getActivePeerIds,
+  serverCloseProcedure,
   serverConnectProcedure,
   serverDisconnectProcedure,
   manifestGenerateProcedure,
@@ -98,6 +102,7 @@ export {
   generateTypeScript,
   generateJson,
   generateJsonString,
+  type ManifestOptions,
   type ProcedureManifest,
 } from "./manifest/index.js";
 
@@ -116,6 +121,8 @@ export {
   discoveryAnnounceProcedure,
   getProcedureInfos,
   watchProcedures,
+  type DiscoveryAnnounceInput,
+  type ProcedureInfosOptions,
 } from "./discovery/index.js";
 
 // Registration

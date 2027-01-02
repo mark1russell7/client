@@ -8,9 +8,20 @@
 
 import type { MountStage } from "@mark1russell7/service/http";
 
-/** This function gives the first stage of some handlers, or `undefined` when no handler has one. */
+/** The stages in the order of the lifecycle. The type makes sure that each stage has its place. */
+const STAGE_ORDER: Readonly<Record<MountStage, number>> = { "stop intake": 0, "close transports": 1 };
+
+/**
+ * This function gives the latest stage of some handlers in the order of the lifecycle, or `undefined` when no handler has one.
+ * Thus a mount of more handlers stays until the last one of them ends.
+ */
 export function stageOf(handlers: readonly unknown[]): MountStage | undefined {
-  return handlers.map((handler) => (handler as { readonly until?: MountStage } | null | undefined)?.until).find((stage) => stage !== undefined);
+  let latest: MountStage | undefined;
+  for (const handler of handlers) {
+    const until = (handler as { readonly until?: MountStage } | null | undefined)?.until;
+    if (until !== undefined && (latest === undefined || STAGE_ORDER[until] > STAGE_ORDER[latest])) latest = until;
+  }
+  return latest;
 }
 
 /**

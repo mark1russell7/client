@@ -14,7 +14,8 @@
  * request, and in the mode `on` a tenant token gives the tenant.
  *
  * Each request path of an MCP session has its check: a tool call, the DELETE of the session,
- * OPTIONS, and `tasks/get` and `tasks/result` of a task. The MCP face takes `allowedOrigins: "*"`
+ * and `tasks/get` and `tasks/result` of a task. A CORS preflight (OPTIONS) has no credentials, so it has the browser
+ * checks only, and its answer has no data. The MCP face takes `allowedOrigins: "*"`
  * of the policy, as the HTTP face does, and sends no CORS header.
  */
 
@@ -22,22 +23,20 @@ import { describe, it, expect, afterEach } from "vitest";
 import { randomBytes } from "node:crypto";
 import { request, type IncomingHttpHeaders } from "node:http";
 import * as z from "zod";
-import { service, type ServiceBuilder } from "@mark1russell7/service";
 import { fakeClock, fakeProcess, seeded } from "@mark1russell7/service/testing";
 import {
   WebSocketTransport,
   createProcedure,
   createRegistry,
   hostPolicy,
-  ms,
   pathToMethod,
-  seconds,
   type BrowserGuardOptions,
   type HostPolicy,
   type PrincipalOf,
 } from "@procedures/client";
 import { mcpFace } from "@procedures/mcp-server";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const TOKEN = "one-check-token-0123456789";
 /** The web page that the browser checks permit. */
@@ -47,23 +46,6 @@ let cleanups: Array<() => Promise<unknown> | unknown> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
-
-/** A service with short stages. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
-}
 
 /** The counts of the checks: the request hook (the admission), the origin rule and the rule of the Host header. */
 interface Counts {
@@ -350,7 +332,7 @@ describe("one check for each request on each face of the host (CLI-2b)", () => {
     expect(since()).toEqual({ hook: 0, origins: 1, hosts: 1 });
   });
 
-  it("each request path of an MCP session has its check: a task, tasks/get, tasks/result, a tool call, OPTIONS and the DELETE of the session", async () => {
+  it("each request path of an MCP session has its check: a task, tasks/get, tasks/result, a tool call and the DELETE of the session", async () => {
     const counts: Counts = { hook: 0, origins: 0, hosts: 0 };
     const { address, port } = await runHost(hostPolicy({ token: TOKEN, principalOf: cookieHook(counts), browser: countedBrowser(counts) }));
     const mcp = address("mcp");
@@ -383,12 +365,13 @@ describe("one check for each request on each face of the host (CLI-2b)", () => {
       expect((await postMcp(mcp, { jsonrpc: "2.0", id: 6, method: "tasks/get", params: { taskId } }, headers)).status).toBe(401);
       expect((await postMcp(mcp, { jsonrpc: "2.0", id: 7, method: "tasks/result", params: { taskId } }, headers)).status).toBe(401);
       const options = await send(mcp, "OPTIONS", headers);
-      expect(options.status).toBe(401);
-      expect(options.headers["www-authenticate"]).toBe('Bearer realm="mcp"');
+      // A preflight of the named origin: no admission, and no data
+      expect([options.status, options.text, options.headers["access-control-allow-origin"]]).toEqual([204, "", APP]);
+      expect((await send(mcp, "OPTIONS", { ...headers, origin: "https://evil.example" })).status).toBe(403);
       expect((await send(mcp, "DELETE", headers)).status).toBe(401);
     }
-    // Ten requests: ten admissions, and each one refused
-    expect(since()).toEqual({ hook: 10, origins: 10, hosts: 10 });
+    // Eight requests with an admission, and each one refused. The four preflights have the browser checks only
+    expect(since()).toMatchObject({ hook: 8, hosts: 12 });
 
     // The refused DELETE did not close the session. The DELETE with the token closes it.
     const listed = await postMcp(mcp, { jsonrpc: "2.0", id: 8, method: "tools/list" }, session);

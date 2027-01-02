@@ -1,9 +1,7 @@
 /**
- * MCP Client Package
- *
- * MCP server transport for the procedure system.
- * Maps PROCEDURE_REGISTRY to MCP tools for use with Claude Desktop
- * and other MCP-compatible clients.
+ * The MCP server of procedures. `createMcpHost()` builds a host with its faces, `McpServerTransport`
+ * is the transport of one `ProcedureServer`, and `mcpFace()` is the MCP face of a procedures host.
+ * Each of them gives the procedures of a registry as tools to an MCP client.
  *
  * @packageDocumentation
  */

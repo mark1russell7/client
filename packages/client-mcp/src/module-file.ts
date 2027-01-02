@@ -6,12 +6,12 @@
  * an entry registers nothing.
  */
 
-import { createRequire } from "node:module";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { errorMessage } from "@mark1russell7/text";
 import type { ProcedureModule } from "@procedures/client";
-import type { BundleSurfaceModule } from "./surface.js";
+import { BundleFileError, bundleFile, isNotFound } from "./bundle-files.js";
+import { stringList, type BundleSurfaceModule } from "./surface.js";
 
 /** The exports of a bundle's `module` entry: its module and the lists of its tools. */
 export interface BundleModuleExports extends BundleSurfaceModule {
@@ -44,13 +44,21 @@ export function namespacesOf(module: ProcedureModule): string[] {
   return [...new Set(module.procedures.map((procedure) => procedure.path[0]).filter((name): name is string => name !== undefined))].sort();
 }
 
-/** The exports with a module. Without `mcpNamespaces`, the tools are the namespaces of the own procedures. */
+/**
+ * The exports with a module. Without `mcpNamespaces`, the tools are the namespaces of the own
+ * procedures. A list of tools with a wrong type is an error that names the entry.
+ */
 function withModule(exports: BundleModuleExports, entry: string): LoadedModuleExports {
   const module = exports.default;
   if (typeof module !== "object" || module === null || !Array.isArray(module.procedures)) {
     throw new Error(`MCP_BUNDLES: ${entry} has no default export with a list of procedures`);
   }
-  return { ...exports, default: module, mcpNamespaces: exports.mcpNamespaces ?? namespacesOf(module) };
+  try {
+    stringList(exports.mcpExclude, "mcpExclude");
+    return { ...exports, default: module, mcpNamespaces: stringList(exports.mcpNamespaces, "mcpNamespaces") ?? namespacesOf(module) };
+  } catch (error) {
+    throw new TypeError(`MCP_BUNDLES: ${entry}: ${errorMessage(error)}`, { cause: error });
+  }
 }
 
 /**
@@ -72,10 +80,15 @@ export async function loadModuleFile(bundle: string, cwd: string = process.cwd()
 /** The name of this package. As a bundle, it gives its own module, also when nothing else is installed. */
 const OWN_PACKAGE = "@procedures/mcp-server";
 
-/** True for the error of an import that did not find the package itself or its `module` entry. */
-function isNotFound(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
-  return code === "ERR_MODULE_NOT_FOUND" || code === "MODULE_NOT_FOUND" || code === "ERR_PACKAGE_PATH_NOT_EXPORTED";
+/** The file of the `module` entry of a bundle in the packages of `cwd`, after an import that did not find it. */
+function moduleEntryFile(bundle: string, cwd: string, error: unknown): string {
+  try {
+    return bundleFile(bundle, ["./module"], cwd);
+  } catch (second) {
+    // A package with no such entry has its own message. For a package that is not there, the first error names the entry
+    if (second instanceof BundleFileError && second.found) throw new BundleFileError(second.message, true, { cause: error });
+    throw error;
+  }
 }
 
 /**
@@ -90,14 +103,7 @@ export async function loadBundleModule(bundle: string, cwd: string = process.cwd
   try {
     exports = await import(entry).catch(async (error: unknown) => {
       if (!isNotFound(error)) throw error;
-      let file: string;
-      try {
-        file = createRequire(join(resolve(cwd), "package.json")).resolve(entry);
-      } catch {
-        // The first error names the entry that is missing
-        throw error;
-      }
-      return (await import(pathToFileURL(file).href)) as BundleModuleExports;
+      return (await import(moduleEntryFile(bundle, cwd, error))) as BundleModuleExports;
     }) as BundleModuleExports;
   } catch (error) {
     throw new Error(`MCP_BUNDLES: the bundle ${bundle} did not load its module entry: ${errorMessage(error)}`, { cause: error });

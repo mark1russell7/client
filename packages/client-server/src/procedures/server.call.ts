@@ -93,7 +93,7 @@ export const serverCallProcedure: Procedure<
     // The signal and the remaining time of this call go with the relayed call (roadmap R14)
     const deadline = ctx?.capability?.deadline;
     try {
-      const result = await client.call(method, input.input ?? {}, {
+      const result = await client.call(method, input.input === undefined ? {} : input.input, {
         ...(ctx?.signal ? { signal: ctx.signal } : {}),
         ...(deadline !== undefined ? { context: { [TIMEOUT_METADATA_KEY]: Math.max(0, deadline - Date.now()) } } : {}),
       });

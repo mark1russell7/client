@@ -27,11 +27,12 @@ import { COMMON_CONTEXT_KEYS, contextValue, withContext, withInternalCall } from
 import { startNodeTelemetry } from "@mark1russell7/otel-ts/node";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { formatPropagationReport, propagationGate, type PropagationReport, type PropagationTransport } from "@mark1russell7/rigor-testkit/propagation";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { Client, HttpTransport, WebSocketTransport, createProcedure, createRegistry, hostPolicy, ms, seconds, type HostPolicy, type ProcedureRegistry, type Transport } from "@procedures/client";
+import { Client, HttpTransport, WebSocketTransport, createProcedure, createRegistry, hostPolicy, type HostPolicy, type ProcedureRegistry, type Transport } from "@procedures/client";
 import { mcpFace } from "@procedures/mcp-server";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS } from "./index.js";
+import { abortingServiceOf } from "../../test/service.js";
 
 const TOKEN = "gate-token-0123456789";
 const READS = { reads: [], writes: [] };
@@ -102,21 +103,6 @@ const frontRegistry = (back: Client): ProcedureRegistry =>
     ],
   });
 
-/** A service with short stages, as in the other tests of the host */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("stop intake", ms(200))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(200))
-    .phase("stop the poller", ms(100))
-    .cooperativeWindow(ms(1000))
-    .cooperativeFloor("none")
-    .onRepeatSignal("ignore");
-}
-
 /** This function starts a host with the HTTP, WebSocket and MCP faces. It gives the address of a face. */
 async function runHost(name: string, registry: ProcedureRegistry, policy: HostPolicy): Promise<(face: string) => string> {
   const host = createProcedureHost({
@@ -126,7 +112,7 @@ async function runHost(name: string, registry: ProcedureRegistry, policy: HostPo
     faces: { http: true, ws: true, mcp: mcpFace({ serverInfo: { name, version: "0.0.0" } }) },
     listen: [{ port: 0, knobs: LOCAL_LISTENER_KNOBS }],
   });
-  const life: Lifecycle = await host.declare(serviceOf(name)).run({ process: fakeProcess() });
+  const life: Lifecycle = await host.declare(abortingServiceOf(name)).run({ process: fakeProcess() });
   cleanups.push(async () => {
     await life.shutdown("the test ended");
     await life.done;

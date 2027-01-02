@@ -25,6 +25,9 @@
  * session, and each body has a limit. The endpoint keeps at most `maxSessions` sessions: 256 by
  * default (CLI-51), or no limit with `Infinity`.
  *
+ * A page of an origin that `allowedOrigins` names gets CORS headers, so it can read the answers and
+ * the `mcp-session-id` header. `"*"` passes the origin check only: CORS with credentials needs named origins.
+ *
  * The endpoint stays on its listener through the drain (CLI-74). Its handler has `until` of a
  * `RequestHandler` of the service: `close transports`. Thus a call in progress gets the answer of an
  * elicitation and its cancel. The endpoint refuses new work itself, after the stop of its intake. The
@@ -34,11 +37,14 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { hasAmbientCredentials, requestCredentials, type Admission, type Credentials } from "@procedures/client";
-import { BodyError, readJsonBody } from "@procedures/client/node";
+import { isInitializeRequest, isJSONRPCRequest } from "@modelcontextprotocol/sdk/types.js";
+import { HIDDEN_ERROR_MESSAGE, hasAmbientCredentials, requestCredentials, type Admission, type Credentials } from "@procedures/client";
+import { BodyError, credentialedCors, readJsonBody } from "@procedures/client/node";
 import { errorMessage } from "@mark1russell7/text";
 import type { HttpTransportOptions } from "../types.js";
+import { limitOf } from "../limits.js";
+import { log, warnOf } from "../log.js";
+import { count } from "../metrics.js";
 import { MCP_HTTP_LIMITS, guardMcpRequest } from "./guard.js";
 
 /**
@@ -75,14 +81,10 @@ function attachCredentials(req: IncomingMessage, credentials: Credentials): void
 }
 
 /**
- * The parts of the endpoint that its owner gives: the limits of the sessions (CLI-35) and the
- * admission of each request (CLI-2b). The HTTP options win over the limits.
+ * The parts of the endpoint that its owner gives: the busy sessions (CLI-35), the admission of each
+ * request (CLI-2b) and the error policy. The limits are in the HTTP options.
  */
 export interface McpHttpSessionOptions {
-  /** The most sessions at one time. The default is 256 (CLI-51). `Infinity` turns the limit off. */
-  readonly maxSessions?: number | undefined;
-  /** The largest body of a request. The default is 4 MiB, the limit of the SDK. */
-  readonly maxBodyBytes?: number | undefined;
   /** The sessions that have a task in progress: the session limit does not close them. */
   readonly busySessions?: (() => ReadonlySet<string>) | undefined;
   /**
@@ -91,6 +93,41 @@ export interface McpHttpSessionOptions {
    * credentials, and each call goes to the handler with the credentials of its request.
    */
   readonly admission?: ((credentials: Credentials) => Promise<Admission>) | undefined;
+  /**
+   * The error that the endpoint sends when a request fails with no answer: the error policy of the
+   * handler (CLI-80). Without it, the answer has a fixed message. The log record has the cause.
+   */
+  readonly exposeError?: ((error: unknown) => { readonly code: string; readonly message: string }) | undefined;
+}
+
+/** The end of a session: the client deleted it, the session limit closed it, or the endpoint closed. */
+type SessionEnd = "deleted" | "evicted" | "closed";
+
+/** The methods of the endpoint, for the `Allow` header and for a CORS preflight. */
+const METHODS = ["GET", "POST", "DELETE"] as const;
+
+/** The response headers that a page of a permitted origin can read. */
+const EXPOSED_HEADERS = ["Mcp-Session-Id", "Retry-After", "WWW-Authenticate"] as const;
+
+/** This function closes a transport of the SDK. An error of the close is a log record: the endpoint goes on. */
+async function closeTransport(transport: StreamableHTTPServerTransport): Promise<void> {
+  await transport.close().catch((error: unknown) => warnOf("The close of an MCP session failed", error));
+}
+
+/** The path of a request target, as the client wrote it. `//host/mcp` is not the path `/mcp`. */
+function pathOf(target: string | undefined): string {
+  return (target ?? "/").split("?", 1)[0]!;
+}
+
+/**
+ * True when the SDK starts a session for this `initialize` request. The SDK refuses a request with
+ * another `Accept` or `Content-Type`, and a batch. Such a request gets no place, so no session closes for it.
+ */
+function startsSession(req: IncomingMessage, body: unknown): boolean {
+  const accept = req.headers.accept ?? "";
+  const type = (req.headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase();
+  const message: unknown = Array.isArray(body) && body.length === 1 ? body[0] : body;
+  return accept.includes("application/json") && accept.includes("text/event-stream") && type === "application/json" && isJSONRPCRequest(message);
 }
 
 /** The HTTP endpoint of an MCP server, with a session for each client. */
@@ -116,11 +153,6 @@ export interface McpHttpTransport {
   endIdleStreams(): void;
   /** This function closes each session. The listener stays with its owner. */
   close(): Promise<void>;
-}
-
-/** True for a limit: an integer of 1 or more, or no limit (`Infinity`). */
-function isLimit(value: number): boolean {
-  return value === Number.POSITIVE_INFINITY || (Number.isInteger(value) && value >= 1);
 }
 
 /**
@@ -241,9 +273,10 @@ export function createHttpTransport(
   let pending = 0;
   /** False from the stop of the intake (CLI-72): a new session and a new GET stream get 503 */
   let intakeOpen = true;
-  const maxSessions = options.maxSessions ?? limits.maxSessions ?? MCP_HTTP_LIMITS.maxSessions;
-  const maxBodyBytes = options.maxBodyBytes ?? limits.maxBodyBytes ?? MCP_HTTP_LIMITS.maxBodyBytes;
-  if (!isLimit(maxSessions)) throw new RangeError(`maxSessions must be an integer of 1 or more, or Infinity, not ${String(maxSessions)}`);
+  /** True from `close()`: a session that opens at that time does not stay */
+  let closed = false;
+  const maxSessions = limitOf("maxSessions", options.maxSessions ?? MCP_HTTP_LIMITS.maxSessions);
+  const maxBodyBytes = options.maxBodyBytes ?? MCP_HTTP_LIMITS.maxBodyBytes;
   if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 1) throw new RangeError(`maxBodyBytes must be an integer of 1 or more, not ${String(maxBodyBytes)}`);
   // The endpoint has no token check of its own (CLI-2b). A token here has no check, so it stops the
   // endpoint: the token goes to the server, and the admission of the server checks it
@@ -253,7 +286,15 @@ export function createHttpTransport(
     );
   }
 
+  // The CORS of the core for the named origins. It applies after the browser checks passed the origin
+  // of the request, so it permits that origin and does not run the check of the option a second time
+  const cors =
+    options.allowedOrigins === undefined || options.allowedOrigins === "*"
+      ? undefined
+      : credentialedCors(() => true, { methods: METHODS, exposedHeaders: EXPOSED_HEADERS });
+
   const refuse = (res: ServerResponse, status: number, code: string, message: string, headers: Readonly<Record<string, string>> = {}, reason?: string): void => {
+    count("refusals", { "error.type": code });
     res.statusCode = status;
     res.setHeader("content-type", "application/json");
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
@@ -288,8 +329,11 @@ export function createHttpTransport(
     });
   };
 
-  const forget = (sessionId: string): void => {
-    sessions.delete(sessionId);
+  /** This function removes a session from the endpoint, and writes one log record with the reason. */
+  const forget = (sessionId: string, end: SessionEnd): void => {
+    if (!sessions.delete(sessionId)) return;
+    count("sessionEnds", { "mcp.session.end": end });
+    log.info("An MCP session ended", { "mcp.session.end": end });
     lastUsed.delete(sessionId);
     openResponses.delete(sessionId);
   };
@@ -307,15 +351,15 @@ export function createHttpTransport(
     }
     if (oldest === undefined) return false;
     const transport = sessions.get(oldest);
-    forget(oldest);
-    await transport?.close().catch(() => undefined);
+    forget(oldest, "evicted");
+    if (transport) await closeTransport(transport);
     return true;
   };
 
   /** This function starts a session for an `initialize` request whose body it read. */
   const open = async (req: IncomingMessage, res: ServerResponse, body: unknown): Promise<void> => {
     // After the stop of the intake, a new session goes to another server (CLI-72)
-    if (!intakeOpen) {
+    if (!intakeOpen || closed) {
       refuseStopping(res);
       return;
     }
@@ -330,8 +374,9 @@ export function createHttpTransport(
     };
     let transport: StreamableHTTPServerTransport | undefined;
     try {
-      while (sessions.size + pending > maxSessions) {
+      while (sessions.size + pending > maxSessions && startsSession(req, body)) {
         if (!(await evict())) {
+          log.warn("The MCP endpoint refused a session: each session is busy", { "mcp.sessions": sessions.size, code: "SESSIONS_FULL" });
           refuse(res, 503, "SESSIONS_FULL", "Each session of the server is busy (a task, a call or a stream): try again later", {
             "retry-after": String(MCP_HTTP_LIMITS.retryAfterSeconds),
           });
@@ -340,8 +385,13 @@ export function createHttpTransport(
       }
       const created: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
-        onsessioninitialized: (id) => {
+        onsessioninitialized: async (id) => {
           release();
+          // The endpoint closed during the start of the session: the SDK then answers that the session is gone
+          if (closed) {
+            await created.close();
+            return;
+          }
           sessions.set(id, created);
           lastUsed.set(id, Date.now());
           track(id, res);
@@ -351,16 +401,31 @@ export function createHttpTransport(
       });
       transport = created;
       created.onclose = () => {
-        if (created.sessionId) forget(created.sessionId);
+        if (created.sessionId) forget(created.sessionId, closed ? "closed" : "deleted");
       };
       // The stream of a cancelled call ends, so it does not hold the drain of the listener (CLI-74)
       endCancelledStreams(created);
       await connect(created);
+      if (closed) {
+        refuseStopping(res);
+        return;
+      }
       await created.handleRequest(req, res, body);
     } finally {
       release();
       // No session started (the SDK refused the initialize with 406 or 415, or connect threw): the server closes
-      if (transport && !transport.sessionId) await transport.close().catch(() => undefined);
+      if (transport && !transport.sessionId) await closeTransport(transport);
+    }
+  };
+
+  /** This function reads the body of a POST to the limit. After a refusal it gives undefined: the response has its answer. */
+  const bodyOf = async (req: IncomingMessage, res: ServerResponse): Promise<{ readonly value: unknown } | undefined> => {
+    try {
+      return { value: await readJsonBody(req, maxBodyBytes) };
+    } catch (error) {
+      const status = error instanceof BodyError ? error.httpStatus : 400;
+      refuse(res, status, status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST", errorMessage(error));
+      return undefined;
     }
   };
 
@@ -369,11 +434,20 @@ export function createHttpTransport(
    * an `initialize` makes a session, so a stray POST makes no MCP server (CLI-35).
    */
   const serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    if (!(METHODS as readonly (string | undefined)[]).includes(req.method)) {
+      refuse(res, 405, "METHOD_NOT_ALLOWED", `The MCP endpoint has no method ${String(req.method)}`, { allow: METHODS.join(", ") });
+      return;
+    }
     const sessionId = req.headers["mcp-session-id"];
-    if (typeof sessionId === "string" || req.method !== "POST") {
-      const transport = typeof sessionId === "string" ? sessions.get(sessionId) : undefined;
-      if (!transport || typeof sessionId !== "string") {
-        refuse(res, 404, "SESSION_NOT_FOUND", "No session: start one with an initialize request");
+    if (typeof sessionId !== "string" && req.method !== "POST") {
+      refuse(res, 400, "BAD_REQUEST", `A ${String(req.method)} request needs the mcp-session-id header of its session`);
+      return;
+    }
+    if (typeof sessionId === "string") {
+      const transport = sessions.get(sessionId);
+      const noSession = (): void => refuse(res, 404, "SESSION_NOT_FOUND", "No session: start one with an initialize request");
+      if (!transport) {
+        noSession();
         return;
       }
       // After the stop of the intake, a new GET stream goes to another server (CLI-72). A POST and
@@ -384,33 +458,30 @@ export function createHttpTransport(
         refuseStopping(res);
         return;
       }
+      // A call or a GET stream keeps its session busy until its response closes. The count starts
+      // before the read of the body, so the session limit does not close the session during the read.
+      lastUsed.set(sessionId, Date.now());
+      track(sessionId, res);
       // The endpoint reads the body of a POST of the session to the limit, as for an initialize.
       // Thus a body above the limit gets the code PAYLOAD_TOO_LARGE in a session too (CLI-85).
       // Before, the SDK read it and refused it without a code.
       let parsed: unknown;
       if (req.method === "POST") {
-        try {
-          parsed = await readJsonBody(req, maxBodyBytes);
-        } catch (error) {
-          const status = error instanceof BodyError ? error.httpStatus : 400;
-          refuse(res, status, status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST", errorMessage(error));
+        const body = await bodyOf(req, res);
+        if (body === undefined) return;
+        parsed = body.value;
+        // The session can end during the read of the body, for example by a DELETE
+        if (sessions.get(sessionId) !== transport) {
+          noSession();
           return;
         }
       }
-      lastUsed.set(sessionId, Date.now());
-      // A call or a GET stream keeps its session busy until its response closes
-      track(sessionId, res);
       await transport.handleRequest(req, res, parsed);
       return;
     }
-    let body: unknown;
-    try {
-      body = await readJsonBody(req, maxBodyBytes);
-    } catch (error) {
-      const status = error instanceof BodyError ? error.httpStatus : 400;
-      refuse(res, status, status === 413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST", errorMessage(error));
-      return;
-    }
+    const read = await bodyOf(req, res);
+    if (read === undefined) return;
+    const body = read.value;
     const initializes = Array.isArray(body) ? body.some((message) => isInitializeRequest(message)) : isInitializeRequest(body);
     if (!initializes) {
       refuse(res, 400, "BAD_REQUEST", "No session: the first request of a session is initialize, or give the mcp-session-id header");
@@ -450,8 +521,7 @@ export function createHttpTransport(
   };
 
   const handle = (req: IncomingMessage, res: ServerResponse): boolean => {
-    const url = new URL(req.url ?? "/", "http://localhost");
-    if (url.pathname !== path) return false;
+    if (pathOf(req.url) !== path) return false;
     // A web page must not reach the tools: one check of the host and the origin of the request
     // (guard.ts), then one admission of its credentials by the server. A server that reads
     // cookies trusts a request with ambient credentials only from a named origin (CSRF)
@@ -465,8 +535,14 @@ export function createHttpTransport(
       refuse(res, guard.status, guard.code, guard.message, guard.headers, guard.reason);
       return true;
     }
+    // A preflight of a permitted origin has no credentials, so its answer comes before the admission
+    if (cors?.(req, res)) return true;
     admitAndServe(req, res).catch((error: unknown) => {
-      if (!res.headersSent) refuse(res, 500, "INTERNAL_ERROR", errorMessage(error));
+      log.error("A request of the MCP endpoint failed", error);
+      // The cause can hold private text: the client gets the error that the policy of the server permits
+      const { code, message } = limits.exposeError?.(error) ?? { code: "INTERNAL_ERROR", message: HIDDEN_ERROR_MESSAGE };
+      if (!res.headersSent) refuse(res, 500, code, message);
+      else res.end();
     });
     return true;
   };
@@ -485,11 +561,10 @@ export function createHttpTransport(
     },
     endIdleStreams,
     close: async () => {
+      closed = true;
       const open = [...sessions.values()];
-      sessions.clear();
-      lastUsed.clear();
-      openResponses.clear();
-      await Promise.all(open.map((transport) => transport.close().catch(() => undefined)));
+      for (const id of [...sessions.keys()]) forget(id, "closed");
+      await Promise.all(open.map(closeTransport));
     },
   };
 }
