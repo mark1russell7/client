@@ -4,7 +4,7 @@
  * Give the items of an OGC API Features collection in a box, page by page
  */
 
-import { ogcExchange, ogcItemsUrl, ogcPage, type OgcFeature } from "../../features.js";
+import { ogcExchange, ogcItemsUrl, ogcPage, type OgcFeature, type SkippedElement } from "../../features.js";
 import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import type { GeoOgcFeaturesInput, GeoOgcFeaturesOutput } from "../../types.js";
 
@@ -15,7 +15,7 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 /**
  * This function gives the items of an OGC API Features collection in a box. It asks for the first page. Then it follows
  * the `next` link of each page at the pace of the host, until the last page or `maxFeatures`. A feature with an id is
- * in the output one time.
+ * in the output one time. A feature with a geometry that is not valid goes to `skipped`.
  *
  * @throws Error when a `next` link goes to another origin than the URL of the items.
  */
@@ -27,6 +27,7 @@ export async function geoOgcFeatures(input: GeoOgcFeaturesInput, context: MapDat
   const features: OgcFeature[] = [];
   const ids = new Set<string>();
   const seen = new Set<string>();
+  const skipped: SkippedElement[] = [];
   let requests = 0;
   let truncated = false;
   let url: string | null = ogcItemsUrl({
@@ -48,6 +49,7 @@ export async function geoOgcFeatures(input: GeoOgcFeaturesInput, context: MapDat
     const reply = await geoSend(context, { source: "OGC API Features server", what: `the items of the page ${requests + 1}`, exchange: ogcExchange(url, input.userAgent), timeoutMs });
     requests += 1;
     const page = ogcPage(answerJson(reply, "The OGC API Features server"), url);
+    skipped.push(...(page.skipped ?? []));
     for (const feature of page.features) {
       if (features.length >= maxFeatures) {
         truncated = true;
@@ -60,12 +62,12 @@ export async function geoOgcFeatures(input: GeoOgcFeaturesInput, context: MapDat
     }
     if (truncated || page.next === null) break;
     if (new URL(page.next).origin !== origin) throw new Error(`The next link of the OGC API Features server goes to another origin: ${new URL(page.next).origin}`);
-    if (page.features.length === 0 || seen.has(page.next)) {
+    if (page.features.length + (page.skipped?.length ?? 0) === 0 || seen.has(page.next)) {
       // The server tells of a next page but gives no feature, or it gives a page again: the pages do not end.
       truncated = true;
       break;
     }
     url = page.next;
   }
-  return { collection: { type: "FeatureCollection", features }, requests, truncated };
+  return { collection: { type: "FeatureCollection", features }, requests, truncated, ...(skipped.length > 0 ? { skipped } : {}) };
 }

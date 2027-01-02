@@ -1,4 +1,4 @@
-import { ringWinding, type Polygon, type Position } from "@mark1russell7/geo";
+import { locatePoint, ringWinding, type Polygon, type Position } from "@mark1russell7/geo";
 import { describe, expect, it } from "vitest";
 import {
   MAX_URL_LENGTH,
@@ -300,7 +300,7 @@ describe("arcgisPage", () => {
     expect(() => arcgisPage({ error: { code: 400, message: "Invalid query parameters", details: [] } })).toThrow(/refused the query: 400 Invalid query parameters/);
     expect(() => arcgisPage({ type: "Feature" })).toThrow(/not a GeoJSON feature collection/);
     expect(() => arcgisPage({ type: "FeatureCollection", features: [{ type: "Point" }] })).toThrow(/not a GeoJSON feature/);
-    expect(() => arcgisPage({ type: "FeatureCollection", features: [{ type: "Feature", geometry: 3 }] })).toThrow(/geometry/);
+    expect(arcgisPage({ type: "FeatureCollection", features: [{ type: "Feature", geometry: 3 }] })).toMatchObject({ features: [], skipped: [{ id: "features[0]" }] });
     expect(() => arcgisPage({ error: {} })).toThrow(/refused the query: no code$/);
   });
 
@@ -416,6 +416,62 @@ describe("ogcPage", () => {
     expect(() => ogcPage({ type: "Feature" })).toThrow(/not a GeoJSON feature collection/);
     expect(() => ogcPage(null)).toThrow(/not a GeoJSON feature collection/);
     expect(() => ogcPage({ type: "FeatureCollection", features: [{ type: "Point" }] })).toThrow(/not a GeoJSON feature/);
-    expect(() => ogcPage({ type: "FeatureCollection", features: [{ type: "Feature", geometry: 3 }] })).toThrow(/geometry/);
+    expect(ogcPage({ type: "FeatureCollection", features: [{ type: "Feature", geometry: 3 }] })).toMatchObject({ features: [], skipped: [{ id: "features[0]" }] });
+  });
+});
+
+describe("the inner rings of a multipolygon", () => {
+  /** A closed square ring of Overpass points, from `from` to `to` degrees on the two axes. */
+  const ring = (from: number, to: number) => [[from, from], [to, from], [to, to], [from, to], [from, from]].map(([lon, lat]) => ({ lon, lat }));
+  const way = (role: string, geometry: unknown) => ({ type: "way", role, geometry });
+  const polygonsOf = (members: readonly unknown[]) => {
+    const { collection, skipped } = osmFeatures({ elements: [{ type: "relation", id: 1, tags: { type: "multipolygon" }, members }] });
+    expect(skipped).toEqual([]);
+    const geometry = collection.features[0]!.geometry;
+    if (geometry.type !== "MultiPolygon") throw new Error(`The geometry is a ${geometry.type}`);
+    return geometry;
+  };
+  const lake = way("outer", ring(0, 10));
+  const hole = way("inner", ring(2, 8));
+  const island = way("outer", ring(3, 7));
+  const pond = way("inner", ring(4, 5));
+
+  it("go to the smallest outer ring that has them, for each order of the members", () => {
+    for (const members of [[lake, hole, island, pond], [pond, island, hole, lake], [island, lake, pond, hole]]) {
+      const geometry = polygonsOf(members);
+      expect(geometry.coordinates.map((rings) => rings.length)).toEqual([2, 2]);
+      expect(locatePoint({ lat: 4.5, lon: 4.5 }, geometry)).toBe("outside");
+      expect(locatePoint({ lat: 6, lon: 6 }, geometry)).toBe("inside");
+      expect(locatePoint({ lat: 2.5, lon: 2.5 }, geometry)).toBe("outside");
+    }
+  });
+
+  it("leave an island that fills the hole of the lake, with the same line", () => {
+    const geometry = polygonsOf([lake, hole, way("outer", ring(2, 8))]);
+    expect(geometry.coordinates.map((rings) => rings.length)).toEqual([2, 1]);
+  });
+
+  it("do not go to a neighbour that they touch", () => {
+    // The ring starts on the line between two outer rings, and it is in the larger one
+    const neighbour = way("outer", [[10, 0], [13, 0], [13, 10], [10, 10], [10, 0]].map(([lon, lat]) => ({ lon, lat })));
+    const touching = way("inner", [[10, 5], [9, 6], [9, 4], [10, 5]].map(([lon, lat]) => ({ lon, lat })));
+    const geometry = polygonsOf([neighbour, lake, touching]);
+    expect(geometry.coordinates.map((rings) => rings.length)).toEqual([1, 2]);
+  });
+});
+
+describe("a feature with a geometry that is not valid", () => {
+  const good = { type: "Feature", id: 1, geometry: { type: "Point", coordinates: [1, 2] }, properties: {} };
+  const bad = { type: "Feature", id: "zone-7", geometry: { type: "Polygon", coordinates: [[[0, 0], [1, 1]]] }, properties: {} };
+  const { id: _, ...unnamed } = bad;
+  const answer = { type: "FeatureCollection", features: [bad, good, unnamed] };
+
+  it("is skipped with its reason, and the other features stay", () => {
+    for (const page of [arcgisPage(answer), ogcPage(answer)]) {
+      expect(page.features.map((feature) => feature.id)).toEqual([1]);
+      expect(page.skipped?.map(({ id }) => id)).toEqual(["zone-7", "features[2]"]);
+      expect(page.skipped?.[0]?.reason).toMatch(/the geometry is not valid: ./);
+    }
+    expect(arcgisPage({ type: "FeatureCollection", features: [good] })).not.toHaveProperty("skipped");
   });
 });

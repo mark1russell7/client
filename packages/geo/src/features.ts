@@ -6,7 +6,7 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
-import { locatePoint, parseGeometry, rewind, type BBox, type Geometry, type MultiPolygon, type Polygon, type Position } from "@mark1russell7/geo";
+import { areaSquareMeters, locatePoint, parseGeometry, rewind, type BBox, type Geometry, type MultiPolygon, type Polygon, type Position } from "@mark1russell7/geo";
 import type { Exchange } from "polite-crawler/api";
 
 /** The main public Overpass server. Its policy asks for a User-Agent and for moderate use. */
@@ -59,6 +59,8 @@ export type ArcgisPage = {
   readonly features: readonly ArcgisFeature[];
   /** This value is true when the layer has more features after this page. */
   readonly more: boolean;
+  /** These are the features with a geometry that is not valid, with the reason. The field is absent when there is none. */
+  readonly skipped?: readonly SkippedElement[] | undefined;
 };
 
 /** The text of the OpenStreetMap license, when the answer of the server has no copyright text. */
@@ -230,6 +232,29 @@ export function joinRings(lines: readonly (readonly Position[])[]): { rings: Pos
   return { rings, open };
 }
 
+/** This function tells if a ring is in an outer ring. A position on the line of the outer ring does not decide: the next one does. */
+function isRingIn(ring: readonly Position[], outer: Position[]): boolean {
+  for (const [lon, lat] of ring) {
+    const place = locatePoint({ lat: lat!, lon: lon! }, { type: "Polygon", coordinates: [outer] });
+    if (place !== "boundary") return place === "inside";
+  }
+  return true;
+}
+
+/**
+ * This function gives the polygon of an inner ring: the smallest outer ring that has it. An outer ring can be in the hole
+ * of a larger one, for example an island in a lake. The outer ring is larger than its hole, because an
+ * island can fill the hole of the lake, with the same line.
+ */
+function homeOfRing(ring: Position[], polygons: readonly Position[][][]): Position[][] | undefined {
+  const homes = polygons.filter((polygon) => isRingIn(ring, polygon[0]!));
+  if (homes.length < 2) return homes[0];
+  const areaOfRing = (line: Position[]): number => areaSquareMeters({ type: "Polygon", coordinates: [line] });
+  const area = areaOfRing(ring);
+  const sorted = homes.map((polygon) => ({ polygon, area: areaOfRing(polygon[0]!) })).sort((a, b) => a.area - b.area);
+  return (sorted.find((home) => home.area > area) ?? sorted[0])?.polygon;
+}
+
 /** This function gives the area of a multipolygon relation, or a reason when it has none. */
 function areaOf(members: readonly Readonly<Record<string, unknown>>[]): { geometry?: Polygon | MultiPolygon; notes: string[] } {
   const outerLines: Position[][] = [];
@@ -250,8 +275,7 @@ function areaOf(members: readonly Readonly<Record<string, unknown>>[]): { geomet
   if (outer.rings.length === 0) return { notes: [...notes, "it has no closed outer ring"] };
   const polygons: Position[][][] = outer.rings.map((ring) => [ring]);
   for (const ring of inner.rings) {
-    const [lon, lat] = ring[0]!;
-    const home = polygons.find((polygon) => locatePoint({ lat: lat!, lon: lon! }, { type: "Polygon", coordinates: [polygon[0]!] }) !== "outside");
+    const home = homeOfRing(ring, polygons);
     if (home === undefined) notes.push("an inner ring is outside each outer ring");
     else home.push(ring);
   }
@@ -396,17 +420,25 @@ function isFeatureCollection(answer: unknown): answer is Readonly<Record<string,
 
 /**
  * This function gives the features of a GeoJSON feature collection. A feature keeps its id when the id is a string or a
- * number. A feature with no geometry has the geometry `null`.
+ * number. A feature with no geometry has the geometry `null`. A feature with a geometry that is not valid goes to
+ * `skipped`, with its id, or with its place in the page when it has no id.
  *
- * @throws Error when an item is not a feature, or when a geometry is not valid.
+ * @throws Error when an item is not a feature.
  */
-function featuresOf(items: readonly unknown[]): ArcgisFeature[] {
+function featuresOf(items: readonly unknown[]): { features: ArcgisFeature[]; skipped?: SkippedElement[] } {
   const features: ArcgisFeature[] = [];
-  for (const feature of items) {
+  const skipped: SkippedElement[] = [];
+  for (const [index, feature] of items.entries()) {
     if (!isRecord(feature) || feature["type"] !== "Feature") throw new Error("The answer has an item that is not a GeoJSON feature");
     const { id, geometry, properties } = feature;
     const parsed = geometry === null || geometry === undefined ? undefined : parseGeometry(geometry);
-    if (parsed?.tag === "err") throw new Error(`The answer has a feature with a geometry that is not valid: ${parsed.error.message}`);
+    if (parsed?.tag === "err") {
+      skipped.push({
+        id: typeof id === "string" || typeof id === "number" ? String(id) : `features[${index}]`,
+        reason: `the geometry is not valid: ${parsed.error.message}`,
+      });
+      continue;
+    }
     features.push({
       type: "Feature",
       ...(typeof id === "string" || typeof id === "number" ? { id } : {}),
@@ -414,7 +446,7 @@ function featuresOf(items: readonly unknown[]): ArcgisFeature[] {
       properties: isRecord(properties) ? properties : null,
     });
   }
-  return features;
+  return { features, ...(skipped.length > 0 ? { skipped } : {}) };
 }
 
 /**
@@ -429,9 +461,8 @@ export function arcgisPage(answer: unknown): ArcgisPage {
     throw new Error(`The ArcGIS layer refused the query: ${String(error["code"] ?? "no code")} ${String(error["message"] ?? "").slice(0, 300)}`.trim());
   }
   if (!isFeatureCollection(answer)) throw new Error("The answer is not a GeoJSON feature collection");
-  const features = featuresOf(answer.features);
   const more = answer["exceededTransferLimit"] === true || (isRecord(answer["properties"]) && answer["properties"]["exceededTransferLimit"] === true);
-  return { features, more };
+  return { ...featuresOf(answer.features), more };
 }
 
 /** A feature of an OGC API Features collection, as the server gives it in GeoJSON. It has the form of `ArcgisFeature`. */
@@ -444,6 +475,8 @@ export type OgcPage = {
   readonly next: string | null;
   /** This value is true when the page has a link to a next page. */
   readonly more: boolean;
+  /** These are the features with a geometry that is not valid, with the reason. The field is absent when there is none. */
+  readonly skipped?: readonly SkippedElement[] | undefined;
   /** This value is the number of features that match the query, when the server gives it (`numberMatched`). */
   readonly numberMatched?: number | undefined;
   /** This value is the number of features in this page, when the server gives it (`numberReturned`). */
@@ -575,7 +608,6 @@ export function ogcPage(answer: unknown, pageUrl?: string): OgcPage {
     throw new Error(`The OGC API server refused the query: ${answer["code"]} ${String(answer["description"] ?? "").slice(0, 300)}`.trim());
   }
   if (!isFeatureCollection(answer)) throw new Error("The answer is not a GeoJSON feature collection");
-  const features = featuresOf(answer.features);
   const links = (Array.isArray(answer["links"]) ? answer["links"] : []).filter(
     (link): link is Readonly<Record<string, unknown>> => isRecord(link) && link["rel"] === "next" && typeof link["href"] === "string" && link["href"] !== ""
   );
@@ -590,7 +622,7 @@ export function ogcPage(answer: unknown, pageUrl?: string): OgcPage {
   const numberMatched = countOf(answer["numberMatched"]);
   const numberReturned = countOf(answer["numberReturned"]);
   return {
-    features,
+    ...featuresOf(answer.features),
     next,
     more: next !== null,
     ...(numberMatched !== undefined ? { numberMatched } : {}),

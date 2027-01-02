@@ -1,6 +1,6 @@
 /**
  * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`,
+ * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.elevation`, `geo.addressPoint`, `geo.solarAtPoint`,
  * `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`, `geo.distance`, `geo.geohash`,
  * `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference`.
  *
@@ -20,6 +20,7 @@ import { geoPace, type GeoFetch } from "./polite.js";
 import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoDistance } from "./procedures/geo/distance.js";
+import { geoElevation } from "./procedures/geo/elevation.js";
 import { geoGeocode } from "./procedures/geo/geocode.js";
 import { geoGeohash } from "./procedures/geo/geohash.js";
 import { geoLineReference } from "./procedures/geo/lineReference.js";
@@ -72,6 +73,10 @@ import {
   GeoSoilAtPointOutputSchema,
   type GeoSoilAtPointInput,
   type GeoSoilAtPointOutput,
+  GeoElevationInputSchema,
+  GeoElevationOutputSchema,
+  type GeoElevationInput,
+  type GeoElevationOutput,
   GeoSolarAtPointInputSchema,
   GeoWeatherAlertsInputSchema,
   GeoWeatherAlertsOutputSchema,
@@ -118,7 +123,7 @@ export interface GeoProceduresOptions {
   readonly fetch?: GeoFetch | undefined;
   /**
    * The pace of the procedures that use the network (`geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`,
-   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
+   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.elevation`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
    * (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
@@ -287,6 +292,23 @@ function soilAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefine
     .build();
 }
 
+function elevationProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
+  return createProcedure()
+    .path(["geo", "elevation"])
+    .input(GeoElevationInputSchema)
+    .output(GeoElevationOutputSchema)
+    .meta({
+      description: "Give the elevation in metres at one or more points of the United States, from the USGS 3D Elevation Program (3DEP)",
+      output: "json",
+      effects: NETWORK_READ,
+    })
+    .handler(
+      async (input: GeoElevationInput, ctx?: ProcedureContext): Promise<GeoElevationOutput> =>
+        geoElevation(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+    )
+    .build();
+}
+
 function addressPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
   return createProcedure()
     .path(["geo", "addressPoint"])
@@ -446,6 +468,8 @@ export const geoOgcFeaturesProcedure: AnyProcedure = ogcFeaturesProcedure(undefi
 
 export const geoSoilAtPointProcedure: AnyProcedure = soilAtPointProcedure(undefined, undefined);
 
+export const geoElevationProcedure: AnyProcedure = elevationProcedure(undefined, undefined);
+
 export const geoAddressPointProcedure: AnyProcedure = addressPointProcedure(undefined, undefined);
 
 export const geoSolarAtPointProcedure: AnyProcedure = solarAtPointProcedure(undefined, undefined);
@@ -561,6 +585,7 @@ export const geoProcedures: AnyProcedure[] = [
   geoArcgisFeaturesProcedure,
   geoOgcFeaturesProcedure,
   geoSoilAtPointProcedure,
+  geoElevationProcedure,
   geoAddressPointProcedure,
   geoSolarAtPointProcedure,
   geoWeatherAlertsProcedure,
@@ -585,6 +610,7 @@ export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProc
     arcgisFeaturesProcedure(options.fetch, options.pace),
     ogcFeaturesProcedure(options.fetch, options.pace),
     soilAtPointProcedure(options.fetch, options.pace),
+    elevationProcedure(options.fetch, options.pace),
     addressPointProcedure(options.fetch, options.pace),
     solarAtPointProcedure(options.fetch, options.pace),
     weatherAlertsProcedure(options.fetch, options.pace),

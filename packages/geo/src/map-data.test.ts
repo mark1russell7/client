@@ -348,3 +348,33 @@ describe("the map data procedures in a module", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("the skipped features of the pages", () => {
+  const bad = (id: number) => ({ type: "Feature", id, geometry: { type: "Polygon", coordinates: [[[0, 0], [1, 1]]] }, properties: {} });
+  const good = { type: "Feature", id: 9, geometry: { type: "Point", coordinates: [10.01, 50.01] }, properties: {} };
+
+  it("are in the output of geo.arcgisFeatures, and a page of only bad features does not stop the pages", async () => {
+    const { fetch, urls } = scriptedFetch([
+      { body: { type: "FeatureCollection", features: [bad(1), bad(2)], exceededTransferLimit: true } },
+      { body: { type: "FeatureCollection", features: [good] } },
+    ]);
+    const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
+    const path = ["geo", "arcgisFeatures"];
+    const input = { layerUrl: "https://gis.example.org/arcgis/rest/services/Zones/FeatureServer/0", bbox: box, userAgent };
+    const output = await outputValue(await invokePath(path, input, { registry }), path);
+    expect(output).toMatchObject({ collection: { features: [{ id: 9 }] }, truncated: false, skipped: [{ id: "1" }, { id: "2" }] });
+    expect(new URL(urls[1] ?? "").searchParams.get("resultOffset")).toBe("2");
+  });
+
+  it("are in the output of geo.ogcFeatures, and a page of only bad features does not stop the pages", async () => {
+    const itemsUrl = "https://ogc.example.org/collections/lakes/items";
+    const { fetch } = scriptedFetch([
+      { body: { type: "FeatureCollection", features: [bad(1)], links: [{ rel: "next", href: `${itemsUrl}?page=2` }] } },
+      { body: { type: "FeatureCollection", features: [good] } },
+    ]);
+    const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
+    const path = ["geo", "ogcFeatures"];
+    const output = await outputValue(await invokePath(path, { itemsUrl, bbox: box, userAgent }, { registry }), path);
+    expect(output).toMatchObject({ collection: { features: [{ id: 9 }] }, requests: 2, truncated: false, skipped: [{ id: "1" }] });
+  });
+});
