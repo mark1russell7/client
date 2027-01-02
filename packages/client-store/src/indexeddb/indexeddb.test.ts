@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
+import { forceCloseDatabase, IDBFactory, IDBObjectStore } from "fake-indexeddb";
 
 import { InMemoryStorage } from "@procedures/collections";
 import { ms } from "@procedures/client";
@@ -106,6 +106,28 @@ describe("IndexedDbProgramStore", () => {
     await store.close();
     await expect(store.get("a.b")).rejects.toThrow("is closed");
     expect(await new IndexedDbProgramStore("programs", { indexedDB: factory }).get("a.b")).toEqual({ ...program("a.b"), version: expect.anything() });
+  });
+
+  it("opens a new connection after the browser closed the old one, with the event close and before it", async () => {
+    const factory = new IDBFactory();
+    const connections: unknown[] = [];
+    const open = factory.open.bind(factory);
+    factory.open = (name: string, version?: number) => {
+      const request = open(name, version);
+      request.addEventListener("success", () => void connections.push(request.result));
+      return request;
+    };
+    const store = new IndexedDbProgramStore("programs", factory);
+    await store.put(program("a.b"));
+    forceCloseDatabase(connections[0] as never);
+    expect((await store.get("a.b"))?.path).toEqual(["a", "b"]);
+    expect(connections).toHaveLength(2);
+    // No event: the connection is closed, and the store does not know it
+    (connections[1] as { close(): void }).close();
+    expect(await Promise.all([store.get("a.b"), store.get("no.such")])).toMatchObject([{ path: ["a", "b"] }, undefined]);
+    expect(connections).toHaveLength(3);
+    await store.close();
+    await expect(store.get("a.b")).rejects.toThrow("is closed");
   });
 
   it("closes its connection when another connection asks for a new version", async () => {

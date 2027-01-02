@@ -41,6 +41,7 @@ export interface IdbDatabaseLike {
   transaction(names: string | string[], mode?: "readonly" | "readwrite", options?: { durability?: IdbDurability }): IdbTransactionLike;
   close(): void;
   onversionchange: ((event: any) => void) | null;
+  onclose?: ((event: any) => void) | null;
 }
 
 /** A transaction. */
@@ -164,7 +165,8 @@ export type IdbWork<R> = (transaction: IdbTransactionLike, fail: (error: unknown
 
 /**
  * One database, version 1, with its object stores. The connection opens at the first operation,
- * and a failed open tries again at the next operation.
+ * and a failed open tries again at the next operation. The browser can close a connection itself,
+ * for example when the user removes the data of the site. Then the next operation opens a new one.
  */
 export class IdbConnection {
   /** The name of the database. */
@@ -178,6 +180,8 @@ export class IdbConnection {
   private readonly durability: IdbDurability;
 
   private connection: Promise<IdbDatabaseLike> | undefined;
+  /** The database of `connection`, after its open */
+  private live: IdbDatabaseLike | undefined;
   private closed = false;
 
   constructor(
@@ -201,6 +205,10 @@ export class IdbConnection {
    * work and a call of `fail` abort the transaction: each request is undone.
    */
   async transaction<R>(mode: "readonly" | "readwrite", names: readonly string[], work: IdbWork<R>): Promise<R> {
+    return this.run(mode, names, work, true);
+  }
+
+  private async run<R>(mode: "readonly" | "readwrite", names: readonly string[], work: IdbWork<R>, reopen: boolean): Promise<R> {
     const db = await this.open();
     return new Promise<R>((resolve, reject) => {
       let transaction: IdbTransactionLike | undefined;
@@ -223,6 +231,12 @@ export class IdbConnection {
         transaction = db.transaction(names.length === 1 ? names[0]! : [...names], mode, { durability: this.durability });
         read = work(transaction, fail);
       } catch (error) {
+        if (transaction === undefined && reopen && (error as { name?: unknown } | null)?.name === "InvalidStateError") {
+          // The browser closed the connection, and its event `close` can come later. No request started.
+          this.drop(db);
+          resolve(this.run(mode, names, work, false));
+          return;
+        }
         // A request that the work made before the throw does not commit
         fail(error);
         return;
@@ -252,6 +266,13 @@ export class IdbConnection {
     } catch {
       // The open failed: there is nothing to close
     }
+  }
+
+  /** This method forgets a connection that closed. A newer connection stays. */
+  private drop(db: IdbDatabaseLike): void {
+    if (this.live !== db) return;
+    this.live = undefined;
+    this.connection = undefined;
   }
 
   private open(): Promise<IdbDatabaseLike> {
@@ -305,8 +326,11 @@ export class IdbConnection {
         // Another tab wants a new version: close this connection, so the upgrade can run
         db.onversionchange = () => {
           db.close();
-          this.connection = undefined;
+          this.drop(db);
         };
+        // The browser closed the connection
+        db.onclose = () => this.drop(db);
+        this.live = db;
         resolve(db);
       };
       request.onerror = () => reject(errorOf(request.error, `IndexedDB could not open the database ${this.database}`));
