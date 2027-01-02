@@ -142,7 +142,8 @@ export class PageTab {
       throw new BrowserError("NOT_LOADED", `The page ${address} did not load: ${failure}`, { address: url });
     }
     documents.opened(String(navigated["frameId"]), String(navigated["loaderId"]));
-    const complete = await this.wait(documents.complete(loadMs), `The page ${address} closed before its load event`);
+    const loaded = (): Promise<boolean> => this.wait(documents.complete(loadMs), `The page ${address} closed before its load event`);
+    let complete = await loaded();
     const checked = (): number | undefined => {
       const status = documents.status();
       if (answer === "ok" && /^https?:/i.test(url) && !(status !== undefined && status >= 200 && status <= 299)) {
@@ -151,9 +152,12 @@ export class PageTab {
       return status;
     };
     let status = checked();
-    if (waitFor !== undefined) {
+    while (waitFor !== undefined) {
+      const shown = documents.current();
       await this.#ready(waitFor, address);
-      // The page can open a different document during the wait, and the file shows that document
+      if (documents.current() === shown) break;
+      // The page opened a different document during the wait, and the file shows that document. So its load and its status count
+      complete = await loaded();
       status = checked();
     }
     return { ...(status === undefined ? {} : { status }), ...(complete ? {} : { incomplete: true }) };
@@ -207,6 +211,8 @@ export class PageTab {
     opened(frameId: string, loaderId: string): void;
     complete(loadMs: number | undefined): Promise<boolean>;
     status(): number | undefined;
+    /** This function gives the loader of the document that the page shows. */
+    current(): string | undefined;
   } {
     const loaded = new Set<string>();
     const statuses = new Map<string, number>();
@@ -257,6 +263,10 @@ export class PageTab {
     onMain("Page.frameScheduledNavigation", ({ delay }) => {
       if (Number(delay) < REDIRECT_SECONDS) redirect ??= "asked";
     });
+    // The page can stop its refresh, for example with `window.stop()`. The event also comes after the start of the refresh
+    onMain("Page.frameClearedScheduledNavigation", () => {
+      if (redirect === "asked") redirect = undefined;
+    });
     onMain("Page.frameRequestedNavigation", ({ disposition }) => {
       if (disposition === undefined || disposition === "currentTab") redirect = "started";
     });
@@ -297,6 +307,7 @@ export class PageTab {
         }
       },
       status: () => statuses.get(current() ?? ""),
+      current,
     };
   }
 }

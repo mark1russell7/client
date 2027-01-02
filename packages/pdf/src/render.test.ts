@@ -6,6 +6,8 @@ import type { CommandOptions, CommandResult } from "@procedures/shell/command";
 import type { CommandRunner } from "@procedures/browser";
 import { pdfProcedures } from "./module.js";
 import { pdfRender } from "./procedures/pdf/index.js";
+import { outputOf } from "./procedures/pdf/render.js";
+import { PdfRenderOutputSchema } from "./types.js";
 
 // The tests of renderPdf are in @procedures/browser. These tests examine the procedure pdf.render.
 
@@ -40,6 +42,13 @@ describe("pdfRender", () => {
     expect(calls[0]!.page).toBe("<h1>Menu</h1>");
     expect(calls[0]!.options.signal).toBe(controller.signal);
     expect(calls[0]!.options.timeout).toBe(5000);
+  });
+
+  it("tells that the page did not finish, and the errors of its scripts", () => {
+    const file = { path: "/a.pdf", bytes: 4, browser: "/opt/browser" };
+    const page = { incomplete: true, pageErrors: ["TypeError: a is undefined"] } as const;
+    expect(PdfRenderOutputSchema.parse(outputOf({ ...file, ...page, status: 200 }))).toEqual({ ...file, ...page });
+    expect(outputOf(file)).toEqual(file);
   });
 });
 

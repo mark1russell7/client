@@ -121,6 +121,8 @@ export interface PdfRenderOutput {
     path: string;
     bytes: number;
     browser: string;
+    incomplete?: true | undefined;
+    pageErrors?: readonly string[] | undefined;
 }
 
 ### .#PdfRenderOutputSchema

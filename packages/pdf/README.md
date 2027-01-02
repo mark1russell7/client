@@ -65,6 +65,7 @@ The print is `renderPdf` of [`@procedures/browser`](../browser). The browser sta
 - An HTML text goes into a temporary file first.
 - The temporary profile keeps the print apart from a browser that the user has open.
 - The default time limit is 60 seconds. At the limit, or when the signal of the call aborts, the process tree of the browser stops.
+- The output has `incomplete: true` when the page did not finish its load, and `pageErrors` when its scripts had errors.
 - After the print, the procedure examines the file. A missing file, an empty file or a file that does not start with `%PDF` gives an error.
 - A browser that runs as root, for example in a container, needs `args: ["--no-sandbox"]`.
 

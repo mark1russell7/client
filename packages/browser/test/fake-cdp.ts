@@ -27,12 +27,14 @@ export interface FakeRedirect {
   readonly download?: boolean;
   /** When true, the next page does not come. */
   readonly stuck?: boolean;
+  /** When true, the page stops its refresh before the refresh starts. */
+  readonly cleared?: boolean;
 }
 
 /** The behavior of the fake browser. */
 export interface FakeSettings {
   /** The content of each PDF file, from the address of its page. */
-  pdf?: (url: string) => string;
+  pdf?: (url: string, loads: readonly string[]) => string;
   /** The methods that get no answer. */
   hang?: ReadonlySet<string>;
   /** The methods that get an error. */
@@ -52,7 +54,7 @@ export interface FakeSettings {
   exceptions?: readonly string[];
   /**
    * The result of each read of an expression: a value, or the class of an error. The argument counts the reads.
-   * With `opens`, the page opens that address before the answer.
+   * With `opens`, the page opens that address before the answer, and its load event comes 250 ms later, after the next read.
    */
   evaluate?: (read: number, expression: string) => { readonly value: unknown; readonly opens?: string } | { readonly error: string } | { readonly refused: string };
   /** The text of the syntax error that the compiler of the browser gives for each expression. */
@@ -84,6 +86,8 @@ export class FakeBrowser implements CdpTransport {
   /** The answers to the dialogs, in order. */
   readonly dialogs: unknown[] = [];
   readonly urls: string[] = [];
+  /** The address of each page whose load event came, in order. */
+  readonly loads: string[] = [];
   readonly pages: string[] = [];
   closedWith: number | undefined;
   #message: (message: string) => void = () => {};
@@ -155,6 +159,7 @@ export class FakeBrowser implements CdpTransport {
     for (const text of this.settings.exceptions ?? []) this.#emit("Runtime.exceptionThrown", { exceptionDetails: { text: "Uncaught", exception: { description: text } } }, sessionId);
     const loaded = (): void => {
       if (this.settings.noLoad === true) return;
+      this.loads.push(url);
       this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
       const redirect = isFirst ? this.settings.redirect?.(url) : undefined;
       if (redirect !== undefined) this.#redirect(redirect, sessionId);
@@ -166,12 +171,15 @@ export class FakeBrowser implements CdpTransport {
     };
   }
 
-  #redirect({ to, refresh, download, stuck }: FakeRedirect, sessionId: string): void {
+  #redirect({ to, refresh, download, stuck, cleared }: FakeRedirect, sessionId: string): void {
     if (refresh !== undefined) this.#emit("Page.frameScheduledNavigation", { frameId: "frame", delay: refresh, reason: "metaTagRefresh", url: to }, sessionId);
     if (refresh !== undefined && refresh > 0) return;
+    const clear = (): void => this.#emit("Page.frameClearedScheduledNavigation", { frameId: "frame" }, sessionId);
+    if (cleared === true) return void setTimeout(clear, 20);
     // A script starts its navigation in its own task. The browser starts a refresh later
     const start = (): void => {
       this.#emit("Page.frameRequestedNavigation", { frameId: "frame", reason: refresh === undefined ? "scriptInitiated" : "metaTagRefresh", url: to, disposition: "currentTab" }, sessionId);
+      if (refresh !== undefined) clear();
       setTimeout(() => {
         if (stuck === true) return;
         if (download === true) return this.#emit("Page.frameStoppedLoading", { frameId: "frame" }, sessionId);
@@ -278,14 +286,14 @@ export class FakeBrowser implements CdpTransport {
         if (expression === "0") return this.#reply(id, { result: { type: "number", value: 0 } }, sessionId);
         const read = this.settings.evaluate?.(++this.#reads, expression) ?? { value: true };
         if ("refused" in read) return this.#refuse(id, read.refused);
-        if ("opens" in read && read.opens !== undefined) this.#load(read.opens, `loader-${++this.#next}`, sessionId!, false)();
+        if ("opens" in read && read.opens !== undefined) setTimeout(this.#load(read.opens, `loader-${++this.#next}`, sessionId!, false), 250);
         if ("value" in read) return this.#reply(id, { result: { type: typeof read.value, value: read.value } }, sessionId);
         return this.#reply(id, { result: { type: "object", subtype: "error" }, exceptionDetails: { text: "Uncaught", exception: { className: read.error, description: `${read.error}: made up` } } }, sessionId);
       }
       case "Page.printToPDF": {
         const url = this.#urlOf.get(sessionId!) ?? "";
         const handle = `stream-${n}`;
-        this.#streams.set(handle, Buffer.from(this.settings.pdf?.(url) ?? `%PDF-1.7\n% ${url}\n%%EOF\n`, "latin1"));
+        this.#streams.set(handle, Buffer.from(this.settings.pdf?.(url, this.loads) ?? `%PDF-1.7\n% ${url}\n%%EOF\n`, "latin1"));
         return this.#reply(id, { stream: handle }, sessionId);
       }
       case "IO.read": {

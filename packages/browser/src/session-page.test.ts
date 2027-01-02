@@ -78,6 +78,13 @@ describe("a redirect of the page", () => {
     expect(result).not.toHaveProperty("incomplete");
   });
 
+  it("prints the page at once when the page stops its refresh", async () => {
+    // With no event for the stop, the print waits 10 s, and the limit of the session is 3 s
+    const { result } = await print({ redirect: () => ({ to: "https://example.com/next", refresh: 0, cleared: true }) });
+    expect(readFileSync(result.path, "latin1")).toContain(SITE);
+    expect(result).not.toHaveProperty("incomplete");
+  });
+
   it("prints the page as it is, with the mark incomplete, when the next page does not come", async () => {
     const clock = fakeClock();
     const { launcher, browsers } = fakeLauncher({ redirect: () => ({ to: "https://example.com/next", stuck: true }) });
@@ -152,6 +159,16 @@ describe("a page that opens a different document during waitFor", () => {
 
   it("refuses the bad status of that document with the answer ok", async () => {
     await expect(print(moved, { waitFor: "ready", answer: "ok" })).rejects.toMatchObject({ code: "BAD_STATUS" });
+  });
+
+  it("waits for the load event of that document, and reads the expression in it again", async () => {
+    let loads: readonly string[] = [];
+    let reads = 0;
+    const settings: FakeSettings = { ...moved, evaluate: (read) => ((reads = read), moved.evaluate(read)), pdf: (_url, seen) => ((loads = [...seen]), "%PDF-1.7\n%%EOF\n") };
+    expect((await print(settings, { waitFor: "ready" })).result).not.toHaveProperty("incomplete");
+    expect(loads).toEqual([SITE, "https://example.com/login"]);
+    // The value is false one time, then true before the load event, and then true after it
+    expect(reads).toBe(3);
   });
 });
 

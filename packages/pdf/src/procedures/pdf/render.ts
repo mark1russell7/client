@@ -5,8 +5,13 @@
  * already installed.
  */
 
-import { renderPdf, type CommandRunner } from "@procedures/browser";
+import { renderPdf, type CommandRunner, type RenderPdfResult } from "@procedures/browser";
 import type { PdfRenderInput, PdfRenderOutput } from "../../types.js";
+
+/** This function gives the output of the procedure. A page that did not finish, or that had an error, tells it. */
+export function outputOf({ path, bytes, browser, incomplete, pageErrors }: RenderPdfResult): PdfRenderOutput {
+  return { path, bytes, browser, ...(incomplete === undefined ? {} : { incomplete }), ...(pageErrors === undefined ? {} : { pageErrors }) };
+}
 
 /**
  * This function prints the HTML text or the HTML file of the input to a PDF file. It gives the
@@ -27,5 +32,5 @@ export async function pdfRender(
     signal: ctx?.signal,
     runner,
   });
-  return { path: result.path, bytes: result.bytes, browser: result.browser };
+  return outputOf(result);
 }

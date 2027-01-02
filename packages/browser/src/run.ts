@@ -2,10 +2,10 @@
  * The run of one render with a browser that is already installed. Each render of this package (the PDF file, the screenshot) uses
  * this run, and gives only its work and the check of its file.
  *
- * - The run has one temporary folder with its own profile, and one time limit for the full work.
+ * - The run has one temporary folder with its own profile, and one time limit for the work of one browser.
  * - The render works over the protocol of the browser, in a session of one page (`drive`). With the deprecated option `runner`,
  *   the browser starts with the argv of the render.
- * - When a browser ends by itself or makes no file, the run starts the next found browser one time.
+ * - When a browser ends by itself or makes no file, the run starts the next found browser one time. That browser has a time limit of its own.
  * - With the option `hostPolicy`, each request of the browser goes through a policy proxy (`policy.ts`).
  */
 

@@ -34,12 +34,16 @@ export interface PdfRenderOutput {
   path: string;
   bytes: number;
   browser: string;
+  incomplete?: true | undefined;
+  pageErrors?: readonly string[] | undefined;
 }
 
 export const PdfRenderOutputSchema: z.ZodType<PdfRenderOutput> = z.object({
   path: z.string().describe("The absolute path of the PDF file"),
   bytes: z.number().describe("The size of the PDF file, in bytes"),
   browser: z.string().describe("The browser program that made the file"),
+  incomplete: z.literal(true).optional().describe("True when the page did not finish its load, so the file shows the page as it was"),
+  pageErrors: z.array(z.string()).optional().describe("The first line of each error of the scripts of the page, at most 20"),
 });
 
 // =============================================================================
