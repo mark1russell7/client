@@ -7,15 +7,15 @@
  * and no footer, the page size of the CSS, and the backgrounds. The session can also take a screenshot.
  */
 
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import type { FindBrowserOptions } from "./browser.js";
 import { CdpConnection, pipeLauncher, type BrowserLauncher } from "./cdp.js";
 import { PageWatch } from "./page-load.js";
 import { isPdfFile } from "./pdf.js";
-import { checkPageUrl, DEFAULT_TIMEOUT_MS, pageAddress, removeFolder, requireBrowser, type PageSource, type RenderResult } from "./run.js";
+import { checkPageUrl, DEFAULT_TIMEOUT_MS, pageAddress, placeFile, removeFolder, requireBrowser, type PageSource, type RenderResult } from "./run.js";
 import type { RenderScreenshotResult } from "./screenshot.js";
 import { checkScreenshotBudget, isImageFile, screenshotFormatOf, screenshotSizeOf, type ScreenshotFormat, type ScreenshotSize } from "./screenshot-format.js";
 
@@ -276,13 +276,12 @@ class Session implements BrowserSession {
   }
 
   /** This function checks the temporary file, copies it to `output`, and removes the temporary files. */
-  #finish(files: { html: string; written: string }, output: string, noun: string, isValid: (path: string) => boolean): RenderResult {
+  async #finish(files: { html: string; written: string }, output: string, noun: string, isValid: (path: string) => boolean): Promise<RenderResult> {
     // The work of each page writes the file, also an empty file
     const bytes = statSync(files.written).size;
     if (bytes === 0) throw new Error(`The browser made no ${noun}`);
     if (!isValid(files.written)) throw new Error(`The file ${output} is not a ${noun}`);
-    mkdirSync(dirname(output), { recursive: true });
-    copyFileSync(files.written, output);
+    await placeFile(files.written, output);
     return { path: output, bytes, browser: this.browser };
   }
 
@@ -302,7 +301,7 @@ class Session implements BrowserSession {
         );
         await this.#readStream(sessionId, String(printed["stream"]), files.written);
       });
-      return this.#finish(files, target, "PDF file", isPdfFile);
+      return await this.#finish(files, target, "PDF file", isPdfFile);
     } finally {
       removeFile(files.html);
       removeFile(files.written);
@@ -355,7 +354,7 @@ class Session implements BrowserSession {
         }
         return failure;
       });
-      const result = { ...this.#finish(files, target, `${format.toUpperCase()} file`, (path) => isImageFile(path, format)), format };
+      const result = { ...(await this.#finish(files, target, `${format.toUpperCase()} file`, (path) => isImageFile(path, format))), format };
       return loadError === undefined ? result : { ...result, loadError };
     } finally {
       removeFile(files.html);

@@ -12,10 +12,11 @@
  * When the page is an `http:` or `https:` URL and the proxy gets no request, the run fails.
  */
 
-import { closeSync, copyFileSync, mkdirSync, mkdtempSync, openSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, createReadStream, mkdirSync, mkdtempSync, openSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import { startPolicyProxy, type HostPolicy, type ProxyRefusal } from "@procedures/http";
 import { runCommand, type CommandOptions, type CommandResult } from "@procedures/shell/command";
 import { BROWSER_ENV, findBrowser, findBrowsers, type FindBrowserOptions } from "./browser.js";
@@ -333,6 +334,15 @@ async function driveOnce(drive: (run: HeadlessDrive) => Promise<void>, run: Omit
   }
 }
 
+/**
+ * This function copies the checked file `written` to `output` in one step for each reader, also across two drives. A copy that
+ * fails, for example on a full disk, keeps the old output file and leaves no other file.
+ */
+export async function placeFile(written: string, output: string): Promise<void> {
+  mkdirSync(dirname(output), { recursive: true });
+  await writeFileAtomic(output, createReadStream(written));
+}
+
 /** This function starts the browser in a temporary folder that always goes, and copies the checked file to `output`. */
 function renderOnce(render: HeadlessRender, source: PageSource, options: HeadlessOptions, browser: string, output: string): Promise<RenderResult> {
   return withTemporaryFolder(render.prefix, undefined, async (work) => {
@@ -340,7 +350,6 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
     const htmlFile = join(work, "page.html");
     const written = join(work, render.file);
     const page = pageAddress(source, htmlFile);
-    mkdirSync(dirname(output), { recursive: true });
 
     const run = options.runner ?? runCommand;
     const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
@@ -380,8 +389,7 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
       );
     }
     if (!render.isValid(written)) throw new Error(`The file ${output} is not a ${render.noun}`);
-    // The temporary folder goes after this function, so a copy is enough, also across two drives
-    copyFileSync(written, output);
+    await placeFile(written, output);
     return { path: output, bytes, browser };
   });
 }

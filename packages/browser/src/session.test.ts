@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -95,6 +95,24 @@ describe("a browser session", () => {
     });
     expect(readFileSync(output, "utf8")).toBe("%PDF-old");
     expect(browsers[0]!.targets.size).toBe(0);
+  });
+
+  it("replaces the old output file in one step, so a reader of the old file keeps its bytes", async () => {
+    const dir = scratch();
+    const output = join(dir, "old.pdf");
+    writeFileSync(output, "%PDF-old");
+    // A hard link has the old file: a write into the old file changes the link too, and a rename does not
+    linkSync(output, join(dir, "reader.pdf"));
+    mkdirSync(join(dir, "folder.pdf"));
+    const { launcher } = fakeLauncher({ pdf: () => "%PDF-new" });
+    await withBrowserSession(options(launcher), async (session) => {
+      await session.printPdf({ html: "x" }, output);
+      await expect(session.printPdf({ html: "x" }, join(dir, "folder.pdf"))).rejects.toThrow(/folder\.pdf/);
+    });
+    expect(readFileSync(output, "utf8")).toBe("%PDF-new");
+    expect(readFileSync(join(dir, "reader.pdf"), "utf8")).toBe("%PDF-old");
+    // No part of a file stays, also after a copy that fails
+    expect(readdirSync(dir).sort()).toEqual(["folder.pdf", "old.pdf", "reader.pdf"]);
   });
 
   it("gives the error of a page that did not load, and closes its target", async () => {
