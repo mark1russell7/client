@@ -463,6 +463,49 @@ describe("git.join.check", () => {
     ]);
   });
 
+  it("holds a second equal line and a change of the spaces that a merge dropped next to another change, and holds no removal of a short line", async () => {
+    const more = `${text("line")}return result;\n`;
+    const list = "a\nb\nc\nd\ne\nf\ng\nh\n";
+    start({ "equal.ts": more, "space.ts": more, "order.ts": more, "list.txt": list, "kept.txt": list });
+    const changed = more.replace("compute(28)", "last(28)");
+    const order = `return result;\n${text("line")}`;
+    member("first", { "equal.ts": `return result;\n${more}`, "space.ts": more.replace("return", "  return"), "order.ts": order, "list.txt": list.replace("b\n", ""), "kept.txt": list.replace("b\n", "") });
+    member("last", { "equal.ts": changed, "space.ts": changed, "order.ts": changed, "list.txt": list.replace("h", "h1"), "kept.txt": list.replace("h", "h1") });
+    joinOf("last");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first");
+    git(repos.repo, "checkout", "-q", "last", "--", "equal.ts", "space.ts", "kept.txt");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map((one) => one.lost)).toEqual([
+      [
+        { path: "equal.ts", lost: "content" },
+        { path: "kept.txt", lost: "content" },
+        { path: "space.ts", lost: "content" },
+      ],
+      [],
+    ]);
+  });
+
+  it("does not read a large binary file that the join dropped", async () => {
+    const large = (byte: number): Buffer => Buffer.alloc(35 * 1024 * 1024, Buffer.from([0, byte]));
+    start({ "list.txt": "a\nb\nc\nd\n" });
+    writeFileSync(join(repos.repo, "large.bin"), large(1));
+    commit("large", {});
+    git(repos.repo, "checkout", "-q", "-b", "first");
+    writeFileSync(join(repos.repo, "large.bin"), large(2));
+    commit("first", { "list.txt": "a1\nb\nc\nd\n" });
+    member("last", { "list.txt": "a\nb\nc\nd1\n" });
+    joinOf("last");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first");
+    git(repos.repo, "checkout", "-q", "last", "--", "large.bin");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    commit("write the list again", { "list.txt": "z\n" });
+    squash();
+    const result = await check({ members: [{ head: "first" }] });
+    expect(result.members[0]?.lost).toEqual([{ path: "large.bin", lost: "content" }]);
+  });
+
   it("holds a deletion, a mode and a twin that the merge lost after a new name, and no deletion next to a similar new file", async () => {
     start({ "old.ts": text("line"), "gone.ts": text("gone"), "run.sh": text("run"), "old/one.ts": text("one"), "pkg/two.ts": text("two") });
     member("first", { "old.ts": null, "gone.ts": null, "old/__init__.py": "", "pkg/__init__.py": "" });
@@ -473,6 +516,8 @@ describe("git.join.check", () => {
     for (const [from, to] of [["old.ts", "new.ts"], ["run.sh", "bin/run.sh"], ["old", "next"]] as const) git(repos.repo, "mv", from, to);
     // This file is like the deleted one, and its side kept the old file
     commit("rename", { "like.ts": text("gone") });
+    git(repos.repo, "checkout", "-q", "-b", "second", "first");
+    commit("second", { "second.ts": text("second") });
     git(repos.repo, "config", "merge.directoryRenames", "true");
     joinOf("renames");
     // The conflict of the new name with the deletion
@@ -483,6 +528,8 @@ describe("git.join.check", () => {
     git(repos.repo, "commit", "-q", "-m", "join first");
     git(repos.repo, "checkout", "-q", "--", ".");
     expect(existsSync(join(repos.repo, "next", "__init__.py"))).toBe(true);
+    // This member has the first one too, so no side of its merge has the deleted file
+    git(repos.repo, "merge", "-q", "--no-ff", "-m", "join second", "second");
     squash();
     const result = await check({ members: [{ head: "first" }, { head: "renames" }] });
     expect(result.members.map((one) => one.lost)).toEqual([

@@ -124,13 +124,11 @@ describe("the part that the target does not have", () => {
     expect([modeIsLost(mode, "y", moved, []), modeIsLost(mode, "y", moved, [back]), modeIsLost(mode, "y", moved, [{ ...back, parents: 2 }]), modeIsLost(changed, "y", moved, [])]).toEqual([true, false, true, false]);
   });
 
-  it("is a deletion only when no side of the merge had the old path", () => {
-    const made = { commit: "1", parents: 2, changes: [{ path: "y", from: undefined, to: file("a") }] };
-    const took = { commit: "1", parents: 2, changes: [{ path: "x", from: file("a"), to: undefined }] };
-    expect(keptWithNewName("x", "y", [made])).toBe(true);
-    expect(keptWithNewName("x", "y", [made, took])).toBe(false);
-    expect(keptWithNewName("x", "y", [made, { ...took, commit: "2" }])).toBe(true);
-    expect(keptWithNewName("x", "y", [{ ...made, parents: 1 }])).toBe(false);
+  it("is a deletion at the new path only when a commit of another side took the old path away", () => {
+    const took = { commit: "1", parents: 1, changes: [{ path: "x", from: file("a"), to: undefined }] };
+    expect(keptWithNewName("x", [took])).toBe(true);
+    expect(keptWithNewName("y", [took])).toBe(false);
+    expect(keptWithNewName("x", [{ ...took, parents: 2 }, { ...took, changes: [changed] }])).toBe(false);
   });
 
   it("is no loss when a later commit changed the content that a merge made from the member and another side", () => {
