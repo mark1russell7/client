@@ -203,6 +203,7 @@ recordGrantProblems: ./workspaces#recordGrantProblems
 removeRecordGrant: ./workspaces#removeRecordGrant
 removedOf: ./workspaces#removedOf
 removedProblems: ./workspaces#removedProblems
+rightsChangeOf: ./workspaces#rightsChangeOf
 roleRows: ./workspaces#roleRows
 sameRecordGrant: ./workspaces#sameRecordGrant
 selectionOf: @procedures/access/workspaces#selectionOf (external)
@@ -734,6 +735,7 @@ export interface WorkspacesEvent {
     readonly actor: string;
     readonly at: string;
     readonly subject?: string | undefined;
+    readonly rights?: PeopleEvent | undefined;
     readonly traceparent?: string | undefined;
 }
 
@@ -1610,6 +1612,9 @@ export declare function removedOf(model: PendingModel): readonly string[];
 
 ### ./workspaces#removedProblems
 export declare function removedProblems(model: PendingModel): string[];
+
+### ./workspaces#rightsChangeOf
+export declare function rightsChangeOf(change: Pick<WorkspaceChangeRequest, "kind" | "workspace" | "person" | "role">): PeopleChange | undefined;
 
 ### ./workspaces#roleRows
 export declare function roleRows(model?: WorkspaceModel): readonly RoleRow[];

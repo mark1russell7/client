@@ -21,6 +21,7 @@ export {
   CHANGE_EVENT_PREFIX,
   CHANGE_KINDS,
   changeBefore,
+  changeClears,
   changeEvent,
   changeRight,
   changeWorkspace,
@@ -32,7 +33,7 @@ export {
   STEP_UP_MAX_AGE_MS,
   STEP_UP_MAX_SKEW_MS,
 } from "./changes.js";
-export type { ChangeBefore, ChangeDecision, ChangeKind, ChangeRequest, PeopleChange, PeopleEvent, PeopleView, PeopleWorkspaceView, RefusalCode, RightExplanation, StepUp } from "./changes.js";
+export type { ChangeBefore, ChangeDecision, ChangeKind, ChangeRequest, ClearedField, PeopleChange, PeopleEvent, PeopleView, PeopleWorkspaceView, RefusalCode, RightExplanation, StepUp } from "./changes.js";
 export { isJoin, joinNotes, joinProblems, joinScope, joinSides, joinTree } from "./joins.js";
 export type { JoinNode, JoinScope } from "./joins.js";
 export { DEFAULT_ROLES, MEMBER_ROLES, ROLE_RIGHTS, roleApplies, roleGives, roleProblems, roleRights, rolesOf, WORKSPACE_RIGHTS } from "./roles.js";

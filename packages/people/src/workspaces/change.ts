@@ -7,6 +7,7 @@
  * - The maker of a workspace is its owner. Its share starts at 0. A share above 0 goes through a split.
  * - A member change gives a person a role in a workspace, changes the role, or removes the person with the role `none`.
  *   An owner of the workspace proposes it, or the person proposes it for the person. The model check keeps one owner at least.
+ *   Its effect is `applyChange` of `@procedures/access`: a removal also clears the priority of the workspace and the home that name the person.
  * - A join over N workspaces is one workspace with one grant to each of them. A join can be a side of another join. Grants do not chain.
  * - The first join of a pair is its canonical join: it has no parent, and it reads and writes both sides. A later join of the same
  *   sides gets the canonical join as its parent. A proposal writes the parent and the access into the change, so the owner signs them.
@@ -22,7 +23,7 @@
  */
 
 import { isRecord, readText } from "@mark1russell7/optional/read";
-import { ACCESS, ID_PATTERN, MEMBER_ROLES, modelProblems, rolesOf, workspaceById, type MemberRole, type Person } from "@procedures/access/workspaces";
+import { ACCESS, applyChange, ID_PATTERN, MEMBER_ROLES, modelProblems, rolesOf, workspaceById, type MemberRole, type PeopleChange, type Person } from "@procedures/access/workspaces";
 import { canonicalJoinOf, pendingJoinProblems } from "./joins.js";
 import { CHANGE_ID, ISO } from "./ids.js";
 import { ownersOf, spaceOf, textsOf, type Access, type PendingGrant, type PendingModel, type Workspace, type WorkspaceModel } from "./types.js";
@@ -220,6 +221,16 @@ function withoutHome(person: Person): Person {
   return rest;
 }
 
+/**
+ * This function gives a member change as the change of `@procedures/access`, or undefined for each other kind. The role `none` is a removal.
+ * The engine of that package has the one effect of a change of members, and the one form of its event.
+ */
+export function rightsChangeOf(change: Pick<WorkspaceChangeRequest, "kind" | "workspace" | "person" | "role">): PeopleChange | undefined {
+  const { kind, workspace, person, role } = change;
+  if (kind !== "member" || person === undefined) return undefined;
+  return role === undefined || role === "none" ? { kind: "member.remove", workspace, person } : { kind: "member.set", workspace, person, role };
+}
+
 /** This function gives the model after a change. It does not check the change: `workspaceChangeProblems` does. */
 export function applyWorkspaceChange(model: PendingModel, change: WorkspaceChangeRequest): PendingModel {
   const pending = pendingOf(model);
@@ -242,15 +253,8 @@ export function applyWorkspaceChange(model: PendingModel, change: WorkspaceChang
     };
   }
   if (change.kind === "member") {
-    const { person, role } = change;
-    return {
-      ...model,
-      workspaces: model.workspaces.map((workspace): Workspace => {
-        if (workspace.id !== change.workspace || person === undefined) return workspace;
-        const others = workspace.members.filter((member) => member.person !== person);
-        return { ...workspace, members: role === undefined || role === "none" ? others : [...others, { person, role }] };
-      }),
-    };
+    const rights = rightsChangeOf(change);
+    return rights === undefined ? model : applyChange(model, rights);
   }
   const workspace: Workspace = { id: change.workspace, title: change.title ?? change.workspace, ...(change.parent === undefined ? {} : { parent: change.parent }), members: [{ person: change.by, role: "owner" }], budget: { share: 0 } };
   const grants: PendingGrant[] = change.kind === "join" ? (change.sides ?? []).map((to) => ({ from: change.workspace, to, access: accessTo(change, to), why: change.why, change: change.id })) : [];

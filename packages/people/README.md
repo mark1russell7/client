@@ -80,6 +80,8 @@ With no field `projects`, the module has only the procedures of the workspaces. 
 - A caller who does not read a thing gets the answer of no thing. A member that the caller does not read is not in the answer.
 - The old id of a merged project opens the project that stands.
 - A personal record joins only a project that no other person reads.
+- An approved member change has the effect of `applyChange` of `@procedures/access`. A removal also clears the priority of the workspace and the home that name the person.
+- A store gets its member changes in one of two ways. The first is a proposal with a decision here. The second is a direct change of `@procedures/access` with the passkey of an owner.
 - A move needs the right to write in the two places. Its answer has the call that takes the move back, when the rules let it back.
 - A nest needs an owner of each side and the approval of each other owner. The proof of the host gives these approvals.
 - The change of a nest names its child, so a proof covers it. A person who does not read the child does not see its name.
@@ -114,6 +116,8 @@ The package uses the API of OpenTelemetry. The host registers the providers.
 | Counter | `procedures.people.retries`, by operation |
 | Histogram | `procedures.people.operation.duration` and `procedures.people.host.duration`, in seconds |
 | Log record | `WARN` for a refusal and for stored values that a read cannot use, `ERROR` for a failure |
+
+The event of an approved member change has the change of rights in `rights`, in the form of the events of `@procedures/access`. Thus one audit trail can hold the two.
 
 Each event of the workspaces and each commit of the projects holds the `traceparent` of its span. No span, metric or refusal record holds a person, a workspace, a project or a name.
 

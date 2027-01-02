@@ -8,7 +8,7 @@
 
 import { isRecord } from "@mark1russell7/optional/read";
 import type { ProcedureContext } from "@procedures/client/browser";
-import { ACCESS, recordGrantState, type RecordGrantState } from "@procedures/access/workspaces";
+import { ACCESS, changeBefore, changeClears, changeEvent, recordGrantState, type RecordGrantState } from "@procedures/access/workspaces";
 import { PeopleHostError, PeopleRefusedError } from "./errors.js";
 import { randomPart, STALE, stampId, untilFresh, type EngineOptions, type WorkspacesCommit, type WorkspacesEvent, type WorkspacesStore } from "./store.js";
 import { activeTraceparent, callHost, observeOperation, reportDropped, type Outcome } from "./telemetry.js";
@@ -18,6 +18,7 @@ import {
   decideWorkspaceChange,
   grantApprovalGaps,
   isRoleId,
+  rightsChangeOf,
   parseWorkspaceChange,
   proposeWorkspaceChange,
   removedOf,
@@ -344,11 +345,12 @@ export class WorkspaceEngine {
       const model = approved ? this.#checked(documentAfter(read.document, stored)) : undefined;
       const before = approved && stored.kind === "member" ? (spaceOf(read.model, stored.workspace)?.members.find((one) => one.person === stored.person)?.role ?? "none") : undefined;
       const change = decidedBy(result.change, proven.proof.under, before);
+      const rights = approved ? rightsChangeOf(stored) : undefined;
       const version = await this.#commit(read, {
         model,
         change,
         ...(proven.proof.record === undefined ? {} : { proof: proven.proof.record }),
-        event: { type: approved ? "change.approved" : "change.rejected", workspace: stored.workspace, subject: stored.id, actor: read.person, at },
+        event: { type: approved ? "change.approved" : "change.rejected", workspace: stored.workspace, subject: stored.id, actor: read.person, at, ...(rights === undefined ? {} : { rights: changeEvent({ actor: read.person, change: rights, now: Date.parse(at) }, changeBefore(read.model, rights), undefined, undefined, changeClears(read.model, rights)) }) },
       });
       return version === STALE ? STALE : { value: { change: rowOf(change), applied: approved, version } };
     });

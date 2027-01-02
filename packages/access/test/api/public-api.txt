@@ -64,6 +64,7 @@ type ChangeBefore: ./workspaces#ChangeBefore
 type ChangeDecision: ./workspaces#ChangeDecision
 type ChangeKind: ./workspaces#ChangeKind
 type ChangeRequest: ./workspaces#ChangeRequest
+type ClearedField: ./workspaces#ClearedField
 DEFAULT_ROLES: ./workspaces#DEFAULT_ROLES
 type DecisionChange: ./workspaces#DecisionChange
 type DecisionEngine: ./workspaces#DecisionEngine
@@ -138,6 +139,7 @@ canReadDoc: ./workspaces#canReadDoc
 canWrite: ./workspaces#canWrite
 canWriteDoc: ./workspaces#canWriteDoc
 changeBefore: ./workspaces#changeBefore
+changeClears: ./workspaces#changeClears
 changeEvent: ./workspaces#changeEvent
 changeRight: ./workspaces#changeRight
 changeWorkspace: ./workspaces#changeWorkspace
@@ -199,20 +201,17 @@ writeChoices: ./workspaces#writeChoices
 
 ## ./app-rights (dist/app-rights.d.ts): names
 
-APP_FAMILIES: ./app-rights#APP_FAMILIES
-APP_RIGHTS: ./app-rights#APP_RIGHTS
 AppFamily: ./app-rights#AppFamily
 AppProcedure: ./app-rights#AppProcedure
+AppRightSource: ./app-rights#AppRightSource
+AppRights: ./app-rights#AppRights
 AppRightsNeeds: ./app-rights#AppRightsNeeds
-WAITING_FAMILIES: ./app-rights#WAITING_FAMILIES
-exposeOfRights: ./app-rights#exposeOfRights
-permitsProcedure: ./app-rights#permitsProcedure
-proceduresOfRights: ./app-rights#proceduresOfRights
-readRights: ./app-rights#readRights
-refusalOfCall: ./app-rights#refusalOfCall
-rightOfProcedure: ./app-rights#rightOfProcedure
+appFamiliesOf: ./app-rights#appFamiliesOf
+appFamily: ./app-rights#appFamily
+carriedRight: ./app-rights#carriedRight
+carryRights: ./app-rights#carryRights
+createAppRights: ./app-rights#createAppRights
 rightsOfCall: ./app-rights#rightsOfCall
-rightsOfProcedures: ./app-rights#rightsOfProcedures
 
 ## ./rights (dist/rights.d.ts): names
 
@@ -388,6 +387,7 @@ export type PeopleCheckOutput = {
     readonly changed: boolean;
     readonly workspace: string;
     readonly right: string;
+    readonly cleared?: readonly ClearedField[] | undefined;
 } | {
     readonly ok: false;
     readonly code: string;
@@ -484,12 +484,6 @@ export declare function subjectOf(principal: Principal | undefined, options?: Su
 ### .#traceparentOf
 export declare function traceparentOf(span: Span): string | undefined;
 
-### ./app-rights#APP_FAMILIES
-export declare const APP_FAMILIES: readonly AppFamily[];
-
-### ./app-rights#APP_RIGHTS
-export declare const APP_RIGHTS: readonly string[];
-
 ### ./app-rights#AppFamily
 export interface AppFamily {
     readonly name: string;
@@ -503,37 +497,44 @@ export interface AppProcedure {
     readonly right: string;
 }
 
+### ./app-rights#AppRightSource
+export type AppRightSource = Pick<AnyProcedure, "path" | "metadata">;
+
+### ./app-rights#AppRights
+export interface AppRights {
+    readonly families: readonly AppFamily[];
+    readonly names: readonly string[];
+    readonly rightOfProcedure: (procedure: string) => string | undefined;
+    readonly readRights: (rights: readonly string[]) => string[];
+    readonly rightsOfProcedures: (procedures: Iterable<string>) => string[];
+    readonly refusalOfCall: (rights: readonly string[], procedure: string, open?: ReadonlySet<string>) => string | undefined;
+    readonly permitsProcedure: (rights: readonly string[], procedure: string) => boolean;
+    readonly proceduresOfRights: (rights: readonly string[]) => string[];
+    readonly exposeOfRights: (rights: readonly string[]) => (path: ProcedurePath) => boolean;
+}
+
 ### ./app-rights#AppRightsNeeds
 export interface AppRightsNeeds {
     readonly rights?: readonly string[] | undefined;
 }
 
-### ./app-rights#WAITING_FAMILIES
-export declare const WAITING_FAMILIES: readonly string[];
+### ./app-rights#appFamiliesOf
+export declare function appFamiliesOf(procedures: Iterable<AppRightSource>, base?: readonly AppFamily[]): AppFamily[];
 
-### ./app-rights#exposeOfRights
-export declare function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean;
+### ./app-rights#appFamily
+export declare function appFamily(name: string, title: string, levels: Readonly<Record<string, readonly string[]>>): AppFamily;
 
-### ./app-rights#permitsProcedure
-export declare function permitsProcedure(rights: readonly string[], procedure: string): boolean;
+### ./app-rights#carriedRight
+export declare function carriedRight({ path, metadata }: AppRightSource): string | undefined;
 
-### ./app-rights#proceduresOfRights
-export declare function proceduresOfRights(rights: readonly string[]): string[];
+### ./app-rights#carryRights
+export declare function carryRights(procedures: readonly AnyProcedure[], family: AppFamily): AnyProcedure[];
 
-### ./app-rights#readRights
-export declare function readRights(rights: readonly string[]): string[];
-
-### ./app-rights#refusalOfCall
-export declare function refusalOfCall(rights: readonly string[], procedure: string, open?: ReadonlySet<string>): string | undefined;
-
-### ./app-rights#rightOfProcedure
-export declare function rightOfProcedure(procedure: string): string | undefined;
+### ./app-rights#createAppRights
+export declare function createAppRights(families: readonly AppFamily[]): AppRights;
 
 ### ./app-rights#rightsOfCall
 export declare function rightsOfCall(needs: AppRightsNeeds, callerRights: readonly string[]): string[];
-
-### ./app-rights#rightsOfProcedures
-export declare function rightsOfProcedures(procedures: Iterable<string>): string[];
 
 ### ./workspaces#ACCESS
 export declare const ACCESS: readonly ["read", "write"];
@@ -574,6 +575,7 @@ export type ChangeDecision = {
     readonly workspace: string;
     readonly right: Right;
     readonly before: ChangeBefore;
+    readonly cleared: readonly ClearedField[];
 } | {
     readonly ok: false;
     readonly code: RefusalCode;
@@ -592,6 +594,9 @@ export interface ChangeRequest {
     readonly stepUp?: StepUp | undefined;
     readonly now: number;
 }
+
+### ./workspaces#ClearedField
+export type ClearedField = "priority" | "home";
 
 ### ./workspaces#DEFAULT_ROLES
 export declare const DEFAULT_ROLES: readonly Role[];
@@ -789,6 +794,7 @@ export interface PeopleEvent {
     readonly actor: string;
     readonly change: PeopleChange;
     readonly before: ChangeBefore;
+    readonly cleared?: readonly ClearedField[] | undefined;
     readonly workspaces?: readonly string[] | undefined;
     readonly traceparent?: string | undefined;
 }
@@ -1021,7 +1027,7 @@ export interface WriteChoice {
 }
 
 ### ./workspaces#applyChange
-export declare function applyChange(model: WorkspaceModel, change: PeopleChange): WorkspaceModel;
+export declare function applyChange<Model extends WorkspaceModel>(model: Model, change: PeopleChange): Model;
 
 ### ./workspaces#canAccess
 export declare function canAccess(model: WorkspaceModel, from: string, access: GrantAccess, target: string): AccessDecision;
@@ -1047,10 +1053,13 @@ export declare function canWriteDoc(model: WorkspaceModel, person: string | unde
 ### ./workspaces#changeBefore
 export declare function changeBefore(model: WorkspaceModel, change: PeopleChange): ChangeBefore;
 
+### ./workspaces#changeClears
+export declare function changeClears(model: WorkspaceModel, change: PeopleChange): readonly ClearedField[];
+
 ### ./workspaces#changeEvent
 export declare function changeEvent(request: ChangeRequest & {
     readonly actor: string;
-}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent;
+}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[], cleared?: readonly ClearedField[]): PeopleEvent;
 
 ### ./workspaces#changeRight
 export declare function changeRight(change: PeopleChange): Right;

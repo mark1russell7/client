@@ -15,7 +15,7 @@
 
 import { isErr } from "@mark1russell7/optional";
 import { schemaChecker } from "@mark1russell7/optional/schema";
-import { APP_RIGHTS, readRights, refusalOfCall, rightsOfProcedures } from "./families.js";
+import { DEFAULT_APP_RIGHTS, type AppRights } from "./families.js";
 import { problemAt } from "./problem.js";
 import type { AppCode, AppComponent, AppManifest, AppPath, AppProblem, AppSource } from "./types.js";
 
@@ -31,6 +31,8 @@ export interface AppHostFacts {
    * The rights of these procedures are the rights that a manifest can name.
    */
   readonly open?: ReadonlySet<string> | undefined;
+  /** The rules of the rights of the host, as `appRightsOf` gives them for its registry. The default is the list `APP_FAMILIES`. */
+  readonly appRights?: AppRights | undefined;
 }
 
 /** The code parts of a manifest, and their problems. */
@@ -50,7 +52,8 @@ export const NO_CODE: AppCode = Object.freeze({ components: Object.freeze([]), p
  * It throws a `RangeError` for a name in `open` that no family has, as `rightsOfProcedures` does.
  */
 export function rightsOfHost(facts: AppHostFacts = {}): readonly string[] {
-  return facts.open === undefined ? APP_RIGHTS : rightsOfProcedures(facts.open);
+  const { appRights = DEFAULT_APP_RIGHTS, open } = facts;
+  return open === undefined ? appRights.names : appRights.rightsOfProcedures(open);
 }
 
 /** This function tells if the manifest gives `writes` to an operation. A handler of an operation with no `writes` gets only the rights that read. */
@@ -127,6 +130,7 @@ export function readCode(manifest: AppManifest, facts: AppHostFacts = {}): AppCo
   const operations = new Set(manifest.operations.map((operation) => operation.name));
   const own = new Set(procedures.map((procedure) => procedure.name));
   const link = (path: AppPath, name: string): AppProblem[] => (own.has(name) ? [] : [problemAt("code-link", path, `The app has no procedure "${name}" of its own.`)]);
+  const { readRights, refusalOfCall } = facts.appRights ?? DEFAULT_APP_RIGHTS;
   const known = rightsOfHost(facts);
   const rightsAreKnown = rights.every((right) => known.includes(right));
 

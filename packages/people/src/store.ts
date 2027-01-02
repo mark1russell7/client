@@ -9,6 +9,7 @@
  * - The time limit of a call comes from the host, for example from `timeoutInterceptor` of `@procedures/client`.
  */
 
+import type { PeopleEvent } from "@procedures/access/workspaces";
 import { PeopleRefusedError } from "./errors.js";
 import type { LedgerEntry } from "./projects/ledger.js";
 import type { ProjectMembership } from "./projects/members.js";
@@ -37,6 +38,11 @@ export interface WorkspacesEvent {
   readonly at: string;
   /** The id of the change, or of the project of a share. */
   readonly subject?: string | undefined;
+  /**
+   * The change of rights of an approved member change, in the form of the events of `@procedures/access`. It has the role before and
+   * the fields that the change cleared. Thus one audit trail holds the changes of the two packages.
+   */
+  readonly rights?: PeopleEvent | undefined;
   /** The trace of the call, as a W3C `traceparent`. */
   readonly traceparent?: string | undefined;
 }

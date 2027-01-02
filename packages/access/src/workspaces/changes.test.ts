@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyChange,
   canIn,
+  changeClears,
   changeEvent,
   changeWorkspaces,
   checkChange,
@@ -163,6 +164,83 @@ const CUSTOM: readonly Role[] = [
 /** This function gives the made-up model with the custom roles, where Ben has the role `role` in the lab. */
 const custom = (role: MemberRole): WorkspaceModel => applyChange({ ...MODEL, memberRoles: CUSTOM }, { kind: "member.set", workspace: "lab", person: "ben", role });
 const setRole = (person: string, role: MemberRole): PeopleChange => ({ kind: "member.set", workspace: "lab", person, role });
+
+describe("the fields that name a member", () => {
+  // Ben is the priority of the lab, and the lab is the home of Ben
+  const placed: WorkspaceModel = {
+    ...MODEL,
+    people: MODEL.people.map((person) => (person.id === "ben" ? { ...person, home: "lab" } : person)),
+    workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "lab" ? { ...workspace, priority: "ben" } : workspace)),
+  };
+  const labOf = (model: WorkspaceModel) => model.workspaces.find((workspace) => workspace.id === "lab");
+  const benOf = (model: WorkspaceModel) => model.people.find((person) => person.id === "ben");
+
+  it("clears the priority and the home of a person that leaves the workspace, and names the two", () => {
+    expect(modelProblems(placed)).toEqual([]);
+    const decision = checkChange(placed, asked("ada", { kind: "member.remove", workspace: "lab", person: "ben" }));
+    expect(decision).toMatchObject({ ok: true, changed: true, cleared: ["priority", "home"] });
+    const after = (decision as { model: WorkspaceModel }).model;
+    expect(modelProblems(after)).toEqual([]);
+    expect(labOf(after)).not.toHaveProperty("priority");
+    expect(benOf(after)).not.toHaveProperty("home");
+    // The input model does not change
+    expect(labOf(placed)?.priority).toBe("ben");
+  });
+
+  it("clears only the home for a role that does not write, and nothing for a role that writes", () => {
+    const reader: PeopleChange = { kind: "member.set", workspace: "lab", person: "ben", role: "reader" };
+    const decision = checkChange(placed, asked("ada", reader));
+    expect(decision).toMatchObject({ ok: true, cleared: ["home"] });
+    expect(labOf((decision as { model: WorkspaceModel }).model)?.priority).toBe("ben");
+    expect(changeClears(placed, { ...reader, role: "owner" })).toEqual([]);
+    expect(applyChange(placed, { ...reader, role: "owner" }).people).toBe(placed.people);
+  });
+
+  it("clears nothing for a different person, a different workspace and a change of a grant", () => {
+    expect(changeClears(placed, { kind: "member.remove", workspace: "lab", person: "cai" })).toEqual([]);
+    expect(changeClears(placed, { kind: "member.remove", workspace: "shop", person: "ben" })).toEqual([]);
+    expect(changeClears(placed, { kind: "grant.revoke", from: "lab", to: "shop" })).toEqual([]);
+  });
+
+  it("puts the cleared fields in the event, and no field for a change that clears none", () => {
+    const request = { ...asked("ada", { kind: "member.remove", workspace: "lab", person: "ben" }), actor: "ada" };
+    expect(changeEvent(request, null, undefined, undefined, ["home"])).toMatchObject({ cleared: ["home"] });
+    expect(changeEvent(request, null)).not.toHaveProperty("cleared");
+  });
+
+  it("keeps each field of the model that the package does not read", () => {
+    const wide = { ...placed, theme: "green", workspaces: placed.workspaces.map((workspace) => ({ ...workspace, color: "blue" })) };
+    const after = applyChange(wide, { kind: "member.remove", workspace: "lab", person: "ben" });
+    expect(after.theme).toBe("green");
+    expect(after.workspaces.map((workspace) => workspace.color)).toEqual(wide.workspaces.map(() => "blue"));
+  });
+
+  it("lets an owner remove each member that is not the last owner, with each priority and home", () => {
+    const person = fc.constantFrom("ada", "ben", "cai", "dot");
+    const role = fc.constantFrom(...MEMBER_ROLES);
+    const members = fc.uniqueArray(fc.record({ person, role }), { selector: (member) => member.person, maxLength: 4 });
+    fc.assert(
+      fc.property(members, fc.nat(4), fc.nat(4), fc.nat(4), (list, priority, home, leaver) => {
+        // Eve is an owner in each model, so each other member can leave
+        const all = [{ person: "eve", role: "owner" }, ...list];
+        const writers = all.filter((member) => member.role !== "reader");
+        const at = <T>(values: readonly T[], index: number): T => values[index % values.length] as T;
+        const owner = at(writers, home).person;
+        const model: WorkspaceModel = {
+          ...MODEL,
+          people: [...MODEL.people, { id: "eve", title: "Eve", identities: ["eve"] }].map((one) => (one.id === owner ? { ...one, home: "lab" } : one)),
+          workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "lab" ? { ...workspace, members: all, priority: at(all, priority).person } : workspace)),
+        };
+        fc.pre(modelProblems(model).length === 0 && list.length > 0);
+        const leaves = at(list, leaver).person;
+        const decision = checkChange(model, asked("eve", { kind: "member.remove", workspace: "lab", person: leaves }));
+        expect(decision).toMatchObject({ ok: true, changed: true });
+        if (decision.ok) expect(modelProblems(decision.model)).toEqual([]);
+      }),
+      { seed: seedOf("access/changes/member-leaves"), numRuns: 200 },
+    );
+  });
+});
 
 describe("the guard of a change with custom roles", () => {
   it.each(["chief", "deputy"])("refuses a person with the custom admin role %s who makes themself an owner", (role) => {

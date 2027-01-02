@@ -20,7 +20,7 @@ import { APP_CHANGES, appChangeText, applyAppChanges, diffApps, emptyApp, readAp
 import { asApp } from "../app-context.js";
 import { checkApp } from "../check.js";
 import { isGranted, operationWrites, rightsOfHost } from "../code.js";
-import { readRights } from "../families.js";
+import { DEFAULT_APP_RIGHTS } from "../families.js";
 import { checkNeeds } from "../needs.js";
 import { observedCode } from "../telemetry.js";
 import type { AppManifest, AppSource } from "../types.js";
@@ -604,7 +604,7 @@ export function createAppEngine(options: AppsHostOptions): AppEngine {
   if (!Number.isFinite(removedDays) || removedDays <= 0) throw new RangeError(`The days removedDays must be a positive finite number, found ${String(removedDays)}`);
   if (!Number.isFinite(codeBudgetMs) || codeBudgetMs <= 0) throw new RangeError(`The time budget codeBudgetMs must be a positive finite number, found ${String(codeBudgetMs)}`);
   // A name in `open` that no family has is a fault of the host, so it shows at the start and not at the first call
-  if (code !== undefined) rightsOfHost({ open: code.open });
+  if (code !== undefined) rightsOfHost({ open: code.open, appRights: code.appRights });
   const guard = storeGuard(storeBudget(options.storeBudgetMs), options.storeClock);
   const store = guardedStore(options.store, guard);
   const subjectOf = options.subjectOf ?? accessSubjectOf;
@@ -649,7 +649,7 @@ export function createAppEngine(options: AppsHostOptions): AppEngine {
     const others = (saved?.records ?? []).filter(isSaved).flatMap((record) => (reader ? (record.live?.manifest ?? []) : record.manifest));
     const apps = [...inFolders, ...others].filter((app) => app.identity.name !== name);
     return (manifest) => {
-      const problems = checkApp(manifest, { source, apps, open: code?.open }).problems.map(({ pointer, message, code }) => ({ pointer, message, code }));
+      const problems = checkApp(manifest, { source, apps, open: code?.open, appRights: code?.appRights }).problems.map(({ pointer, message, code }) => ({ pointer, message, code }));
       if (problems.length > 0) return problems;
       if (manifest.identity.name !== name) return [{ pointer: "/identity/name", message: "The app keeps its name. Save a new app for a new name." }];
       return check?.(manifest, workspace) ?? [];
@@ -1016,7 +1016,8 @@ export function createAppEngine(options: AppsHostOptions): AppEngine {
       const rights = manifest.needs.rights ?? [];
       return asApp(name, () =>
         observedCode(writes, async (): Promise<AppsCallAnswer | AppRefusal> => {
-          const scope: AppScope = { workspace, rights: writes ? rights : readRights(rights), calls: part.calls, open: code.open };
+          const { appRights = DEFAULT_APP_RIGHTS, open } = code;
+          const scope: AppScope = { workspace, rights: writes ? rights : appRights.readRights(rights), calls: part.calls, open, appRights };
           try {
             const factory = await guard("code", () => code.load({ workspace, name }, part));
             const run = (signal: AppCallContext["signal"]): Promise<unknown> => runAppProcedure(procedureOfFactory(factory), input, scope, { ...context, ...(signal === undefined ? {} : { signal }), ...(principal === undefined ? {} : { principal }) });

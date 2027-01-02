@@ -1,7 +1,7 @@
 // A change of the set of workspaces: make, join and remove, with each grant of a join pending until its approval.
 import { describe, expect, it } from "vitest";
 import { modelProblems } from "@procedures/access/workspaces";
-import { applyWorkspaceChange, canAccess, canRead, decideWorkspaceChange, grantApprovalGaps, isRoleId, parseModel, parseWorkspaceChange, pendingProblems, proposeWorkspaceChange, reach, removedProblems, workspaceChangeProblems, workspaceChangeState, type PendingModel, type WorkspaceChange, type WorkspaceChangeRequest } from "./index.js";
+import { applyWorkspaceChange, canAccess, canRead, decideWorkspaceChange, grantApprovalGaps, isRoleId, parseModel, parseWorkspaceChange, pendingProblems, proposeWorkspaceChange, reach, removedProblems, rightsChangeOf, workspaceChangeProblems, workspaceChangeState, type PendingModel, type WorkspaceChange, type WorkspaceChangeRequest } from "./index.js";
 
 const MODEL: PendingModel = {
   people: [
@@ -316,6 +316,33 @@ describe("a member change", () => {
     expect(workspaceChangeProblems(MODEL, member({ workspace: "east", person: "cy", role: "member" }))).toEqual([`"east" is not a workspace.`]);
     expect(workspaceChangeProblems(MODEL, member({ person: "cy", role: "member", title: "North" }))).toEqual(["a member change has no title, sides or access."]);
     expect(workspaceChangeProblems(MODEL, request({ kind: "make", workspace: "east", title: "East", person: "cy" }))).toEqual(["only a member change has a person or a role."]);
+  });
+
+  it("clears the priority and the home of a person that leaves, and keeps each field that the package does not read", () => {
+    const placed = {
+      ...MODEL,
+      people: MODEL.people.map((person) => (person.id === "bo" ? { ...person, home: "north", color: "blue" } : person)),
+      workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "north" ? { ...workspace, priority: "bo", color: "green" } : workspace)),
+    };
+    const leave = member({ person: "bo", role: "none" });
+    expect(workspaceChangeProblems(placed, leave)).toEqual([]);
+    const after = applyWorkspaceChange(placed, leave);
+    const north = after.workspaces.find((one) => one.id === "north");
+    expect(north).not.toHaveProperty("priority");
+    expect(north).toMatchObject({ color: "green" });
+    expect(after.people.find((one) => one.id === "bo")).not.toHaveProperty("home");
+    expect(after.people.find((one) => one.id === "bo")).toMatchObject({ color: "blue" });
+  });
+
+  it("keeps the place of a member whose role changes", () => {
+    const after = applyWorkspaceChange(MODEL, member({ person: "ann", role: "member" }));
+    expect(after.workspaces.find((one) => one.id === "north")?.members.map((one) => one.person)).toEqual(["ann", "bo"]);
+  });
+
+  it("gives a member change as the change of the access engine, and no other kind", () => {
+    expect(rightsChangeOf(member({ person: "bo", role: "reader" }))).toEqual({ kind: "member.set", workspace: "north", person: "bo", role: "reader" });
+    expect(rightsChangeOf(member({ person: "bo", role: "none" }))).toEqual({ kind: "member.remove", workspace: "north", person: "bo" });
+    expect(rightsChangeOf(request({ kind: "make", workspace: "east" }))).toBeUndefined();
   });
 
   it("reads a member change back from its document", () => {

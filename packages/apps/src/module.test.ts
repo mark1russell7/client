@@ -6,9 +6,10 @@
 import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { Client, createProcedure, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod, PURE_EFFECTS } from "@procedures/client";
 import { ProcedureServer } from "@procedures/client/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { HEALTH, HOST_PROCEDURES } from "../test/code-samples.js";
 import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { APP_FAMILIES } from "./families.js";
@@ -166,6 +167,42 @@ describe("the limits of apps.applyChanges", () => {
       manifest: null,
       problems: [{ pointer: "/changes", message: `The manifest after the changes is too large. At "/operations/1/reads": This part has ${APP_LIST_LIMIT + 1} items. The limit is ${APP_LIST_LIMIT}.` }],
     });
+  });
+});
+
+/** A procedure that a package adds after the release of this package. Its metadata carries its right. */
+const added = createProcedure()
+  .path(["datastore", "fern"])
+  .input(z.object({}))
+  .output(z.unknown())
+  .meta({ description: "A new read", appRight: "tables.read", effects: PURE_EFFECTS })
+  .handler(async () => null)
+  .build();
+
+describe("a new procedure that carries its right", () => {
+  const withAdded = createRegistry(appsModule);
+  withAdded.register(added);
+  const callAdded = async <T>(name: string, input: unknown): Promise<T> => (await outputValue(await invokePath(["apps", name], input, { registry: withAdded }), ["apps", name])) as T;
+  const code = { ...HEALTH, needs: { ...HEALTH.needs, rights: ["workflows.read", "tables.read"] }, procedures: HEALTH.procedures!.map((one) => ({ ...one, calls: [...one.calls, "datastore.fern"] })) };
+
+  it("is in its family, with no change of the list of this package", async () => {
+    const { families } = await callAdded<AppsFamiliesOutput>("families", {});
+    expect(families.find((family) => family.name === "tables")!.procedures.at(-1)).toMatchObject({ name: "datastore.fern", right: "tables.read", served: true, description: "A new read" });
+    expect((await callAdded<AppsRightsOfCallOutput>("rightsOfCall", { needs: { rights: ["tables.read"] }, callerRights: ["tables.read"] })).procedures).toContain("datastore.fern");
+    expect((await callAdded<AppsRightsOfCallOutput>("rightsOfCall", { needs: { rights: ["tables.write"] }, callerRights: ["tables.write"] })).procedures).not.toContain("datastore.fern");
+  });
+
+  it("is a call that a manifest can name, and a registry without it refuses the call", async () => {
+    expect(await callAdded<AppCheck>("check", { manifest: code })).toEqual({ ok: true, problems: [] });
+    expect((await call<AppCheck>("check", { manifest: code })).problems.map((problem) => problem.message)).toContain('No right of an app gives "datastore.fern".');
+  });
+
+  it("has no name for a caller to whom the host does not expose it", async () => {
+    const server = new ProcedureServer({ registry: withAdded, expose: (path) => path[0] === "apps" });
+    server.registerFromRegistry();
+    const response = await server.handle({ id: "1", method: pathToMethod(["apps", "rightsOfCall"]), payload: { needs: { rights: ["tables.read"] }, callerRights: ["tables.read"] }, metadata: {} });
+    expect((response.payload as AppsRightsOfCallOutput).procedures).toContain("datastore.rows");
+    expect(JSON.stringify(response.payload)).not.toContain("datastore.fern");
   });
 });
 

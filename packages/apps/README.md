@@ -157,7 +157,9 @@ The check reads only what the manifest says. A handler can do other calls when i
 
 An app calls typed procedures of the platform. `APP_FAMILIES` is the one list of these procedures, and it gives the right that each procedure needs. A right has the form `<family>.<level>`.
 
-The list and the check of a call are in the entry `@procedures/access/app-rights`. This package exports them too, and it has no copy.
+Each of these procedures also carries its right in the field `appRight` of its metadata, and the rules are in the entry `@procedures/access/app-rights`. Thus the procedures `apps.check`, `apps.families` and `apps.rightsOfCall` also know each procedure of the registry that carries a right.
+
+`appRightsOf(procedures)` gives the same rules to a host. A host with its own procedures gives them to the engine in `appRights`.
 
 | Family | Rights | Procedures |
 | --- | --- | --- |

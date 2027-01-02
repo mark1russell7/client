@@ -130,8 +130,30 @@ describe("the procedures access.people.*", () => {
 
   it("refuses a bad input before the guard", async () => {
     const { call } = setup(caller("ada"));
-    await expect(call("member.set", { workspace: "lab", person: "dot", role: "admin" })).rejects.toThrow();
+    await expect(call("member.set", { workspace: "lab", person: "dot", role: "" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     await expect(call("grant.set", { from: "lab", to: "vault", access: [] })).rejects.toThrow();
+  });
+
+  it("gives a member a role that the model defines, and refuses a role that no one defines", async () => {
+    const { state, call } = setup(caller("ada"));
+    const given = { workspace: "lab", person: "dot", role: "auditor" };
+    await expect(call("member.set", given)).rejects.toMatchObject({ refusal: "model", code: "FORBIDDEN", problems: [expect.stringContaining("auditor")] });
+    await call("role.set", { workspace: "lab", role: { id: "auditor", title: "Auditor", rights: ["read"], workspaces: ["lab"] } });
+    expect(await call("check", { kind: "member.set", ...given })).toMatchObject({ ok: true, changed: true });
+    expect(await call("member.set", given)).toMatchObject({ changed: true, event: { type: "access.member.set", change: { role: "auditor" } } });
+    expect(memberships(state.model, "dot").get("lab")).toBe("auditor");
+  });
+
+  it("removes a member that is the priority of the workspace and has the home there, and tells it", async () => {
+    const { state, call } = setup(caller("ada"));
+    state.model = { ...MODEL, people: MODEL.people.map((person) => (person.id === "ben" ? { ...person, home: "lab" } : person)), workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "lab" ? { ...workspace, priority: "ben" } : workspace)) };
+    const leaver = { workspace: "lab", person: "ben" };
+    expect(await call("check", { kind: "member.remove", ...leaver })).toEqual({ ok: true, changed: true, workspace: "lab", right: "admin", cleared: ["priority", "home"] });
+    const output = await call<PeopleChangeOutput>("member.remove", leaver);
+    expect(output.event).toMatchObject({ type: "access.member.remove", before: { person: "ben", role: "member" }, cleared: ["priority", "home"] });
+    expect(state.commits[0]?.event).toEqual(output.event);
+    expect(state.model.workspaces[0]).not.toHaveProperty("priority");
+    expect(state.model.people.some((person) => person.home !== undefined)).toBe(false);
   });
 
   it("defines a role, changes it and removes it, each with its event", async () => {

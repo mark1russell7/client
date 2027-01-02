@@ -12,7 +12,7 @@
  * - `apps.checkInstructions` checks a text of instructions that has no manifest.
  * - `apps.nextSteps` gives two or three changes that a person can ask an agent for, with no call of a model.
  *
- * Each procedure writes nothing. `apps.families` reads the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems, gaps or extra needs.
+ * Each procedure writes nothing. `apps.families`, `apps.check` and `apps.rightsOfCall` read the registry of the call, and the others read nothing. Each call has a span, a duration and a count of problems, gaps or extra needs.
  */
 
 import * as z from "zod";
@@ -33,7 +33,7 @@ import { appOfArtifact, type ArtifactApp } from "./artifact.js";
 import { applyAppChanges, diffApps, readAppDoc, type AppChange, type AppChangeProblem } from "./changes.js";
 import { checkApp, describeApp, type AppNode } from "./check.js";
 import { AppsError } from "./errors.js";
-import { proceduresOfRights, rightsOfCall, servedFamilies, type ServedFamily } from "./families.js";
+import { appRightsOf, rightsOfCall, servedFamilies, type AppRights, type ServedFamily } from "./families.js";
 import { APP_CHANGE_LIMIT, APP_LIST_LIMIT, sizeProblem } from "./size.js";
 import { checkNeeds, extraCount, type NeedsCheck } from "./needs.js";
 import { MAX_NEXT_STEPS, nextSteps, type NextStep } from "./next-steps.js";
@@ -356,10 +356,23 @@ export interface AppsCheckNeedsInput {
 // Handlers
 // =============================================================================
 
+/**
+ * This function gives the rights of an app for the registry of a call: the list of this package, and the right that each
+ * procedure of the registry carries. A procedure that the host does not expose to the caller adds no name.
+ */
+async function rightsIn(ctx: ProcedureContext | undefined): Promise<AppRights> {
+  const registry = ctx?.registry ?? PROCEDURE_REGISTRY;
+  // A lazy registry loads each package first, as for `procedure.manifest`
+  await loadAllIn(registry);
+  const expose = ctx?.expose;
+  return appRightsOf(registry.getAll().filter((procedure) => expose === undefined || expose(procedure.path)));
+}
+
 /** The handler of `apps.check`. */
-export function appsCheck(input: AppsCheckInput): Promise<AppCheck> {
-  return observed("apps.check", (note) => {
-    const result = checkApp(input.manifest, { apps: input.apps ?? [], source: input.source, open: input.open === undefined ? undefined : new Set(input.open) });
+export function appsCheck(input: AppsCheckInput, ctx?: ProcedureContext): Promise<AppCheck> {
+  return observed("apps.check", async (note) => {
+    const appRights = await rightsIn(ctx);
+    const result = checkApp(input.manifest, { apps: input.apps ?? [], source: input.source, open: input.open === undefined ? undefined : new Set(input.open), appRights });
     note({ "apps.ok": result.ok, "apps.problem.count": result.problems.length });
     countProblems("apps.check", result.problems.map((found) => found.code));
     return result;
@@ -398,20 +411,19 @@ export function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>
 export function appsFamilies(_input: unknown, ctx?: ProcedureContext): Promise<AppsFamiliesOutput> {
   return observed("apps.families", async (note) => {
     const registry = ctx?.registry ?? PROCEDURE_REGISTRY;
-    // A lazy registry loads each package first, as for `procedure.manifest`
-    await loadAllIn(registry);
-    const families = servedFamilies(describeRegistry(registry, ctx?.expose === undefined ? {} : { expose: ctx.expose }).procedures);
+    const appRights = await rightsIn(ctx);
+    const families = servedFamilies(describeRegistry(registry, ctx?.expose === undefined ? {} : { expose: ctx.expose }).procedures, appRights);
     const procedures = families.flatMap((family) => family.procedures);
     note({ "apps.family.count": families.length, "apps.procedure.count": procedures.length, "apps.procedure.served": procedures.filter((procedure) => procedure.served).length });
     return { families };
   });
 }
 
-/** The handler of `apps.rightsOfCall`. */
-export function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRightsOfCallOutput> {
-  return observed("apps.rightsOfCall", (note) => {
+/** The handler of `apps.rightsOfCall`. The rights that the procedures of the registry carry count too. */
+export function appsRightsOfCall(input: AppsRightsOfCallInput, ctx?: ProcedureContext): Promise<AppsRightsOfCallOutput> {
+  return observed("apps.rightsOfCall", async (note) => {
     const rights = rightsOfCall({ rights: input.needs.rights ?? [] }, input.callerRights);
-    const procedures = proceduresOfRights(rights);
+    const procedures = (await rightsIn(ctx)).proceduresOfRights(rights);
     note({ "apps.need.count": input.needs.rights?.length ?? 0, "apps.right.count": rights.length, "apps.procedure.count": procedures.length });
     return { rights, procedures };
   });
@@ -504,9 +516,10 @@ const appsCheckProcedure = createProcedure()
     args: ["manifest"],
     shorts: {},
     output: "json",
-    effects: PURE_EFFECTS,
+    effects: REGISTRY_READ_EFFECTS,
+    appRight: "apps.read",
   })
-  .handler(async (input: AppsCheckInput) => (await appsCheck(input)) as z.infer<typeof AppsCheckOutputSchema>)
+  .handler(async (input: AppsCheckInput, ctx?: ProcedureContext) => (await appsCheck(input, ctx)) as z.infer<typeof AppsCheckOutputSchema>)
   .build();
 
 const appsDescribeProcedure = createProcedure()
@@ -520,6 +533,7 @@ const appsDescribeProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: PURE_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: AppsDescribeInput) => (await appsDescribe(input)) as z.infer<typeof AppsDescribeOutputSchema>)
   .build();
@@ -535,6 +549,7 @@ const appsOfArtifactProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: PURE_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: AppsOfArtifactInput) => (await appsOfArtifact(input)) as unknown as z.infer<typeof AppsOfArtifactOutputSchema>)
   .build();
@@ -550,6 +565,7 @@ const appsFamiliesProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: REGISTRY_READ_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: unknown, ctx?: ProcedureContext) => (await appsFamilies(input, ctx)) as z.infer<typeof AppsFamiliesOutputSchema>)
   .build();
@@ -564,9 +580,10 @@ const appsRightsOfCallProcedure = createProcedure()
     args: ["needs"],
     shorts: {},
     output: "json",
-    effects: PURE_EFFECTS,
+    effects: REGISTRY_READ_EFFECTS,
+    appRight: "apps.read",
   })
-  .handler(async (input: AppsRightsOfCallInput) => (await appsRightsOfCall(input)) as z.infer<typeof AppsRightsOfCallOutputSchema>)
+  .handler(async (input: AppsRightsOfCallInput, ctx?: ProcedureContext) => (await appsRightsOfCall(input, ctx)) as z.infer<typeof AppsRightsOfCallOutputSchema>)
   .build();
 
 const appsCheckNeedsProcedure = createProcedure()
@@ -580,6 +597,7 @@ const appsCheckNeedsProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: PURE_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: z.infer<typeof AppsCheckNeedsInputSchema>) => (await appsCheckNeeds(input as AppsCheckNeedsInput)) as unknown as z.infer<typeof AppsCheckNeedsOutputSchema>)
   .build();
@@ -595,6 +613,7 @@ const appsDiffProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: PURE_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: AppsDiffInput) => (await appsDiff(input)) as unknown as z.infer<typeof AppsDiffOutputSchema>)
   .build();
@@ -610,6 +629,7 @@ const appsApplyChangesProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: PURE_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: AppsApplyChangesInput) => (await appsApplyChanges(input)) as unknown as z.infer<typeof AppsApplyChangesOutputSchema>)
   .build();
@@ -625,6 +645,7 @@ const appsCheckInstructionsProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: PURE_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: AppsCheckInstructionsInput) => appsCheckInstructions(input))
   .build();
@@ -640,6 +661,7 @@ const appsNextStepsProcedure = createProcedure()
     shorts: {},
     output: "json",
     effects: PURE_EFFECTS,
+    appRight: "apps.read",
   })
   .handler(async (input: AppsNextStepsInput) => (await appsNextSteps(input)) as unknown as z.infer<typeof AppsNextStepsOutputSchema>)
   .build();
