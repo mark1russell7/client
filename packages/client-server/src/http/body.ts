@@ -18,10 +18,12 @@ export type BodyRead = { readonly text: string } | BodyFault;
 export type BytesRead = { readonly bytes: Buffer } | BodyFault;
 
 /**
- * This function reads the body of a request, up to `max` bytes. It does not throw. After the limit, it keeps no byte and drops the
- * rest, so the client gets the answer of the handler and no reset of the connection.
+ * This function reads the body of a request, up to `max` bytes. A fault of the request is a result, not an error. After the limit,
+ * it keeps no byte and drops the rest, so the client gets the answer of the handler and no reset of the connection.
+ * It throws a `RangeError` for a `max` that is not a number of 0 or more, because such a limit stops no body.
  */
 export function readBytes(req: IncomingMessage, max: number): Promise<BytesRead> {
+  if (typeof max !== "number" || !(max >= 0)) throw new RangeError(`The limit of a body is a number of 0 or more, not ${String(max)}`);
   // A request that ended before gives no event, so a wait has no end.
   if (req.readableEnded || req.destroyed) return Promise.resolve({ error: "the body was read before" });
   return new Promise((resolve) => {

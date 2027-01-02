@@ -111,6 +111,31 @@ describe("the kept body of a forward", () => {
   });
 });
 
+describe("a request whose body is not there", () => {
+  it("gives nothing for a body to keep when the request ended or closed before", async () => {
+    const ended = bodyOf();
+    ended.end("ab");
+    ended.resume();
+    await once(ended, "end");
+    expect(await keepBody(ended).whole()).toBeUndefined();
+    const closed = bodyOf();
+    closed.destroy();
+    await once(closed, "close");
+    expect(await keepBody(closed).whole()).toBeUndefined();
+  });
+
+  it("throws for a limit that is not a number of 0 or more", async () => {
+    for (const max of [Number.NaN, -1, undefined, "10"]) {
+      expect(() => readBytes(bodyOf(), max as number), String(max)).toThrow(RangeError);
+      await expect(readBody(bodyOf(), max as number), String(max)).rejects.toThrow(RangeError);
+    }
+    const empty = bodyOf();
+    const read = readBytes(empty, 0);
+    empty.end();
+    expect(await read).toEqual({ bytes: Buffer.alloc(0) });
+  });
+});
+
 describe("the check of a stale connection", () => {
   /** This function sends one request and gives its error, or `undefined` for an answer, and the result of the check. */
   async function ask(port: number, agent: Agent): Promise<{ readonly error: Error | undefined; readonly stale: boolean }> {
@@ -172,6 +197,26 @@ describe("the limit of the time to connect", () => {
     limitConnect(upstream, 5);
     const [error] = (await once(upstream, "error")) as [Error];
     expect(error.message).toBe("no connection in 5 ms");
+  });
+
+  it("does not end a send whose socket was there before the call, or that waits for a socket of its agent", async () => {
+    const port = await listen(createServer((_req, res) => void setTimeout(() => res.end("ok"), 60)));
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    stops.push(() => agent.destroy());
+    const first = request({ port, host: "127.0.0.1", agent });
+    const second = request({ port, host: "127.0.0.1", agent });
+    limitConnect(second, 20);
+    const answers = [first, second].map((upstream) => once(upstream, "response") as Promise<[IncomingMessage]>);
+    first.end();
+    second.end();
+    await once(first, "socket");
+    if (first.socket!.connecting) await once(first.socket!, "connect");
+    limitConnect(first, 20);
+    for (const answer of answers) {
+      const [message] = await answer;
+      expect(message.statusCode).toBe(200);
+      message.resume();
+    }
   });
 
   it("does not end a slow answer of an open connection, new or kept", async () => {

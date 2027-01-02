@@ -14,6 +14,7 @@
  */
 
 import type { ClientRequest, IncomingMessage } from "node:http";
+import type { Socket } from "node:net";
 
 /** The default size of the largest body that `keepBody` keeps, in bytes: 1 MiB. */
 export const FORWARD_RETRY_BODY_MAX: number = 1024 * 1024;
@@ -29,10 +30,15 @@ export interface KeptBody {
   readonly drop: () => void;
 }
 
-/** This function keeps the chunks of the body of a request, up to `max` bytes. Call it before the first read of the body. */
+/**
+ * This function keeps the chunks of the body of a request, up to `max` bytes. Call it before the first read of the body.
+ * For a request that ended or closed before the call, `whole` gives `undefined`.
+ */
 export function keepBody(req: IncomingMessage, max: number = FORWARD_RETRY_BODY_MAX): KeptBody {
   let chunks: Buffer[] | undefined = [];
   let size = 0;
+  // A request that ended before gives no event, so a wait has no end.
+  const over = req.readableEnded || req.destroyed;
   req.on("data", (chunk: Buffer) => {
     size += chunk.length;
     if (size > max) chunks = undefined;
@@ -44,7 +50,7 @@ export function keepBody(req: IncomingMessage, max: number = FORWARD_RETRY_BODY_
   });
   return {
     whole: async () => {
-      if (chunks === undefined) return undefined;
+      if (over || chunks === undefined) return undefined;
       // The end of the first send paused the request, and the rest of its body can be on its way.
       req.resume();
       return (await ended) ? chunks : undefined;
@@ -64,13 +70,18 @@ export function staleCheck(upstream: ClientRequest): (error: Error) => boolean {
   return (error) => upstream.reusedSocket && (error as NodeJS.ErrnoException).code === "ECONNRESET" && upstream.socket?.bytesRead === before;
 }
 
-/** This function destroys a send whose connection does not open in `ms` milliseconds. A send on an open connection has no limit. */
+/**
+ * This function destroys a send whose connection does not open in `ms` milliseconds. The time starts when the send gets a socket
+ * that is not open. A send on an open connection has no limit, and a send that waits for a socket of its agent has none.
+ */
 export function limitConnect(upstream: ClientRequest, ms: number = FORWARD_RETRY_CONNECT_MS): void {
-  const timer = setTimeout(() => upstream.destroy(new Error(`no connection in ${String(ms)} ms`)), ms);
-  const stop = (): void => clearTimeout(timer);
-  upstream.once("socket", (socket) => {
-    if (socket.connecting) socket.once("connect", stop);
-    else stop();
-  });
-  upstream.once("close", stop);
+  const watch = (socket: Socket): void => {
+    if (!socket.connecting) return;
+    const timer = setTimeout(() => upstream.destroy(new Error(`no connection in ${String(ms)} ms`)), ms);
+    const stop = (): void => clearTimeout(timer);
+    socket.once("connect", stop);
+    upstream.once("close", stop);
+  };
+  if (upstream.socket) watch(upstream.socket);
+  else upstream.once("socket", watch);
 }
