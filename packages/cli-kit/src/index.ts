@@ -20,6 +20,10 @@ export {
   type ProcedureCliOptions,
   type ProcedureCliRunOptions,
 } from "./cli.js";
+export { DEFAULT_CLOSE_MS, DEFAULT_STOP_MS, runMain, type MainProcess, type RunMainOptions } from "./main.js";
+export { StopSignalError, type StopSignal } from "./stop-signal.js";
+export { errorText } from "./error-text.js";
+export { CLI_KIT_SCOPE, CLI_RUN_ATTRIBUTES, CLI_RUN_DURATION, CLI_RUN_FAILED, FAILED_RESULT_TYPE, USAGE_ERROR_TYPE } from "./telemetry.js";
 export {
   findChildren,
   findGlobalFlag,

@@ -11,11 +11,11 @@ The home of command-line arguments. The flags come from the input schemas, and t
 ## A program in five lines
 
 ```ts
-import { createProcedureCli } from "@procedures/cli-kit";
+import { createProcedureCli, runMain } from "@procedures/cli-kit";
 import { registry } from "./procedures.js";
 
 const cli = createProcedureCli({ name: "tool", version: "1.0.0", procedures: registry });
-process.exitCode = await cli.run(process.argv.slice(2));
+await runMain(cli);
 ```
 
 The program gives these functions for each procedure:
@@ -31,6 +31,46 @@ The program gives these functions for each procedure:
 - A value `@<file>` is the text of the file, for example `--body @notes.md` or `--data @input.json`. A value `@@<text>` is the text `@<text>`.
 - In a terminal, the program asks for each necessary argument that is missing. It does not ask with `--no-input` or when the environment variable `CI` is set. It also does not ask when `meta.interactive` is `false`.
 - The exit code is 1 for an unknown command, an invalid input and an error. A result with `success: false`, or with an `exitCode` that is not 0, also gives 1. `usageExitCode` gives another code to an unknown command and to an invalid input.
+
+## The start and the stop
+
+`runMain(cli, options)` starts the command line of the process, and sets `process.exitCode`.
+
+- The first `SIGINT` (Ctrl+C) or `SIGTERM` aborts the signal of the command, so the command can clean up. The exit code is then 130 or 143.
+- A command that ends well after the signal keeps the exit code 0.
+- A second signal ends the process at once. A process that is alive 10 seconds after the first signal also ends. `stopMs` changes this time.
+- `close` starts after the run, also after an error. Use it to flush the telemetry. Its time limit is `closeMs`, and the default is 5 seconds.
+- `argv`, `signal` and `telemetry` change the command line, the abort and the telemetry of the run.
+
+`cli.run(argv, { signal })` starts one command line and gives its exit code. It has no handler of a signal and does not change the process.
+
+```ts
+await runMain(cli, { close: () => telemetry.shutdown() });
+```
+
+### The text of an error
+
+The text has the message, the code and each cause of the error. The second line has the flag `retryable` of the error and the id of the trace, when there is one:
+
+```text
+Error: The daemon gave no answer (UNAVAILABLE): connect ECONNREFUSED 127.0.0.1:4730
+  retryable: yes, trace: 4bf92f3577b34da6a3ce929d0e0e4736
+```
+
+`errorText(error)` gives this text to a program that prints its errors on its own.
+
+### The telemetry of a run
+
+With an SDK of OpenTelemetry, `runMain()` gives these signals. `cli.run()` gives them only with `telemetry: true`, because its host can have its own span.
+
+| Signal | What it has |
+| --- | --- |
+| A root span with the name of the program | `process.executable.name`, `cli.command`, `process.exit.code`, and `error.type` for a failure. The span of the call is below it. |
+| The histogram `cli.run.duration`, in seconds | `process.executable.name`, and `error.type` for a failure. |
+| The log record `cli.run.failed` | `error.type` and the trace link. |
+
+- `error.type` is the code or the class of the error, `USAGE` for a wrong command line, or `FAILED_RESULT` for a failed result.
+- No signal has an argument, an input or the text of an error.
 
 ## The options
 

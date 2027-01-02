@@ -10,20 +10,25 @@
 import { readFileSync } from "node:fs";
 import {
   Client,
+  ClientError,
   LocalTransport,
   ProcedureRegistry,
   pathToKey,
   pathToMethod,
   type AnyProcedure,
+  type Interceptor,
   type Method,
 } from "@procedures/client";
 import { errorMessage } from "@mark1russell7/text";
+import { errorText } from "./error-text.js";
 import { findChildren, parseCommandLine, type GlobalFlag, type Globals, type ParseProblem } from "./args.js";
 import { askMissing, canAsk, missingFields, processTerminal, terminalAsker, type Asker, type Terminal } from "./ask.js";
 import { failureOf } from "./failure.js";
 import { fieldsOf, resultFieldsOf, type CLIMeta, type CommandLike } from "./fields.js";
 import { formatOutput, plainPrint, type OutputFormat, type Print } from "./format.js";
 import { generateHelp, groupHelp, programHelp, validationMessage } from "./help.js";
+import { StopSignalError } from "./stop-signal.js";
+import { FAILED_RESULT_TYPE, observedRun, typeOfError, USAGE_ERROR_TYPE, type RunFacts } from "./telemetry.js";
 
 /** The global flags of each program of `createProcedureCli()`. The option `globals` adds more. */
 export const STANDARD_GLOBAL_FLAGS: readonly GlobalFlag[] = [
@@ -134,6 +139,11 @@ export interface ProcedureCliOptions {
 export interface ProcedureCliRunOptions {
   /** The signal that aborts the call of the command. */
   signal?: AbortSignal | undefined;
+  /**
+   * When true, the run has a root span with the name of the program, a duration point, and a log record when it fails. The
+   * default is false, because a host can have its own span around the run. `runMain()` sets it.
+   */
+  telemetry?: boolean | undefined;
 }
 
 /** A program of `createProcedureCli()`. */
@@ -146,6 +156,7 @@ export interface ProcedureCli {
    * This function starts one command line (without the program name) and gives the exit code.
    * The exit code is 1 for an unknown command, an invalid input, an error or a failed result.
    * `usageExitCode` changes it for an unknown command and an invalid input. Else it is 0.
+   * A run that fails after a signal of `runMain()` gives the exit code of that signal.
    */
   run(argv: readonly string[], options?: ProcedureCliRunOptions): Promise<number>;
 }
@@ -170,9 +181,37 @@ function localClient(source: CommandSource): CliClient {
     registry = new ProcedureRegistry();
     for (const procedure of commandsOf(source)) registry.register(procedure as AnyProcedure);
   }
-  const client = new Client({ transport: new LocalTransport({ registry }) }).useRegistry(registry);
+  // The transport gives the message and the code of an error, as a remote call does. The real error also has its causes.
+  let thrown: unknown;
+  async function* watched(items: AsyncIterable<unknown>): AsyncGenerator<unknown, void, undefined> {
+    try {
+      yield* items;
+    } catch (error) {
+      thrown = error;
+      throw error;
+    }
+  }
+  const keepError: Interceptor = async ({ depth }, next) => {
+    if (depth > 0) return next();
+    try {
+      const output = await next();
+      return output.kind === "stream" ? { ...output, items: watched(output.items) } : output;
+    } catch (error) {
+      thrown = error;
+      throw error;
+    }
+  };
+  const client = new Client({ transport: new LocalTransport({ registry, interceptors: [keepError] }) }).useRegistry(registry);
   return {
-    stream: (method, payload, options) => client.stream(method, payload, options?.signal ? { signal: options.signal } : {}),
+    async *stream(method, payload, options) {
+      thrown = undefined;
+      try {
+        yield* client.stream(method, payload, options?.signal ? { signal: options.signal } : {});
+      } catch (error) {
+        if (error instanceof ClientError && thrown !== undefined) error.cause = thrown;
+        throw error;
+      }
+    },
   };
 }
 
@@ -196,7 +235,7 @@ async function* itemsOf(client: CliClient, method: Method, payload: unknown, opt
  * @example
  * ```ts
  * const cli = createProcedureCli({ name: "tool", version: "1.0.0", procedures: registry });
- * process.exitCode = await cli.run(process.argv.slice(2));
+ * await runMain(cli);
  * ```
  */
 export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
@@ -205,7 +244,8 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
   const globalFlags = mergeGlobals(options.globals ?? []);
   const readFile = options.readFile === false ? undefined : (options.readFile ?? ((path: string) => readFileSync(path, "utf8")));
 
-  const run = async (argv: readonly string[], runOptions: ProcedureCliRunOptions = {}): Promise<number> => {
+  /** This function starts one command line. It writes the command and the class of a failure to `facts`. */
+  const execute = async (argv: readonly string[], runOptions: ProcedureCliRunOptions, facts: RunFacts): Promise<number> => {
     const print = options.print ?? plainPrint();
     let code = 0;
     const fail = (message: string, hint?: string, exitCode = 1): void => {
@@ -214,7 +254,10 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
       code = exitCode;
     };
     /** A wrong command line: the message, the hint and the exit code of the option. */
-    const failUsage = (message: string, hint?: string): void => fail(message, hint, usageExitCode);
+    const failUsage = (message: string, hint?: string): void => {
+      facts.errorType = USAGE_ERROR_TYPE;
+      fail(message, hint, usageExitCode);
+    };
 
     try {
       const source = typeof options.procedures === "function" ? await options.procedures() : options.procedures;
@@ -225,6 +268,8 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
       const command = defaulted || path.length === 0 ? name : `${name} ${path.join(" ")}`;
       // The help with the flags of the command. In a program with more commands, the plain --help lists the commands.
       const helpCommand = defaulted && commands.length > 1 ? `${name} ${path.join(" ")}` : command;
+
+      if (procedure) facts.command = pathToKey(path);
 
       // An unknown command is the first problem to report
       if (path.length > 0 && !procedure) {
@@ -239,6 +284,7 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         options.onProblems?.(parsed.problems, path);
         for (const error of parsed.errors) print.error(error);
         print.info(`Run '${helpCommand} --help' for the options.`);
+        facts.errorType = USAGE_ERROR_TYPE;
         return usageExitCode;
       }
 
@@ -375,12 +421,24 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
         throw error;
       }
       if (failure !== undefined) {
+        facts.errorType = FAILED_RESULT_TYPE;
         fail(`${command} failed: ${failure}`);
       }
     } catch (error) {
-      fail(`Error: ${errorMessage(error)}`);
+      facts.errorType = typeOfError(error);
+      fail(errorText(error));
     }
     return code;
+  };
+
+  const run = async (argv: readonly string[], runOptions: ProcedureCliRunOptions = {}): Promise<number> => {
+    const facts: RunFacts = {};
+    const ended = async (): Promise<number> => {
+      const code = await execute(argv, runOptions, facts);
+      const reason: unknown = runOptions.signal?.reason;
+      return code !== 0 && reason instanceof StopSignalError ? reason.exitCode : code;
+    };
+    return runOptions.telemetry === true ? observedRun(name, facts, ended) : ended();
   };
 
   return { name, globals: globalFlags, run };
