@@ -38,7 +38,7 @@ export const readJobs = <T extends JobFile>(folder: string): T[] =>
     .map((name) => JSON.parse(readFileSync(join(folder, name), "utf8")) as T);
 
 /** The reason of a skip of a child over its time limit. */
-const OVER_LIMIT = /^took more than \d+ ms$/;
+export const OVER_LIMIT = /^took more than \d+ ms$/;
 
 /** This function gives the faults of the data of a run: a skip, too few jobs or an absent case. */
 export function dataFaults(cases: readonly string[], jobs: readonly JobFile[]): RunFault | undefined {

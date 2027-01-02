@@ -123,10 +123,16 @@ describe("the capacity laws of live queries", () => {
     expect(rungValues(made.law).at(-1)!.load).toBe(rateOf(10_000_000));
   }, 60_000);
 
-  it("still fails for a skip of a different rung", () => {
-    const { cases, jobs: ran, unrun } = lawData(skips("websocket-1000000-100", "took more than 120000 ms"));
+  it.each(["websocket-1000000-100", "websocket-100000000-100"])("still fails for a child over its time limit: %s", (id) => {
+    const { cases, jobs: ran, unrun } = lawData(skips(id, "took more than 120000 ms"));
     expect(unrun).toEqual([]);
     expect(dataFaults(cases, ran)).toMatchObject({ outcome: "block" });
+  });
+
+  it("still fails for a skip of a different rung", () => {
+    const { unrun, cases, jobs: ran } = lawData(skips("websocket-1000000-100", "a write was 1001 ms late"));
+    expect(unrun).toEqual([]);
+    expect(dataFaults(cases, ran)).toBeDefined();
   });
 
   it("has four laws for each strategy, and refuses a record with no values", () => {

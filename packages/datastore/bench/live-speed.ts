@@ -15,7 +15,7 @@ import type { GateRecordCase, PairedTime } from "@mark1russell7/rigor-bench";
 import { quantile, quantileInterval } from "@mark1russell7/rigor-statistics";
 import { LIVE_STRATEGIES, type LiveStrategyName } from "../src/contract/live/reader.js";
 import { BUSY_RUNG, CASES, isTop, LIMIT_MS, parseCase, POLL_MS, rateOf, ROWS, USUAL_OPEN } from "./live-cases.js";
-import { dataFaults, makeLaw, unreadCases, type JobFile, type MadeLaw } from "./runs.js";
+import { OVER_LIMIT, dataFaults, makeLaw, unreadCases, type JobFile, type MadeLaw } from "./runs.js";
 
 /** The values that a child gives, in addition to its time. */
 export interface ChildValues {
@@ -106,12 +106,14 @@ export interface LawData {
 
 /**
  * This function takes the top rungs that a job skipped out of a run. Such a rung leaves each job, because the laws need
- * the same rungs from each computer. A skip of a different case stays, and `dataFaults` finds it.
+ * the same rungs from each computer. A skip of a different case stays, and `dataFaults` finds it. A child
+ * over its time limit gave no reason of its own, so it can be a deadlock. It stays too.
  */
 export function lawData(jobs: readonly LiveJob[]): LawData {
   const unrun = CASES.laws.filter(isTop).flatMap((id) => {
-    const reasons = jobs.flatMap(({ job, skipped }) => skipped.filter((skip) => skip.case === id).map(({ reason }) => `job ${job}: ${reason}`));
-    return reasons.length > 0 ? [{ case: id, reasons }] : [];
+    const skips = jobs.flatMap(({ job, skipped }) => skipped.filter((skip) => skip.case === id).map(({ reason }) => ({ job, reason })));
+    const reasons = skips.map(({ job, reason }) => `job ${job}: ${reason}`);
+    return skips.length > 0 && !skips.some(({ reason }) => OVER_LIMIT.test(reason)) ? [{ case: id, reasons }] : [];
   });
   const ran = (id: string): boolean => !unrun.some((item) => item.case === id);
   return {
