@@ -46,7 +46,7 @@ import { createSseTransport } from "./sse.js";
 import { createHttpTransport, requestCredentialsOf, type McpHttpTransport } from "./http.js";
 import { optionalMs } from "@procedures/client";
 import { createPrinter } from "@mark1russell7/text/print";
-import { createUntrustedEnvelopes, type UntrustedEnvelopes } from "../untrusted.js";
+import { createUntrustedEnvelopes, untrustedTagOf, type UntrustedEnvelopes } from "../untrusted.js";
 import { separateUntrusted } from "./untrusted-sites.js";
 import { taskStoreOf, taskSupportOn, withTaskSupport, type McpTaskStore } from "../tasks.js";
 import { SEARCH_LISTING_NAMES, callTarget, describeToolResult, searchListingTools, searchToolsResult, toolNotFound } from "./search-listing.js";
@@ -277,6 +277,8 @@ export class McpServerTransport implements ServerTransport {
       timeMs: optionalMs(options.streamLimits?.time, "streamLimits.time") ?? 30_000,
       bytes: limitOf("streamLimits.bytes", options.streamLimits?.bytes ?? MAX_STREAM_BYTES),
     };
+    // A wrong tag is an error of the start, not of the first result with an untrusted text
+    untrustedTagOf(options.untrusted ?? {});
     const tasks = taskStoreOf(options.tasks);
     this.taskStore = tasks?.store;
     this.ownsTaskStore = tasks?.owned ?? false;

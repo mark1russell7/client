@@ -6,8 +6,9 @@
  * block. The second block has the untrusted texts, each in an envelope:
  *
  * - A random id marks the start and the end of each envelope of one answer.
- * - The text cannot hold the name of the tag, in any case and with any dash or space. Thus a text
- *   cannot close its envelope and write instructions outside it.
+ * - The text cannot hold the name of the tag, in any case, with any dash or space, and with a
+ *   character that no reader sees. Thus a text cannot close its envelope and write instructions
+ *   outside it.
  * - The source of each text (a URL, a capture id, a date) gives the attributes of its envelope.
  * - A notice before the envelopes tells the model that the text is data, not instructions.
  *
@@ -15,14 +16,14 @@
  */
 
 import type { UntrustedText } from "@procedures/client";
-import { escapeRegExp } from "@mark1russell7/text";
+import { toText } from "./json.js";
 
 /** The default tag of an envelope. */
 export const DEFAULT_UNTRUSTED_TAG = "untrusted-content";
 
 /** The options of the envelopes of a host. */
 export interface UntrustedContentOptions {
-  /** The name of the tag, for example `"untrusted-web-content"`. Letters, digits and dashes. */
+  /** The name of the tag, for example `"untrusted-web-content"`. Letters, digits and dashes. Another name is an error. */
   tag?: string | undefined;
   /** The text before the envelopes. A function gets the tag and the id of the answer. */
   notice?: string | ((tag: string, id: string) => string) | undefined;
@@ -53,7 +54,29 @@ export interface UntrustedEnvelopes {
   text(texts: readonly UntrustedText[]): string;
 }
 
-const SEPARATORS = "\\s\\-‐‑‒–—";
+/**
+ * The characters that a reader can take for the dash of the tag: each dash and each space of
+ * Unicode, the characters that no reader sees, and the signs that look like a dash (the minus, the
+ * bullet and the modifier letter).
+ */
+const SEPARATORS = "\\s\\p{Pd}\\p{Cf}\\u2212\\u2043\\u02d7";
+
+/** The name of a tag: a letter first, then letters and digits, with single dashes between them. */
+const TAG_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/i;
+
+/** This function gives the tag of the envelopes of a host. A name that is not valid is an error, because its envelopes do not close. */
+export function untrustedTagOf(options: UntrustedContentOptions): string {
+  const tag = options.tag ?? DEFAULT_UNTRUSTED_TAG;
+  if (typeof tag !== "string" || !TAG_NAME.test(tag)) {
+    throw new TypeError(`The tag of the untrusted envelopes has letters and digits with single dashes between them, and starts with a letter: ${JSON.stringify(tag)} is not valid`);
+  }
+  return tag;
+}
+
+/** The pattern of one word of the tag. A reader does not see the `Cf` characters between its letters. */
+function wordPattern(word: string): string {
+  return [...word].join("\\p{Cf}*");
+}
 
 /** A random id of 8 hexadecimal digits. */
 function randomId(): string {
@@ -69,7 +92,15 @@ function attribute(value: string): string {
 
 /** The name of an attribute: only letters, digits, dashes and underscores. */
 function attributeName(name: string): string {
-  return name.replace(/[^A-Za-z0-9_-]/g, "_");
+  return name.replace(/[^A-Za-z0-9_-]/g, "_") || "_";
+}
+
+/** A name that no attribute has: a second equal name gets a number, so no value is lost. Case makes no difference in a tag. */
+function freeName(name: string, used: Set<string>): string {
+  let free = name;
+  for (let count = 2; used.has(free.toLowerCase()); count++) free = `${name}-${count}`;
+  used.add(free.toLowerCase());
+  return free;
 }
 
 /** The default notice before the envelopes. */
@@ -82,18 +113,20 @@ export function defaultUntrustedNotice(tag: string, id: string): string {
  * cannot know the id of its envelope.
  */
 export function createUntrustedEnvelopes(options: UntrustedContentOptions = {}, id: string = randomId()): UntrustedEnvelopes {
-  const tag = options.tag ?? DEFAULT_UNTRUSTED_TAG;
-  const words = tag.split(/[-_\s]+/).filter(Boolean).map(escapeRegExp);
-  const pattern = new RegExp(words.join(`[${SEPARATORS}]*`), "gi");
-  const separator = new RegExp(`[${SEPARATORS}]`, "g");
+  const tag = untrustedTagOf(options);
+  const words = tag.split("-").map(wordPattern);
+  // A tag of one word has no dash to change, so the change is at the bracket before it
+  const pattern = new RegExp(words.length > 1 ? words.join(`[${SEPARATORS}]*`) : `<(?=[/${SEPARATORS}]*${words[0]})`, "giu");
+  const separator = new RegExp(words.length > 1 ? `[${SEPARATORS}]` : "<", "gu");
   // The change keeps the length of the text, so the positions in it stay correct
-  const neutral = (text: string): string => text.replace(pattern, (match) => match.replace(separator, "_"));
+  const neutral = (text: string): string => text.replace(pattern, (match) => match.replace(separator, (char) => "_".repeat(char.length)));
   const notice = typeof options.notice === "function" ? options.notice(tag, id) : (options.notice ?? defaultUntrustedNotice(tag, id));
   const envelope = (text: UntrustedText): string => {
     const attributes = [`id="${id}"`];
+    const used = new Set(["id"]);
     for (const [name, value] of Object.entries(text.source ?? {})) {
       if (value === null || value === undefined || name === "id") continue;
-      attributes.push(`${attributeName(name)}="${attribute(String(value))}"`);
+      attributes.push(`${freeName(attributeName(name), used)}="${attribute(toText(value, "compact"))}"`);
     }
     return `<${tag} ${attributes.join(" ")}>\n${neutral(text.text)}\n</${tag} id="${id}">`;
   };
