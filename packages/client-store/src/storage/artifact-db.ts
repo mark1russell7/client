@@ -14,8 +14,10 @@
  *   fields is not an item: the storage does not read, count or delete it.
  * - An id can have each character. The storage escapes each character that the path grammar of
  *   the db refuses, as `~` and two hexadecimal digits for each UTF-8 byte.
+ * - An id with half of a surrogate pair has no UTF-8 bytes. The storage refuses it with a
+ *   `TypeError` with the code `VALIDATION_ERROR`.
  * - The storage cannot test a version: a write with an expected version rejects with a
- *   `TypeError` and changes nothing.
+ *   `TypeError` with the code `PRECONDITION_NOT_SUPPORTED`, and it changes nothing.
  * - A batch is a sequence of single writes, not one transaction.
  * - An error of the db gets a code of the store. The codes `unavailable` and
  *   `resource_exhausted` give `retryable: true`, so a `HybridStorage` keeps the write in its queue.
@@ -121,10 +123,14 @@ interface Envelope {
  *
  * @param id - The id of an item
  * @returns The segment of the document
- * @throws TypeError when the segment is longer than the limit of the db
+ * @throws TypeError when the segment is longer than the limit of the db, or the id has half of a surrogate pair
  */
 export function artifactDbSegment(id: string): string {
   if (id === "") return EMPTY_ID;
+  // The encoder writes each lone surrogate as U+FFFD: two ids would share one document
+  if (/\p{Surrogate}/u.test(id)) {
+    throw Object.assign(new TypeError("The id has half of a surrogate pair, so it has no UTF-8 bytes"), { code: "VALIDATION_ERROR", retryable: false });
+  }
   let out = "";
   for (const char of id) {
     if (PLAIN.test(char)) out += char;
@@ -148,7 +154,7 @@ export function artifactDbId(segment: string): string | undefined {
   const flush = (): boolean => {
     if (bytes.length === 0) return true;
     try {
-      out += new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
+      out += new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(new Uint8Array(bytes));
     } catch {
       return false;
     }
@@ -317,9 +323,10 @@ export class ArtifactDbStorage<T> implements CollectionStorage<T> {
     if (this.closed) throw new Error("The ArtifactDbStorage is closed");
   }
 
-  /** The error of a write with a precondition. */
+  /** The error of a write with a precondition, as `preconditionNotSupported()` of the client. This module imports nothing at run time. */
   private noVersions(): TypeError {
-    return new TypeError("ArtifactDbStorage cannot test an expected version: the db of an artifact page has no versions");
+    const error = new TypeError("The ArtifactDbStorage cannot test expectedVersion: the db of an artifact page has no versions");
+    return Object.assign(error, { code: "PRECONDITION_NOT_SUPPORTED", retryable: false });
   }
 
   /** The reference of the document of an id. */
