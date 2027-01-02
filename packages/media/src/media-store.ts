@@ -219,7 +219,7 @@ export type MediaStoreErrorCode =
   | "BAD_DOCUMENT"
   /** The bytes of a file do not have the SHA-256 of its id. The store dropped them. */
   | "BAD_HASH"
-  /** A chunk is outside the file, is empty, or overlaps bytes that the store has. */
+  /** A chunk is outside the file, is empty, overlaps bytes that the store has, or is over a limit of the chunks of one upload. */
   | "BAD_CHUNK"
   /** Two documents give two sizes to the bytes of one id. */
   | "SIZE_CONFLICT"

@@ -95,15 +95,17 @@ export const DEFAULT_MAX_EMBEDDED_BYTES = 65536;
  */
 export function embedMedia(document: MediaDocument, files: ReadonlyMap<string, Uint8Array>, options: EmbedOptions = {}): MediaDocument {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_EMBEDDED_BYTES;
-  let next = document;
+  const $media: Record<string, MediaEntry> = { ...document.$media };
+  let changed = false;
   for (const [id, bytes] of files) {
     if (!Object.hasOwn(document.$media, id)) continue;
     const entry = document.$media[id]!;
     if (entry.state === "linked" || entry.state === "embedded" || entry.size > maxBytes) continue;
     if (bytes.length !== entry.size) throw new RangeError(`The file ${id} has ${entry.size} bytes, but the bytes to embed are ${bytes.length}`);
-    next = withEntry(next, id, { ...base(entry), state: "embedded", base64: encodeBase64(bytes) });
+    $media[id] = { ...base(entry), state: "embedded", base64: encodeBase64(bytes) };
+    changed = true;
   }
-  return next;
+  return changed ? { $media, $data: document.$data } : document;
 }
 
 /** This function sets a file to `linked`: its bytes are at the http or https URL `url`. */
@@ -118,18 +120,20 @@ export function linkMedia(document: MediaDocument, id: string, url: string): Med
  * size gives `complete`, and a number between them gives `partial`. An embedded or linked file throws a `RangeError`.
  */
 export function withReceived(document: MediaDocument, id: string, received: number): MediaDocument {
-  const entry = entryOf(document, id);
+  return withEntry(document, id, receivedEntry(id, entryOf(document, id), received));
+}
+
+/**
+ * This function gives the entry of a stored file with the state of its count of bytes, by the rule of `withReceived()`.
+ * A loop over the files of a document puts these entries in one table, so its cost grows with the count of the files.
+ */
+export function receivedEntry(id: string, entry: MediaEntry, received: number): MediaEntry {
   if (!isStored(entry)) throw new RangeError(`The file ${id} is ${entry.state}, so the store does not count its bytes`);
   if (!Number.isSafeInteger(received) || received < 0 || received > entry.size) {
     throw new RangeError(`The count ${received} of the file ${id} is not an integer from 0 to its size ${entry.size}`);
   }
-  const next: MediaEntry =
-    received === 0
-      ? { ...base(entry), state: "pending" }
-      : received === entry.size
-        ? { ...base(entry), state: "complete" }
-        : { ...base(entry), state: "partial", received };
-  return withEntry(document, id, next);
+  if (received === 0) return { ...base(entry), state: "pending" };
+  return received === entry.size ? { ...base(entry), state: "complete" } : { ...base(entry), state: "partial", received };
 }
 
 /** A new file for `addMedia`. The caller gives the hash of its bytes: this package has no hash. */

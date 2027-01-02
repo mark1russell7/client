@@ -106,6 +106,7 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 - After a cut, the client gets the ranges from `media.status` and sends only the chunks of `planChunks(size, chunkSize, ranges)`.
 - After the last byte, the store checks the SHA-256 of the file. A wrong hash refuses the file, drops its bytes and makes it `pending` again.
 - A chunk has 1 byte to 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so send chunks of 512 KiB or fewer.
+- An upload takes at most 1,024 chunks of fewer than 4 KiB, and it has at most 4,096 separate ranges. A chunk over a limit gets the code `BAD_CHUNK`. A chunk that fills its gap is always possible.
 - `media.read` gives the bytes of a complete file. Without `length`, it gives the bytes to the end, at most 4 MiB.
 - The method `read` of a `MediaStore` is optional. A store without it gets no `media.read`. The store of `./store` has it.
 - The store of `./store` is a `CheckedMediaStore`. Its method `open(name)` gives the answer of `status` with no token. It is for a host that did its own check of the access, and no procedure uses it.
