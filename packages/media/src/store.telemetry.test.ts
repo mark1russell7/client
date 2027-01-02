@@ -1,5 +1,6 @@
-/** The telemetry of the check `has` of the store: one span and one point for each call, and a log record for an error, with no id. */
+/** The telemetry of the store: one span and one point for each `has`, drop and sweep, and a log record for an error, with no id. */
 
+import { fakeWallClock } from "@mark1russell7/algebra/clock";
 import { blobStore, memoryBytes, type ByteStore } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
@@ -65,6 +66,42 @@ it("has one span and one point for each answer, and a file that is not complete 
     { [method]: "media.has", [outcome]: "refused", [code]: "NOT_COMPLETE" },
   ]);
   expect(await capture.logRecords()).toEqual([]);
+});
+
+it("has the counts of a drop and of a sweep in their spans, and a drop with a wrong token is a refusal", async () => {
+  const blobs = blobStore(memoryBytes());
+  const clock = fakeWallClock(1_700_000_000_000);
+  const store = mediaStore(blobs, { clock });
+  const document = addMedia({ $media: {}, $data: { file: null } }, { path: "/file", type: "image/png", size: BYTES.length, sha256: ID });
+  const open = async (name: string) => {
+    const { token } = await store.putDocument(name, document);
+    await store.putChunk(ID, 0, BYTES.subarray(0, 5), token);
+    await store.putChunk(ID, 10, BYTES.subarray(10, 15), token);
+    return token!;
+  };
+  const token = await open("first9c4e");
+  await expect(store.dropDocument("first9c4e", "w".repeat(32))).rejects.toMatchObject({ code: "NOT_OWNER" });
+  await store.dropDocument("first9c4e", token);
+  await open("second9c4e");
+  await blobs.refs.put(`media/owned/${ID}/${"a".repeat(64)}/upload`, new TextEncoder().encode("{"));
+  clock.advance(1000);
+  await store.sweep(0);
+
+  const { uploads, parts, damaged } = MEDIA_ATTRIBUTES;
+  const found = await spans();
+  expect(found.map(({ name, attributes, status }) => [name, attributes, status.code])).toEqual([
+    ["media.drop", { [method]: "media.drop", [outcome]: "refused", [code]: "NOT_OWNER" }, SpanStatusCode.UNSET],
+    ["media.drop", { [method]: "media.drop", [outcome]: "ok", [uploads]: 1, [parts]: 2 }, SpanStatusCode.UNSET],
+    ["media.sweep", { [method]: "media.sweep", [outcome]: "ok", [uploads]: 1, [parts]: 2, [damaged]: 1 }, SpanStatusCode.UNSET],
+  ]);
+  const seen = await points();
+  expect(seen).toEqual([
+    { [method]: "media.drop", [outcome]: "refused", [code]: "NOT_OWNER" },
+    { [method]: "media.drop", [outcome]: "ok" },
+    { [method]: "media.sweep", [outcome]: "ok" },
+  ]);
+  const text = JSON.stringify([found.map(({ attributes, events }) => [attributes, events]), seen]);
+  for (const secret of [ID, token, "9c4e"]) expect(text).not.toContain(secret);
 });
 
 it("has the error of the byte store in the span, the point and one log record of the trace, with no id", async () => {

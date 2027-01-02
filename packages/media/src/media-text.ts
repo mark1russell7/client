@@ -4,7 +4,8 @@
  * This file has no import of a platform, so the module stays a browser entry. The entry `./text` has the reader for Node.js.
  */
 
-import { MAX_READ_BYTES, type ReadableMediaStore } from "./media-store.js";
+import { readAllMedia } from "./media-bytes.js";
+import type { ReadableMediaStore } from "./media-store.js";
 
 /** The text of a file. `none` tells that the file has no text to read, and `failed` tells that its read failed. */
 export type FileText =
@@ -34,11 +35,10 @@ export async function storedText(store: Pick<ReadableMediaStore, "read">, texts:
   const most = texts.maxBytes ?? MAX_TEXT_FILE_BYTES;
   if (size > most) return { size, text: { state: "none", why: `the file has more than ${most} bytes` } };
   const bytes = new Uint8Array(size);
-  for (let offset = 0; offset < size; ) {
-    const part = await store.read(id, offset, Math.min(MAX_READ_BYTES, size - offset));
-    if (part.bytes.length === 0) throw new Error(`The store gave no byte at ${offset} of ${size}`);
-    bytes.set(part.bytes, offset);
-    offset += part.bytes.length;
+  let offset = 0;
+  for await (const part of readAllMedia(store, id)) {
+    bytes.set(part, offset);
+    offset += part.length;
   }
   return { size, text: await texts.read(name, bytes) };
 }

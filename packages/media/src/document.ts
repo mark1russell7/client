@@ -104,9 +104,12 @@ export function isMediaType(text: unknown): text is string {
   return typeof text === "string" && MEDIA_TYPE.test(text);
 }
 
-/** This function tells if a text is an absolute http or https URL. */
+/** The start of an absolute http or https URL. The URL parser also takes `https:a` and white space, which are not in such a URL. */
+const ABSOLUTE_URL = /^https?:\/\/[^\s\p{Cc}/\\?#][^\s\p{Cc}]*$/iu;
+
+/** This function tells if a text is an absolute http or https URL, with no white space and no control character. */
 export function isMediaUrl(text: unknown): text is string {
-  if (typeof text !== "string") return false;
+  if (typeof text !== "string" || !ABSOLUTE_URL.test(text)) return false;
   try {
     const protocol = urlProtocol(text);
     return protocol === "https:" || protocol === "http:";
@@ -130,9 +133,9 @@ function isState(value: unknown): value is MediaState {
   return typeof value === "string" && (MEDIA_STATES as readonly string[]).includes(value);
 }
 
-/** The text of an unknown value in a message. */
+/** The text of an unknown value in a message. `String()` throws for some JSON objects, for example for `{"toString": 1}`. */
 function shown(value: unknown): string {
-  const text = typeof value === "string" ? JSON.stringify(value) : String(value);
+  const text = typeof value === "string" ? JSON.stringify(value) : typeof value === "object" ? errorMessage(value) : String(value);
   return text.length > 80 ? `${text.slice(0, 77)}...` : text;
 }
 

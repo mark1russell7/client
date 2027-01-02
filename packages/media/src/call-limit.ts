@@ -71,11 +71,11 @@ function chunkLength(input: unknown): number {
  * In a browser and in Node.js the signal is an `AbortSignal`: write that type for the parameter of `send`.
  */
 export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send: MediaSend<S>, options: CallLimitOptions = {}): MediaCall {
-  const { firstMs = CALL_LIMIT_MS, otherMs = CALL_LIMIT_OTHER_MS, clock = realClock } = options;
-  const maxMs = Math.max(firstMs, options.maxMs ?? CALL_LIMIT_MAX_MS);
-  for (const [name, ms] of Object.entries({ firstMs, maxMs, otherMs })) {
+  const { firstMs = CALL_LIMIT_MS, maxMs: longestMs = CALL_LIMIT_MAX_MS, otherMs = CALL_LIMIT_OTHER_MS, clock = realClock } = options;
+  for (const [name, ms] of Object.entries({ firstMs, maxMs: longestMs, otherMs })) {
     if (!Number.isFinite(ms) || ms <= 0) throw new RangeError(`${name} must be a number of milliseconds above 0`);
   }
+  const maxMs = Math.max(firstMs, longestMs);
   let limit = firstMs;
   let openChunks = 0;
   /** The length of the largest chunk that got no answer after the last quick chunk. */
@@ -85,14 +85,26 @@ export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send
     const chunk = step === "chunk";
     const adapts = chunk || step === "status";
     const length = chunk ? chunkLength(input) : 0;
-    const most = adapts ? limit : Math.max(limit, otherMs);
+    if (chunk) openChunks += 1;
+    // Many open chunks can make the limit longer than `maxMs`. A call waits only for its share with the chunks that are open.
+    const own = limit;
+    const allowed = (): number => {
+      const share = Math.min(own, maxMs * (chunk ? openChunks : openChunks + 1));
+      return adapts ? share : Math.max(share, otherMs);
+    };
     const stop = abortController();
     const start = clock.now();
     const started = context.active();
     let cancel: () => void = () => undefined;
     // A call that takes no signal ends for the upload too: the first of the two promises counts.
     const late = new Promise<never>((_, reject) => {
-      cancel = clock.after(most, () => {
+      const arm = (most: number, wait: number): void => {
+        cancel = clock.after(wait, () => end(most));
+      };
+      const end = (most: number): void => {
+        // Chunks that started after this call take a part of the network, so the call gets its share of the longest limit.
+        const longer = allowed();
+        if (longer > most) return arm(longer, longer - most);
         // The new limit comes from the limit of this call. Thus three calls that lose one network double it one time.
         if (adapts) limit = Math.max(limit, Math.min(most * 2, maxMs * Math.max(1, openChunks)));
         lostLength = Math.max(lostLength, length);
@@ -100,9 +112,10 @@ export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send
         noteCallTimeout(path, most, started);
         reject(error);
         stop.abort(error);
-      });
+      };
+      const first = allowed();
+      arm(first, first);
     });
-    if (chunk) openChunks += 1;
     try {
       const answer = await Promise.race([send(path, input, stop.signal as S), late]);
       if (chunk && length >= lostLength && clock.now() - start < firstMs) {

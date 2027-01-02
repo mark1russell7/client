@@ -65,6 +65,12 @@ describe("limitCalls", () => {
     expect(waits).toEqual([1, 2, 4, 8, 12, 12].map((times) => times * CALL_LIMIT_MS));
   });
 
+  it("gives one open chunk no more than the longest limit after the chunks that shared the network", async () => {
+    const { lostMs } = limits();
+    for (let round = 0; round < 5; round += 1) await lostMs(CHUNK, 3);
+    expect([await lostMs(CHUNK), await lostMs(STATUS), await lostMs(CHUNK, 2)]).toEqual([CALL_LIMIT_MAX_MS, CALL_LIMIT_MAX_MS, 2 * CALL_LIMIT_MAX_MS]);
+  });
+
   it.each([
     ["a quick chunk of the same size", CHUNK, LARGE, 1000, CALL_LIMIT_MS],
     ["a quick chunk that is smaller than the lost one", CHUNK, SMALL, 1000, CALL_LIMIT_MAX_MS],
@@ -115,6 +121,6 @@ describe("limitCalls", () => {
   it("takes other limits, and refuses a limit that is not above 0", async () => {
     const { lostMs } = limits({ firstMs: 10, maxMs: 15, otherMs: 5 });
     expect([await lostMs(CHUNK), await lostMs(CHUNK), await lostMs(["media", "put"])]).toEqual([10, 15, 15]);
-    for (const bad of [0, -1, Number.NaN, Infinity]) expect(() => limitCalls(() => Promise.resolve(), { firstMs: bad })).toThrow(RangeError);
+    for (const name of ["firstMs", "maxMs", "otherMs"]) for (const bad of [0, -1, Number.NaN, Infinity]) expect(() => limitCalls(() => Promise.resolve(), { [name]: bad })).toThrow(new RegExp(`^${name} must be`));
   });
 });

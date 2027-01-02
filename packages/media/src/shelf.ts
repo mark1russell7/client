@@ -51,6 +51,8 @@ export interface ShelfPart {
 /** The parts of the browser that the shelf uses. A window has each part. */
 export interface ShelfEnv {
   readonly indexedDB?: unknown;
+  /** The key ranges of IndexedDB. Without them, the shelf reads the parts of each upload to find the parts of one. */
+  readonly IDBKeyRange?: unknown;
   readonly localStorage?: unknown;
   readonly navigator?: unknown;
 }
@@ -71,7 +73,11 @@ export interface UploadShelf {
   addPart(part: ShelfPart): Promise<void>;
   /** This function gives the names of the uploads on the shelf. */
   names(): Promise<readonly string[]>;
-  /** This function gives an upload and the parts that the cloud store has. */
+  /**
+   * This function gives an upload and the parts that the cloud store has, or undefined for a name that is not on the shelf.
+   * It rejects when the database fails, and a log record has the step `get`. Thus a failure does not look like an absent
+   * upload, and the host does not drop it.
+   */
   get(name: string): Promise<{ readonly upload: ShelfUpload; readonly parts: readonly ShelfPart[] } | undefined>;
   /** This function takes an upload and its parts off the shelf. */
   drop(name: string): Promise<void>;
@@ -91,7 +97,7 @@ interface IdbRequest {
 interface IdbStore {
   put(value: unknown): IdbRequest;
   get(key: unknown): IdbRequest;
-  getAll(): IdbRequest;
+  getAll(range?: unknown): IdbRequest;
   getAllKeys(): IdbRequest;
   delete(key: unknown): IdbRequest;
 }
@@ -107,7 +113,11 @@ interface Idb {
 }
 
 interface Locks {
-  request(name: string, run: () => Promise<void>): Promise<void>;
+  request<T>(name: string, run: () => Promise<T>): Promise<T>;
+}
+
+interface KeyRanges {
+  bound(low: unknown, high: unknown): unknown;
 }
 
 interface Marks {
@@ -139,6 +149,16 @@ export function uploadShelf({ database, env = globalThis as ShelfEnv }: UploadSh
   const parts = partsOf(env);
   if (parts === undefined) return undefined;
   const { idb, locks, marks } = parts;
+  const keyRanges = env.IDBKeyRange as KeyRanges | undefined;
+  /** The keys of the parts of one upload. An array is after each text and each number, so the range ends after the last part. */
+  const partsOfName = (name: string): unknown => keyRanges?.bound([name], [name, []]);
+
+  /**
+   * This function makes a change of the uploads and of the mark as one step for all tabs. Without the lock, a tab that takes off
+   * the last upload can remove the mark of an upload that another tab saves at that time. The name has a `#`, so it is not the
+   * name of a lock of `hold`.
+   */
+  const withMark = <T>(run: () => Promise<T>): Promise<T> => locks.request(`${database}#mark`, run);
 
   /** This function runs `act` in one transaction, and gives the result of its request after the commit. */
   const using = (mode: "readonly" | "readwrite", act: (uploads: IdbStore, parts: IdbStore) => IdbRequest): Promise<unknown> =>
@@ -175,10 +195,11 @@ export function uploadShelf({ database, env = globalThis as ShelfEnv }: UploadSh
     async save(upload) {
       if (!upload.files.every(({ bytes }) => typeof bytes.arrayBuffer === "function")) return false;
       try {
-        // The mark comes first, so an upload is not on the shelf with no mark. It comes again, because another tab can remove it at that time.
-        marks.setItem(database, "1");
-        await using("readwrite", (uploads) => uploads.put(upload));
-        marks.setItem(database, "1");
+        await withMark(async () => {
+          // The mark comes first, so after a crash an upload is not on the shelf with no mark.
+          marks.setItem(database, "1");
+          await using("readwrite", (uploads) => uploads.put(upload));
+        });
         return true;
       } catch (error) {
         noteJournalFailure("put", error);
@@ -189,31 +210,46 @@ export function uploadShelf({ database, env = globalThis as ShelfEnv }: UploadSh
       await using("readwrite", (_uploads, all) => all.put(part)).catch((error: unknown) => noteJournalFailure("part", error));
     },
     async names() {
-      const names = await using("readonly", (uploads) => uploads.getAllKeys()).catch((error: unknown) => {
+      try {
+        return await withMark(async () => {
+          const names = (await using("readonly", (uploads) => uploads.getAllKeys())) as string[];
+          if (names.length === 0) marks.removeItem(database);
+          return names;
+        });
+      } catch (error) {
+        // The mark stays after a failure: the next page tries again.
         noteJournalFailure("list", error);
-        return undefined;
-      });
-      // The mark stays after a failure: the next page tries again.
-      if (names !== undefined && (names as string[]).length === 0) marks.removeItem(database);
-      return (names ?? []) as string[];
+        return [];
+      }
     },
     async get(name) {
-      const upload = await using("readonly", (uploads) => uploads.get(name));
-      if (!isUpload(upload)) return undefined;
-      const all = (await using("readonly", (_uploads, stored) => stored.getAll())) as ShelfPart[];
-      return { upload, parts: all.filter((part) => part.name === name) };
+      try {
+        const upload = await using("readonly", (uploads) => uploads.get(name));
+        if (!isUpload(upload)) return undefined;
+        const all = (await using("readonly", (_uploads, stored) => stored.getAll(partsOfName(name)))) as ShelfPart[];
+        return { upload, parts: all.filter((part) => part.name === name) };
+      } catch (error) {
+        noteJournalFailure("get", error);
+        throw error;
+      }
     },
     async drop(name) {
       try {
-        const left = (await using("readwrite", (uploads, stored) => {
-          uploads.delete(name);
-          const keys = stored.getAllKeys();
-          keys.onsuccess = () => {
-            for (const key of keys.result as [string, string, number][]) if (key[0] === name) stored.delete(key);
-          };
-          return uploads.getAllKeys();
-        })) as string[];
-        if (left.length === 0) marks.removeItem(database);
+        await withMark(async () => {
+          const left = (await using("readwrite", (uploads, stored) => {
+            uploads.delete(name);
+            const own = partsOfName(name);
+            if (own !== undefined) stored.delete(own);
+            else {
+              const keys = stored.getAllKeys();
+              keys.onsuccess = () => {
+                for (const key of keys.result as [string, string, number][]) if (key[0] === name) stored.delete(key);
+              };
+            }
+            return uploads.getAllKeys();
+          })) as string[];
+          if (left.length === 0) marks.removeItem(database);
+        });
       } catch (error) {
         // The upload stays. The host drops an upload that is too old.
         noteJournalFailure("remove", error);

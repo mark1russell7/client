@@ -7,46 +7,19 @@ import { sha256Hex } from "@mark1russell7/rigor-generators";
 import type { Clock } from "@mark1russell7/service/clock";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { decodeBase64 } from "@mark1russell7/text/base64";
-import type { MediaDocument } from "./document.js";
 import { createOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import { createMediaModule } from "./module.js";
 import type { ByteRange } from "./ranges.js";
 import { mediaStore } from "./store.js";
-import { addMedia, embedMedia } from "./transfer.js";
+import { embedMedia } from "./transfer.js";
 import type { MediaChunkInput } from "./types.js";
 import { isRetryableUploadError, MediaUploadError, uploadMedia, type MediaCall, type MediaUploadProgress } from "./upload.js";
-
-/** Bytes of a seeded pattern, so each test has its own file. */
-function bytesOf(size: number, seed: number): Uint8Array {
-  const bytes = new Uint8Array(size);
-  for (let at = 0; at < size; at += 1) bytes[at] = (at * 37 + seed * 11 + (at >> 7)) & 0xff;
-  return bytes;
-}
-
-function documentWith(files: readonly Uint8Array[]): MediaDocument {
-  let document: MediaDocument = { $media: {}, $data: { photos: [] } };
-  for (const bytes of files) document = addMedia(document, { path: "/photos/-", type: "image/jpeg", size: bytes.length, sha256: sha256Hex(bytes) });
-  return document;
-}
+import { bytesOf, documentWith, instantClock } from "../test/fixtures/media.js";
 
 /** The function `bytesOf` of the helper over a map of files. */
 function reader(files: readonly Uint8Array[]) {
   const byId = new Map(files.map((bytes) => [sha256Hex(bytes), bytes]));
   return (id: string, range: ByteRange): Uint8Array => byId.get(id)!.subarray(range.start, range.end);
-}
-
-/** A clock that starts each timer at once, and keeps each delay. */
-function instantClock(): Clock & { readonly delays: number[] } {
-  const delays: number[] = [];
-  return {
-    delays,
-    now: () => 0,
-    after(ms, run) {
-      delays.push(ms);
-      void Promise.resolve().then(run);
-      return () => undefined;
-    },
-  };
 }
 
 /** A chunk that reached the store: its file and its range. */
@@ -188,7 +161,7 @@ describe("uploadMedia", () => {
   });
 
   it("stops the other files after a fault of one file", async () => {
-    const { call } = wire();
+    const { call, calls, sent } = wire();
     const good = bytesOf(3000, 7);
     const bad = bytesOf(100, 8);
     const read = reader([good, bad]);
@@ -200,6 +173,11 @@ describe("uploadMedia", () => {
       parallel: 2,
     }).catch((caught: unknown) => caught);
     expect(error).toMatchObject({ code: "BAD_HASH", id: sha256Hex(bad) });
+    // The other file has 30 chunks. It sends at most the chunk that was on its way at the fault, and no call comes later.
+    expect(ranges(sent, sha256Hex(good)).length).toBeLessThanOrEqual(2);
+    const count = calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls).toHaveLength(count);
   });
 
   it("stops after the tries of a chunk, and after the tries of a call", async () => {

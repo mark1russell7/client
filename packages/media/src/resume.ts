@@ -24,7 +24,8 @@ import type { MediaDocument } from "./document.js";
 import { createOwnerToken } from "./media-store.js";
 import { browserNetwork } from "./network.js";
 import { bytesOfFiles, isOpenMediaUpload, openUploadsOf, type MediaUploadJournal, type OpenMediaFile, type OpenMediaUpload } from "./open-uploads.js";
-import { noteJournalFailure } from "./telemetry.js";
+import { noteJournalFailure, noteUnreadableUploads } from "./telemetry.js";
+import { UPLOAD_CODES } from "./upload-codes.js";
 import { MediaUploadError, uploadMedia, type MediaCall, type MediaUploadResult, type UploadMediaOptions } from "./upload.js";
 import { abortController } from "./web.js";
 
@@ -45,24 +46,69 @@ export const DEFAULT_UPLOAD_DATABASE = "procedures-media-uploads";
 export interface IndexedDbUploadJournalOptions extends IndexedDbOptions {
   /** The name of the database. Two hosts or two persons on one origin need two names. The default is `DEFAULT_UPLOAD_DATABASE`. */
   readonly database?: string | undefined;
+  /** The clock of the age of a record that the journal cannot read. The default is `wallClock()` of algebra. */
+  readonly wall?: WallClock | undefined;
 }
+
+/**
+ * This function tells if a value of the store is a record that no page can use. A record has an owner token and files, so it
+ * does not stay for ever. Another version of the app can read a newer record, so such a record stays until the age limit.
+ */
+const isDeadRecord = (value: unknown, now: number): value is { readonly name: string } => {
+  if (isOpenMediaUpload(value)) return false;
+  const { at } = value as { readonly at?: unknown };
+  return !(typeof at === "number" && now - at <= DEFAULT_UPLOAD_AGE_MS);
+};
 
 /**
  * This function gives a journal in IndexedDB. The browser keeps the files of a record with it, also after the page
  * closes. A write is durable when its promise resolves.
+ *
+ * `list()` removes each record that it cannot read and that has no time or is older than `DEFAULT_UPLOAD_AGE_MS`. One log
+ * record has their count.
  */
 export function indexedDbUploadJournal(options: IndexedDbUploadJournalOptions = {}): MediaUploadJournal & { close(): Promise<void> } {
   const store = new IdbStoreConnection(options.database ?? DEFAULT_UPLOAD_DATABASE, "uploads", { keyPath: "name" }, options.indexedDB);
+  const { wall = wallClock() } = options;
+  /** This function removes the dead records. Another tab can write a name again after the list, so it reads each record again. */
+  const removeDead = async (names: readonly string[], now: number): Promise<void> => {
+    if (names.length === 0) return;
+    const done = await noted("remove", () =>
+      store.run("readwrite", (uploads, fail) => {
+        for (const name of names) {
+          const found = uploads.get(name);
+          found.onsuccess = () => {
+            try {
+              if (found.result !== undefined && isDeadRecord(found.result, now)) uploads.delete(name);
+            } catch (error) {
+              fail(error);
+            }
+          };
+        }
+        return () => undefined;
+      }),
+    );
+    if (done) noteUnreadableUploads(names.length);
+  };
   return {
     put: (upload) =>
       store.run("readwrite", (uploads) => {
         uploads.put(upload);
         return () => undefined;
       }),
-    list: () =>
-      store.run("readonly", (uploads) => {
+    list: async () => {
+      const values = await store.run("readonly", (uploads) => {
         const all = uploads.getAll();
-        return () => openUploadsOf(all.result);
+        return () => all.result as readonly unknown[];
+      });
+      const now = wall.now();
+      await removeDead(values.filter((value) => isDeadRecord(value, now)).map(({ name }) => name), now);
+      return openUploadsOf(values);
+    },
+    get: (name) =>
+      store.run("readonly", (uploads) => {
+        const found = uploads.get(name);
+        return () => (isOpenMediaUpload(found.result) ? found.result : undefined);
       }),
     remove: (name, token) =>
       store.run("readwrite", (uploads, fail) => {
@@ -149,12 +195,10 @@ export interface KeptUploadResult extends MediaUploadResult {
 }
 
 /**
- * The codes of the errors that each new start of an upload gives again. The upload leaves the journal. Each other error
- * keeps the upload: a cut, a stop, an ended session or a file with no permission.
+ * This function tells if each new start of the upload gives the error again: then the upload leaves the journal. Each other
+ * error keeps the upload: a cut, a stop, an ended session or a file with no permission.
  */
-const ENDED_CODES: ReadonlySet<unknown> = new Set(["BAD_HASH", "BAD_BYTES", "NO_FILE", "NOT_OWNER", "NO_DOCUMENT", "BAD_DOCUMENT", "SIZE_CONFLICT", "VALIDATION_ERROR", "BAD_REQUEST"]);
-
-const isEnded = (error: unknown): boolean => ENDED_CODES.has((error as { readonly code?: unknown } | null | undefined)?.code);
+const isEnded = (error: unknown): boolean => UPLOAD_CODES.get((error as { readonly code?: unknown } | null | undefined)?.code)?.ended === true;
 
 /** This function runs one step of the journal. A journal that fails does not stop an upload: the failure is a log record, and the result is false. */
 async function noted(step: "put" | "stored" | "remove", run: () => Promise<void>): Promise<boolean> {
@@ -240,7 +284,7 @@ export async function resumeUploads(call: MediaCall, options: ResumeUploadsOptio
     if (options.signal?.aborted === true) break;
     const state = await locks.run(name, async (): Promise<ResumedUpload | undefined> => {
       // The lock is ours now: another tab can have ended the upload after the list
-      const upload = (await journal.list()).find((open) => open.name === name);
+      const upload = journal.get === undefined ? (await journal.list()).find((open) => open.name === name) : await journal.get(name);
       if (upload === undefined) return undefined;
       if (now - upload.at > maxAgeMs) {
         await journal.remove(name, upload.token);

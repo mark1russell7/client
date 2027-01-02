@@ -37,9 +37,22 @@ export interface FileTextAnswer {
 /** The source file has the end `.ts` in a test, and the build has the end `.js`. */
 const WORKER_FILE = import.meta.url.endsWith(".ts") ? "./file-text-worker.ts" : "./file-text-worker.js";
 
-/** This function makes a reader with its own worker thread. The reader does not throw: a file that it cannot read gives `failed`. */
+/** The longest time of a timer of Node.js, in milliseconds: 24.8 days. A longer one ends after 1 ms. */
+const MAX_TIMER_MS = 2_147_483_647;
+
+function requireNumber(label: string, value: number, low: number, high: number): void {
+  if (!Number.isFinite(value) || value < low || value > high) throw new RangeError(`fileTextReader: ${label} is a number from ${low} to ${high}, not ${String(value)}`);
+}
+
+/**
+ * This function makes a reader with its own worker thread. The reader does not throw: a file that it cannot read gives `failed`.
+ * An option that is not in its range throws a `RangeError` at once.
+ */
 export function fileTextReader(options: FileTextReaderOptions = {}): FileTextRead {
   const { limitMs = 60_000, idleMs = 15_000, memoryMb = 768, maxChars } = options;
+  requireNumber("limitMs", limitMs, 0, MAX_TIMER_MS);
+  requireNumber("idleMs", idleMs, 0, MAX_TIMER_MS);
+  requireNumber("memoryMb", memoryMb, 1, Number.MAX_SAFE_INTEGER);
   let worker: Worker | undefined;
   let idle: NodeJS.Timeout | undefined;
   let last: Promise<unknown> = Promise.resolve();

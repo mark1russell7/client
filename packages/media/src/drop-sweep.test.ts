@@ -4,47 +4,17 @@
 
 import { describe, expect, it } from "vitest";
 import { fakeWallClock } from "@mark1russell7/algebra/clock";
-import { blobStore, memoryBytes, type BlobStore } from "@mark1russell7/backup";
+import { blobStore, memoryBytes } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { createRegistry, invokePath, outputValue, type ProcedureContext } from "@procedures/client";
-import type { MediaDocument } from "./document.js";
-import { createOwnerToken, MediaStoreError } from "./media-store.js";
-import { createMediaModule, type MediaCall } from "./module.js";
+import { createOwnerToken } from "./media-store.js";
+import { createMediaModule, type MediaHookCall } from "./module.js";
 import { mediaStore } from "./store.js";
-import { addMedia } from "./transfer.js";
+import { bytesOf, codeOf, documentWith, names } from "../test/fixtures/media.js";
 
 /** The start of the fake clock, in milliseconds from the epoch. */
 const START = 1_700_000_000_000;
 const MINUTE = 60_000;
-
-/** Bytes of a seeded pattern, so each test has its own file. */
-function bytesOf(size: number, seed: number): Uint8Array {
-  const bytes = new Uint8Array(size);
-  for (let at = 0; at < size; at += 1) bytes[at] = (at * 29 + seed * 13 + (at >> 7)) & 0xff;
-  return bytes;
-}
-
-function documentWith(...files: readonly Uint8Array[]): MediaDocument {
-  let document: MediaDocument = { $media: {}, $data: { photos: [] } };
-  for (const bytes of files) document = addMedia(document, { path: "/photos/-", type: "image/jpeg", size: bytes.length, sha256: sha256Hex(bytes) });
-  return document;
-}
-
-async function names(blobs: BlobStore, prefix: string): Promise<string[]> {
-  const found: string[] = [];
-  for await (const name of blobs.refs.names(prefix)) found.push(name);
-  return found.sort();
-}
-
-async function codeOf(promise: Promise<unknown>): Promise<string> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof MediaStoreError) return error.code;
-    throw error;
-  }
-  throw new Error("The call did not fail");
-}
 
 function setup() {
   const blobs = blobStore(memoryBytes());
@@ -155,8 +125,8 @@ describe("dropDocument", () => {
 describe("the hook before", () => {
   it("gets the context and the call, and a throw refuses the call before the store", async () => {
     const { blobs, store } = setup();
-    const seen: { readonly path: readonly string[]; readonly call: MediaCall }[] = [];
-    const before = (ctx: ProcedureContext, call: MediaCall): void => {
+    const seen: { readonly path: readonly string[]; readonly call: MediaHookCall }[] = [];
+    const before = (ctx: ProcedureContext, call: MediaHookCall): void => {
       seen.push({ path: [...ctx.path], call });
       if (call.procedure === "put" && ctx.metadata["user"] !== "allowed") throw new Error("The host refuses this caller");
     };

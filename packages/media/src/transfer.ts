@@ -37,6 +37,21 @@ function base(entry: MediaEntry): MediaEntryBase {
   return { path: entry.path, type: entry.type, size: entry.size, sha256: entry.sha256 };
 }
 
+/**
+ * This function sets the state of a stored file to `pending`: the store has no byte of it. It is also the state of a file of
+ * 0 bytes whose record went from the store, and `withReceived` cannot give that state.
+ */
+export function withPending(document: MediaDocument, id: string): MediaDocument {
+  const entry = entryOf(document, id);
+  if (!isStored(entry)) throw new RangeError(`The file ${id} is ${entry.state}, so the store does not count its bytes`);
+  return withEntry(document, id, { ...base(entry), state: "pending" });
+}
+
+/** This function gives an entry with the state `embedded` and its bytes as base64 text. */
+function embedded(entry: MediaEntry, bytes: Uint8Array): MediaEntry {
+  return { ...base(entry), state: "embedded", base64: encodeBase64(bytes) };
+}
+
 function withEntry(document: MediaDocument, id: string, entry: MediaEntry): MediaDocument {
   const $media: MediaTable = { ...document.$media, [id]: entry };
   return { $media, $data: document.$data };
@@ -95,15 +110,16 @@ export const DEFAULT_MAX_EMBEDDED_BYTES = 65536;
  */
 export function embedMedia(document: MediaDocument, files: ReadonlyMap<string, Uint8Array>, options: EmbedOptions = {}): MediaDocument {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_EMBEDDED_BYTES;
-  let next = document;
+  // One copy of the table takes all the entries, so the work grows with the count of the files only.
+  const added = new Map<string, MediaEntry>();
   for (const [id, bytes] of files) {
     if (!Object.hasOwn(document.$media, id)) continue;
     const entry = document.$media[id]!;
     if (entry.state === "linked" || entry.state === "embedded" || entry.size > maxBytes) continue;
     if (bytes.length !== entry.size) throw new RangeError(`The file ${id} has ${entry.size} bytes, but the bytes to embed are ${bytes.length}`);
-    next = withEntry(next, id, { ...base(entry), state: "embedded", base64: encodeBase64(bytes) });
+    added.set(id, embedded(entry, bytes));
   }
-  return next;
+  return added.size === 0 ? document : { $media: { ...document.$media, ...Object.fromEntries(added) }, $data: document.$data };
 }
 
 /** This function sets a file to `linked`: its bytes are at the http or https URL `url`. */
@@ -114,8 +130,9 @@ export function linkMedia(document: MediaDocument, id: string, url: string): Med
 }
 
 /**
- * This function sets the state of a stored file from the number of its bytes in the store. 0 gives `pending`, the
- * size gives `complete`, and a number between them gives `partial`. An embedded or linked file throws a `RangeError`.
+ * This function sets the state of a stored file from the number of its bytes in the store. The size gives `complete`, 0
+ * gives `pending`, and a number between them gives `partial`. A file of 0 bytes is thus always `complete`. An embedded or
+ * linked file throws a `RangeError`.
  */
 export function withReceived(document: MediaDocument, id: string, received: number): MediaDocument {
   const entry = entryOf(document, id);
@@ -124,15 +141,15 @@ export function withReceived(document: MediaDocument, id: string, received: numb
     throw new RangeError(`The count ${received} of the file ${id} is not an integer from 0 to its size ${entry.size}`);
   }
   const next: MediaEntry =
-    received === 0
-      ? { ...base(entry), state: "pending" }
-      : received === entry.size
-        ? { ...base(entry), state: "complete" }
+    received === entry.size
+      ? { ...base(entry), state: "complete" }
+      : received === 0
+        ? { ...base(entry), state: "pending" }
         : { ...base(entry), state: "partial", received };
   return withEntry(document, id, next);
 }
 
-/** A new file for `addMedia`. The caller gives the hash of its bytes: this package has no hash. */
+/** A new file for `addMedia`. The caller gives the hash of its bytes, for example from `mediaIdOf()` of the entry `./upload`. */
 export interface NewMedia {
   /** The JSON Pointer of the file in `$data`. The parent of the pointer exists. */
   readonly path: string;
@@ -144,27 +161,43 @@ export interface NewMedia {
 /**
  * This function adds a file to the document as `pending`, and puts its id at its path in `$data`. A value at the path
  * is replaced. In an array, the index of the end or `-` adds the id at the end. The result is a checked
- * document: a bad entry throws a `MediaDocumentError`.
+ * document: a bad entry throws a `MediaDocumentError`. For many files, use `addMediaAll`: it checks the document one time.
  */
 export function addMedia(document: MediaDocument, file: NewMedia): MediaDocument {
-  if (!isMediaId(file.sha256)) throw new RangeError(`The hash ${JSON.stringify(file.sha256)} is not a SHA-256 in 64 lowercase hex characters`);
-  const tokens = parsePointer(file.path, "path");
-  const last = tokens[tokens.length - 1];
-  let path = file.path;
-  let op: "add" | "replace" = "add";
-  if (last !== undefined) {
-    const parent = lookup(document.$data, tokens.slice(0, -1));
-    if (!parent.found) throw new RangeError(`The parent of the path ${JSON.stringify(file.path)} is not in $data`);
-    if (Array.isArray(parent.value)) {
-      // An add at an index inserts and moves the files after it, so an index that exists is replaced.
-      const length = parent.value.length;
-      const index = last === "-" ? length : arrayIndex(last);
-      if (index === undefined || index > length) throw new RangeError(`The path ${JSON.stringify(file.path)} is not an index of its array, or "-"`);
-      path = formatPointer([...tokens.slice(0, -1), index]);
-      op = index < length ? "replace" : "add";
+  return addMediaAll(document, [file]);
+}
+
+/**
+ * This function adds many files to the document, in their order, with the rules of `addMedia`. It copies and checks the
+ * document one time, so the work grows with the count of the files only.
+ */
+export function addMediaAll(document: MediaDocument, files: readonly NewMedia[]): MediaDocument {
+  /** The length of each array that got a file, by its pointer. */
+  const lengths = new Map<string, number>();
+  const operations: { readonly op: "add" | "replace"; readonly path: string; readonly value: string }[] = [];
+  const $media: Record<string, MediaEntry> = { ...document.$media };
+  for (const file of files) {
+    if (!isMediaId(file.sha256)) throw new RangeError(`The hash ${JSON.stringify(file.sha256)} is not a SHA-256 in 64 lowercase hex characters`);
+    const tokens = parsePointer(file.path, "path");
+    const last = tokens[tokens.length - 1];
+    let path = file.path;
+    let op: "add" | "replace" = "add";
+    if (last !== undefined) {
+      const parent = lookup(document.$data, tokens.slice(0, -1));
+      if (!parent.found) throw new RangeError(`The parent of the path ${JSON.stringify(file.path)} is not in $data`);
+      if (Array.isArray(parent.value)) {
+        // An add at an index inserts and moves the files after it, so an index that exists is replaced.
+        const array = formatPointer(tokens.slice(0, -1));
+        const length = lengths.get(array) ?? parent.value.length;
+        const index = last === "-" ? length : arrayIndex(last);
+        if (index === undefined || index > length) throw new RangeError(`The path ${JSON.stringify(file.path)} is not an index of its array, or "-"`);
+        path = formatPointer([...tokens.slice(0, -1), index]);
+        op = index < length ? "replace" : "add";
+        lengths.set(array, Math.max(length, index + 1));
+      }
     }
+    operations.push({ op, path, value: file.sha256 });
+    $media[file.sha256] = { path, type: file.type, size: file.size, sha256: file.sha256, state: "pending" };
   }
-  const $data = applyPatch(document.$data, [{ op, path, value: file.sha256 }]);
-  const entry: MediaEntry = { path, type: file.type, size: file.size, sha256: file.sha256, state: "pending" };
-  return assertMediaDocument({ $media: { ...document.$media, [file.sha256]: entry }, $data });
+  return assertMediaDocument({ $media, $data: applyPatch(document.$data, operations) });
 }

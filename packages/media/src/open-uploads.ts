@@ -53,6 +53,11 @@ export interface MediaUploadJournal {
   put(upload: OpenMediaUpload): Promise<void>;
   /** This function gives the records, the oldest first. It gives no record that it cannot read. */
   list(): Promise<readonly OpenMediaUpload[]>;
+  /**
+   * This function gives the record of a name, or undefined when the journal has no record of it that it can read. It is
+   * optional: with no `get`, `resumeUploads()` reads the full list for each upload.
+   */
+  get?(name: string): Promise<OpenMediaUpload | undefined>;
   /** This function removes the record of a name, when its token is `token`. Thus an old upload does not remove the record of a newer one. */
   remove(name: string, token: string): Promise<void>;
   /** This function removes each record, for example at a sign-out. */
@@ -94,6 +99,10 @@ export function memoryUploadJournal(): MediaUploadJournal {
   return {
     put: async (upload) => void records.set(upload.name, upload),
     list: async () => openUploadsOf([...records.values()]),
+    get: async (name) => {
+      const found = records.get(name);
+      return isOpenMediaUpload(found) ? found : undefined;
+    },
     remove: async (name, token) => {
       if (records.get(name)?.token === token) records.delete(name);
     },

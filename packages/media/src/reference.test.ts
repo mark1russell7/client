@@ -29,6 +29,15 @@ describe("the reference value", () => {
     expect(mediaRefValue(A, { type: "image/png", name: "a.png" })).toEqual({ $file: A, type: "image/png", name: "a.png" });
     expect(isMediaRefValue(mediaRefValue(B, { name: "b" }))).toBe(true);
   });
+
+  it.each<[string, () => unknown]>([
+    ["id", () => mediaRefValue("abc")],
+    ["type", () => mediaRefValue(A, { type: "PNG" })],
+    ["name", () => mediaRefValue(A, { name: "" })],
+    ["length of a name", () => mediaRefValue(A, { name: "x".repeat(256) })],
+  ])("throws for a wrong %s, and does not make a value that the check refuses", (_name, make) => {
+    expect(make).toThrow(RangeError);
+  });
 });
 
 describe("findMediaRefs", () => {
@@ -103,6 +112,24 @@ const documents = fc.letrec<{ value: unknown }>((tie) => ({
 })).value;
 
 describe("the properties of a reference in any document", () => {
+  it("gives a reference at a path only when the find gives it at the same path", () => {
+    let deep: unknown = { $file: A };
+    for (let at = 0; at <= MAX_REF_DEPTH; at += 1) deep = [deep];
+    expect(mediaRefAt(deep, "/0".repeat(MAX_REF_DEPTH + 1))).toBeUndefined();
+    // The find refuses the outer reference, so the value in it is no reference.
+    const nested = { one: { $file: A, extra: { $file: B } } };
+    expect(findMediaRefs(nested).tag).toBe("err");
+    expect(mediaRefAt(nested, "/one/extra")).toBeUndefined();
+    fc.assert(
+      fc.property(documents, fc.array(fc.constantFrom("a", "b~1c", "d~0e", "props", "rows", "0", "1", "$file", ""), { maxLength: 4 }), (document, steps) => {
+        const path = steps.map((step) => `/${step}`).join("");
+        const found = findMediaRefs(document);
+        expect(mediaRefAt(document, path)).toEqual(found.tag === "ok" ? found.value.find((ref) => ref.path === path) : undefined);
+      }),
+      { seed: seedOf("media: a reference at a path"), numRuns: 300 },
+    );
+  });
+
   it("finds each reference again at its own path, and nothing changes after a JSON round trip or in a wrapper", () => {
     fc.assert(
       fc.property(documents, (document) => {

@@ -14,7 +14,6 @@ import fc from "fast-check";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decodeBase64 } from "@mark1russell7/text/base64";
-import type { MediaDocument } from "./document.js";
 import { createOwnerToken } from "./media-store.js";
 import { createMediaModule } from "./module.js";
 import type { MediaNetwork } from "./network.js";
@@ -32,27 +31,14 @@ import {
   type ResumedUpload,
 } from "./resume.js";
 import { mediaStore } from "./store.js";
-import { addMedia } from "./transfer.js";
 import type { MediaChunkInput } from "./types.js";
 import { OFFLINE_WAIT_MS, uploadMedia, type MediaCall } from "./upload.js";
+import { bytesOf, documentWith } from "../test/fixtures/media.js";
 
 /** The start of each test: the uploads that go on read the clock of the computer for their age. */
 const START = Date.now();
 
 afterEach(() => vi.unstubAllGlobals());
-
-/** Bytes of a seeded pattern, so each test has its own file. */
-function bytesOf(size: number, seed: number): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(size);
-  for (let at = 0; at < size; at += 1) bytes[at] = (at * 31 + seed * 17 + (at >> 6)) & 0xff;
-  return bytes;
-}
-
-function documentWith(...files: readonly Uint8Array[]): MediaDocument {
-  let document: MediaDocument = { $media: {}, $data: { photos: [] } };
-  for (const bytes of files) document = addMedia(document, { path: "/photos/-", type: "image/jpeg", size: bytes.length, sha256: sha256Hex(bytes) });
-  return document;
-}
 
 const filesOf = (...files: readonly Uint8Array<ArrayBuffer>[]) => files.map((bytes) => ({ id: sha256Hex(bytes), source: new Blob([bytes]) }));
 
@@ -257,8 +243,8 @@ describe("uploadKept and resumeUploads", () => {
       const [state] = await resumeUploads(call, { journal, tries: 1, wall: fakeWallClock(START + DEFAULT_UPLOAD_AGE_MS) });
       return [state?.state, (await journal.list()).length];
     };
-    for (const code of ["CUT", "UNAUTHORIZED", "FORBIDDEN"]) expect([code, ...(await outcome(code))]).toEqual([code, "open", 1]);
-    for (const code of ["NOT_OWNER", "NO_DOCUMENT", "SIZE_CONFLICT", "BAD_DOCUMENT"]) expect([code, ...(await outcome(code))]).toEqual([code, "ended", 0]);
+    for (const code of ["CUT", "UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND", "NO_BYTES"]) expect([code, ...(await outcome(code))]).toEqual([code, "open", 1]);
+    for (const code of ["BAD_HASH", "BAD_BYTES", "NO_FILE", "NOT_OWNER", "NO_DOCUMENT", "NO_UPLOAD", "BAD_DOCUMENT", "SIZE_CONFLICT", "VALIDATION_ERROR", "BAD_REQUEST"]) expect([code, ...(await outcome(code))]).toEqual([code, "ended", 0]);
     expect(await outcome("CUT", { at: START - 1 })).toEqual(["ended", 0]);
   });
 
@@ -391,6 +377,25 @@ describe("a lost network", () => {
     expect(await upload).toMatchObject({ sentBytes: 400, retries: 4 });
     expect(server.chunks).toEqual([0, 100, 200, 300].map((start) => range(sha256Hex(photo), start, start + 100)));
     expect([clock.waits.length, network.listeners.size]).toEqual([0, 0]);
+  });
+
+  it("goes on at once when the network is back before the wait listens", async () => {
+    const server = host();
+    const photo = bytesOf(100, 12);
+    let cut = true;
+    server.state.gate = (procedure) => {
+      if (procedure === "chunk" && cut) throw new Error("no network");
+    };
+    // The device is offline at the first look after the cut. No event comes after that, and no timer runs.
+    let listens = false;
+    const onOnline = () => {
+      listens = true;
+      cut = false;
+      return () => undefined;
+    };
+    const network: MediaNetwork = { online: () => listens, onOnline };
+    const upload = uploadMedia(server.call, { name: "shelf", document: documentWith(photo), bytesOf: (_, { start, end }) => photo.subarray(start, end), tries: 1, network, clock: handClock() });
+    expect(await upload).toMatchObject({ sentBytes: 100, retries: 1 });
   });
 
   it("reads the network state of the browser", async () => {

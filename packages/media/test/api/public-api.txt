@@ -48,6 +48,7 @@ type MediaEntryBase: .#MediaEntryBase
 type MediaFileStatus: .#MediaFileStatus
 type MediaHolder: .#MediaHolder
 type MediaHolders: .#MediaHolders
+MediaHookCall: .#MediaHookCall
 type MediaIssue: .#MediaIssue
 type MediaIssueCode: .#MediaIssueCode
 MediaModuleOptions: .#MediaModuleOptions
@@ -55,6 +56,7 @@ type MediaOutcome: .#MediaOutcome
 MediaProceduresOptions: .#MediaProceduresOptions
 MediaPutInput: .#MediaPutInput
 MediaPutInputSchema: .#MediaPutInputSchema
+type MediaPutOptions: .#MediaPutOptions
 MediaPutOutput: .#MediaPutOutput
 MediaPutOutputSchema: .#MediaPutOutputSchema
 type MediaPutResult: .#MediaPutResult
@@ -119,6 +121,7 @@ isJsonPointer: .#isJsonPointer
 isMediaId: .#isMediaId
 isMediaName: .#isMediaName
 isMediaRefValue: .#isMediaRefValue
+isMediaStoreError: .#isMediaStoreError
 isMediaType: .#isMediaType
 isMediaUrl: .#isMediaUrl
 isOwnerToken: .#isOwnerToken
@@ -134,6 +137,8 @@ missingRanges: .#missingRanges
 normalizeRanges: .#normalizeRanges
 planChunks: .#planChunks
 rangeBytes: .#rangeBytes
+readAllMedia: .#readAllMedia
+readMediaFile: .#readMediaFile
 readMediaRef: .#readMediaRef
 readMediaRefText: .#readMediaRefText
 referencedIds: .#referencedIds
@@ -145,6 +150,7 @@ withReceived: .#withReceived
 ## ./module (dist/module.d.ts): names
 
 MediaCall: .#MediaCall
+MediaHookCall: .#MediaHookCall
 MediaModuleOptions: .#MediaModuleOptions
 MediaProceduresOptions: .#MediaProceduresOptions
 createMediaModule: .#createMediaModule
@@ -163,6 +169,7 @@ mediaStore: ./store#mediaStore
 COPY_BROKEN: ./copy#COPY_BROKEN
 MAX_COPY_PROBLEMS: ./copy#MAX_COPY_PROBLEMS
 MediaCopyCall: ./copy#MediaCopyCall
+type MediaCopyChecks: ./copy#MediaCopyChecks
 MediaCopyError: ./copy#MediaCopyError
 MediaCopyInput: ./copy#MediaCopyInput
 MediaCopyInputSchema: ./copy#MediaCopyInputSchema
@@ -341,6 +348,9 @@ export declare const MEDIA_ATTRIBUTES: {
     readonly files: "procedures.media.files";
     readonly chunks: "procedures.media.chunks";
     readonly problems: "procedures.media.problems";
+    readonly uploads: "procedures.media.uploads";
+    readonly parts: "procedures.media.parts";
+    readonly damaged: "procedures.media.damaged";
     readonly journalStep: "procedures.media.upload.journal_step";
 };
 
@@ -390,31 +400,7 @@ export interface ManagedMediaStore extends ReadableMediaStore {
 }
 
 ### .#MediaCall
-export type MediaCall = {
-    readonly procedure: "put";
-    readonly input: MediaPutInput;
-} | {
-    readonly procedure: "want";
-    readonly input: MediaWantInput;
-} | {
-    readonly procedure: "chunk";
-    readonly input: MediaChunkInput;
-} | {
-    readonly procedure: "status";
-    readonly input: MediaStatusInput;
-} | {
-    readonly procedure: "read";
-    readonly input: MediaReadInput;
-} | {
-    readonly procedure: "ref.read";
-    readonly input: MediaRefReadInput;
-} | {
-    readonly procedure: "text";
-    readonly input: MediaTextInput;
-} | {
-    readonly procedure: "ref.text";
-    readonly input: MediaRefTextInput;
-};
+export type MediaCall = MediaHookCall;
 
 ### .#MediaChunkInput
 export interface MediaChunkInput {
@@ -516,6 +502,33 @@ export type MediaHolder = (id: string, context: ProcedureContext) => unknown;
 ### .#MediaHolders
 export type MediaHolders = Readonly<Record<string, MediaHolder>>;
 
+### .#MediaHookCall
+export type MediaHookCall = {
+    readonly procedure: "put";
+    readonly input: MediaPutInput;
+} | {
+    readonly procedure: "want";
+    readonly input: MediaWantInput;
+} | {
+    readonly procedure: "chunk";
+    readonly input: MediaChunkInput;
+} | {
+    readonly procedure: "status";
+    readonly input: MediaStatusInput;
+} | {
+    readonly procedure: "read";
+    readonly input: MediaReadInput;
+} | {
+    readonly procedure: "ref.read";
+    readonly input: MediaRefReadInput;
+} | {
+    readonly procedure: "text";
+    readonly input: MediaTextInput;
+} | {
+    readonly procedure: "ref.text";
+    readonly input: MediaRefTextInput;
+};
+
 ### .#MediaIssue
 export interface MediaIssue {
     readonly at: string;
@@ -536,7 +549,7 @@ export type MediaOutcome = "ok" | "refused" | "stopped" | "error";
 
 ### .#MediaProceduresOptions
 export interface MediaProceduresOptions {
-    readonly before?: ((ctx: ProcedureContext, call: MediaCall) => void | Promise<void>) | undefined;
+    readonly before?: ((ctx: ProcedureContext, call: MediaHookCall) => void | Promise<void>) | undefined;
     readonly holders?: MediaHolders | undefined;
     readonly texts?: MediaTexts | undefined;
 }
@@ -546,10 +559,16 @@ export interface MediaPutInput {
     name: string;
     document: unknown;
     token?: string | undefined;
+    keep?: boolean | undefined;
 }
 
 ### .#MediaPutInputSchema
 export declare const MediaPutInputSchema: z.ZodType<MediaPutInput>;
+
+### .#MediaPutOptions
+export interface MediaPutOptions {
+    readonly keep?: boolean | undefined;
+}
 
 ### .#MediaPutOutput
 export interface MediaPutOutput {
@@ -732,7 +751,7 @@ export interface MediaStatusResult {
 
 ### .#MediaStore
 export interface MediaStore {
-    putDocument(name: string, document: unknown, token?: string): Promise<MediaPutResult>;
+    putDocument(name: string, document: unknown, token?: string, options?: MediaPutOptions): Promise<MediaPutResult>;
     putChunk(id: string, offset: number, bytes: Uint8Array, token?: string): Promise<MediaChunkResult>;
     status(name: string, token?: string): Promise<MediaStatusResult>;
     read?(id: string, offset?: number, length?: number): Promise<MediaReadResult>;
@@ -765,6 +784,7 @@ export interface MediaSweepResult {
     readonly uploads: number;
     readonly parts: number;
     readonly stamped: number;
+    readonly damaged?: number | undefined;
 }
 
 ### .#MediaTable
@@ -877,6 +897,9 @@ export declare function isMediaName(text: unknown): text is string;
 ### .#isMediaRefValue
 export declare function isMediaRefValue(value: unknown): value is MediaRefValue;
 
+### .#isMediaStoreError
+export declare function isMediaStoreError(error: unknown): error is MediaStoreError;
+
 ### .#isMediaType
 export declare function isMediaType(text: unknown): text is string;
 
@@ -925,6 +948,12 @@ export declare function planChunks(size: number, chunkSize: number, received?: r
 ### .#rangeBytes
 export declare function rangeBytes(ranges: readonly ByteRange[]): number;
 
+### .#readAllMedia
+export declare function readAllMedia(store: Pick<ReadableMediaStore, "read">, id: string): AsyncGenerator<Uint8Array, void, undefined>;
+
+### .#readMediaFile
+export declare function readMediaFile(store: Pick<ReadableMediaStore, "read">, document: MediaDocument, id: string, offset?: number, length?: number): Promise<MediaReadResult>;
+
 ### .#readMediaRef
 export declare function readMediaRef(host: MediaRefHost, input: MediaRefReadInput, context: ProcedureContext): Promise<MediaRefReadOutput>;
 
@@ -969,6 +998,12 @@ export type MediaCopyCall = {
     readonly input: MediaRepairInput;
 };
 
+### ./copy#MediaCopyChecks
+export interface MediaCopyChecks {
+    readonly maxBytes: number;
+    readonly clock?: WallClock | undefined;
+}
+
 ### ./copy#MediaCopyError
 export declare class MediaCopyError extends Error {
     readonly name = "MediaCopyError";
@@ -990,6 +1025,7 @@ export interface MediaCopyLoopOptions extends Omit<LoopOptions, "name"> {
     readonly name?: string | undefined;
     readonly interval?: Quantity | undefined;
     readonly timeout?: Quantity | undefined;
+    readonly checks?: MediaCopyChecks | undefined;
 }
 
 ### ./copy#MediaCopyModuleOptions
@@ -997,6 +1033,7 @@ export interface MediaCopyModuleOptions {
     readonly first: BlobStore;
     readonly second: BlobStore;
     readonly before?: ((ctx: ProcedureContext, call: MediaCopyCall) => void | Promise<void>) | undefined;
+    readonly checks?: MediaCopyChecks | undefined;
 }
 
 ### ./copy#MediaCopyName
@@ -1055,6 +1092,7 @@ export interface MediaCopyRun {
 ### ./copy#MediaCopyRunOptions
 export interface MediaCopyRunOptions extends MediaCopyOptions {
     readonly strict?: boolean | undefined;
+    readonly checks?: MediaCopyChecks | undefined;
 }
 
 ### ./copy#MediaRepairInput
@@ -1124,7 +1162,7 @@ export declare function createMediaCopyModule(options: MediaCopyModuleOptions): 
 export declare function mediaCopyLoop(first: BlobStore, second: BlobStore, options?: MediaCopyLoopOptions): Loop;
 
 ### ./copy#mediaCopyProcedures
-export declare function mediaCopyProcedures({ first, second, before }: MediaCopyModuleOptions): AnyProcedure[];
+export declare function mediaCopyProcedures({ first, second, before, checks }: MediaCopyModuleOptions): AnyProcedure[];
 
 ### ./copy#repairMedia
 export declare function repairMedia(first: BlobStore, second: BlobStore, copy: MediaCopyName, options?: MediaCopyOptions): Promise<MediaRepairResult>;
@@ -1144,6 +1182,7 @@ export declare const DEFAULT_UPLOAD_DATABASE = "procedures-media-uploads";
 ### ./resume#IndexedDbUploadJournalOptions
 export interface IndexedDbUploadJournalOptions extends IndexedDbOptions {
     readonly database?: string | undefined;
+    readonly wall?: WallClock | undefined;
 }
 
 ### ./resume#KeepUploadsOptions
@@ -1184,6 +1223,7 @@ export type MediaFileSource = MediaBlob | MediaFileHandle;
 export interface MediaUploadJournal {
     put(upload: OpenMediaUpload): Promise<void>;
     list(): Promise<readonly OpenMediaUpload[]>;
+    get?(name: string): Promise<OpenMediaUpload | undefined>;
     remove(name: string, token: string): Promise<void>;
     clear(): Promise<void>;
 }
@@ -1269,6 +1309,7 @@ export declare function uploadLocks(): MediaUploadLocks;
 ### ./shelf#ShelfEnv
 export interface ShelfEnv {
     readonly indexedDB?: unknown;
+    readonly IDBKeyRange?: unknown;
     readonly localStorage?: unknown;
     readonly navigator?: unknown;
 }

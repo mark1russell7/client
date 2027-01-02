@@ -6,6 +6,7 @@
 import type { BlobStore } from "@mark1russell7/backup";
 import { quantity, type Quantity } from "@mark1russell7/quantity";
 import { loop, pollSchedule, type Loop, type LoopOptions } from "@mark1russell7/service/loop";
+import type { MediaCopyChecks } from "./copy-checks.js";
 import { runMediaCopy } from "./store-copy.js";
 
 export {
@@ -25,6 +26,7 @@ export {
   type MediaVerifyOptions,
   type MediaVerifyResult,
 } from "./store-copy.js";
+export type { MediaCopyChecks } from "./copy-checks.js";
 export * from "./copy-module.js";
 
 /** The options of `mediaCopyLoop()`. */
@@ -35,6 +37,8 @@ export interface MediaCopyLoopOptions extends Omit<LoopOptions, "name"> {
   readonly interval?: Quantity | undefined;
   /** The time limit of one round. The default is 6 hours. */
   readonly timeout?: Quantity | undefined;
+  /** The budget of the check of one round, as in `runMediaCopy()`. The default is a check of each file in each round. */
+  readonly checks?: MediaCopyChecks | undefined;
 }
 
 /**
@@ -42,11 +46,11 @@ export interface MediaCopyLoopOptions extends Omit<LoopOptions, "name"> {
  * while one of the two copies has a lost or bad file. The host starts and stops the loop.
  */
 export function mediaCopyLoop(first: BlobStore, second: BlobStore, options: MediaCopyLoopOptions = {}): Loop {
-  const { name = "media.copy", interval = quantity(24, "h"), timeout = quantity(6, "h"), ...rest } = options;
+  const { name = "media.copy", interval = quantity(24, "h"), timeout = quantity(6, "h"), checks, ...rest } = options;
   return loop(
     pollSchedule({ interval, jitter: 0.1, timeout }),
     async ({ signal }) => {
-      await runMediaCopy(first, second, { signal, strict: true });
+      await runMediaCopy(first, second, { signal, strict: true, checks });
     },
     { ...rest, name },
   );
