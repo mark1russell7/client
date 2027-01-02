@@ -7,6 +7,7 @@
 
 import {
   Client,
+  ClientError,
   HttpTransport,
   defaultUrlPattern,
   postOnlyStrategy,
@@ -22,7 +23,7 @@ import type {
   ProcedureInfo,
   ProcedureAnnounceMessage,
 } from "../types.js";
-import { ms, pathToMethod, type Duration } from "@procedures/client";
+import { pathToMethod, seconds, toMs, type Duration, type ProcedureContext } from "@procedures/client";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
 
 const log = diagnostics("@procedures/peer");
@@ -36,10 +37,14 @@ export interface ConnectOptions {
   address: string;
   /** Transport type (auto-detected from URL if not specified) */
   transport?: TransportType;
-  /** The time limit of the connection, for example `seconds(10)` */
+  /** The time limit of the connection, for example `seconds(5)`. With no value, it is `CONNECT_TIMEOUT` (10 seconds) */
   timeout?: Duration;
   /** Local peer ID to identify ourselves */
   localPeerId?: string;
+  /** The secret of a peer with a token. HTTP sends it as `Authorization: Bearer <token>`, and WebSocket as `?token=<token>` */
+  token?: string;
+  /** This signal stops the connection while it waits for the peer. It has no effect on a connection that is open */
+  signal?: AbortSignal;
 }
 
 export interface Connection {
@@ -60,30 +65,50 @@ export interface Connection {
 /** Active connections */
 const connections = new Map<string, Connection>();
 
+/** The time limit of `connect()` with no `timeout`. */
+export const CONNECT_TIMEOUT: Duration = seconds(10);
+
 /**
- * Connect to a remote peer
+ * This function connects to a remote peer, and reads the list of its procedures.
+ *
+ * It throws a `ClientError` when no peer answers in the time limit, or when the peer refuses the call, for example with the
+ * code `UNAUTHORIZED`. Then no connection stays open. A peer that answers and that has no discovery procedure gives a
+ * connection with an empty list.
  */
 export async function connect(options: ConnectOptions): Promise<Connection> {
+  const connection = openConnection(options);
+  try {
+    const announced = await discoverProcedures(connection.client, options);
+    connection.remote.remotePeerId = announced.peerId;
+    connection.remote.remoteProcedures = announced.procedures;
+  } catch (error) {
+    // No connection: the client and its socket do not stay open. An error of the close does not hide the cause
+    await connection.disconnect().catch(() => undefined);
+    throw error;
+  }
+  connections.set(connection.id, connection);
+  return connection;
+}
+
+/**
+ * This function makes the client of a peer, with no call to the peer. The connection is not in the list of the active
+ * connections. `server.call` uses it for one call to an address.
+ */
+export function openConnection(options: ConnectOptions): Connection {
   const connectionId = `conn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
   // Detect transport type from URL if not specified
   const transport = options.transport ?? detectTransport(options.address);
+  const client = createClient(options, transport);
 
-  // Create appropriate client transport
-  const client = createClient(options.address, transport, options.timeout);
-
-  // Discover remote procedures
-  const remoteProcedures = await discoverProcedures(client, options.localPeerId);
-
-  // Create connection object
-  const connection: Connection = {
+  return {
     id: connectionId,
     remote: {
       id: connectionId,
-      remotePeerId: remoteProcedures.peerId,
+      remotePeerId: UNKNOWN_PEER,
       transport,
       state: "connected",
-      remoteProcedures: remoteProcedures.procedures,
+      remoteProcedures: [],
       connectedAt: new Date(),
     },
     client,
@@ -92,9 +117,18 @@ export async function connect(options: ConnectOptions): Promise<Connection> {
       connections.delete(connectionId);
     },
   };
+}
 
-  connections.set(connectionId, connection);
-  return connection;
+/**
+ * This function gives one signal for the signal and the deadline of a call, or undefined when the call has none of them. At
+ * the deadline, the signal aborts with a `TimeoutError`.
+ */
+export function stopOf(ctx: ProcedureContext | undefined): AbortSignal | undefined {
+  const deadline = ctx?.capability?.deadline;
+  // A timer of Node holds at most 2^31 - 1 ms
+  const limit = deadline === undefined ? undefined : AbortSignal.timeout(Math.min(Math.max(0, Math.ceil(deadline - Date.now())), 2 ** 31 - 1));
+  const signals = [ctx?.signal, limit].filter((signal) => signal !== undefined);
+  return signals.length > 1 ? AbortSignal.any(signals) : signals[0];
 }
 
 /**
@@ -144,14 +178,26 @@ function detectTransport(address: string): TransportType {
   return "http";
 }
 
+/** The peer id of a peer that does not tell it. */
+const UNKNOWN_PEER = "unknown";
+
+/** This function gives an address with no secret: no user name, no password and no query, for example with a token. */
+function plainAddress(address: string): string {
+  return address.replace(/[?#].*$/s, "").replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, "$1");
+}
+
+/** This function gives the address of a WebSocket with the token in its query, as the WebSocket face of a peer reads it. */
+function withToken(address: string, token: string | undefined): string {
+  if (token === undefined) return address;
+  const url = new URL(address);
+  url.searchParams.set("token", token);
+  return url.href;
+}
+
 /**
  * Create client with appropriate transport
  */
-function createClient(
-  address: string,
-  transport: TransportType,
-  timeout?: Duration
-): Client {
+function createClient({ address, timeout, token }: ConnectOptions, transport: TransportType): Client {
   switch (transport) {
     case "http": {
       const httpOptions: HttpTransportOptions = {
@@ -162,6 +208,9 @@ function createClient(
       if (timeout !== undefined) {
         httpOptions.timeout = timeout;
       }
+      if (token !== undefined) {
+        httpOptions.defaultHeaders = { authorization: `Bearer ${token}` };
+      }
       return new Client({
         transport: new HttpTransport(httpOptions),
       });
@@ -170,8 +219,8 @@ function createClient(
     case "websocket":
       return new Client({
         transport: new WebSocketTransport({
-          url: address,
-          connectionTimeout: timeout ?? ms(10000),
+          url: withToken(address, token),
+          connectionTimeout: timeout ?? CONNECT_TIMEOUT,
           reconnect: {
             enabled: true,
             maxAttempts: 3,
@@ -188,41 +237,43 @@ function createClient(
 }
 
 /**
- * Discover procedures on remote peer
+ * This function reads the procedures of a peer from its discovery procedure. A peer with no such procedure gives an empty
+ * list. Each other failure throws: with no answer, or with a refusal, there is no connection.
  */
-async function discoverProcedures(
-  client: Client,
-  localPeerId?: string
-): Promise<{ peerId: string; procedures: ProcedureInfo[] }> {
+async function discoverProcedures(client: Client, options: ConnectOptions): Promise<{ peerId: string; procedures: ProcedureInfo[] }> {
+  const limitMs = toMs(options.timeout ?? CONNECT_TIMEOUT, "timeout");
+  const limit = Number.isFinite(limitMs) ? AbortSignal.timeout(limitMs) : undefined;
+  const signals = [options.signal, limit].filter((signal) => signal !== undefined);
+  // Only include peerId if defined
+  const payload = options.localPeerId === undefined ? {} : { peerId: options.localPeerId };
   try {
-    // Build payload - only include peerId if defined
-    const payload: { peerId?: string } = {};
-    if (localPeerId !== undefined) {
-      payload.peerId = localPeerId;
-    }
-
-    // Call the discovery endpoint
-    const response = await client.call<
-      { peerId?: string },
-      ProcedureAnnounceMessage
-    >(
+    const { peerId, procedures } = await client.call<{ peerId?: string }, ProcedureAnnounceMessage>(
       pathToMethod(["_discovery", "announce"]),
-      payload
+      payload,
+      { signal: AbortSignal.any(signals) },
     );
-
-    return {
-      peerId: response.peerId,
-      procedures: response.procedures,
-    };
+    return { peerId, procedures };
   } catch (error) {
-    // If discovery fails, return empty procedures
-    // The connection is still valid, just no auto-discovery
-    log.warn("The discovery of the procedures of a peer failed, so the connection has no list of them", {
-      "exception.message": errorMessage(error),
-    });
-    return {
-      peerId: "unknown",
-      procedures: [],
-    };
+    if (error instanceof ClientError && error.code === "NOT_FOUND") {
+      // The peer answers, and it has no discovery procedure or does not serve it: the connection is good, with no list
+      log.warn("The peer has no discovery of its procedures, so the connection has no list of them", {
+        "exception.message": errorMessage(error),
+      });
+      return { peerId: UNKNOWN_PEER, procedures: [] };
+    }
+    throw connectError(error, plainAddress(options.address), options.signal?.aborted !== true && limit?.aborted === true ? limitMs : undefined);
   }
+}
+
+/** This function gives the error of a connection that failed: the code of the cause, and the address with no secret. */
+function connectError(error: unknown, address: string, timeoutMs: number | undefined): ClientError {
+  const failed = `No connection to the peer ${address}`;
+  const made =
+    timeoutMs !== undefined
+      ? new ClientError({ type: "error", code: "TIMEOUT", message: `${failed}: no answer in ${timeoutMs} ms`, retryable: true }, "connect")
+      : error instanceof ClientError
+        ? new ClientError({ ...error.status, message: `${failed}: ${error.message}` }, error.responseId, error.metadata)
+        : new ClientError({ type: "error", code: "NETWORK_ERROR", message: `${failed}: ${errorMessage(error)}`, retryable: true }, "connect");
+  made.cause = error;
+  return made;
 }

@@ -119,15 +119,60 @@ export function removeLockfileForPort(port: number): void {
   }
 }
 
+/** The states of the server of a lockfile, as `checkServer` gives them. */
+export type ServerState = "alive" | "dead" | "silent" | "other";
+
+/** This function tells if nothing listens on the port: the computer refused the connection on each address. */
+function isRefused(error: unknown): boolean {
+  const cause = (error as { cause?: unknown } | undefined)?.cause as { code?: unknown; errors?: readonly { code?: unknown }[] } | undefined;
+  // `localhost` has two addresses, and then each one has its own error
+  if (cause?.errors !== undefined && cause.errors.length > 0) return cause.errors.every((one) => one.code === "ECONNREFUSED");
+  return cause?.code === "ECONNREFUSED";
+}
+
+/** This function tells if no process has this id. An id that the system gave to another process counts as present. */
+function processIsGone(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ESRCH";
+  }
+}
+
+/**
+ * The time in which a server opens its port, in milliseconds. A host writes its lockfile before its port opens, so in this
+ * time a refused connection is no sign of a dead server while its process lives.
+ */
+const STARTUP_LIMIT_MS = 30_000;
+
+/**
+ * This function removes the lockfile of a server that is gone, and tells if it did. It reads the file again first. It keeps
+ * the file of another server on the same port, for example a successor. It also keeps the file of a server that starts now.
+ * `started: true` removes that one too: the caller knows that the server ran, for example because it stopped the server.
+ */
+export function removeStaleLockfile(lockfile: LockfileData, options: { readonly started?: boolean } = {}): boolean {
+  const current = readLockfileForPort(lockfile.port);
+  if (current === null) return false;
+  if (current.peerId !== lockfile.peerId || current.startedAt !== lockfile.startedAt || current.pid !== lockfile.pid) return false;
+  const age = Date.now() - Date.parse(current.startedAt);
+  if (options.started !== true && age >= 0 && age < STARTUP_LIMIT_MS && !processIsGone(current.pid)) return false;
+  removeLockfileForPort(lockfile.port);
+  return true;
+}
+
 /**
  * The state of a lockfile's server, from the procedure `host.info` with the token of the lockfile
  * (CLI-7, CLI-9). Before, the server answered a `/health` route without the token, and that route said
  * "ok" also while the server stopped.
  * - "alive": `host.info` answers with the lockfile's peer id;
- * - "dead": nothing answers (the lockfile is stale);
+ * - "dead": the port refuses the connection, or the process of a server with no answer is gone (the lockfile is stale);
+ * - "silent": no answer in `timeoutMs`, or the connection broke. The server can be alive and busy, so nothing is known, and
+ *   no caller deletes its lockfile. Before, this was "dead", and a busy server lost its lockfile with its token;
  * - "other": something else answers on the port (another server, a refused token, or a lockfile without a peer id).
  */
-export async function checkServer(lockfile: LockfileData, timeoutMs = 1000): Promise<"alive" | "dead" | "other"> {
+export async function checkServer(lockfile: LockfileData, timeoutMs = 1000): Promise<ServerState> {
   let response: Response;
   try {
     response = await fetch(`${lockfile.endpoint}/host/info`, {
@@ -136,21 +181,23 @@ export async function checkServer(lockfile: LockfileData, timeoutMs = 1000): Pro
       body: "{}",
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
-    return "dead";
+  } catch (error) {
+    return isRefused(error) || processIsGone(lockfile.pid) ? "dead" : "silent";
   }
   try {
     const info = (await response.json()) as { peerId?: unknown };
     return response.ok && lockfile.peerId !== undefined && info.peerId === lockfile.peerId ? "alive" : "other";
-  } catch {
-    return "other";
+  } catch (error) {
+    // An answer that is no JSON comes from another server. An answer that broke, or that is too slow, tells nothing
+    return error instanceof SyntaxError ? "other" : "silent";
   }
 }
 
 /**
  * The lockfile of a running server that this caller can use: it has a token, it runs in `cwd`
  * with the build `build` and the fs root `fsRoot`, and it answers as the peer of its lockfile. A
- * caller without `fsRoot` uses only a server without a root. A dead server's lockfile is removed.
+ * caller without `fsRoot` uses only a server without a root. A dead server's lockfile is removed
+ * (`removeStaleLockfile`). The lockfile of a server with no answer stays.
  */
 export async function findServer(match: { cwd: string; build: string; fsRoot?: string | undefined }): Promise<LockfileData | null> {
   for (const lockfile of readAllLockfiles()) {
@@ -159,7 +206,7 @@ export async function findServer(match: { cwd: string; build: string; fsRoot?: s
     if ((lockfile.fsRoot ?? undefined) !== (match.fsRoot ?? undefined)) continue;
     const state = await checkServer(lockfile);
     if (state === "alive") return lockfile;
-    if (state === "dead") removeLockfileForPort(lockfile.port);
+    if (state === "dead") removeStaleLockfile(lockfile);
   }
   return null;
 }

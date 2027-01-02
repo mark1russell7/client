@@ -24,6 +24,10 @@ vi.mock("@procedures/peer/lockfile", () => ({
   removeLockfileForPort: (port: number) => {
     fake.removed.push(port);
   },
+  removeStaleLockfile: (lockfile: { port: number }) => {
+    fake.removed.push(lockfile.port);
+    return true;
+  },
   writeLockfile: (data: unknown) => {
     fake.written.push(data);
   },
@@ -59,7 +63,7 @@ describe("the lockfile helpers of mark", () => {
 
   it("gives null when no server answers", async () => {
     fake.lockfiles = [{ port: 4 }];
-    fake.states = new Map([[4, "unknown"]]);
+    fake.states = new Map([[4, "silent"]]);
     expect(await lockfile.readLockfile()).toBeNull();
     expect(fake.removed).toEqual([]);
   });

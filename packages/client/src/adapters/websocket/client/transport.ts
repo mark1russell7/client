@@ -397,7 +397,8 @@ export class WebSocketTransport implements Transport {
         cancelWait = this.clock.after(HELLO_WAIT_MS, () => this.helloSettle());
         ws.send(JSON.stringify({ id: "hello", type: "hello", protocol: PROTOCOL_VERSION }));
         this.setState(WebSocketState.CONNECTED, "open");
-        this.log("info", "Connected", {}, `[${this.name}] Connected to ${this.options.url}`);
+        // The address can hold a password or, in its query, the token of the peer: both stay out of the log
+        this.log("info", "Connected", {}, `[${this.name}] Connected to ${this.options.url.replace(/[?#].*$/s, "").replace(/\/\/[^/]*@/, "//")}`);
 
         if (this.options.onConnect) {
           this.options.onConnect();

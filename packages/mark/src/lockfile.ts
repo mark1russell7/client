@@ -15,6 +15,7 @@ import {
   readAllLockfiles,
   readLockfileForPort,
   removeLockfileForPort,
+  removeStaleLockfile,
   writeLockfile as writeSharedLockfile,
   type LockfileData,
 } from "@procedures/peer/lockfile";
@@ -54,7 +55,7 @@ export async function readLockfile(): Promise<LockfileData | null> {
 /** True when the lockfile's server answers as its peer. A dead server's lockfile is removed. */
 export async function isServerAlive(lockfile: LockfileData): Promise<boolean> {
   const state = await checkServer(lockfile);
-  if (state === "dead") removeLockfileForPort(lockfile.port);
+  if (state === "dead") removeStaleLockfile(lockfile);
   return state === "alive";
 }
 

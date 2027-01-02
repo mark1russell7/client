@@ -269,12 +269,12 @@ const { outcome, candidate } = copyVerdict(session, candidates, copyFactsIn(stdo
 
 - The command reads only ids, counts and folders. No text of a transcript is in its output.
 - `copyCommand` throws for a word that needs a quote in a shell. With `ssh: true`, the script has its quotes, because ssh joins the words.
-- A line of a live session that does not parse fails the read: that session can be the old one.
+- A line of a live session that does not parse fails the read: that session can be the old one. A session file with no `sessionId` fails it too.
 - The procedures `session.copy.command` and `session.copy.verdict` give the same answers over each transport.
 
 ### Creating a Server Peer
 
-`createPeer()` is for a process that has no service of its own: a test, or a host that a procedure starts (`server.create`). The peer builds a host with `createProcedureHost()`, declares its parts in a service of its own, and starts `run()` of `@mark1russell7/service` on a process port that installs no signal handler and never ends the process. `stop()` asks that lifecycle for its shutdown. A process that has a service of its own uses `createProcedureHost()` and `host.declare(svc)` in place of a peer.
+`createPeer()` is for a process that has no service of its own: a test, or a host that a procedure starts (`server.create`). The peer builds a host with `createProcedureHost()`, declares its parts in a service of its own, and starts `run()` of `@mark1russell7/service` on a process port that installs no signal handler and never ends the process. `stop()` asks that lifecycle for its shutdown. A `stop()` during the start waits for the end of the start, and then it stops the peer. A process that has a service of its own uses `createProcedureHost()` and `host.declare(svc)` in place of a peer.
 
 A peer has one token, and it starts one time. The WebSocket face refuses an upgrade that the server does not admit: 401 without the token or for a refusal of the request hook, and 403 for a failed browser check.
 
@@ -355,6 +355,7 @@ const connection = await connect({
   transport: "http", // Auto-detected from URL if omitted
   timeout: seconds(10),
   localPeerId: "my-client",
+  token, // The token of the peer, if it has one
 });
 
 console.log(connection.remote);
@@ -536,12 +537,14 @@ Create a new peer instance.
 
 #### `connect(options: ConnectOptions): Promise<Connection>`
 
-Connect to a remote peer.
+Connect to a remote peer. It throws a `ClientError` when the peer does not answer, or when it refuses the token. The failed connection does not stay open.
 
 **Options:**
 - `address: string` - Remote server URL
 - `transport?: TransportType` - Transport type (auto-detected from URL)
-- `timeout?: number` - Connection timeout in ms
+- `timeout?: Milliseconds` - The time limit of the connection. The default is 10 seconds
+- `token?: string` - The token of the peer. HTTP sends it in a header, and WebSocket in the query of its address
+- `signal?: AbortSignal` - A signal that stops the connection before its end
 - `localPeerId?: string` - Local peer ID to identify ourselves
 
 **Returns:** Connection object with:
@@ -614,7 +617,7 @@ Create a transport-agnostic peer that exposes procedures.
 **Input:**
 ```typescript
 {
-  transports?: TransportConfig[],  // Default: [{ type: "http", port: 3000 }]
+  transports?: TransportConfig[],  // Default: [{ type: "http", port: 3000 }]. An unknown option is an error
   autoRegister?: boolean           // Default: true
 }
 ```
@@ -637,7 +640,8 @@ Connect to a remote server and discover procedures.
 {
   address: string,
   transport?: TransportType,  // Auto-detected from URL
-  timeout?: number            // Default: 10000
+  timeout?: number,           // Default: 10000
+  token?: string              // The token of the peer
 }
 ```
 
@@ -892,10 +896,13 @@ try {
 
   // Use connection
 } catch (error) {
-  if (error.code === "ECONNREFUSED") {
+  // Each failure is a ClientError, and its message has the address without its secrets
+  if (error.code === "NETWORK_ERROR") {
     console.error("Server is not running");
-  } else if (error.message.includes("timeout")) {
+  } else if (error.code === "TIMEOUT") {
     console.error("Connection timed out");
+  } else if (error.code === "UNAUTHORIZED") {
+    console.error("The server needs its token");
   } else {
     console.error("Connection failed:", error);
   }

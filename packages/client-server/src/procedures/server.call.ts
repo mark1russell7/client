@@ -7,7 +7,7 @@ import { TIMEOUT_METADATA_KEY, createProcedure, keyToPath, pathToMethod, type Ef
 import { wrapSchema } from "../schema.js";
 import { ServerCallOutputSchema } from "../output-schemas.js";
 import { serverCallInputSchema } from "../input-schemas.js";
-import { getConnection, connect, type Connection } from "../connection/index.js";
+import { getConnection, openConnection, stopOf, type Connection } from "../connection/index.js";
 
 // =============================================================================
 // Types
@@ -18,6 +18,8 @@ export interface ServerCallInput {
   connectionId?: string | undefined;
   /** Remote address (alternative to connectionId - creates one-shot connection, closed after the call) */
   address?: string | undefined;
+  /** The secret of the peer at `address`, when that peer has a token */
+  token?: string | undefined;
   /** Procedure path on the remote peer - dot-separated string or array */
   path: string | string[];
   /** Input payload for the remote procedure */
@@ -78,8 +80,9 @@ export const serverCallProcedure: Procedure<
       connectionId = connection.id;
       client = connection.client;
     } else if (input.address) {
-      // Create a connection on-the-fly
-      oneShot = await connect({ address: input.address });
+      // The client of one call, with no discovery: the call itself finds out if the peer is there. Before, the discovery
+      // came first, and the signal and the deadline of this call did not stop it
+      oneShot = openConnection({ address: input.address, ...(input.token !== undefined ? { token: input.token } : {}) });
       connectionId = oneShot.id;
       client = oneShot.client;
     } else {
@@ -92,9 +95,10 @@ export const serverCallProcedure: Procedure<
 
     // The signal and the remaining time of this call go with the relayed call (roadmap R14)
     const deadline = ctx?.capability?.deadline;
+    const signal = stopOf(ctx);
     try {
       const result = await client.call(method, input.input ?? {}, {
-        ...(ctx?.signal ? { signal: ctx.signal } : {}),
+        ...(signal ? { signal } : {}),
         ...(deadline !== undefined ? { context: { [TIMEOUT_METADATA_KEY]: Math.max(0, deadline - Date.now()) } } : {}),
       });
 

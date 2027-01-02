@@ -352,10 +352,12 @@ export const serverStartProcedure: Procedure<
 
     // Check if server is already running on this port. The port 0 has no lockfile.
     const existing = port === 0 ? null : readLockfileForPort(port);
-    if (existing && (await checkServer(existing)) === "alive") {
+    const state = existing ? await checkServer(existing) : undefined;
+    if (existing && (state === "alive" || state === "silent")) {
+      // A new server writes its lockfile over the one of a busy server, and then no command finds the busy server
       return {
         success: false,
-        message: `Server already running on port ${port} (PID ${existing.pid})`,
+        message: `Server already running on port ${port} (PID ${existing.pid})${state === "silent" ? ". It does not answer now, it can be busy" : ""}`,
       };
     }
 

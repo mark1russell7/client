@@ -6,7 +6,7 @@
  */
 
 import { createProcedure, type Effects, type FsRootRules, type Procedure } from "@procedures/client";
-import { checkServer, readAllLockfiles, readLockfileForPort, removeLockfileForPort, type LockfileData } from "@procedures/peer/lockfile";
+import { checkServer, readAllLockfiles, readLockfileForPort, removeStaleLockfile, type LockfileData } from "@procedures/peer/lockfile";
 import { ServerStatusOutputSchema, serverStatusInputSchema } from "../schemas.js";
 import type { ServerStatusInput, ServerStatusOutput } from "../types.js";
 import { SERVER_LOG_PATH as LOG_PATH } from "./server.start.js";
@@ -60,7 +60,7 @@ export const serverStatusProcedure: Procedure<
   .output(ServerStatusOutputSchema)
   .meta({
     description: "Get CLI server status",
-    // It deletes the lockfile of a server that does not answer
+    // It deletes the lockfile of a server that is gone
     effects: { reads: ["fs", "server"], writes: ["fs"], idempotent: true },
     fsRoot: STATUS_UNDER_A_ROOT,
     args: [],
@@ -91,15 +91,29 @@ export const serverStatusProcedure: Procedure<
       const lockfile = targets[0]!;
       const { pid, port, endpoint, startedAt, transport } = lockfile;
 
-      if ((await checkServer(lockfile)) !== "alive") {
-        removeLockfileForPort(port);
+      const uptime = formatUptime(startedAt);
+      const state = await checkServer(lockfile);
+      if (state === "silent") {
+        // The process lives, and it can be busy: its lockfile holds the only copy of its token, so it stays
+        return {
+          running: true,
+          pid,
+          port,
+          endpoint,
+          transport,
+          startedAt,
+          uptime,
+          logFile: LOG_PATH,
+          message: `Server does not answer now, it can be busy (PID ${pid}, port ${port}, uptime ${uptime})`,
+        };
+      }
+      if (state !== "alive") {
         return {
           running: false,
-          message: "Server is not running (cleaned up stale lockfile)",
+          message: removeStaleLockfile(lockfile) ? "Server is not running (cleaned up stale lockfile)" : "Server is not running",
         };
       }
 
-      const uptime = formatUptime(startedAt);
       return {
         running: true,
         pid,
@@ -116,22 +130,24 @@ export const serverStatusProcedure: Procedure<
     // Multiple servers - summarize
     const lines: string[] = [];
     let anyRunning = false;
+    let cleaned = false;
 
     for (const lockfile of targets) {
       const { pid, port, endpoint, startedAt } = lockfile;
-      if ((await checkServer(lockfile)) !== "alive") {
-        removeLockfileForPort(port);
+      const state = await checkServer(lockfile);
+      if (state !== "alive" && state !== "silent") {
+        cleaned = removeStaleLockfile(lockfile) || cleaned;
         continue;
       }
       anyRunning = true;
       const uptime = formatUptime(startedAt);
-      lines.push(`  Port ${port}: PID ${pid}, uptime ${uptime}, ${endpoint}`);
+      lines.push(`  Port ${port}: PID ${pid}, uptime ${uptime}, ${endpoint}${state === "silent" ? " (does not answer now, it can be busy)" : ""}`);
     }
 
     if (!anyRunning) {
       return {
         running: false,
-        message: "No servers running (cleaned up stale lockfiles)",
+        message: cleaned ? "No servers running (cleaned up stale lockfiles)" : "No servers running",
       };
     }
 

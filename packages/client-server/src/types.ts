@@ -78,8 +78,10 @@ export interface ServerConnectInput {
   address: string;
   /** Transport type to use */
   transport?: TransportType | undefined;
-  /** Connection timeout in ms */
+  /** Connection timeout in ms (default: 10 seconds) */
   timeout?: number | undefined;
+  /** The secret of a peer with a token */
+  token?: string | undefined;
 }
 
 export interface ProcedureInfo {
