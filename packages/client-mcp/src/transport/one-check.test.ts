@@ -167,6 +167,36 @@ function delta(counts: Counts): () => Counts {
   };
 }
 
+describe("the owner of a session", () => {
+  it("gives the session of a principal to no other principal, and keeps it for a new token of its owner", async () => {
+    const people: Readonly<Record<string, string>> = { "Bearer a1": "alice", "Bearer a2": "alice", "Bearer b1": "bob", "Bearer c1": "alice" };
+    const { url } = await standalone({
+      policy: {
+        principalOf: ({ headers }) => {
+          const id = people[String(headers?.["authorization"])];
+          return id === undefined ? undefined : { principal: { id, via: headers?.["authorization"] === "Bearer c1" ? "other" : "test" } };
+        },
+      },
+      faces: { http: {} },
+    });
+    const as = (token: string, session?: string | null) => ({ authorization: `Bearer ${token}`, ...(session ? { "mcp-session-id": session } : {}) });
+    const { session } = await post(url, INITIALIZE, as("a1"));
+    expect((await post(url, INITIALIZED, as("a1", session))).status).toBe(202);
+
+    const foreign = await post(url, CALL, as("b1", session));
+    expect(foreign).toMatchObject({ status: 404, message: { error: { data: { code: "SESSION_NOT_FOUND" } } } });
+    // The same id from another authentication is another principal
+    expect((await post(url, CALL, as("c1", session))).status).toBe(404);
+    for (const method of ["GET", "DELETE"]) expect((await send(url, method, { ...MCP_HEADERS, ...as("b1", session) })).status, method).toBe(404);
+    // The answer is the answer of a session that is not there, so it does not confirm the id
+    expect(foreign.message).toEqual((await post(url, CALL, as("b1", "no-such-session"))).message);
+
+    // The session still works for its owner, also with another token
+    for (const token of ["a1", "a2"]) expect(principalOfTool((await post(url, CALL, as(token, session))).message)).toMatchObject({ id: "alice" });
+    expect((await send(url, "DELETE", { ...MCP_HEADERS, ...as("a2", session) })).status).toBe(200);
+  });
+});
+
 describe("one check for each request on the standalone MCP face (CLI-2b)", () => {
   it("gives the token of the face to the server: one browser check and one admission for each HTTP request, and none more for a tool call", async () => {
     const counts: Counts = { admissions: 0, origins: 0, hosts: 0 };

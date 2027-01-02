@@ -233,6 +233,8 @@ export function createHttpTransport(
 ): McpHttpTransport {
   const path = options.path ?? "/mcp";
   const sessions = new Map<string, StreamableHTTPServerTransport>();
+  /** The key of the principal that started each session: how the server knows it, and its id. A request of another principal does not find the session. */
+  const owners = new Map<string, string | undefined>();
   /** The time of the last request of each session: the session limit closes the session that was idle longest */
   const lastUsed = new Map<string, number>();
   /** The open responses of each session (a call, a GET stream): a session with one is not idle */
@@ -290,6 +292,7 @@ export function createHttpTransport(
 
   const forget = (sessionId: string): void => {
     sessions.delete(sessionId);
+    owners.delete(sessionId);
     lastUsed.delete(sessionId);
     openResponses.delete(sessionId);
   };
@@ -313,7 +316,7 @@ export function createHttpTransport(
   };
 
   /** This function starts a session for an `initialize` request whose body it read. */
-  const open = async (req: IncomingMessage, res: ServerResponse, body: unknown): Promise<void> => {
+  const open = async (req: IncomingMessage, res: ServerResponse, body: unknown, principal: string | undefined): Promise<void> => {
     // After the stop of the intake, a new session goes to another server (CLI-72)
     if (!intakeOpen) {
       refuseStopping(res);
@@ -343,6 +346,7 @@ export function createHttpTransport(
         onsessioninitialized: (id) => {
           release();
           sessions.set(id, created);
+          owners.set(id, principal);
           lastUsed.set(id, Date.now());
           track(id, res);
         },
@@ -366,13 +370,15 @@ export function createHttpTransport(
 
   /**
    * This function answers a request: in its session, or in a new session for an `initialize`. Only
-   * an `initialize` makes a session, so a stray POST makes no MCP server (CLI-35).
+   * an `initialize` makes a session, so a stray POST makes no MCP server (CLI-35). A session belongs to
+   * the principal that started it. Another principal gets the answer of a session that is not there, so the
+   * answer does not tell that the id is correct. A new token of the same principal keeps the session.
    */
-  const serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+  const serve = async (req: IncomingMessage, res: ServerResponse, principal: string | undefined): Promise<void> => {
     const sessionId = req.headers["mcp-session-id"];
     if (typeof sessionId === "string" || req.method !== "POST") {
       const transport = typeof sessionId === "string" ? sessions.get(sessionId) : undefined;
-      if (!transport || typeof sessionId !== "string") {
+      if (!transport || typeof sessionId !== "string" || owners.get(sessionId) !== principal) {
         refuse(res, 404, "SESSION_NOT_FOUND", "No session: start one with an initialize request");
         return;
       }
@@ -416,37 +422,37 @@ export function createHttpTransport(
       refuse(res, 400, "BAD_REQUEST", "No session: the first request of a session is initialize, or give the mcp-session-id header");
       return;
     }
-    await open(req, res, body);
+    await open(req, res, body, principal);
   };
 
   /**
    * The one check of the credentials of a request (CLI-2b): the admission of the server of the
-   * face. It gives the message of a refusal, or undefined when the request passes. The calls of
+   * face. It gives the message of a refusal, or the key of the principal when the request passes. The calls of
    * the request get the admitted credentials through the auth info of the SDK. The credentials
    * have the connection of the socket of the request (CLI-71). Without an admission, the calls
    * get the credentials of the request, and the handler examines each call.
    */
-  const admit = async (req: IncomingMessage): Promise<string | undefined> => {
+  const admit = async (req: IncomingMessage): Promise<{ readonly refused: string } | { readonly principal: string | undefined }> => {
     const credentials = requestCredentials({ headers: req.headers as Record<string, unknown>, url: req.url, socket: req.socket });
     const admission = limits.admission;
     if (!admission) {
       attachCredentials(req, credentials);
-      return undefined;
+      return { principal: undefined };
     }
     const admitted = await admission(credentials);
-    if (!admitted.ok) return admitted.message;
+    if (!admitted.ok) return { refused: admitted.message };
     attachCredentials(req, admitted.credentials);
-    return undefined;
+    return { principal: admitted.principal && JSON.stringify([admitted.principal.via, admitted.principal.id]) };
   };
 
   /** This function admits a request, and then answers it: in its session, or in a new session. */
   const admitAndServe = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    const refused = await admit(req);
-    if (refused !== undefined) {
-      refuse(res, 401, "UNAUTHORIZED", refused, { "www-authenticate": 'Bearer realm="mcp"' });
+    const admitted = await admit(req);
+    if ("refused" in admitted) {
+      refuse(res, 401, "UNAUTHORIZED", admitted.refused, { "www-authenticate": 'Bearer realm="mcp"' });
       return;
     }
-    await serve(req, res);
+    await serve(req, res, admitted.principal);
   };
 
   const handle = (req: IncomingMessage, res: ServerResponse): boolean => {
@@ -487,6 +493,7 @@ export function createHttpTransport(
     close: async () => {
       const open = [...sessions.values()];
       sessions.clear();
+      owners.clear();
       lastUsed.clear();
       openResponses.clear();
       await Promise.all(open.map((transport) => transport.close().catch(() => undefined)));
