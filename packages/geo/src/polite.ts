@@ -6,6 +6,8 @@
 import { InvocationError } from "@procedures/client/browser";
 import { ApiError, fetchTransport, send, statusLine, type Exchange, type FetchLike, type Pace, type Reply, type Transport } from "polite-crawler/api";
 import { HostScheduler, realClock, type Clock } from "polite-crawler/politeness";
+import { answerError } from "./answer-error.js";
+import { GEO_REQUEST_METRIC, GEO_WAIT_METRIC, geoTelemetry } from "./telemetry.js";
 
 /** The headers of a response: a `Headers` of `fetch`, or a record with names in lowercase. */
 export type GeoFetchHeaders =
@@ -24,6 +26,8 @@ export interface GeoFetchResponse {
   text?(): Promise<string>;
   /** A request of `geoSend` with `read: "bytes"` reads the body with this member, for example an image. */
   arrayBuffer?(): Promise<ArrayBuffer>;
+  /** The body as a stream of bytes, as the `Response` of `fetch` has it. The transport then stops at the limit of the body, during the read. */
+  readonly body?: Awaited<ReturnType<FetchLike>>["body"];
 }
 
 /**
@@ -75,7 +79,8 @@ function methodRefusal(method: string, readOnlyPost: boolean): ApiError | undefi
  * sends GET requests. With `readOnlyPost`, it also sends a POST with its body: the caller tells that
  * the POST only reads, for example the query of `geo.soilAtPoint`. A fetch with a host policy keeps
  * its policy, and its own rules for redirects. The response gives `arrayBuffer()` when the response
- * of the fetch has it, so an exchange with `read: "bytes"` gets the bytes of the body.
+ * of the fetch has it, so an exchange with `read: "bytes"` gets the bytes of the body. It gives the stream
+ * `body` too, so a body above the limit stops during the read, and the memory of the process has a limit.
  *
  * @param readOnlyPost - True when each POST of the transport only reads. The default is false: no POST.
  * @param timeoutMs - The time limit that the signal of each request has. A fetch with a host policy ends its lookups before it.
@@ -102,6 +107,7 @@ export function fetchLikeOf(fetch: GeoFetch, readOnlyPost = false, timeoutMs?: n
       statusText: response.statusText ?? "",
       headers: { forEach: (callback) => eachHeader(response.headers, callback) },
       text: () => text.call(response),
+      ...(response.body !== undefined && response.body !== null ? { body: response.body } : {}),
       // send() of polite-crawler reads the bytes with arrayBuffer(), and gives an ApiError when the response has no arrayBuffer()
       ...(typeof arrayBuffer === "function" ? { arrayBuffer: () => arrayBuffer.call(response) } : {}),
     };
@@ -150,8 +156,10 @@ export interface GeoRequest {
   /** The text that tells what the request asks for, in the errors. */
   readonly what: string;
   readonly exchange: Exchange;
-  /** The time limit of the transport, in milliseconds. */
+  /** The time limit of the full call, in milliseconds: the check, the queue and the rest of the host, each send and the body. */
   readonly timeoutMs: number;
+  /** The time limit of one send, in milliseconds, when it is less than the time that is left. The default is the time that is left. */
+  readonly sendTimeoutMs?: number | undefined;
   /** The largest number of sends when the answer has a status of `TRANSIENT_STATUSES`. The default is `DEFAULT_ATTEMPTS`. */
   readonly attempts?: number | undefined;
   /** True when the exchange is a POST that only reads, for example the query of `geo.soilAtPoint`. The default is false: a POST fails. */
@@ -165,20 +173,54 @@ export const TRANSIENT_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 5
 export const DEFAULT_ATTEMPTS = 3;
 
 /**
+ * A host that gives no answer in this time has a fault, and the pace counts it. A shorter time limit is a choice of one caller. It stops
+ * only that call: the pace does not count it, so the host stays open for the other callers.
+ */
+export const HOST_FAULT_MS = 5_000;
+
+/** A User-Agent that a server can read: printable ASCII, with no space at an end. */
+const HEADER_TEXT = /^[!-~](?:[ -~]*[!-~])?$/;
+
+/** This function gives the refusal of a header that `fetch` cannot send, or `undefined`. */
+function headerRefusal(headers: Readonly<Record<string, string>>): ApiError | undefined {
+  for (const [name, value] of Object.entries(headers)) {
+    try {
+      new Headers([[name, value]]);
+    } catch {
+      return new ApiError(`The header ${JSON.stringify(name)} has a name or a value that HTTP does not permit`);
+    }
+    if (name.toLowerCase() === "user-agent" && !HEADER_TEXT.test(value)) return new ApiError("The User-Agent is not a text of printable ASCII characters with no space at an end");
+  }
+  return undefined;
+}
+
+/**
  * This function sends one request at the pace of its host, and gives the reply. A refusal of the
  * host policy (an `InvocationError` with the code `FORBIDDEN`) keeps its code and its reason.
  *
- * - Before the pace, the function examines the method and, with `check` of the fetch, the host
+ * - Before the pace, the function examines the method, the headers and, with `check` of the fetch, the host
  *   policy. A refusal then takes no turn of the host: it does not wait, and the host gets no rest.
+ * - `timeoutMs` is the limit of the full call: the check, the queue, each send and each rest. A time limit that ends
+ *   before the host had `HOST_FAULT_MS` for its answer does not count as a fault of the host.
  * - When the answer has a status of `TRANSIENT_STATUSES`, the function sends the request again, up
  *   to `attempts` sends. The pace parks the host before each new send: for the `Retry-After` of the
- *   server, or for a backoff with jitter.
+ *   server, or for a backoff with jitter. When the rest does not fit in the time that is left, the function gives the
+ *   reply that it has, and does not wait.
  * - After the last send, the function gives the last reply, with its status.
  *
- * @throws ApiError when the request gets no answer, or when the pace stops the host.
+ * @throws ApiError when the request gets no answer in the time limit, or when the pace stops the host.
  * @throws RangeError when `attempts` is not a whole number from 1.
  */
 export async function geoSend(context: MapDataContext, request: GeoRequest): Promise<Reply> {
+  const { source, what, exchange, timeoutMs } = request;
+  const { pace } = context;
+  const attempts = request.attempts ?? DEFAULT_ATTEMPTS;
+  if (!Number.isInteger(attempts) || attempts < 1) throw new RangeError("The number of attempts is not a whole number from 1");
+  const readOnlyPost = request.readOnlyPost === true;
+  // A refused request takes no turn of the host: the checks come before the pace
+  const early = methodRefusal(exchange.method, readOnlyPost) ?? headerRefusal(exchange.headers);
+  if (early !== undefined) throw early;
+  const host = new URL(exchange.url).host;
   let refusal: InvocationError | undefined;
   const fetch: GeoFetch = async (url, init) => {
     try {
@@ -189,33 +231,80 @@ export async function geoSend(context: MapDataContext, request: GeoRequest): Pro
       throw error;
     }
   };
-  const { source, what, exchange } = request;
-  const attempts = request.attempts ?? DEFAULT_ATTEMPTS;
-  if (!Number.isInteger(attempts) || attempts < 1) throw new RangeError("The number of attempts is not a whole number from 1");
-  const readOnlyPost = request.readOnlyPost === true;
-  // A refused request takes no turn of the host: the checks come before the pace
-  const methodError = methodRefusal(exchange.method, readOnlyPost);
-  if (methodError !== undefined) throw methodError;
-  await context.fetch.check?.(exchange.url, { method: exchange.method === "POST" ? "POST" : "GET", signal: context.signal, timeoutMs: request.timeoutMs });
-  const transport = geoTransport(fetch, request.timeoutMs, readOnlyPost);
-  const host = new URL(exchange.url).host;
+
+  const end = pace.now() + timeoutMs;
+  const late = `no answer in ${Math.ceil(timeoutMs / 1000)} s`;
+  // The pace sees the signal `call`: after its abort, the pace does not count the request. It does not see `exchangeStop`.
+  const callStop = new AbortController();
+  const exchangeStop = new AbortController();
+  let hostHasTime = false;
+  const timer = setTimeout(() => {
+    if (hostHasTime) exchangeStop.abort(new Error(late));
+    else callStop.abort(new ApiError(`${source} gave no answer to ${what}: ${late}`));
+  }, timeoutMs);
+  const call = context.signal === undefined ? callStop.signal : AbortSignal.any([context.signal, callStop.signal]);
+
+  let queued = 0;
+  const transport: Transport = async (sent, signal) => {
+    const attributes: Record<string, string | number> = { "server.address": host };
+    geoTelemetry.recordDuration(GEO_WAIT_METRIC, queued, attributes);
+    const left = end - pace.now();
+    // An ApiError takes no rest of the host, and the pace does not count it
+    if (left <= 0) throw new ApiError(`${source} gave no answer to ${what}: ${late}`);
+    hostHasTime = left >= HOST_FAULT_MS;
+    const sendMs = Math.min(left, request.sendTimeoutMs ?? left);
+    const started = geoTelemetry.startedAt();
+    try {
+      const both = AbortSignal.any([...(signal === undefined ? [] : [signal]), exchangeStop.signal]);
+      // The timer of this call ends the exchange at the limit of the call. The transport ends it at the limit of one send.
+      const limit = sendMs < left ? sendMs : left + 1_000;
+      const reply = await fetchTransport({ userAgent: TRANSPORT_AGENT, timeoutMs: limit, fetch: fetchLikeOf(fetch, readOnlyPost, sendMs) })(sent, both);
+      attributes["http.response.status_code"] = reply.status;
+      if (reply.status >= 400) attributes["error.type"] = String(reply.status);
+      return reply;
+    } catch (error) {
+      attributes["error.type"] = exchangeStop.signal.aborted || callStop.signal.aborted ? "timeout" : geoTelemetry.errorTypeOf(error);
+      throw exchangeStop.signal.aborted ? exchangeStop.signal.reason : error;
+    } finally {
+      hostHasTime = false;
+      geoTelemetry.recordDuration(GEO_REQUEST_METRIC, started, attributes);
+    }
+  };
+
+  // A call in the queue of a busy host gets its turn late, so the end of the time does not wait for that turn
+  const ended = new Promise<never>((_resolve, reject) => call.addEventListener("abort", () => reject(call.reason as Error), { once: true }));
+  ended.catch(() => undefined);
+  let last: Reply | undefined;
   try {
+    await Promise.race([context.fetch.check?.(exchange.url, { method: exchange.method === "POST" ? "POST" : "GET", signal: call, timeoutMs }), ended]);
     for (let attempt = 1; ; attempt += 1) {
-      const { reply } = await send(context.pace, transport, { source, host, what, exchange }, context.signal);
+      queued = geoTelemetry.startedAt();
+      const { reply, classified } = await Promise.race([send(pace, transport, { source, host, what, exchange }, call), ended]);
       if (attempt >= attempts || !TRANSIENT_STATUSES.has(reply.status)) return reply;
+      if ((classified.retryAfterMs ?? 0) >= end - pace.now()) return reply;
+      last = reply;
     }
   } catch (error) {
-    throw refusal ?? error;
+    if (refusal !== undefined) throw refusal;
+    if (context.signal?.aborted === true) throw error;
+    const over = callStop.signal.aborted || pace.now() >= end;
+    // The time ended in the rest after a busy answer: that answer tells more than the time limit
+    if (over && last !== undefined) return last;
+    throw callStop.signal.aborted ? callStop.signal.reason : error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 /**
  * This function gives the body of an answer as JSON.
  *
- * @throws Error when the status is not 200, or when the body is not JSON.
+ * @param secrets - The texts of the caller that the error must not have, for example an address.
+ * @throws GeoAnswerError when the status is not 200. Its message has the reason of the server, at most 300 characters.
+ * @throws Error when the body is not JSON.
  */
-export function answerJson(reply: Reply, source: string): unknown {
-  if (reply.status !== 200) throw new Error(`${source} gave ${statusLine(reply)}`);
+export function answerJson(reply: Reply, source: string, secrets: readonly string[] = []): unknown {
+  if (reply.status !== 200) throw answerError(reply, `${source} gave ${statusLine(reply)}`, secrets);
   try {
     return JSON.parse(reply.body) as unknown;
   } catch (error) {

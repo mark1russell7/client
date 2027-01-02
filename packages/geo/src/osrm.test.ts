@@ -37,7 +37,7 @@ function recordingFetch(body: unknown, status = 200) {
   return { fetch, requests };
 }
 
-const reply = (body: unknown, status = 200): Reply => ({ status, body: typeof body === "string" ? body : JSON.stringify(body) }) as Reply;
+const reply = (body: unknown, status = 200): Reply => ({ status, statusText: "", headers: {}, body: typeof body === "string" ? body : JSON.stringify(body) }) as Reply;
 
 const waypoint = (lon: number, lat: number, name = "Unter den Linden", distance = 3.5) => ({ location: [lon, lat], distance, name, hint: "x" });
 

@@ -112,14 +112,16 @@ describe("geo.earthquakes", () => {
     await expect(call("earthquakes", topeka, recordingFetch({ metadata: {} }).fetch)).rejects.toThrow("no list of features");
   });
 
-  it("records a CLIENT span of the request with no point", async () => {
+  it("records one CLIENT span of the request, with no point", async () => {
     const capture = captureTelemetry();
     const unregister = capture.register();
     try {
       await call("earthquakes", topeka, recordingFetch(earthquakeAnswer).fetch);
-      const span = (await capture.spans()).find((each) => each.name === "GET /fdsnws/event/1/query");
-      expect(span?.kind).toBe(SpanKind.CLIENT);
-      expect(span?.attributes).toEqual({ "http.request.method": "GET", "server.address": "earthquake.usgs.gov", "http.response.status_code": 200 });
+      const spans = (await capture.spans()).filter((each) => each.kind === SpanKind.CLIENT);
+      expect(spans).toHaveLength(1);
+      const [span] = spans;
+      expect(JSON.stringify(span?.attributes)).not.toMatch(/39\.04|95\.67/);
+      expect(span?.attributes).toMatchObject({ "http.request.method": "GET", "server.address": "earthquake.usgs.gov", "http.response.status_code": 200 });
     } finally {
       unregister();
       await capture.shutdown();

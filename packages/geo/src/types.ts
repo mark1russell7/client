@@ -7,6 +7,7 @@ import type { ArchivedAlert, Earthquake, WeatherAlert } from "./hazards.js";
 import type { CensusMatch } from "./census.js";
 import { PVGIS_DATABASES, PVGIS_VERSIONS, pvgisHasDatabase, type PvgisDatabase, type PvgisVersion, type SolarRadiation } from "./solar.js";
 import * as z from "zod";
+import { userAgent } from "./user-agent.js";
 import type { Point } from "./geo.js";
 import type { GeoError, GeohashCell, LatLon, NearestOnLine, Position } from "@mark1russell7/geo";
 
@@ -194,12 +195,6 @@ const box: z.ZodType<GeoBox> = z
   .object({ west: lon, south: lat, east: lon, north: lat })
   .refine((value) => value.south <= value.north, "The south of the box is north of its north")
   .describe("The box (degrees). When west is more than east, the box crosses the antimeridian");
-const userAgent = z
-  .string()
-  .min(3)
-  .max(300)
-  .regex(/^[\x20-\x7e]+$/, "The User-Agent has a character that is not printable ASCII")
-  .describe("The User-Agent that names your application and a contact. The policies of the public servers require it");
 const noControl = /^[^\u0000-\u001f\u007f]+$/;
 
 /** A feature in the output: GeoJSON (RFC 7946), in WGS84 longitude and latitude. */
@@ -257,7 +252,7 @@ export const GeoOsmFeaturesInputSchema: z.ZodType<GeoOsmFeaturesInput> = z.objec
   selectors: osmSelectors,
   userAgent,
   baseUrl: z.url().optional().describe("Another Overpass server (default: the main public server)"),
-  timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60)"),
+  timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60). Each send gets 30 seconds more, and the full call has the time of three sends"),
 });
 
 /** The output of `geo.osmFeatures`: the features, the elements with no feature, and the facts of the data. */
@@ -299,7 +294,7 @@ export const GeoArcgisFeaturesInputSchema: z.ZodType<GeoArcgisFeaturesInput> = z
   userAgent,
   pageSize: z.number().int().min(1).max(2000).optional().describe("The largest number of features of one request (default: 1000)"),
   maxFeatures: z.number().int().min(1).max(100_000).optional().describe("The largest number of features of the output (default: 10000)"),
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of one request, in milliseconds (default: 30000)"),
+  timeoutMs: z.number().int().positive().max(600_000).optional().describe("The time limit of the full call, for all the pages, in milliseconds (default: 120000)"),
 });
 
 /** The output of `geo.arcgisFeatures`: the features, the number of requests, and if the limit stopped the pages. */
@@ -347,7 +342,7 @@ export const GeoOgcFeaturesInputSchema: z.ZodType<GeoOgcFeaturesInput> = z.objec
   userAgent,
   pageSize: z.number().int().min(1).max(10_000).optional().describe("The largest number of features of one request (default: 1000). The server can give fewer"),
   maxFeatures: z.number().int().min(1).max(100_000).optional().describe("The largest number of features of the output (default: 10000)"),
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of one request, in milliseconds (default: 30000)"),
+  timeoutMs: z.number().int().positive().max(600_000).optional().describe("The time limit of the full call, for all the pages, in milliseconds (default: 120000)"),
 });
 
 /** The output of `geo.ogcFeatures`: the features, the number of requests, and if the limit stopped the pages. */
@@ -375,7 +370,7 @@ export const GeoSoilAtPointInputSchema: z.ZodType<GeoSoilAtPointInput> = z.objec
   lat: z.number().min(-90).max(90).describe("The latitude of the point, in degrees (WGS84)"),
   lon: z.number().min(-180).max(180).describe("The longitude of the point, in degrees (WGS84)"),
   userAgent,
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the full call, with each wait, in milliseconds (default: 30000)"),
 });
 
 /** The output of `geo.soilAtPoint`: the major components of the map unit at the point, and the citation of the data. */
@@ -424,7 +419,7 @@ export const GeoAddressPointInputSchema: z.ZodType<GeoAddressPointInput> = z
     state: addressPart("The state, as a code (for example VT) or as a name"),
     zip: z.string().regex(/^\d{5}(-\d{4})?$/).optional().describe("The ZIP code"),
     userAgent,
-    timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+    timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the full call, with each wait, in milliseconds (default: 30000)"),
   })
   .refine((input) => input.city !== undefined || input.zip !== undefined, { message: "Give the city or the ZIP code of the address", path: ["city"] });
 
@@ -476,7 +471,7 @@ export const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput> = z
       .optional()
       .describe("The slope of a plane in degrees, from 0 (horizontal) to 90 (vertical). The plane faces south (azimuth 0). The output then has its irradiation"),
     userAgent,
-    timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+    timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the full call, with each wait, in milliseconds (default: 30000)"),
   })
   .refine((input) => pvgisHasDatabase(input.version ?? "5.2", input.database ?? "PVGIS-NSRDB"), {
     message: "This version of the PVGIS API has no such database: PVGIS-NSRDB needs version 5.2, and PVGIS-SARAH3 needs version 5.3",
@@ -507,7 +502,7 @@ export const GeoPlacesInputSchema: z.ZodType<GeoPlacesInput> = z.object({
   limit: z.number().int().min(1).max(500).optional().describe("The largest number of places, nearest first (default: 50)"),
   userAgent,
   baseUrl: z.url().optional().describe("Another Overpass server (default: the main public server)"),
-  timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60)"),
+  timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60). Each send gets 30 seconds more, and the full call has the time of three sends"),
 });
 
 /** A place in the output of `geo.places`. */
@@ -585,7 +580,7 @@ const osrmInput = {
   userAgent,
   baseUrl: z.url().optional().describe("Another OSRM server (default: the public demonstration server, with a fair-use limit)"),
   profile: z.enum(["driving", "walking", "cycling"]).optional().describe("The profile (default: driving). The public demonstration server serves only driving"),
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the full call, with each wait, in milliseconds (default: 30000)"),
 };
 
 /** The input of `geo.table`: the points. */
@@ -709,7 +704,7 @@ export interface GeoWeatherAlertsOutput {
 
 const latitude = z.number().min(-90).max(90).describe("The latitude of the point, in degrees (WGS84)");
 const longitude = z.number().min(-180).max(180).describe("The longitude of the point, in degrees (WGS84)");
-const feedTimeout = z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 20000)");
+const feedTimeout = z.number().int().positive().max(120_000).optional().describe("The time limit of the full call, with each wait, in milliseconds (default: 20000)");
 
 export const GeoWeatherAlertsInputSchema: z.ZodType<GeoWeatherAlertsInput> = z.object({
   lat: latitude,
@@ -776,7 +771,7 @@ export const GeoArchivedAlertsInputSchema: z.ZodType<GeoArchivedAlertsInput> = z
   status: z.enum(["Actual", "Exercise", "System"]).optional().describe("The kind of the messages (default: Actual)"),
   limit: z.number().int().min(1).max(1000).optional().describe("The most messages (default: 50)"),
   userAgent,
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 60000)"),
+  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the full call, with each wait, in milliseconds (default: 60000)"),
 });
 
 export const GeoArchivedAlertsOutputSchema: z.ZodType<GeoArchivedAlertsOutput> = z.object({

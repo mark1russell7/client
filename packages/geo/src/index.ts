@@ -31,3 +31,6 @@ export {
   type WeatherAlert,
 } from "./hazards.js";
 export * from "./types.js";
+// The error of an answer with the reason of the server, and the names of the telemetry
+export { GeoAnswerError } from "./answer-error.js";
+export { GEO_DURATION_METRIC, GEO_FAILURE_EVENT, GEO_REQUEST_METRIC, GEO_SCOPE, GEO_WAIT_METRIC } from "./telemetry.js";

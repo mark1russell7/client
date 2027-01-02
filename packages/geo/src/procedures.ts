@@ -14,7 +14,7 @@ import { createProcedure, type AnyProcedure, type ProcedureContext } from "@proc
 import * as z from "zod";
 import type { Pace } from "polite-crawler/api";
 import type { GeocodeResult } from "./geo.js";
-import { geoPace, type GeoFetch } from "./polite.js";
+import { geoPace, type GeoFetch, type MapDataContext } from "./polite.js";
 import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoDistance } from "./procedures/geo/distance.js";
@@ -33,6 +33,7 @@ import { geoPlaces } from "./procedures/geo/places.js";
 import { geoRoute } from "./procedures/geo/route.js";
 import { geoTable } from "./procedures/geo/table.js";
 import { geoTrip } from "./procedures/geo/trip.js";
+import { geoTelemetry } from "./telemetry.js";
 import {
   GeoPlacesInputSchema,
   GeoPlacesOutputSchema,
@@ -99,11 +100,12 @@ import {
   type GeoLineReferenceOutput,
   type GeoParseInput,
 } from "./types.js";
+import { userAgent } from "./user-agent.js";
 
 const NETWORK_READ = { reads: ["network"], writes: [] };
 const PURE = { reads: [], writes: [] };
 const point = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
-const timeoutMs = z.number().int().positive().max(120_000).default(20_000).describe("The time limit, in milliseconds (default: 20000)");
+const timeoutMs = z.number().int().positive().max(120_000).default(20_000).describe("The time limit of the full call, with each wait, in milliseconds (default: 20000)");
 
 /** The settings of the host for the procedures of this package. The procedure input cannot change them. */
 export interface GeoProceduresOptions {
@@ -125,16 +127,18 @@ export interface GeoProceduresOptions {
 /** This function sends a request with the global `fetch` of the time of the call. */
 const globalFetch: GeoFetch = (url, init) => fetch(url, init);
 
+/** This function runs the handler of a procedure that uses the network, with the settings of the module and the telemetry of the call. */
+function onNetwork<T>(name: string, fetch: GeoFetch | undefined, pace: Pace | undefined, ctx: ProcedureContext | undefined, run: (context: MapDataContext) => Promise<T>): Promise<T> {
+  return geoTelemetry.observed(name, () => run({ fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal }));
+}
+
 // =============================================================================
 // geo.geocode
 // =============================================================================
 
 const GeocodeInputSchema = z.object({
   query: z.string().min(1).describe("An address or a place name"),
-  userAgent: z
-    .string()
-    .min(3)
-    .describe("The User-Agent that names your application. The Nominatim policy requires it, and it limits each application by it."),
+  userAgent: userAgent.describe("The User-Agent that names your application. The Nominatim policy requires it, and it limits each application by it."),
   countryCodes: z.string().regex(/^[a-z]{2}(,[a-z]{2})*$/).optional().describe("Find only in these countries (ISO 3166-1 codes, for example us,ca)"),
   baseUrl: z.url().optional().describe("Another Nominatim server (default: the public server)"),
   timeoutMs,
@@ -162,7 +166,7 @@ function geocodeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): 
       effects: NETWORK_READ,
     })
     .handler(async (input: GeocodeInput, ctx?: ProcedureContext): Promise<GeocodeOutput> => {
-      const result = await geoGeocode(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
+      const result = await onNetwork("geo.geocode", fetch, pace, ctx, (context) => geoGeocode(input, context));
       return result === undefined ? { found: false } : { found: true, result };
     })
     .build();
@@ -177,7 +181,7 @@ const RouteInputSchema = z.object({
   to: point.describe("The destination"),
   baseUrl: z.url().optional().describe("Another OSRM server (default: the public demonstration server)"),
   line: z.enum(["full", "simplified"]).optional().describe("Also give the points of the route: each point of the road (full) or fewer points (simplified)"),
-  userAgent: z.string().min(3).optional().describe("The User-Agent that names your application (default: @procedures/geo). The policy of the public OSRM server asks for it."),
+  userAgent: userAgent.optional().describe("The User-Agent that names your application (default: @procedures/geo). The policy of the public OSRM server asks for it."),
   timeoutMs,
 });
 type RouteInput = z.infer<typeof RouteInputSchema>;
@@ -200,7 +204,7 @@ function routeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): An
     })
     .handler(
       async (input: RouteInput, ctx?: ProcedureContext): Promise<RouteOutput> => {
-        const route = await geoRoute(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
+        const route = await onNetwork("geo.route", fetch, pace, ctx, (context) => geoRoute(input, context));
         // The output schema has a mutable array, so the line is a copy of the readonly line of the result.
         return route.line ? { km: route.km, minutes: route.minutes, line: [...route.line] } : { km: route.km, minutes: route.minutes };
       }
@@ -224,7 +228,7 @@ function osmFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefine
     })
     .handler(
       async (input: GeoOsmFeaturesInput, ctx?: ProcedureContext): Promise<GeoOsmFeaturesOutput> =>
-        geoOsmFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.osmFeatures", fetch, pace, ctx, (context) => geoOsmFeatures(input, context))
     )
     .build();
 }
@@ -241,7 +245,7 @@ function arcgisFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undef
     })
     .handler(
       async (input: GeoArcgisFeaturesInput, ctx?: ProcedureContext): Promise<GeoArcgisFeaturesOutput> =>
-        geoArcgisFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.arcgisFeatures", fetch, pace, ctx, (context) => geoArcgisFeatures(input, context))
     )
     .build();
 }
@@ -258,7 +262,7 @@ function ogcFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefine
     })
     .handler(
       async (input: GeoOgcFeaturesInput, ctx?: ProcedureContext): Promise<GeoOgcFeaturesOutput> =>
-        geoOgcFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.ogcFeatures", fetch, pace, ctx, (context) => geoOgcFeatures(input, context))
     )
     .build();
 }
@@ -276,7 +280,7 @@ function soilAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefine
     })
     .handler(
       async (input: GeoSoilAtPointInput, ctx?: ProcedureContext): Promise<GeoSoilAtPointOutput> =>
-        geoSoilAtPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.soilAtPoint", fetch, pace, ctx, (context) => geoSoilAtPoint(input, context))
     )
     .build();
 }
@@ -294,7 +298,7 @@ function addressPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     })
     .handler(
       async (input: GeoAddressPointInput, ctx?: ProcedureContext): Promise<GeoAddressPointOutput> =>
-        geoAddressPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.addressPoint", fetch, pace, ctx, (context) => geoAddressPoint(input, context))
     )
     .build();
 }
@@ -312,7 +316,7 @@ function placesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): A
     })
     .handler(
       async (input: GeoPlacesInput, ctx?: ProcedureContext): Promise<GeoPlacesOutput> =>
-        geoPlaces(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.places", fetch, pace, ctx, (context) => geoPlaces(input, context))
     )
     .build();
 }
@@ -330,7 +334,7 @@ function tableProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): An
     })
     .handler(
       async (input: GeoTableInput, ctx?: ProcedureContext): Promise<GeoTableOutput> =>
-        geoTable(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.table", fetch, pace, ctx, (context) => geoTable(input, context))
     )
     .build();
 }
@@ -348,7 +352,7 @@ function tripProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): Any
     })
     .handler(
       async (input: GeoTripInput, ctx?: ProcedureContext): Promise<GeoTripOutput> =>
-        geoTrip(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.trip", fetch, pace, ctx, (context) => geoTrip(input, context))
     )
     .build();
 }
@@ -366,7 +370,7 @@ function solarAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefin
     })
     .handler(
       async (input: GeoSolarAtPointInput, ctx?: ProcedureContext): Promise<GeoSolarAtPointOutput> =>
-        geoSolarAtPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.solarAtPoint", fetch, pace, ctx, (context) => geoSolarAtPoint(input, context))
     )
     .build();
 }
@@ -383,7 +387,7 @@ function weatherAlertsProcedure(fetch: GeoFetch | undefined, pace: Pace | undefi
     })
     .handler(
       async (input: GeoWeatherAlertsInput, ctx?: ProcedureContext): Promise<GeoWeatherAlertsOutput> =>
-        geoWeatherAlerts(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.weatherAlerts", fetch, pace, ctx, (context) => geoWeatherAlerts(input, context))
     )
     .build();
 }
@@ -400,7 +404,7 @@ function earthquakesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefine
     })
     .handler(
       async (input: GeoEarthquakesInput, ctx?: ProcedureContext): Promise<GeoEarthquakesOutput> =>
-        geoEarthquakes(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.earthquakes", fetch, pace, ctx, (context) => geoEarthquakes(input, context))
     )
     .build();
 }
@@ -417,7 +421,7 @@ function archivedAlertsProcedure(fetch: GeoFetch | undefined, pace: Pace | undef
     })
     .handler(
       async (input: GeoArchivedAlertsInput, ctx?: ProcedureContext): Promise<GeoArchivedAlertsOutput> =>
-        geoArchivedAlerts(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
+        onNetwork("geo.archivedAlerts", fetch, pace, ctx, (context) => geoArchivedAlerts(input, context))
     )
     .build();
 }

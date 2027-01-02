@@ -5,7 +5,7 @@
  */
 
 import { osmFeatures, overpassExchange, overpassQuery } from "../../features.js";
-import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
+import { DEFAULT_ATTEMPTS, answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import type { GeoOsmFeaturesInput, GeoOsmFeaturesOutput } from "../../types.js";
 
 /** The time limit of the query on the server, in seconds, when the input has none. */
@@ -25,7 +25,8 @@ export async function geoOsmFeatures(input: GeoOsmFeaturesInput, context: MapDat
     source: "Overpass API",
     what: "the OpenStreetMap features of a box",
     exchange,
-    timeoutMs: timeoutSeconds * 1000 + TRANSPORT_MARGIN_MS,
+    timeoutMs: DEFAULT_ATTEMPTS * (timeoutSeconds * 1000 + TRANSPORT_MARGIN_MS),
+    sendTimeoutMs: timeoutSeconds * 1000 + TRANSPORT_MARGIN_MS,
   });
   return osmFeatures(answerJson(reply, "Overpass API"));
 }

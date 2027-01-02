@@ -48,8 +48,8 @@ describe("geoGeocode", () => {
   it("sends one GET with the User-Agent of the input, and rests at least one second before the next request to the host", async () => {
     const pace = testPace();
     const { fetch, requests } = scriptedFetch(pace, [{ status: 200, body: place }]);
-    const first = await geoGeocode({ query: "Brandenburger Tor", userAgent, timeoutMs: 1_000 }, { fetch, pace });
-    await geoGeocode({ query: "Alexanderplatz", userAgent, timeoutMs: 1_000 }, { fetch, pace });
+    const first = await geoGeocode({ query: "Brandenburger Tor", userAgent, timeoutMs: 60_000 }, { fetch, pace });
+    await geoGeocode({ query: "Alexanderplatz", userAgent, timeoutMs: 60_000 }, { fetch, pace });
     expect(first).toEqual({ lat: 52.5163, lon: 13.3777, displayName: "Brandenburger Tor, Berlin" });
     expect(requests).toHaveLength(2);
     expect(requests[0]?.url).toBe(nominatimSearchUrl("Brandenburger Tor"));
@@ -63,7 +63,7 @@ describe("geoGeocode", () => {
       { status: 503, body: "busy" },
       { status: 200, body: [] },
     ]);
-    expect(await geoGeocode({ query: "nowhere", userAgent, timeoutMs: 1_000 }, { fetch, pace })).toBeUndefined();
+    expect(await geoGeocode({ query: "nowhere", userAgent, timeoutMs: 60_000 }, { fetch, pace })).toBeUndefined();
     expect(requests).toHaveLength(2);
   });
 
@@ -71,11 +71,11 @@ describe("geoGeocode", () => {
     const pace = testPace();
     const query = "12 Private Lane";
     const failing = scriptedFetch(pace, [{ status: 404, body: "no" }]);
-    const request = geoGeocode({ query, userAgent, timeoutMs: 1_000 }, { fetch: failing.fetch, pace });
+    const request = geoGeocode({ query, userAgent, timeoutMs: 60_000 }, { fetch: failing.fetch, pace });
     await expect(request).rejects.toThrow("Nominatim gave 404");
     await expect(request).rejects.not.toThrow(query);
     const garbled = scriptedFetch(pace, [{ status: 200, body: "<html>" }]);
-    await expect(geoGeocode({ query, userAgent, timeoutMs: 1_000 }, { fetch: garbled.fetch, pace })).rejects.toThrow("Nominatim gave a body that is not JSON");
+    await expect(geoGeocode({ query, userAgent, timeoutMs: 60_000 }, { fetch: garbled.fetch, pace })).rejects.toThrow("Nominatim gave a body that is not JSON");
   });
 });
 
@@ -83,8 +83,8 @@ describe("geoRoute", () => {
   it("gives the route, with the User-Agent of the input or of the transport", async () => {
     const pace = testPace();
     const { fetch, requests } = scriptedFetch(pace, [{ status: 200, body: route }]);
-    expect(await geoRoute({ from, to, userAgent, timeoutMs: 1_000 }, { fetch, pace })).toEqual({ km: 3, minutes: 7 });
-    expect(await geoRoute({ from, to, timeoutMs: 1_000 }, { fetch, pace })).toEqual({ km: 3, minutes: 7 });
+    expect(await geoRoute({ from, to, userAgent, timeoutMs: 60_000 }, { fetch, pace })).toEqual({ km: 3, minutes: 7 });
+    expect(await geoRoute({ from, to, timeoutMs: 60_000 }, { fetch, pace })).toEqual({ km: 3, minutes: 7 });
     expect(requests[0]?.url).toBe(osrmRouteUrl(from, to));
     expect(requests[0]?.headers["user-agent"]).toBe(userAgent);
     expect(requests[1]?.headers["user-agent"]).toBe("@procedures/geo");
@@ -94,11 +94,11 @@ describe("geoRoute", () => {
   it("reads a fault of the query from HTTP 400, and reports another status or a body that is not JSON", async () => {
     const pace = testPace();
     const noRoute = scriptedFetch(pace, [{ status: 400, body: { code: "NoRoute", message: "Impossible route" } }]);
-    await expect(geoRoute({ from, to, timeoutMs: 1_000 }, { fetch: noRoute.fetch, pace })).rejects.toThrow("OSRM found no route (NoRoute)");
+    await expect(geoRoute({ from, to, timeoutMs: 60_000 }, { fetch: noRoute.fetch, pace })).rejects.toThrow("OSRM found no route (NoRoute)");
     const failing = scriptedFetch(pace, [{ status: 500, body: "down" }]);
-    await expect(geoRoute({ from, to, timeoutMs: 1_000 }, { fetch: failing.fetch, pace })).rejects.toThrow("OSRM gave HTTP 500");
+    await expect(geoRoute({ from, to, timeoutMs: 60_000 }, { fetch: failing.fetch, pace })).rejects.toThrow("OSRM gave HTTP 500");
     const garbled = scriptedFetch(pace, [{ status: 200, body: "<html>" }]);
-    await expect(geoRoute({ from, to, timeoutMs: 1_000 }, { fetch: garbled.fetch, pace })).rejects.toThrow("OSRM gave HTTP 200 with a body that is not JSON");
+    await expect(geoRoute({ from, to, timeoutMs: 60_000 }, { fetch: garbled.fetch, pace })).rejects.toThrow("OSRM gave HTTP 200 with a body that is not JSON");
   });
 
   it("is the procedure geo.route of a module with a pace, and the input gives the line and the User-Agent", async () => {

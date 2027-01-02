@@ -9,7 +9,9 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
+import { withPrivateMessage } from "@procedures/client/browser";
 import type { Exchange, Reply } from "polite-crawler/api";
+import { answerError } from "./answer-error.js";
 import { OSRM_URL, type Point } from "./geo.js";
 
 /** The copyright text of the road data of the public OSRM server: OpenStreetMap, under the ODbL. A map or a list of the results shows it. */
@@ -145,24 +147,34 @@ export function osrmTripExchange(points: readonly Point[], options: OsrmRequestO
 }
 
 /**
+ * This function gives the body of an answer of OSRM as JSON. OSRM gives a fault of the query as JSON with HTTP 400.
+ *
+ * @throws Error when the status is not 200 or 400, or when the body is not JSON.
+ */
+export function osrmJson(reply: Reply): unknown {
+  if (reply.status !== 200 && reply.status !== 400) throw answerError(reply, `OSRM gave HTTP ${reply.status}`);
+  try {
+    return JSON.parse(reply.body) as unknown;
+  } catch (error) {
+    if (reply.status !== 200) throw answerError(reply, `OSRM gave HTTP ${reply.status} with a body that is not JSON`);
+    throw new Error(`OSRM gave HTTP ${reply.status} with a body that is not JSON`, { cause: error });
+  }
+}
+
+/**
  * This function gives the body of an answer of OSRM as an object with the code `Ok`. OSRM gives an error as JSON with
  * HTTP 400 and a code, for example `NoTable`, `NoTrips` or `InvalidQuery`.
  *
  * @throws Error when the status is not 200 or 400, when the body is not JSON, or when the code is not `Ok`.
  */
 export function osrmAnswer(reply: Reply): Record<string, unknown> {
-  if (reply.status !== 200 && reply.status !== 400) throw new Error(`OSRM gave HTTP ${reply.status}`);
-  let body: unknown;
-  try {
-    body = JSON.parse(reply.body) as unknown;
-  } catch (error) {
-    throw new Error(`OSRM gave HTTP ${reply.status} with a body that is not JSON`, { cause: error });
-  }
+  const body = osrmJson(reply);
   if (!isRecord(body)) throw new Error("OSRM gave a body that is not an object");
   if (body["code"] !== "Ok") {
     const code = typeof body["code"] === "string" ? body["code"] : "no code";
     const message = typeof body["message"] === "string" ? `: ${body["message"]}` : "";
-    throw new Error(`OSRM gave the code ${code}${message}`);
+    // The message is a text of the server, so the caller gets it and the telemetry does not
+    throw withPrivateMessage(new Error(`OSRM gave the code ${code}${message}`));
   }
   return body;
 }

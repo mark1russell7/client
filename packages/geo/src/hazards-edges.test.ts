@@ -107,9 +107,10 @@ describe("a call of a feed", () => {
     const capture = captureTelemetry();
     const unregister = capture.register();
     try {
-      const failed = callFeed(NWS_ALERTS_OPERATION, { point: "39,-95" }, { source: "NWS API", userAgent, timeoutMs: 9000 }, { fetch: reply({}, status), pace: testPace() });
-      await expect(failed).rejects.toMatchObject({ name: "HazardFeedError", kind, status });
-      const span = (await capture.spans()).find((each) => each.name === "GET /alerts/active");
+      const sent = { fetch: reply({}, status), pace: testPace() };
+      await expect(callFeed(NWS_ALERTS_OPERATION, { point: "39,-95" }, { source: "NWS API", userAgent, timeoutMs: 60_000 }, sent)).rejects.toMatchObject({ name: "HazardFeedError", kind, status });
+      await expect(call("weatherAlerts", topeka, { fetch: reply({}, status), pace: testPace() })).rejects.toThrow("NWS API");
+      const span = (await capture.spans()).find((each) => each.name === "geo.weatherAlerts");
       expect(span?.attributes["error.type"]).toBe(kind);
       expect(span?.status.code).toBe(SpanStatusCode.ERROR);
     } finally {
@@ -126,7 +127,7 @@ describe("a call of a feed", () => {
         throw new TypeError("the socket closed");
       };
       await expect(call("weatherAlerts", topeka, { fetch, pace: testPace() })).rejects.toThrow();
-      const span = (await capture.spans()).find((each) => each.name === "GET /alerts/active");
+      const span = (await capture.spans()).find((each) => each.name === "geo.weatherAlerts");
       expect(span?.status.code).toBe(SpanStatusCode.ERROR);
       expect(span?.attributes["error.type"]).toEqual(expect.any(String));
     } finally {
