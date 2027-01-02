@@ -40,7 +40,7 @@ A small file can stay in the document (`embedMedia`), or it can be at a URL (`li
 
 `checkMediaDocument` examines an unknown value. It gives `ok(document)`, or `err(issues)` with each problem and its JSON Pointer. `assertMediaDocument` throws a `MediaDocumentError` instead.
 
-`$data` has at most 1000 levels of arrays and objects (`MAX_DOCUMENT_DEPTH`). A deeper document gives the issue `TOO_DEEP`. Thus one small request cannot use the memory of the host.
+`$data` has at most 1000 levels of arrays and objects (`MAX_DOCUMENT_DEPTH`). A deeper document gives the issue `TOO_DEEP`. Thus one small request cannot use the memory of the host. A store still gives a deeper document of an earlier version to its owner, but a new put of it needs a flatter document.
 
 ## File references in other documents
 
@@ -92,6 +92,7 @@ A host with a stronger rule does these two steps:
 1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
    - A linked file gives no proof, because nobody showed its bytes.
    - The first call with the option reads each document one time. An owner keeps its right to the files that are complete then.
+   - A document with an error in that step asks its owner for the bytes again. The span `media.proof` and a log record have the error.
    - `sweep()` removes the proof of an owner that has no document with the file.
 2. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`. Or accept it when the author can read another document with it.
 

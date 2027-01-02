@@ -300,6 +300,19 @@ describe("uploadKept and resumeUploads", () => {
     expect(await uploadKept(server.call, { ...upload, journal })).toMatchObject({ kept: false, sentBytes: 100 });
     expect(await uploadKept(server.call, { ...upload, name: "other", journal: memoryUploadJournal() })).toMatchObject({ kept: true });
   });
+
+  it("does not replace the token of an open upload when the journal does not give its records", async () => {
+    const memory = memoryUploadJournal();
+    const photo = bytesOf(100, 9);
+    const server = host();
+    const upload = { name: "shelf", document: documentWith(photo), files: filesOf(photo) };
+    const { token } = await server.store.putDocument("shelf", upload.document);
+    await memory.put(openUpload({ token: token!, stored: true, document: upload.document, files: upload.files }));
+    const journal: MediaUploadJournal = { ...memory, list: () => Promise.reject(new Error("one file is not readable")) };
+    await expect(uploadKept(server.call, { ...upload, journal })).rejects.toMatchObject({ code: "NOT_OWNER" });
+    expect(await memory.list()).toMatchObject([{ name: "shelf", token }]);
+    expect(await uploadKept(server.call, { ...upload, journal: memory })).toMatchObject({ kept: true, token });
+  });
 });
 
 describe("the record of an open upload", () => {

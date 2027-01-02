@@ -227,20 +227,24 @@ async function sendOpen(call: MediaCall, upload: OpenMediaUpload, options: KeptO
  * - `BUSY`: another tab or call sends a document with the same name.
  * - `OPEN_UPLOAD`: the journal has an open upload with the same name and another token. The record stays, because it can have the
  *   only copy of its token. `journal.remove(name, token)` removes it.
+ *
+ * When the journal does not give its records, the upload runs and the function writes no record: `kept` is false.
  */
 export async function uploadKept(call: MediaCall, options: UploadKeptOptions): Promise<KeptUploadResult> {
   const { name, document, files, token, ...rest } = options;
   const { journal, signal } = options;
   const isStopped = (): boolean => signal?.aborted === true;
   const done = await (options.locks ?? uploadLocks()).run(name, async () => {
-    const before = (await listed(journal).catch(() => [])).find((open) => open.name === name);
+    // With no list, the journal can have a record of this name with the only copy of its token: a put must not replace it
+    const records = await listed(journal).catch(() => undefined);
+    const before = records?.find((open) => open.name === name);
     if (before !== undefined && token !== undefined && before.token !== token) {
       throw new MediaUploadError("OPEN_UPLOAD", `The journal has an open upload of the document ${name} with another token`);
     }
     // A stopped upload writes no record: a sign-out can have removed the records
     if (isStopped()) throw signal?.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`);
     const upload: OpenMediaUpload = { name, document, files, token: token ?? before?.token ?? createOwnerToken(), stored: false, at: (options.wall ?? wallClock()).now() };
-    const kept = await noted("put", () => journal.put(upload));
+    const kept = records !== undefined && (await noted("put", () => journal.put(upload)));
     try {
       return { ...(await sendOpen(call, upload, rest)), kept };
     } catch (error) {

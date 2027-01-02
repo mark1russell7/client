@@ -6,7 +6,7 @@
 import type { BlobStore, ChunkRef, StoredBytes } from "@mark1russell7/backup";
 import { isRecord } from "@mark1russell7/optional/read";
 import { KeyedLock } from "@procedures/fs/files";
-import { checkMediaDocument, isMediaId } from "./document.js";
+import { checkMediaDocument, isMediaId, type MediaDocument } from "./document.js";
 import { utf8Bytes, utf8Text } from "./web.js";
 
 /** The prefix of the refs of the documents. */
@@ -63,7 +63,7 @@ export interface StoredDocument {
   readonly owner: string | undefined;
   /**
    * The ids of the files whose bytes the owner did not send before the put. Only a store with `proof: "bytes"` writes
-   * them, also an empty list. A record from before that option has none.
+   * them, also an empty list. Without the list, such a store asks for the bytes of each file.
    */
   readonly owes: readonly string[] | undefined;
   readonly value: unknown;
@@ -78,15 +78,20 @@ export function storedDocumentOf(value: unknown): StoredDocument | undefined {
 }
 
 /**
- * This function tells if the bytes are a correct record of a document. A document over the limit of the levels of
- * `$data` is from an earlier version, so it is correct.
+ * This function gives the media document of a record, or `undefined` for a value that is not correct. A document over the
+ * limit of the levels of `$data` is from an earlier version of the store, so it is correct.
  */
+export function storedMediaOf(value: unknown): MediaDocument | undefined {
+  const checked = checkMediaDocument(value);
+  if (checked.tag === "ok") return checked.value;
+  return checked.error.every(({ code }) => code === "TOO_DEEP") ? (value as MediaDocument) : undefined;
+}
+
+/** This function tells if the bytes are a correct record of a document. */
 export function isDocumentRecord(bytes: Uint8Array): boolean {
   try {
     const stored = storedDocumentOf(parseJson(bytes));
-    if (stored === undefined) return false;
-    const checked = checkMediaDocument(stored.value);
-    return checked.tag === "ok" || checked.error.every(({ code }) => code === "TOO_DEEP");
+    return stored !== undefined && storedMediaOf(stored.value) !== undefined;
   } catch {
     // The bytes are not UTF-8 or not JSON.
     return false;

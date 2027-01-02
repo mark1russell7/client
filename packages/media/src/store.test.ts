@@ -473,6 +473,25 @@ describe("the open of a host", () => {
     expect(createMediaModule({ store }).procedures.map(({ path }) => path.join("."))).not.toContain("media.open");
   });
 
+  it("gives a document of an earlier version with more levels than a new put can have", async () => {
+    const blobs = blobStore(memoryBytes());
+    const store = mediaStore(blobs);
+    const bytes = bytesOf(10, 5);
+    const id = sha256Hex(bytes);
+    const document = documentWith([{ path: "/photos/0", bytes }]);
+    const { token } = await store.putDocument("deep", document);
+    let levels: unknown = 0;
+    for (let level = 0; level < 1_200; level += 1) levels = [levels];
+    const deep = { ...document, $data: { ...(document.$data as object), levels } } as MediaDocument;
+    expect(await store.putDocument("new", deep).catch((error: unknown) => error)).toMatchObject({ code: "BAD_DOCUMENT" });
+    const record = JSON.parse(new TextDecoder().decode(await blobs.refs.get("media/docs/deep"))) as object;
+    await blobs.refs.put("media/docs/deep", new TextEncoder().encode(JSON.stringify({ ...record, document: deep })));
+    expect(await store.status("deep", token)).toMatchObject({ missing: [id] });
+    await store.putChunk(id, 0, bytes, token);
+    expect((await store.open("deep"))?.document.$data).toEqual(deep.$data);
+    expect((await store.dropDocument("deep", token)).name).toBe("deep");
+  });
+
   it("gives undefined for an unknown name, and refuses a name that is not a name of a document", async () => {
     const store = mediaStore(await folderStore());
     expect(await store.open("nothing")).toBeUndefined();

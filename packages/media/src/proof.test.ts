@@ -187,20 +187,38 @@ describe("a stored file in the document of a new owner", () => {
     expect((await again.status("ben", ben.token)).missing).toEqual([id]);
   });
 
-  it("starts with a damaged document, and tries the first step again after an error of the store", async () => {
+  it.each(["EIO at each read", "a damaged record"])("starts when one document has %s, and asks only its owner for the bytes", async (fault) => {
     const blobs = blobStore(memoryBytes());
-    const ben = await mediaStore(blobs).putDocument("ben", documentWith(FILE));
-    await blobs.refs.put("media/docs/broken", new TextEncoder().encode("{"));
-    let fail = true;
+    const old = mediaStore(blobs);
+    const ada = await old.putDocument("ada", documentWith(FILE));
+    await old.putChunk(ID, 0, FILE, ada.token);
+    const ben = await old.putDocument("ben", documentWith(FILE));
+    let broken = true;
     const get = async (name: string) => {
-      if (fail && name === "media/docs/ben") throw new Error("EIO");
-      return blobs.refs.get(name);
+      if (!broken || name !== "media/docs/ben") return blobs.refs.get(name);
+      if (fault === "a damaged record") return new TextEncoder().encode("{");
+      throw new Error("EIO");
     };
     const store = mediaStore({ ...blobs, refs: { ...blobs.refs, get } }, { proof: "bytes" });
+    expect((await store.status("ada", ada.token)).missing).toEqual([]);
+    expect(await store.sweep(0)).toEqual({ uploads: 0, parts: 0, stamped: 0 });
+    await expect(store.status("ben", ben.token)).rejects.toThrow();
+    broken = false;
+    expect((await store.status("ben", ben.token)).missing).toEqual([ID]);
+  });
+
+  it("tries the first step again after an error of the list of the documents", async () => {
+    const blobs = blobStore(memoryBytes());
+    const ben = await mediaStore(blobs).putDocument("ben", documentWith(FILE));
+    let fail = true;
+    const names = (prefix: string) => {
+      if (fail) throw new Error("EIO");
+      return blobs.refs.names(prefix);
+    };
+    const store = mediaStore({ ...blobs, refs: { ...blobs.refs, names } }, { proof: "bytes" });
     await expect(store.status("ben", ben.token)).rejects.toThrow("EIO");
     fail = false;
     expect((await store.status("ben", ben.token)).missing).toEqual([ID]);
-    expect(await codeOf(store.open("broken"))).toBe("DAMAGED");
   });
 
   it("stays after a restore from the second copy, and an open upload stays open", async () => {
