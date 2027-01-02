@@ -129,6 +129,8 @@ The bin `procedures-mcp` serves the procedures of your bundles over stdio. It ha
 | `MCP_TOOL_TIMEOUT_MS` | the default of the full server | The time limit of each call. `0` is no limit. |
 | `MCP_DEBUG` | `false` | With `true`, debug lines go to stderr. |
 
+- A switch is on with `true`, `1`, `yes` or `on`, and off with `false`, `0`, `no` or `off`. The case does not count. Each other value stops the start.
+- A list of tools with a wrong type stops the start too. Without a list, no procedure is a tool.
 - A bundle that imports `@procedures/client` declares it as a dependency or as a peer dependency, so npx installs it next to the server. Then the server uses the same copy.
 - Without that package in the install, the server uses the copy in its own file. The first start is then the fastest: a module file with no import, or a bundle with all its code in its files.
 - A bundle with its own copy of the client in its files gives the names of its untrusted fields in `metadata.untrusted`. A mark of `markUntrusted()` stays in one copy, so it does not reach the server.
@@ -465,7 +467,7 @@ Each other path of the listener gets 503 with `Retry-After`, and a new connectio
 
 | Procedure | Function |
 |---|---|
-| `mcp.serve` | This procedure starts an MCP host over stdio with `createMcpHost()`. Without `namespaces`, the tools come from `mcpNamespaces` and `mcpExclude` of the bundles (default `@procedures/bundle-mcp`). Without a list, no procedure is a tool. |
+| `mcp.serve` | This procedure starts an MCP host over stdio with `createMcpHost()`. Without `namespaces`, the tools come from `mcpNamespaces` and `mcpExclude` of the bundles (default `@procedures/bundle-mcp`). Without a list, no procedure is a tool. It refuses a call from MCP and a process whose stdio has a server. The new host opens no procedure outside the expose rule and the capability of its caller. |
 | `mcp.list-tools` | This procedure lists the procedures of the registry of the caller as MCP tools. |
 
 `exposeRule()`, `mergeSurfaces()` and `importBundles()` give the tool surface of some bundles.

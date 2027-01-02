@@ -72,7 +72,7 @@ export type { ToolSurface, BundleSurfaceModule } from "./surface.js";
 // The module entries of MCP_BUNDLES, and the settings that each server reads from its environment
 export { isModuleFile, loadBundleModule, loadModuleFile, moduleFileUrl, namespacesOf } from "./module-file.js";
 export type { BundleModuleExports, LoadedModuleExports } from "./module-file.js";
-export { DEFAULT_TOOL_TIMEOUT_MS, parseListing, parseTimeout } from "./server-config.js";
+export { DEFAULT_TOOL_TIMEOUT_MS, parseListing, parseSwitch, parseTimeout } from "./server-config.js";
 export { mcpListToolsProcedure } from "./procedures/mcp/list-tools.js";
 
 // Re-export core MCP types for convenience

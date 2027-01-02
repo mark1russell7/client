@@ -18,7 +18,7 @@ import { createRegistry, ms, seconds, type ProcedureModule } from "@procedures/c
 import { ephemeral, service, type Lifecycle, type RunOptions } from "@mark1russell7/service";
 import { createMcpHost, redirectConsoleToStderr, type McpHost, type McpHostFaces } from "./host.js";
 import { isModuleFile, loadBundleModule, loadModuleFile, type LoadedModuleExports } from "./module-file.js";
-import { parseListing, parseTimeout } from "./server-config.js";
+import { parseListing, parseSwitch, parseTimeout } from "./server-config.js";
 import { mergeContent, mergeInstructions, mergeSurfaces } from "./surface.js";
 import type { McpToolListing } from "./transport/search-listing.js";
 
@@ -63,7 +63,7 @@ export function leanConfig(env: Readonly<Record<string, string | undefined>> = p
     throw new Error("MCP_BUNDLES names no bundle: give a package with a module entry or the path of a module file, for example MCP_BUNDLES=./tools.mjs");
   }
   const listing = parseListing(env["MCP_LISTING"]);
-  const on = (name: string): boolean => env[name] === "true" || env[name] === "1";
+  const on = (name: string): boolean => parseSwitch(name, env[name]);
   return {
     bundles,
     serverName: env["MCP_SERVER_NAME"] ?? "procedures-mcp",
@@ -81,12 +81,13 @@ export async function createLeanHost(config: LeanServerConfig, faces: McpHostFac
   for (const bundle of config.bundles) loaded.push(isModuleFile(bundle) ? await loadModuleFile(bundle) : await loadBundleModule(bundle));
   // In one createRegistry() call, the first module of a name counts: the host modules replace the modules of the bundles
   const modules: ProcedureModule[] = [...loaded.flatMap((exports) => exports.mcpHostModules ?? []), ...loaded.map((exports) => exports.default)];
-  const surface = mergeSurfaces(loaded);
+  // No list gives no tool: a host without a surface makes a tool of each procedure
+  const surface = mergeSurfaces(loaded) ?? { namespaces: [] };
   const instructions = mergeInstructions(loaded);
   const content = mergeContent(loaded);
   return createMcpHost({
     registry: createRegistry(...modules),
-    ...(surface ? { surface } : {}),
+    surface,
     readOnly: config.readOnly,
     policy: { strictCalls: true, timeout: ms(config.toolTimeoutMs) },
     name: config.serverName,

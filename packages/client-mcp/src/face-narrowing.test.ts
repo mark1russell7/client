@@ -23,6 +23,7 @@ import {
   type Credentials,
   type HostPolicyOptions,
   type ProcedureRegistry,
+  type RequestHandler,
   type ServerRequest,
 } from "@procedures/client";
 import { mcpFace, type McpFaceOptions } from "./face.js";
@@ -80,7 +81,7 @@ interface Started {
 }
 
 /** This function starts a face on a listener of the test, with a server of the policy, and connects a client. */
-async function start(faceOptions: McpFaceOptions, policyOptions: HostPolicyOptions = {}): Promise<Started> {
+async function start(faceOptions: McpFaceOptions, policyOptions: HostPolicyOptions = {}, members: Partial<RequestHandler> = {}): Promise<Started> {
   const registry = testRegistry();
   // The tools of the test are the notes: the server also pins its own procedures in the registry
   const policy = hostPolicy({ token: TOKEN, expose: ["notes.*"], ...policyOptions });
@@ -93,6 +94,7 @@ async function start(faceOptions: McpFaceOptions, policyOptions: HostPolicyOptio
     },
     // The one admission of each HTTP request (CLI-2b)
     admission: (credentials: Credentials) => server.admission(credentials),
+    ...members,
   };
   const face = mcpFace({ serverInfo: { name: "face-narrowing", version: "0.0.0" }, ...faceOptions })({ handler, registry, policy });
   await face.parts.start();
@@ -128,6 +130,38 @@ async function call(client: McpClient, name: string, narrowing?: unknown): Promi
 async function toolNames(client: McpClient): Promise<string[]> {
   return (await client.listTools()).tools.map((tool) => tool.name).sort();
 }
+
+describe("the tool filter of a face", () => {
+  const onlyRead = { include: (path: readonly string[]) => path[1] !== "write" };
+
+  it("meets the rule of its options with the expose rule of the policy", async () => {
+    const { client } = await start({ toolFilter: onlyRead });
+    expect(await toolNames(client)).toEqual(["notes.read", "notes.undeclared"]);
+  });
+
+  it("meets the two rules with the narrowing, and keeps the rule of the options without an expose rule", async () => {
+    expect(await toolNames((await start({ toolFilter: { include: (path) => path[1] !== "read" }, narrowing: READ_ONLY })).client)).toEqual([]);
+    const open = await start({ toolFilter: { include: (path) => path[0] === "notes" && path[1] === "read" } }, { expose: undefined });
+    expect(await toolNames(open.client)).toEqual(["notes.read"]);
+  });
+});
+
+describe("the handler of a narrowed face", () => {
+  it("keeps the error policy and the logger of the host", async () => {
+    const lines: string[] = [];
+    const failing: Partial<RequestHandler> = {
+      handle: () => Promise.reject(new Error("open /srv/secret.key")),
+      exposeError: (_error, _request, raw) => ({ ...raw, message: "internal error" }),
+      logger: { log: (_level, message) => void lines.push(message) },
+    };
+    const { client } = await start({ narrowing: READ_ONLY, debug: true }, {}, failing);
+    const answer = await call(client, "notes.read");
+    expect(answer.isError).toBe(true);
+    expect(JSON.stringify(answer)).toContain("internal error");
+    expect(JSON.stringify(answer)).not.toContain("secret.key");
+    expect(lines.length).toBeGreaterThan(0);
+  });
+});
 
 describe("mcpFace({ narrowing }) (CLI-43)", () => {
   it("a read-only face lists and runs only the tools that change nothing, as mark mcp --read-only", async () => {

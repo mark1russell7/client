@@ -38,14 +38,27 @@ export function exposeRule(surface: ToolSurface): (path: ProcedurePath) => boole
 }
 
 /**
+ * This function checks the lists of the tools of a bundle and throws for a value that is not a list of texts. The argument
+ * `from` names the bundle in the error. A wrong list that the host ignores can open each procedure of the registry.
+ */
+export function checkSurfaceLists(module: BundleSurfaceModule, from: string = "a bundle"): void {
+  for (const name of ["mcpNamespaces", "mcpExclude"] as const) {
+    const value: unknown = module[name];
+    if (value === undefined) continue;
+    if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new TypeError(`${name} of ${from} must be a list of texts`);
+  }
+}
+
+/**
  * The union of the surfaces of some bundles. Undefined when no bundle has `mcpNamespaces`: such
- * bundles say nothing about their tools.
+ * bundles say nothing about their tools. A list with a wrong type is an error.
  */
 export function mergeSurfaces(modules: readonly BundleSurfaceModule[]): ToolSurface | undefined {
   let namespaces: Set<string> | undefined;
   const exclude = new Set<string>();
   for (const module of modules) {
-    if (Array.isArray(module.mcpNamespaces)) {
+    checkSurfaceLists(module);
+    if (module.mcpNamespaces !== undefined) {
       namespaces ??= new Set();
       for (const namespace of module.mcpNamespaces) namespaces.add(namespace);
     }

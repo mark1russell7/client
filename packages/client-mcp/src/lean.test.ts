@@ -6,7 +6,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema, CreateTaskResultSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -76,6 +76,13 @@ describe("the configuration of the lean server", () => {
     expect(() => leanConfig({ MCP_BUNDLES: "a", MCP_LISTING: "all" })).toThrow(/MCP_LISTING/);
   });
 
+  it("reads a switch without the case, and refuses each other text, so a mistake does not start a server that can write", () => {
+    const readOnly = (MCP_READ_ONLY: string): boolean => leanConfig({ MCP_BUNDLES: "a", MCP_READ_ONLY }).readOnly;
+    expect(["true", "TRUE", " true", "1", "yes", "on"].map(readOnly)).toEqual(Array(6).fill(true));
+    expect(["false", "False", "0", "no", "off", ""].map(readOnly)).toEqual(Array(6).fill(false));
+    for (const text of ["y", "enabled", "2", "tru"]) expect(() => readOnly(text), text).toThrow(/^MCP_READ_ONLY is one of true, 1, yes, on, false, 0, no, off, not /);
+  });
+
   it("refuses each setting that only the full server has, so a root of the files is not silently absent", () => {
     for (const name of FULL_SERVER_SETTINGS) expect(() => leanConfig({ MCP_BUNDLES: "a", [name]: "" }), name).toThrow(`procedures-mcp does not have ${name}: start @procedures/mcp-dev-tools`);
   });
@@ -97,6 +104,25 @@ describe("the bundles of the lean server", () => {
     expect(all.tools().map((tool) => tool.name).sort()).toEqual(["probe.echo", "probe.save"]);
     const reads = await createLeanHost({ ...config, bundles: [probe], readOnly: true }, {});
     expect(reads.tools().map((tool) => tool.name)).toEqual(["probe.echo"]);
+  });
+});
+
+describe("a wrong list of a module file", () => {
+  it("is an error with the name of the file, and no procedure becomes a tool", async () => {
+    const wrong = join(folder, "wrong.mjs");
+    for (const line of ['mcpNamespaces = "probe"', "mcpNamespaces = [1]", 'mcpExclude = "probe.save"', "mcpNamespaces = null"]) {
+      writeFileSync(wrong, `${module("probe", "fs")}export const ${line};\n`);
+      await expect(createLeanHost({ ...config, bundles: [`${pathToFileURL(wrong).href}?${encodeURIComponent(line)}`] }, {}), line).rejects.toThrow(
+        `${line.split(" ")[0]} of MCP_BUNDLES: the module file `,
+      );
+    }
+  });
+});
+
+describe("this package as a bundle", () => {
+  it("does not make a tool of mcp.serve", async () => {
+    const host = await createLeanHost({ ...config, bundles: ["@procedures/mcp-server"] }, {});
+    expect(host.tools().map((tool) => tool.name)).toEqual(["mcp.list-tools"]);
   });
 });
 

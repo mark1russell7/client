@@ -669,6 +669,7 @@ markUntrusted: .#markUntrusted
 matchPath: .#matchPath
 matchesSelector: .#matchesSelector
 mathProcedures: .#mathProcedures
+meetExpose: .#meetExpose
 meetResource: .#meetResource
 mergePatch: .#mergePatch
 mergeRoutes: .#mergeRoutes
@@ -687,6 +688,7 @@ namesOfScope: .#namesOfScope
 namespace: .#namespace
 narrowCapability: .#narrowCapability
 narrowWithin: .#narrowWithin
+narrowedHandler: .#narrowedHandler
 narrowingOf: .#narrowingOf
 nestedCallRefusal: .#nestedCallRefusal
 networkResource: .#networkResource
@@ -781,6 +783,7 @@ untrustedFieldsOf: .#untrustedFieldsOf
 untrustedMarkOf: .#untrustedMarkOf
 untrustedText: .#untrustedText
 untrustedTextsOf: .#untrustedTextsOf
+urlParts: .#urlParts
 validateCalls: .#validateCalls
 validateProcedure: .#validateProcedure
 validateSchema: .#validateSchema
@@ -1453,6 +1456,7 @@ markUntrusted: .#markUntrusted
 matchPath: .#matchPath
 matchesSelector: .#matchesSelector
 mathProcedures: .#mathProcedures
+meetExpose: .#meetExpose
 meetResource: .#meetResource
 mergePatch: .#mergePatch
 mergeRoutes: .#mergeRoutes
@@ -1471,6 +1475,7 @@ namesOfScope: .#namesOfScope
 namespace: .#namespace
 narrowCapability: .#narrowCapability
 narrowWithin: .#narrowWithin
+narrowedHandler: .#narrowedHandler
 narrowingOf: .#narrowingOf
 nestedCallRefusal: .#nestedCallRefusal
 networkResource: .#networkResource
@@ -1564,6 +1569,7 @@ untrustedFieldsOf: .#untrustedFieldsOf
 untrustedMarkOf: .#untrustedMarkOf
 untrustedText: .#untrustedText
 untrustedTextsOf: .#untrustedTextsOf
+urlParts: .#urlParts
 validateCalls: .#validateCalls
 validateProcedure: .#validateProcedure
 validateSchema: .#validateSchema
@@ -6488,6 +6494,9 @@ export declare function matchesSelector(selector: StorageSelector, item: unknown
 ### .#mathProcedures
 export declare const mathProcedures: AnyProcedure[];
 
+### .#meetExpose
+export declare function meetExpose(first: ((path: ProcedurePath) => boolean) | undefined, second: ((path: ProcedurePath) => boolean) | undefined): ((path: ProcedurePath) => boolean) | undefined;
+
 ### .#meetResource
 export declare function meetResource(a: string, b: string): string | undefined;
 
@@ -6541,6 +6550,9 @@ export declare function narrowCapability<C>(current: Capability<C> | undefined, 
 
 ### .#narrowWithin
 export declare function narrowWithin<C>(held: Capability<C> | undefined, asked: CapabilityRequest<unknown> | readonly CapabilityRequest<unknown>[] | undefined, order?: ClearanceOrder<C>, now?: number): NarrowedCapability<C>;
+
+### .#narrowedHandler
+export declare function narrowedHandler(inner: RequestHandler, rules: Pick<FaceRules, "apply">): RequestHandler;
 
 ### .#narrowingOf
 export declare function narrowingOf(value: unknown): WireNarrowing;
@@ -6841,6 +6853,12 @@ export declare function untrustedText(text: string, source?: UntrustedSource): U
 
 ### .#untrustedTextsOf
 export declare function untrustedTextsOf(value: unknown): UntrustedText[];
+
+### .#urlParts
+export declare function urlParts(url: string | undefined): {
+    path: string;
+    query: URLSearchParams;
+};
 
 ### .#validateCalls
 export declare function validateCalls(calls: unknown, path: ProcedurePath): readonly string[] | undefined;

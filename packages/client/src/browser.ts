@@ -609,7 +609,7 @@ export { watchFailure } from "./procedures/watch-failure.js";
 export { hostPolicy, procedureServerOptions, exposePatterns, surfaceRule } from "./server/host-policy.js";
 export type { HostPolicy, HostPolicyOptions, ToolSurface } from "./server/host-policy.js";
 // The rules of one face (CLI-43): a narrowing and an expose rule for each call of the face
-export { faceRules } from "./server/face-rules.js";
+export { faceRules, meetExpose, narrowedHandler } from "./server/face-rules.js";
 export type { FaceRules, FaceRulesOptions } from "./server/face-rules.js";
 
 // ============================================================================

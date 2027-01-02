@@ -11,7 +11,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { errorMessage } from "@mark1russell7/text";
 import type { ProcedureModule } from "@procedures/client";
-import type { BundleSurfaceModule } from "./surface.js";
+import { checkSurfaceLists, type BundleSurfaceModule } from "./surface.js";
 
 /** The exports of a bundle's `module` entry: its module and the lists of its tools. */
 export interface BundleModuleExports extends BundleSurfaceModule {
@@ -50,6 +50,7 @@ function withModule(exports: BundleModuleExports, entry: string): LoadedModuleEx
   if (typeof module !== "object" || module === null || !Array.isArray(module.procedures)) {
     throw new Error(`MCP_BUNDLES: ${entry} has no default export with a list of procedures`);
   }
+  checkSurfaceLists(exports, `MCP_BUNDLES: ${entry}`);
   return { ...exports, default: module, mcpNamespaces: exports.mcpNamespaces ?? namespacesOf(module) };
 }
 

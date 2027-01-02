@@ -104,6 +104,33 @@ describe("MCP_PROGRAM_CHECK (roadmap R22)", () => {
   });
 });
 
+describe("the switches", () => {
+  it.each([
+    ["MCP_READ_ONLY", "readOnly", false],
+    ["MCP_DEBUG", "debug", false],
+    ["MCP_PROGRAM_CHECK", "programCheck", true],
+  ] as const)("reads %s in each case, and refuses a value that is no switch", (name, field, fallback) => {
+    const before = process.env[name];
+    try {
+      process.env[name] = "";
+      expect(loadConfig()[field]).toBe(fallback);
+      for (const on of ["true", "TRUE", "1", "yes", " on "]) {
+        process.env[name] = on;
+        expect(loadConfig()[field], on).toBe(true);
+      }
+      for (const off of ["false", "False", "0", "no", "off"]) {
+        process.env[name] = off;
+        expect(loadConfig()[field], off).toBe(false);
+      }
+      process.env[name] = "ture";
+      expect(() => loadConfig()).toThrow(name);
+    } finally {
+      if (before === undefined) delete process.env[name];
+      else process.env[name] = before;
+    }
+  });
+});
+
 describe("MCP_LISTING", () => {
   it("is each tool by default, and search gives the three search tools", () => {
     expect(parseListing(undefined)).toBeUndefined();

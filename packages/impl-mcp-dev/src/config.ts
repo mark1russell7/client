@@ -4,7 +4,7 @@
  * Loads MCP server configuration from environment variables and CLI arguments.
  */
 
-import { parseListing, parseTimeout } from "@procedures/mcp-server";
+import { parseListing, parseSwitch, parseTimeout } from "@procedures/mcp-server";
 
 export { DEFAULT_TOOL_TIMEOUT_MS, parseListing, parseTimeout } from "@procedures/mcp-server";
 
@@ -175,10 +175,10 @@ export function parsePnpmLease(value: string | undefined): string[] | undefined 
  * - MCP_SERVER_VERSION: Server version (default: "1.0.0")
  * - MCP_DEBUG: Enable debug logging (default: "false")
  * - MCP_TOOL_TIMEOUT_MS: The time limit of each tool call (default: 600000, 10 minutes; 0: no limit)
- * - MCP_READ_ONLY: "true" or "1" gives only the tools that change nothing (default: false)
+ * - MCP_READ_ONLY: "true" gives only the tools that change nothing (default: false)
  * - MCP_HTTP_PORT, MCP_HTTP_HOST, MCP_HTTP_TOKEN: serve over Streamable HTTP, not stdio
  * - MCP_HTTP_MAX_SESSIONS: the most sessions of the HTTP face (default: 256; "Infinity": no limit)
- * - MCP_PROGRAM_CHECK: "false" or "0" starts a program without the check before the run
+ * - MCP_PROGRAM_CHECK: "false" starts a program without the check before the run
  * - MCP_FS_ROOT: the root of the files: each tool keeps its paths in it, or it is refused (default: no root)
  * - MCP_LISTING: "search" lists the three search tools in place of each tool (default: "each")
  * - MCP_PEERS: the running peers, as `name=source` entries with commas, or a JSON array with tool patterns (default: no peer)
@@ -198,10 +198,10 @@ export function loadConfig(): McpServerConfig {
     bundles,
     serverName: process.env["MCP_SERVER_NAME"] ?? "impl-mcp-dev",
     serverVersion: process.env["MCP_SERVER_VERSION"] ?? "1.0.0",
-    debug: process.env["MCP_DEBUG"] === "true",
+    debug: parseSwitch("MCP_DEBUG", process.env["MCP_DEBUG"]),
     toolTimeoutMs: parseTimeout(process.env["MCP_TOOL_TIMEOUT_MS"]),
-    readOnly: process.env["MCP_READ_ONLY"] === "true" || process.env["MCP_READ_ONLY"] === "1",
-    programCheck: !(process.env["MCP_PROGRAM_CHECK"] === "false" || process.env["MCP_PROGRAM_CHECK"] === "0"),
+    readOnly: parseSwitch("MCP_READ_ONLY", process.env["MCP_READ_ONLY"]),
+    programCheck: parseSwitch("MCP_PROGRAM_CHECK", process.env["MCP_PROGRAM_CHECK"], true),
     ...(fsRoot ? { fsRoot } : {}),
     ...(listing ? { listing } : {}),
     ...(peers.length > 0 ? { peers } : {}),
