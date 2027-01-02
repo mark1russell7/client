@@ -87,14 +87,15 @@ The rule is this: the id of a file is the right to read the file. The id is the 
 - A new document with the id of a stored file gets the file at once, and its owner sends no byte.
 - Thus keep the ids out of logs and public links. A person who lost the right to a page can still use an id from it.
 
-A host with a stronger rule does these two steps:
+A host with a stronger rule does these three steps:
 
 1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
    - A linked file gives no proof, because nobody showed its bytes.
    - The first call with the option reads each document one time. An owner keeps its right to the files that are complete then.
    - A document with an error in that step asks its owner for the bytes again. The span `media.proof` and a log record have the error.
-   - `sweep()` removes the proof of an owner that has no document with the file.
-2. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`. Or accept it when the author can read another document with it.
+   - `sweep()` removes the proof of an owner that has no document with the file. A document with an error stops this step, and the span `media.proof.sweep` has the error.
+2. Give `createMediaModule()` the option `holders`. Without it, `media.read` and `media.text` give a file to each caller with its id, also with the proof.
+3. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`. Or accept it when the author can read another document with it.
 
 ## The procedures
 

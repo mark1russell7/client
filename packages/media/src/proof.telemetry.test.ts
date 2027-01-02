@@ -26,19 +26,24 @@ it("has one span for each store, and no failure", async () => {
   const store = mediaStore(blobStore(memoryBytes()), { proof: "bytes" });
   await Promise.all([store.open("a"), store.open("b")]);
   await store.sweep(0);
-  expect((await capture.spans()).map(({ name, attributes }) => [name, attributes])).toEqual([
-    ["media.proof", { [MEDIA_ATTRIBUTES.method]: "media.proof", [MEDIA_ATTRIBUTES.outcome]: "ok" }],
-  ]);
+  expect((await capture.spans()).map(({ name, attributes }) => [name, attributes])).toEqual(
+    ["media.proof", "media.proof.sweep"].map((name) => [name, { [MEDIA_ATTRIBUTES.method]: name, [MEDIA_ATTRIBUTES.outcome]: "ok" }]),
+  );
   expect(await capture.logRecords()).toEqual([]);
 });
 
-it("has the code of a document that it cannot read, and not its name", async () => {
+it.each(["media.proof", "media.proof.sweep"])("has the code of a document that %s cannot read, and not its name", async (step) => {
   const blobs = blobStore(memoryBytes());
-  await blobs.refs.put("media/docs/secret9c4e", new TextEncoder().encode("{"));
   const store = mediaStore(blobs, { proof: "bytes" });
-  expect(await store.open("other")).toBeUndefined();
-  const [span] = await capture.spans();
-  expect(span).toMatchObject({ name: "media.proof", status: { code: SpanStatusCode.ERROR }, attributes: { [MEDIA_ATTRIBUTES.errorType]: "DAMAGED" } });
+  if (step === "media.proof.sweep") {
+    await store.open("other");
+    await blobs.refs.put("media/proved/file/owner", new Uint8Array(0));
+  }
+  await blobs.refs.put("media/docs/secret9c4e", new TextEncoder().encode("{"));
+  if (step === "media.proof") expect(await store.open("other")).toBeUndefined();
+  else expect(await store.sweep(0)).toEqual({ uploads: 0, parts: 0, stamped: 0 });
+  const span = (await capture.spans()).at(-1);
+  expect(span).toMatchObject({ name: step, status: { code: SpanStatusCode.ERROR }, attributes: { [MEDIA_ATTRIBUTES.errorType]: "DAMAGED" } });
   const records = await capture.logRecords();
   expect(records).toMatchObject([{ eventName: MEDIA_FAILURE_EVENT, severityText: "ERROR", spanContext: { traceId: span!.spanContext().traceId } }]);
   const text = JSON.stringify([span!.attributes, span!.events, span!.status, records.map(({ body, attributes }) => [body, attributes])]);

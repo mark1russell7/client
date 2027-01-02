@@ -205,6 +205,37 @@ describe("a stored file in the document of a new owner", () => {
     await expect(store.status("ben", ben.token)).rejects.toThrow();
     broken = false;
     expect((await store.status("ben", ben.token)).missing).toEqual([ID]);
+    // The copy of the store has the mark of the step, so it does not examine the document a second time
+    const second = blobStore(memoryBytes());
+    await copyMedia(blobs, second);
+    expect((await mediaStore(second, { proof: "bytes" }).status("ben", ben.token)).missing).toEqual([ID]);
+  });
+
+  it("does not take the mark of an earlier copy for documents from a time without the option", async () => {
+    const { blobs, ada } = await setup("bytes");
+    const second = blobStore(memoryBytes());
+    await copyMedia(blobs, second);
+    const ben = await mediaStore(blobs).putDocument("ben", documentWith(FILE));
+    await copyMedia(blobs, second);
+    const restored = mediaStore(second, { proof: "bytes" });
+    // The file was complete for Ben, because the id was the right at that time
+    expect((await restored.status("ben", ben.token)).missing).toEqual([]);
+    expect((await restored.status("ada", ada.token)).missing).toEqual([]);
+  });
+
+  it("keeps the open upload of an owner when a document with no owner gets the last byte", async () => {
+    const blobs = blobStore(memoryBytes());
+    const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+    // The records of an earlier version: a plain document, and its upload with no owner
+    await blobs.refs.put("media/docs/old", json(documentWith(FILE)));
+    await blobs.refs.put(`media/uploads/${ID}`, json({ format: "media-upload/1", size: FILE.length, parts: [] }));
+    const store = mediaStore(blobs, { proof: "bytes" });
+    const ben = await store.putDocument("ben", documentWith(FILE));
+    await store.putChunk(ID, 0, FILE.subarray(0, 20), ben.token);
+    expect(await store.putChunk(ID, 0, FILE)).toMatchObject({ state: "complete" });
+    expect((await store.status("old")).missing).toEqual([]);
+    expect((await store.status("ben", ben.token)).files[0]).toMatchObject({ state: "partial", received: 20 });
+    expect(await store.putChunk(ID, 20, FILE.subarray(20), ben.token)).toMatchObject({ state: "complete" });
   });
 
   it("tries the first step again after an error of the list of the documents", async () => {

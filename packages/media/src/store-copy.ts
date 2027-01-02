@@ -23,7 +23,7 @@
 import { BackupError, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { createSha256 } from "@mark1russell7/rigor-generators";
 import { isMediaId } from "./document.js";
-import { DOC_PREFIX, FILE_PREFIX, PROVED_PREFIX, docRef, isDocumentRecord, lockOf, readStoredBytes, writeStoredBytes } from "./records.js";
+import { DOC_PREFIX, FILE_PREFIX, PROOF_MARK, PROVED_PREFIX, docRef, isDocumentRecord, lockOf, readStoredBytes, writeStoredBytes } from "./records.js";
 import { errorTypeOf, MEDIA_ATTRIBUTES, observedMediaCall, type MediaCallReport, type MediaObserveOptions } from "./telemetry.js";
 
 /** The code of a copy that lost a file or a chunk, or that has a bad one. It is also the `error.type` of the telemetry. */
@@ -330,10 +330,14 @@ export async function copyMedia(first: BlobStore, second: BlobStore, options: Me
         if (written.problems.length === 0) sum.files += 1;
         problems.push(...written.problems);
       }
+      // The mark of the proofs tells about the documents of `first`, so the one of an earlier copy goes before them
+      const marked = (await first.refs.get(PROOF_MARK)) !== undefined;
+      if (!marked && (await second.refs.get(PROOF_MARK)) !== undefined) await second.refs.delete(PROOF_MARK);
       // The proofs go first, so a document of the second copy does not ask its owner for bytes that the owner sent
       problems.push(...(await writeProofs(first, second, signal)));
       const documents = await writeDocuments(first, second, signal);
       problems.push(...documents.problems);
+      if (marked) await second.refs.put(PROOF_MARK, new Uint8Array(0));
       return { ids: [...new Set([...own, ...have])].sort(), ...sum, documents: documents.written, documentNames: documents.names, problems };
     },
     ({ files, chunks, bytes, problems }) => report(problems, { [MEDIA_ATTRIBUTES.files]: files, [MEDIA_ATTRIBUTES.chunks]: chunks, [MEDIA_ATTRIBUTES.bytes]: bytes }),

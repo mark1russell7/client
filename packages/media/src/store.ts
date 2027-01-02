@@ -73,6 +73,7 @@ import {
   lockOf,
   OWNED_FORMAT,
   parseJson,
+  PROOF_MARK,
   PROVED_PREFIX,
   readStoredBytes,
   storedBytesOf,
@@ -151,9 +152,6 @@ function sameOwner(a: string, b: string): boolean {
 
 /** The ref of the proof that an owner sent all the bytes of a file. */
 const provedRef = (id: string, owner: string): string => `${PROVED_PREFIX}${id}/${owner}`;
-
-/** The ref that tells that each document of the store has the field `owes`. */
-const PROOF_MARK = "media/proof";
 
 /** The id of the file of 0 bytes. */
 const EMPTY_ID = sha256Hex(new Uint8Array(0));
@@ -298,12 +296,16 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
     return errors.length === 0 ? {} : { error: errors[0] };
   };
 
+  /** This function gives a span to a step over all documents. The error of one document is a failure of the span, and the store goes on. */
+  const observedProof = (method: string, run: () => Promise<{ readonly error?: unknown }>): Promise<unknown> =>
+    observedMediaCall(method, {}, run, ({ error }) => (error === undefined ? { outcome: "ok" } : { outcome: "error", errorType: errorTypeOf(error) }));
+
   let prepared: Promise<void> | undefined;
   /** This function makes the records correct for the option `proof` of this store, one time. After an error, the next call tries again. */
   const prepare = (): Promise<void> => {
     const step = async (): Promise<void> => {
       if (!needsBytes) return void (await refs.delete(PROOF_MARK));
-      await observedMediaCall("media.proof", {}, recordDebts, ({ error }) => (error === undefined ? { outcome: "ok" } : { outcome: "error", errorType: errorTypeOf(error) }));
+      await observedProof("media.proof", recordDebts);
     };
     prepared ??= step().catch((error: unknown) => {
       prepared = undefined;
@@ -433,14 +435,15 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
         yield bytes;
       }
     }
-    if (owner !== undefined && needsBytes) {
+    if (needsBytes) {
       // The other owners keep their uploads: each one sends the bytes
       if ((await readFile(id)) === undefined) {
         const stored = await putChunks(blobs, source(), chunkBytes);
         if (stored.id !== id || stored.size !== upload.size) return reject();
         await writeFile(stored);
       }
-      await refs.put(provedRef(id, owner), new Uint8Array(0));
+      // A document from an earlier version has no owner, so it needs no proof
+      if (owner !== undefined) await refs.put(provedRef(id, owner), new Uint8Array(0));
       await dropParts(pool);
       await refs.delete(pool.upload);
       return complete(id, upload.size);
@@ -467,20 +470,22 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
   /**
    * This function removes each proof of an owner that has no document with the file. It reads the documents only when
    * there is a proof. A document that gives an error can have any file, so no proof goes then. The next sweep tries again.
+   * The function gives that error.
    */
-  const dropProofs = async (): Promise<void> => {
+  const dropProofs = async (): Promise<{ readonly error?: unknown }> => {
     const unused = new Set<string>();
     for await (const ref of refs.names(PROVED_PREFIX)) unused.add(ref);
-    if (unused.size === 0) return;
+    if (unused.size === 0) return {};
     for (const name of await documentNames()) {
       try {
         const stored = await readDocument(name);
         if (stored?.owner !== undefined) for (const id of shownIds(mediaOf(stored))) unused.delete(provedRef(id, stored.owner));
-      } catch {
-        return;
+      } catch (error) {
+        return { error };
       }
     }
     for (const ref of unused) await refs.delete(ref);
+    return {};
   };
 
   const requireName = (name: string): void => {
@@ -634,7 +639,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
           }
         });
       }
-      if (needsBytes) await dropProofs();
+      if (needsBytes) await observedProof("media.proof.sweep", dropProofs);
       return { uploads, parts, stamped } satisfies MediaSweepResult;
     },
 

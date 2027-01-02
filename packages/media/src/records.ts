@@ -15,6 +15,8 @@ export const DOC_PREFIX = "media/docs/";
 export const FILE_PREFIX = "media/files/";
 /** The prefix of the refs of the proofs of a store with `proof: "bytes"`: `<id>/<owner>`. */
 export const PROVED_PREFIX = "media/proved/";
+/** The ref that tells that a store with `proof: "bytes"` examined each document from before that option. */
+export const PROOF_MARK = "media/proof";
 
 export const docRef = (name: string): string => `${DOC_PREFIX}${name}`;
 export const fileRef = (id: string): string => `${FILE_PREFIX}${id}`;

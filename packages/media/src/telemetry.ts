@@ -17,8 +17,8 @@
  *   A copy that lost a file or a chunk is a failure with the `error.type` `COPY_BROKEN`. The counts are on the span only.
  * - Each `has(id)` of the store of `./store` is one span `media.has` too, and one point of `procedures.media.duration`. A file that
  *   is not complete has the outcome `refused` and the code `NO_FILE` or `NOT_COMPLETE`. It is an answer, so it is no failure.
- * - The first step of a store with `proof: "bytes"` is one span `media.proof` and one point of `procedures.media.duration`. A
- *   document that it cannot read is a failure.
+ * - The first step of a store with `proof: "bytes"` is one span `media.proof` and one point of `procedures.media.duration`. The
+ *   drop of the proofs in a sweep is the span `media.proof.sweep`. A document that a step cannot read is a failure.
  * - A call at the limit of `limitCalls()` is one point of the counter `procedures.media.upload.timeouts`, and a log record of
  *   severity WARN. The upload makes a new try, so it is no failure of the upload.
  * - A journal of open uploads that fails is a log record of severity WARN, because the upload goes on without it.
