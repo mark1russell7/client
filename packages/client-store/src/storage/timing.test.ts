@@ -486,7 +486,7 @@ describe("SyncedProcedureRegistry on the clock (CLI-13)", () => {
 
 describe("the timers of the storage layer (CLI-13)", () => {
   it("no file of src/storage starts a timer of the platform: each timer runs on a clock", () => {
-    const folder = fileURLToPath(new URL(".", import.meta.url));
+    const folder = fileURLToPath(new URL("./", import.meta.url));
     const sources = readdirSync(folder).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
     expect(sources.length).toBeGreaterThan(5);
     for (const name of sources) {

@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 /**
  * The small page of the browser test: the saved copy of a live query. It shows the rows of the copy before it speaks to
- * the server, and shows them again after each change.
+ * the server, and shows them again after each change. Its function `savedPosition` reads the position that IndexedDB holds.
  */
 
 import { HybridStorage, IndexedDbStorage, IndexedDbSyncStateStore } from "@procedures/store/browser";
@@ -20,12 +20,14 @@ const caller: LiveCaller = {
   },
 };
 const remote = liveQueryRemote(longPollStrategy(caller, ["test", "live"], 200), { retryMs: 50, maxRetryMs: 200 });
+const syncState = new IndexedDbSyncStateStore("test-position");
+Object.assign(globalThis, { savedPosition: async () => (await syncState.load())?.cursor?.split("@")[0] });
 const copy = new HybridStorage<LiveRow>(remote, {
   mode: "read-only",
   syncOnInit: false,
   feed: remote,
   local: new IndexedDbStorage<LiveRow>("test-rows"),
-  syncState: new IndexedDbSyncStateStore("test-position"),
+  syncState,
 });
 const list = document.querySelector<HTMLElement>("#rows")!;
 const show = async (): Promise<void> => {
