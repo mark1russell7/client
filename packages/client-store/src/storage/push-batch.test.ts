@@ -349,3 +349,16 @@ describe("the merged send of the queue (CLI-121)", () => {
     expect(() => hybridOver(remote, { pushBatch: { maxBytes: 1.5 } })).toThrow(RangeError);
   });
 });
+
+describe("the list of deleteBatch", () => {
+  it("stays as it was at the call, also when the caller changes its array before the push", async () => {
+    const remote = new RecordingRemote();
+    const { hybrid } = hybridOver(remote);
+    const ids = ["a", "b"];
+    await hybrid.deleteBatch(ids);
+    ids.splice(0, 2, "c");
+    await hybrid.syncToRemote();
+    expect(remote.calls.filter(({ method }) => method.startsWith("delete")).flatMap((call) => call.ids).sort()).toEqual(["a", "b"]);
+    await hybrid.close();
+  });
+});
