@@ -179,7 +179,7 @@ async function chunkOf(blobs: BlobStore, chunk: StoredBytes["chunks"][number], s
 }
 
 /** This function gives the record of a file, or its problem. */
-async function recordOf(blobs: BlobStore, id: string, signal: AbortSignal | undefined): Promise<StoredBytes | Found> {
+async function fileRecordOf(blobs: BlobStore, id: string, signal: AbortSignal | undefined): Promise<StoredBytes | Found> {
   try {
     const record = await readStoredBytes(blobs, id);
     return typeof record === "string" ? { state: record } : record;
@@ -196,7 +196,7 @@ async function readFile(
   visit?: (chunk: StoredBytes["chunks"][number], bytes: Uint8Array) => Promise<void>,
 ): Promise<{ readonly record?: StoredBytes; readonly chunks: number; readonly problems: readonly Found[] }> {
   signal?.throwIfAborted();
-  const record = await recordOf(blobs, id, signal);
+  const record = await fileRecordOf(blobs, id, signal);
   if ("state" in record) return { chunks: 0, problems: [record] };
   const problems: Found[] = [];
   const hash = createSha256();
