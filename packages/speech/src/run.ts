@@ -23,6 +23,8 @@ import { whisperArgs } from "./engine.js";
 import { parseWhisperJson } from "./parse.js";
 import { requireModel, WHISPER_CLI, type FindSpeechEngineOptions } from "./programs.js";
 import type { VoiceHostOptions } from "./say.js";
+import { isSilentRecording } from "./silence.js";
+import { segmentsRemoved, silenceChecked } from "./telemetry.js";
 import type { Transcript } from "./transcript.js";
 
 /** The default time limit of one run, in milliseconds. A long recording needs more. */
@@ -53,6 +55,22 @@ export interface TranscribeRun {
 export interface TranscribeResult extends Transcript {
   /** The file name of the model, for example `ggml-base.en.bin`. */
   readonly model: string;
+  /** True when the recording gave no segment: the engine wrote none, or the recording has no sound. */
+  readonly noSpeech?: true | undefined;
+}
+
+/**
+ * This function removes the segments of a recording with no sound (`isSilentRecording`), because
+ * the engine wrote words that nobody said. The telemetry counts them. Each other transcript stays
+ * as it is.
+ */
+async function withoutSilence(transcript: Transcript, file: string): Promise<Transcript> {
+  if (transcript.segments.length === 0) return transcript;
+  const silent = await isSilentRecording(file);
+  silenceChecked(silent);
+  if (silent !== true) return transcript;
+  segmentsRemoved(transcript.segments.length, "silence");
+  return { ...transcript, segments: [] };
 }
 
 /** The engine of one host, ready to start. */
@@ -82,7 +100,8 @@ export function createSpeechRunner(options: SpeechHostOptions = {}): SpeechRunne
         }
         // The engine can cut a word in the middle of a character. The utf8 read gives U+FFFD for such bytes.
         const json = await readFile(`${output}.json`, "utf8");
-        return { ...parseWhisperJson(json, { speaker: run.speaker }), model: basename(model) };
+        const transcript = await withoutSilence(parseWhisperJson(json, { speaker: run.speaker }), run.file);
+        return { ...transcript, model: basename(model), ...(transcript.segments.length === 0 ? { noSpeech: true } : {}) };
       } finally {
         await rm(folder, { recursive: true, force: true });
       }

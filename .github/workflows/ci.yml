@@ -33,7 +33,7 @@ jobs:
   # Its job changesets is the check of decision D13: a change of a published package needs a changeset.
   ci:
     name: CI
-    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@7a8e9470b1db32c76773fb594dd023c3927456cf # main
     secrets:
       CONVENTIONS_PRIVATE_NAMES: ${{ secrets.CONVENTIONS_PRIVATE_NAMES }}
     with:
@@ -70,12 +70,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       # The pnpm version comes from "packageManager" in package.json
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - run: pnpm build
       # One time for all Node versions: the types, and the writing rules (ASD-STE100) of the README
       # files and the doc comments.
@@ -319,12 +319,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - run: pnpm build
       # The storage and view tests of @procedures/mongo run against this MongoDB, so their coverage
       # counts. A single-node replica set: the materialized views need change streams.
@@ -345,7 +345,7 @@ jobs:
       # The scaffold test of mark runs cue-config, which needs the CUE binary
       # The SHA-256 that GitHub records for the release asset (CUE publishes no checksums.txt for v0.15.1)
       - name: Install CUE
-        uses: mark1russell7/template/.github/actions/setup-cue@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+        uses: mark1russell7/template/.github/actions/setup-cue@7a8e9470b1db32c76773fb594dd023c3927456cf # main
         with:
           version: "0.15.1"
           sha256: aa282261245e9ab0d65b17ec3c7207f5231600106f7b26fc0c2e158b3937ca3f
@@ -442,12 +442,12 @@ jobs:
           test-commands: "1"
           name: mongo-replica
           port: "27018"
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - run: pnpm --filter "@procedures/mongo..." --filter "@procedures/datastore^..." build
       - name: The storage tests on MongoDB 7 (single-server)
         env:
@@ -533,12 +533,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - run: pnpm --filter "@procedures/datastore^..." build
       - name: The contract tests on Postgres 14
         env:
@@ -626,12 +626,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - run: pnpm --filter "@procedures/datastore^..." build
       - name: The contract tests on Redis 7
         env:
@@ -716,13 +716,13 @@ jobs:
           # The cases of PARTITION_GATE_CASES. The verdict reads that list, so a case with no job here reads "no read".
           echo 'cases=["200-p2","200-p4"]' >> "$GITHUB_OUTPUT"
           if ! git diff --quiet HEAD^1 HEAD -- packages/client-mongo/bench/partition-limits.json; then echo "limits=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
       # Only the root package: the script reads the lock file, the manifests and the workflow
-      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
         with:
           args: --frozen-lockfile --filter mark1russell7-monorepo
       - name: Find the jobs whose inputs change
@@ -847,7 +847,7 @@ jobs:
           pattern: store-gate-more-*
           merge-multiple: true
           path: packages/client-mongo/bench-out
-      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/gate-record@7a8e9470b1db32c76773fb594dd023c3927456cf # main
         with:
           mode: start
       # A rerun is a further look that the level does not count. So the text states the attempt, and the
@@ -865,7 +865,7 @@ jobs:
           if [ "$status" = 1 ]; then echo "::error title=The speed gate blocks this change::$(jq -r .text gate-report.json)"; fi
           exit "$status"
       # A gate that blocks also keeps its record.
-      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/gate-record@7a8e9470b1db32c76773fb594dd023c3927456cf # main
         if: always()
         with:
           mode: upload
@@ -889,7 +889,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@7a8e9470b1db32c76773fb594dd023c3927456cf # main
         with:
           needs: ${{ toJSON(needs) }}
           changes: none
@@ -1057,7 +1057,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@7a8e9470b1db32c76773fb594dd023c3927456cf # main
         with:
           needs: ${{ toJSON(needs) }}
           changes: none
@@ -1077,7 +1077,7 @@ jobs:
     # The check deploys nothing. On a public repository, each read of the build works with read access.
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@7a8e9470b1db32c76773fb594dd023c3927456cf # main
     with:
       # The build draws 4,573 pages and one image for each page, 14 minutes of a check of 21 to 25 minutes
       # (2026-12-30). GitHub cancelled a run of main at a limit of 25 minutes, and a release cannot start from it.
@@ -1096,12 +1096,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
       # Only the three packages and the packages that they need, not the whole workspace
       - run: pnpm --filter "@procedures/shell..." --filter "@procedures/fs..." --filter "@procedures/powershell..." run build
       # One step for each package: a failure of one step does not stop the tests of the next one
@@ -1128,7 +1128,7 @@ jobs:
     if: ${{ !cancelled() }}
     permissions:
       contents: read
-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@7a8e9470b1db32c76773fb594dd023c3927456cf # main
     with:
       # The runs whose entry, packages or caller changed. Each run of the lane starts in the nightly
       selections: ${{ needs.plan.outputs.lane }}

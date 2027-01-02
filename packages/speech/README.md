@@ -47,6 +47,21 @@ const registry = createRegistry(createSpeechModule({ modelFolders: ["/opt/whispe
 await invokePath(["speech", "transcribe"], { file: "call-ana.wav", speaker: "Ana", model: "base.en" }, { registry });
 ```
 
+## A recording with no speech
+
+A speech model can write words for a recording with no sound, for example "Thank you.". The procedure removes that text:
+
+- When no sample of the recording is larger than 3 steps of 16 bits (81 dB below full scale), the output has no segment.
+- The output of a call with no segment has `noSpeech: true` and an empty `text`. A page can then tell the person that it heard no speech.
+- The rule reads WAV files with 16-bit samples. For each other file, the text of the engine stays.
+- The rule has no list of phrases. A person who says "Thank you." gets these words.
+
+The rule does not remove the words that the engine writes for noise, for example of a fan. The level of the audio does not tell noise from speech.
+
+The counter `procedures.speech.segments.removed` gives the number of removed segments. The attribute `procedures.speech.removal.reason` names the rule. The span of the call and one log record have the same values, and no text. The attribute `procedures.speech.silence.check` of the span is `silent`, `sound` or `unread`.
+
+`bench/record.ts` makes recordings with no speech from seeds. With an engine and a model, it writes what the engine gives for each one.
+
 ## One track for each speaker
 
 A call can record one track for each person. Transcribe each track with its `speaker`, then merge the tracks by time:
