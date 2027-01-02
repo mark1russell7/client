@@ -141,7 +141,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "failed": {
           "type": "object",
-          "description": "This function tells if the result is a fail. The pins hold only the fails.",
+          "description": "This function tells if the result is a fail. The pins hold only the fails. One call of a pure procedure, as data, for the function (result: R) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: result.",
           "required": [
             "$proc"
           ],
@@ -172,7 +172,7 @@ export const manifest: ExportsManifest = {
         },
         "line": {
           "type": "object",
-          "description": "This function gives the line of the cell of the result. Each cell of a report has a different line.",
+          "description": "This function gives the line of the cell of the result. Each cell of a report has a different line. One call of a pure procedure, as data, for the function (result: R) => string. It reads each parameter as {\"$ref\": \"<name>\"}: result.",
           "required": [
             "$proc"
           ],
@@ -203,7 +203,7 @@ export const manifest: ExportsManifest = {
         },
         "observation": {
           "type": "object",
-          "description": "This function gives the text of the outcome of the result.",
+          "description": "This function gives the text of the outcome of the result. One call of a pure procedure, as data, for the function (result: R) => string. It reads each parameter as {\"$ref\": \"<name>\"}: result.",
           "required": [
             "$proc"
           ],

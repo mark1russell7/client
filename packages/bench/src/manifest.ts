@@ -15,7 +15,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "family": {
           "type": "object",
-          "description": "The family of a case. A case with no family uses the fallback limits. The default gives no family.",
+          "description": "The family of a case. A case with no family uses the fallback limits. The default gives no family. One call of a pure procedure, as data, for the function (name: string) => string | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: name.",
           "required": [
             "$proc"
           ],
@@ -276,7 +276,7 @@ export const manifest: ExportsManifest = {
         },
         "now": {
           "type": "object",
-          "description": "The clock in milliseconds. The default is `performance.now` of the global `performance` of Node and of each browser.",
+          "description": "The clock in milliseconds. The default is `performance.now` of the global `performance` of Node and of each browser. One call of a pure procedure, as data, for the function () => number.",
           "required": [
             "$proc"
           ],
@@ -4094,7 +4094,7 @@ export const manifest: ExportsManifest = {
         },
         "asked": {
           "type": "object",
-          "description": "The rows of the question, when a question has fewer rows than the data. Each other row reads `not asked`, and it stays out of the family. State the question before the reads: a family that is chosen after a read has no valid p.",
+          "description": "The rows of the question, when a question has fewer rows than the data. Each other row reads `not asked`, and it stays out of the family. State the question before the reads: a family that is chosen after a read has no valid p. One call of a pure procedure, as data, for the function (row: { readonly case: string; readonly model: string; }) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: row.",
           "required": [
             "$proc"
           ],
@@ -4665,7 +4665,7 @@ export const manifest: ExportsManifest = {
         },
         "run": {
           "type": "object",
-          "description": "The run of a record, for example the id of its CI run. The verdict counts the runs of the pool with it. The cases of one run share one runner, so they are not independent. Many cases from few runs show the noise of few runners.",
+          "description": "The run of a record, for example the id of its CI run. The verdict counts the runs of the pool with it. The cases of one run share one runner, so they are not independent. Many cases from few runs show the noise of few runners. One call of a pure procedure, as data, for the function (record: PairedTime) => string. It reads each parameter as {\"$ref\": \"<name>\"}: record.",
           "required": [
             "$proc"
           ],
@@ -5530,7 +5530,7 @@ export const manifest: ExportsManifest = {
         },
         "now": {
           "type": "object",
-          "description": "The clock in milliseconds. The default is `performance.now` of the global `performance` of Node and of each browser.",
+          "description": "The clock in milliseconds. The default is `performance.now` of the global `performance` of Node and of each browser. One call of a pure procedure, as data, for the function () => number.",
           "required": [
             "$proc"
           ],
@@ -6656,7 +6656,7 @@ export const manifest: ExportsManifest = {
         },
         "statistic": {
           "type": "object",
-          "description": "The statistic of the two groups. The default is the median of `a` minus the median of `b`.",
+          "description": "The statistic of the two groups. The default is the median of `a` minus the median of `b`. One call of a pure procedure, as data, for the function (a: readonly number[], b: readonly number[]) => number. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -8885,7 +8885,15 @@ export const manifest: ExportsManifest = {
           "heads": {
             "type": "array",
             "items": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null",
+                  "x-procedures-codec": "undefined"
+                }
+              ]
             },
             "description": "The hash of the head arm of each run."
           },
@@ -10841,7 +10849,7 @@ export const manifest: ExportsManifest = {
               },
               "now": {
                 "type": "object",
-                "description": "The clock in milliseconds. The default is `performance.now` of the global `performance` of Node and of each browser.",
+                "description": "The clock in milliseconds. The default is `performance.now` of the global `performance` of Node and of each browser. One call of a pure procedure, as data, for the function () => number.",
                 "required": [
                   "$proc"
                 ],

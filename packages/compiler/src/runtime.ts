@@ -119,14 +119,24 @@ export function scope(frames: readonly RuntimeFrame[]): RefScope | undefined {
   return current;
 }
 
+/** The call with the error of the interpreter for a procedure that throws `undefined`. */
+async function withHostError(path: ProcedurePath, called: Promise<unknown>): Promise<unknown> {
+  try {
+    return await called;
+  } catch (error) {
+    if (error !== undefined) throw error;
+    throw new Error(`The host failed the effect ${pathToKey(path)}: undefined`);
+  }
+}
+
 /** A call through the client. */
 export function call(ctx: ProgramContext, path: ProcedurePath, input: unknown): Promise<unknown> {
-  return ctx.client.call(path, input);
+  return withHostError(path, ctx.client.call(path, input));
 }
 
 /** A call of a procedure that takes its input raw: it gets the scope of the caller (`withScope()`). */
 export function callRaw(ctx: ProgramContext, path: ProcedurePath, input: unknown, frames: readonly RuntimeFrame[] | undefined): Promise<unknown> {
-  return ctx.client.call(path, withScope(input, frames ? scope(frames) : undefined));
+  return withHostError(path, ctx.client.call(path, withScope(input, frames ? scope(frames) : undefined)));
 }
 
 /** The result of `client.parallel`. */
@@ -136,19 +146,40 @@ export interface ParallelResult {
   errors: Array<{ index: number; error: string }>;
 }
 
-/** `client.parallel`: workers take the tasks in order, with `concurrency` and `failFast`. */
-export async function parallel(tasks: ReadonlyArray<() => Promise<unknown>>, concurrency: number | undefined, failFast: boolean): Promise<ParallelResult> {
+/**
+ * `client.parallel`: workers take the tasks in order, with `concurrency` and `failFast`.
+ *
+ * With `failFast` and a context, each task gets a context that starts no call after the first error.
+ * A control-flow procedure in a task is a run of its own in the interpreter, and that run goes on. So
+ * the generated code gives the context of the task only to the calls that are not in such a procedure.
+ */
+export async function parallel(
+  tasks: ReadonlyArray<(ctx?: ProgramContext) => Promise<unknown>>,
+  concurrency: number | undefined,
+  failFast: boolean,
+  ctx?: ProgramContext,
+): Promise<ParallelResult> {
   const results: unknown[] = new Array(tasks.length);
   const errors: Array<{ index: number; error: string }> = [];
   const limit = typeof concurrency === "number" && concurrency > 0 ? Math.min(concurrency, tasks.length) : tasks.length;
   let nextIndex = 0;
   let aborted = false;
+  const taskContext: ProgramContext | undefined =
+    failFast && ctx
+      ? {
+          ...ctx,
+          client: {
+            call: <TIn, TOut>(path: ProcedurePath, input: TIn): Promise<TOut> =>
+              aborted ? Promise.reject(new Error("The task stopped: a task before it failed, and the tasks run with failFast.")) : ctx.client.call<TIn, TOut>(path, input),
+          },
+        }
+      : undefined;
   const worker = async (): Promise<void> => {
     while (!aborted) {
       const index = nextIndex++;
       if (index >= tasks.length) return;
       try {
-        results[index] = await tasks[index]!();
+        results[index] = await tasks[index]!(taskContext);
       } catch (error) {
         if (failFast) {
           aborted = true;

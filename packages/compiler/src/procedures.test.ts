@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { Client, createRegistry, effectsOf, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
+import { Client, LocalTransport, createRegistry, effectsOf, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
 import { compilerModule, programModule, registerCompilerProcedures } from "./module.js";
 import { makeHarness, stubTransport } from "../test/harness.js";
 import type { ProgramCheckOutput, ProgramCompileOutput, ProgramDiagramOutput } from "./types.js";
@@ -32,6 +32,19 @@ describe("program.check", () => {
     const result = await client.exec<ProgramCheckOutput>({ $proc: ["program", "check"], input: { program } });
     expect(result.ok).toBe(false);
     expect(result.diagnostics[0]?.message).toContain("t.write changes store, and this call changes only registry");
+  });
+
+  it("starts nothing for a client whose registry does not have the procedure, when the program is a literal", async () => {
+    const harness = makeHarness(compilerModule.procedures as AnyProcedure[]);
+    const remote = new Client({ transport: new LocalTransport({ registry: harness.registry }) }).useRegistry(createRegistry());
+    const input = { program: { $literal: program }, capability: { effects: { writes: [] } } };
+    const local = await harness.client.exec<ProgramCheckOutput>({ $proc: ["program", "check"], input });
+    expect(local.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(["capability-refused"]);
+    expect(await remote.exec(["program", "check"], input)).toEqual(local);
+    expect(await remote.exec(["program", "explain"], input)).toMatchObject({ diagnostics: local.diagnostics });
+    expect(await remote.exec(["program", "compile"], input)).toMatchObject({ diagnostics: local.diagnostics });
+    expect(await remote.exec(["program", "diagram"], { program: { $literal: program } })).toMatchObject({ diagnostics: [] });
+    expect(harness.trace).toEqual([]);
   });
 
   it("obeys the expose rule of the host", async () => {

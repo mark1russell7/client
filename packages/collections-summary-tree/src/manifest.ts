@@ -37,7 +37,7 @@ export const manifest: ExportsManifest = {
         },
         "combine": {
           "type": "object",
-          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first.",
+          "description": "This function gives the summary of a sequence from the summaries of its two parts, left first. One call of a pure procedure, as data, for the function (left: Summary, right: Summary) => Summary. It reads each parameter as {\"$ref\": \"<name>\"}: left, right.",
           "required": [
             "$proc"
           ],
@@ -145,7 +145,7 @@ export const manifest: ExportsManifest = {
         },
         "measure": {
           "type": "object",
-          "description": "This function gives the summary of one leaf.",
+          "description": "This function gives the summary of one leaf. One call of a pure procedure, as data, for the function (leaf: Leaf) => Summary. It reads each parameter as {\"$ref\": \"<name>\"}: leaf.",
           "required": [
             "$proc"
           ],
@@ -174,7 +174,7 @@ export const manifest: ExportsManifest = {
         },
         "merge": {
           "type": "object",
-          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it.",
+          "description": "This optional function joins two neighbor leaves at a seam into one leaf, or gives `undefined` to keep both. A seam is the place where `concat`, `append`, `prepend`, `splice`, `insert` or `remove` puts two leaves next to each other. The tree calls it once at each seam, and not between the leaves that one call inserts. `set` does not call it. One call of a pure procedure, as data, for the function (left: Leaf, right: Leaf) => Leaf | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: left, right.",
           "required": [
             "$proc"
           ],

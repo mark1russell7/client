@@ -5594,7 +5594,7 @@ export const manifest: ExportsManifest = {
         },
         "family": {
           "type": "object",
-          "description": "The hook that gives the family of a record, for example `familyOf` of the cell of its input.",
+          "description": "The hook that gives the family of a record, for example `familyOf` of the cell of its input. One call of a pure procedure, as data, for the function (record: R) => string. It reads each parameter as {\"$ref\": \"<name>\"}: record.",
           "required": [
             "$proc"
           ],

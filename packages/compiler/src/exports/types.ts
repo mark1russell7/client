@@ -89,8 +89,10 @@ export const CODEC_KEYWORD = "x-procedures-codec" as const;
  *   stack, because a stack shows the files of the host. The loader makes an `Error` with these fields from an input.
  * - `iterated`: a generator or an `Iterable` at the top of an output is the list of its items. The loader
  *   reads the items up to `maxItems` of the schema. A longer sequence is an error, not a short list.
+ * - `undefined`: an item with no value, in a list, a tuple, a `Map` or a `Set` of a definition, is null.
+ *   The loader gives `undefined` for the null of an input. A type with its own null has no such codec.
  */
-export type ExportsCodec = "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date" | "error" | "iterated";
+export type ExportsCodec = "undefined" | "bigint" | "map" | "set" | "iterable" | "typed-array" | "non-finite" | "date" | "error" | "iterated";
 
 /**
  * The keyword of the schema of a typed array, next to the codec `typed-array`. Its value is the name

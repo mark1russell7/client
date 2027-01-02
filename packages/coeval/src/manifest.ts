@@ -558,7 +558,7 @@ export const manifest: ExportsManifest = {
         },
         "equal": {
           "type": "object",
-          "description": "This function compares two values that the rules of `sameValue` do not know, as in `agree`. A member that is an object needs this rule, for example a date, because `sameValue` compares an object only with itself.",
+          "description": "This function compares two values that the rules of `sameValue` do not know, as in `agree`. A member that is an object needs this rule, for example a date, because `sameValue` compares an object only with itself. One call of a pure procedure, as data, for the function (a: unknown, b: unknown) => boolean | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -1028,7 +1028,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "is": {
           "type": "object",
-          "description": "This function tells if a value is a member of the domain. It must be pure. A test that throws gives `false`.",
+          "description": "This function tells if a value is a member of the domain. It must be pure. A test that throws gives `false`. One call of a pure procedure, as data, for the function (value: unknown) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -1114,7 +1114,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "encode": {
           "type": "object",
-          "description": "This function writes a member of the domain as JSON.",
+          "description": "This function writes a member of the domain as JSON. One call of a pure procedure, as data, for the function (value: unknown) => Json. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -1145,7 +1145,7 @@ export const manifest: ExportsManifest = {
         },
         "decode": {
           "type": "object",
-          "description": "This function reads the JSON of a member again. It throws for JSON that does not write a member.",
+          "description": "This function reads the JSON of a member again. It throws for JSON that does not write a member. One call of a pure procedure, as data, for the function (data: Json) => unknown. It reads each parameter as {\"$ref\": \"<name>\"}: data.",
           "required": [
             "$proc"
           ],
@@ -2633,7 +2633,7 @@ export const manifest: ExportsManifest = {
         },
         "equal": {
           "type": "object",
-          "description": "The rule of the host for two payloads that are not the same by `Object.is`: one of the run and one of the log. It works as the rule of `sameResult`. Its `undefined` gives the rules of `docEquals`. A log from `decodeLog` holds new copies of the members of a domain, for example of a time. The rule tells that two such copies are the same.",
+          "description": "The rule of the host for two payloads that are not the same by `Object.is`: one of the run and one of the log. It works as the rule of `sameResult`. Its `undefined` gives the rules of `docEquals`. A log from `decodeLog` holds new copies of the members of a domain, for example of a time. The rule tells that two such copies are the same. One call of a pure procedure, as data, for the function (a: unknown, b: unknown) => boolean | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -3542,7 +3542,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "construct": {
           "type": "object",
-          "description": "This function gives the name of the construct of a node, or `undefined` for a node without a construct.",
+          "description": "This function gives the name of the construct of a node, or `undefined` for a node without a construct. One call of a pure procedure, as data, for the function (node: N) => string | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
           "required": [
             "$proc"
           ],
@@ -3574,7 +3574,7 @@ export const manifest: ExportsManifest = {
         },
         "children": {
           "type": "object",
-          "description": "This function gives the child nodes of a node in document order, each with the key of its path.",
+          "description": "This function gives the child nodes of a node in document order, each with the key of its path. One call of a pure procedure, as data, for the function (node: N) => Iterable<readonly [StepKey, N]>. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
           "required": [
             "$proc"
           ],
@@ -5887,7 +5887,7 @@ export const manifest: ExportsManifest = {
           },
           "commutes": {
             "type": "object",
-            "description": "The relation of the steps that commute. Without it, no two effect steps commute.",
+            "description": "The relation of the steps that commute. Without it, no two effect steps commute. One call of a pure procedure, as data, for the function Commutes. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
             "required": [
               "$proc"
             ],
@@ -7558,7 +7558,7 @@ export const manifest: ExportsManifest = {
               },
               "hints": {
                 "type": "object",
-                "description": "This function gives the types to prefer for a part, for example a function for the field `fn` of `call`.",
+                "description": "This function gives the types to prefer for a part, for example a function for the field `fn` of `call`. One call of a pure procedure, as data, for the function (type: readonly Key[], path: readonly Key[]) => readonly (readonly Key[])[] | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: type, path.",
                 "required": [
                   "$proc"
                 ],
@@ -7639,7 +7639,7 @@ export const manifest: ExportsManifest = {
               },
               "paths": {
                 "type": "object",
-                "description": "This function gives the full paths that a reference in a part prefers, for example `[\"self\", \"parent\", \"width\"]` (GEN.TREES). A reference takes one of them with a chance of 0.9. The paths also hold for the documents in the part, until a part in it gives its own paths.",
+                "description": "This function gives the full paths that a reference in a part prefers, for example `[\"self\", \"parent\", \"width\"]` (GEN.TREES). A reference takes one of them with a chance of 0.9. The paths also hold for the documents in the part, until a part in it gives its own paths. One call of a pure procedure, as data, for the function (type: readonly Key[], path: readonly Key[]) => readonly (readonly Json[])[] | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: type, path.",
                 "required": [
                   "$proc"
                 ],
@@ -7891,7 +7891,7 @@ export const manifest: ExportsManifest = {
           },
           "commutes": {
             "type": "object",
-            "description": "The relation of the steps that commute, as for `effectEdges`.",
+            "description": "The relation of the steps that commute, as for `effectEdges`. One call of a pure procedure, as data, for the function Commutes. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
             "required": [
               "$proc"
             ],
@@ -8639,7 +8639,7 @@ export const manifest: ExportsManifest = {
           },
           "commutes": {
             "type": "object",
-            "description": "The relation of the steps that commute, as for `effectEdges`.",
+            "description": "The relation of the steps that commute, as for `effectEdges`. One call of a pure procedure, as data, for the function Commutes. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
             "required": [
               "$proc"
             ],
@@ -8828,7 +8828,7 @@ export const manifest: ExportsManifest = {
           },
           "change": {
             "type": "object",
-            "description": "The function that gives the answer for each visit. See `DocChange`.",
+            "description": "The function that gives the answer for each visit. See `DocChange`. One call of a pure procedure, as data, for the function (visit: DocVisit) => DocChange. It reads each parameter as {\"$ref\": \"<name>\"}: visit.",
             "required": [
               "$proc"
             ],
@@ -8927,7 +8927,7 @@ export const manifest: ExportsManifest = {
           },
           "change": {
             "type": "object",
-            "description": "The function that gives the new document of a reference, or `undefined` to keep it.",
+            "description": "The function that gives the new document of a reference, or `undefined` to keep it. One call of a pure procedure, as data, for the function (use: RefUse) => unknown. It reads each parameter as {\"$ref\": \"<name>\"}: use.",
             "required": [
               "$proc"
             ],
@@ -10220,7 +10220,7 @@ export const manifest: ExportsManifest = {
           },
           "equal": {
             "type": "object",
-            "description": "The rule of the host for two values, for example two dates. It answers first, and `undefined` gives the rules above.",
+            "description": "The rule of the host for two values, for example two dates. It answers first, and `undefined` gives the rules above. One call of a pure procedure, as data, for the function (a: unknown, b: unknown) => boolean | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
             "required": [
               "$proc"
             ],
@@ -10290,7 +10290,7 @@ export const manifest: ExportsManifest = {
           },
           "equal": {
             "type": "object",
-            "description": "The rule of the caller for other values. It answers first, and `undefined` gives the rules above.",
+            "description": "The rule of the caller for other values. It answers first, and `undefined` gives the rules above. One call of a pure procedure, as data, for the function (a: unknown, b: unknown) => boolean | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
             "required": [
               "$proc"
             ],
@@ -11059,7 +11059,7 @@ export const manifest: ExportsManifest = {
           },
           "visit": {
             "type": "object",
-            "description": "The function that gets each document. It gives `\"skip\"` to not visit the parts of a document.",
+            "description": "The function that gets each document. It gives `\"skip\"` to not visit the parts of a document. One call of a pure procedure, as data, for the function (visit: DocVisit) => void | \"skip\". It reads each parameter as {\"$ref\": \"<name>\"}: visit.",
             "required": [
               "$proc"
             ],

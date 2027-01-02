@@ -491,7 +491,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "stat": {
           "type": "object",
-          "description": "This function gives the device number of the file system of a path: the field `dev` of `stat`.",
+          "description": "This function gives the device number of the file system of a path: the field `dev` of `stat`. One call of a pure procedure, as data, for the function (path: string) => { readonly dev: number | bigint; }. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
           "required": [
             "$proc"
           ],
@@ -541,7 +541,7 @@ export const manifest: ExportsManifest = {
         },
         "realpath": {
           "type": "object",
-          "description": "This function gives the real path of a path, with no symbolic link in it.",
+          "description": "This function gives the real path of a path, with no symbolic link in it. One call of a pure procedure, as data, for the function (path: string) => string. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
           "required": [
             "$proc"
           ],
@@ -574,7 +574,7 @@ export const manifest: ExportsManifest = {
         },
         "readFile": {
           "type": "object",
-          "description": "This function gives the text of a file.",
+          "description": "This function gives the text of a file. One call of a pure procedure, as data, for the function (path: string) => string. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
           "required": [
             "$proc"
           ],
@@ -607,7 +607,7 @@ export const manifest: ExportsManifest = {
         },
         "exists": {
           "type": "object",
-          "description": "This function gives `true` when a file or a folder exists at the path.",
+          "description": "This function gives `true` when a file or a folder exists at the path. One call of a pure procedure, as data, for the function (path: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
           "required": [
             "$proc"
           ],
@@ -690,7 +690,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "read": {
           "type": "object",
-          "description": "The read of a file. The default is `readFileSync`. A test gives its own.",
+          "description": "The read of a file. The default is `readFileSync`. A test gives its own. One call of a pure procedure, as data, for the function (path: string) => Uint8Array<ArrayBufferLike>. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
           "required": [
             "$proc"
           ],
@@ -813,7 +813,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "status": {
           "type": "object",
-          "description": "This function gives the text of `/proc/self/status`. The default reads the file. A system with no such file throws.",
+          "description": "This function gives the text of `/proc/self/status`. The default reads the file. A system with no such file throws. One call of a pure procedure, as data, for the function () => string.",
           "required": [
             "$proc"
           ],

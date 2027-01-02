@@ -154,7 +154,7 @@ export const manifest: ExportsManifest = {
         },
         "heuristic": {
           "type": "object",
-          "description": "This function gives a lower bound of the cost from a node to the target: a finite number from 0. With it, the search is A*. A bound above the true cost gives a path that is not always the shortest.",
+          "description": "This function gives a lower bound of the cost from a node to the target: a finite number from 0. With it, the search is A*. A bound above the true cost gives a path that is not always the shortest. One call of a pure procedure, as data, for the function (node: Node) => number. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
           "required": [
             "$proc"
           ],
@@ -264,7 +264,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "isJoint": {
           "type": "object",
-          "description": "This function tells if a node is a joint. A joint stands for a set of edges, not for a real node. A component with only joints adds no height, and it passes the height of its highest target on. The default has no joint.",
+          "description": "This function tells if a node is a joint. A joint stands for a set of edges, not for a real node. A component with only joints adds no height, and it passes the height of its highest target on. The default has no joint. One call of a pure procedure, as data, for the function (node: number) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
           "required": [
             "$proc"
           ],
@@ -464,7 +464,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "weight": {
           "type": "object",
-          "description": "This function gives the weight of an element: a finite number above 0. The default weight is 1.",
+          "description": "This function gives the weight of an element: a finite number above 0. The default weight is 1. One call of a pure procedure, as data, for the function (element: T) => number. It reads each parameter as {\"$ref\": \"<name>\"}: element.",
           "required": [
             "$proc"
           ],
@@ -639,7 +639,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "resource": {
           "type": "object",
-          "description": "The resource of a task. The default puts each task on one shared resource, `undefined`.",
+          "description": "The resource of a task. The default puts each task on one shared resource, `undefined`. One call of a pure procedure, as data, for the function (task: K) => R. It reads each parameter as {\"$ref\": \"<name>\"}: task.",
           "required": [
             "$proc"
           ],
@@ -668,7 +668,7 @@ export const manifest: ExportsManifest = {
         },
         "capacity": {
           "type": "object",
-          "description": "The count of units of a resource: a whole number from 1, or `Infinity`. The default is 1.",
+          "description": "The count of units of a resource: a whole number from 1, or `Infinity`. The default is 1. One call of a pure procedure, as data, for the function (resource: R) => number. It reads each parameter as {\"$ref\": \"<name>\"}: resource.",
           "required": [
             "$proc"
           ],
@@ -711,7 +711,7 @@ export const manifest: ExportsManifest = {
         },
         "priority": {
           "type": "object",
-          "description": "The priority of a task: a ready task with a higher priority starts first. The default is the tail of the task.",
+          "description": "The priority of a task: a ready task with a higher priority starts first. The default is the tail of the task. One call of a pure procedure, as data, for the function (task: K) => number. It reads each parameter as {\"$ref\": \"<name>\"}: task.",
           "required": [
             "$proc"
           ],
@@ -754,7 +754,7 @@ export const manifest: ExportsManifest = {
         },
         "release": {
           "type": "object",
-          "description": "The earliest start of a task, a finite number from 0. The default is 0.",
+          "description": "The earliest start of a task, a finite number from 0. The default is 0. One call of a pure procedure, as data, for the function (task: K) => number. It reads each parameter as {\"$ref\": \"<name>\"}: task.",
           "required": [
             "$proc"
           ],
@@ -994,7 +994,7 @@ export const manifest: ExportsManifest = {
         },
         "compare": {
           "type": "object",
-          "description": "This function gives the order of `a` and `b`. The number is below 0 when `a` is less, and above 0 when `a` is more. It is 0 when they are equal, and `NaN` when they have no order.",
+          "description": "This function gives the order of `a` and `b`. The number is below 0 when `a` is less, and above 0 when `a` is more. It is 0 when they are equal, and `NaN` when they have no order. One call of a pure procedure, as data, for the function (a: N, b: N) => number. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -1209,7 +1209,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "resource": {
           "type": "object",
-          "description": "The resource of a task. The default puts each task on one shared resource, `undefined`.",
+          "description": "The resource of a task. The default puts each task on one shared resource, `undefined`. One call of a pure procedure, as data, for the function (task: K) => R. It reads each parameter as {\"$ref\": \"<name>\"}: task.",
           "required": [
             "$proc"
           ],
@@ -1238,7 +1238,7 @@ export const manifest: ExportsManifest = {
         },
         "capacity": {
           "type": "object",
-          "description": "The capacity of a resource in a period, a finite number from 0. The default is 1. The schedule uses the function for each period from 0 up to its last period. In each period, it uses the function one time for each resource, in the order in which the tasks name the resources. So a seeded stream of draws gives the same schedule each time. Two plans on the same resources get the same draws.",
+          "description": "The capacity of a resource in a period, a finite number from 0. The default is 1. The schedule uses the function for each period from 0 up to its last period. In each period, it uses the function one time for each resource, in the order in which the tasks name the resources. So a seeded stream of draws gives the same schedule each time. Two plans on the same resources get the same draws. One call of a pure procedure, as data, for the function (resource: R, period: number) => number. It reads each parameter as {\"$ref\": \"<name>\"}: resource, period.",
           "required": [
             "$proc"
           ],
@@ -1297,7 +1297,7 @@ export const manifest: ExportsManifest = {
         },
         "priority": {
           "type": "object",
-          "description": "The priority of a task: a ready task with a higher priority gets the capacity first. The default is its tail.",
+          "description": "The priority of a task: a ready task with a higher priority gets the capacity first. The default is its tail. One call of a pure procedure, as data, for the function (task: K) => number. It reads each parameter as {\"$ref\": \"<name>\"}: task.",
           "required": [
             "$proc"
           ],
@@ -1340,7 +1340,7 @@ export const manifest: ExportsManifest = {
         },
         "release": {
           "type": "object",
-          "description": "The earliest period of a task, a whole number from 0. The default is 0.",
+          "description": "The earliest period of a task, a whole number from 0. The default is 0. One call of a pure procedure, as data, for the function (task: K) => number. It reads each parameter as {\"$ref\": \"<name>\"}: task.",
           "required": [
             "$proc"
           ],
@@ -1768,7 +1768,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "heuristic": {
           "type": "object",
-          "description": "This function gives a lower bound of the cost from a node to the target: a finite number from 0. With it, the search is A*. A bound above the true cost gives a path that is not always the shortest.",
+          "description": "This function gives a lower bound of the cost from a node to the target: a finite number from 0. With it, the search is A*. A bound above the true cost gives a path that is not always the shortest. One call of a pure procedure, as data, for the function (node: Node) => number. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
           "required": [
             "$proc"
           ],
@@ -2162,6 +2162,10 @@ export const manifest: ExportsManifest = {
                   "NaN"
                 ],
                 "x-procedures-codec": "non-finite"
+              },
+              {
+                "type": "null",
+                "x-procedures-codec": "undefined"
               }
             ]
           },
@@ -2894,7 +2898,7 @@ export const manifest: ExportsManifest = {
           },
           "successors": {
             "type": "object",
-            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "description": "The function that gives the nodes that an edge from a node reaches. One call of a pure procedure, as data, for the function (node: Id) => Iterable<Id>. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
             "required": [
               "$proc"
             ],
@@ -3051,7 +3055,7 @@ export const manifest: ExportsManifest = {
           },
           "successors": {
             "type": "object",
-            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "description": "The function that gives the nodes that an edge from a node reaches. One call of a pure procedure, as data, for the function (node: Id) => Iterable<Id>. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
             "required": [
               "$proc"
             ],
@@ -3309,7 +3313,7 @@ export const manifest: ExportsManifest = {
           },
           "successors": {
             "type": "object",
-            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "description": "The function that gives the nodes that an edge from a node reaches. One call of a pure procedure, as data, for the function (node: Id) => Iterable<Id>. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
             "required": [
               "$proc"
             ],
@@ -3342,7 +3346,7 @@ export const manifest: ExportsManifest = {
           },
           "weight": {
             "type": "object",
-            "description": "The weight of a node: a whole number from 0. The default is 1.",
+            "description": "The weight of a node: a whole number from 0. The default is 1. One call of a pure procedure, as data, for the function (node: Id) => number. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
             "required": [
               "$proc"
             ],
@@ -3575,7 +3579,7 @@ export const manifest: ExportsManifest = {
           },
           "successors": {
             "type": "object",
-            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "description": "The function that gives the nodes that an edge from a node reaches. One call of a pure procedure, as data, for the function (node: Id) => Iterable<Id> | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
             "required": [
               "$proc"
             ],
@@ -3929,7 +3933,7 @@ export const manifest: ExportsManifest = {
           },
           "successors": {
             "type": "object",
-            "description": "The function that gives the nodes that an edge from a node reaches.",
+            "description": "The function that gives the nodes that an edge from a node reaches. One call of a pure procedure, as data, for the function (node: Id) => Iterable<Id>. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
             "required": [
               "$proc"
             ],

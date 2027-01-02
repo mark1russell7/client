@@ -10,6 +10,7 @@
  */
 
 import type { Effects, ProcedureManifest, ProcedurePath } from "@procedures/client/browser";
+import { OpenRpcComponents } from "./openrpc-components.js";
 
 /** The version of the OpenRPC specification of the documents. */
 export const OPENRPC_VERSION = "1.3.2";
@@ -43,6 +44,8 @@ export interface OpenRpcDocument {
   readonly openrpc: string;
   readonly info: { readonly title: string; readonly version: string; readonly description?: string | undefined };
   readonly methods: OpenRpcMethod[];
+  /** The definitions of the schemas, by name. A `$ref` of the document points to them. Absent: no schema has a definition. */
+  readonly components?: { readonly schemas: Record<string, Record<string, unknown>> } | undefined;
 }
 
 /** The options of `toOpenRpc()`. */
@@ -76,16 +79,20 @@ function effectsCopy(effects: Effects): Effects {
  * This function writes a manifest as an OpenRPC 1.3 document. Each procedure is a method with
  * its key as the name. The input schema is the one parameter `input`. The output schema is the
  * result `output`. The declared effects are the extension `x-effects`.
+ *
+ * A `$ref` of an OpenRPC document starts at the root of the document. So each definition of a schema goes
+ * to `components.schemas`, with a name from the method, `input` or `output`, and the definition.
  */
 export function toOpenRpc(manifest: ProcedureManifest, options: OpenRpcOptions = {}): OpenRpcDocument {
   const entries = [...manifest.procedures].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const components = new OpenRpcComponents();
   const methods = entries.map(
     (entry): OpenRpcMethod => ({
       name: entry.key,
       ...(entry.description !== undefined ? { description: entry.description } : {}),
       ...(entry.tags && entry.tags.length > 0 ? { tags: entry.tags.map((name) => ({ name })) } : {}),
-      params: [{ name: "input", required: true, schema: jsonCopy(entry.input) }],
-      result: { name: "output", schema: jsonCopy(entry.output) },
+      params: [{ name: "input", required: true, schema: components.schemaOf(jsonCopy(entry.input), `${entry.key}.input`) }],
+      result: { name: "output", schema: components.schemaOf(jsonCopy(entry.output), `${entry.key}.output`) },
       ...(entry.deprecated ? { deprecated: true } : {}),
       "x-path": [...entry.path],
       ...(entry.effects ? { "x-effects": effectsCopy(entry.effects) } : {}),
@@ -100,5 +107,6 @@ export function toOpenRpc(manifest: ProcedureManifest, options: OpenRpcOptions =
       ...(options.description !== undefined ? { description: options.description } : {}),
     },
     methods,
+    ...(components.size > 0 ? { components: { schemas: components.toRecord() } } : {}),
   };
 }

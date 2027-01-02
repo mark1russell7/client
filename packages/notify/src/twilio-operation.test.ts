@@ -15,6 +15,9 @@ const SECRET = "madeupsecret00000000000000000000";
 const CREDENTIALS: TwilioCredentials = { accountSid: ACCOUNT, secret: SECRET };
 const TEXT: TwilioText = { to: "+999000006", from: "+999000001", body: "A tornado warning covers the place." };
 
+/** The rule of a redirect, which the builder adds to each request. */
+const NO_REDIRECT = { redirect: "manual" };
+
 const op = (name: string, ...args: ApiTerm[]): ApiTerm => ({ type: ["ops", name], value: args });
 const ref = (...path: string[]): ApiTerm => ({ type: "ref", value: ["names", ...path] });
 const when = (test: ApiTerm, then: ApiTerm, otherwise: ApiTerm): ApiTerm => ({ type: "if", value: { test, then, else: otherwise } });
@@ -170,14 +173,14 @@ describe("the document of a Twilio text against twilioTextRequest", () => {
     const service = `MG${"2".repeat(32)}`;
     const full = { to: TEXT.to, messagingServiceSid: service, body: "Hi & bye = 100%", validityMs: 61_500, statusCallback: "https://hooks.example/s?a=1" };
     const built = buildApiRequest(TWILIO_SEND_TEXT, full, { twilio: { ...CREDENTIALS, keySid: KEY } });
-    expect(built).toEqual({ ok: true, request: twilioTextRequest({ ...CREDENTIALS, keySid: KEY }, full) });
-    expect(buildApiRequest(TWILIO_SEND_TEXT, TEXT, { twilio: CREDENTIALS })).toEqual({ ok: true, request: twilioTextRequest(CREDENTIALS, TEXT) });
+    expect(built).toEqual({ ok: true, request: { ...twilioTextRequest({ ...CREDENTIALS, keySid: KEY }, full), ...NO_REDIRECT } });
+    expect(buildApiRequest(TWILIO_SEND_TEXT, TEXT, { twilio: CREDENTIALS })).toEqual({ ok: true, request: { ...twilioTextRequest(CREDENTIALS, TEXT), ...NO_REDIRECT } });
   });
 
   it("gives the request of twilioTextRequest for each valid text and credential", () => {
     fc.assert(
       fc.property(validText, validCredentials, (input, keys) => {
-        expect(buildApiRequest(TWILIO_SEND_TEXT, input, { twilio: keys })).toEqual({ ok: true, request: twilioTextRequest(keys, input) });
+        expect(buildApiRequest(TWILIO_SEND_TEXT, input, { twilio: keys })).toEqual({ ok: true, request: { ...twilioTextRequest(keys, input), ...NO_REDIRECT } });
       }),
       { numRuns: 300 },
     );
@@ -189,7 +192,7 @@ describe("the document of a Twilio text against twilioTextRequest", () => {
         const old = oldRequest(keys, input);
         const built = buildApiRequest(TWILIO_SEND_TEXT, input, { twilio: keys });
         expect(built.ok).toBe(old.ok);
-        if (built.ok && old.ok) expect(built.request).toEqual(old.request);
+        if (built.ok && old.ok) expect(built.request).toEqual({ ...old.request, ...NO_REDIRECT });
         if (!built.ok) expect(["input", "credential"]).toContain(built.kind);
       }),
       { numRuns: 400 },

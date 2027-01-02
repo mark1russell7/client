@@ -115,7 +115,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "widthOf": {
           "type": "object",
-          "description": "The width function of the boxes, the spaces and the hyphens.",
+          "description": "The width function of the boxes, the spaces and the hyphens. One call of a pure procedure, as data, for the function WidthOf. It reads each parameter as {\"$ref\": \"<name>\"}: text.",
           "required": [
             "$proc"
           ],
@@ -148,7 +148,7 @@ export const manifest: ExportsManifest = {
         },
         "hyphenate": {
           "type": "object",
-          "description": "The hyphenation hook. It gives the offsets in a word where a break with a hyphen is possible. The default gives no offset. The width of each part of a word comes from `widthOf`, so the kerning across an offset is not in the sum.",
+          "description": "The hyphenation hook. It gives the offsets in a word where a break with a hyphen is possible. The default gives no offset. The width of each part of a word comes from `widthOf`, so the kerning across an offset is not in the sum. One call of a pure procedure, as data, for the function (word: string) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: word.",
           "required": [
             "$proc"
           ],
@@ -184,7 +184,7 @@ export const manifest: ExportsManifest = {
         },
         "breaks": {
           "type": "object",
-          "description": "The hook of the break places inside a word, for example `lineBreaks` of `./segmentation`. It gives offsets in a word where a line can end with no hyphen and no cost. The default gives no offset. This hook wins at an offset that `hyphenate` also gives.",
+          "description": "The hook of the break places inside a word, for example `lineBreaks` of `./segmentation`. It gives offsets in a word where a line can end with no hyphen and no cost. The default gives no offset. This hook wins at an offset that `hyphenate` also gives. One call of a pure procedure, as data, for the function (word: string) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: word.",
           "required": [
             "$proc"
           ],

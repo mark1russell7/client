@@ -180,7 +180,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "mayRun": {
           "type": "object",
-          "description": "This function tells if a job with a condition can start on an event. Give `mayRun` of conventions. The default gives `true` for each condition, so a job with a condition that excludes the event counts as a gate job.",
+          "description": "This function tells if a job with a condition can start on an event. Give `mayRun` of conventions. The default gives `true` for each condition, so a job with a condition that excludes the event counts as a gate job. One call of a pure procedure, as data, for the function (condition: string, event: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: condition, event.",
           "required": [
             "$proc"
           ],
@@ -681,7 +681,7 @@ export const manifest: ExportsManifest = {
         },
         "cost": {
           "type": "object",
-          "description": "The cost of one run of a cell on a rig, for example its minutes in CI. Each cost is a finite number above 0. The default cost of each run is 1. Thus the default plan has few runs.",
+          "description": "The cost of one run of a cell on a rig, for example its minutes in CI. Each cost is a finite number above 0. The default cost of each run is 1. Thus the default plan has few runs. One call of a pure procedure, as data, for the function (cell: Readonly<Record<string, string>>, rig: Rig) => number. It reads each parameter as {\"$ref\": \"<name>\"}: cell, rig.",
           "required": [
             "$proc"
           ],

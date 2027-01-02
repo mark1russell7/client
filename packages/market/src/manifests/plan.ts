@@ -720,7 +720,7 @@ export const manifest: ExportsManifest = {
         },
         "value": {
           "type": "object",
-          "description": "The value of the units of each product. It is a pure function.",
+          "description": "The value of the units of each product. It is a pure function. One call of a pure procedure, as data, for the function (units: Readonly<Record<string, number>>) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: units.",
           "required": [
             "$proc"
           ],

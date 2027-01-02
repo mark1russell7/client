@@ -4,7 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { Client, describeRegistry, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
+import * as z from "zod";
+import { Client, anySchema, defineProcedure, describeRegistry, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
 import { makeHarness, stubTransport } from "../test/harness.js";
 import { call, ref } from "../test/golden-programs.js";
 import { explainProgram } from "./explain.js";
@@ -56,8 +57,25 @@ describe("explainProgram", () => {
         "Each run in which no call fails reads store and changes store.",
         "The capability refuses 2 calls: t.write at /input/steps/0 and t.write at /input/steps/2/input/then.",
         "The check found 2 errors, so the host does not start the program.",
+        "The first error is capability-refused at /input/steps/0: The capability refuses this call (effects-exceeded): t.write changes store, and this call changes nothing.",
       ].join(" "),
     );
+  });
+
+  it("does not say that a call is permitted when the check refuses what the call runs", async () => {
+    const harness = makeHarness();
+    await harness.client.exec({ $proc: ["procedure", "define"], input: { path: ["my", "save"], aggregation: call("t.write", { key: "k", value: 1 }) } });
+    const steps = [call("my.save", {}), call("client.eval", { procedure: ref("$last"), input: {} }), call("t.read", { key: "k" })];
+    const result = explainProgram(call("client.chain", { steps }), { registry: harness.registry, capability: { effects: { writes: [] } } });
+    expect(result.calls.map((entry) => [entry.key, entry.permitted, entry.reason])).toEqual([
+      ["client.chain", true, undefined],
+      ["my.save", false, "effects-exceeded"],
+      ["client.eval", false, "effects-undeclared"],
+      ["t.read", true, undefined],
+    ]);
+    expect(result.calls[1]!.message).toContain("The capability refuses a call that my.save runs");
+    expect(result.summary).toContain("The capability refuses 2 calls: my.save at /input/steps/0 and client.eval at /input/steps/1.");
+    expect(result.summary).toContain("The first error is capability-refused at /input/steps/0");
   });
 
   it("tells an unknown procedure and a procedure that the host does not expose", () => {
@@ -71,6 +89,8 @@ describe("explainProgram", () => {
     ]);
     expect(result.summary).toContain("The host has no procedure for 1 call: t.nothing at /input/steps/1.");
     expect(result.summary).toContain("The host does not expose 1 call: t.num at /input/steps/0.");
+    expect(result.summary).not.toContain("The capability refuses");
+    expect(result.calls[1]).toMatchObject({ permitted: false, message: expect.stringContaining("The host does not expose t.num") });
     expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(["not-exposed", "unknown-procedure"]);
   });
 
@@ -110,6 +130,23 @@ describe("program.explain", () => {
     const client = new Client({ transport: stubTransport, capability: { effects: { writes: ["registry"] } } }).useRegistry(harness.registry);
     const result = await client.exec<ProgramExplainOutput>({ $proc: ["program", "explain"], input: { program } });
     expect(result.calls.find((entry) => !entry.permitted)?.message).toBe("t.write changes store, and this call changes only registry");
+  });
+
+  it("tells nothing about a procedure that the host hides", async () => {
+    const secret = defineProcedure({ path: ["secret", "drop"], input: z.object({ tenantKey: z.string() }), output: anySchema, metadata: { effects: { reads: ["vault"], writes: ["vault"] } }, handler: async () => 1 }) as AnyProcedure;
+    const harness = makeHarness([...(compilerModule.procedures as AnyProcedure[]), secret]);
+    const { programExplain } = await import("./procedures/program/explain.js");
+    const { programCheck } = await import("./procedures/program/check.js");
+    const context = { registry: harness.registry, expose: (path: string[]) => path[0] !== "secret", metadata: {}, path: ["program", "explain"] } as unknown as ProcedureContext;
+    const capability = { effects: { writes: [] as string[] } };
+    const answers = async (name: string): Promise<string> => {
+      const hidden = call("client.chain", { steps: [call(`secret.${name}`, { guess: 1 }), { waits: call(`secret.${name}`, {}, { $when: "$parent" }) }] });
+      const answer = [await programExplain({ program: hidden, capability }, context), await programCheck({ program: hidden }, context)];
+      return JSON.stringify(answer).split(`secret.${name}`).join("<path>").split(`"${name}"`).join("<name>");
+    };
+    const hidden = await answers("drop");
+    expect(hidden).toBe(await answers("nope"));
+    expect(hidden).not.toMatch(/vault|tenantKey/);
   });
 
   it("obeys the expose rule of the host", async () => {

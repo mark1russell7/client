@@ -1648,7 +1648,7 @@ export const manifest: ExportsManifest = {
         },
         "hash": {
           "type": "object",
-          "description": "This function gives the keyed hash of a value. Two equal values give the same hash.",
+          "description": "This function gives the keyed hash of a value. Two equal values give the same hash. One call of a pure procedure, as data, for the function (value: string) => string. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -1698,7 +1698,7 @@ export const manifest: ExportsManifest = {
         },
         "read": {
           "type": "object",
-          "description": "This function gives the value of the key in a fact, or `undefined` for a fact of another kind or with no value.",
+          "description": "This function gives the value of the key in a fact, or `undefined` for a fact of another kind or with no value. One call of a pure procedure, as data, for the function (fact: Fact<unknown>) => HistoryRead | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: fact.",
           "required": [
             "$proc"
           ],
@@ -1732,7 +1732,7 @@ export const manifest: ExportsManifest = {
         },
         "keeps": {
           "type": "object",
-          "description": "This function tells if a good check keeps the value of a fact in the history.",
+          "description": "This function tells if a good check keeps the value of a fact in the history. One call of a pure procedure, as data, for the function (fact: Fact<unknown>) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: fact.",
           "required": [
             "$proc"
           ],
@@ -3521,7 +3521,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "primary": {
           "type": "object",
-          "description": "This function tells if a fact is about the target (`true`) or about a reference host (`false`). The default is `true`.",
+          "description": "This function tells if a fact is about the target (`true`) or about a reference host (`false`). The default is `true`. One call of a pure procedure, as data, for the function (fact: Fact<unknown>) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: fact.",
           "required": [
             "$proc"
           ],

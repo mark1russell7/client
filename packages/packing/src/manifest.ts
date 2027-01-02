@@ -2105,7 +2105,7 @@ export const manifest: ExportsManifest = {
         },
         "onFrame": {
           "type": "object",
-          "description": "The callback of the frames.",
+          "description": "The callback of the frames. One call of a pure procedure, as data, for the function FrameCallback. It reads each parameter as {\"$ref\": \"<name>\"}: frame, step.",
           "required": [
             "$proc"
           ],

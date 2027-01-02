@@ -328,7 +328,7 @@ export const manifest: ExportsManifest = {
         },
         "evaluate": {
           "type": "object",
-          "description": "The evaluation of one config. It is a pure function: the same config gives the same measure.",
+          "description": "The evaluation of one config. It is a pure function: the same config gives the same measure. One call of a pure procedure, as data, for the function (config: StrategyConfig) => Measure. It reads each parameter as {\"$ref\": \"<name>\"}: config.",
           "required": [
             "$proc"
           ],
@@ -962,7 +962,7 @@ export const manifest: ExportsManifest = {
         },
         "value": {
           "type": "object",
-          "description": "The value of a choice, the most important number first. It is a pure function. Each list has the same length.",
+          "description": "The value of a choice, the most important number first. It is a pure function. Each list has the same length. One call of a pure procedure, as data, for the function (selection: Readonly<Record<string, number>>) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: selection.",
           "required": [
             "$proc"
           ],
@@ -1359,7 +1359,7 @@ export const manifest: ExportsManifest = {
         },
         "cell": {
           "type": "object",
-          "description": "The result of a candidate on the input with an index from 0. The halving uses it one time for each cell.",
+          "description": "The result of a candidate on the input with an index from 0. The halving uses it one time for each cell. One call of a pure procedure, as data, for the function (id: string, input: number) => HalvingCell. It reads each parameter as {\"$ref\": \"<name>\"}: id, input.",
           "required": [
             "$proc"
           ],
@@ -2266,7 +2266,7 @@ export const manifest: ExportsManifest = {
         },
         "evaluate": {
           "type": "object",
-          "description": "The evaluation of one config. It is a pure function: the same config gives the same measure.",
+          "description": "The evaluation of one config. It is a pure function: the same config gives the same measure. One call of a pure procedure, as data, for the function (config: StrategyConfig) => Measure. It reads each parameter as {\"$ref\": \"<name>\"}: config.",
           "required": [
             "$proc"
           ],

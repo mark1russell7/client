@@ -11,6 +11,12 @@ export const manifest: ExportsManifest = {
     "query"
   ],
   "$defs": {
+    "Addr": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Move"
+      }
+    },
     "Axis": {
       "anyOf": [
         {
@@ -321,10 +327,7 @@ export const manifest: ExportsManifest = {
               "$ref": "#/$defs/Expr"
             },
             "at": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Move"
-              }
+              "$ref": "#/$defs/Addr"
             },
             "as": {
               "anyOf": [
@@ -452,10 +455,7 @@ export const manifest: ExportsManifest = {
               "$ref": "#/$defs/Expr"
             },
             "at": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Move"
-              }
+              "$ref": "#/$defs/Addr"
             },
             "as": {
               "anyOf": [
@@ -620,10 +620,7 @@ export const manifest: ExportsManifest = {
               }
             },
             "at": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Move"
-              }
+              "$ref": "#/$defs/Addr"
             }
           },
           "required": [

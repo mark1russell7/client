@@ -714,11 +714,11 @@ export const manifest: ExportsManifest = {
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "number"
               }
             ],
+            "items": {
+              "type": "number"
+            },
             "minItems": 2
           }
         },
@@ -795,11 +795,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             }
           }
@@ -875,11 +875,11 @@ export const manifest: ExportsManifest = {
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "number"
               }
             ],
+            "items": {
+              "type": "number"
+            },
             "minItems": 2
           }
         },
@@ -958,11 +958,11 @@ export const manifest: ExportsManifest = {
                   },
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "number"
                   }
                 ],
+                "items": {
+                  "type": "number"
+                },
                 "minItems": 2
               }
             }
@@ -1136,11 +1136,11 @@ export const manifest: ExportsManifest = {
             },
             {
               "type": "number"
-            },
-            {
-              "type": "number"
             }
           ],
+          "items": {
+            "type": "number"
+          },
           "minItems": 2
         },
         "bbox": {
@@ -1223,11 +1223,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             }
           }
@@ -1296,7 +1296,7 @@ export const manifest: ExportsManifest = {
         },
         "toPlane": {
           "type": "object",
-          "description": "This function gives the point on the plane for a point on the Earth.",
+          "description": "This function gives the point on the plane for a point on the Earth. One call of a pure procedure, as data, for the function (point: LatLon) => PlanePoint. It reads each parameter as {\"$ref\": \"<name>\"}: point.",
           "required": [
             "$proc"
           ],
@@ -1329,7 +1329,7 @@ export const manifest: ExportsManifest = {
         },
         "fromPlane": {
           "type": "object",
-          "description": "This function gives the point on the Earth for a point on the plane. The longitude of the result is normalized.",
+          "description": "This function gives the point on the Earth for a point on the plane. The longitude of the result is normalized. One call of a pure procedure, as data, for the function (point: PlanePoint) => LatLon. It reads each parameter as {\"$ref\": \"<name>\"}: point.",
           "required": [
             "$proc"
           ],
@@ -1362,7 +1362,7 @@ export const manifest: ExportsManifest = {
         },
         "scale": {
           "type": "object",
-          "description": "This function gives the scale factors of the projection at a point on the Earth.",
+          "description": "This function gives the scale factors of the projection at a point on the Earth. One call of a pure procedure, as data, for the function (point: LatLon) => ProjectionScale. It reads each parameter as {\"$ref\": \"<name>\"}: point.",
           "required": [
             "$proc"
           ],
@@ -1485,11 +1485,11 @@ export const manifest: ExportsManifest = {
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "number"
               }
             ],
+            "items": {
+              "type": "number"
+            },
             "minItems": 2
           },
           "description": "The positions from the node `from` to the node `to`."
@@ -1571,7 +1571,7 @@ export const manifest: ExportsManifest = {
         },
         "tags": {
           "type": "object",
-          "description": "This function gives the tags of a feature. The default is the object `properties.tags` when the feature has it, else `properties`.",
+          "description": "This function gives the tags of a feature. The default is the object `properties.tags` when the feature has it, else `properties`. One call of a pure procedure, as data, for the function (feature: Feature<Geometry | null, GeoJsonProperties>) => Readonly<Record<string, unknown>> | null | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: feature.",
           "required": [
             "$proc"
           ],
@@ -1613,7 +1613,7 @@ export const manifest: ExportsManifest = {
         },
         "vertexKey": {
           "type": "object",
-          "description": "This function gives the key of a position. Two positions with the same key are one node. The default key is the latitude and the normalized longitude, with no rounding. Give the identifier of the OpenStreetMap node when the input has it.",
+          "description": "This function gives the key of a position. Two positions with the same key are one node. The default key is the latitude and the normalized longitude, with no rounding. Give the identifier of the OpenStreetMap node when the input has it. One call of a pure procedure, as data, for the function (position: Position, feature: Feature<Geometry | null, GeoJsonProperties>, index: number, part: number) => string. It reads each parameter as {\"$ref\": \"<name>\"}: position, feature, index, part.",
           "required": [
             "$proc"
           ],
@@ -1646,11 +1646,11 @@ export const manifest: ExportsManifest = {
                   },
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "number"
                   }
                 ],
+                "items": {
+                  "type": "number"
+                },
                 "minItems": 2
               },
               {
@@ -1792,7 +1792,7 @@ export const manifest: ExportsManifest = {
         },
         "tags": {
           "type": "object",
-          "description": "This function gives the tags of a feature. The default is the default of `roadGraph`.",
+          "description": "This function gives the tags of a feature. The default is the default of `roadGraph`. One call of a pure procedure, as data, for the function (feature: Feature<Geometry | null, GeoJsonProperties>) => Readonly<Record<string, unknown>> | null | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: feature.",
           "required": [
             "$proc"
           ],
@@ -1834,7 +1834,7 @@ export const manifest: ExportsManifest = {
         },
         "nameOf": {
           "type": "object",
-          "description": "This function gives the name of the road of a feature. The default is the tag `name`, then the tag `ref`, then an empty name.",
+          "description": "This function gives the name of the road of a feature. The default is the tag `name`, then the tag `ref`, then an empty name. One call of a pure procedure, as data, for the function (feature: Feature<Geometry | null, GeoJsonProperties>, index: number) => string. It reads each parameter as {\"$ref\": \"<name>\"}: feature, index.",
           "required": [
             "$proc"
           ],
@@ -4097,11 +4097,11 @@ export const manifest: ExportsManifest = {
                   },
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "number"
                   }
                 ],
+                "items": {
+                  "type": "number"
+                },
                 "minItems": 2
               }
             },
@@ -4125,11 +4125,11 @@ export const manifest: ExportsManifest = {
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "number"
               }
             ],
+            "items": {
+              "type": "number"
+            },
             "minItems": 2
           }
         }
@@ -4202,11 +4202,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             },
             "description": "The positions of the line, two or more."
@@ -4223,11 +4223,11 @@ export const manifest: ExportsManifest = {
                   },
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "number"
                   }
                 ],
+                "items": {
+                  "type": "number"
+                },
                 "minItems": 2
               }
             },
@@ -4418,11 +4418,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             },
             "description": "The positions of the line, two or more."
@@ -4604,11 +4604,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             },
             "description": "The positions of the line, two or more."
@@ -4900,11 +4900,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             },
             "description": "The positions of the ring. The first position and the last position are equal."
@@ -5085,11 +5085,11 @@ export const manifest: ExportsManifest = {
                   },
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "number"
                   }
                 ],
+                "items": {
+                  "type": "number"
+                },
                 "minItems": 2
               }
             },
@@ -5122,11 +5122,11 @@ export const manifest: ExportsManifest = {
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "number"
               }
             ],
+            "items": {
+              "type": "number"
+            },
             "minItems": 2
           }
         }
@@ -5449,11 +5449,11 @@ export const manifest: ExportsManifest = {
           },
           {
             "type": "number"
-          },
-          {
-            "type": "number"
           }
         ],
+        "items": {
+          "type": "number"
+        },
         "minItems": 2
       },
       "effects": {
