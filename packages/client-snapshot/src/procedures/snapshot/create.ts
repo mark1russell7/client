@@ -153,9 +153,9 @@ async function getRepositoryInfo(
       { branch: string; ahead: number; behind: number; files: unknown[]; clean: boolean }
     >(["git", "status"], { cwd: repoPath });
 
-    // The commit hash ("" for a repository with no commit) and the remote URL (none without "origin")
+    // The commit hash ("" for a repository with no commit) and the remote URL with no credential (none without "origin")
     const commit = (await gitCall<{ value: string }>(ctx, ["git", "revParse"], { cwd: repoPath }))?.value ?? "";
-    const remoteUrl = (await gitCall<{ url: string }>(ctx, ["git", "remote"], { cwd: repoPath, name: "origin" }))?.url;
+    const remoteUrl = (await gitCall<{ url: string }>(ctx, ["git", "remote"], { cwd: repoPath, name: "origin", credentials: false }))?.url;
 
     // Get stash count
     let stashCount = 0;

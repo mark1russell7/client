@@ -23,6 +23,7 @@ import { isRecord, readText } from "@mark1russell7/optional/read";
 import type { AccessSubject, Right } from "@procedures/access";
 import {
   ACCESS,
+  memberships,
   personSubject,
   RECORD_KINDS,
   recordAccess,
@@ -64,7 +65,7 @@ const wholeIndex = new WeakMap<RecordGrantModel, RecordGrantModel>();
 
 /**
  * This function gives the model with only the grants of whole records, once for each model.
- * A grant with a view goes away, because an entry of the access lists opens the whole record. The access engine does not know a view.
+ * @deprecated `recordLists` of `@procedures/access/workspaces` gives no entry to a grant with a view. Give it the model as it is.
  */
 export function wholeRecords(model: RecordGrantModel): RecordGrantModel {
   if (!recordGrantsIn(model).some((grant) => grant.view !== undefined)) return model;
@@ -76,9 +77,9 @@ export function wholeRecords(model: RecordGrantModel): RecordGrantModel {
 /** This function tells if the subject has the right on one record of the workspace `home` under the model and its record grants. A grant with a view gives no right on the whole record. */
 export function canOnRecord(model: RecordGrantModel, right: Right, home: string, record: RecordRef, subject: AccessSubject): boolean {
   if (workspaceById(model, home) === undefined) return false;
-  // A grant opens no write in a home that is in the archive.
+  // A home in the archive keeps only its reads. The engine refuses the write, and this line refuses each other change.
   if (right !== "read" && isArchived(model, home)) return false;
-  return recordAccess.can(right, recordScope(home, record), subject, recordLists(wholeRecords(model)));
+  return recordAccess.can(right, recordScope(home, record), subject, recordLists(model));
 }
 
 /** This function tells if a person reads one record of the workspace `home`: through the home, or through an active record grant. */
@@ -268,10 +269,12 @@ function checked(model: RecordGrantModel, recordGrants: readonly RecordGrant[], 
 export function addRecordGrant(model: RecordGrantModel, request: RecordGrantRequest): RecordGrantResult {
   const name = `the ${request.record.kind} "${request.record.id}" of "${request.home}"`;
   if (workspaceById(model, request.home) === undefined) return refuse(`"${request.home}" is not a workspace.`);
+  // A writer of the home gets the words of the archive. The engine gives nobody the write there.
+  const role = memberships(model, request.by).get(request.home);
+  if (isArchived(model, request.home) && role !== undefined && roleGives(model, role, request.home, "write")) return refuse(archivedWords(request.home));
   if (!workspaceAccess.can("write", workspaceScope(request.home), personSubject(request.by), workspaceLists(model))) {
     return refuse(`"${request.by}" does not write "${request.home}", so the person cannot share ${name}. An owner or a member of "${request.home}" shares it.`);
   }
-  if (isArchived(model, request.home)) return refuse(archivedWords(request.home));
   if (recordGrantsIn(model).some((one) => sameRecordGrant(one, request))) return refuse(`${name} already has a grant to "${request.grantee}". Remove it first, then share it again.`);
   const why = request.why.trim();
   if (why === "" || why.length > RECORD_WHY_MAX) return refuse(`give the reason of the share in 1 to ${RECORD_WHY_MAX} characters.`);

@@ -4,6 +4,7 @@
  */
 
 import { spawnProgramSync, startCommandSpan } from "@procedures/shell/command";
+import { gitCommand } from "./command.js";
 
 /** The end of a synchronous git command. The outputs are bytes. */
 export interface GitSyncResult {
@@ -26,16 +27,17 @@ const NO_BYTES = Buffer.alloc(0);
 const SYNC_MAX_BUFFER = 256 * 1024 * 1024;
 
 /**
- * This function starts git in a folder and blocks until it ends. The messages of git are in English (`LC_ALL=C`). With an
+ * This function starts git in a folder and blocks until it ends. It starts the data of `gitCommand`, so a `GIT_DIR` of a
+ * hook does not select a different repository. It knows no root of a procedure, because no procedure uses it. With an
  * SDK of OpenTelemetry, the command is one span, as a command of `runCommand`.
  */
 export const runGitSync: GitSyncRunner = (root, args, input, isAnswer) => {
-  const command = ["-C", root, ...args];
-  const span = startCommandSpan("git", { args: command, input });
-  const result = spawnProgramSync("git", command, {
+  const command = gitCommand(args, { root });
+  const span = startCommandSpan("git", { args: command.args, input });
+  const result = spawnProgramSync("git", command.args, {
     ...(input === undefined ? {} : { input }),
     maxBuffer: SYNC_MAX_BUFFER,
-    env: { ...process.env, LC_ALL: "C" },
+    env: { ...process.env, ...command.env },
     span,
   });
   span.started(result.pid);

@@ -20,7 +20,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { answerCode, runCommand } from "@procedures/shell/command";
-import { GH_CREDENTIAL_ARGS } from "./network.js";
+import { gitCommand } from "./command.js";
+import { GH_CREDENTIAL_ARGS, NO_ASK_ARGS, NO_PROMPT_ENV } from "./network.js";
+
+export { NO_PROMPT_ENV } from "./network.js";
 
 /** The name of the tracer of the merge test */
 export const MERGE_PROBE_SCOPE = "@procedures/git/merge-probe";
@@ -34,9 +37,6 @@ export const MERGE_PROBE_ATTRIBUTES = {
   /** The class of the failure: the step of git, for example `fetch` */
   errorType: "error.type",
 } as const;
-
-/** The variables that stop each question of git and of Git Credential Manager to a person. */
-export const NO_PROMPT_ENV: Readonly<Record<string, string>> = Object.freeze({ GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" });
 
 /** The pull request to test: its repository, its number, the name of its base branch and the full id of its head commit. */
 export interface MergeProbeTarget {
@@ -100,7 +100,9 @@ const TREE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 /** The default runner: `runCommand`, which stops the whole tree of git at the time limit. */
 const runGit: ProbeRun = async (_cmd, args, options) => {
-  const result = await runCommand("git", { args: [...args], cwd: options?.cwd, timeout: options?.timeoutMs, env: { ...options?.env, LC_ALL: "C" }, maxOutputBytes: 16 * 1024 * 1024 });
+  // The folder is always named, so a GIT_DIR of a hook does not become the cache
+  const facts = { cwd: options?.cwd ?? process.cwd(), timeout: options?.timeoutMs, env: options?.env, maxOutputBytes: 16 * 1024 * 1024 };
+  const result = await runCommand("git", gitCommand([...NO_ASK_ARGS, ...args], facts));
   return { code: answerCode(result) ?? null, stdout: result.stdout, stderr: result.error ?? result.stderr };
 };
 

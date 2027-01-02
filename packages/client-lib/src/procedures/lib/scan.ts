@@ -53,9 +53,10 @@ async function readRepositoryInfo(
     const status = await ctx.client.call<{ cwd?: string }, GitStatusOutput>(["git", "status"], { cwd: rootPath });
     let remote: string | undefined;
     try {
-      const result = await ctx.client.call<{ cwd?: string; name?: string }, GitRemoteOutput>(
+      const result = await ctx.client.call<{ cwd?: string; name?: string; credentials?: boolean }, GitRemoteOutput>(
         ["git", "remote"],
-        { cwd: rootPath, name: "origin" }
+        // The answer of the scan holds no credential of the URL
+        { cwd: rootPath, name: "origin", credentials: false }
       );
       remote = result.url;
     } catch {

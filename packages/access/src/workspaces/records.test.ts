@@ -55,6 +55,22 @@ const withGrants = (...recordGrants: RecordGrant[]): RecordGrantModel => ({ ...B
 const reads = (model: RecordGrantModel, subject: ReturnType<typeof personSubject>, home = "lab", record = PARTS) =>
   recordAccess.can("read", recordScope(home, record), subject, recordLists(model));
 
+describe("a grant with a view", () => {
+  it("does not open the whole record, also for a grantee with write", () => {
+    for (const view of [{ columns: ["name"] }, { rows: { open: true } }, {}, null]) {
+      const model = withGrants(grant({ access: ["read", "write"], view }));
+      for (const right of ["read", "write"]) {
+        expect(recordAccess.can(right, recordScope("lab", PARTS), personSubject("eli"), recordLists(model))).toBe(false);
+        expect(recordAccess.can(right, recordScope("lab", PARTS), workspaceSubject("shop"), recordLists(model))).toBe(false);
+      }
+    }
+  });
+
+  it("does not take the rights of a grant of the whole record away", () => {
+    expect(reads(withGrants(grant({ view: { columns: ["name"] } }), grant()), personSubject("eli"))).toBe(true);
+  });
+});
+
 describe("the scope of a record", () => {
   it("names the home, the kind and the id", () => {
     expect(recordScope("lab", PARTS)).toBe("record:lab:table:parts");

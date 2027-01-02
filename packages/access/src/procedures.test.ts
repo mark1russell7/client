@@ -71,6 +71,25 @@ describe("the procedures of a pipeline", () => {
     expect(BEFORE.grants).toEqual([]);
   });
 
+  it("plan gives back each field of the model, also the fields of a host that the package does not know", async () => {
+    const at = "2026-12-30T00:00:00Z";
+    const stored = {
+      ...BEFORE,
+      people: BEFORE.people.map((person) => ({ ...person, color: "red" })),
+      workspaces: BEFORE.workspaces.map((workspace) => (workspace.id === "vault" ? { ...workspace, archived: { by: "ada", at }, note: "old" } : workspace)),
+      recordGrants: [{ record: { kind: "table", id: "parts" }, home: "research", grantee: "product", access: ["read"], by: "ada", at, view: { columns: ["name"] }, extra: 1 }],
+      pending: [{ from: "product", to: "research", access: ["read"] }],
+      removed: ["old-space"],
+    };
+    const { model } = await call<PipelinePlanOutput>("plan", { model: stored, pipeline: PIPELINE, members: [{ person: "ada", role: "owner" }] });
+    const { workspaces, grants, ...rest } = stored;
+    expect(model).toMatchObject(rest);
+    // The plan adds the join and its two grants after the stored records, and keeps those as they are
+    expect(model.workspaces.slice(0, workspaces.length)).toEqual(workspaces);
+    expect(model.grants).toHaveLength(grants.length + 2);
+    expect(Object.keys(model).sort()).toEqual(Object.keys(stored).sort());
+  });
+
   it("move lets the join move a record of the source stage into the next stage", async () => {
     const decision = await call<MoveDecision>("move", { model: MODEL, pipeline: PIPELINE, from: "research", to: "product", labels: ["research"] });
     expect(decision).toMatchObject({ ok: true, via: "research-to-product", labels: ["product"], widens: ["ben"] });
@@ -115,6 +134,15 @@ describe("access.model.diff", () => {
     expect(output.decisions).toEqual({ before: 192, after: 192 });
     const renamed = { ...MODEL, workspaces: MODEL.workspaces.map((workspace) => ({ ...workspace, title: `The ${workspace.title}` })) };
     expect(await call<ModelDiffOutput>("diff", { before: MODEL, after: renamed }, "model")).toMatchObject({ same: true, changes: [] });
+  });
+
+  it("gives each right that a record grant adds, so the gate does not pass it without a word", async () => {
+    const at = "2026-12-30T00:00:00Z";
+    const grant = { record: { kind: "table", id: "parts" }, home: "research", grantee: "product", access: ["read"], by: "ada", at, approvals: [{ person: "ada", at }] };
+    const output = await call<ModelDiffOutput>("diff", { before: MODEL, after: { ...MODEL, recordGrants: [grant] } }, "model");
+    expect(output.same).toBe(false);
+    expect(output.changes.map((change) => change.decision)).toEqual(['person ben: read on table "parts" of research', 'workspace product: read on table "parts" of research']);
+    await expect(call("diff", { before: MODEL, after: { ...MODEL, recordGrants: [{ home: "research" }] } }, "model")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("refuses a model with a problem and a model with too many decisions, so no answer comes from a bad base", async () => {

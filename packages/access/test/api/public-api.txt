@@ -126,10 +126,12 @@ WORKSPACE_POLICY: ./workspaces#WORKSPACE_POLICY
 WORKSPACE_PREFIX: ./workspaces#WORKSPACE_PREFIX
 WORKSPACE_RIGHTS: ./workspaces#WORKSPACE_RIGHTS
 type Workspace: ./workspaces#Workspace
+type WorkspaceArchive: ./workspaces#WorkspaceArchive
 type WorkspaceModel: ./workspaces#WorkspaceModel
 type WorkspaceSubject: ./workspaces#WorkspaceSubject
 type WriteChoice: ./workspaces#WriteChoice
 applyChange: ./workspaces#applyChange
+archivedWords: ./workspaces#archivedWords
 canAccess: ./workspaces#canAccess
 canFlow: ./workspaces#canFlow
 canIn: ./workspaces#canIn
@@ -151,6 +153,7 @@ explainRight: ./workspaces#explainRight
 flowPaths: ./workspaces#flowPaths
 flowTable: ./workspaces#flowTable
 homeOfScope: ./workspaces#homeOfScope
+isArchived: ./workspaces#isArchived
 isJoin: ./workspaces#isJoin
 joinNotes: ./workspaces#joinNotes
 joinProblems: ./workspaces#joinProblems
@@ -292,6 +295,7 @@ export interface AccessEntry {
 export interface AccessList {
     readonly owner?: string | undefined;
     readonly access?: readonly AccessEntry[] | undefined;
+    readonly without?: readonly Right[] | undefined;
 }
 
 ### .#AccessLists
@@ -610,6 +614,8 @@ export interface DecisionEngine {
     readonly personSubject: typeof personSubject;
     readonly workspaceSubject: typeof workspaceSubject;
     readonly WORKSPACE_RIGHTS: typeof WORKSPACE_RIGHTS;
+    readonly recordAccess?: Pick<Access, "can"> | undefined;
+    readonly recordLists?: typeof recordLists | undefined;
 }
 
 ### ./workspaces#FlowCheck
@@ -910,6 +916,7 @@ export interface RecordGrant {
     readonly by: string;
     readonly at: string;
     readonly approvals?: readonly RecordGrantApproval[] | undefined;
+    readonly view?: unknown;
 }
 
 ### ./workspaces#RecordGrantApproval
@@ -998,6 +1005,13 @@ export interface Workspace {
     readonly responder?: string | undefined;
     readonly everywhere?: boolean | undefined;
     readonly parent?: string | undefined;
+    readonly archived?: WorkspaceArchive | undefined;
+}
+
+### ./workspaces#WorkspaceArchive
+export interface WorkspaceArchive {
+    readonly by: string;
+    readonly at: string;
 }
 
 ### ./workspaces#WorkspaceModel
@@ -1022,6 +1036,9 @@ export interface WriteChoice {
 
 ### ./workspaces#applyChange
 export declare function applyChange(model: WorkspaceModel, change: PeopleChange): WorkspaceModel;
+
+### ./workspaces#archivedWords
+export declare function archivedWords(id: string): string;
 
 ### ./workspaces#canAccess
 export declare function canAccess(model: WorkspaceModel, from: string, access: GrantAccess, target: string): AccessDecision;
@@ -1068,13 +1085,13 @@ export declare function checkChange(model: WorkspaceModel, request: ChangeReques
 export declare function countLabels(labels: Iterable<Label>): LabelCounts;
 
 ### ./workspaces#decisionCount
-export declare function decisionCount(model: WorkspaceModel, engine?: Pick<DecisionEngine, "WORKSPACE_RIGHTS">): number;
+export declare function decisionCount(model: RecordGrantModel, engine?: Pick<DecisionEngine, "WORKSPACE_RIGHTS">): number;
 
 ### ./workspaces#decisionDiff
 export declare function decisionDiff(before: ReadonlyMap<string, boolean>, after: ReadonlyMap<string, boolean>): readonly DecisionChange[];
 
 ### ./workspaces#decisionsOf
-export declare function decisionsOf(model: WorkspaceModel, engine?: DecisionEngine): ReadonlyMap<string, boolean>;
+export declare function decisionsOf(model: RecordGrantModel, engine?: DecisionEngine): ReadonlyMap<string, boolean>;
 
 ### ./workspaces#explainRight
 export declare function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string): RightExplanation;
@@ -1087,6 +1104,9 @@ export declare function flowTable(model: WorkspaceModel): readonly FlowRow[];
 
 ### ./workspaces#homeOfScope
 export declare function homeOfScope(scope: string): string | undefined;
+
+### ./workspaces#isArchived
+export declare function isArchived(model: WorkspaceModel, id: string): boolean;
 
 ### ./workspaces#isJoin
 export declare function isJoin(model: WorkspaceModel, id: string): boolean;
@@ -1134,7 +1154,7 @@ export declare function personOf(model: WorkspaceModel, identity: string): Perso
 export declare function personSubject(person: string | undefined): AccessSubject;
 
 ### ./workspaces#pickWorkspace
-export declare function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick: string | undefined, selected?: string): PickResult;
+export declare function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick?: string, selected?: string): PickResult;
 
 ### ./workspaces#pipelineFindings
 export declare function pipelineFindings(model: WorkspaceModel, pipeline: Pipeline): PipelineFinding[];

@@ -8,6 +8,7 @@
  * Thus each push and fetch here:
  * - gets the credential helper of the GitHub CLI first (`GH_CREDENTIAL_ARGS`). No helper of the system starts, so no window
  *   waits for a person. The global configuration does not change.
+ * - asks nothing (`NO_PROMPT_ENV`, `NO_ASK_ARGS`), so no program of the system asks for a password in a window.
  * - stops its whole tree at its time limit. The tree has no helper of the system, so the stop does not reach one.
  *
  * A synchronous caller cannot wait for a promise. `runNetworkGitSync` does the same command in a worker thread and blocks
@@ -16,9 +17,13 @@
  * This entry point registers no procedures. The procedures of these commands are `git.push` and `git.fetch`.
  */
 
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { MessageChannel, receiveMessageOnPort, Worker } from "node:worker_threads";
 import { runCommand, startCommandSpan, type CommandOptions, type CommandResult } from "@procedures/shell/command";
+import { gitCommand, type GitCommand } from "./command.js";
 import { gitSubcommand } from "./shared-tree.js";
+import { urlRedactor } from "./url-credentials.js";
 
 export { gitSubcommand } from "./shared-tree.js";
 
@@ -27,6 +32,21 @@ export { gitSubcommand } from "./shared-tree.js";
  * the helper of the system does not start. The GitHub CLI keeps its own login.
  */
 export const GH_CREDENTIAL_ARGS: readonly string[] = Object.freeze(["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]);
+
+/**
+ * The variables that stop each question to a person: of git on a terminal, of Git Credential Manager, and of the programs that ask
+ * for a password. An empty `GIT_ASKPASS` is stronger than `core.askPass` and `SSH_ASKPASS`, and it starts no program.
+ */
+export const NO_PROMPT_ENV: Readonly<Record<string, string>> = Object.freeze({
+  GIT_TERMINAL_PROMPT: "0",
+  GCM_INTERACTIVE: "never",
+  GIT_ASKPASS: "",
+  SSH_ASKPASS: "",
+  SSH_ASKPASS_REQUIRE: "never",
+});
+
+/** The `-c` option that turns off the program for passwords of the configuration. */
+export const NO_ASK_ARGS: readonly string[] = Object.freeze(["-c", "core.askPass="]);
 
 /** This function tells if a git command uses the network: a push or a fetch. */
 export const isNetworkGit = (args: readonly string[]): boolean => {
@@ -64,22 +84,18 @@ export interface NetworkGitOutcome {
 /** The text of a command that passed its time limit. */
 const limitText = (args: readonly string[], ms: number): string => `git ${gitSubcommand(args)} passed its time limit of ${ms / 1000} s`;
 
-/** This function gives the outcome of a result of `runCommand`. */
+/** This function gives the outcome of a result of `runCommand`. The text of a command that failed has a mark in place of each credential of a URL. */
 export function outcomeOf(args: readonly string[], result: CommandResult, limitMs: number = GIT_NETWORK_MS): NetworkGitOutcome {
-  if (result.error !== undefined) return { started: false, ok: false, out: result.error };
+  if (result.error !== undefined) return { started: false, ok: false, out: urlRedactor(args)(result.error) };
   if (result.timedOut === true) return { started: true, ok: false, out: limitText(args, limitMs) };
-  return { started: true, ok: result.success, out: `${result.stdout}${result.stderr}`.trim() };
+  const out = `${result.stdout}${result.stderr}`.trim();
+  return { started: true, ok: result.success, out: result.success ? out : urlRedactor(args)(out) };
 }
 
 /** The options of `runCommand` for a network command. They are plain data, so a worker can take them. */
-function commandOf(call: NetworkGitCall, limitMs: number): NetworkGitCommand {
-  return {
-    args: ["-C", call.root, ...networkArgs(call.args)],
-    env: { ...call.env },
-    ...(call.input === undefined ? {} : { input: call.input }),
-    timeout: limitMs,
-    maxOutputBytes: 16 * 1024 * 1024,
-  };
+function commandOf(call: NetworkGitCall, limitMs: number): GitCommand & { input?: string } {
+  const facts = { root: call.root, env: { ...NO_PROMPT_ENV, ...call.env }, timeout: limitMs, maxOutputBytes: 16 * 1024 * 1024 };
+  return { ...gitCommand([...NO_ASK_ARGS, ...networkArgs(call.args)], facts), ...(call.input === undefined ? {} : { input: call.input }) };
 }
 
 /**
@@ -97,7 +113,7 @@ export async function runNetworkGit(call: NetworkGitCall, limitMs: number = GIT_
 /** The data that `runNetworkGitSync` gives to its worker. */
 export interface NetworkGitWorkerData {
   readonly command: NetworkGitCommand;
-  /** One Int32 cell: the worker sets it to 1 after it posts the result. */
+  /** One Int32 cell: the worker sets it to 2 when its code starts, and to 1 after it posts the result. The thread sets it to 3 when it waits no more. */
   readonly done: SharedArrayBuffer;
 }
 
@@ -107,6 +123,17 @@ export interface NetworkGitWorkerData {
  */
 export const WORKER_MARGIN_MS: number = 10_000;
 
+/** The time that the synchronous form waits for the first line of its worker, in milliseconds. */
+export const WORKER_START_MS: number = 10_000;
+
+/** The options of the worker of `runNetworkGitSync`. */
+export interface NetworkGitSyncOptions {
+  /** The file of the worker. A program in one file, made by a bundler, gives the place of its copy of `network-worker.js`. */
+  readonly workerFile?: URL | undefined;
+  /** The time for the start of the worker, in milliseconds. The default is `WORKER_START_MS`. */
+  readonly startMs?: number | undefined;
+}
+
 /** The file of the worker. The source of this module has a TypeScript worker, and the build has a JavaScript worker. */
 const WORKER_FILE = import.meta.url.endsWith(".ts") ? "./network-worker.ts" : "./network-worker.js";
 
@@ -114,16 +141,31 @@ const WORKER_FILE = import.meta.url.endsWith(".ts") ? "./network-worker.ts" : ".
  * This function starts a network git command and blocks until it ends, for a synchronous caller. The command starts in a
  * worker thread, so the time limit stops the whole tree of git here too. The span of the command is a span of this thread,
  * because a worker does not have the SDK or the active span of this thread.
+ *
+ * A worker that does not start is no fault of the network. Then `started` is false, and `out` names the file of the worker.
  */
-export function runNetworkGitSync(call: NetworkGitCall, limitMs: number = GIT_NETWORK_MS): NetworkGitOutcome {
+export function runNetworkGitSync(call: NetworkGitCall, limitMs: number = GIT_NETWORK_MS, options: NetworkGitSyncOptions = {}): NetworkGitOutcome {
+  const { workerFile = new URL(WORKER_FILE, import.meta.url), startMs = WORKER_START_MS } = options;
   const command = commandOf(call, limitMs);
   const span = startCommandSpan("git", command);
+  const noStart = (code: string, out: string): NetworkGitOutcome => {
+    span.end({ code: null, startError: { code } });
+    return { started: false, ok: false, out };
+  };
+  if (workerFile.protocol === "file:" && !existsSync(workerFile)) {
+    return noStart("ENOENT", `git did not start: the file of its worker is missing: ${fileURLToPath(workerFile)}`);
+  }
   const done = new SharedArrayBuffer(4);
   const { port1, port2 } = new MessageChannel();
-  const data: NetworkGitWorkerData = { command: { ...command, env: { ...span.env, ...command.env } }, done };
-  const worker = new Worker(new URL(WORKER_FILE, import.meta.url), { workerData: { ...data, port: port2 }, transferList: [port2] });
+  const cell = new Int32Array(done);
+  const worker = new Worker(workerFile, { workerData: { command: { ...command, env: { ...span.env, ...command.env } }, done, port: port2 }, transferList: [port2] });
+  // The event comes after the end of this function. Without a listener, it stops the process
+  worker.on("error", () => {});
   try {
-    Atomics.wait(new Int32Array(done), 0, 0, limitMs + WORKER_MARGIN_MS);
+    if (Atomics.wait(cell, 0, 0, startMs) === "timed-out" && Atomics.compareExchange(cell, 0, 0, 3) === 0) {
+      return noStart("ERR_WORKER_START", `git did not start: its worker gave no sign of a start in ${startMs / 1000} s: ${workerFile.href}`);
+    }
+    Atomics.wait(cell, 0, 2, limitMs + WORKER_MARGIN_MS);
     const message = receiveMessageOnPort(port1) as { message: CommandResult } | undefined;
     if (message === undefined) {
       span.end({ code: null, timedOut: true });

@@ -9,6 +9,8 @@
 import { answerCode, runCommand } from "@procedures/shell/command";
 import { GIT_MAX_BUFFER } from "./args.js";
 import { currentGitLimits, limitedGitCommand } from "./limits.js";
+import { gitCommand, gitEnvironment } from "../../command.js";
+import { urlRedactor } from "../../url-credentials.js";
 import { confinedGitCommand, currentGitRoot } from "./root.js";
 
 /** The part of the procedure context that the git procedures read. */
@@ -26,11 +28,16 @@ export interface GitRunOptions extends GitContext {
   timeout?: number | undefined;
   /** Environment variables to add for git (for example `GIT_EDITOR`). */
   env?: Record<string, string> | undefined;
+  /**
+   * True keeps the variables of the process that select a repository, for example `GIT_DIR` and `GIT_INDEX_FILE` of a hook. Without
+   * it, a call that gives `cwd` reads the repository of `cwd`. A call under a root never keeps them.
+   */
+  keepGitEnv?: boolean | undefined;
   /** This function tells if an exit code that is not 0 is an answer of git, and no fault. Then the span of git has no error. */
   isAnswer?: ((result: { readonly exitCode: number; readonly stderr: string }) => boolean) | undefined;
 }
 
-/** A git command that ended with an exit code other than 0. */
+/** A git command that ended with an exit code other than 0. Its message and its fields hold no credential of a URL: a mark is in its place. */
 export class GitError extends Error {
   readonly args: readonly string[];
   readonly exitCode: number;
@@ -43,11 +50,14 @@ export class GitError extends Error {
     stdout: string,
     stderr: string,
   ) {
-    super(`git ${args.join(" ")} failed (exit ${exitCode}): ${(stderr || stdout).trim()}`);
-    this.args = args;
+    const redact = urlRedactor(args);
+    const shown = args.map(redact);
+    const [out, errors] = [redact(stdout), redact(stderr)];
+    super(`git ${shown.join(" ")} failed (exit ${exitCode}): ${(errors || out).trim()}`);
+    this.args = shown;
     this.exitCode = exitCode;
-    this.stdout = stdout;
-    this.stderr = stderr;
+    this.stdout = out;
+    this.stderr = errors;
     this.name = "GitError";
   }
 }
@@ -89,9 +99,10 @@ export function gitFailure(args: readonly string[], result: GitTryResult, timeou
     return error;
   }
   if (result.timedOut) return new Error(`git ${args[0]} passed its time limit of ${timeout} ms`);
-  if (result.error !== undefined) return new Error(`git did not start: ${result.error}`);
+  const redact = urlRedactor(args);
+  if (result.error !== undefined) return new Error(`git did not start: ${redact(result.error)}`);
   if (result.truncated) return new Error(`The output of git ${args[0]} is longer than ${GIT_MAX_BUFFER} bytes`);
-  if (result.signal !== undefined) return new Error(`The signal ${result.signal} ended git ${args[0]}: ${result.stderr.trim()}`);
+  if (result.signal !== undefined) return new Error(`The signal ${result.signal} ended git ${args[0]}: ${redact(result.stderr).trim()}`);
   return new GitError(args, result.exitCode, result.stdout, result.stderr);
 }
 
@@ -112,19 +123,12 @@ export function gitFailure(args: readonly string[], result: GitTryResult, timeou
 export async function gitTry(args: string[], options: GitRunOptions = {}): Promise<GitTryResult> {
   const root = currentGitRoot();
   const limits = currentGitLimits();
-  const confined = root === undefined ? { args, cwd: options.cwd, env: options.env } : await confinedGitCommand(root, args, options.cwd, options.env);
+  const env = gitEnvironment(options);
+  const confined = root === undefined ? { args, cwd: options.cwd, env } : await confinedGitCommand(root, args, options.cwd, env);
   const command = limits === undefined ? confined : await limitedGitCommand(limits, confined, root !== undefined);
-  const result = await runCommand("git", {
-    args: command.args,
-    cwd: command.cwd,
-    signal: options.signal,
-    input: options.input,
-    encoding: options.encoding,
-    env: command.env,
-    timeout: options.timeout,
-    maxOutputBytes: GIT_MAX_BUFFER,
-    isAnswer: options.isAnswer,
-  });
+  const { signal, input, encoding, isAnswer, keepGitEnv, timeout } = options;
+  const start = gitCommand(command.args, { cwd: command.cwd, env: command.env, keepGitEnv, timeout, maxOutputBytes: GIT_MAX_BUFFER });
+  const result = await runCommand("git", { ...start, signal, input, encoding, isAnswer });
   return {
     exitCode: result.exitCode,
     stdout: result.stdout,

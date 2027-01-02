@@ -59,8 +59,8 @@ export const GitAddInputSchema: z.ZodObject<{
   all: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  /** Paths to stage (default: []) */
-  paths: z.array(z.string()).optional().default([]).describe("Paths to stage (default: [])"),
+  /** Paths to stage (default: the working folder). An empty list is an error */
+  paths: z.array(z.string()).optional().default(["."]).describe("Paths to stage (default: the working folder). An empty list is an error"),
   /** Stage all changes (default: false) */
   all: z.boolean().optional().default(false).describe("Stage all changes (default: false)"),
   /** Working directory */
@@ -123,17 +123,20 @@ export const GitPushInputSchema: z.ZodObject<{
   force: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   setUpstream: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
   /** Branch to push (default: current branch) */
-  branch: z.string().optional().describe("Branch to push (default: current branch)"),
+  branch: z.string().optional().describe("Branch to push (default: current branch). A refspec, for example +main, is an error"),
   /** Force push (default: false) */
   force: z.boolean().optional().default(false).describe("Force push (default: false)"),
   /** Set upstream tracking (default: false) */
   setUpstream: z.boolean().optional().default(false).describe("Set upstream tracking (default: false)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop"),
 });
 
 export type GitPushInput = z.infer<typeof GitPushInputSchema>;
@@ -153,15 +156,18 @@ export const GitPullInputSchema: z.ZodObject<{
   branch: z.ZodOptional<z.ZodString>;
   rebase: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
-  /** Branch to pull (default: current branch) */
-  branch: z.string().optional().describe("Branch to pull (default: current branch)"),
+  /** Branch to pull (default: current branch). A refspec is an error */
+  branch: z.string().optional().describe("Branch to pull (default: current branch). A refspec is an error"),
   /** Rebase instead of merge (default: false) */
   rebase: z.boolean().optional().default(false).describe("Rebase instead of merge (default: false)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop"),
 });
 
 export type GitPullInput = z.infer<typeof GitPullInputSchema>;
@@ -183,6 +189,7 @@ export const GitCloneInputSchema: z.ZodObject<{
   branch: z.ZodOptional<z.ZodString>;
   depth: z.ZodOptional<z.ZodNumber>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Repository URL */
   url: z.string().describe("Repository URL"),
@@ -194,6 +201,8 @@ export const GitCloneInputSchema: z.ZodObject<{
   depth: z.number().optional().describe("Create shallow clone with depth (default: full clone)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 1800000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 1800000). At the limit, git and its helpers stop"),
 });
 
 export type GitCloneInput = z.infer<typeof GitCloneInputSchema>;
@@ -425,7 +434,10 @@ export interface GitInitOutput {
 export const GitRemoteInputSchema: z.ZodObject<{
   name: z.ZodDefault<z.ZodOptional<z.ZodString>>;
   cwd: z.ZodOptional<z.ZodString>;
+  credentials: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
+  /** False gives the URL without its credentials. The default is the URL as it is. In a later minor version, the default is false */
+  credentials: z.boolean().optional().describe("False gives the URL without its credentials. The default is the URL as it is. In a later minor version, the default is false"),
   /** Remote name (default: origin) */
   name: z.string().optional().default("origin").describe("Remote name (default: origin)"),
   /** Working directory */
@@ -456,8 +468,10 @@ export type GitRemoteSetInput = z.infer<typeof GitRemoteSetInputSchema>;
 export interface GitRemoteOutput {
   /** Remote name */
   name: string;
-  /** Remote URL */
+  /** Remote URL. It can hold a credential */
   url: string;
+  /** True when the URL of the remote holds a credential, also when `url` has it removed. Else the field is absent */
+  hasCredentials?: boolean | undefined;
 }
 
 // =============================================================================
@@ -470,17 +484,20 @@ export const GitFetchInputSchema: z.ZodObject<{
   all: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   prune: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
   /** Specific branch to fetch (default: all) */
-  branch: z.string().optional().describe("Specific branch to fetch (default: all)"),
+  branch: z.string().optional().describe("Specific branch to fetch (default: all). A refspec, for example main:other, is an error"),
   /** Fetch all remotes (default: false) */
   all: z.boolean().optional().default(false).describe("Fetch all remotes (default: false)"),
   /** Prune deleted branches (default: false) */
   prune: z.boolean().optional().default(false).describe("Prune deleted branches (default: false)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop"),
 });
 
 export type GitFetchInput = z.infer<typeof GitFetchInputSchema>;
@@ -666,6 +683,8 @@ export interface GitStashExportOutput {
   hasUntracked: boolean;
   /** Untracked files patch if present */
   untrackedPatch?: string | undefined;
+  /** `base64` when a patch has bytes that are not UTF-8. Then the two patches are base64 texts. Without it, they are plain texts */
+  encoding?: "base64" | undefined;
 }
 
 // git.stash.import - Import stash from patch
@@ -673,14 +692,23 @@ export const GitStashImportInputSchema: z.ZodObject<{
   patch: z.ZodString;
   message: z.ZodOptional<z.ZodString>;
   includeUntracked: z.ZodOptional<z.ZodBoolean>;
+  hasUntracked: z.ZodOptional<z.ZodBoolean>;
+  untrackedPatch: z.ZodOptional<z.ZodString>;
+  encoding: z.ZodOptional<z.ZodLiteral<"base64">>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  /** Patch content to apply and stash */
-  patch: z.string().describe("Patch content to apply and stash"),
+  /** Patch content to stash */
+  patch: z.string().describe("The patch of the tracked changes, as git.stash.export gives it"),
   /** Message for the new stash */
   message: z.string().optional().describe("Message for the new stash"),
-  /** Include untracked files (default: false) */
-  includeUntracked: z.boolean().optional().describe("Include untracked files (default: false)"),
+  /** No effect: the import does not read the files of the working tree */
+  includeUntracked: z.boolean().optional().describe("No effect: the import does not read the files of the working tree. Give untrackedPatch"),
+  /** The field hasUntracked of the export. True without untrackedPatch is an error */
+  hasUntracked: z.boolean().optional().describe("The field hasUntracked of the export. True without untrackedPatch is an error"),
+  /** The patch of the untracked files, as git.stash.export gives it */
+  untrackedPatch: z.string().optional().describe("The patch of the untracked files, as git.stash.export gives it"),
+  /** `base64` when the two patches are base64 texts */
+  encoding: z.literal("base64").optional().describe("base64 when the two patches are base64 texts, as git.stash.export gives it"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -826,7 +854,8 @@ export const GitInitOutputSchema: z.ZodType<GitInitOutput> = z.looseObject({
 
 export const GitRemoteOutputSchema: z.ZodType<GitRemoteOutput> = z.looseObject({
   name: z.string().describe("The remote name"),
-  url: z.string().describe("The remote URL"),
+  url: z.string().describe("The remote URL. It can hold a credential"),
+  hasCredentials: z.boolean().optional().describe("True when the URL of the remote holds a credential, also when url has it removed. Else the field is absent"),
 });
 
 export const GitFetchOutputSchema: z.ZodType<GitFetchOutput> = z.looseObject({
@@ -883,6 +912,7 @@ export const GitStashExportOutputSchema: z.ZodType<GitStashExportOutput> = z.loo
   patch: z.string().describe("The patch of the tracked changes"),
   hasUntracked: z.boolean().describe("True when the stash has untracked files"),
   untrackedPatch: z.string().optional().describe("The patch of the untracked files"),
+  encoding: z.literal("base64").optional().describe("base64 when a patch has bytes that are not UTF-8: then the two patches are base64 texts"),
 });
 
 export const GitStashImportOutputSchema: z.ZodType<GitStashImportOutput> = z.looseObject({
@@ -1851,8 +1881,12 @@ export const GitMergeFileOutputSchema: z.ZodType<GitMergeFileOutput> = z.discrim
 
 export const GitSharedTreeCheckInputSchema: z.ZodObject<{
   args: z.ZodArray<z.ZodString>;
+  ownPaths: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  strict: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   args: z.array(z.string()).describe("The arguments after git, for example reset and --hard. The command does not run"),
+  ownPaths: z.array(z.string()).optional().describe("The paths that the caller owns. A checkout of another path is not safe"),
+  strict: z.boolean().optional().describe("True also refuses a checkout of paths without ownPaths, and a merge without --no-autostash (default: false)"),
 });
 
 export type GitSharedTreeCheckInput = z.infer<typeof GitSharedTreeCheckInputSchema>;

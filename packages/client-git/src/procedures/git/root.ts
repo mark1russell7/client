@@ -29,6 +29,8 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import type { ProcedurePath } from "@procedures/client";
 import { inRoot, isInside, outsideRoot, realPathIsInside, resolveRoot, type ResolvedRoot } from "@procedures/fs/root";
 import { runCommand } from "@procedures/shell/command";
+import { gitCommand } from "../../command.js";
+import { withoutUrlCredentials } from "../../url-credentials.js";
 
 /** The root of one call of a git procedure. */
 export interface GitRoot {
@@ -75,7 +77,7 @@ export async function pathInGitRoot(path: string): Promise<string> {
 export function remoteUrlInGitRoot(url: string): string {
   const current = currentGitRoot();
   if (current !== undefined && url.includes("::")) {
-    throw outsideRoot(current.procedure, `under the root ${current.root.folder}, a remote URL with "::" is refused, because it starts a program: ${url}`);
+    throw outsideRoot(current.procedure, `under the root ${current.root.folder}, a remote URL with "::" is refused, because it starts a program: ${withoutUrlCredentials(url)}`);
   }
   return url;
 }
@@ -216,10 +218,10 @@ async function makeSetup(): Promise<GitRootSetup> {
     const globalConfig = join(folder, "global.gitconfig");
     await writeFile(globalConfig, "");
     for (const key of KEPT_GLOBAL_KEYS) {
-      const value = await runCommand("git", { args: ["config", "--global", "--get", key], cwd: folder });
+      const value = await runCommand("git", gitCommand(["config", "--global", "--get", key], { cwd: folder }));
       if (!value.success) continue;
       // Git writes the value, so a special character of the value stays correct
-      await runCommand("git", { args: ["config", "--file", globalConfig, key, value.stdout.replace(/\r?\n$/, "")], cwd: folder });
+      await runCommand("git", gitCommand(["config", "--file", globalConfig, key, value.stdout.replace(/\r?\n$/, "")], { cwd: folder }));
     }
     return { hooks, globalConfig };
   } catch (error) {
@@ -393,7 +395,7 @@ export function refusedConfigKeys(entries: readonly ConfigEntry[], refuses: (key
 
 /** This function runs git for an examination, with the environment of the root. */
 async function examine(args: string[], cwd: string, env: Record<string, string | undefined>, hooks: string, input?: string) {
-  return runCommand("git", { args: [...safeConfig(hooks), ...args], cwd, env, input });
+  return runCommand("git", { ...gitCommand([...safeConfig(hooks), ...args], { cwd, env }), input });
 }
 
 /** True when the real path of a path is in the root. A network path of another share is outside, and the check does not open it. */

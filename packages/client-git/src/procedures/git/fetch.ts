@@ -4,7 +4,8 @@
  * Fetch from remote without merging
  */
 
-import { gitArg } from "./args.js";
+import { GIT_TRANSFER_MS } from "../../command.js";
+import { branchArg, gitArg } from "./args.js";
 import { git, type GitContext } from "./run.js";
 import type { GitFetchInput, GitFetchOutput } from "../../types.js";
 
@@ -21,12 +22,12 @@ export async function gitFetch(input: GitFetchInput, ctx: GitContext = {}): Prom
   } else {
     args.push(gitArg("remote", remoteName));
     if (branch) {
-      args.push(gitArg("branch", branch));
+      args.push(branchArg("branch", branch));
     }
   }
   if (prune) args.push("--prune");
 
-  await git(args, { cwd, signal: ctx.signal });
+  await git(args, { cwd, signal: ctx.signal, timeout: input.timeout ?? GIT_TRANSFER_MS });
 
   return { remote: remoteName, fetched: true };
 }

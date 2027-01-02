@@ -19,7 +19,8 @@ export async function gitAdd(input: GitAddInput, ctx: GitContext = {}): Promise<
   } else if (paths.length > 0) {
     await git(["add", "--", ...paths], run);
   } else {
-    await git(["add", "."], run);
+    // A filter that keeps no path gives this list. It must not stage a file that the caller did not name
+    throw new Error("git.add: the list of paths is empty, so there is nothing to stage. Give the paths, or all: true");
   }
 
   // Get list of staged files (with -z, a path with a space or a quote stays exact)

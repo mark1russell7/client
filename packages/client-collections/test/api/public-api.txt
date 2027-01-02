@@ -529,7 +529,7 @@ export interface UndoChange {
 ### .#UndoConflictError
 export declare class UndoConflictError extends Error {
     readonly entry: UndoEntry;
-    constructor(entry: UndoEntry);
+    constructor(entry: UndoEntry, options?: ErrorOptions);
 }
 
 ### .#UndoEntry
@@ -540,6 +540,7 @@ export interface UndoEntry {
     readonly inverse?: StoragePatchOperations;
     readonly item?: unknown;
     readonly after: string;
+    readonly before?: string;
     readonly afterValues?: unknown;
     readonly group?: string;
     readonly at: number;
@@ -552,6 +553,7 @@ export declare class UndoLog {
     record(change: UndoChange): Promise<UndoEntry>;
     entries(): Promise<UndoEntry[]>;
     undo(): Promise<UndoEntry[]>;
+    discard(): Promise<UndoEntry[]>;
 }
 
 ### .#UndoLogOptions
@@ -559,6 +561,7 @@ export interface UndoLogOptions {
     readonly cap?: number;
     readonly now?: () => number;
     readonly keepAfter?: boolean;
+    readonly versionOf?: (collection: string) => ((item: unknown) => string | undefined) | undefined;
 }
 
 ### .#copyAsPatch

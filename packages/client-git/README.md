@@ -365,7 +365,7 @@ Stage files for commit.
 
 ```typescript
 interface GitAddInput {
-  /** Paths to stage (default: []) */
+  /** Paths to stage (default: the working folder). An empty list is an error */
   paths?: string[];
   /** Stage all changes (default: false) */
   all?: boolean;
@@ -485,7 +485,7 @@ Push commits to remote repository.
 interface GitPushInput {
   /** Remote name (default: origin) */
   remote?: string;
-  /** Branch to push (default: current branch) */
+  /** Branch to push (default: current branch). A refspec, for example +main, is an error */
   branch?: string;
   /** Force push (default: false) */
   force?: boolean;
@@ -493,6 +493,8 @@ interface GitPushInput {
   setUpstream?: boolean;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 600000, 10 minutes) */
+  timeout?: number;
 }
 
 interface GitPushOutput {
@@ -528,12 +530,14 @@ Pull changes from remote repository.
 interface GitPullInput {
   /** Remote name (default: origin) */
   remote?: string;
-  /** Branch to pull (default: current branch) */
+  /** Branch to pull (default: current branch). A refspec is an error */
   branch?: string;
   /** Rebase instead of merge (default: false) */
   rebase?: boolean;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 600000, 10 minutes) */
+  timeout?: number;
 }
 
 interface GitPullOutput {
@@ -554,7 +558,7 @@ Fetch from remote without merging.
 interface GitFetchInput {
   /** Remote name (default: origin) */
   remote?: string;
-  /** Specific branch to fetch (default: all) */
+  /** Specific branch to fetch (default: all). A refspec, for example main:other, is an error */
   branch?: string;
   /** Fetch all remotes (default: false) */
   all?: boolean;
@@ -562,6 +566,8 @@ interface GitFetchInput {
   prune?: boolean;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 600000, 10 minutes) */
+  timeout?: number;
 }
 
 interface GitFetchOutput {
@@ -588,6 +594,8 @@ interface GitCloneInput {
   depth?: number;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 1800000, 30 minutes) */
+  timeout?: number;
 }
 
 interface GitCloneOutput {
@@ -618,15 +626,21 @@ interface GitRemoteInput {
   name?: string;
   /** Working directory */
   cwd?: string;
+  /** False gives the URL without its credentials. The default is the URL as it is */
+  credentials?: boolean;
 }
 
 interface GitRemoteOutput {
   /** Remote name */
   name: string;
-  /** Remote URL */
+  /** Remote URL. It can hold a credential */
   url: string;
+  /** True when the URL of the remote holds a credential */
+  hasCredentials?: boolean;
 }
 ```
+
+The URL of a remote can hold a password or a token. Give `credentials: false` when you store the URL or show it. In a later minor version, `false` is the default.
 
 #### `git.remote.set`
 
@@ -837,7 +851,7 @@ interface GitStashDropOutput {
 
 #### `git.stash.export`
 
-Export stash as patch for snapshot storage.
+Export a stash as patches for a backup. The patches hold binary files, and `untrackedPatch` holds the content of the untracked files. Which changes were staged is not in the export.
 
 **Path:** `["git", "stash", "export"]`
 
@@ -859,24 +873,32 @@ interface GitStashExportOutput {
   patch: string;
   /** Whether stash includes untracked files */
   hasUntracked: boolean;
-  /** Untracked files patch if present */
+  /** The patch of the untracked files, if present */
   untrackedPatch?: string;
+  /** `base64` when a patch has bytes that are not UTF-8. Then the two patches are base64 texts */
+  encoding?: "base64";
 }
 ```
 
 #### `git.stash.import`
 
-Import stash from patch.
+Import a stash from the fields of an export. The import makes the stash in a temporary index, so your working tree and your index do not change.
 
 **Path:** `["git", "stash", "import"]`
 
 ```typescript
 interface GitStashImportInput {
-  /** Patch content to apply and stash */
+  /** The patch of the tracked changes */
   patch: string;
   /** Message for the new stash */
   message?: string;
-  /** Include untracked files (default: false) */
+  /** The field of the export. True without untrackedPatch is an error */
+  hasUntracked?: boolean;
+  /** The patch of the untracked files */
+  untrackedPatch?: string;
+  /** The field of the export */
+  encoding?: "base64";
+  /** No effect: the import does not read the files of the working tree */
   includeUntracked?: boolean;
   cwd?: string;
 }
@@ -908,7 +930,11 @@ await client.exec(["git", "stash", "apply"], { index: 0 });
 
 // Export stash for backup
 const exported = await client.exec(["git", "stash", "export"], { index: 0 });
-fs.writeFileSync("backup.patch", exported.patch);
+fs.writeFileSync("backup.json", JSON.stringify(exported));
+
+// Import the backup as a new stash
+const backup = JSON.parse(fs.readFileSync("backup.json", "utf8"));
+await client.exec(["git", "stash", "import"], backup);
 ```
 
 ### History, tags, merges, rebases and working trees (roadmap R40)
@@ -1007,12 +1033,15 @@ if (oldest !== undefined && oldest.ageMs > 24 * 60 * 60 * 1000) console.log(`${o
 |---|---|---|---|
 | `git.objects.read` | `names`, `encoding` (`utf8` or `base64`) | `objects`: `name`, `found`, `type`, `hash`, `size`, `content` | reads |
 | `git.mergeFile` | `ours`, `base`, `theirs`, `union` | `conflict`, `text`, `conflicts` | reads |
-| `git.sharedTree.check` | `args` | `command`, `safe`, `reason` | none |
+| `git.sharedTree.check` | `args`, `ownPaths`, `strict` | `command`, `safe`, `reason` | none |
 
 - `git.objects.read` starts git one time for all the names. A name is for example `HEAD:src/index.ts` or the hash of a blob.
 - A name that the repository does not have gives `found: false`. It is a result, not an error.
 - `git.mergeFile` changes no file of the repository. With `union`, it keeps the lines of both texts at a conflict.
-- `git.sharedTree.check` refuses each command that moves, hides or replaces the uncommitted files of a checkout.
+- `git.sharedTree.check` has a list of the commands that it knows as safe. It refuses each other command, for example an alias.
+- It also refuses the unsafe forms of a safe command, for example `commit --all`, `read-tree -u` and `merge --autostash`.
+- A checkout of a file replaces its uncommitted text. Give `ownPaths`: a checkout of another path is then not safe.
+- With `strict`, a checkout needs `ownPaths` and a merge needs `--no-autostash`. A later minor version makes this the default.
 
 ```typescript
 const { objects } = await client.exec(["git", "objects", "read"], { names: ["HEAD:package.json", "HEAD:README.md"] });
@@ -1106,13 +1135,27 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
 | `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |
 | `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
-| `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
+| `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. `PERMITTED_COMMANDS` names the commands that it knows. |
 | `@procedures/git/push-remote` | `pushRepo` gives the GitHub repository that a `git push` in a folder goes to, with no credential of the URL. `gitHubRepoOf` reads the URL of a remote. `ownerRepoOf` reads a value that a person typed, for example the value of `gh --repo`. |
 | `@procedures/git/worktree-links` | `unlinkOutside` removes the links of a worktree that go into a different checkout. Use it before a recursive delete of the worktree. |
 
+- `workOntoHead` and `setAside` change all their files or none. A file behind a linked folder and a binary file with two changes are a conflict.
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
-- A network command gets the credential helper of the GitHub CLI. Thus no sign-in window can stop it.
-- With an SDK of OpenTelemetry, each git command is a span, for example `git merge-file`. `workOntoHead` is a span with the counts of the merged files and the conflicts.
+- A network command gets the credential helper of the GitHub CLI, and it starts no program that asks for a password. Thus no sign-in window can stop it.
+- `runNetworkGitSync` needs the file `network-worker.js` next to `network.js`. In a program that is one file, give the place of your copy as `workerFile`.
+- With an SDK of OpenTelemetry, each git command is a span, for example `git merge-file`. `workOntoHead` and `setAside` are spans with the counts of their files.
+
+### The rules of each git command
+
+Each command of this package starts with the same environment and the same options:
+
+- The messages of git are in English (`LC_ALL=C`), and git asks no question on a terminal.
+- The color, column, signature, status and diff settings of a person do not change an output.
+- The git procedures keep the program for passwords of the host (`GIT_ASKPASS`), because a CI job can give its token with it. The commands of `@procedures/git/network` start none.
+- A call with `cwd` reads the repository of `cwd`. In a hook, git sets `GIT_DIR` and `GIT_INDEX_FILE`, and the command does not get them.
+- To keep these variables, do not give `cwd`, or give `keepGitEnv: true` to `gitTry`.
+- A `GitError` has a mark in place of each credential of a URL.
+- `git.fetch`, `git.pull`, `git.push` and `git.clone` have a time limit. `timeout` changes it.
 
 ## Complete Procedure List
 

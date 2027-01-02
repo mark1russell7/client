@@ -129,6 +129,10 @@
         "kind": "object-output",
         "reason": "It gives a source of removals: an object with the method on."
       },
+      "reportListenerError": {
+        "kind": "callback",
+        "reason": "It is a default callback. It throws its input again in a later task, and as a procedure that error stops the host."
+      },
       "rwLock": {
         "kind": "object-output",
         "reason": "It gives a read-write lock: an object with the method acquire."

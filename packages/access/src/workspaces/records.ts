@@ -6,6 +6,8 @@
  * - A grant gives a right only when each owner of the home approved it. Until then it waits, and gives no right.
  * - The policy (`RECORD_POLICY`) is the workspace policy with the parent rule of a record scope. A record with no list takes the list of its home.
  * - The lists (`recordLists`) hold the list of each workspace and one list for each record with an active grant.
+ * - A grant with a `view` shares only a part of its record. The lists have no right on a part, so such a grant gives no right here.
+ * - A record of a home in the archive takes no write, also not through a grant.
  * - A grant gives the principal `workspace:<grantee>` its access. Each member of the grantee gets the rights of the role, cut to that access.
  * - The functions are pure. They name no app, no person and no workspace. The data comes from the caller.
  */
@@ -49,6 +51,11 @@ export interface RecordGrant {
   readonly at: string;
   /** The approval of each owner of the home. The grant gives a right only when each owner approved it. */
   readonly approvals?: readonly RecordGrantApproval[] | undefined;
+  /**
+   * The part of the record that the grant shares, for example some columns of a table. The host reads it: this package does not.
+   * A grant with a view does not open the whole record, so `recordLists` gives it no entry.
+   */
+  readonly view?: unknown;
 }
 
 /** A workspace model with its record grants. The functions of this file read `recordGrants`. The other checks do not read it. */
@@ -118,6 +125,8 @@ const listIndex = new WeakMap<RecordGrantModel, AccessLists>();
  * The lists are the list of each workspace and one list for each shared record with an active grant.
  * - The list of a shared record holds each entry of the list of its home, then the entries of each active grant.
  * - A grant gives the principal `workspace:<grantee>` its access, and each member of the grantee the rights of the role, cut to the access.
+ * - A grant with a `view` shares only a part of the record, so it gives no entry. The host decides the right on that part.
+ * - The list of a shared record keeps the rights that its home gives to nobody, for example `write` in the archive.
  * - A grant with a home or a grantee that is not in the model, or with the grantee as the home, gives no entry.
  */
 export function recordLists(model: RecordGrantModel): AccessLists {
@@ -125,18 +134,24 @@ export function recordLists(model: RecordGrantModel): AccessLists {
   if (known !== undefined) return known;
   const base = workspaceLists(model);
   const lists = new Map<string, AccessList>(base);
+  const shared = new Map<string, AccessEntry[]>();
   for (const grant of recordGrantsOf(model)) {
     if (grant.home === grant.grantee || workspaceById(model, grant.home) === undefined || workspaceById(model, grant.grantee) === undefined) continue;
-    if (recordGrantState(model, grant) !== "active") continue;
+    if (grant.view !== undefined || recordGrantState(model, grant) !== "active") continue;
     const scope = recordScope(grant.home, grant.record);
+    const home = base.get(workspaceScope(grant.home));
     const access = grant.access.filter((one) => (ACCESS as readonly string[]).includes(one));
-    const entries: AccessEntry[] = [...(lists.get(scope)?.access ?? base.get(workspaceScope(grant.home))?.access ?? [])];
+    let entries = shared.get(scope);
+    if (entries === undefined) {
+      entries = [...(home?.access ?? [])];
+      shared.set(scope, entries);
+      lists.set(scope, { ...home, access: entries });
+    }
     entries.push({ principal: workspaceScope(grant.grantee), rights: access });
     for (const member of workspaceById(model, grant.grantee)?.members ?? []) {
       const rights = [...workspaceAccess.implied(roleRights(model, member.role, grant.grantee))].filter((right) => access.includes(right));
       if (rights.length > 0) entries.push({ principal: `user:${member.person}`, rights });
     }
-    lists.set(scope, { access: entries });
   }
   listIndex.set(model, lists);
   return lists;

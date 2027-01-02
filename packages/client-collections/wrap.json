@@ -11,6 +11,9 @@
       "writes": []
     },
     "functions": {
+      "reportListenerError": {
+        "exempt": "It is a default callback: it throws its input again in a microtask. As a procedure, one call is an uncaught exception that no host can catch, and the process stops."
+      },
       "summaryTree": {
         "exempt": "The entry ./summary-tree wraps the summary tree: collections.summaryTree.of makes a tree, and the procedures of that namespace take it."
       },

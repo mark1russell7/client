@@ -171,6 +171,13 @@ describe("the snapshot procedures under the root of a host", () => {
     expect([...s3.objects.keys()].sort()).toEqual([`snapshots/dev/${created.id}.metadata.json`, `snapshots/dev/${created.id}.tar.gz`]);
   });
 
+  it("store the URL of the remote without its credentials", async () => {
+    git(repo, "remote", "set-url", "origin", "https://user:s3cret@example.com/proj.git");
+    const created = await call<SnapshotCreateOutput>("snapshot.create", { name: "dev", bucket: "b", paths: ["proj"] });
+    expect(created.metadata.repositories[0]?.remoteUrl).toBe("https://example.com/proj.git");
+    expect(JSON.stringify([...s3.objects.entries()].filter(([key]) => key.endsWith(".json")).map(([, value]) => String(value)))).not.toContain("s3cret");
+  });
+
   it("take the root as the default folder", async () => {
     const created = await call<SnapshotCreateOutput>("snapshot.create", { name: "dev", bucket: "b" });
     expect(created.metadata.repositories.map((info) => info.path)).toEqual([root]);

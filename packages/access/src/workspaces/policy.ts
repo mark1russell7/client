@@ -8,11 +8,12 @@
  * - Only an automation that runs as a workspace matches a principal `workspace:<id>`. Thus a grant gives a person no right.
  * - No subject has each right: the policy has no superuser. An agent with no user gets only what a list gives it.
  * - Default deny. A scope with no list gives no right, and the lists name only the people and the workspaces of the model.
+ * - Nobody has `write` in a workspace of the archive: no member, no owner, no grant and no automation. Each other right stays.
  * - In this rights model, `write` does not give `read`. Thus a grant can give `write` only, as the model permits.
  */
 
 import { Access, type AccessEntry, type AccessList, type AccessLists, type AccessPolicy, type AccessSubject, type Right } from "../access.js";
-import { ACCESS, workspaceById, type WorkspaceModel } from "./model.js";
+import { ACCESS, isArchived, workspaceById, type WorkspaceModel } from "./model.js";
 import { roleRights, WORKSPACE_RIGHTS, type MemberRole } from "./roles.js";
 
 /** The prefix of the scope of a workspace, and of the principal of an automation that runs as a workspace. */
@@ -63,6 +64,7 @@ const listIndex = new WeakMap<WorkspaceModel, AccessLists>();
  * - The first membership of a person in a workspace wins, and the first grant of a pair wins.
  * - A grant from or to a workspace that is not in the model gives no entry.
  * - A grant keeps only the access kinds of the model (`read` and `write`).
+ * - The list of a workspace in the archive gives `write` to nobody (`without`).
  */
 export function workspaceLists(model: WorkspaceModel): AccessLists {
   const known = listIndex.get(model);
@@ -85,7 +87,7 @@ export function workspaceLists(model: WorkspaceModel): AccessLists {
     const access: AccessEntry[] = [{ principal: workspaceScope(id), rights: ["read", "write"] }];
     for (const [person, role] of members) access.push({ principal: `user:${person}`, rights: roleRights(model, role, id) });
     for (const [from, rights] of grants.get(id) ?? []) access.push({ principal: workspaceScope(from), rights });
-    lists.set(workspaceScope(id), { access });
+    lists.set(workspaceScope(id), isArchived(model, id) ? { access, without: ["write"] } : { access });
   }
   listIndex.set(model, lists);
   return lists;

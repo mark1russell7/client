@@ -194,11 +194,15 @@ isGitAnswer: ./ask#isGitAnswer
 
 GH_CREDENTIAL_ARGS: ./network#GH_CREDENTIAL_ARGS
 GIT_NETWORK_MS: ./network#GIT_NETWORK_MS
+NO_ASK_ARGS: ./network#NO_ASK_ARGS
+NO_PROMPT_ENV: ./merge-probe#NO_PROMPT_ENV
 NetworkGitCall: ./network#NetworkGitCall
 NetworkGitCommand: ./network#NetworkGitCommand
 NetworkGitOutcome: ./network#NetworkGitOutcome
+NetworkGitSyncOptions: ./network#NetworkGitSyncOptions
 NetworkGitWorkerData: ./network#NetworkGitWorkerData
 WORKER_MARGIN_MS: ./network#WORKER_MARGIN_MS
+WORKER_START_MS: ./network#WORKER_START_MS
 gitSubcommand: ./network#gitSubcommand
 gitTimeoutOf: ./network#gitTimeoutOf
 isNetworkGit: ./network#isNetworkGit
@@ -230,7 +234,9 @@ pushRepo: ./push-remote#pushRepo
 
 ## ./shared-tree (dist/shared-tree.d.ts): names
 
+PERMITTED_COMMANDS: ./shared-tree#PERMITTED_COMMANDS
 REFUSED_COMMANDS: ./shared-tree#REFUSED_COMMANDS
+SharedTreeOptions: ./shared-tree#SharedTreeOptions
 gitSubcommand: ./network#gitSubcommand
 sharedTreeRefusal: ./shared-tree#sharedTreeRefusal
 
@@ -244,6 +250,7 @@ SetAside: ./work-files#SetAside
 WORK_FILES_ATTRIBUTES: ./work-files#WORK_FILES_ATTRIBUTES
 WORK_FILES_SCOPE: ./work-files#WORK_FILES_SCOPE
 WorkBases: ./work-files#WorkBases
+WorkFilesError: ./work-files#WorkFilesError
 WorkMergeRules: ./work-files#WorkMergeRules
 headBlobs: ./work-files#headBlobs
 mergeTextsSync: ./work-files#mergeTextsSync
@@ -334,6 +341,7 @@ export interface GitRunOptions extends GitContext {
     encoding?: BufferEncoding | undefined;
     timeout?: number | undefined;
     env?: Record<string, string> | undefined;
+    keepGitEnv?: boolean | undefined;
     isAnswer?: ((result: {
         readonly exitCode: number;
         readonly stderr: string;
@@ -921,6 +929,9 @@ export declare const GH_CREDENTIAL_ARGS: readonly string[];
 ### ./network#GIT_NETWORK_MS
 export declare const GIT_NETWORK_MS: number;
 
+### ./network#NO_ASK_ARGS
+export declare const NO_ASK_ARGS: readonly string[];
+
 ### ./network#NetworkGitCall
 export interface NetworkGitCall {
     readonly root: string;
@@ -942,6 +953,12 @@ export interface NetworkGitOutcome {
     readonly out: string;
 }
 
+### ./network#NetworkGitSyncOptions
+export interface NetworkGitSyncOptions {
+    readonly workerFile?: URL | undefined;
+    readonly startMs?: number | undefined;
+}
+
 ### ./network#NetworkGitWorkerData
 export interface NetworkGitWorkerData {
     readonly command: NetworkGitCommand;
@@ -950,6 +967,9 @@ export interface NetworkGitWorkerData {
 
 ### ./network#WORKER_MARGIN_MS
 export declare const WORKER_MARGIN_MS: number;
+
+### ./network#WORKER_START_MS
+export declare const WORKER_START_MS: number;
 
 ### ./network#gitSubcommand
 export declare function gitSubcommand(args: readonly string[]): string;
@@ -970,7 +990,7 @@ export declare function outcomeOf(args: readonly string[], result: CommandResult
 export declare function runNetworkGit(call: NetworkGitCall, limitMs?: number): Promise<NetworkGitOutcome>;
 
 ### ./network#runNetworkGitSync
-export declare function runNetworkGitSync(call: NetworkGitCall, limitMs?: number): NetworkGitOutcome;
+export declare function runNetworkGitSync(call: NetworkGitCall, limitMs?: number, options?: NetworkGitSyncOptions): NetworkGitOutcome;
 
 ### ./objects#CatFileReader
 export interface CatFileReader {
@@ -1125,11 +1145,20 @@ export declare function parseIndex(data: Buffer, hashLength?: number): GitIndex 
 ### ./repo-files#worktreesFromFiles
 export declare function worktreesFromFiles(main: string, repo: GitRepoFiles, files: GitFileAccess): GitWorktreeEntry[] | null;
 
+### ./shared-tree#PERMITTED_COMMANDS
+export declare const PERMITTED_COMMANDS: readonly string[];
+
 ### ./shared-tree#REFUSED_COMMANDS
 export declare const REFUSED_COMMANDS: readonly string[];
 
+### ./shared-tree#SharedTreeOptions
+export interface SharedTreeOptions {
+    readonly ownPaths?: readonly string[] | undefined;
+    readonly strict?: boolean | undefined;
+}
+
 ### ./shared-tree#sharedTreeRefusal
-export declare function sharedTreeRefusal(args: readonly string[]): string | null;
+export declare function sharedTreeRefusal(args: readonly string[], options?: SharedTreeOptions): string | null;
 
 ### ./work-files#OntoHead
 export interface OntoHead {
@@ -1147,6 +1176,7 @@ export interface SetAside {
 export declare const WORK_FILES_ATTRIBUTES: {
     readonly merged: "procedure.git.work_files.merged";
     readonly conflicts: "procedure.git.work_files.conflicts";
+    readonly copied: "procedure.git.work_files.copied";
     readonly errorType: "error.type";
 };
 
@@ -1155,6 +1185,12 @@ export declare const WORK_FILES_SCOPE = "@procedures/git/work-files";
 
 ### ./work-files#WorkBases
 export type WorkBases = Map<string, string | null>;
+
+### ./work-files#WorkFilesError
+export declare class WorkFilesError extends Error {
+    readonly changed: readonly string[];
+    constructor(changed: readonly string[], options?: ErrorOptions);
+}
 
 ### ./work-files#WorkMergeRules
 export interface WorkMergeRules {

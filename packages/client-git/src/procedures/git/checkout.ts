@@ -4,7 +4,7 @@
  * Checkout branch or files
  */
 
-import { gitArg } from "./args.js";
+import { gitArg, revisionsAndPaths } from "./args.js";
 import { git, type GitContext } from "./run.js";
 import type { GitCheckoutInput, GitCheckoutOutput } from "../../types.js";
 
@@ -16,10 +16,7 @@ export async function gitCheckout(input: GitCheckoutInput, ctx: GitContext = {})
 
   const args: string[] = ["checkout"];
   if (create) args.push("-b");
-  args.push(gitArg("ref", ref));
-  if (paths && paths.length > 0) {
-    args.push("--", ...paths);
-  }
+  args.push(...revisionsAndPaths([gitArg("ref", ref)], paths));
 
   await git(args, { cwd, signal: ctx.signal });
 

@@ -7,6 +7,7 @@
  * of the tag object. A merge commit gives its changes against its first parent.
  */
 
+import { PLAIN_DIFF } from "../../command.js";
 import { parseNumstat } from "./diff.js";
 import { git, type GitContext } from "./run.js";
 import { commitOf } from "./refs.js";
@@ -35,7 +36,7 @@ export async function gitShow(input: GitShowInput, ctx: GitContext = {}): Promis
     await git(["show", "-s", format, hash], run)
   ).split(FIELD);
 
-  const changes = ["show", "--format=", "--diff-merges=first-parent"];
+  const changes = ["show", ...PLAIN_DIFF, "--format=", "--diff-merges=first-parent"];
   const files = parseNumstat(await git([...changes, "--numstat", "-z", hash], run));
   const result: GitShowOutput = {
     ref,

@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const calls = vi.hoisted(() => [] as string[][]);
+const local = vi.hoisted(() => ({ branch: true }));
 
 vi.mock("./run.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./run.js")>();
@@ -15,6 +16,7 @@ vi.mock("./run.js", async (importOriginal) => {
       calls.push(args);
       return "0\n";
     }),
+    gitTry: vi.fn(async () => ({ exitCode: local.branch ? 0 : 1, stdout: "", stderr: "", success: local.branch, aborted: false, timedOut: false, truncated: false })),
   };
 });
 
@@ -23,6 +25,7 @@ const { gitPush } = await import("./push.js");
 describe("git.push guards", () => {
   beforeEach(() => {
     calls.length = 0;
+    local.branch = true;
   });
 
   it("refuses a remote that starts with - before any git call", async () => {
@@ -40,7 +43,13 @@ describe("git.push guards", () => {
     expect(await gitPush({ remote: "origin", branch: "main" } as Parameters<typeof gitPush>[0])).toEqual({ remote: "origin", branch: "main", commits: 0 });
     expect(calls).toEqual([
       ["rev-list", "--count", "origin/main..HEAD"],
-      ["push", "origin", "main"],
+      ["push", "origin", "refs/heads/main:refs/heads/main"],
     ]);
+  });
+
+  it("gives a name that is no local branch, for example a tag, as it is", async () => {
+    local.branch = false;
+    await gitPush({ remote: "origin", branch: "v1.0.0" } as Parameters<typeof gitPush>[0]);
+    expect(calls.at(-1)).toEqual(["push", "origin", "v1.0.0"]);
   });
 });

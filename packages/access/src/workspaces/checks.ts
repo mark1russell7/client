@@ -13,10 +13,11 @@
  * - A link to a record that a person does not read shows only the words of `PRIVATE_ITEM`.
  * - A document label can narrow its folder. It cannot widen it.
  *
+ * A workspace in the archive takes no write of a person or of an automation. Each read stays.
  * Each decision comes from the engine (policy.ts). The model gives only the order of the results and the words of each reason.
  */
 
-import { workspaceById, type GrantAccess, type Grant, type WorkspaceModel } from "./model.js";
+import { archivedWords, isArchived, workspaceById, type GrantAccess, type Grant, type WorkspaceModel } from "./model.js";
 import { canIn, personSubject, workspaceSubject } from "./policy.js";
 import type { MemberRole } from "./roles.js";
 
@@ -121,7 +122,7 @@ export type PickResult = { readonly workspace: string | null; readonly problem?:
  * This function gives the workspace of a new record of a person. A pick must be a workspace that the person writes.
  * With no pick, it gives the preset of `writeChoices`: the selected workspace, else the home, else null for the label rules.
  */
-export function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick: string | undefined, selected?: string): PickResult {
+export function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick?: string, selected?: string): PickResult {
   const { choices, preset } = writeChoices(model, person, selected);
   if (pick === undefined) return { workspace: preset };
   if (choices.includes(pick)) return { workspace: pick };
@@ -149,9 +150,11 @@ export function canAccess(model: WorkspaceModel, from: string, access: GrantAcce
   const ok = canIn(model, access, target, workspaceSubject(from));
   if (workspaceById(model, from) === undefined) return { ok, why: `"${from}" is not a workspace.` };
   if (workspaceById(model, target) === undefined) return { ok, why: `"${target}" is not a workspace.` };
-  if (from === target) return { ok, why: `A workspace ${access}s itself.` };
+  const closed = access === "write" && isArchived(model, target);
+  if (from === target) return { ok, why: closed ? archivedWords(target) : `A workspace ${access}s itself.` };
   const grant = model.grants.find((item) => item.from === from && item.to === target);
   if (grant === undefined) return { ok, why: `"${from}" has no grant in "${target}".` };
+  if (closed && grant.access.includes(access)) return { ok, why: archivedWords(target), grant };
   if (!ok) return { ok, why: `The grant of "${from}" in "${target}" gives ${grant.access.join(" and ")}, not ${access}.`, grant };
   return { ok, why: `The grant of "${from}" in "${target}" gives ${access}${grant.why === undefined ? "." : `: ${grant.why}`}`, grant };
 }

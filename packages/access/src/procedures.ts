@@ -11,6 +11,8 @@
  * - `access.model.diff` gives each decision that differs between two models. It is the gate of a change of a model.
  * - `access.flow.check` tells if data can move from one workspace into another, through which workspaces, and who sees more by it.
  *
+ * - Each part of the input model keeps the fields that this package does not know. So a model that comes back is the whole model.
+ *
  * The procedures are pure: the caller gives the model and the pipeline, and they read and write no store.
  * The host of the call gives the span, the counts and the durations of each call.
  */
@@ -21,44 +23,59 @@ import { pipelineFindings, pipelineMove, pipelinePlan, pipelineTable, PIPELINE_N
 import { flowPaths, canFlow, readersOf, type FlowCheck } from "./workspaces/checks.js";
 import { decisionCount, decisionDiff, decisionsOf, type DecisionChange } from "./workspaces/decisions.js";
 import { ACCESS, modelProblems, type Grant, type Member, type Workspace, type WorkspaceModel } from "./workspaces/model.js";
+import { RECORD_KINDS, type RecordGrant, type RecordGrantModel } from "./workspaces/records.js";
 import { WORKSPACE_RIGHTS, type Role } from "./workspaces/roles.js";
 
 const PURE = { reads: [], writes: [] };
 
 const idSchema = z.string().min(1);
-const memberSchema: z.ZodType<Member> = z.object({ person: idSchema, role: idSchema });
+// A host keeps its own fields in the model, for example the grants that wait. A strict schema drops them without a word, so each object is loose.
+const memberSchema: z.ZodType<Member> = z.looseObject({ person: idSchema, role: idSchema });
 // A custom role of the model is a role with its rights. The built-in roles are always there.
-const roleSchema: z.ZodType<Role> = z.object({
+const roleSchema: z.ZodType<Role> = z.looseObject({
   id: idSchema,
   title: z.string(),
   rights: z.array(z.enum(WORKSPACE_RIGHTS.all as [string, ...string[]])),
   includes: z.array(z.string()).optional(),
   workspaces: z.array(z.string()).optional(),
 });
-const workspaceSchema: z.ZodType<Workspace> = z.object({
+const workspaceSchema: z.ZodType<Workspace> = z.looseObject({
   id: idSchema,
   title: z.string(),
   summary: z.string().optional(),
   members: z.array(memberSchema),
   priority: z.string().optional(),
-  budget: z.object({ share: z.number(), flex: z.number().optional() }),
+  budget: z.looseObject({ share: z.number(), flex: z.number().optional() }),
   responder: z.string().optional(),
   everywhere: z.boolean().optional(),
   parent: z.string().optional(),
+  archived: z.looseObject({ by: z.string(), at: z.string() }).optional(),
 });
-const grantSchema: z.ZodType<Grant> = z.object({ from: idSchema, to: idSchema, access: z.array(z.enum(ACCESS)), why: z.string().optional() });
-const modelSchema: z.ZodType<WorkspaceModel> = z
-  .object({
-    people: z.array(z.object({ id: idSchema, title: z.string(), identities: z.array(z.string()), home: z.string().optional() })),
+const grantSchema: z.ZodType<Grant> = z.looseObject({ from: idSchema, to: idSchema, access: z.array(z.enum(ACCESS)), why: z.string().optional() });
+const recordGrantSchema: z.ZodType<RecordGrant> = z.looseObject({
+  record: z.looseObject({ kind: z.enum(RECORD_KINDS), id: idSchema }),
+  home: idSchema,
+  grantee: idSchema,
+  access: z.array(z.enum(ACCESS)),
+  why: z.string().optional(),
+  by: z.string(),
+  at: z.string(),
+  approvals: z.array(z.looseObject({ person: z.string(), at: z.string() })).optional(),
+  view: z.unknown().optional(),
+});
+const modelSchema: z.ZodType<RecordGrantModel> = z
+  .looseObject({
+    people: z.array(z.looseObject({ id: idSchema, title: z.string(), identities: z.array(z.string()), home: z.string().optional() })),
     memberRoles: z.array(roleSchema).optional(),
     workspaces: z.array(workspaceSchema),
     grants: z.array(grantSchema),
-    labels: z.object({
-      rules: z.array(z.object({ when: z.record(z.string(), z.union([z.string(), z.array(z.string())])), workspace: idSchema, why: z.string() })),
+    recordGrants: z.array(recordGrantSchema).optional(),
+    labels: z.looseObject({
+      rules: z.array(z.looseObject({ when: z.record(z.string(), z.union([z.string(), z.array(z.string())])), workspace: idSchema, why: z.string() })),
       fallback: idSchema,
     }),
   })
-  .describe("The workspace model: people, workspaces, grants and label rules");
+  .describe("The workspace model: people, workspaces, grants, record grants and label rules. Each other field stays in the model");
 const moveSchema = z.object({ from: idSchema, to: idSchema, via: idSchema, title: z.string().optional(), parent: z.string().optional() });
 const pipelineSchema: z.ZodType<Pipeline> = z
   .object({
@@ -244,7 +261,7 @@ export const accessModelDiffProcedure: AnyProcedure = createProcedure()
   .path(["access", "model", "diff"])
   .input(DiffInputSchema)
   .output(DiffOutputSchema)
-  .meta({ description: "Give each right and each move of data that differs between two workspace models. No change: the two models decide the same.", output: "json", effects: PURE })
+  .meta({ description: "Give each right on a workspace or a shared record, and each move of data, that differs between two workspace models. No change: the two models decide the same.", output: "json", effects: PURE })
   .handler(async ({ before, after }: DiffInput): Promise<ModelDiffOutput> => {
     const [old, next] = [decisionsOf(before), decisionsOf(after)];
     const changes = decisionDiff(old, next);
