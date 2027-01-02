@@ -2578,7 +2578,8 @@
       "packages": {
         "type": "array",
         "items": {
-          "type": "string"
+          "type": "string",
+          "pattern": "\\S"
         },
         "description": "Packages to add"
       },
@@ -2621,7 +2622,8 @@
         "description": "Packages to install. If not provided, installs from package.json",
         "type": "array",
         "items": {
-          "type": "string"
+          "type": "string",
+          "pattern": "\\S"
         }
       },
       "dev": {
@@ -2680,7 +2682,8 @@
         "description": "List only these packages (names or patterns)",
         "type": "array",
         "items": {
-          "type": "string"
+          "type": "string",
+          "pattern": "\\S"
         }
       },
       "depth": {
@@ -2725,7 +2728,8 @@
         "description": "Examine only these packages (names or patterns)",
         "type": "array",
         "items": {
-          "type": "string"
+          "type": "string",
+          "pattern": "\\S"
         }
       },
       "prod": {
@@ -2763,7 +2767,8 @@
       "packages": {
         "type": "array",
         "items": {
-          "type": "string"
+          "type": "string",
+          "pattern": "\\S"
         },
         "description": "Packages to remove"
       },
@@ -2802,7 +2807,8 @@
         "minItems": 1,
         "type": "array",
         "items": {
-          "type": "string"
+          "type": "string",
+          "pattern": "\\S"
         },
         "description": "The packages (names or patterns)"
       },
