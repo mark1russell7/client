@@ -11,13 +11,14 @@
  * The functions are pure. This entry point registers no procedures. The procedure of the same read is `gh.run.waiting`.
  */
 
+import { WAITING_RUN_STATES } from "./open-runs.js";
 import type { ReadResult } from "./read-fault.js";
 
 /** The file name of the workflow whose pending run a merge can cancel. */
 export const RELEASE_WF = "release.yml";
 
 /** The states of a release run that a merge can cancel. */
-export const RELEASE_WAITING: ReadonlySet<string> = new Set(["queued", "pending", "waiting", "requested"]);
+export const RELEASE_WAITING: ReadonlySet<string> = new Set(WAITING_RUN_STATES);
 
 /** The jq filter of the release runs: one line "<id> <status>" for each run. The backslashes go to jq. */
 export const RELEASE_JQ = '.[] | "\\(.databaseId) \\(.status)"';

@@ -37,7 +37,7 @@ describe("the gh procedures (R42)", () => {
     expect(result.items).toEqual([{ number: 7, title: "x" }]);
     expect(calls[0]!.command).toBe("gh");
     expect(calls[0]!.args.slice(0, 4)).toEqual(["pr", "list", "--json", expect.stringContaining("number,title")]);
-    expect(calls[0]!.args).toEqual(expect.arrayContaining(["--state", "all", "--limit", "5", "--repo", "owner/name", "--author", "me", "--base", "main"]));
+    expect(calls[0]!.args).toEqual(expect.arrayContaining(["--state", "all", "--limit", "6", "--repo", "owner/name", "--author", "me", "--base", "main"]));
   });
 
   it("view a pull request, a run, a release and an issue", async () => {
@@ -61,9 +61,9 @@ describe("the gh procedures (R42)", () => {
     await call("gh.pr.checks", { pr: "4" });
     await call("gh.release.list", { limit: 3 });
     await call("gh.issue.list", { label: "bug", state: "closed", search: "crash" });
-    expect(calls[0]!.args).toEqual(expect.arrayContaining(["--workflow", "ci.yml", "--branch", "main", "--status", "failure", "--limit", "20"]));
+    expect(calls[0]!.args).toEqual(expect.arrayContaining(["--workflow", "ci.yml", "--branch", "main", "--status", "failure", "--limit", "21"]));
     expect(calls[1]!.args.slice(0, 3)).toEqual(["pr", "checks", "4"]);
-    expect(calls[2]!.args).toEqual(expect.arrayContaining(["--limit", "3"]));
+    expect(calls[2]!.args).toEqual(expect.arrayContaining(["--limit", "4"]));
     expect(calls[3]!.args).toEqual(expect.arrayContaining(["--label", "bug", "--state", "closed", "--search", "crash"]));
   });
 
@@ -93,16 +93,16 @@ describe("the gh procedures (R42)", () => {
   });
 
   it("give the error of a failed command, and of output that is not JSON", async () => {
-    const { call } = fake([{ exitCode: 1, stderr: "HTTP 404: Not Found" }, { stdout: "not json" }, { exitCode: 8, stdout: "[]" }]);
+    const { call } = fake([{ exitCode: 1, stderr: "HTTP 404: Not Found" }, { stdout: "not json" }, { exitCode: 1, stderr: "no checks reported" }]);
     await expect(call("gh.pr.view", { pr: "1" })).rejects.toThrow("HTTP 404");
     await expect(call("gh.pr.list", {})).rejects.toThrow("gave no JSON");
-    await expect(call("gh.pr.checks", { pr: "1" })).rejects.toThrow("pending");
+    await expect(call("gh.pr.checks", { pr: "1" })).rejects.toThrow("no checks reported");
   });
 
   it("declare the effects and the call of shell.run of each procedure", () => {
     const { registry } = fake();
     const all = registry.getAll().filter((procedure) => procedure.path[0] === "gh");
-    expect(all).toHaveLength(42);
+    expect(all).toHaveLength(43);
     // gh.run.change reads the environment, the event file and git of its own process, and it calls no procedure.
     const step = all.find((procedure) => procedure.path.join(".") === "gh.run.change")!;
     expect(effectsOf(step)).toMatchObject({ reads: ["env", "fs", "network"], writes: [] });
@@ -227,7 +227,7 @@ describe("gh.workflow.run, gh.run.download and gh.api", () => {
       reads: 2,
       at: [expect.any(Number), expect.any(Number)],
     });
-    expect(calls[0]!.args).toEqual(["api", "repos/{owner}/{repo}/commits/abc1234/pulls", "--method", "GET"]);
+    expect(calls[0]!.args).toEqual(["api", "repos/{owner}/{repo}/commits/abc1234/pulls?per_page=100&page=1", "--method", "GET"]);
     expect(await call("gh.commit.pulls", { sha: "abc1234", reads: 1 })).toEqual({ sha: "abc1234", state: "unknown", pulls: [], reads: 1, at: [expect.any(Number)] });
     await expect(call("gh.commit.pulls", { sha: "--hostname" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     expect(calls).toHaveLength(3);

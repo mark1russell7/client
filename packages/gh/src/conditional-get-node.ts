@@ -1,8 +1,9 @@
 /**
  * The Node parts of the conditional GET client: an ETag store in a folder, and a count sink in a file of JSON lines.
  *
- * - The folder store keeps one file for each URL, so a read reads only the file of its URL.
+ * - The folder store keeps one file for each request, so a read reads only the file of its request.
  * - The time of a file is the age of its answer. A prune keeps the newest files up to a count and a size.
+ * - A file holds an answer of the API, and that answer can be private. Thus only the user of the process can read the files.
  * - Processes can share one folder and one count file. A write goes to a temporary file first, then a rename.
  */
 
@@ -24,6 +25,11 @@ export interface FileEtagStoreOptions {
   readonly pruneEvery?: number | undefined;
 }
 
+/** The name of the temporary file of an atomic write of this store. A write that stops before its end leaves the file. */
+const TEMPORARY_NAME = /^\.[0-9a-f]{32}\.[0-9a-f]{16}\.tmp$/;
+/** The age of a temporary file that no write uses any more: one hour. */
+const TEMPORARY_MS = 3_600_000;
+
 /** This function gives the file name of a key: 32 hex digits of its SHA-256. */
 export function etagFileName(key: string): string {
   return createHash("sha256").update(key).digest("hex").slice(0, 32);
@@ -37,7 +43,8 @@ export function parseEtagFile(text: string): EtagEntry | undefined {
 
 /**
  * This function makes an ETag store in a folder. Each file holds one answer. A prune removes the oldest files first.
- * A file that another process removes or holds open stays for the next prune.
+ * A file that another process removes or holds open stays for the next prune. An answer that does not fit into the size is removed,
+ * and the smaller answers after it stay. A prune also removes the temporary files of writes that stopped more than one hour before.
  *
  * A prune reads the state of each file, and only a write makes the folder larger. Thus a `flush` with no write since the last
  * prune of this store does nothing. A short process that only reads ends without that cost.
@@ -50,6 +57,14 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
   for (const [name, value] of [["count", maxEntries], ["size", maxBytes], ["prune count", pruneEvery]] as const) {
     if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`The ${name} of a file ETag store is not a whole number of 1 or more.`);
   }
+  /** This function removes one file. A file that another process holds open stays for the next prune. */
+  const remove = async (path: string): Promise<void> => {
+    try {
+      await rm(path, { force: true });
+    } catch {
+      // The next prune removes the file.
+    }
+  };
   const file = (key: string): string => join(dir, etagFileName(key));
   /** The writes since the last prune of this store. */
   let writes = 0;
@@ -64,23 +79,26 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
     }
     const files: { path: string; size: number; at: number }[] = [];
     for (const name of names) {
-      if (!/^[0-9a-f]{32}$/.test(name)) continue;
+      const temporary = TEMPORARY_NAME.test(name);
+      if (!temporary && !/^[0-9a-f]{32}$/.test(name)) continue;
+      const path = join(dir, name);
       try {
-        const s = await stat(join(dir, name));
-        files.push({ path: join(dir, name), size: s.size, at: s.mtimeMs });
+        const s = await stat(path);
+        if (!temporary) files.push({ path, size: s.size, at: s.mtimeMs });
+        else if (Date.now() - s.mtimeMs > TEMPORARY_MS) await remove(path);
       } catch {
         // Another process removed the file.
       }
     }
     files.sort((a, b) => b.at - a.at);
     let bytes = 0;
-    for (const [i, f] of files.entries()) {
-      bytes += f.size;
-      if (i < maxEntries && bytes <= maxBytes) continue;
-      try {
-        await rm(f.path, { force: true });
-      } catch {
-        // Another process holds the file open. The next prune removes it.
+    let kept = 0;
+    for (const f of files) {
+      if (kept < maxEntries && bytes + f.size <= maxBytes) {
+        kept += 1;
+        bytes += f.size;
+      } else {
+        await remove(f.path);
       }
     }
   };
@@ -94,8 +112,8 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
       }
     },
     async set(key, entry) {
-      await mkdir(dir, { recursive: true });
-      await writeFileAtomic(file(key), `${entry.etag}\n${entry.text}`);
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      await writeFileAtomic(file(key), `${entry.etag}\n${entry.text}`, { mode: 0o600 });
       writes += 1;
       if (writes >= pruneEvery) await prune();
     },
@@ -131,11 +149,12 @@ export function fileCountSink(file: string, options: FileCountSinkOptions = {}):
   };
 }
 
-/** This function reads the records of a count file. A missing file gives no record. */
+/** This function reads the records of a count file. A missing file gives no record. Each other error of the read goes to the caller. */
 export async function readCallCountFile(file: string): Promise<CallCountRecord[]> {
   try {
     return parseCallCounts(await readFile(file, "utf8"));
-  } catch {
-    return [];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException | null)?.code === "ENOENT") return [];
+    throw error;
   }
 }

@@ -1,6 +1,6 @@
 /**
  * `@procedures/gh/head-minutes`: the job minutes of the pull request runs of one workflow, by the fate of their head. A run is
- * cancelled, green on a head that a later push replaced, green on the last head, or failed. A repository reads with it how many
+ * cancelled, green on a head that a later push replaced, green on the last head, failed, open, skipped, or with another end. A repository reads with it how many
  * minutes its pushes to open pull requests cost.
  *
  * - `readHeads` uses GraphQL only: one search for each 25 pull requests, then one call for each 40 runs. The caller gives the call.
@@ -34,6 +34,8 @@ export interface JobSpan {
 export interface HeadRun {
   readonly id: string;
   readonly pull: number;
+  /** The other pull requests of the window that have the same head commit, for example in a stack. GitHub starts one run for the commit. */
+  readonly others?: readonly number[] | undefined;
   readonly head: string;
   readonly conclusion: string | null;
   readonly createdAt: string;
@@ -48,8 +50,16 @@ export interface PullHeads {
   readonly lostHeads: number;
 }
 
-/** The fate of a run. `cancelled` and `replaced` are the two counts of the measure. */
-export type RunFate = "cancelled" | "replaced" | "last" | "failed";
+/**
+ * The fate of a run. `cancelled` and `replaced` are the two counts of the measure.
+ * - `open`: the run has no end yet, so its minutes are the least value.
+ * - `skipped`: no job of the run did work.
+ * - `other`: the run has another end, for example `NEUTRAL`, `STALE` or `ACTION_REQUIRED`, or a word that this module does not know.
+ */
+export type RunFate = "cancelled" | "replaced" | "last" | "failed" | "open" | "skipped" | "other";
+
+/** The conclusions that are a failure. */
+const FAILURES: ReadonlySet<string> = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"]);
 
 /** The count of the runs and of their minutes. */
 export interface FateCount {
@@ -79,34 +89,44 @@ export function jobMinutes(job: JobSpan): number {
 
 /** This function gives the fate of a run. A cancelled run counts as cancelled on each head, because a person can also stop the last one. */
 export function fateOf(run: HeadRun, lastHead: string): RunFate {
-  if (run.conclusion === "CANCELLED") return "cancelled";
-  if (run.conclusion !== "SUCCESS") return "failed";
-  return run.head === lastHead ? "last" : "replaced";
+  const { conclusion } = run;
+  if (conclusion === null) return "open";
+  if (conclusion === "SUCCESS") return run.head === lastHead ? "last" : "replaced";
+  if (conclusion === "CANCELLED") return "cancelled";
+  if (conclusion === "SKIPPED") return "skipped";
+  return FAILURES.has(conclusion) ? "failed" : "other";
 }
 
-/** This function counts the runs of the window `[from, to)` by their fate. A run of a pull request that `pulls` does not have is an error. */
+/**
+ * This function counts the runs of the window `[from, to)` by their fate. A run of a commit in two or more pull requests counts one time.
+ * It is `replaced` only when each of its pull requests has a later head. A run of a pull request that `pulls` does not have is an error.
+ */
 export function headMinutes(pulls: readonly PullHeads[], runs: readonly HeadRun[], from: number, to: number): HeadMinutes {
   if (!(to > from)) throw new Error("The window has no length.");
   const byNumber = new Map(pulls.map((pull) => [pull.number, pull]));
-  const sums: Record<RunFate, { runs: number; minutes: number }> = { cancelled: { runs: 0, minutes: 0 }, replaced: { runs: 0, minutes: 0 }, last: { runs: 0, minutes: 0 }, failed: { runs: 0, minutes: 0 } };
-  const neverDraft = { runs: 0, minutes: 0 };
+  const none = (): { runs: number; minutes: number } => ({ runs: 0, minutes: 0 });
+  const sums: Record<RunFate, { runs: number; minutes: number }> = { cancelled: none(), replaced: none(), last: none(), failed: none(), open: none(), skipped: none(), other: none() };
+  const neverDraft = none();
   const seen = new Set<string>();
   for (const run of runs) {
     const at = Date.parse(run.createdAt);
     if (at < from || at >= to || seen.has(run.id)) continue;
     seen.add(run.id);
-    const pull = byNumber.get(run.pull);
-    if (pull === undefined) throw new Error(`The run ${run.id} names the pull request ${String(run.pull)}, which the read does not have.`);
-    const fate = fateOf(run, pull.lastHead);
+    const own = [run.pull, ...(run.others ?? [])].map((number) => {
+      const pull = byNumber.get(number);
+      if (pull === undefined) throw new Error(`The run ${run.id} names the pull request ${String(number)}, which the read does not have.`);
+      return pull;
+    });
+    const fate = fateOf(run, own.find((pull) => pull.lastHead === run.head)?.lastHead ?? "");
     const minutes = run.jobs.reduce((total, job) => total + jobMinutes(job), 0);
-    for (const sum of fate === "replaced" && !pull.drafted ? [sums[fate], neverDraft] : [sums[fate]]) {
+    for (const sum of fate === "replaced" && own.every((pull) => !pull.drafted) ? [sums[fate], neverDraft] : [sums[fate]]) {
       sum.runs += 1;
       sum.minutes += minutes;
     }
   }
   const week = (minutes: number): number => Math.round((minutes * WEEK) / (to - from));
   const count = (sum: { runs: number; minutes: number }): FateCount => ({ ...sum, weekMinutes: week(sum.minutes) });
-  const fates = { cancelled: count(sums.cancelled), replaced: count(sums.replaced), last: count(sums.last), failed: count(sums.failed) };
+  const fates = { cancelled: count(sums.cancelled), replaced: count(sums.replaced), last: count(sums.last), failed: count(sums.failed), open: count(sums.open), skipped: count(sums.skipped), other: count(sums.other) };
   return { fates, neverDraft: count(neverDraft), pulls: pulls.length, drafted: pulls.filter((pull) => pull.drafted).length, lostHeads: pulls.reduce((sum, pull) => sum + pull.lostHeads, 0) };
 }
 
@@ -159,7 +179,12 @@ export async function readHeads(ask: GraphQl, repo: string, workflow: string, fr
           const run = suite["workflowRun"];
           if (!isRecord(run) || run["event"] !== "pull_request" || !isRecord(run["workflow"]) || run["workflow"]["name"] !== workflow) continue;
           const createdAt = text(suite["createdAt"]);
-          if (Date.parse(createdAt) >= Date.parse(from) && Date.parse(createdAt) < Date.parse(to)) found.set(text(suite["id"]), { id: text(suite["id"]), pull, head: text(commit["oid"]), conclusion: textOrNull(suite["conclusion"]), createdAt });
+          if (!(Date.parse(createdAt) >= Date.parse(from) && Date.parse(createdAt) < Date.parse(to))) continue;
+          const id = text(suite["id"]);
+          const first = found.get(id);
+          if (first === undefined) found.set(id, { id, pull, head: text(commit["oid"]), conclusion: textOrNull(suite["conclusion"]), createdAt });
+          // A commit can be in two pull requests, and the fate of its run depends on both.
+          else if (first.pull !== pull && first.others?.includes(pull) !== true) found.set(id, { ...first, others: [...(first.others ?? []), pull] });
         }
       }
     }

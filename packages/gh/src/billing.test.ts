@@ -88,9 +88,11 @@ describe("billingUsageRequest", () => {
 
   it("refuses a period that is not valid", () => {
     const account = { kind: "user", login: "octo" } as const;
-    for (const period of [{ year: 26 }, { year: 2026.5 }, { year: 2026, month: 0 }, { year: 2026, month: 13 }, { year: 2026, month: 1, day: 32 }, { year: 2026, day: 3 }]) {
+    for (const period of [{ year: 26 }, { year: 2026.5 }, { year: 2026, month: 0 }, { year: 2026, month: 13 }, { year: 2026, month: 1, day: 32 }, { year: 2026, month: 2, day: 31 }, { year: 2026, month: 2, day: 29 }, { year: 2026, month: 4, day: 31 }, { year: 2026, day: 3 }]) {
       expect(() => billingUsageRequest(account, period)).toThrow(RangeError);
     }
+    expect(billingUsageRequest(account, { year: 2028, month: 2, day: 29 }).query).toEqual({ year: "2028", month: "2", day: "29" });
+    expect(billingUsageRequest(account, { year: 2026, month: 12, day: 31 }).query).toMatchObject({ day: "31" });
   });
 });
 
@@ -253,6 +255,23 @@ describe("the budgets of an organization", () => {
       budgets(["x"]),
     ];
     for (const one of cases) expect(extractOrganizationBudgets(one)).toBeUndefined();
+  });
+
+  it("gives the request of a later page, and refuses a page that is not a whole number", () => {
+    expect(organizationBudgetsRequest("lab", 2)).toMatchObject({ query: { page: "2" } });
+    for (const page of [0, 1.5, Number.NaN]) expect(() => organizationBudgetsRequest("lab", page)).toThrow(RangeError);
+  });
+
+  it("reads each page of the budgets, and gives no part of them", async () => {
+    const pages = (...more: RestAnswer[]): ReturnType<typeof fake> => fake([budgets([budget()], { has_next_page: true, total_count: 2 }), ...more]);
+    const second = budget({ budget_entity_name: "two" });
+    const whole = pages(budgets([second], { total_count: 2 }));
+    expect((await readOrganizationBudgets(whole.client, "lab", signal))?.map((one) => one.entity)).toEqual(["lab", "two"]);
+    expect(whole.requests.map((one) => one.query)).toEqual([undefined, { page: "2" }]);
+    // A page that fails, a count that does not hold and an empty page with a next page are no whole list.
+    expect(await readOrganizationBudgets(pages(answer(502, null)).client, "lab", signal)).toBeUndefined();
+    expect(await readOrganizationBudgets(pages(budgets([second], { total_count: 3 })).client, "lab", signal)).toBeUndefined();
+    expect(await readOrganizationBudgets(pages(budgets([], { has_next_page: true, total_count: 2 })).client, "lab", signal)).toBeUndefined();
   });
 
   it("sends the request and reads the answer", async () => {

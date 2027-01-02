@@ -7,7 +7,7 @@
 import { trace } from "@opentelemetry/api";
 import type { ProcedureContext } from "@procedures/client";
 import { ghLogReader } from "../../../log-read.js";
-import { jobLogErrors, jobLogLines, jobLogSteps, outputLines, type JobLogError } from "../../../job-log.js";
+import { jobLogLines, outputLines, readLogLines, type JobLogError } from "../../../job-log.js";
 import type { GhRunLogInput, GhRunLogOutput } from "../../../types.js";
 import { runGh } from "../shared.js";
 
@@ -32,11 +32,11 @@ export async function ghRunLog(input: GhRunLogInput, ctx: ProcedureContext): Pro
   const read = ghLogReader((all) => runGh([...all], input, ctx, input.repo === undefined ? undefined : { GH_REPO: input.repo }));
   const log = await read(args);
   const lines = jobLogLines(log);
-  const steps = jobLogSteps(lines);
-  const errors = jobLogErrors(lines, { most: Infinity });
+  // One pass gives the steps, the error lines and the groups. The groups tell the output lines.
+  const { steps, errors, groups } = readLogLines(lines, { most: Infinity });
   trace.getActiveSpan()?.setAttributes({ "gh.log.lines": lines.length, "gh.log.steps": steps.length, "gh.log.errors": errors.length });
   const { contains } = input;
-  const found = outputLines(lines).filter((line) => contains === undefined || line.text.includes(contains));
+  const found = outputLines(lines, groups).filter((line) => contains === undefined || line.text.includes(contains));
   return {
     job: input.job,
     steps: steps.map(({ title, seconds }) => ({ title, seconds })),

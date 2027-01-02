@@ -14,13 +14,16 @@ import {
   pullKey,
   pullStatesOf,
   pullStatesQuery,
+  readFileStates,
+  readPullStates,
   STATES_BATCH,
 } from "./states.js";
 
 describe("isRepoRef", () => {
   it("accepts owner/name and refuses each other text", () => {
     expect(["octo/hello", "o-1/n.m_2"].map(isRepoRef)).toEqual([true, true]);
-    expect(["octo", "octo/", "/hello", "octo/hello/x", "octo/he llo", ""].map(isRepoRef)).toEqual([false, false, false, false, false, false]);
+    for (const text of ["octo", "octo/", "/hello", "octo/hello/x", "octo/he llo", "", "../hello", "octo/..", "octo/.", "octo/a?b", "octo/a%2f", "octo/a\n", 'o"x/n']) expect(isRepoRef(text), text).toBe(false);
+    expect(isRepoRef("octo/.github")).toBe(true);
   });
 });
 
@@ -37,9 +40,13 @@ describe("pullStatesQuery", () => {
     expect([...keys]).toEqual([["r0.p0", "o/a#1"], ["r0.p1", "o/a#2"], ["r1.p0", "o/b#7"]]);
   });
 
-  it("quotes the owner and the name, so a quote cannot change the query", () => {
-    const { query } = pullStatesQuery([{ repo: 'o"x/n', number: 3 }]);
-    expect(query).toContain('owner: "o\\"x"');
+  it("refuses an owner with a quote, so a quote cannot change the query", () => {
+    expect(() => pullStatesQuery([{ repo: 'o"x/n', number: 3 }])).toThrow(RangeError);
+  });
+
+  it("keeps the order of each repository for many items", () => {
+    const pulls = Array.from({ length: 2000 }, (_, i) => ({ repo: `o/${i % 2}`, number: i + 1 }));
+    expect([...pullStatesQuery(pulls).keys.values()]).toEqual([...pulls.filter((_, i) => i % 2 === 0), ...pulls.filter((_, i) => i % 2 === 1)].map(pullKey));
   });
 
   it("refuses a bad repository or number", () => {
@@ -84,9 +91,17 @@ describe("pullStatesOf", () => {
     }
   });
 
-  it("gives missing for a state that it does not know", () => {
+  it("gives null for a state that it does not know", () => {
     const one = pullStatesQuery([{ repo: "o/a", number: 1 }]);
-    expect(pullStatesOf({ data: { r0: { p0: { state: "DRAFT" } } } }, one.keys).get("o/a#1")).toBe("missing");
+    for (const item of [{ state: "DRAFT" }, {}, "text", 1]) expect(pullStatesOf({ data: { r0: { p0: item } } }, one.keys).get("o/a#1")).toBeNull();
+  });
+
+  it("gives null for an item that failed for a reason other than NOT_FOUND", () => {
+    const answer = {
+      data: { r0: { p0: null, p1: { state: "OPEN" }, p2: null, p3: null }, r1: null },
+      errors: [{ type: "SERVICE_UNAVAILABLE", path: ["r0", "p0"] }, { type: "NOT_FOUND", path: ["r0", "p2"] }, { message: "no type", path: ["r0", "p3", "state"] }, { type: "FORBIDDEN", path: ["r1"] }, { type: "NOT_FOUND" }, null],
+    };
+    expect([...pullStatesOf(answer, keys).values()]).toEqual([null, "open", "missing", null, null]);
   });
 });
 
@@ -102,6 +117,30 @@ describe("fileStatesQuery and fileStatesOf", () => {
     const answer = { data: { r0: { f0: { __typename: "Blob" }, f1: { __typename: "Tree" }, f2: null }, r1: null } };
     expect([...fileStatesOf(answer, keys).values()]).toEqual([true, true, false, false]);
     expect([...fileStatesOf(null, keys).values()]).toEqual([null, null, null, null]);
+  });
+});
+
+describe("readPullStates and readFileStates", () => {
+  it("send one query for each batch, and give the state of each item", async () => {
+    const sent: string[] = [];
+    const pulls = Array.from({ length: STATES_BATCH + 1 }, (_, i) => ({ repo: "o/a", number: i + 1 }));
+    const states = await readPullStates(pulls, async (query) => {
+      sent.push(query);
+      return { data: { r0: { p0: { state: sent.length === 1 ? "OPEN" : "MERGED" } } } };
+    });
+    expect(sent).toHaveLength(2);
+    expect([states.size, states.get("o/a#1"), states.get("o/a#2"), states.get(`o/a#${STATES_BATCH + 1}`)]).toEqual([STATES_BATCH + 1, "open", "missing", "merged"]);
+  });
+
+  it("read the files, and give null for a file that GitHub could not read", async () => {
+    const files = ["a", "b", "c"].map((path) => ({ repo: "o/a", path }));
+    const answer = { data: { r0: { f0: { __typename: "Blob" }, f1: null, f2: null } }, errors: [{ type: "INTERNAL", path: ["r0", "f2"] }] };
+    expect([...(await readFileStates(files, async () => answer)).values()]).toEqual([true, false, null]);
+    expect((await readFileStates([], async () => Promise.reject(new Error("no query")))).size).toBe(0);
+  });
+
+  it("give the error of the send to the caller", async () => {
+    await expect(readPullStates([{ repo: "o/a", number: 1 }], async () => Promise.reject(new Error("no answer")))).rejects.toThrow("no answer");
   });
 });
 
@@ -127,7 +166,7 @@ describe("the place of a commit", () => {
     expect(() => commitComparePath("o/a", "main")).toThrow(RangeError);
     expect(() => commitComparePath("o/a", "abc")).toThrow(RangeError);
     expect(() => commitComparePath("o/a", "a".repeat(41))).toThrow(RangeError);
-    expect(() => commitComparePath("oa", "abc123")).toThrow(RangeError);
+    for (const repo of ["oa", "../a", "o/..", "o/a?x=1", "o/a#b", "o/a%2f.."]) expect(() => commitComparePath(repo, "abc123"), repo).toThrow(RangeError);
   });
 
   it("reads the status of the compare", () => {

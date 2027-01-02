@@ -23,10 +23,10 @@ function fake(answers: (request: RestRequest) => RestAnswer): { client: RestClie
   return { client, requests };
 }
 
-/** This client gives a list of a length in pages, as GitHub does. */
-const list = (length: number, wrap: (page: number[]) => unknown = (page) => page): ReturnType<typeof fake> =>
+/** This client gives a list of a length in pages, as GitHub does. Some lists of GitHub have a cap below the page size of the request. */
+const list = (length: number, wrap: (page: number[]) => unknown = (page) => page, cap = Infinity): ReturnType<typeof fake> =>
   fake(({ query }) => {
-    const size = Number(query?.["per_page"]);
+    const size = Math.min(Number(query?.["per_page"]), cap);
     const start = (Number(query?.["page"]) - 1) * size;
     return answer(200, wrap(items(length).slice(start, start + size)));
   });
@@ -50,6 +50,26 @@ describe("the pages of a list", () => {
   it("reads the list under a key", async () => {
     const at = list(130, (page) => ({ total_count: 130, secrets: page }));
     expect(await readRestPages(at.client, "/x", { key: "secrets" }, signal)).toEqual(items(130));
+  });
+
+  it.each([[0, 1], [29, 1], [30, 1], [31, 2], [75, 3]])("reads a list of %i items whole when GitHub gives 30 on a page, in %i requests", async (length, requests) => {
+    const at = list(length, (page) => ({ total_count: length, secrets: page }), 30);
+    expect(await readRestPages(at.client, "/x", { key: "secrets" }, signal)).toEqual(items(length));
+    expect(at.requests).toHaveLength(requests);
+  });
+
+  it("gives a list with a count whole when its length is the limit of the pages, with no request for an empty page", async () => {
+    const counted = (length: number) => list(length, (page) => ({ total_count: length, secrets: page }));
+    const full = counted(200);
+    expect(await readRestPages(full.client, "/x", { key: "secrets", mostPages: 2 }, signal)).toHaveLength(200);
+    expect(full.requests).toHaveLength(2);
+    expect(await readRestPages(counted(201).client, "/x", { key: "secrets", mostPages: 2 }, signal)).toBeUndefined();
+  });
+
+  it("gives undefined when GitHub counts more items than it lists", async () => {
+    const at = list(40, (page) => ({ total_count: 2_000, workflow_runs: page }), 30);
+    expect(await readRestPages(at.client, "/x", { key: "workflow_runs" }, signal)).toBeUndefined();
+    expect(at.requests).toHaveLength(3);
   });
 
   it.each([
@@ -111,8 +131,13 @@ describe("the repositories of an account", () => {
   });
 
   it("refuses a login that leaves the endpoint, and the private repositories of a user", () => {
-    for (const login of ["", "a/b", "..", "-a", "a--b"]) expect(() => accountRepositoriesList({ kind: "organization", login })).toThrow(RangeError);
+    for (const login of ["", "a/b", "..", "-a", "a--b", "a_b_c", "_a", "a_", "a-_b", "a".repeat(40), `${"a".repeat(36)}_lab`]) expect(() => accountRepositoriesList({ kind: "organization", login })).toThrow(RangeError);
     expect(() => accountRepositoriesList({ kind: "user", login: "octo" }, "private")).toThrow(/viewer/);
+  });
+
+  it("takes the login of a managed user, which ends with an underscore and the short name of its enterprise", () => {
+    expect(accountRepositoriesList({ kind: "user", login: "mona-cat_octo" }).path).toBe("/users/mona-cat_octo/repos");
+    expect(accountRepositoriesList({ kind: "user", login: `${"a".repeat(35)}_lab` }).path).toContain("_lab/");
   });
 
   it("gives each repository", async () => {

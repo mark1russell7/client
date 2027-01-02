@@ -17,13 +17,23 @@ describe("the test files of a log", () => {
     [`${STAMP} ✓ src/b.spec.tsx (1 test) 2.5s`, { file: "src/b.spec.tsx", seconds: 2.5, tests: 1, failed: false }],
     ["packages/app test:unit: ❯ src/c.test.mjs (3 tests | 1 failed) 30002ms", { file: "packages/app/src/c.test.mjs", seconds: 30.002, tests: 3, failed: true }],
     [" ✓ src/d.test.ts (4 tests | 2 skipped) 9ms", { file: "src/d.test.ts", seconds: 0.009, tests: 4, failed: false }],
+    [" ✓ src/my file.test.ts (1 test) 9ms", { file: "src/my file.test.ts", seconds: 0.009, tests: 1, failed: false }],
+    [" ✓ unit src/my other file.test.ts (1 test) 9ms", { file: "src/my other file.test.ts", seconds: 0.009, tests: 1, failed: false }],
+    [" ✓ |a project| src/e.test.ts (1 test) 9ms", { file: "src/e.test.ts", seconds: 0.009, tests: 1, failed: false }],
+    [" ✓  a project  src/e.test.ts (1 test) 9ms", { file: "src/e.test.ts", seconds: 0.009, tests: 1, failed: false }],
+    [" ✓ @scope/unit src/e.test.ts (1 test) 9ms", { file: "src/e.test.ts", seconds: 0.009, tests: 1, failed: false }],
+    [" ✓ src/f.test.ts (1 test) 2m 3.5s", { file: "src/f.test.ts", seconds: 123.5, tests: 1, failed: false }],
   ])("read the line %j", (line, file) => {
     expect(testFileOfLine(line)).toEqual(file);
   });
 
-  it.each(["", "Duration 12.3s", " ✓ src/a.ts (3 tests) 5ms", " ↓ src/a.test.ts (3 tests | 3 skipped)", "   ✓ adds two numbers 5ms", " ✓ src/a.test.ts (3 tests)"])("leave the line %j", (line) => {
+  it.each(["", "Duration 12.3s", " ✓ src/a.ts (3 tests) 5ms", " ↓ src/a.test.ts (3 tests | 3 skipped)", "   ✓ adds two numbers 5ms", " ✓ src/a.test.ts (3 tests)", " ✓ src/a.test.ts (3 tests) 1.2.3s", " ✓ src/a.test.ts (3 tests) .ms"])("leave the line %j", (line) => {
     expect(testFileOfLine(line)).toBeNull();
   });
+
+  it("read a long line that is no file line in linear time", () => {
+    for (const part of ["a", " a", "  a", "|", "a.test.ts ", "@a "]) expect(testFileOfLine(` ✓ ${part.repeat(100_000)}`)).toBeNull();
+  }, 2_000);
 
   it("have the sum of the lines of one file, and a failure of one line stays", () => {
     const log = [" ✓ one src/a.test.ts (2 tests) 100ms", " ❯ two src/a.test.ts (3 tests | 1 failed) 200ms", " ✓ one src/A.test.ts (1 test) 1ms"];
@@ -144,6 +154,37 @@ describe("gh.run.merged", () => {
     });
     expect(await call<GhRunMergedOutput>(["gh", "run", "merged"], { pr: 7 })).toEqual({ pr: 7, runs: [listed(1, "queued")], unread: 2 });
     expect(asked.filter((endpoint) => endpoint === "pulls/7/commits")).toHaveLength(3);
+  });
+
+  it("lists a run of a fork whose branch has the name of the base branch", async () => {
+    const own = json({ merged: true, commits: 1, head: { sha: "head" }, base: { ref: "main", sha: "base", repo: { full_name: "o/r" } } });
+    const from = (id: number, repository: string | null) => ({ ...run(id, "head", "queued", "main"), head_repository: repository === null ? null : { full_name: repository } });
+    const { call } = fake((endpoint, { status }) => {
+      if (endpoint === "pulls/7") return own;
+      if (endpoint === "pulls/7/commits") return json([{ sha: "head" }]);
+      return json({ workflow_runs: status === "queued" ? [from(1, "o/r"), from(2, "fork/r"), from(3, null)] : [] });
+    });
+    expect((await call<GhRunMergedOutput>(["gh", "run", "merged"], { pr: 7 })).runs.map((each) => each.run)).toEqual([2, 3]);
+  });
+
+  it("reads exactly 500 runs of one state, because GitHub gives the count of the list", async () => {
+    const { asked, call } = fake((endpoint, { status, page = "1" }) => {
+      if (endpoint === "pulls/7") return pull(true, 1);
+      if (endpoint === "pulls/7/commits") return json([{ sha: "head" }]);
+      if (status !== "queued") return json({ total_count: 0, workflow_runs: [] });
+      return json({ total_count: 500, workflow_runs: Array.from({ length: 100 }, (_, i) => run(Number(page) * 1000 + i, i === 0 ? "head" : "x", "queued")) });
+    });
+    expect((await call<GhRunMergedOutput>(["gh", "run", "merged"], { pr: 7 })).runs.map((each) => each.run)).toEqual([1000, 2000, 3000, 4000, 5000]);
+    expect(asked.filter((endpoint) => endpoint === "actions/runs")).toHaveLength(9);
+  });
+
+  it("reads each page of the commits of the pull request", async () => {
+    const { call } = fake((endpoint, { status, page = "1" }) => {
+      if (endpoint === "pulls/7") return pull(true, 150);
+      if (endpoint === "pulls/7/commits") return json(page === "1" ? [{ sha: "first" }] : page === "2" ? [{ sha: "second" }] : []);
+      return json({ workflow_runs: status === "queued" ? [run(1, "first", "queued"), run(2, "second", "queued")] : [] });
+    });
+    expect((await call<GhRunMergedOutput>(["gh", "run", "merged"], { pr: 7 })).runs.map((each) => each.run)).toEqual([1, 2]);
   });
 
   it("gives an error, and not a part of the list, for more runs than it reads", async () => {

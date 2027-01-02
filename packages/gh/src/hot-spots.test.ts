@@ -29,6 +29,16 @@ describe("the parsers of git", () => {
     expect(prCommitsOf(log)[0]?.files).toContain("records/41.json");
   });
 
+  it("reads the real path of a name that git puts in quotes", () => {
+    // git writes a byte over 127 as an octal number, and a tab, a line end, a quote and a backslash with a backslash.
+    const quoted = ['"docs/\\303\\244rger.md"', '"a\\tb\\n\\"c\\"\\\\d.ts"', "plain name.ts", '"emoji-\\360\\237\\230\\200.ts"'];
+    const paths = ["docs/\u00e4rger.md", 'a\tb\n"c"\\d.ts', "plain name.ts", "emoji-\u{1F600}.ts"].sort();
+    expect(prCommitsOf(logOf([{ at: "2026-12-12T17:20:30+00:00", subject: "names (#7)", files: quoted }]))[0]?.files).toEqual(paths);
+    expect(conflictFilesOf(`4b825dc642cb6eb9a060e54bf8d69288fbee4904\n${quoted.join("\n")}\n`)).toEqual(paths);
+    // The option `skip` gets the real path too.
+    expect(prCommitsOf(logOf([{ at: "", subject: "names (#7)", files: ['"records/\\303\\244.json"', "a.ts"] }]), skip)[0]?.files).toEqual(["a.ts"]);
+  });
+
   it("reads the files in conflict from git merge-tree, and none from a clean merge", () => {
     const tree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
     expect(conflictFilesOf(`${tree}\nsrc/read-paths.ts\nsrc/read-paths.test.ts\nsrc/read-paths.ts\n`)).toEqual(["src/read-paths.test.ts", "src/read-paths.ts"]);
@@ -56,6 +66,16 @@ describe("the rank of the hot spots", () => {
     expect(hotSpotWarnings(rows)).toEqual([`src/new-table.ts: ${HOT_SPOT_LIMIT + 1} pull requests in one week, more than ${HOT_SPOT_LIMIT}. Split it so that each entry has its own place, or add it to the known hot spots with its reason.`]);
     expect(rankHotSpots(commits, [], { top: 1 }).map((row) => row.file)).toEqual(["src/new-table.ts"]);
     expect(hotSpotWarnings(rankHotSpots(commits, []), HOT_SPOT_LIMIT)).toHaveLength(2);
+  });
+
+  it("warns with the limit and the days of the rank", () => {
+    const commits = Array.from({ length: 4 }, (_, i): PrCommit => ({ pr: i + 1, at: "", files: ["a.ts"] }));
+    const rows = rankHotSpots(commits, [], { limit: 3, days: 30 });
+    expect(rows[0]).toMatchObject({ prs: 4, over: true, limit: 3, days: 30 });
+    expect(hotSpotWarnings(rows)[0]).toMatch(/^a\.ts: 4 pull requests in 30 days, more than 3\. /);
+    expect(hotSpotWarnings(rankHotSpots(commits, [], { limit: 3, days: 1 }))[0]).toMatch(/^a\.ts: 4 pull requests in one day, more than 3\. /);
+    // A row of the caller has no limit and no days, so the text has those of the call.
+    expect(hotSpotWarnings([{ file: "b.ts", prs: 9, conflicts: 0, conflictPrs: [], over: true }], 8)[0]).toMatch(/^b\.ts: 9 pull requests in one week, more than 8\. /);
   });
 
   it("counts each pull request once for each file, keeps the order, and gives each file once, for each seed", () => {

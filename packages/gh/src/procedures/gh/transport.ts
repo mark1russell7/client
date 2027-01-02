@@ -9,6 +9,7 @@ import { RETRY_DEFAULTS } from "../../retry.js";
 import type { GraphqlSend } from "../../rollup.js";
 import type { GhCommonInput } from "../../types.js";
 import { ghApi } from "./api.js";
+import { ghGraphqlBody } from "./graphql.js";
 
 /** This function gives the requests of a reader of lists through `gh api`. A failed command throws its GhError, so each answer has the status 200. */
 export function ghRequester(input: GhCommonInput, ctx: ProcedureContext): RestRequester {
@@ -22,8 +23,7 @@ export function ghRequester(input: GhCommonInput, ctx: ProcedureContext): RestRe
 
 /** This function gives the send of a GraphQL query through `gh api graphql`. */
 export function ghGraphqlSend(input: GhCommonInput, ctx: ProcedureContext): GraphqlSend {
-  return async ({ query, variables }) =>
-    (await ghApi({ cwd: input.cwd, timeoutMs: input.timeoutMs, endpoint: "graphql", method: "POST", fields: { query, ...variables }, tries: RETRY_DEFAULTS.tries }, ctx)).data;
+  return ({ query, variables }) => ghGraphqlBody(query, input, ctx, variables);
 }
 
 /** This function gives the signal of a call, or a signal that never stops. */

@@ -126,11 +126,11 @@ describe("the error lines", () => {
   });
 
   it("hold no line of a closed echo, and each line of an echo with no end", () => {
-    const echo = "##[group]Run node x || echo 'Error: one'\necho 'Error: two'";
+    const echo = "##[group]Run node x || echo 'Error: one'\necho 'Error: two'\nshell: bash";
     expect(texts(`${echo}\n##[endgroup]\nError: three`)).toEqual(["Error: three"]);
     expect(texts(`${echo}\nError: three`)).toEqual(["##[group]Run node x || echo 'Error: one'", "echo 'Error: two'", "Error: three"]);
     // The echo of a line does not hide the same line of the output.
-    expect(texts("##[group]Run x\nError: one\n##[endgroup]\nError: one")).toEqual(["Error: one"]);
+    expect(texts("##[group]Run x\nError: one\nshell: bash\n##[endgroup]\nError: one")).toEqual(["Error: one"]);
     expect(texts("Error: one\n##[group]Run x\nError: one\nError: two")).toEqual(["Error: one", "Error: two"]);
   });
 
@@ -139,12 +139,13 @@ describe("the error lines", () => {
     expect(texts(log)).toHaveLength(JOB_LOG_ERROR_RULE.most);
     expect(texts(log, { most: 2 })).toEqual(["Error: 0", "Error: 1"]);
     expect(texts(log, { most: 0 })).toEqual([]);
+    expect(texts(log, { most: undefined, error: undefined, noise: undefined } as object)).toHaveLength(JOB_LOG_ERROR_RULE.most);
     expect(texts(`##[group]Run x\n${log}`, { most: 2 })).toEqual(["Error: 0", "Error: 1"]);
     expect(texts("warn a\nwarn b\nError: c", { error: /warn/g, noise: /b$/g })).toEqual(["warn a"]);
   });
 
   it("agree with a filter of the output lines, for each log", () => {
-    const line = fc.constantFrom("##[group]Run Error", "##[group]a", "##[endgroup]", "Error: a", "##[error]Error: a", "Error: b", "FAIL c", "text", "Process completed with exit code 1.", "Post job cleanup.");
+    const line = fc.constantFrom("##[group]Run Error", "shell: bash", "##[group]a", "##[endgroup]", "Error: a", "##[error]Error: a", "Error: b", "FAIL c", "text", "Process completed with exit code 1.", "Post job cleanup.");
     fc.assert(
       fc.property(fc.array(line, { maxLength: 12 }), fc.nat(5), (all, most) => {
         const lines = jobLogLines(all.join("\n"));

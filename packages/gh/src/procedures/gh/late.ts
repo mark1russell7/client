@@ -29,10 +29,10 @@ export function lateIoOf(input: GhLateReadInput, ctx: ProcedureContext): LateRea
     signal: ctx.signal,
     ageMs: input.ageMs,
     incident: input.incidents === true ? () => openIncident(httpIncidentsSend, { rule: LATE_FACT_INCIDENT_RULE, signal: ctx.signal }) : undefined,
-    get: async (path) => {
+    get: async (path, signal) => {
       let output: string;
       try {
-        output = await runGh(["api", path, "--method", "GET"], input, ctx, env);
+        output = await runGh(["api", path, "--method", "GET"], input, signal === undefined ? ctx : { ...ctx, signal }, env);
       } catch (error) {
         const fault = faultOfError(error);
         if (fault === null || !canPass(fault)) throw error;

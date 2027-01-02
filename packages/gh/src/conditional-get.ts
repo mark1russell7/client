@@ -1,7 +1,7 @@
 /**
  * A conditional GET client of the REST API of GitHub, for scripts that read the API in many calls.
  *
- * - Each GET sends `If-None-Match` with the stored ETag of its URL. GitHub does not count an answer 304 for the primary limit.
+ * - Each GET sends `If-None-Match` with the stored ETag of its request. GitHub does not count an answer 304 for the primary limit.
  * - The ETag store is an interface. `memoryEtagStore` keeps the answers in memory. The entry `./conditional-get/node` has a file store.
  * - The floor guard reads `x-ratelimit-remaining` from each answer. Under the floor, the next GET throws before its call.
  * - The client counts the calls of its caller name and writes them as records for a meter.
@@ -10,6 +10,7 @@
  * No error text of this module has the token or the body of an answer.
  */
 
+import { apiBase, GITHUB_ACCEPT, GITHUB_API_URL, GITHUB_API_VERSION, GITHUB_USER_AGENT, isCount, wholeNumber } from "./api.js";
 import { iso } from "./iso.js";
 
 /** The headers of a response: the part of the `Headers` class that this module reads. */
@@ -17,10 +18,20 @@ export interface HeaderReader {
   get(name: string): string | null;
 }
 
+/** The stream of the body of a response: the part of the `ReadableStream` class that this module reads. */
+export interface BodyStream {
+  getReader(): {
+    read(): Promise<{ readonly done: boolean; readonly value?: Uint8Array | undefined }>;
+    cancel(reason?: unknown): Promise<void>;
+  };
+}
+
 /** The response of a fetch: the part of the `Response` class that this module reads. */
 export interface FetchGetResponse {
   readonly status: number;
   readonly headers: HeaderReader;
+  /** This stream is the body in parts. With it, a long body is not in memory as a whole. With no stream, the client calls `text`. */
+  readonly body?: BodyStream | null | undefined;
   text(): Promise<string>;
 }
 
@@ -41,7 +52,7 @@ export interface EtagEntry {
 }
 
 /**
- * A store of answers by key. The key is the URL of the request. Each method can be sync or async.
+ * A store of answers by key. The key names the request: the version of the API, the `accept` header and the URL. Each method can be sync or async.
  * A failed `get` is a miss, and a failed `set` costs one full read later.
  */
 export interface EtagStore {
@@ -107,22 +118,22 @@ export const GET_TIMEOUT_MS: number = 60_000;
 /** The default count of characters that `text` keeps: the end of a job log holds its errors. */
 export const TEXT_MAX: number = 512 * 1024;
 
-const DEFAULT_BASE_URL = "https://api.github.com";
-const DEFAULT_API_VERSION = "2022-11-28";
-const DEFAULT_USER_AGENT = "procedures-gh";
+/** The longest time from now to the end of a window that a client trusts: one day. A window of GitHub has one hour. */
+const LONGEST_WINDOW_MS = 86_400_000;
+/** The last time of a `Date`, in milliseconds. */
+const LAST_DATE_MS = 8.64e15;
 
-/** This function reads a whole number of 0 or more from a header, or gives `null`. */
-function count(text: string | null | undefined): number | null {
-  if (typeof text !== "string" || !/^\s*\d{1,15}\s*$/.test(text)) return null;
-  return Number(text.trim());
+/** This function tells if `reset` can be the end of a window. With no time of now, it only examines that `reset` is a date. */
+function isWindowEnd(reset: number, nowMs: number | undefined): boolean {
+  return reset * 1000 <= (nowMs === undefined ? LAST_DATE_MS : nowMs + LONGEST_WINDOW_MS);
 }
 
 /** The input of `conditionalGetRequest`. */
 export interface ConditionalGetInput {
   /** This path is the endpoint after the base URL. It can start with `/` and it can hold a query. */
   readonly path: string;
-  /** These fields go into the query of the URL, after the query of the path. */
-  readonly query?: Readonly<Record<string, string>> | undefined;
+  /** These fields go into the query of the URL, after the query of the path. A field with no value does not go into it. */
+  readonly query?: Readonly<Record<string, string | undefined>> | undefined;
   readonly token: string;
   /** This text is the stored ETag. With it, the request is conditional. */
   readonly etag?: string | undefined;
@@ -139,11 +150,11 @@ export interface ConditionalGetRequest {
 
 /**
  * This function builds the URL and the headers of a GET. It throws a `TypeError` for a path that can leave its base,
- * and for a token, an ETag or a header value with a space or a line break. The error text has no token.
+ * for a token with a space or a line break, and for another header value with a line break. The error text has no token.
  */
 export function conditionalGetRequest(input: ConditionalGetInput): ConditionalGetRequest {
-  const base = new URL(input.baseUrl ?? DEFAULT_BASE_URL);
-  if (base.protocol !== "https:" || base.search !== "" || base.hash !== "" || base.username !== "" || base.password !== "") {
+  const base = apiBase(input.baseUrl ?? GITHUB_API_URL);
+  if (base === null) {
     throw new TypeError("The base URL of a GET is not an https URL with no query and no credential.");
   }
   const path = input.path;
@@ -158,15 +169,15 @@ export function conditionalGetRequest(input: ConditionalGetInput): ConditionalGe
   const url = new URL(base.origin);
   url.pathname = `${base.pathname.replace(/\/+$/, "")}/${route}`;
   if (mark >= 0) url.search = path.slice(mark + 1);
-  for (const [key, value] of Object.entries(input.query ?? {})) url.searchParams.append(key, value);
+  for (const [key, value] of Object.entries(input.query ?? {})) if (value !== undefined) url.searchParams.append(key, value);
   if (typeof input.token !== "string" || !/^[\x21-\x7e]+$/.test(input.token)) {
     throw new TypeError("The token of a GET is not a text of visible ASCII characters.");
   }
   const headers: Record<string, string> = {
-    accept: "application/vnd.github+json",
+    accept: GITHUB_ACCEPT,
     authorization: `Bearer ${input.token}`,
-    "user-agent": input.userAgent ?? DEFAULT_USER_AGENT,
-    "x-github-api-version": input.apiVersion ?? DEFAULT_API_VERSION,
+    "user-agent": input.userAgent ?? GITHUB_USER_AGENT,
+    "x-github-api-version": input.apiVersion ?? GITHUB_API_VERSION,
   };
   if (input.etag !== undefined) headers["if-none-match"] = input.etag;
   for (const [name, value] of Object.entries(headers)) {
@@ -178,28 +189,38 @@ export function conditionalGetRequest(input: ConditionalGetInput): ConditionalGe
 /**
  * This function reads the budget from the headers of an answer, or gives `null`. It needs `x-ratelimit-remaining`,
  * `x-ratelimit-limit` and `x-ratelimit-reset`. With no `x-ratelimit-resource`, the resource is `core`.
+ * A reset that is no date is not valid. With `nowMs`, a reset more than one day after that time is not valid too.
  */
-export function rateBudgetOf(headers: HeaderReader): RateBudget | null {
-  const remaining = count(headers.get("x-ratelimit-remaining"));
-  const limit = count(headers.get("x-ratelimit-limit"));
-  const reset = count(headers.get("x-ratelimit-reset"));
-  if (remaining === null || limit === null || reset === null) return null;
-  return { resource: headers.get("x-ratelimit-resource") ?? "core", remaining, limit, used: count(headers.get("x-ratelimit-used")), reset };
+export function rateBudgetOf(headers: HeaderReader, nowMs?: number): RateBudget | null {
+  const remaining = wholeNumber(headers.get("x-ratelimit-remaining"));
+  const limit = wholeNumber(headers.get("x-ratelimit-limit"));
+  const reset = wholeNumber(headers.get("x-ratelimit-reset"));
+  if (remaining === null || limit === null || reset === null || !isWindowEnd(reset, nowMs)) return null;
+  return { resource: headers.get("x-ratelimit-resource") ?? "core", remaining, limit, used: wholeNumber(headers.get("x-ratelimit-used")), reset };
+}
+
+/**
+ * This function gives the budget to trust after a new answer. Answers of requests at the same time can come in another order, and
+ * in one window the count of calls left only gets smaller. Thus the budget with the later window wins, and in one window the smaller
+ * count wins.
+ */
+export function laterBudget(known: RateBudget | null, next: RateBudget): RateBudget {
+  if (known === null || next.reset > known.reset) return next;
+  return next.reset === known.reset && next.remaining <= known.remaining ? next : known;
 }
 
 /** The resources of the body of `rate_limit`, by name. */
 export type RateLimitResources = Readonly<Record<string, RateBudget>>;
 
-/** This function reads the resources of a body of `GET /rate_limit`. It skips each resource with a field that is not a count. */
-export function rateLimitResources(body: unknown): RateLimitResources {
+/** This function reads the resources of a body of `GET /rate_limit`. It skips each resource with a field that is not a count, or with a reset that `rateBudgetOf` refuses. */
+export function rateLimitResources(body: unknown, nowMs?: number): RateLimitResources {
   const resources = (body as { resources?: unknown } | null)?.resources;
   const out: Record<string, RateBudget> = {};
   if (typeof resources !== "object" || resources === null) return out;
   for (const [name, value] of Object.entries(resources)) {
     const r = value as { remaining?: unknown; limit?: unknown; used?: unknown; reset?: unknown } | null;
-    const ok = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
-    if (!r || !ok(r.remaining) || !ok(r.limit) || !ok(r.reset)) continue;
-    out[name] = { resource: name, remaining: r.remaining, limit: r.limit, used: ok(r.used) ? r.used : null, reset: r.reset };
+    if (!r || !isCount(r.remaining) || !isCount(r.limit) || !isCount(r.reset) || !isWindowEnd(r.reset, nowMs)) continue;
+    out[name] = { resource: name, remaining: r.remaining, limit: r.limit, used: isCount(r.used) ? r.used : null, reset: r.reset };
   }
   return out;
 }
@@ -217,8 +238,8 @@ export interface ConditionalReply {
 }
 
 /** This function reads one answer of a GET. For an answer 304 with a stored answer, it gives the stored text. */
-export function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply {
-  const budget = rateBudgetOf(headers);
+export function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry, nowMs?: number): ConditionalReply {
+  const budget = rateBudgetOf(headers, nowMs);
   if (status === 304 && stored !== undefined) return { status, notModified: true, text: stored.text, etag: stored.etag, budget };
   const etag = headers.get("etag");
   const keep = status === 200 && etag !== null && etag.length > 0 && !/[\r\n]/.test(etag);
@@ -249,7 +270,7 @@ export class RestFloorError extends Error {
   }
 }
 
-/** This error tells that a GET got an answer with a status that is not 2xx, or no answer. The status of no answer is 0. */
+/** This error tells that a GET got an answer with a status that is not 2xx, no answer, or an answer that stopped before its end. The status of the last two is 0. */
 export class RestGetError extends Error {
   override readonly name = "RestGetError";
   readonly status: number;
@@ -270,22 +291,35 @@ export function parseCallCounts(text: string): CallCountRecord[] {
     } catch {
       continue;
     }
-    const n = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
-    if (r && typeof r.from === "string" && typeof r.at === "string" && typeof r.by === "string" && n(r.calls) && n(r.notModified)) {
+    if (r && typeof r.from === "string" && typeof r.at === "string" && typeof r.by === "string" && isCount(r.calls) && isCount(r.notModified)) {
       out.push({ from: r.from, at: r.at, by: r.by, calls: r.calls, notModified: r.notModified });
     }
   }
   return out;
 }
 
-/** This function adds the calls of each caller name over the records whose `at` is in the span from `from` to `to`. */
+/** This function gives the time of one end of a span, or `fallback` for no text. It throws a `RangeError` for a text that is no time. */
+function spanEnd(name: string, text: string | undefined, fallback: number): number {
+  if (text === undefined) return fallback;
+  const at = Date.parse(text);
+  if (Number.isNaN(at)) throw new RangeError(`The ${name} of a span of calls is not a time.`);
+  return at;
+}
+
+/**
+ * This function adds the calls of each caller name over the records whose `at` is in the span from `from` to `to`. It compares
+ * instants, so the texts can have fractions of a second or another offset. With a span, a record with no valid time does not count.
+ */
 export function callsByCaller(records: readonly CallCountRecord[], from?: string, to?: string): Record<string, number> {
-  const out: Record<string, number> = {};
+  const first = spanEnd("start", from, -Infinity);
+  const last = spanEnd("end", to, Infinity);
+  const all = from === undefined && to === undefined;
+  const calls = new Map<string, number>();
   for (const r of records) {
-    if ((from !== undefined && r.at < from) || (to !== undefined && r.at > to)) continue;
-    out[r.by] = (out[r.by] ?? 0) + r.calls;
+    const at = Date.parse(r.at);
+    if (all || (at >= first && at <= last)) calls.set(r.by, (calls.get(r.by) ?? 0) + r.calls);
   }
-  return out;
+  return Object.fromEntries(calls);
 }
 
 /**
@@ -320,7 +354,7 @@ export interface ConditionalGetOptions {
   readonly fetch?: FetchGet | undefined;
   /** This store keeps the answers with an ETag. The default is a `memoryEtagStore`. */
   readonly store?: EtagStore | undefined;
-  /** This count is the floor of the core budget. The default is `REST_FLOOR`, and 0 turns the guard off. */
+  /** This count is the floor of the core budget. The default is `REST_FLOOR`. With 0, no GET waits for the budget, but `guard` still holds a read whose cost is more than the calls left. */
   readonly floor?: number | undefined;
   /** This function gets each hold of the floor before the error. A host can write it to a file. */
   readonly onHold?: ((hold: FloorHold) => void) | undefined;
@@ -332,6 +366,8 @@ export interface ConditionalGetOptions {
   readonly countEveryMs?: number | undefined;
   /** This time is the limit of one call, in milliseconds. The default is `GET_TIMEOUT_MS`. */
   readonly timeoutMs?: number | undefined;
+  /** This count is the most characters of a body that `get` reads. A longer body gives a `RestGetError`. The default is no limit. */
+  readonly maxBodyChars?: number | undefined;
   readonly baseUrl?: string | undefined;
   readonly apiVersion?: string | undefined;
   readonly userAgent?: string | undefined;
@@ -341,7 +377,8 @@ export interface ConditionalGetOptions {
 
 /** The options of one GET. */
 export interface GetOptions {
-  readonly query?: Readonly<Record<string, string>> | undefined;
+  /** These fields go into the query of the URL. A field with no value does not go into it. */
+  readonly query?: Readonly<Record<string, string | undefined>> | undefined;
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -353,7 +390,7 @@ export interface ConditionalGetStats {
   readonly notModified: number;
   /** This count is the GETs that the floor held back. */
   readonly holds: number;
-  /** This value is the last budget of the core resource, or `null`. */
+  /** This value is the budget of the core resource after the last answer, by the rule of `laterBudget`, or `null`. */
   readonly budget: RateBudget | null;
 }
 
@@ -361,11 +398,14 @@ export interface ConditionalGetStats {
 export interface ConditionalGetClient {
   /** This method gives the parsed JSON body of a path. It throws `RestFloorError` under the floor and `RestGetError` for a status that is not 2xx. */
   get(path: string, options?: GetOptions): Promise<unknown>;
-  /** This method gives the text of a path with no ETag, for example a job log. It keeps the last `maxChars` characters. */
+  /** This method gives the text of a path with no ETag, for example a job log. It keeps the last `maxChars` characters, and throws a `RangeError` for a count that is not a whole number of 0 or more. */
   text(path: string, options?: GetOptions & { readonly maxChars?: number | undefined }): Promise<string>;
   /** This method reads `GET /rate_limit`, which does not count against the budget. It gives the resources by name. */
   budget(signal?: AbortSignal): Promise<RateLimitResources>;
-  /** This method reads the core budget and throws `RestFloorError` when fewer than `floor + cost` calls are left. */
+  /**
+   * This method reads the core budget and throws `RestFloorError` when fewer than `floor + cost` calls are left. `rate_limit` can give
+   * more calls than the headers of a real answer in the same window. Thus the method uses the smaller count of the two.
+   */
   guard(what: string, cost?: number, signal?: AbortSignal): Promise<RateBudget>;
   /** This method gives the counts of the client. */
   stats(): ConditionalGetStats;
@@ -384,7 +424,8 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
   const floor = options.floor ?? REST_FLOOR;
   const countEveryMs = options.countEveryMs ?? COUNT_EVERY_MS;
   const timeoutMs = options.timeoutMs ?? GET_TIMEOUT_MS;
-  for (const [name, value, least] of [["floor", floor, 0], ["count span", countEveryMs, 0], ["time limit", timeoutMs, 1]] as const) {
+  const maxBodyChars = options.maxBodyChars ?? Number.MAX_SAFE_INTEGER;
+  for (const [name, value, least] of [["floor", floor, 0], ["count span", countEveryMs, 0], ["time limit", timeoutMs, 1], ["body limit", maxBodyChars, 1]] as const) {
     if (!Number.isSafeInteger(value) || value < least) throw new RangeError(`The ${name} of a GET client is not a whole number of ${least} or more.`);
   }
   const fetchGet: FetchGet = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
@@ -412,7 +453,7 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
 
   const note = (b: RateBudget | null): void => {
     if (b === null || b.resource !== "core") return;
-    budget = b;
+    budget = laterBudget(budget, b);
     try {
       options.onBudget?.(b, now());
     } catch {
@@ -445,25 +486,38 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
     if (options.sink && now() - span.from >= countEveryMs) await write();
   };
 
-  /** This function sends one GET and gives the answer. It throws a `RestGetError` with status 0 when it gets no answer. */
-  const send = async (path: string, opts: GetOptions | undefined, etag: string | undefined): Promise<FetchGetResponse> => {
+  /**
+   * This function sends one GET and reads the body of its answer with `read`. It notes the budget of the headers first, so a body that
+   * stops does not hide it. It throws a `RestGetError` with status 0 when it gets no answer, or when the body stops before its end.
+   */
+  const send = async (path: string, opts: GetOptions | undefined, etag: string | undefined, read: BodyReader, counts = true): Promise<Answer> => {
     const request = conditionalGetRequest({ ...shape, path, query: opts?.query, token: await token(), etag });
     const timeout = AbortSignal.timeout(timeoutMs);
     const signal = opts?.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
+    let response: FetchGetResponse;
     try {
-      return await fetchGet(request.url, { method: "GET", headers: { ...request.headers }, signal });
+      response = await fetchGet(request.url, { method: "GET", headers: { ...request.headers }, signal });
     } catch (e) {
-      throw new RestGetError(`The GET of ${pathName(path)} got no answer: ${(e as { name?: unknown } | null)?.name ?? "error"}.`, 0);
+      throw new RestGetError(`The GET of ${pathName(path)} got no answer: ${nameOf(e)}.`, 0);
+    }
+    const { status, headers } = response;
+    if (counts) note(rateBudgetOf(headers, now()));
+    if (counts) await counted(status === 304 && etag !== undefined);
+    try {
+      return { status, headers, text: await read(response) };
+    } catch (e) {
+      if (e instanceof BodyLimitError) throw new RestGetError(`The answer ${status} to the GET of ${pathName(path)} has more than ${e.limit} characters.`, status);
+      throw new RestGetError(`The body of the GET of ${pathName(path)} stopped before its end: ${nameOf(e)}.`, 0);
     }
   };
+  const wholeBody: BodyReader = (response) => bodyText(response, maxBodyChars);
 
   const readBudget = async (signal?: AbortSignal): Promise<RateLimitResources> => {
-    const response = await send("rate_limit", signal ? { signal } : undefined, undefined);
-    const text = await response.text();
+    const response = await send("rate_limit", signal ? { signal } : undefined, undefined, wholeBody, false);
     if (response.status !== 200) throw new RestGetError(`The GET of rate_limit got HTTP ${response.status}.`, response.status);
     let resources: RateLimitResources;
     try {
-      resources = rateLimitResources(JSON.parse(text));
+      resources = rateLimitResources(JSON.parse(response.text), now());
     } catch {
       throw new RestGetError("The answer to the GET of rate_limit is not JSON.", response.status);
     }
@@ -478,17 +532,18 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
   return {
     async get(path, opts) {
       check(path);
-      const key = conditionalGetRequest({ ...shape, path, query: opts?.query, token: "-" }).url;
+      const request = conditionalGetRequest({ ...shape, path, query: opts?.query, token: "-" });
+      const key = `${request.headers["x-github-api-version"]} ${request.headers["accept"]} ${request.url}`;
       let stored: EtagEntry | undefined;
       try {
         stored = await store.get(key);
+        // A damaged body of the store is a miss. The next answer then replaces it.
+        if (stored !== undefined) parseBody(stored.text);
       } catch {
         stored = undefined;
       }
-      const response = await send(path, opts, stored?.etag);
-      const reply = readConditionalReply(response.status, response.headers, await response.text(), stored);
-      note(reply.budget);
-      await counted(reply.notModified);
+      const response = await send(path, opts, stored?.etag, wholeBody);
+      const reply = readConditionalReply(response.status, response.headers, response.text, stored, now());
       if (reply.notModified) {
         try {
           await store.touch?.(key);
@@ -500,7 +555,7 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       }
       let body: unknown;
       try {
-        body = reply.text.trim() === "" ? null : JSON.parse(reply.text);
+        body = parseBody(reply.text);
       } catch {
         throw new RestGetError(`The answer ${reply.status} to the GET of ${pathName(path)} is not JSON.`, reply.status);
       }
@@ -516,17 +571,16 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
     async text(path, opts) {
       check(path);
       const maxChars = opts?.maxChars ?? TEXT_MAX;
-      const response = await send(path, opts, undefined);
-      const text = await response.text();
-      note(rateBudgetOf(response.headers));
-      await counted(false);
+      if (!isCount(maxChars)) throw new RangeError("The most characters of a text are not a whole number of 0 or more.");
+      const response = await send(path, opts, undefined, (answer) => bodyEnd(answer, maxChars));
       if (response.status < 200 || response.status > 299) throw new RestGetError(`The GET of ${pathName(path)} got HTTP ${response.status}.`, response.status);
-      return text.length > maxChars ? text.slice(-maxChars) : text;
+      return response.text;
     },
     budget: readBudget,
     async guard(what, cost = 0, signal) {
-      const core = (await readBudget(signal))["core"];
-      if (core === undefined) throw new RestGetError("The answer to the GET of rate_limit has no core resource.", 200);
+      const page = (await readBudget(signal))["core"];
+      if (page === undefined) throw new RestGetError("The answer to the GET of rate_limit has no core resource.", 200);
+      const core = laterBudget(budget, page);
       if (floorHolds(core, floor, now(), cost)) throw hold(what, core, cost);
       return core;
     },
@@ -541,6 +595,87 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       return record;
     },
   };
+}
+
+/** One answer after the read of its body. */
+interface Answer {
+  readonly status: number;
+  readonly headers: HeaderReader;
+  readonly text: string;
+}
+
+/** A reader gives the text of the body of a response. */
+type BodyReader = (response: FetchGetResponse) => Promise<string>;
+
+/** This error stops the read of a body that is longer than its limit. */
+class BodyLimitError extends Error {
+  readonly limit: number;
+  constructor(limit: number) {
+    super("The body is longer than its limit.");
+    this.limit = limit;
+  }
+}
+
+/** This function gives the name of a thrown value for an error text. The message of the value can have a part of the request. */
+function nameOf(thrown: unknown): string {
+  const name = (thrown as { name?: unknown } | null | undefined)?.name;
+  return typeof name === "string" ? name : "error";
+}
+
+/** This function parses a body. An empty body is `null`. */
+function parseBody(text: string): unknown {
+  return text.trim() === "" ? null : JSON.parse(text);
+}
+
+/** This function gives the texts of the parts of a stream. It cancels the stream when its caller stops before the end. */
+async function* partsOf(body: BodyStream): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let ended = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value !== undefined) yield decoder.decode(value, { stream: true });
+    }
+    ended = true;
+    yield decoder.decode();
+  } finally {
+    if (!ended) void reader.cancel().catch(() => undefined);
+  }
+}
+
+/** This function gives the whole text of a body, and throws a `BodyLimitError` for a body with more than `most` characters. */
+async function bodyText(response: FetchGetResponse, most: number): Promise<string> {
+  if (!response.body) {
+    const text = await response.text();
+    if (text.length > most) throw new BodyLimitError(most);
+    return text;
+  }
+  const parts: string[] = [];
+  let length = 0;
+  for await (const part of partsOf(response.body)) {
+    length += part.length;
+    if (length > most) throw new BodyLimitError(most);
+    parts.push(part);
+  }
+  return parts.join("");
+}
+
+/** This function gives the last `most` characters of a body. From a stream, it keeps at most two times `most` characters and one part. */
+async function bodyEnd(response: FetchGetResponse, most: number): Promise<string> {
+  if (!response.body) return lastChars(await response.text(), most);
+  let kept = "";
+  for await (const part of partsOf(response.body)) {
+    kept += part;
+    if (kept.length > 2 * most) kept = lastChars(kept, most);
+  }
+  return lastChars(kept, most);
+}
+
+/** This function gives the last `most` characters of a text. */
+function lastChars(text: string, most: number): string {
+  return text.length > most ? text.slice(text.length - most) : text;
 }
 
 /** This function gives the path of a GET with no query, at most 200 characters, for an error text. */

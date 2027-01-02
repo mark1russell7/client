@@ -26,6 +26,11 @@ describe("appJwtClaims", () => {
     for (const lifetimeSeconds of [0, -1, 1.5, Number.NaN]) expect(() => appJwtClaims({ issuer: "1", nowMs, lifetimeSeconds })).toThrow(RangeError);
   });
 
+  it("takes the client id of an older App, which has one dot after `Iv1`", () => {
+    expect(appJwtClaims({ issuer: "Iv1.0123456789abcdef", nowMs }).iss).toBe("Iv1.0123456789abcdef");
+    for (const issuer of ["Iv1.", "Iv1.a.b", "Iv2.a", ".a"]) expect(() => appJwtClaims({ issuer, nowMs })).toThrow(/issuer/);
+  });
+
   it("refuses a bad issuer and a time that is not finite", () => {
     for (const issuer of ["", "a b", "a.b", "x".repeat(65)]) expect(() => appJwtClaims({ issuer, nowMs })).toThrow(/issuer/);
     expect(() => appJwtClaims({ issuer: "1", nowMs: Number.POSITIVE_INFINITY })).toThrow(/finite/);

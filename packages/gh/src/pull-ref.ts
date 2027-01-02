@@ -38,9 +38,12 @@ const PAGE = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/pull
 /** The address in the REST API, as the field `url` of an answer gives it. */
 const REST = /^https?:\/\/api\.github\.com\/repos\/([\w.-]+)\/([\w.-]+)\/pulls\/(\d+)(?:[/?#]\S*)?$/i;
 
+/** The URL of a pull request that ends after its number: the next character is no letter, no digit, and no mark that goes on with the path. */
+const PAGE_END = /^(?:https?:\/\/)?(?:(?:www\.)?github\.com\/[\w.-]+\/[\w.-]+\/pull|api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/pulls)\/\d+(?![A-Za-z\d/?#])/i;
+
 /** One place in a free text. A URL comes first, so the search reads no part of a URL as another form. */
 const PLACES =
-  /(?<url>(?:https?:\/\/|(?<![\w.@/-])(?:www\.)?github\.com\/)[^\s<>()[\]"'`,;]+)|(?<![\w./@-])(?:(?<owner>[\w.-]+)\/)?(?<name>[\w.-]+)#(?<named>\d+)(?!\w)|(?<![\w/&#-])(?:PR #?|#)(?<plain>\d+)(?!\w)/g;
+  /(?<url>(?:https?:\/\/|(?<![\w.@/-])(?:www\.)?github\.com\/)[^\s<>()[\]"'`,;|]+)|(?<![\w./@-])(?:(?<owner>[\w.-]+)\/)?(?<name>[\w.-]+)#(?<named>\d+)(?!\w)|(?<![\w/&#-])(?:PR #?|#)(?<plain>\d+)(?!\w)/g;
 
 /** This function gives the number of a pull request from its digits, or undefined. A number is 1 or more, with no zero before it. */
 function numberOfDigits(digits: string | undefined): number | undefined {
@@ -63,6 +66,11 @@ function withoutEndMarks(url: string): string {
   let end = url.length;
   while (end > 0 && ".:!?*".includes(url.charAt(end - 1))) end -= 1;
   return url.slice(0, end);
+}
+
+/** This function gives the part of a URL in a text that names the pull request: the text after the number, for example `_` or `-fixed`, goes off. */
+function pullUrlOf(url: string): string {
+  return PAGE_END.exec(url)?.[0] ?? withoutEndMarks(url);
 }
 
 /** This function gives the ref of a repository and digits, or undefined when one of them is not correct. */
@@ -93,14 +101,16 @@ export function parsePullRef(text: string): PullTextRef | undefined {
 /**
  * This function writes a ref in one form. `parsePullRef` reads each form back. The function keeps the case of the repository,
  * because a person reads the text. It throws a `RangeError` for a number that is not a whole number of 1 or more. The forms
- * `short` and `url` name the repository, so a ref with no `owner/name` throws also.
+ * `short` and `url` name the repository, so a ref with no `owner/name` throws also. A repository that the parser refuses throws, for
+ * example `../name`.
  */
 export function formatPullRef(ref: PullTextRef, form: PullRefForm): string {
   if (!Number.isSafeInteger(ref.number) || ref.number < 1) throw new RangeError(`a pull request number must be a whole number of 1 or more, not ${ref.number}`);
   if (form === "number") return String(ref.number);
   if (form === "hash") return `#${ref.number}`;
   const repo = ref.repo ?? "";
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new RangeError(`the form ${form} needs a repository as owner/name, not ${JSON.stringify(ref.repo)}`);
+  const [, owner, name] = /^([\w.-]+)\/([\w.-]+)$/.exec(repo) ?? [];
+  if (owner === undefined || name === undefined || repoOf(owner, name) === undefined) throw new RangeError(`the form ${form} needs a repository as owner/name, not ${JSON.stringify(ref.repo)}`);
   return form === "short" ? `${repo}#${ref.number}` : `https://github.com/${repo}/pull/${ref.number}`;
 }
 
@@ -117,7 +127,7 @@ export function findPullRefs(text: string, options: FindPullRefsOptions = {}): P
   for (const match of text.matchAll(PLACES)) {
     const { url, owner, name, named, plain } = match.groups!;
     let ref: PullTextRef | undefined;
-    if (url !== undefined) ref = parsePullRef(withoutEndMarks(url));
+    if (url !== undefined) ref = parsePullRef(pullUrlOf(url));
     else if (name !== undefined) {
       // With no owner, a name starts with a letter: `2#12` is a number in a table more often than a repository.
       const ownerName = owner ?? (/^[A-Za-z]/.test(name) ? options.owner : undefined);

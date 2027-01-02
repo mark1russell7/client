@@ -6,6 +6,9 @@
  * One query reads many pull requests or files of many repositories: one alias for each repository and each item.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+import { REPO_PATTERN } from "./ref-patterns.js";
+
 /** A pull request of a repository `owner/name`. */
 export interface PullRef {
   readonly repo: string;
@@ -75,17 +78,21 @@ export function inBatches<T>(list: readonly T[], size: number = STATES_BATCH): T
   return out;
 }
 
-/** This function splits `owner/name`. A text with no owner or no name is refused, because GitHub reads another repository then. */
+/** This function splits `owner/name`. Each other text is refused, because GitHub reads another repository then. */
 function ownerAndName(repo: string): [string, string] {
-  const parts = repo.split("/");
-  if (parts.length !== 2 || !parts[0] || !parts[1]) throw new RangeError(`a repository must be owner/name, not ${JSON.stringify(repo)}`);
-  return [parts[0], parts[1]];
+  if (!isRepoRef(repo)) throw new RangeError(`a repository must be owner/name, not ${JSON.stringify(repo)}`);
+  const slash = repo.indexOf("/");
+  return [repo.slice(0, slash), repo.slice(slash + 1)];
 }
 
 /** This function gives one query with one alias for each repository (`r<i>`) and each item (`<letter><j>`). */
 function aliasQuery<T extends { readonly repo: string }>(items: readonly T[], letter: string, field: (item: T) => string, key: (item: T) => string): StatesQuery {
   const byRepo = new Map<string, T[]>();
-  for (const item of items) byRepo.set(item.repo, [...(byRepo.get(item.repo) ?? []), item]);
+  for (const item of items) {
+    const list = byRepo.get(item.repo);
+    if (list === undefined) byRepo.set(item.repo, [item]);
+    else list.push(item);
+  }
   const keys = new Map<string, string>();
   const parts: string[] = [];
   [...byRepo].forEach(([repo, list], r) => {
@@ -114,9 +121,12 @@ export function pullStatesQuery(pulls: readonly PullRef[]): StatesQuery {
 /** The largest number that a GraphQL integer holds. */
 const GRAPHQL_INT_MAX = 0x7fffffff;
 
-/** This function tells if a text is one owner and one name, `owner/name`. */
+/**
+ * This function tells if a text is one owner and one name, `owner/name`. The parts have letters, digits, `.`, `_` and `-`, and a part is not
+ * only dots. Thus a text that passes cannot change the path or the query of a request.
+ */
 export function isRepoRef(repo: string): boolean {
-  return /^[^/\s]+\/[^/\s]+$/.test(repo);
+  return REPO_PATTERN.test(repo);
 }
 
 /**
@@ -155,38 +165,70 @@ export function fileStatesQuery(files: readonly FileRef[]): StatesQuery {
   return aliasQuery(files, "f", (f) => `object(expression: ${JSON.stringify(`HEAD:${f.path}`)}) { __typename }`, fileKey);
 }
 
-/** This function gives the `data` of an answer, or undefined when the answer has none (the call failed). */
-function dataOf(answer: unknown): Record<string, Record<string, unknown> | null> | undefined {
-  if (!answer || typeof answer !== "object") return undefined;
-  const data = (answer as { data?: unknown }).data;
-  return data && typeof data === "object" ? (data as Record<string, Record<string, unknown> | null>) : undefined;
+/** This function gives a value as a record. A value of a different type gives an empty record. */
+function fieldsOf(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {};
 }
 
 /**
- * This function reads the answer of `pullStatesQuery`, by the key of each pull request. GitHub does not find some pull
- * requests or repositories. Each one is missing: GraphQL gives null for it with an error, and the other aliases keep their data.
- * With no data (the call failed), each state is null.
+ * This function reads the answer of a query of this file, by the key of each item. `read` gives the value of an item that the answer has.
+ *
+ * - `missing` is the value of an item that GitHub does not find. GraphQL gives null for it, with an error of the type `NOT_FOUND`.
+ * - The value is null when GitHub gave no answer for the item: the answer has no data, or an error of another type names the item or
+ *   its repository. Such an item can exist, so it is not missing.
  */
-export function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullState> {
-  const data = dataOf(answer);
-  const out = new Map<string, PullState>();
+function itemsOf<T, M>(answer: unknown, keys: ReadonlyMap<string, string>, missing: M, read: (item: unknown) => T): Map<string, T | M | null> {
+  const { data, errors } = fieldsOf(answer);
+  const failed = new Set<string>();
+  for (const error of Array.isArray(errors) ? errors : []) {
+    const { type, path } = fieldsOf(error);
+    // path-check: a GraphQL error names the selection r<i>.p<j>, not a procedure path.
+    if (type !== "NOT_FOUND" && Array.isArray(path)) failed.add(path.slice(0, 2).join("."));
+  }
+  const out = new Map<string, T | M | null>();
   for (const [alias, key] of keys) {
-    if (!data) {
-      out.set(key, null);
-      continue;
-    }
     // path-check: the alias is the GraphQL selection r<i>.p<j>, not a procedure path.
-    const [r, p] = alias.split(".") as [string, string];
-    const item = data[r]?.[p];
-    const state = item && typeof item === "object" ? (item as { state?: unknown }).state : undefined;
-    out.set(key, state === "MERGED" ? "merged" : state === "OPEN" ? "open" : state === "CLOSED" ? "closed" : "missing");
+    const [repository = "", name = ""] = alias.split(".");
+    const item = fieldsOf(fieldsOf(data)[repository])[name];
+    if (!isRecord(data)) out.set(key, null);
+    else if (item != null) out.set(key, read(item));
+    else out.set(key, failed.has(alias) || failed.has(repository) ? null : missing);
   }
   return out;
 }
 
-/** This function gives a value as a record. A value of a different type gives an empty record. */
-function fieldsOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+/** This function sends one query for each `STATES_BATCH` items, one after the other, and joins the answers. */
+async function readBatches<I, T>(items: readonly I[], send: (query: string) => Promise<unknown>, queryOf: (batch: readonly I[]) => StatesQuery, read: (answer: unknown, keys: ReadonlyMap<string, string>) => Map<string, T>): Promise<Map<string, T>> {
+  const out = new Map<string, T>();
+  for (const batch of inBatches(items)) {
+    const { query, keys } = queryOf(batch);
+    for (const [key, value] of read(await send(query), keys)) out.set(key, value);
+  }
+  return out;
+}
+
+/** The states of a pull request, by the name of GitHub. */
+const PULL_STATES: ReadonlyMap<unknown, PullState> = new Map([["MERGED", "merged"], ["OPEN", "open"], ["CLOSED", "closed"]]);
+
+/**
+ * This function reads the answer of `pullStatesQuery`, by the key of each pull request. GitHub does not find some pull
+ * requests or repositories. Each one is missing: GraphQL gives null for it with an error, and the other aliases keep their data.
+ * With no data (the call failed), each state is null. A state is null also when GitHub failed for the item, and for a state that this
+ * function does not know.
+ */
+export function pullStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullState> {
+  return itemsOf(answer, keys, "missing" as const, (item) => PULL_STATES.get(fieldsOf(item)["state"]) ?? null);
+}
+
+/**
+ * This function reads the states of some pull requests. `send` sends the text of one query to `/graphql` and gives the parsed answer.
+ * The function sends one query for each `STATES_BATCH` pull requests, one after the other.
+ *
+ * GitHub answers a query in part when it does not find an item, and `gh` then exits with 1. `send` must give that answer and not
+ * throw: `ghGraphqlSend` does this. An error of `send` goes to the caller.
+ */
+export async function readPullStates(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>): Promise<Map<string, PullState>> {
+  return readBatches(pulls, send, pullStatesQuery, pullStatesOf);
 }
 
 /** This function reads one node of the commits of a pull request. A node with a missing field gives undefined. */
@@ -212,26 +254,12 @@ function pullCommitOf(node: unknown): PullCommit | undefined {
  * a list with a hole looks like a full list to the caller.
  */
 export function pullCommitsOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, PullCommits | "missing" | null> {
-  const data = dataOf(answer);
-  const out = new Map<string, PullCommits | "missing" | null>();
-  for (const [alias, key] of keys) {
-    if (!data) {
-      out.set(key, null);
-      continue;
-    }
-    // path-check: the alias is the GraphQL selection r<i>.p<j>, not a procedure path.
-    const [r, p] = alias.split(".") as [string, string];
-    const pull = data[r]?.[p];
-    if (pull == null) {
-      out.set(key, "missing");
-      continue;
-    }
+  return itemsOf(answer, keys, "missing" as const, (pull) => {
     const { totalCount, nodes } = fieldsOf(fieldsOf(pull)["commits"]);
     const commits = Array.isArray(nodes) ? nodes.map(pullCommitOf) : [undefined];
     const whole = commits.every((c) => c !== undefined);
-    out.set(key, whole && typeof totalCount === "number" ? { total: totalCount, commits } : null);
-  }
-  return out;
+    return whole && typeof totalCount === "number" ? { total: totalCount, commits } : null;
+  });
 }
 
 /**
@@ -243,12 +271,7 @@ export async function readPullCommits(
   send: (query: string) => Promise<unknown>,
   last: number = PULL_COMMITS_MAX,
 ): Promise<Map<string, PullCommits | "missing" | null>> {
-  const out = new Map<string, PullCommits | "missing" | null>();
-  for (const batch of inBatches(pulls)) {
-    const { query, keys } = pullCommitsQuery(batch, last);
-    for (const [key, commits] of pullCommitsOf(await send(query), keys)) out.set(key, commits);
-  }
-  return out;
+  return readBatches(pulls, send, (batch) => pullCommitsQuery(batch, last), pullCommitsOf);
 }
 
 /**
@@ -268,20 +291,15 @@ export function newestCommit(commits: readonly PullCommit[], options: { readonly
 /**
  * This function reads the answer of `fileStatesQuery`, by the key of each file. A file or a folder on the default branch is
  * true. A path that the branch does not have is false, and so is a repository that GitHub does not find. With no data, each is null.
+ * The value is null also when GitHub failed for the path.
  */
 export function fileStatesOf(answer: unknown, keys: ReadonlyMap<string, string>): Map<string, boolean | null> {
-  const data = dataOf(answer);
-  const out = new Map<string, boolean | null>();
-  for (const [alias, key] of keys) {
-    if (!data) {
-      out.set(key, null);
-      continue;
-    }
-    // path-check: the alias is the GraphQL selection r<i>.f<j>, not a procedure path.
-    const [r, f] = alias.split(".") as [string, string];
-    out.set(key, data[r]?.[f] != null);
-  }
-  return out;
+  return itemsOf(answer, keys, false, () => true);
+}
+
+/** This function reads if some paths are on the default branch of their repository. It sends its queries as `readPullStates` does. */
+export async function readFileStates(files: readonly FileRef[], send: (query: string) => Promise<unknown>): Promise<Map<string, boolean | null>> {
+  return readBatches(files, send, fileStatesQuery, fileStatesOf);
 }
 
 /** This function gives the REST path of the compare of a commit with the default branch: `repos/<repo>/compare/<sha>...HEAD`. */

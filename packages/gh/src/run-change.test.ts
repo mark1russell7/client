@@ -1,11 +1,11 @@
 // The change of a run: the reads with fakes, the reads on a real git checkout, the live body, and the telemetry of each decision.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fakeClock } from "@mark1russell7/algebra/clock";
+import { fakeClock, realClock, type Clock } from "@mark1russell7/algebra/clock";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -13,7 +13,7 @@ import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { execProgramSync } from "@procedures/shell/command";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { ghModule } from "./module.js";
-import { changeOfRun, githubGet, liveBodyOf, readEvent, runChangeReads, RUN_CHANGE_TELEMETRY, type LiveBodyReads, type RunChangeReads } from "./run-change.js";
+import { changeOfRun, githubGet, liveBodyOf, noChangeReason, readEvent, runChangeReads, RUN_CHANGE_TELEMETRY, type LiveBodyReads, type RunChangeReads } from "./run-change.js";
 import type { GhRunChangeOutput } from "./types.js";
 
 // ---------- the reader ----------
@@ -40,6 +40,23 @@ test("a dispatched run reads the change from the merge base to its head", () => 
   for (const bad of ["", "[]", '{"title":"t"}']) assert.throws(() => changeOfRun(reads(env, { "/p.json": bad })), /the pull request of the run/, bad);
   assert.equal(changeOfRun(reads({})), null, "a run on a computer");
   assert.equal(changeOfRun(reads({ GITHUB_EVENT_NAME: "schedule", GITHUB_EVENT_PATH: "/e.json" }, { "/e.json": '{"schedule":"57 6 * * *"}' })), null);
+});
+
+test("the caller can give other names of the two variables, and the errors name them", () => {
+  const variables = { pullRequest: "STEP_PULL", base: "STEP_BASE" };
+  const env = { GITHUB_EVENT_NAME: "workflow_dispatch", STEP_BASE: "b".repeat(40), STEP_PULL: "/p.json" };
+  assert.deepEqual(changeOfRun({ ...reads(env, { "/p.json": '{"number":7,"body":"b"}' }), variables }), { number: 7, body: "b", from: "a".repeat(40), dispatched: true });
+  assert.equal(changeOfRun(reads(env)), null, "the default names have no value");
+  assert.throws(() => changeOfRun({ ...reads({ ...env, STEP_PULL: "" }), variables }), /STEP_PULL/);
+  assert.throws(() => changeOfRun({ ...reads({ ...env, STEP_BASE: "" }, { "/p.json": '{"number":7}' }), variables }), /STEP_BASE/);
+});
+
+test("a run with no change tells the reason, also for the two events that are for a pull request", () => {
+  for (const [event, reason] of [["pull_request_target", "base-checkout"], ["merge_group", "merge-queue"], ["schedule", "other-event"], [undefined, "no-run"]] as const) {
+    const env = event === undefined ? {} : { GITHUB_EVENT_NAME: event, GITHUB_EVENT_PATH: "/e.json" };
+    assert.equal(changeOfRun(reads(env, { "/e.json": '{"pull_request":{"number":5}}' })), null);
+    assert.equal(noChangeReason(env), reason);
+  }
 });
 
 test("the event file gives the number and the body of a pull request, and null for another event", () => {
@@ -142,7 +159,9 @@ test("gh.run.change fails closed for a file or a base that does not read, and ha
     await expect(call({ cwd: repo }), JSON.stringify(broken)).rejects.toThrow("the pull request of the run cannot be read");
   }
   dispatchedStep({ GITHUB_EVENT_NAME: "schedule", CONVENTIONS_BASE: "", CONVENTIONS_PULL_REQUEST: "" });
-  expect(await call({ cwd: repo })).toEqual({});
+  expect(await call({ cwd: repo })).toEqual({ reason: "other-event" });
+  dispatchedStep({ CONVENTIONS_BASE: "", CONVENTIONS_PULL_REQUEST: "", STEP_BASE: tip, STEP_PULL: json("step.json", { number: 9, body: "other" }) });
+  expect(await call({ cwd: repo, variables: { pullRequest: "STEP_PULL", base: "STEP_BASE" } })).toMatchObject({ change: { number: 9, from: start } });
 });
 
 test("the real reads give the environment, a file and git of a folder", () => {
@@ -153,6 +172,11 @@ test("the real reads give the environment, a file and git of a folder", () => {
 });
 
 // ---------- the GET of the GitHub API on a local server ----------
+
+/** This function gives a real clock whose waits of the retry take no time. The time limits keep their time. */
+function runningClock(): Clock {
+  return { now: () => performance.now(), after: (ms, run) => realClock.after(ms < 10_000 ? 0 : ms, run) };
+}
 
 test("the GET sends the token and gives the JSON, and a status that is not 2xx is an error", async () => {
   const seen: (string | undefined)[] = [];
@@ -166,7 +190,29 @@ test("the GET sends the token and gives the JSON, and a status that is not 2xx i
     const env = { GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, GITHUB_TOKEN: "t", GITHUB_REPOSITORY: "o/r" };
     expect(await liveBodyOf({ number: 7, body: "old" }, { env, get: githubGet(env) })).toEqual({ body: "new", source: "live", note: "" });
     expect(seen).toEqual(["/repos/o/r/pulls/7", "Bearer t"]);
-    await expect(liveBodyOf({ number: 8, body: "old" }, { env, get: githubGet(env) })).rejects.toThrow("HTTP 502");
+    await expect(liveBodyOf({ number: 8, body: "old" }, { env, get: githubGet(env, { clock: runningClock(), random: () => 0 }) })).rejects.toThrow("HTTP 502");
+    expect(seen.filter((url) => url === "/repos/o/r/pulls/8")).toHaveLength(3);
+  } finally {
+    server.close();
+  }
+});
+
+test("the GET starts again after a 5xx status and a reset connection, and a 4xx status ends it", async () => {
+  const ends: ((response: ServerResponse) => void)[] = [(response) => response.writeHead(502).end(), (response) => response.destroy()];
+  let requests = 0;
+  const server: Server = createServer((request, response) => {
+    requests += 1;
+    if (request.url === "/repos/o/r/pulls/9") response.writeHead(404).end("{}");
+    else (ends.shift() ?? ((good) => good.end('{"number":7,"body":"new"}')))(response);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const env = { GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, GITHUB_TOKEN: "t", GITHUB_REPOSITORY: "o/r" };
+    const get = githubGet(env, { clock: runningClock(), random: () => 0 });
+    expect(await liveBodyOf({ number: 7, body: "old" }, { env, get })).toMatchObject({ body: "new", source: "live" });
+    expect(requests).toBe(3);
+    await expect(liveBodyOf({ number: 9, body: "old" }, { env, get })).rejects.toThrow("HTTP 404");
+    expect(requests).toBe(4);
   } finally {
     server.close();
   }

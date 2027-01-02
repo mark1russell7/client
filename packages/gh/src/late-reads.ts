@@ -37,13 +37,21 @@ export interface LateReadPolicy {
    * limit, a read with no answer gives `not-yet`. The default is no limit.
    */
   readonly limitMs?: number | undefined;
+  /** This time is the most time of one GET, in milliseconds. A GET that is longer is no answer. The default is `LATE_READ_LIMIT_MS`. */
+  readonly readLimitMs?: number | undefined;
 }
+
+/** The most time of one GET of a late read, in milliseconds. */
+export const LATE_READ_LIMIT_MS = 30_000;
 
 /** The default policy of a late read: 5 reads with 10 seconds between them. */
 export const LATE_READ_DEFAULTS: LateReadPolicy = { reads: 5, backoff: { base: 10_000, factor: 1 } };
 
-/** One GET of the REST API. `ok` is true for an answer 2xx, and `data` is its JSON body. */
-export type LateGet = (path: string) => Promise<{ readonly ok: boolean; readonly data: unknown }>;
+/**
+ * One GET of the REST API. `ok` is true for an answer 2xx, and `data` is its JSON body. The signal ends with the signal of the caller and at
+ * the time limit of the read, so a GET that uses it leaves no open request.
+ */
+export type LateGet = (path: string, signal?: AbortSignal) => Promise<{ readonly ok: boolean; readonly data: unknown }>;
 
 /** The reads of a late read, the clock of its waits, and the signal that stops it. */
 export interface LateReadIo {
@@ -164,6 +172,35 @@ export async function lateRead<T>(policy: LateReadPolicy, io: Omit<LateReadIo, "
   }
 }
 
+/** The result of a GET that is no answer. */
+const NO_ANSWER = { ok: false, data: null } as const;
+
+/**
+ * This function gives the reads with the time limit of each GET. A GET that reaches the limit is no answer, also when it does not use its
+ * signal. The signal of the caller stops a GET with its reason.
+ */
+function limited(policy: LateReadPolicy, io: LateReadIo): LateReadIo {
+  const get: LateGet = async (path) => {
+    const limit = AbortSignal.timeout(policy.readLimitMs ?? LATE_READ_LIMIT_MS);
+    const signal = io.signal === undefined ? limit : AbortSignal.any([io.signal, limit]);
+    signal.throwIfAborted();
+    const settled = new AbortController();
+    try {
+      return await Promise.race([
+        io.get(path, signal),
+        new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true, signal: settled.signal })),
+      ]);
+    } catch (error) {
+      io.signal?.throwIfAborted();
+      if (limit.aborted) return NO_ANSWER;
+      throw error;
+    } finally {
+      settled.abort();
+    }
+  };
+  return { ...io, get };
+}
+
 /** The part of a result with no value: the state, the reads and the incident. */
 type NoValue = LateReads & LateEnd;
 
@@ -204,13 +241,15 @@ export interface PullAddress {
  * no such field are no answer.
  */
 export async function readMergeable(policy: LateReadPolicy, io: LateReadIo, pull: PullAddress): Promise<MergeableRead> {
+  const { get } = limited(policy, io);
   const got = await lateRead(policy, io, async () => {
-    const { ok, data } = await io.get(`${pull.repoPath}/pulls/${pull.number}`);
+    const { ok, data } = await get(`${pull.repoPath}/pulls/${pull.number}`);
     if (!ok) return undefined;
     const mergeable = fieldOf(data, "mergeable");
     const answer = { head: textOf(recordOf(data, "head"), "sha") ?? null, testMerge: textOf(data, "merge_commit_sha") ?? null };
-    if (typeof mergeable === "boolean") return { state: mergeable ? "mergeable" : "conflict", ...answer } as const;
-    return textOf(data, "state") === "closed" ? ({ state: "closed", ...answer } as const) : undefined;
+    // A closed pull request can keep an old merge value, so its state comes first.
+    if (textOf(data, "state") === "closed") return { state: "closed", ...answer } as const;
+    return typeof mergeable === "boolean" ? ({ state: mergeable ? "mergeable" : "conflict", ...answer } as const) : undefined;
   }, "mergeable state");
   return got.state === "found" ? { ...got.value, reads: got.reads, at: got.at } : { ...endOf(got), head: null, testMerge: null };
 }
@@ -257,15 +296,12 @@ function commitPullOf(entry: unknown): CommitPull | undefined {
 
 /**
  * This function reads the pull requests of a commit until GitHub lists one. GitHub makes this list some seconds after a
- * push, so an empty list is no answer. A commit with no pull request also gives `unknown`, after the last read.
+ * push, so an empty list is no answer. A commit with no pull request also gives `unknown`, after the last read. The read has all the pages.
+ * A page that it cannot read, or an entry with no number, makes the list no answer.
  */
 export async function readCommitPulls(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<CommitPullsRead> {
-  const got = await lateRead(policy, io, async () => {
-    const { ok, data } = await io.get(`${commit.repoPath}/commits/${encodeURIComponent(commit.sha)}/pulls`);
-    if (!ok || !Array.isArray(data)) return undefined;
-    const pulls = data.map(commitPullOf).filter((pull) => pull !== undefined);
-    return pulls.length > 0 ? pulls : undefined;
-  }, "pull request of a commit");
+  const reads = limited(policy, io);
+  const got = await lateRead(policy, io, () => entriesOf(reads, `${commit.repoPath}/commits/${encodeURIComponent(commit.sha)}/pulls`, {}, commitPullOf), "pull request of a commit");
   return got.state === "found" ? { state: got.state, pulls: got.value, reads: got.reads, at: got.at } : { ...endOf(got), pulls: [] };
 }
 
@@ -281,6 +317,13 @@ function itemsOf(io: LateReadIo, path: string, list: RestListQuery): Promise<rea
     },
   };
   return readRestPages(client, path, list, io.signal ?? NEVER);
+}
+
+/** This function gives the entries of a list, or `undefined` for a list that it cannot read, a list with a bad entry and an empty list. */
+async function entriesOf<T>(io: LateReadIo, path: string, list: RestListQuery, read: (entry: unknown) => T | undefined): Promise<readonly T[] | undefined> {
+  const items = await itemsOf(io, path, list);
+  const entries = (items ?? []).map(read).filter((entry) => entry !== undefined);
+  return items === undefined || entries.length < items.length || entries.length === 0 ? undefined : entries;
 }
 
 /** One check run of a commit. */
@@ -316,11 +359,8 @@ function headCheckOf(entry: unknown): HeadCheck | undefined {
  * GitHub adds the checks of a head one by one. A caller that needs a given check looks for its name in the result.
  */
 export async function readHeadChecks(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<HeadChecksRead> {
-  const got = await lateRead(policy, io, async () => {
-    const items = await itemsOf(io, `${commit.repoPath}/commits/${encodeURIComponent(commit.sha)}/check-runs`, { key: "check_runs" });
-    const checks = (items ?? []).map(headCheckOf).filter((check) => check !== undefined);
-    return items === undefined || checks.length < items.length || checks.length === 0 ? undefined : checks;
-  }, "check of a head");
+  const reads = limited(policy, io);
+  const got = await lateRead(policy, io, () => entriesOf(reads, `${commit.repoPath}/commits/${encodeURIComponent(commit.sha)}/check-runs`, { key: "check_runs" }, headCheckOf), "check of a head");
   return got.state === "found" ? { state: got.state, checks: got.value, reads: got.reads, at: got.at } : { ...endOf(got), checks: [] };
 }
 
@@ -368,7 +408,8 @@ function pushRunOf(entry: unknown): PushRun | undefined {
 
 /**
  * This function reads the workflow runs of a commit until GitHub lists one for the event, and gives the newest run. GitHub starts a run
- * some seconds after a push, so an empty list does not tell that the push starts no run.
+ * some seconds after a push, so an empty list does not tell that the push starts no run. A page that the function cannot read, or an entry
+ * that is no run, makes the list no answer, because the newest run can be there.
  *
  * @throws RangeError when the workflow is not a file name
  */
@@ -376,10 +417,10 @@ export async function readPushRun(policy: LateReadPolicy, io: LateReadIo, commit
   const { workflow, event = "push" } = filter;
   if (workflow !== undefined && !/^[\w.-]+\.ya?ml$/.test(workflow)) throw new RangeError("The workflow is not the file name of a workflow, for example ci.yml.");
   const path = `${commit.repoPath}/actions/${workflow === undefined ? "" : `workflows/${workflow}/`}runs`;
+  const reads = limited(policy, io);
   const got = await lateRead(policy, io, async () => {
-    const items = await itemsOf(io, path, { key: "workflow_runs", query: { event, head_sha: commit.sha } });
-    const runs = (items ?? []).map(pushRunOf).filter((run) => run !== undefined);
-    return runs.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)[0];
+    const runs = await entriesOf(reads, path, { key: "workflow_runs", query: { event, head_sha: commit.sha } }, pushRunOf);
+    return runs === undefined ? undefined : [...runs].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id)[0];
   }, "run of a push");
   return got.state === "found" ? { state: got.state, run: got.value, reads: got.reads, at: got.at } : { ...endOf(got), run: null };
 }

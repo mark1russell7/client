@@ -36,6 +36,11 @@ describe("behindMerge", () => {
     expect(behindMerge({ ...P, maxBaseAgeHours: 168 }, { ...good, baseAgeHours: 150 })).toMatchObject({ merge: true });
   });
 
+  it("does not merge an age that is not a number, and no age passes a limit that is not a number", () => {
+    for (const age of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) expect(behindMerge(P, { ...good, baseAgeHours: age })).toMatchObject({ merge: false, code: "base-age-no-read" });
+    expect(behindMerge({ ...P, maxBaseAgeHours: Number.NaN }, good)).toMatchObject({ merge: false, code: "too-old" });
+  });
+
   it("gives no decision for a fact that is not read yet, so the reader reads the next fact", () => {
     expect(behindMerge(P, { behind: 3, baseAgeHours: 1 })).toBeNull();
     expect(behindMerge(P, { behind: 3, baseAgeHours: 1, mainFiles: [] })).toBeNull();
@@ -49,7 +54,7 @@ describe("behindMerge", () => {
 
   it("stops at a change of an install or workflow file in the commits behind, and names at most 5 files", () => {
     const install = ["package.json", "packages/x/package.json", "pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", ".npmrc", "pnpm-workspace.yaml"];
-    for (const f of [...install, ".github/workflows/ci.yml"]) {
+    for (const f of [...install, ".github/workflows/ci.yml", ".github/actions/setup/action.yml"]) {
       expect(behindMerge(P, { ...good, mainFiles: ["src/a.ts", f] })).toMatchObject({ merge: false, code: "blocked-file", files: [f] });
     }
     const many = ["a/package.json", "b/package.json", "c/package.json", "d/package.json", "e/package.json", "f/package.json", "g/package.json"];

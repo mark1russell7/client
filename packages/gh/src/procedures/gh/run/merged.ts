@@ -6,11 +6,10 @@
 
 import type { ProcedureContext } from "@procedures/client";
 import { z } from "zod";
+import { readOpenRuns } from "../../../open-runs.js";
 import type { GhRunMergedInput, GhRunMergedOutput } from "../../../types.js";
 import { ghApi } from "../api.js";
 
-/** The states of a run that did not end */
-const OPEN_STATES = ["queued", "pending", "waiting", "requested", "in_progress"] as const;
 const PAGE = 100;
 /** The most pages of the runs of one state */
 const RUN_PAGES_MOST = 5;
@@ -19,18 +18,19 @@ const COMMITS_MOST = 250;
 /** The most commits that one call compares, for a pull request with more commits. Each one costs two requests at most */
 const COMPARES_MOST = 20;
 
-const PULL = z.object({ merged: z.boolean(), commits: z.number(), head: z.object({ sha: z.string() }), base: z.object({ ref: z.string(), sha: z.string() }) });
+const PULL = z.object({ merged: z.boolean(), commits: z.number(), head: z.object({ sha: z.string() }), base: z.object({ ref: z.string(), sha: z.string(), repo: z.object({ full_name: z.string() }).optional() }) });
+/** The repository of the head of a run. It is null when the owner deleted the fork. */
+const HEAD_REPOSITORY = z.object({ full_name: z.string() }).nullish();
 const COMMITS = z.array(z.object({ sha: z.string() }));
 const RUNS = z.object({
-  workflow_runs: z.array(z.object({ id: z.number(), name: z.string().nullish(), head_branch: z.string().nullable(), head_sha: z.string(), event: z.string(), status: z.string(), html_url: z.string() })),
+  total_count: z.number().optional(),
+  workflow_runs: z.array(z.object({ head_repository: HEAD_REPOSITORY, id: z.number(), name: z.string().nullish(), head_branch: z.string().nullable(), head_sha: z.string(), event: z.string(), status: z.string(), html_url: z.string() })),
 });
 const COMPARE = z.object({ ahead_by: z.number() });
 
-type OpenRun = z.infer<typeof RUNS>["workflow_runs"][number];
-
 /**
  * This function gives the open runs of a merged pull request, also the runs of the pull requests that it joined. It stops no run.
- * A run on the base branch is not in the list. A pull request that did not merge is an error, because its runs test open work.
+ * A run on the base branch is not in the list. A branch of a fork can have the name of the base branch, and its runs are in the list. A pull request that did not merge is an error, because its runs test open work.
  */
 export async function ghRunMerged(input: GhRunMergedInput, ctx: ProcedureContext): Promise<GhRunMergedOutput> {
   const { pr, ...common } = input;
@@ -39,17 +39,13 @@ export async function ghRunMerged(input: GhRunMergedInput, ctx: ProcedureContext
   const pull = PULL.parse(await get(`pulls/${pr}`));
   if (!pull.merged) throw new Error(`gh.run.merged: the pull request ${pr} did not merge, so its runs test open work`);
 
-  // A run can change its state between two reads, so its id counts one time
-  const found = new Map<number, OpenRun>();
-  for (const status of OPEN_STATES) {
-    for (let page = 1; ; page++) {
-      const { workflow_runs: runs } = RUNS.parse(await get("actions/runs", { status, per_page: PAGE, page }));
-      for (const run of runs) found.set(run.id, run);
-      if (runs.length < PAGE) break;
-      if (page === RUN_PAGES_MOST) throw new Error(`gh.run.merged: more than ${RUN_PAGES_MOST * PAGE} runs are ${status}`);
-    }
-  }
-  const open = [...found.values()].filter((run) => run.head_branch !== pull.base.ref);
+  const { runs: found, cut } = await readOpenRuns("open runs", RUN_PAGES_MOST, async (status, page) => {
+    const { total_count: total, workflow_runs: runs } = RUNS.parse(await get("actions/runs", { status, per_page: PAGE, page }));
+    return { runs, total };
+  });
+  if (cut[0] !== undefined) throw new Error(`gh.run.merged: more than ${RUN_PAGES_MOST * PAGE} runs are ${cut[0]}`);
+  const isFork = (head: z.infer<typeof HEAD_REPOSITORY>): boolean => head === null || (head !== undefined && pull.base.repo !== undefined && head.full_name !== pull.base.repo.full_name);
+  const open = found.filter((run) => run.head_branch !== pull.base.ref || isFork(run.head_repository));
 
   const own = new Set([pull.head.sha]);
   for (let page = 1; open.length > 0 && page <= Math.ceil(Math.min(pull.commits, COMMITS_MOST) / PAGE); page++) {

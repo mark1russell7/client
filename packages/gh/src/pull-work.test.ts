@@ -9,6 +9,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
 import { fakeShell, type FakeShellResult } from "@procedures/shell/testing";
 import { ghModule } from "./module.js";
+import { VERDICT_METRIC } from "./procedures/gh/pr/verdict.js";
 import { isPullRef, pullFieldsQuery, pullStatesOf, pullStatesQuery } from "./states.js";
 
 beforeEach(() => vi.stubEnv("TZ", "UTC"));
@@ -40,7 +41,7 @@ describe("gh.pr.verdict", () => {
   it("passes a head whose cancelled run has a later green run, with one call of gh", async () => {
     const { calls, call } = fake({ number: 7, headRefOid: HEAD, statusCheckRollup: [run(1, "CANCELLED"), run(2, "SUCCESS")] });
     expect(await call("gh.pr.verdict", { repo: "o/r", pr: "7" })).toEqual({ pr: 7, head: HEAD, verdict: "passed", failed: [], pending: [], unread: 0, superseded: 1, cancelledCopies: 1 });
-    expect(calls.map((c) => c.args)).toEqual([["pr", "view", "7", "--json", "number,headRefOid,statusCheckRollup", "--repo", "o/r"]]);
+    expect(calls.map((c) => c.args)).toEqual([["pr", "view", "7", "--json", "number,headRefOid,statusCheckRollup,mergeStateStatus", "--repo", "o/r"]]);
   });
 
   it("names the failed check, and refuses a value that gh reads as an option", async () => {
@@ -184,5 +185,18 @@ describe("the telemetry", () => {
       expect(spans.map((span) => span.attributes["rpc.method"]), key).toEqual([key, key]);
       expect(spans.map((span) => span.status.code), key).toEqual([SpanStatusCode.UNSET, SpanStatusCode.ERROR]);
     }
+  });
+
+  it("writes one record and counts one point for each verdict, with the superseded checks and the merge state of GitHub", async () => {
+    const before = (await capture.logRecords()).length;
+    await fake({ number: 7, headRefOid: HEAD, statusCheckRollup: [run(1, "CANCELLED"), run(2, "SUCCESS")], mergeStateStatus: "BLOCKED" }).call("gh.pr.verdict", { pr: "7" });
+    await fake({ number: 8, headRefOid: HEAD, statusCheckRollup: [{ __typename: "Other" }] }).call("gh.pr.verdict", { pr: "8" });
+    const records = (await capture.logRecords()).slice(before).filter((record) => record.body?.toString().startsWith("the checks of a pull request are"));
+    expect(records.map((record) => [record.severityText, record.attributes["gh.pr"], record.attributes["gh.verdict"], record.attributes["gh.checks.superseded"], record.attributes["gh.merge_state"]])).toEqual([
+      ["INFO", 7, "passed", 1, "BLOCKED"],
+      ["WARN", 8, expect.any(String), 0, undefined],
+    ]);
+    const points = (await capture.metricPoints()).filter((point) => point.name === VERDICT_METRIC);
+    expect(points.find((point) => point.attributes["gh.verdict"] === "passed")?.value).toBe(1);
   });
 });

@@ -10,6 +10,7 @@ import type { FateCount, RunFate } from "./head-minutes.js";
 import type { ScheduleProblem } from "./scheduled-runs.js";
 import type { CheckVerdictWord } from "./checks.js";
 import type { Incident } from "./incidents.js";
+import type { BehindMergeCode } from "./behind-merge.js";
 import type { CommitPull, CommitPullsRead, HeadCheck, HeadChecksRead, MergeableRead, PushRun, PushRunRead } from "./late-reads.js";
 import type { ReadFaultKind } from "./read-fault.js";
 import type { PullCommit } from "./states.js";
@@ -31,6 +32,34 @@ export interface GhListOutput {
   items: Array<Record<string, unknown>>;
 }
 
+/** A list that a limit can cut. */
+export interface GhCutListOutput<T extends Record<string, unknown> = Record<string, unknown>> {
+  items: T[];
+  /** True when GitHub has more items than the limit of the call */
+  cut: boolean;
+}
+
+/** One workflow run as gh gives it: the fields that the procedures ask for, and each other field of gh. */
+export interface GhRunItem {
+  /** The id of the run */
+  databaseId?: number | undefined;
+  workflowName?: string | undefined;
+  displayTitle?: string | undefined;
+  headBranch?: string | undefined;
+  headSha?: string | undefined;
+  event?: string | undefined;
+  /** queued, in_progress, completed or one more state of GitHub */
+  status?: string | undefined;
+  /** success, failure or one more conclusion. It is an empty text while the run is open */
+  conclusion?: string | null | undefined;
+  url?: string | undefined;
+  createdAt?: string | undefined;
+  updatedAt?: string | undefined;
+  /** The jobs of the run. Only `gh.run.view` gives them */
+  jobs?: Array<Record<string, unknown>> | undefined;
+  [field: string]: unknown;
+}
+
 /** One JSON object that gh gives. */
 export interface GhItemOutput {
   item: Record<string, unknown>;
@@ -49,7 +78,7 @@ export interface GhPrListInput extends GhCommonInput {
   search?: string | undefined;
   limit?: number | undefined;
 }
-export type GhPrListOutput = GhListOutput;
+export type GhPrListOutput = GhCutListOutput;
 
 export interface GhPrViewInput extends GhCommonInput {
   /** The number, the branch or the URL of the pull request */
@@ -175,13 +204,15 @@ export interface GhRunListInput extends GhCommonInput {
   status?: string | undefined;
   limit?: number | undefined;
 }
-export type GhRunListOutput = GhListOutput;
+export type GhRunListOutput = GhCutListOutput<GhRunItem>;
 
 export interface GhRunViewInput extends GhCommonInput {
   /** The id of the run */
   run: number;
 }
-export type GhRunViewOutput = GhItemOutput;
+export interface GhRunViewOutput {
+  item: GhRunItem;
+}
 
 export interface GhRunRerunInput extends GhCommonInput {
   run: number;
@@ -195,7 +226,7 @@ export interface GhRunRerunOutput {
 export interface GhReleaseListInput extends GhCommonInput {
   limit?: number | undefined;
 }
-export type GhReleaseListOutput = GhListOutput;
+export type GhReleaseListOutput = GhCutListOutput;
 
 export interface GhReleaseViewInput extends GhCommonInput {
   /** The tag of the release (default: the latest release) */
@@ -210,7 +241,7 @@ export interface GhIssueListInput extends GhCommonInput {
   search?: string | undefined;
   limit?: number | undefined;
 }
-export type GhIssueListOutput = GhListOutput;
+export type GhIssueListOutput = GhCutListOutput;
 
 export interface GhIssueViewInput extends GhCommonInput {
   /** The number or the URL of the issue */
@@ -419,10 +450,14 @@ export interface GhRunChangeInput {
   cwd?: string | undefined;
   /** Read the body of now from the GitHub API */
   live?: boolean | undefined;
+  /** The names of the two variables of a dispatched run, when the step has other names */
+  variables?: { pullRequest: string; base: string } | undefined;
 }
 export interface GhRunChangeOutput {
   /** The change (absent for a run with no pull request) */
   change?: { number: number; body: string; from: string; dispatched: boolean } | undefined;
+  /** The reason that the run has no change */
+  reason?: "no-run" | "base-checkout" | "merge-queue" | "other-event" | undefined;
   /** The source of the body: `live` or the `event` of the start of the run */
   source?: "live" | "event" | undefined;
   /** The reason that a read of the live body gives the body of the event */
@@ -481,7 +516,9 @@ export interface GhWorkflowGroupOutput {
   unsure: GhGroupRun[];
   /** The run to wait for before a dispatch with inputs. A newer run replaces a waiting run, and its inputs are lost */
   waitFirst?: GhGroupRun | undefined;
-  /** False when a status has more active runs than one page */
+  /** The other workflow files with the same text of the group. A run of them also holds the group, and the answer does not read their runs */
+  sharedWith: string[];
+  /** False when the answer does not read each active run of a status, or when `sharedWith` names a file */
   complete: boolean;
 }
 
@@ -505,6 +542,8 @@ export interface GhWorkflowScheduleOutput {
   /** The next time of the cron lines */
   next?: string | undefined;
   record?: { slots: number; scheduled: number; dropped: number; filled: number; unserved: number; rate?: number | undefined; newestDrop?: string | undefined } | undefined;
+  /** True when the window has more green runs than the procedure reads, so `filled` can be too low */
+  greensCut?: boolean | undefined;
   problem?: { kind: ScheduleProblem["kind"]; text: string; url: string } | undefined;
 }
 
@@ -590,6 +629,32 @@ export interface GhPrMergeableOutput extends GhLateReadOutput {
   state: MergeableRead["state"];
   head: string | null;
   testMerge: string | null;
+}
+
+export interface GhPrBehindInput extends GhCommonInput {
+  /** The number of the pull request */
+  pr: number;
+  /** The most hours from the commit of the merge base to the read (default 24) */
+  maxBaseAgeHours?: number | undefined;
+  /** The most reads of the mergeable state (default 5) */
+  reads?: number | undefined;
+  /** The wait between two reads of the mergeable state, in milliseconds (default 10000) */
+  waitMs?: number | undefined;
+}
+export interface GhPrBehindOutput {
+  pr: number;
+  /** The head commit of the pull request */
+  head: string;
+  /** The base branch */
+  base: string;
+  /** The commits of the head that are not in the base branch, or null when GitHub gave no count */
+  ahead: number | null;
+  /** The commits of the base branch that are not in the head */
+  behind: number;
+  /** The hours from the commit of the merge base to the read, or null when GitHub gave no time */
+  baseAgeHours: number | null;
+  /** The decision of the rule. It is absent for a branch that is not behind */
+  verdict?: { merge: boolean; code: BehindMergeCode; reason: string; files: string[] } | undefined;
 }
 
 export interface GhCommitPullsInput extends GhLateReadInput {

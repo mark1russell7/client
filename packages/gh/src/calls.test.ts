@@ -9,6 +9,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace, type Attributes } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import fc from "fast-check";
+import { ghApiArgs, ghApiMethod } from "./api-words.js";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { describeGh, errorTypeOf, GITHUB_API_HOST, outsideCalls, urlTemplate, type CallResult, type OutsideCallNames } from "./calls.js";
 
@@ -30,6 +31,32 @@ describe("the description of a call of gh", () => {
     });
     expect(describeGh(["pr", "list", "-R", "o/r"])).toEqual({ name: "gh pr list", attributes: { "process.executable.name": "gh" }, okCodes: [0] });
     expect(describeGh(["--version"]).name).toBe("gh");
+    // The value of -R is the name of a repository, not a word of the command.
+    for (const repo of [["-R", "o/r"], ["--repo", "o/r"], ["-Ro/r"], ["--repo=o/r"]]) expect(describeGh(["pr", ...repo, "list"]).name).toBe("gh pr list");
+    expect(describeGh(["status", "--exclude", "o/r"]).name).toBe("gh status");
+  });
+
+  it("takes the first free word as the path, and reads the glued flags", () => {
+    expect(describeGh(["api", "repos/o/r/pulls", "repos/o/r/issues"]).name).toBe("GET /repos/{owner}/{repo}/pulls");
+    expect(describeGh(["api", "-XDELETE", "repos/o/r"]).name).toBe("DELETE /repos/{owner}/{repo}");
+    expect(describeGh(["api", "--method=put", "repos/o/r"]).name).toBe("PUT /repos/{owner}/{repo}");
+    expect(describeGh(["api", "-fbody=x", "repos/o/r/issues"]).name).toBe("POST /repos/{owner}/{repo}/issues");
+    expect(describeGh(["api", "-p", "nebula", "repos/o/r"]).name).toBe("GET /repos/{owner}/{repo}");
+    expect(describeGh(["api", "--method", "", "user"]).name).toBe("GET /user");
+  });
+
+  it("reads each list of words as ghApiArgs does", () => {
+    const word = fc.constantFrom("repos/o/r", "user", "-X", "-XPOST", "--method", "--method=PATCH", "delete", "-f", "-fa=b", "a=b", "-F", "--input", "-", "--input=x", "--jq", ".a", "--", "-i", "--paginate", "-H", "--cache", "1h");
+    for (const seed of SEEDS) {
+      fc.assert(
+        fc.property(fc.array(word, { maxLength: 8 }), (words) => {
+          const call = ghApiArgs(["api", ...words]);
+          const method = ghApiMethod({ ...call, method: call.method || undefined });
+          expect(describeGh(["api", ...words]).name).toBe(`${method} ${urlTemplate(call.endpoint ?? "")}`);
+        }),
+        { seed, numRuns: 300 },
+      );
+    }
   });
 
   it("reads the HTTP status of a failed call", () => {
@@ -64,6 +91,43 @@ describe("the properties of the template of a path", () => {
             expect(template).not.toContain("?");
             expect(template.startsWith("/repos/{owner}/{repo}/")).toBe(true);
           }
+        }),
+        { seed, numRuns: 300 },
+      );
+    }
+  });
+
+  it.each([
+    ["repos/o/r/branches/fix-one/protection", "/repos/{owner}/{repo}/branches/{branch}/protection"],
+    ["repos/o/r/contents/src/a.ts?ref=x", "/repos/{owner}/{repo}/contents/{path}"],
+    ["repos/o/r/contents", "/repos/{owner}/{repo}/contents"],
+    ["repos/o/r/git/ref/heads/feat/x", "/repos/{owner}/{repo}/git/ref/{ref}"],
+    ["repos/o/r/git/matching-refs/tags/v1", "/repos/{owner}/{repo}/git/matching-refs/{ref}"],
+    ["repos/o/r/releases/tags/v1.2.3", "/repos/{owner}/{repo}/releases/tags/{tag}"],
+    ["repos/o/r/releases/latest", "/repos/{owner}/{repo}/releases/latest"],
+    ["repos/o/r/actions/workflows/ci.yml/runs", "/repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs"],
+    ["repos/o/r/actions/secrets/public-key", "/repos/{owner}/{repo}/actions/secrets/public-key"],
+    ["repos/o/r/actions/secrets/NPM_TOKEN", "/repos/{owner}/{repo}/actions/secrets/{secret_name}"],
+    ["repos/o/r/issues/7/labels/good%20first", "/repos/{owner}/{repo}/issues/{number}/labels/{name}"],
+    ["repos/o/r/commits/main/check-runs", "/repos/{owner}/{repo}/commits/{ref}/check-runs"],
+    ["repos/o/r/compare/feat/x...main", "/repos/{owner}/{repo}/compare/{basehead}"],
+    ["repos/o/branches/pulls", "/repos/{owner}/{repo}/pulls"],
+    ["orgs/lab/teams/core/members", "/orgs/{org}/teams/{team_slug}/members"],
+    ["organizations/lab/settings/billing/budgets", "/organizations/{org}/settings/billing/budgets"],
+    ["users/octo/repos", "/users/{username}/repos"],
+    ["https://api.github.com/repos/o/r/pulls", "/repos/{owner}/{repo}/pulls"],
+    ["https://git.example.org/api/v3/repos/o/r/pulls", "/repos/{owner}/{repo}/pulls"],
+    ["repos/o/r/something/new-route-name", "/repos/{owner}/{repo}/{name}/{name}"],
+  ])("gives the template of %s", (path, template) => {
+    expect(urlTemplate(path)).toBe(template);
+  });
+
+  it("puts no free word into a template, at any place of a path", () => {
+    const free = fc.stringMatching(/^zz[a-z]{1,8}$/);
+    for (const seed of SEEDS) {
+      fc.assert(
+        fc.property(fc.array(fc.oneof(free, fc.constantFrom("repos", "branches", "contents", "git", "ref", "labels", "pulls", "teams", "7", "constructor", "__proto__")), { maxLength: 7 }), (words) => {
+          expect(urlTemplate(words.join("/"))).not.toMatch(/zz|constructor|__proto__/);
         }),
         { seed, numRuns: 300 },
       );
@@ -146,6 +210,28 @@ describe("the telemetry of a call", () => {
     const spans = await capture.spans();
     expect(spans.map((span) => span.attributes["error.type"])).toEqual(["TypeError", "TypeError", "Error"]);
     expect(spans.map((span) => span.status.message)).toEqual(["no program", "no program", "text"]);
+  });
+
+  it("writes one WARN record for a call that throws, also when it throws no value", async () => {
+    await expect(tracedCall(read, () => Promise.reject(new TypeError("no program")))).rejects.toThrow("no program");
+    await expect(tracedCall(read, () => Promise.reject(undefined))).rejects.toBeUndefined();
+    const [first, second] = await capture.spans();
+    expect([first, second].map((span) => span?.attributes["example.outcome"])).toEqual(["error", "error"]);
+    expect((await capture.logRecords()).map((record) => [record.body, record.attributes["error.type"], record.spanContext?.spanId])).toEqual([
+      ["the example gate: GET /repos/{owner}/{repo}/pulls/{number} failed (TypeError)", "TypeError", first?.spanContext().spanId],
+      ["the example gate: GET /repos/{owner}/{repo}/pulls/{number} failed (Error)", "Error", second?.spanContext().spanId],
+    ]);
+  });
+
+  it("gives the result of the call also when the writer of the caller throws, and ends the span one time", async () => {
+    const own = outsideCalls({ ...NAMES, warn: () => { throw new Error("the writer is broken"); } });
+    expect(await own.tracedCall(read, async () => answer(4))).toEqual(answer(4));
+    expect(own.tracedCallSync(read, () => answer(4))).toEqual(answer(4));
+    await expect(own.tracedCall(read, () => Promise.reject(new Error("the call is broken")))).rejects.toThrow("the call is broken");
+    const spans = await capture.spans();
+    expect(spans.map((span) => span.events.at(-1)?.attributes?.["exception.message"])).toEqual(["the writer is broken", "the writer is broken", "the writer is broken"]);
+    expect(spans.map((span) => span.attributes["error.type"])).toEqual(["exit_4", "exit_4", "Error"]);
+    expect((await capture.metricPoints()).filter((point) => point.name === "example.call.duration")).toHaveLength(1);
   });
 
   it("gives the record of a failed call to the writer of the caller, in place of the default", async () => {

@@ -1,3 +1,5 @@
+import { seedOf } from "@mark1russell7/rigor-generators";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { cronSlots, cronVersions, versionsFromAnswer, versionsOf, versionsQuery } from "./cron-history.js";
 import { cronTimes } from "./scheduled-runs.js";
@@ -44,6 +46,18 @@ describe("the cron in force at each time", () => {
     const second = slots.filter((s) => s.at >= change);
     expect(second[0]).toEqual({ at: change, settle: true });
     expect(second[1]).toEqual({ at: change + D, settle: false });
+  });
+
+  it("does not settle the version that came less than one settle time before t0", () => {
+    const v = versionsOf([{ sha: sha("d"), at: t0 - 10 * 60_000, text: yaml("20 * * * *") }]);
+    expect(cronSlots(v, t0, t0 + H)).toEqual([{ at: t0 + 20 * 60_000, settle: false }]);
+  });
+
+  it("reads each version as a document with the parser of the caller", () => {
+    const text = "on: { schedule: [{ cron: '0 6 * * *' }] }\n";
+    const commit = { sha: sha("d"), at: t0 - D, text };
+    expect(versionsOf([commit])[0]?.lines).toEqual([]);
+    expect(versionsOf([commit], { parse: () => ({ on: { schedule: [{ cron: "0 6 * * *" }] } }) })[0]?.lines).toEqual(["0 6 * * *"]);
   });
 
   it("merges equal cron lines, counts a repeated commit once, and ends the slots at a deleted file", () => {
@@ -93,6 +107,55 @@ describe("the cron in force at each time", () => {
   it("names a missing answer apart from a missing repository", () => {
     expect(versionsFromAnswer(["o/a w.yml"], null)).toEqual({ "o/a w.yml": { error: "graphql no answer" } });
     expect(versionsFromAnswer(["o/a w.yml"], { data: { k0: null } })).toEqual({ "o/a w.yml": { error: "graphql no repository" } });
+  });
+
+  it("takes the newest of two commits of one second as the one in force, for each order of the times", () => {
+    const hourOf = (i: number): string => `0 ${i % 24} * * *`;
+    // The steps are whole seconds, so many commits have the time of the commit before them.
+    fc.assert(fc.property(fc.array(fc.integer({ min: 0, max: 2 }), { minLength: 1, maxLength: 20 }), fc.nat(), (steps, cut) => {
+      let at = t0;
+      const oldestFirst = steps.map((step, i) => {
+        at += step * 1000;
+        return { oid: String(i).padStart(40, "0"), committedDate: new Date(at).toISOString(), file: { object: { text: yaml(hourOf(i)) } } };
+      });
+      // GitHub gives each history with the newest commit first. The one commit before the window comes in its own list.
+      const first = cut % (oldestFirst.length + 1) === 0 ? 0 : 1;
+      const before = oldestFirst.slice(0, first);
+      const within = oldestFirst.slice(first).reverse();
+      const answer = { data: { k0: { defaultBranchRef: { name: "main", target: { within: { nodes: within }, before: { nodes: before } } } } } };
+      const read = versionsFromAnswer(["o/r w.yml"], answer)["o/r w.yml"];
+      if (read === undefined || "error" in read) throw new Error("no read");
+      expect(read.versions.flatMap((version) => version.lines)).toEqual(steps.map((_, i) => hourOf(i)));
+    }), { seed: seedOf("cron-history-equal-times") });
+  });
+
+  it("splits a key at its first space, so the name of a file can have a space", () => {
+    expect(versionsQuery(["o/r my checks.yml"], t0, t1)).toContain('history(path: ".github/workflows/my checks.yml"');
+  });
+
+  it("gives the cause of an answer with no data to each key", () => {
+    const keys = ["o/a w.yml", "o/b w.yml"];
+    const gone = { data: null, errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] };
+    expect(versionsFromAnswer(keys, gone)).toEqual({ "o/a w.yml": { error: "graphql RATE_LIMITED" }, "o/b w.yml": { error: "graphql RATE_LIMITED" } });
+    expect(versionsFromAnswer(["o/a w.yml"], { errors: [{ message: "Something went wrong\nwhile executing your query" }] })).toEqual({ "o/a w.yml": { error: "graphql Something went wrong while executing your query" } });
+    // The error of one key is not the cause of another key.
+    const one = { data: { k0: null, k1: null }, errors: [{ type: "NOT_FOUND", path: ["k0"] }] };
+    expect(versionsFromAnswer(keys, one)).toEqual({ "o/a w.yml": { error: "graphql NOT_FOUND" }, "o/b w.yml": { error: "graphql no repository" } });
+  });
+
+  it("gives an error, and no version with no lines, for a file that the answer gives only in part", () => {
+    const history = { nodes: [{ oid: sha("a"), committedDate: new Date(t0).toISOString(), file: null }] };
+    const data = { k0: { defaultBranchRef: { name: "main", target: { within: history, before: { nodes: [] } } } } };
+    const path = ["k0", "defaultBranchRef", "target", "within", "nodes", 0, "file", "object"];
+    expect(versionsFromAnswer(["o/a w.yml"], { data, errors: [{ type: "INTERNAL", path }] })).toEqual({ "o/a w.yml": { error: "graphql INTERNAL" } });
+    expect(versionsFromAnswer(["o/a w.yml"], { data, errors: [{ path }] })).toEqual({ "o/a w.yml": { error: "graphql a part of the answer is missing" } });
+    // With no error, the file is not there at the commit.
+    expect(versionsFromAnswer(["o/a w.yml"], { data })).toMatchObject({ "o/a w.yml": { versions: [{ lines: [] }] } });
+  });
+
+  it("refuses a batch that is not a whole number of 1 or more", async () => {
+    const gql = async () => ({ data: {} });
+    for (const batch of [0, -1, 1.5, Number.NaN]) await expect(cronVersions(gql, ["o/a w.yml"], t0, t1, { batch }), String(batch)).rejects.toThrow(RangeError);
   });
 
   it("quotes each name and path in the query, so a name cannot break out of its string", () => {

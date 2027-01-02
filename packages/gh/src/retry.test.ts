@@ -226,6 +226,25 @@ describe("the telemetry of a read", () => {
   });
 });
 
+describe("the fault of an error of the procedures", () => {
+  it("is a time limit when the time limit stopped gh, although its exit code is 1", () => {
+    for (const stderr of ["", "half of a warning", "HTTP 404"]) {
+      const fault = faultOfError(new GhError("gh failed", 1, stderr, { timedOut: true, timeLimitMs: 20 }));
+      expect(fault).toEqual({ kind: "timeout", text: "the time limit of 20 ms stopped gh", away: true });
+    }
+    expect(faultOfError(new GhError("gh failed", 1, "HTTP 404", {}))?.kind).toBe("client-error");
+  });
+});
+
+describe("the count of the tries", () => {
+  it.each([Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY])("refuses %s, and starts no read", async (tries) => {
+    let reads = 0;
+    const read = async () => (reads += 1);
+    await expect(retryRead(["api", "repos/o/r"], read, { policy: { ...RETRY_DEFAULTS, tries } })).rejects.toThrow(RangeError);
+    expect(reads).toBe(0);
+  });
+});
+
 describe("gh.api with tries", () => {
   function fake(results: readonly FakeShellResult[]) {
     const shell = fakeShell((_input, index) => results[index] ?? {});

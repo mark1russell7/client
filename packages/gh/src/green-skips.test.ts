@@ -128,6 +128,10 @@ describe("greenSkipOf", () => {
     expect(greenSkipOf(run("success"), [job("eval", "skipped"), job("CI OK", "success")])).toEqual({ skipped: ["eval"], noneRan: true });
   });
 
+  it.each(["failure", "cancelled", "timed_out", "neutral", null])("counts a job with the conclusion %s as work, because a green run can have a job that fails and continues", (conclusion) => {
+    expect(greenSkipOf(run("success"), [job("lint", conclusion), job("eval", "skipped")])).toEqual({ skipped: ["eval"], noneRan: false });
+  });
+
   it("leaves a skipped gate job to the gate summary", () => {
     expect(greenSkipOf(run("success"), [job("build", "success"), job("CI OK", "skipped")])).toBeNull();
   });
@@ -154,7 +158,7 @@ describe("greenSkipOf", () => {
           if (expected.length === 0) expect(found).toBeNull();
           else {
             expect(found?.skipped).toEqual(expected);
-            expect(found?.noneRan).toBe(!jobs.some((j) => j.conclusion === "success"));
+            expect(found?.noneRan).toBe(!jobs.some((j) => j.conclusion !== "skipped"));
           }
         }),
         { seed, numRuns: 150 },
@@ -236,6 +240,11 @@ describe("countGreenSkips", () => {
     expect(count.noneRanRuns).toBe(12 + 1);
   });
 
+  it("gives the streak of the case, and tells when the case gave no streak", () => {
+    expect(countGreenSkips([caseOf("one", "a.yml", EVAL_YML, 3, { streak: 2 })]).rows[0]).toMatchObject({ greenSkips: 3, streak: 2, streakKnown: true });
+    expect(count.rows[0]).toMatchObject({ streak: 1, streakKnown: false });
+  });
+
   it("sorts the rows with the most skips first", () => {
     expect(count.rows.map((r) => r.greenSkips)).toEqual([23, 2]);
   });
@@ -247,6 +256,15 @@ describe("skipSummaryText", () => {
     expect(text).toContain("`eval` was skipped. Reason: no release in the window of this run");
     expect(text).toContain("`deploy` was skipped. Reason: the workflow gave none.");
     expect(text).toContain("This run is green");
+  });
+
+  it("gives one line of plain text for each job, also for a name and a reason with the signs of Markdown", () => {
+    const text = skipSummaryText([{ job: "test (`a`)\n# b", reason: "x\n### <img src=y> [z](https://example.com)" }, { job: "two\nlines" }]);
+    expect(text.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- test \\(\\`a\\`\\) \\# b was skipped. Reason: x \\#\\#\\# \\<img src\\=y\\> \\[z\\]\\(https\\:\\/\\/example\\.com\\)",
+      "- `two lines` was skipped. Reason: the workflow gave none.",
+    ]);
+    expect(text.split("\n").filter((line) => line.startsWith("#"))).toEqual(["### Skipped jobs"]);
   });
 
   it("has no skip list for a run that skipped nothing", () => {

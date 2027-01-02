@@ -2,9 +2,12 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { childBody, childCreateArgs, childrenOf, commandText, moveBaseArgs, openPrListArgs, parentLine, parentOf, parseOpenPrs, parseParent, retargetPlan, STACK_READ_LIMIT, stackDepth, stackLines, stackTrees, type StackRow } from "./stack.js";
+import { childBody, childCreateArgs, childrenOf, commandText, moveBaseArgs, openPrListArgs, parentLine, parentOf, parseOpenPrs, parseParent, parentViewArgs, retargetPlan, STACK_READ_LIMIT, stackDepth, stackLines, stackTrees, type StackRow } from "./stack.js";
 
 const row = (number: number, headRefName: string, baseRefName = "main", extra: Partial<StackRow> = {}): StackRow => ({ number, headRefName, baseRefName, title: `t${number}`, isDraft: false, isCrossRepository: false, ...extra });
+/** This function gives the fields of `--json` only, as gh does: the other fields of the row are not in its answer. */
+const fieldsAsked = (args: readonly string[], full: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  Object.fromEntries((args[args.indexOf("--json") + 1] ?? "").split(",").flatMap((field) => (field in full ? [[field, full[field]]] : [])));
 // 902 and 907 are stacked on 901, and 903 is stacked on 902.
 const ROWS = [row(901, "serves"), row(902, "kit", "serves"), row(903, "more", "kit"), row(905, "width"), row(907, "kit-two", "serves")];
 
@@ -34,6 +37,14 @@ describe("the stacks of the open PRs", () => {
     expect(parentOf(ROWS, "kit")?.number).toBe(902);
   });
 
+  it("gives each PR of a cycle of bases one time, also when a branch has two PRs", () => {
+    const numbers = (rows: readonly StackRow[]): number[] => stackLines(stackTrees(rows)).map((line) => Number(/#(\d+)/.exec(line)?.[1]));
+    const cycle = [row(3, "b", "a"), row(2, "a", "b"), row(4, "c", "b"), row(9, "x")];
+    expect(numbers(cycle)).toEqual([9, 2, 3, 4]);
+    expect(numbers([row(1, "a", "a")])).toEqual([1]);
+    expect(numbers([row(1, "a"), row(2, "a", "a"), row(3, "b", "a")])).toHaveLength(3);
+  });
+
   it("gives the depth of a branch in its stack", () => {
     expect(stackDepth(ROWS, "width")).toBe(1);
     expect(stackDepth(ROWS, "kit")).toBe(2);
@@ -42,13 +53,24 @@ describe("the stacks of the open PRs", () => {
   });
 
   it("reads the list of gh, and gives a problem for text that is no list, or a list full to its cap", () => {
-    expect(parseOpenPrs(JSON.stringify([{ number: 1, headRefName: "a", baseRefName: "main", title: "x", isDraft: true, isCrossRepository: false }, { number: "bad" }]))).toEqual({ rows: [row(1, "a", "main", { title: "x", isDraft: true })] });
+    const good = { number: 1, headRefName: "a", baseRefName: "main", title: "x", isDraft: true, isCrossRepository: false };
+    expect(parseOpenPrs(JSON.stringify([good]))).toEqual({ rows: [row(1, "a", "main", { title: "x", isDraft: true })] });
+    // A row with a hole is no read: its children become stacks of their own with no word.
+    for (const bad of [{ number: "bad" }, { ...good, headRefName: undefined }, { ...good, baseRefName: null }, null, 1]) {
+      expect(parseOpenPrs(JSON.stringify([good, bad]))).toEqual({ problem: "gh pr list gave a row with no number or no branches (row 2)" });
+    }
     expect(parseOpenPrs("nope")).toEqual({ problem: "gh pr list gave an answer that is not JSON" });
     expect(parseOpenPrs("{}")).toEqual({ problem: "gh pr list gave no list" });
     const full = JSON.stringify(Array.from({ length: STACK_READ_LIMIT }, (_, i) => ({ number: i + 1, headRefName: `b${i}`, baseRefName: "main" })));
     expect(parseOpenPrs(full)).toEqual({ problem: `gh pr list gave ${STACK_READ_LIMIT} open PRs, its cap: the list can be cut` });
     expect(openPrListArgs("o/r").slice(0, 4)).toEqual(["pr", "list", "-R", "o/r"]);
     expect(openPrListArgs(undefined)).not.toContain("-R");
+  });
+
+  it("asks gh for each field that the reader needs", () => {
+    const full = { number: 1, headRefName: "a", baseRefName: "b", title: "x", isDraft: true, isCrossRepository: true, state: "MERGED", headRefOid: "c".repeat(40), body: "not asked" };
+    expect(parseOpenPrs(JSON.stringify([fieldsAsked(openPrListArgs("o/r"), full)]))).toEqual({ rows: [row(1, "a", "b", { title: "x", isDraft: true, isCrossRepository: true })] });
+    expect(parseParent(JSON.stringify(fieldsAsked(parentViewArgs("o/r", "1"), full)))).toEqual({ parent: { number: 1, state: "MERGED", headRefName: "a", baseRefName: "b", headRefOid: "c".repeat(40) } });
   });
 });
 
@@ -70,6 +92,13 @@ describe("the plan after the parent merges", () => {
     // A parent closed with no merge: its commits are not on the base, so nothing to rebase.
     expect(retargetPlan(ROWS, { ...parent, state: "CLOSED" }).every((s) => s.rebase === null)).toBe(true);
     expect(retargetPlan([row(905, "width")], parent)).toEqual([]);
+  });
+
+  it("gives no rebase and no push for a child of a fork, with the reason", () => {
+    const rows = [...ROWS, row(908, "patch-1", "serves", { isCrossRepository: true })];
+    const step = retargetPlan(rows, parent, "o/r").find((s) => s.number === 908);
+    expect(step).toEqual({ number: 908, branch: "patch-1", move: ["pr", "edit", "908", "-R", "o/r", "--base", "main"], rebase: null, push: null, reason: "the branch is in a fork: its owner does the rebase" });
+    expect(retargetPlan(rows, { ...parent, state: "OPEN" }).map((s) => "reason" in s)).toEqual([false, false, false]);
   });
 
   it("reads the parent PR of gh pr view, and writes the body and the arguments of a child", () => {

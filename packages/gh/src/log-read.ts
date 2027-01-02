@@ -58,8 +58,26 @@ export interface GhLogAnswer {
   readonly stderr?: string | undefined;
 }
 
-/** This function reads one log with a start of `gh` that gives its exit code. It gives the last answer of `gh`, also a failed one. */
+/**
+ * This function is `ghLogReader` for a start of `gh` that gives its exit code and does not throw. The reader gives the last answer of `gh`,
+ * also a failed one.
+ */
+export function ghLogAnswers<A extends GhLogAnswer>(start: (args: readonly string[]) => Promise<A>): (args: readonly string[]) => Promise<A> {
+  let escapes = false;
+  return async (args) => {
+    if (!escapes) {
+      const answer = await start(args);
+      if (answer.code === 0 || answer.stderr?.includes(GH_ESCAPES) !== true) return answer;
+      escapes = true;
+    }
+    return start([...args, GH_ESCAPES]);
+  };
+}
+
+/**
+ * This function reads one log with a start of `gh` that gives its exit code. It has no memory: each call first asks with no option. For two
+ * logs or more, use the reader of `ghLogAnswers`.
+ */
 export async function ghLogAnswer<A extends GhLogAnswer>(start: (args: readonly string[]) => Promise<A>, args: readonly string[]): Promise<A> {
-  const answer = await start(args);
-  return answer.code !== 0 && answer.stderr?.includes(GH_ESCAPES) === true ? start([...args, GH_ESCAPES]) : answer;
+  return ghLogAnswers(start)(args);
 }

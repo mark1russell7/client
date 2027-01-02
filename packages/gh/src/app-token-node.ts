@@ -14,7 +14,7 @@ export const APP_JWT_MAX_SECONDS = 600;
 
 /** The input of `signAppJwt`. */
 export interface AppJwtInput {
-  /** This text is the client id of the App, for example `Iv23li...`, or the id of the App. */
+  /** This text is the client id of the App, for example `Iv23li...` or `Iv1.0123...`, or the id of the App. */
   readonly issuer: string;
   /** This text is the private key of the App in PEM form. */
   readonly privateKeyPem: string;
@@ -36,8 +36,8 @@ export interface AppJwtClaims {
 
 /** The issue time is 60 seconds in the past, as GitHub recommends. */
 const BACKDATE_SECONDS = 60;
-/** An issuer: a client id or the id of an App. */
-const ISSUER = /^[A-Za-z0-9]{1,64}$/;
+/** An issuer: a client id or the id of an App. The client id of an older App starts with `Iv1.`, and a later client id has no dot. */
+const ISSUER = /^(?:Iv1\.)?[A-Za-z0-9]{1,64}$/;
 
 /**
  * This function gives the claims of a JWT of an App.

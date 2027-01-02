@@ -9,7 +9,7 @@ import { z } from "zod";
 import { greenSkipOf, longestSkipStreak } from "../../../green-skips.js";
 import type { GhRunSkipsInput, GhRunSkipsOutput } from "../../../types.js";
 import { ghApi } from "../api.js";
-import { ghArg, ghJson, listArgs, repoArgs } from "../shared.js";
+import { ghArg, ghJson, repoArgs } from "../shared.js";
 
 /** The runs of one call when the input gives no count. */
 const DEFAULT_RUNS = 20;
@@ -23,7 +23,7 @@ const JOBS = z.array(z.object({ jobs: z.array(z.object({ name: z.string(), concl
  */
 export async function ghRunSkips(input: GhRunSkipsInput, ctx: ProcedureContext): Promise<GhRunSkipsOutput> {
   const { workflow, branch, limit, ...common } = input;
-  const args = ["run", "list", "--workflow", ghArg("workflow", workflow), "--status", "success", "--json", "databaseId,conclusion,createdAt,event", ...listArgs({ limit: limit ?? DEFAULT_RUNS }), ...repoArgs(input)];
+  const args = ["run", "list", "--workflow", ghArg("workflow", workflow), "--status", "success", "--json", "databaseId,conclusion,createdAt,event", "--limit", String(limit ?? DEFAULT_RUNS), ...repoArgs(input)];
   if (branch !== undefined) args.push("--branch", ghArg("branch", branch));
   const runs = RUNS.parse(await ghJson<unknown>(args, input, ctx));
   const skips: GhRunSkipsOutput["skips"] = [];

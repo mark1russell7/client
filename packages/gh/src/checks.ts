@@ -115,16 +115,27 @@ const upper = (value: unknown): string | undefined => (typeof value === "string"
 const isStatusContext = (c: RollupCheck): boolean => c.__typename === "StatusContext" || (c["status"] === undefined && (typeof c["context"] === "string" || c["state"] !== undefined));
 
 /** The state of one check: pass, fail, open, or undefined when the reader does not know its state. */
-function stateOf(c: RollupCheck): "pass" | "fail" | "open" | undefined {
-  if (isStatusContext(c)) {
-    const state = upper(c["state"]) ?? "";
-    return STATUS_PASS.has(state) ? "pass" : STATUS_FAIL.has(state) ? "fail" : STATUS_OPEN.has(state) ? "open" : undefined;
-  }
+type CheckWord = "pass" | "fail" | "open" | undefined;
+
+/** The state of a commit status. */
+function statusWord(value: unknown): CheckWord {
+  const state = upper(value) ?? "";
+  return STATUS_PASS.has(state) ? "pass" : STATUS_FAIL.has(state) ? "fail" : STATUS_OPEN.has(state) ? "open" : undefined;
+}
+
+/** The state of a complete check run. */
+function conclusionWord(value: unknown): CheckWord {
+  const conclusion = upper(value) ?? "";
+  return CHECK_PASS.has(conclusion) ? "pass" : CHECK_FAIL.has(conclusion) ? "fail" : undefined;
+}
+
+/** The state of one entry of a `statusCheckRollup` of `gh`. */
+function stateOf(c: RollupCheck): CheckWord {
+  if (isStatusContext(c)) return statusWord(c["state"]);
   const status = upper(c["status"]);
   if (status === undefined) return undefined;
   if (status !== "COMPLETED") return CHECK_OPEN.has(status) ? "open" : undefined;
-  const conclusion = upper(c["conclusion"]) ?? "";
-  return CHECK_PASS.has(conclusion) ? "pass" : CHECK_FAIL.has(conclusion) ? "fail" : undefined;
+  return conclusionWord(c["conclusion"]);
 }
 
 /**
@@ -166,32 +177,47 @@ export interface RollupContext {
   createdAt?: string | null;
 }
 
-const BAD: ReadonlySet<string> = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
-const OK: ReadonlySet<string> = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
+/** The state of one check of a GraphQL rollup, with the words of `checkVerdict`. A check run with no conclusion is not complete. */
+function contextWord(c: RollupContext): CheckWord {
+  if (c.conclusion === undefined && c.state !== undefined) return statusWord(c.state);
+  return c.conclusion ? conclusionWord(c.conclusion) : "open";
+}
+
+/** The time of a check, in ms. A check that is open and has no time waits for a runner, so it is the newest. Each other check with no time is the oldest. */
+function contextAt(c: RollupContext): number {
+  return timeOf(c.startedAt) ?? timeOf(c.createdAt) ?? (contextWord(c) === "open" ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+}
 
 /**
  * This function gives the state of the checks of a commit from the newest run of each check name. A later run replaces
  * an earlier run of the same name. So a cancelled run is not red when a later run passed. The rollup state of GitHub
- * counts each run, and gives FAILURE there. The state is FAILURE, PENDING, SUCCESS or
- * NONE. The list `failed` gives the names of the red checks.
+ * counts each run, and gives FAILURE there. Of two runs with the same time, the later entry stays.
+ *
+ * The state is FAILURE, UNREAD, PENDING, SUCCESS or NONE. UNREAD tells that a check is null, or that its conclusion or its state is
+ * a word that the function does not know. Only FAILURE is stronger. The list `failed` gives the names of the red checks.
  */
-export function newestState(contexts: readonly RollupContext[]): { state: string; failed: string[] } {
+export function newestState(contexts: readonly (RollupContext | null)[]): { state: string; failed: string[] } {
+  if (contexts.length === 0) return { state: "NONE", failed: [] };
   const newest = new Map<string, RollupContext>();
+  let unread = false;
   for (const c of contexts) {
+    if (c === null) {
+      unread = true;
+      continue;
+    }
     const key = c.name ?? c.context ?? "?";
-    const at = c.startedAt ?? c.createdAt ?? "";
     const old = newest.get(key);
-    if (!old || at >= (old.startedAt ?? old.createdAt ?? "")) newest.set(key, c);
+    if (!old || contextAt(c) >= contextAt(old)) newest.set(key, c);
   }
-  if (newest.size === 0) return { state: "NONE", failed: [] };
   const failed: string[] = [];
   let pending = false;
   for (const [key, c] of newest) {
-    const v = c.conclusion ?? c.state ?? "";
-    if (BAD.has(v)) failed.push(key);
-    else if (!OK.has(v)) pending = true;
+    const word = contextWord(c);
+    if (word === "fail") failed.push(key);
+    else if (word === undefined) unread = true;
+    else if (word === "open") pending = true;
   }
-  return { state: failed.length > 0 ? "FAILURE" : pending ? "PENDING" : "SUCCESS", failed };
+  return { state: failed.length > 0 ? "FAILURE" : unread ? "UNREAD" : pending ? "PENDING" : "SUCCESS", failed };
 }
 
 /** The status check rollup of the head commit of a PR: its state, and one page of its contexts with their count. */
@@ -208,7 +234,7 @@ export const ROLLUP_SELECTION: string = "statusCheckRollup { state contexts(firs
 
 /**
  * This function gives the state of a rollup with newestState. A rollup with more contexts than its page is no read: a red
- * check past the cut does not count. Then the state is UNREAD with no failed names, so the PR waits.
+ * check past the cut does not count. Then the state is UNREAD with no failed names, so the PR waits. A null check also gives UNREAD.
  */
 export function rollupState(roll: StateRollup | null | undefined): { state: string; failed: string[] } {
   if (!roll) return { state: "NONE", failed: [] };

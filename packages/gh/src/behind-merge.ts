@@ -37,13 +37,14 @@ export interface BehindMergePolicy {
 }
 
 /**
- * The default policy. The blocked files are the files that change an install of npm or pnpm, and the workflow files.
+ * The default policy. The blocked files are the files that change an install of npm or pnpm, the workflow files
+ * and the files of the composite actions that a workflow uses.
  * Each wait between two reads of the mergeable state is 10 seconds.
  */
 export const BEHIND_MERGE_DEFAULTS: BehindMergePolicy = {
   maxBaseAgeHours: 24,
   blockedNames: ["package.json", "pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", ".npmrc", "pnpm-workspace.yaml"],
-  blockedFolders: [".github/workflows/"],
+  blockedFolders: [".github/workflows/", ".github/actions/"],
   mergeableReads: 5,
   mergeableBackoff: { base: 10_000, factor: 1 },
   backstopDays: 7,
@@ -53,7 +54,7 @@ export const BEHIND_MERGE_DEFAULTS: BehindMergePolicy = {
 export interface BehindMergeFacts {
   /** This count is the commits of the base branch that are not in the branch. The reason tells it, but it is no limit. */
   readonly behind: number;
-  /** This number is the hours from the commit of the merge base to the read. Null: GitHub gave no time. */
+  /** This number is the hours from the commit of the merge base to the read. Null, or a value that is not finite: GitHub gave no time. */
   readonly baseAgeHours: number | null;
   /** These files are the changes of the base branch since the merge base. Null: the read failed. Undefined: not read. */
   readonly mainFiles?: readonly string[] | null | undefined;
@@ -65,18 +66,22 @@ export interface BehindMergeFacts {
   readonly testMergeCurrent?: boolean | null | undefined;
 }
 
+/** The codes of the decisions of the rule. Only `behind-merge` merges. */
+export const BEHIND_MERGE_CODES = [
+  "behind-merge",
+  "base-age-no-read",
+  "too-old",
+  "main-files-no-read",
+  "main-files-cut",
+  "blocked-file",
+  "mergeable-unknown",
+  "not-mergeable",
+  "test-merge-no-read",
+  "test-merge-stale",
+] as const;
+
 /** The code of a decision of the rule. Only `behind-merge` merges. */
-export type BehindMergeCode =
-  | "behind-merge"
-  | "base-age-no-read"
-  | "too-old"
-  | "main-files-no-read"
-  | "main-files-cut"
-  | "blocked-file"
-  | "mergeable-unknown"
-  | "not-mergeable"
-  | "test-merge-no-read"
-  | "test-merge-stale";
+export type BehindMergeCode = (typeof BEHIND_MERGE_CODES)[number];
 
 /** A decision of the rule. `files` names at most 5 blocked files of the commits behind. */
 export interface BehindMergeVerdict {
@@ -111,8 +116,8 @@ function refused(code: BehindMergeCode, reason: string, files?: readonly string[
  * reads the next fact. The order of the facts: the age of the merge base, the files, the mergeable state, the test merge.
  */
 export function behindMerge(policy: BehindMergePolicy, f: BehindMergeFacts): BehindMergeVerdict | null {
-  if (f.baseAgeHours === null) return refused("base-age-no-read", "GitHub gave no commit time of the merge base");
-  if (f.baseAgeHours > policy.maxBaseAgeHours) {
+  if (f.baseAgeHours === null || !Number.isFinite(f.baseAgeHours)) return refused("base-age-no-read", "GitHub gave no commit time of the merge base");
+  if (!(f.baseAgeHours <= policy.maxBaseAgeHours)) {
     return refused("too-old", `its merge base is ${f.baseAgeHours.toFixed(1)} hours old, more than ${policy.maxBaseAgeHours}`);
   }
   if (f.mainFiles === undefined) return null;

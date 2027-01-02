@@ -7,7 +7,7 @@
 import type { ProcedureContext } from "@procedures/client";
 import { pullKey, readPullCommits } from "../../../states.js";
 import type { GhPrCommitsInput, GhPrCommitsOutput } from "../../../types.js";
-import { ghApi } from "../api.js";
+import { ghGraphqlBody } from "../graphql.js";
 import { GhError } from "../shared.js";
 
 /**
@@ -16,9 +16,7 @@ import { GhError } from "../shared.js";
  */
 export async function ghPrCommits(input: GhPrCommitsInput, ctx: ProcedureContext): Promise<GhPrCommitsOutput> {
   const pull = { repo: input.repo, number: input.pr };
-  const send = async (query: string): Promise<unknown> =>
-    (await ghApi({ endpoint: "graphql", method: "POST", fields: { query }, cwd: input.cwd, timeoutMs: input.timeoutMs }, ctx)).data;
-  const read = (await readPullCommits([pull], send, input.last)).get(pullKey(pull));
+  const read = (await readPullCommits([pull], (query) => ghGraphqlBody(query, input, ctx), input.last)).get(pullKey(pull));
   if (read === "missing") throw new GhError(`gh pr commits: GitHub does not find ${pullKey(pull)}`, 1, "");
   if (!read) throw new GhError(`gh pr commits: the answer has no full list of the commits of ${pullKey(pull)}`, 1, "");
   return { total: read.total, commits: [...read.commits] };

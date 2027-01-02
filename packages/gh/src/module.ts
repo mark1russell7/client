@@ -12,7 +12,7 @@
  */
 
 import * as z from "zod";
-import { definePackage, pathToKey, type AnyProcedure, type Effects, type FsRootRules, type ProcedureModule, createProcedure, type PackageDefinition } from "@procedures/client";
+import { definePackage, type AnyProcedure, type Effects, type FsRootRules, type ProcedureModule, createProcedure, type PackageDefinition } from "@procedures/client";
 import shellModule from "@procedures/shell/module";
 import { ghPrList } from "./procedures/gh/pr/list.js";
 import { ghPrView } from "./procedures/gh/pr/view.js";
@@ -33,6 +33,8 @@ import { ghWorkflowSchedule } from "./procedures/gh/workflow/schedule.js";
 import { PULL_COMMITS_MAX } from "./states.js";
 import { ghPrCreate } from "./procedures/gh/pr/create.js";
 import { ghPrMergeable } from "./procedures/gh/pr/mergeable.js";
+import { ghPrBehind } from "./procedures/gh/pr/behind.js";
+import { BEHIND_MERGE_CODES } from "./behind-merge.js";
 import { ghCommitPulls } from "./procedures/gh/commit/pulls.js";
 import { ghCommitRollup } from "./procedures/gh/commit/rollup.js";
 import { ghCommitChecks } from "./procedures/gh/commit/checks.js";
@@ -54,6 +56,7 @@ import { ghRunDownload } from "./procedures/gh/run/download.js";
 import { ghRunLog } from "./procedures/gh/run/log.js";
 import { ghFaultKind } from "./procedures/gh/fault/kind.js";
 import { READ_FAULT_KINDS } from "./read-fault.js";
+import { COMMIT_PATTERN, FULL_COMMIT_PATTERN, LOGIN_PATTERN, REPO_PATTERN } from "./ref-patterns.js";
 import { ghRunMerged } from "./procedures/gh/run/merged.js";
 import { ghRunTests } from "./procedures/gh/run/tests.js";
 import { ghRunWaiting } from "./procedures/gh/run/waiting.js";
@@ -86,7 +89,7 @@ const IN_A_ROOT: FsRootRules = { cwd: "cwd" };
 const DOWNLOAD_IN_A_ROOT: FsRootRules = { cwd: "cwd", names: ["dir"] };
 
 const common = {
-  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, "owner/name").optional().describe("The repository as owner/name (default: the repository of the folder)"),
+  repo: z.string().regex(REPO_PATTERN, "owner/name").optional().describe("The repository as owner/name (default: the repository of the folder)"),
   cwd: z.string().optional().describe("The folder where gh runs"),
   timeoutMs: z.number().int().min(1).optional().describe("The time limit of the command, in milliseconds"),
 };
@@ -101,7 +104,7 @@ const late = {
 };
 /** The input of a read of an account: it names no repository. */
 const account = { cwd: common.cwd, timeoutMs: common.timeoutMs };
-const login = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/, "a login of GitHub").optional();
+const login = z.string().regex(LOGIN_PATTERN, "a login of GitHub").optional();
 /** The output of a read that GitHub answers late: the reads, and the incident that explains a late fact. */
 const lateOutput = {
   reads: z.number().describe("The reads that the procedure made"),
@@ -118,26 +121,58 @@ const lateOutput = {
 const LATE_STATES = "not-yet: the time limit is not over. incident: GitHub has an incident. unknown: GitHub gave no answer. None of them is a no";
 const limit = z.number().int().min(1).max(1000).optional().describe("The most items (default 30)");
 const list = z.object({ items: z.array(z.record(z.string(), z.unknown())).describe("The JSON objects that gh gives") });
+const cut = z.boolean().describe("True when GitHub has more items than the limit of the call");
+/** The output of a list that the limit of the call can cut. */
+const cutList = list.extend({ cut });
+/** A workflow run: the fields that the procedures ask for. Each other field of gh passes as it is. */
+const runItem = z.looseObject({
+  databaseId: z.number().optional().describe("The id of the run"),
+  workflowName: z.string().optional().describe("The name of the workflow"),
+  displayTitle: z.string().optional().describe("The title of the run"),
+  headBranch: z.string().optional().describe("The branch of the run"),
+  headSha: z.string().optional().describe("The commit of the run"),
+  event: z.string().optional().describe("The event that started the run"),
+  status: z.string().optional().describe("The state, for example queued, in_progress or completed"),
+  conclusion: z.string().nullable().optional().describe("The conclusion, for example success or failure. It is an empty text while the run is open"),
+  url: z.string().optional().describe("The page of the run"),
+  createdAt: z.string().optional().describe("The time when GitHub made the run"),
+  updatedAt: z.string().optional().describe("The time of the last change"),
+  jobs: z.array(z.record(z.string(), z.unknown())).optional().describe("The jobs of the run. Only gh.run.view gives them"),
+});
 const item = z.object({ item: z.record(z.string(), z.unknown()).describe("The JSON object that gh gives") });
 const created = z.object({ url: z.string().describe("The URL of what gh made") });
 
-/** One procedure of this package. Each one runs gh through shell.run, and declares it. */
-function gh<I, O>(
+/** The context that a handler gets. */
+type Ctx = Parameters<typeof ghPrList>[1];
+
+/** This type is `T` with each optional field as a necessary one, at each depth. */
+type Whole<T> = T extends readonly (infer E)[] ? Whole<E>[] : T extends object ? { [K in keyof T]-?: Whole<Exclude<T[K], undefined>> } : T;
+
+/**
+ * This type is `unknown` when a schema and the type of a handler have the same fields. Without it, an optional field that only one of them
+ * has compiles, and the schema then drops the value of the field.
+ */
+type SameFields<Schema, Type> = [Whole<Schema>] extends [Whole<Type>] ? ([Whole<Type>] extends [Whole<Schema>] ? unknown : "the schema has a field that the type does not have") : "the type has a field that the schema does not have";
+
+/** One procedure of this package. Each one runs gh through shell.run, and declares it. A procedure that writes files gives its own rule of the root. */
+function gh<I, O, TI, TO>(
   path: string[],
   description: string,
   input: z.ZodType<I>,
   output: z.ZodType<O>,
   effects: Effects,
-  handler: (input: I, ctx: Parameters<typeof ghPrList>[1]) => Promise<O>,
+  handler: ((input: TI, ctx: Ctx) => Promise<TO>) & ((input: NoInfer<I>, ctx: Ctx) => Promise<NoInfer<O>>) & SameFields<NoInfer<I>, NoInfer<TI>> & SameFields<NoInfer<O>, NoInfer<TO>>,
   args: string[] = [],
+  fsRoot: FsRootRules = IN_A_ROOT,
 ): AnyProcedure {
+  const run: (input: I, ctx: Ctx) => Promise<O> = handler;
   return createProcedure()
     .path(path)
     .input(input)
     .output(output)
-    .meta({ description, args, shorts: {}, output: "json", effects, calls: ["shell.run"], fsRoot: pathToKey(path) === "gh.run.download" ? DOWNLOAD_IN_A_ROOT : IN_A_ROOT })
-    .handler(handler as never)
-    .build() as unknown as AnyProcedure;
+    .meta({ description, args, shorts: {}, output: "json", effects, calls: ["shell.run"], fsRoot })
+    .handler(run)
+    .build();
 }
 
 /** The procedure `gh.pr.ref`. It does not run gh, so it declares no call of shell.run. */
@@ -162,8 +197,8 @@ const prRef = createProcedure()
     }),
   )
   .meta({ description: "Read the ref of a pull request from a text, and write it in each form", args: ["text"], shorts: {}, output: "json", effects: PURE })
-  .handler(ghPrRef as never)
-  .build() as unknown as AnyProcedure;
+  .handler(ghPrRef)
+  .build();
 
 /** The procedure `gh.fault.kind`. It is a pure function of its input. */
 const faultKind = createProcedure()
@@ -188,8 +223,8 @@ const faultKind = createProcedure()
     }),
   )
   .meta({ description: "Tell why a gh or git command did not read from GitHub: a time limit, a rate limit, a 5xx or a 4xx status, no link or a cut answer", args: [], shorts: {}, output: "json", effects: PURE })
-  .handler(ghFaultKind as never)
-  .build() as unknown as AnyProcedure;
+  .handler(ghFaultKind)
+  .build();
 
 /** The procedure `gh.call.parse`. It reads the words of a command and does not run it, so it declares no call of shell.run. */
 const callParse = createProcedure()
@@ -213,8 +248,8 @@ const callParse = createProcedure()
     }),
   )
   .meta({ description: "Read the endpoint, the method and the fields from the words of a gh api command, and do not run it", args: [], shorts: {}, output: "json", effects: PURE })
-  .handler(ghCallParse as never)
-  .build() as unknown as AnyProcedure;
+  .handler(ghCallParse)
+  .build();
 
 /** The procedure `gh.workflow.faults`. It is a pure function of its input. */
 const workflowFaults = createProcedure()
@@ -234,9 +269,9 @@ const workflowFaults = createProcedure()
       faults: z.array(z.object({ rule: z.enum(["path", "lock", "paid"]).describe("The rule"), text: z.string().describe("The fault") })).describe("The faults. An empty list means that the file keeps the rules"),
     }),
   )
-  .meta({ description: "Find the faults of a GitHub Actions workflow file that cost runner minutes or let a gate pass by skip", args: ["text"], shorts: {}, output: "json", effects: PURE })
-  .handler(ghWorkflowFaults as never)
-  .build() as unknown as AnyProcedure;
+  .meta({ description: "Find the faults of a GitHub Actions workflow file that cost runner minutes or let a gate pass by skip. The rule paid reads each expression when @mark1russell7/conventions is installed", args: ["text"], shorts: {}, output: "json", effects: PURE })
+  .handler(ghWorkflowFaults)
+  .build();
 
 /** The procedure `gh.run.change`. It reads the environment, the event file and git of its own process, so it runs in a step of a workflow. */
 const runChange = createProcedure()
@@ -245,6 +280,13 @@ const runChange = createProcedure()
     z.object({
       cwd: z.string().optional().describe("The folder of the checkout, where git runs"),
       live: z.boolean().optional().describe("Read the body of now from the GitHub API with GH_TOKEN or GITHUB_TOKEN of the step"),
+      variables: z
+        .object({
+          pullRequest: z.string().min(1).describe("The variable with the path of a JSON file that has the number and the body of the pull request"),
+          base: z.string().min(1).describe("The variable with the tip of the base branch"),
+        })
+        .optional()
+        .describe("The names of the two variables of a dispatched run. The default is CONVENTIONS_PULL_REQUEST and CONVENTIONS_BASE"),
     }),
   )
   .output(
@@ -257,14 +299,15 @@ const runChange = createProcedure()
           dispatched: z.boolean().describe("True when the checkout is the head of the branch and not a merge commit"),
         })
         .optional()
-        .describe("The change (absent for a run with no pull request)"),
+        .describe("The change (absent for a run with no change to HEAD)"),
+      reason: z.enum(["no-run", "base-checkout", "merge-queue", "other-event"]).optional().describe("The reason that the run has no change"),
       source: z.enum(["live", "event"]).optional().describe("The source of the body"),
       note: z.string().optional().describe("The reason that a live read gives the body of the event"),
     }),
   )
   .meta({ description: "The pull request and the start of the diff that this run of GitHub Actions examines", args: [], shorts: {}, output: "json", effects: { reads: ["env", "fs", "network"], writes: [] }, fsRoot: { refuse: "it reads the event file that the environment of the host names" } })
-  .handler(ghRunChange as never)
-  .build() as unknown as AnyProcedure;
+  .handler(ghRunChange)
+  .build();
 
 const incident = z.object({
   name: z.string().describe("The name of the incident"),
@@ -285,8 +328,8 @@ const statusIncidents = createProcedure()
     }),
   )
   .meta({ description: "The recent incidents of GitHub from its status page, and the incident of now", args: [], shorts: {}, output: "json", effects: READS })
-  .handler(ghStatusIncidents as never)
-  .build() as unknown as AnyProcedure;
+  .handler(ghStatusIncidents)
+  .build();
 
 /** The file name of a workflow. It goes into a path of the API, so it has no separator. */
 const workflowFile = z.string().regex(/^[\w.-]+\.ya?ml$/, "a file name, for example ci.yml").describe("The file name of the workflow, for example ci.yml");
@@ -325,7 +368,7 @@ const procedures: AnyProcedure[] = [
       search: z.string().optional().describe("A search of GitHub"),
       limit,
     }),
-    list,
+    cutList,
     READS,
     ghPrList,
   ),
@@ -436,7 +479,7 @@ const procedures: AnyProcedure[] = [
     "The files that the most merged pull requests changed in a window. Such a file causes the most merge conflicts",
     z.object({
       ...common,
-      since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").optional().describe("The first day of the window (default: 7 days before now)"),
+      since: z.iso.date("a day that exists, as YYYY-MM-DD").optional().describe("The first day of the window (default: 7 days before now)"),
       base: z.string().optional().describe("Only the pull requests into this branch"),
       top: z.number().int().min(1).max(1000).optional().describe("The most rows (default 20)"),
       limit: z.number().int().min(0).optional().describe("The count above which a file is a hot spot (default 15)"),
@@ -489,9 +532,40 @@ const procedures: AnyProcedure[] = [
     ["pr"],
   ),
   gh(
+    ["gh", "pr", "behind"],
+    "Tell if a green pull request that is behind its base branch can merge with no new build. It merges nothing, and it does not read the checks of the head",
+    z.object({
+      ...common,
+      pr: z.number().int().min(1).describe("The number of the pull request"),
+      maxBaseAgeHours: z.number().positive().optional().describe("The most hours from the commit of the merge base to the read (default 24)"),
+      reads: z.number().int().min(1).max(60).optional().describe("The most reads of the mergeable state (default 5)"),
+      waitMs: z.number().int().min(0).max(600_000).optional().describe("The wait between two reads of the mergeable state, in milliseconds (default 10000)"),
+    }),
+    z.object({
+      pr: z.number().describe("The number of the pull request"),
+      head: z.string().describe("The head commit"),
+      base: z.string().describe("The base branch"),
+      ahead: z.number().nullable().describe("The commits of the head that are not in the base branch"),
+      behind: z.number().describe("The commits of the base branch that are not in the head"),
+      baseAgeHours: z.number().nullable().describe("The hours from the commit of the merge base to the read"),
+      verdict: z
+        .object({
+          merge: z.boolean().describe("True when the merge needs no new build"),
+          code: z.enum(BEHIND_MERGE_CODES).describe("The code of the decision"),
+          reason: z.string().describe("The reason"),
+          files: z.array(z.string()).describe("At most 5 files of the commits behind that stop the merge"),
+        })
+        .optional()
+        .describe("The decision (absent for a branch that is not behind)"),
+    }),
+    READS,
+    ghPrBehind,
+    ["pr"],
+  ),
+  gh(
     ["gh", "commit", "pulls"],
     "The pull requests of a commit. GitHub lists them some seconds after a push, so the procedure reads again until it has one",
-    z.object({ ...late, sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit") }),
+    z.object({ ...late, sha: z.string().regex(COMMIT_PATTERN, "the SHA of a commit").describe("The SHA of the commit") }),
     z.object({
       sha: z.string().describe("The SHA of the commit"),
       state: z.enum(["found", "not-yet", "incident", "unknown"]).describe(`found: the commit has a pull request. ${LATE_STATES}`),
@@ -515,7 +589,7 @@ const procedures: AnyProcedure[] = [
   gh(
     ["gh", "commit", "checks"],
     "The check runs of a commit. A new head has no check for some seconds, so the procedure reads again until it has one",
-    z.object({ ...late, sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit") }),
+    z.object({ ...late, sha: z.string().regex(COMMIT_PATTERN, "the SHA of a commit").describe("The SHA of the commit") }),
     z.object({
       sha: z.string().describe("The SHA of the commit"),
       state: z.enum(["found", "not-yet", "incident", "unknown"]).describe(`found: the commit has a check. ${LATE_STATES}`),
@@ -540,7 +614,7 @@ const procedures: AnyProcedure[] = [
     "The newest workflow run of a commit for an event. GitHub starts a run some seconds after a push, so the procedure reads again until it has one",
     z.object({
       ...late,
-      sha: z.string().regex(/^[0-9a-f]{40}$/i, "the full SHA of a commit").describe("The full SHA of the commit"),
+      sha: z.string().regex(FULL_COMMIT_PATTERN, "the full SHA of a commit").describe("The full SHA of the commit"),
       workflow: workflowFile.optional(),
       event: z.string().regex(/^[a-z_]+$/, "an event of a workflow").optional().describe("The event of the run (default push)"),
     }),
@@ -573,7 +647,7 @@ const procedures: AnyProcedure[] = [
     z.object({
       ...common,
       repo: common.repo.unwrap().describe("The repository as owner/name"),
-      sha: z.string().regex(/^[0-9a-f]{7,64}$/i, "the SHA of a commit").describe("The SHA of the commit"),
+      sha: z.string().regex(COMMIT_PATTERN, "the SHA of a commit").describe("The SHA of the commit"),
     }),
     z.object({
       sha: z.string().describe("The SHA of the commit"),
@@ -631,11 +705,11 @@ const procedures: AnyProcedure[] = [
       status: z.string().optional().describe("Only the runs with this status, for example completed or failure"),
       limit: z.number().int().min(1).max(1000).optional().describe("The most runs (default 20)"),
     }),
-    list,
+    z.object({ items: z.array(runItem).describe("The runs, the newest first"), cut }),
     READS,
     ghRunList,
   ),
-  gh(["gh", "run", "view"], "One workflow run with its jobs", z.object({ ...common, run: z.number().int().min(1).describe("The id of the run") }), item, READS, ghRunView, ["run"]),
+  gh(["gh", "run", "view"], "One workflow run with its jobs", z.object({ ...common, run: z.number().int().min(1).describe("The id of the run") }), z.object({ item: runItem.describe("The run") }), READS, ghRunView, ["run"]),
   gh(
     ["gh", "run", "rerun"],
     "Run a workflow run again",
@@ -645,7 +719,7 @@ const procedures: AnyProcedure[] = [
     ghRunRerun,
     ["run"],
   ),
-  gh(["gh", "release", "list"], "The releases of a repository", z.object({ ...common, limit }), list, READS, ghReleaseList),
+  gh(["gh", "release", "list"], "The releases of a repository", z.object({ ...common, limit }), cutList, READS, ghReleaseList),
   gh(["gh", "release", "view"], "One release: the release of a tag, or the latest release", z.object({ ...common, tag: z.string().optional().describe("The tag (default: the latest release)") }), item, READS, ghReleaseView, ["tag"]),
   gh(
     ["gh", "issue", "list"],
@@ -658,7 +732,7 @@ const procedures: AnyProcedure[] = [
       search: z.string().optional().describe("A search of GitHub"),
       limit,
     }),
-    list,
+    cutList,
     READS,
     ghIssueList,
   ),
@@ -713,6 +787,7 @@ const procedures: AnyProcedure[] = [
     DOWNLOADS,
     ghRunDownload,
     ["run"],
+    DOWNLOAD_IN_A_ROOT,
   ),
   gh(
     ["gh", "run", "log"],
@@ -822,7 +897,7 @@ const procedures: AnyProcedure[] = [
             createdAt: z.string().describe("The time of the run, in ISO 8601"),
             event: z.string().describe("The event that started the run"),
             skipped: z.array(z.string()).describe("The names of the skipped jobs, without the gate summary jobs"),
-            noneRan: z.boolean().describe("True when no job of the run ended with success, without the gate summary jobs"),
+            noneRan: z.boolean().describe("True when each job of the run was skipped, without the gate summary jobs"),
           }),
         )
         .describe("The green runs with a skipped job, the newest run first"),
@@ -837,13 +912,13 @@ const procedures: AnyProcedure[] = [
     "The job minutes of the pull request runs of a workflow: cancelled runs, green runs on a head that a later push replaced, and runs on the last head",
     z.object({
       ...common,
-      repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/, "owner/name").describe("The repository as owner/name"),
+      repo: z.string().regex(REPO_PATTERN, "owner/name").describe("The repository as owner/name"),
       workflow: z.string().min(1).describe("The name of the workflow, as its field name has it"),
       from: z.iso.datetime({ offset: true }).describe("The start of the window, in ISO 8601"),
       to: z.iso.datetime({ offset: true }).describe("The end of the window, in ISO 8601"),
     }),
     z.object({
-      fates: z.object({ cancelled: fateCount, replaced: fateCount, last: fateCount, failed: fateCount }).describe("The runs and the minutes of each fate"),
+      fates: z.object({ cancelled: fateCount, replaced: fateCount, last: fateCount, failed: fateCount, open: fateCount, skipped: fateCount, other: fateCount }).describe("The runs and the minutes of each fate. An open run has no end yet, and a skipped run did no work"),
       neverDraft: fateCount.describe("The part of replaced on pull requests that were not a draft at any time"),
       pulls: z.number().describe("The pull requests that were open in the window"),
       drafted: z.number().describe("The pull requests that were a draft at some time"),
@@ -872,7 +947,8 @@ const procedures: AnyProcedure[] = [
       behind: z.array(groupRun).describe("The runs that a dispatch waits for"),
       unsure: z.array(groupRun).describe("The active runs that the reader cannot place"),
       waitFirst: groupRun.optional().describe("The run to wait for before a dispatch with inputs. A newer run replaces a waiting run, and its inputs are lost"),
-      complete: z.boolean().describe("False when a status has more active runs than one page"),
+      sharedWith: z.array(z.string()).describe("The other workflow files with the same text of the group. A run of them also holds the group, and the call does not read their runs"),
+      complete: z.boolean().describe("False when a status has more active runs than the call reads, or when sharedWith names a file"),
     }),
     READS,
     ghWorkflowGroup,
@@ -891,7 +967,7 @@ const procedures: AnyProcedure[] = [
       path: z.string().describe("The path of the file"),
       url: z.string().describe("The page of the workflow"),
       state: z.string().describe("The state: active, or for example disabled_inactivity"),
-      crons: z.array(z.string()).describe("The cron lines of now. An empty list means no schedule"),
+      crons: z.array(z.string()).describe("The cron lines of now. An empty list means no schedule. A line with a time zone starts with CRON_TZ="),
       since: z.string().optional().describe("The time of the commit that last changed the cron lines"),
       periodMs: z.number().optional().describe("The largest gap between two times of the cron lines, in milliseconds"),
       next: z.string().optional().describe("The next time of the cron lines"),
@@ -907,9 +983,10 @@ const procedures: AnyProcedure[] = [
         })
         .optional()
         .describe("The periods of the window, from the last change of the cron lines"),
+      greensCut: z.boolean().optional().describe("True when the window has more green runs than the call reads. The count filled can then be too low"),
       problem: z
         .object({
-          kind: z.enum(["red", "red-streak", "missing", "schedule-off"]).describe("The kind of the problem"),
+          kind: z.enum(["red", "red-streak", "missing", "schedule-off", "never"]).describe("The kind of the problem"),
           text: z.string().describe("The problem in words"),
           url: z.string().describe("The page to open"),
         })
@@ -954,7 +1031,7 @@ const procedures: AnyProcedure[] = [
       fields: z
         .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
         .optional()
-        .describe("The parameters: a string goes as -f, another value as -F. GET sends them in the query"),
+        .describe("The parameters: a string goes as -f, another value as -F. GET sends them in the query. Give a number with a fraction in body"),
       body: z.unknown().optional().describe("A JSON body, sent with --input from a temporary file"),
       paginate: z.boolean().optional().describe("Get all the pages. The pages of an array become one array"),
       tries: z.number().int().min(1).max(10).optional().describe("The most tries of a read (default 1). It starts again after a 5xx status, a time limit or no link. A write gets one try"),
