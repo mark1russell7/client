@@ -13,7 +13,7 @@ The pages and the host of a peer survive a slow client, a deploy and a broken st
 - A header of `headers` replaces `Cache-Control` and `Content-Type` of a file, in any case, and it goes out one time.
 - `staticFace()` takes `cacheControl`, a rule for each path. `IMMUTABLE_CACHE_CONTROL` is the rule for the files with a hash in their names.
 - `staticFace()` serves the new folder after a deploy moves the symbolic link of the root.
-- `createPageFollow` gives a change again when `change` throws, so a page can get one change two times. `state().failedChanges` counts these errors.
+- `createPageFollow` gives a change again when `change` throws, so a page can get one change two times. `state().failedChanges` counts these errors. The helper skips no item.
 - `createPageFollow` closes an open that gives no item for `silentMs`, also before the stream is live.
 - `createPageFollow` waits after a stream that ends sooner than the first wait. Before, such a server got a loop of opens.
 

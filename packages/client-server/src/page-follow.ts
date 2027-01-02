@@ -8,6 +8,7 @@
  *   the stream is live: `live(true)`. The page can then stop its poll.
  * - A `change` that throws is a cut: the cursor stays before that item, so the next open gives the item again. Thus the page can
  *   get one change two times, and it never loses one. `state().failedChanges` counts these errors.
+ *   The helper skips no item. A page that can never show an item catches its own error in `change`, and the stream goes on.
  * - A stream that ends with no error opens again at once from its cursor, with the reason `renew`. A stream that ends with no item,
  *   or sooner than the first wait, is a cut. Thus a server that ends each stream gets no loop of opens.
  * - A stream that fails calls `live(false)`, so the page polls again. After a wait, the stream opens again from its cursor, with

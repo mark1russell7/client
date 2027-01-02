@@ -165,8 +165,8 @@ const client = new Client({ transport: local.transport });
   - A policy can already have a tracing interceptor that makes spans. Then the host adds no second one.
   - `tracing: false` turns the default off. `createPeer()` has the same option.
   - With no SDK, the host makes no span.
-- **A client that does not read does not hold the stop.** The close of a listener waits for the unread answers for `flushLimit` (500 ms by default). Then it closes the connections, and one log record tells the number of the answers.
-- **The address of a listener is a valid URL.** An IPv6 address has its brackets, for example `http://[::1]:3000/api`. `urlHost(host)` gives this form.
+- **A client that does not read does not hold the stop.** The close of the host waits for the unread answers for `flushLimit` (500 ms by default). Then it closes the connections, and one log record tells the number of the answers.
+- **The address of a listener is a valid URL.** An IPv6 address has its brackets and no zone, for example `http://[::1]:3000/api`. `urlHost(host)` gives this form.
 - **No `/health` route.** The probes come from the runner (`probeHandler` or `probeServer`). A client checks a lockfile with `host.info` and the token of the lockfile.
 - **The probes.** Each listener of the host answers the probes of the service under `/_probes` (CLI-9, decision D5). The handler is `probeHandler()` of `@mark1russell7/service/http`, and it mounts before the faces.
   - `GET /_probes/startup`, `/_probes/readiness` and `/_probes/liveness` answer 200, or 503 with `Retry-After`. `/_probes/readiness/<controller>` gives the readiness of one controller.
