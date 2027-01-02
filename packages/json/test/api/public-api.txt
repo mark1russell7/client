@@ -184,7 +184,8 @@ export type JsonErrorCode =
  | "TEST_FAILED"
  | "INVALID_YAML"
  | "INVALID_SCHEMA"
- | "INVALID_CSV";
+ | "INVALID_CSV"
+ | "LIMIT";
 
 ### .#JsonInput
 export type JsonInput = ReadonlyJsonValue;
@@ -382,7 +383,7 @@ export declare function applyPatch(value: JsonInput, operations: readonly PatchO
 export declare function arrayIndex(token: string): number | undefined;
 
 ### .#assertJson
-export declare function assertJson(value: unknown, label: string): asserts value is JsonValue;
+export declare function assertJson(value: unknown, label: string, maxDepth?: number): asserts value is JsonValue;
 
 ### .#cloneJson
 export declare function cloneJson<T extends JsonValue>(value: T): T;
