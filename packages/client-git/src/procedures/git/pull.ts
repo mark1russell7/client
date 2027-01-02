@@ -4,6 +4,7 @@
  * Pull from remote
  */
 
+import { GIT_TRANSFER_MS } from "../../command.js";
 import { branchArg, gitArg } from "./args.js";
 import { git, type GitContext } from "./run.js";
 import type { GitPullInput, GitPullOutput } from "../../types.js";
@@ -28,7 +29,7 @@ export async function gitPull(input: GitPullInput, ctx: GitContext = {}): Promis
   if (rebase) args.push("--rebase");
   args.push(gitArg("remote", remoteName), gitArg("branch", branchName));
 
-  await git(args, run);
+  await git(args, { ...run, timeout: input.timeout ?? GIT_TRANSFER_MS });
 
   // Get new HEAD after pull
   const afterHead = (await git(["rev-parse", "HEAD"], run)).trim();

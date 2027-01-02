@@ -55,7 +55,7 @@ export function parseBlame(output: string): GitBlameLine[] {
  */
 export async function gitBlame(input: GitBlameInput, ctx: GitContext = {}): Promise<GitBlameOutput> {
   const { path, ref, startLine, endLine, cwd } = input;
-  const args = ["blame", "--line-porcelain"];
+  const args = ["blame", "--line-porcelain", "--no-textconv"];
   if (startLine !== undefined || endLine !== undefined) {
     args.push("-L", `${startLine ?? 1},${endLine ?? ""}`);
   }

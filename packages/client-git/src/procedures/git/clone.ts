@@ -4,6 +4,7 @@
  * Clone repository
  */
 
+import { GIT_CLONE_MS } from "../../command.js";
 import { join, basename } from "node:path";
 import { gitArg } from "./args.js";
 import { git, type GitContext } from "./run.js";
@@ -29,7 +30,7 @@ export async function gitClone(input: GitCloneInput, ctx: GitContext = {}): Prom
   if (depth) args.push("--depth", String(depth));
   args.push("--", gitArg("url", url), gitArg("dest", destDir));
 
-  await git(args, { cwd, signal: ctx.signal });
+  await git(args, { cwd, signal: ctx.signal, timeout: input.timeout ?? GIT_CLONE_MS });
 
   // Get the branch that was checked out
   const clonedBranch = (await git(["rev-parse", "--abbrev-ref", "HEAD"], { cwd: fullPath, signal: ctx.signal })).trim();

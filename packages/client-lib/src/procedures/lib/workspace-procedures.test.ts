@@ -83,6 +83,14 @@ describe("workspace lib procedures", () => {
   });
 
   describe("lib.scan", () => {
+    it("asks for the URL of the remote without its credentials", async () => {
+      makePackage(root, "a", { name: "@mark1russell7/a" });
+      const inputs: Record<string, unknown>[] = [];
+      const remote = (input: Record<string, unknown>) => (inputs.push(input), { name: "origin", url: "https://example.com/a.git", hasCredentials: true });
+      await libScan({ rootPath: root }, fakeContext([], { "git.remote": remote }));
+      expect(inputs).toEqual([{ cwd: root, name: "origin", credentials: false }]);
+    });
+
     it("lists the workspace packages with their ecosystem dependencies", async () => {
       makePackage(root, "b", {
         name: "@mark1russell7/b",

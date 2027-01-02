@@ -28,6 +28,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { join, resolve } from "node:path";
 import { InvocationError, permitsEffects, type Capability, type ProcedurePath } from "@procedures/client";
 import { runCommand } from "@procedures/shell/command";
+import { gitCommand } from "../../command.js";
+import { withoutUrlCredentials } from "../../url-credentials.js";
 import { exists, gitRootSetup, noProgramConfig, parseConfigList, refusedConfigKeys, startsProgram } from "./root.js";
 
 /** The limits of one call of a git procedure. */
@@ -79,7 +81,7 @@ function noProgram(procedure: ProcedurePath, message: string): InvocationError {
 export function remoteUrlUnderGitLimits(url: string): string {
   const current = currentGitLimits();
   if (current?.noProgram === true && url.includes("::")) {
-    throw noProgram(current.procedure, `a remote URL with "::" starts the program of its transport: ${url}`);
+    throw noProgram(current.procedure, `a remote URL with "::" starts the program of its transport: ${withoutUrlCredentials(url)}`);
   }
   return url;
 }
@@ -93,7 +95,7 @@ export function remoteUrlUnderGitLimits(url: string): string {
 export async function examineForLimits(current: GitLimits, cwd: string, env: Record<string, string | undefined>, hooks: string): Promise<void> {
   // The examination does not fetch, also when the call can
   const examine = (args: string[], input?: string) =>
-    runCommand("git", { args: [...noProgramConfig(hooks, "always"), ...args], cwd, env: { ...env, GIT_NO_LAZY_FETCH: "1" }, input });
+    runCommand("git", { ...gitCommand([...noProgramConfig(hooks, "always"), ...args], { cwd, env: { ...env, GIT_NO_LAZY_FETCH: "1" } }), input });
 
   // With the files that the configuration includes: each entry has the scope of the file that includes it
   const config = await examine(["config", "--list", "--show-scope", "-z"]);

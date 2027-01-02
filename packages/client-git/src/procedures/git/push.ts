@@ -4,6 +4,7 @@
  * Push to remote
  */
 
+import { GIT_TRANSFER_MS } from "../../command.js";
 import { branchArg, gitArg } from "./args.js";
 import { git, GitError, gitTry, type GitContext } from "./run.js";
 import { currentBranch } from "./refs.js";
@@ -44,7 +45,7 @@ export async function gitPush(input: GitPushInput, ctx: GitContext = {}): Promis
   const isBranch = (await gitTry(["show-ref", "--verify", "--quiet", full], { ...run, isAnswer: ({ exitCode }) => exitCode === 1 })).success;
   args.push(remoteName, isBranch ? `${full}:${full}` : branchName);
 
-  await git(args, run);
+  await git(args, { ...run, timeout: input.timeout ?? GIT_TRANSFER_MS });
 
   return { remote: remoteName, branch: branchName, commits };
 }

@@ -493,6 +493,8 @@ interface GitPushInput {
   setUpstream?: boolean;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 600000, 10 minutes) */
+  timeout?: number;
 }
 
 interface GitPushOutput {
@@ -534,6 +536,8 @@ interface GitPullInput {
   rebase?: boolean;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 600000, 10 minutes) */
+  timeout?: number;
 }
 
 interface GitPullOutput {
@@ -562,6 +566,8 @@ interface GitFetchInput {
   prune?: boolean;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 600000, 10 minutes) */
+  timeout?: number;
 }
 
 interface GitFetchOutput {
@@ -588,6 +594,8 @@ interface GitCloneInput {
   depth?: number;
   /** Working directory */
   cwd?: string;
+  /** The time limit in milliseconds (default: 1800000, 30 minutes) */
+  timeout?: number;
 }
 
 interface GitCloneOutput {
@@ -618,15 +626,21 @@ interface GitRemoteInput {
   name?: string;
   /** Working directory */
   cwd?: string;
+  /** False gives the URL without its credentials. The default is the URL as it is */
+  credentials?: boolean;
 }
 
 interface GitRemoteOutput {
   /** Remote name */
   name: string;
-  /** Remote URL */
+  /** Remote URL. It can hold a credential */
   url: string;
+  /** True when the URL of the remote holds a credential */
+  hasCredentials?: boolean;
 }
 ```
+
+The URL of a remote can hold a password or a token. Give `credentials: false` when you store the URL or show it. In a later minor version, `false` is the default.
 
 #### `git.remote.set`
 
@@ -1127,8 +1141,20 @@ These entries register no procedures. A tool uses them when it commits its own f
 
 - `workOntoHead` and `setAside` change all their files or none. A file behind a linked folder and a binary file with two changes are a conflict.
 - A function with the name `…Sync` blocks its thread. Do not use it in a server.
-- A network command gets the credential helper of the GitHub CLI. Thus no sign-in window can stop it.
+- A network command gets the credential helper of the GitHub CLI, and it starts no program that asks for a password. Thus no sign-in window can stop it.
+- `runNetworkGitSync` needs the file `network-worker.js` next to `network.js`. In a program that is one file, give the place of your copy as `workerFile`.
 - With an SDK of OpenTelemetry, each git command is a span, for example `git merge-file`. `workOntoHead` and `setAside` are spans with the counts of their files.
+
+### The rules of each git command
+
+Each command of this package starts with the same environment and the same options:
+
+- The messages of git are in English (`LC_ALL=C`), and git asks no question on a terminal.
+- The color, column, signature and prefix settings of a person do not change an output.
+- A call with `cwd` reads the repository of `cwd`. In a hook, git sets `GIT_DIR` and `GIT_INDEX_FILE`, and the command does not get them.
+- To keep these variables, do not give `cwd`, or give `keepGitEnv: true` to `gitTry`.
+- A `GitError` has a mark in place of each credential of a URL.
+- `git.fetch`, `git.pull`, `git.push` and `git.clone` have a time limit. `timeout` changes it.
 
 ## Complete Procedure List
 

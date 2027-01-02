@@ -123,6 +123,7 @@ export const GitPushInputSchema: z.ZodObject<{
   force: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   setUpstream: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
@@ -134,6 +135,8 @@ export const GitPushInputSchema: z.ZodObject<{
   setUpstream: z.boolean().optional().default(false).describe("Set upstream tracking (default: false)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop"),
 });
 
 export type GitPushInput = z.infer<typeof GitPushInputSchema>;
@@ -153,6 +156,7 @@ export const GitPullInputSchema: z.ZodObject<{
   branch: z.ZodOptional<z.ZodString>;
   rebase: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
@@ -162,6 +166,8 @@ export const GitPullInputSchema: z.ZodObject<{
   rebase: z.boolean().optional().default(false).describe("Rebase instead of merge (default: false)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop"),
 });
 
 export type GitPullInput = z.infer<typeof GitPullInputSchema>;
@@ -183,6 +189,7 @@ export const GitCloneInputSchema: z.ZodObject<{
   branch: z.ZodOptional<z.ZodString>;
   depth: z.ZodOptional<z.ZodNumber>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Repository URL */
   url: z.string().describe("Repository URL"),
@@ -194,6 +201,8 @@ export const GitCloneInputSchema: z.ZodObject<{
   depth: z.number().optional().describe("Create shallow clone with depth (default: full clone)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 1800000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 1800000). At the limit, git and its helpers stop"),
 });
 
 export type GitCloneInput = z.infer<typeof GitCloneInputSchema>;
@@ -425,7 +434,10 @@ export interface GitInitOutput {
 export const GitRemoteInputSchema: z.ZodObject<{
   name: z.ZodDefault<z.ZodOptional<z.ZodString>>;
   cwd: z.ZodOptional<z.ZodString>;
+  credentials: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
+  /** False gives the URL without its credentials. The default is the URL as it is. In a later minor version, the default is false */
+  credentials: z.boolean().optional().describe("False gives the URL without its credentials. The default is the URL as it is. In a later minor version, the default is false"),
   /** Remote name (default: origin) */
   name: z.string().optional().default("origin").describe("Remote name (default: origin)"),
   /** Working directory */
@@ -456,8 +468,10 @@ export type GitRemoteSetInput = z.infer<typeof GitRemoteSetInputSchema>;
 export interface GitRemoteOutput {
   /** Remote name */
   name: string;
-  /** Remote URL */
+  /** Remote URL. It can hold a credential */
   url: string;
+  /** True when the URL of the remote holds a credential, also when `url` has it removed. Else the field is absent */
+  hasCredentials?: boolean | undefined;
 }
 
 // =============================================================================
@@ -470,6 +484,7 @@ export const GitFetchInputSchema: z.ZodObject<{
   all: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   prune: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
+  timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
@@ -481,6 +496,8 @@ export const GitFetchInputSchema: z.ZodObject<{
   prune: z.boolean().optional().default(false).describe("Prune deleted branches (default: false)"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
+  /** The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop */
+  timeout: z.number().int().positive().max(2_147_483_647).optional().describe("The time limit in milliseconds (default: 600000). At the limit, git and its helpers stop"),
 });
 
 export type GitFetchInput = z.infer<typeof GitFetchInputSchema>;
@@ -837,7 +854,8 @@ export const GitInitOutputSchema: z.ZodType<GitInitOutput> = z.looseObject({
 
 export const GitRemoteOutputSchema: z.ZodType<GitRemoteOutput> = z.looseObject({
   name: z.string().describe("The remote name"),
-  url: z.string().describe("The remote URL"),
+  url: z.string().describe("The remote URL. It can hold a credential"),
+  hasCredentials: z.boolean().optional().describe("True when the URL of the remote holds a credential, also when url has it removed. Else the field is absent"),
 });
 
 export const GitFetchOutputSchema: z.ZodType<GitFetchOutput> = z.looseObject({
