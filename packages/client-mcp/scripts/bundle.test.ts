@@ -80,6 +80,24 @@ describe("the built files", () => {
   });
 });
 
+describe("the module entry", () => {
+  /** The files that a file loads at its start: its static imports, at each depth. */
+  const loadedWith = (file: string, seen = new Set<string>()): Set<string> => {
+    if (seen.has(file)) return seen;
+    seen.add(file);
+    const text = readFileSync(join(folder, "dist", file), "utf8");
+    for (const [, path] of text.matchAll(/^(?:import|export)\s*(?:[^"';]*?from\s*)?"(\.{1,2}\/[^"]+)"/gm)) loadedWith(join(file, "..", path!), seen);
+    return seen;
+  };
+  const transportIn = (files: Iterable<string>): string[] => [...files].filter((file) => /class McpServerTransport\b|McpServerTransport = class/.test(readFileSync(join(folder, "dist", file), "utf8")));
+
+  it("loads no MCP transport: only a server loads it", () => {
+    expect(transportIn(loadedWith("index.js"))).toHaveLength(1);
+    expect(transportIn(loadedWith("module.js"))).toEqual([]);
+    expect(transportIn(loadedWith("register.js"))).toEqual([]);
+  });
+});
+
 // The check of the import boundaries reads the record, and permits only the dev dependencies that it has
 describe("the record of the bundle", () => {
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {

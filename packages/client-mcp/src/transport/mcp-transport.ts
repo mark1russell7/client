@@ -43,6 +43,7 @@ import { log, warnOf } from "../log.js";
 import type { McpServerTransportOptions, McpServerTransportState, McpTextBlock, McpToolContent } from "../types.js";
 import { createStdioTransport } from "./stdio.js";
 import { createSseTransport } from "./sse.js";
+import { DEFAULT_SERVER_NAME, DEFAULT_SERVER_VERSION } from "../server-config.js";
 import { createHttpTransport, requestCredentialsOf, type McpHttpTransport } from "./http.js";
 import { optionalMs } from "@procedures/client";
 import { createPrinter } from "@mark1russell7/text/print";
@@ -268,8 +269,8 @@ export class McpServerTransport implements ServerTransport {
       ...options,
       transport: options.transport ?? "stdio",
       serverInfo: options.serverInfo ?? {
-        name: "procedure-server",
-        version: "1.0.0",
+        name: DEFAULT_SERVER_NAME,
+        version: DEFAULT_SERVER_VERSION,
       },
     };
     this.streamLimits = {
@@ -943,8 +944,8 @@ export class McpServerTransport implements ServerTransport {
         );
         transport = undefined;
       } else if (this.options.transport === "sse") {
-        transport = createSseTransport(this.options.sseOptions);
-        this.log(`Using SSE transport on ${this.options.sseOptions?.path ?? "/mcp/sse"}`);
+        // It throws an error that names the HTTP transport
+        transport = createSseTransport();
       } else {
         throw new Error(`Unknown MCP transport: ${this.options.transport}`);
       }

@@ -3,46 +3,45 @@
  *
  * Start MCP server to expose procedures as tools.
  *
- * Which procedures are tools is a security decision. Before, `mcp.serve` exposed every
- * procedure of the registry, `shell.exec` too (deep dive, architecture review 3.2). Now the tools
- * come from `namespaces`/`exclude`, or from the `mcpNamespaces`/`mcpExclude` of the bundles
+ * Which procedures are tools is a security decision, so the tools come from `namespaces`/`exclude`, or from the `mcpNamespaces`/`mcpExclude` of the bundles
  * (default: `@procedures/bundle-mcp`, resolved from the current folder). Without a list,
  * nothing is exposed. The nested calls follow the call policy (`strictCalls`), and each tool call
  * has a time limit.
  *
- * The server comes from `createMcpHost()` (CLI-10), so its options come from `hostPolicy()` of the
- * core, as for the dev-tools server. Before, `mcp.serve` built them by hand.
+ * The server comes from `createMcpHost()`, so its options come from `hostPolicy()` of the core, as
+ * for the dev-tools server. The code of the host loads with the first server: a program that only
+ * imports the procedures of this package does not load the MCP transport.
  */
 
 import * as z from "zod";
 import {
   defineProcedure,
-  ProcedureServer,
   PROCEDURE_REGISTRY,
   ProcedureRegistry,
+  ms,
+  surfaceRule,
   type AnyProcedure,
   type ProcedureContext,
   type ProcedurePath,
+  type ProcedureServer,
   type ToolSurface,
 } from "@procedures/client";
-import { exposeRule, importBundles, mergeSurfaces } from "../../surface.js";
-import { createMcpHost, type McpHost, type McpHostFaces } from "../../host.js";
-import { ms } from "@procedures/client";
+import { errorMessage } from "@mark1russell7/text";
+import { importBundles, mergeSurfaces, surfaceGaps, warnOfGaps } from "../../surface.js";
+import type { McpHost, McpHostFaces } from "../../host.js";
 import { log } from "../../log.js";
+import { DEFAULT_SERVER_NAME, DEFAULT_SERVER_VERSION, DEFAULT_TOOL_TIMEOUT_MS, textSetting } from "../../server-config.js";
 
 /** The default bundle of the tool surface. */
 export const DEFAULT_SERVE_BUNDLE = "@procedures/bundle-mcp";
 
 const McpServeInputSchema = z.object({
-  /**
-   * Transport type (default: "stdio"). Only stdio is implemented: the SSE transport needs an
-   * HTTP server integration, and accepting "sse" here only led to an error (BUGS-2026-07 L28).
-   */
-  transport: z.enum(["stdio"]).default("stdio").describe("Transport type (default: \"stdio\"). Only stdio is implemented: the SSE transport needs an HTTP server integration, and accepting \"sse\" here only led to an error (BUGS-2026-07 L28)."),
-  /** Server name for MCP (default: "procedure-server") */
-  name: z.string().optional().describe("Server name for MCP (default: \"procedure-server\")"),
-  /** Server version for MCP (default: "1.0.0") */
-  version: z.string().optional().describe("Server version for MCP (default: \"1.0.0\")"),
+  /** The transport. Only stdio is possible: an HTTP face needs the listener of a host (`mcpFace()`). */
+  transport: z.enum(["stdio"]).default("stdio").describe("The transport. Only stdio is possible."),
+  /** Server name for MCP (default: `DEFAULT_SERVER_NAME`) */
+  name: z.string().optional().describe(`Server name for MCP (default: "${DEFAULT_SERVER_NAME}")`),
+  /** Server version for MCP (default: `DEFAULT_SERVER_VERSION`) */
+  version: z.string().optional().describe(`Server version for MCP (default: "${DEFAULT_SERVER_VERSION}")`),
   /** Whether to auto-register all procedures (default: true) */
   autoRegister: z.boolean().default(true).describe("Whether to auto-register all procedures (default: true)"),
   /** Enable debug logging */
@@ -55,8 +54,8 @@ const McpServeInputSchema = z.object({
   bundles: z.array(z.string()).optional().describe("The bundles whose mcpNamespaces and mcpExclude give the tools, when `namespaces` is not given."),
   /** True (the default): a procedure of code without metadata.calls can call only tools. */
   strictCalls: z.boolean().default(true).describe("True (the default): a procedure of code without metadata.calls can call only tools."),
-  /** The time limit of each tool call, in milliseconds (default: 600000). 0: no limit. */
-  toolTimeoutMs: z.number().int().min(0).default(600_000).describe("The time limit of each tool call, in milliseconds (default: 600000). 0: no limit."),
+  /** The time limit of each tool call, in milliseconds (default: `DEFAULT_TOOL_TIMEOUT_MS`). 0: no limit. */
+  toolTimeoutMs: z.number().int().min(0).default(DEFAULT_TOOL_TIMEOUT_MS).describe(`The time limit of each tool call, in milliseconds (default: ${String(DEFAULT_TOOL_TIMEOUT_MS)}). 0: no limit.`),
   /** True: the tools are only the procedures that change nothing, and each call has that capability. */
   readOnly: z.boolean().default(false).describe("True: the tools are only the procedures that change nothing, and each call has that capability."),
   /** The instructions of the server: the MCP client gives them to the model. */
@@ -67,22 +66,15 @@ const McpServeInputSchema = z.object({
 
 type McpServeInput = z.infer<typeof McpServeInputSchema>;
 
-interface McpServeOutput {
-  success: boolean;
-  transport: string;
-  toolCount: number;
-  serverName: string;
-  /** Why the server has no tools, when it has none. */
-  warning?: string;
-}
+const McpServeOutputSchema = z.object({
+  success: z.boolean().describe("True: the server runs."),
+  transport: z.string().describe("The transport of the server."),
+  toolCount: z.number().int().min(0).describe("The count of the tools."),
+  serverName: z.string().describe("The name of the server for the MCP client."),
+  warning: z.string().optional().describe("Why the server has no tools, or the namespaces that give no tool."),
+});
 
-const McpServeOutputSchema: {
-  parse: (data: unknown) => McpServeOutput;
-  safeParse: (data: unknown) => { success: true; data: McpServeOutput };
-} = {
-  parse: (data: unknown) => data as McpServeOutput,
-  safeParse: (data: unknown) => ({ success: true as const, data: data as McpServeOutput }),
-};
+type McpServeOutput = z.infer<typeof McpServeOutputSchema>;
 
 /** The options of `prepareServe`: the tool surface and the rules of the server. */
 export interface ServeOptions {
@@ -114,14 +106,14 @@ export interface ServeSetup {
   expose: (path: ProcedurePath) => boolean;
   /** The MCP host of the server: `host.start()` starts its faces. */
   host: McpHost;
-  /** Why the server has no tools, when it has none. */
+  /** Why the server has no tools, or the namespaces that give no tool. */
   warning?: string;
 }
 
 /**
  * This function builds the procedure server of `mcp.serve`: its expose rule, its call policy and
  * its interceptors. The bundles resolve from `from` (default: the current folder). The server
- * serves `registry` (default: the global registry). The `register.js` of a bundle registers its
+ * serves `registry` (default: the global registry). The `register` entry of a bundle registers its
  * procedures in the global registry; for another registry, the bundles give only the tool list,
  * and the host registers the modules (P9).
  */
@@ -146,16 +138,23 @@ export async function prepareServe(
       }
     } catch (error) {
       warning =
-        `The bundles ${bundles.join(", ")} cannot be loaded from ${from} (${(error as Error).message}), ` +
+        `The bundles ${bundles.join(", ")} cannot be loaded from ${from} (${errorMessage(error)}), ` +
         `so no procedure is a tool. Give namespaces, or run in a project that has the bundles.`;
     }
   }
 
+  if (typeof surface !== "function") {
+    const gaps = surfaceGaps(surface, registry);
+    warnOfGaps({ namespaces: [], exclude: gaps.exclude });
+    if (gaps.namespaces.length > 0) warning = `No procedure of the registry is in ${gaps.namespaces.join(", ")}, so these namespaces give no tool.`;
+  }
+
+  const { createMcpHost } = await import("../../host.js");
   const host = createMcpHost({
     registry,
     surface,
     readOnly: input.readOnly === true,
-    policy: { strictCalls: input.strictCalls ?? true, timeout: ms(input.toolTimeoutMs ?? 600_000) },
+    policy: { strictCalls: input.strictCalls ?? true, timeout: ms(input.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS) },
     serverOptions: { autoRegister: input.autoRegister ?? true },
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.version !== undefined ? { version: input.version } : {}),
@@ -165,7 +164,7 @@ export async function prepareServe(
     faces: input.faces ?? { stdio: true },
   });
   // A surface always gives a rule, so the host has one
-  const expose = host.expose ?? (typeof surface === "function" ? surface : exposeRule(surface));
+  const expose = host.expose ?? (typeof surface === "function" ? surface : surfaceRule(surface));
   const setup: ServeSetup = { server: host.server, expose, host };
   if (warning !== undefined) setup.warning = warning;
   return setup;
@@ -182,8 +181,8 @@ export const mcpServeProcedure: AnyProcedure = defineProcedure({
     effects: { reads: ["fs", "registry"], writes: ["process", "registry", "server"] },
   },
   handler: async (input: McpServeInput, ctx?: ProcedureContext): Promise<McpServeOutput> => {
-    const serverName = input.name ?? "procedure-server";
-    const serverVersion = input.version ?? "1.0.0";
+    const serverName = textSetting(input.name, DEFAULT_SERVER_NAME);
+    const serverVersion = textSetting(input.version, DEFAULT_SERVER_VERSION);
     // The registry of the caller: a host with its own registry serves its own procedures
     const registry = ctx?.registry instanceof ProcedureRegistry ? ctx.registry : PROCEDURE_REGISTRY;
     const { host, warning } = await prepareServe(

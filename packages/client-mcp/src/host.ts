@@ -49,6 +49,7 @@ import {
 } from "@procedures/client";
 import { proceduresToMcpTools, type McpTool, type McpToolFilter } from "@procedures/mcp";
 import { log, warnOf } from "./log.js";
+import { DEFAULT_SERVER_NAME, DEFAULT_SERVER_VERSION } from "./server-config.js";
 import { throughTheDrain } from "./transport/http.js";
 import { McpServerTransport, distinctTools, httpEndpointOf, namedTools } from "./transport/mcp-transport.js";
 import type {
@@ -413,7 +414,7 @@ export function createMcpHost(options: McpHostOptions = {}): McpHost {
   const toolFilter: McpToolFilter = { ...options.toolFilter, ...(policy.expose ? { include: policy.expose } : {}) };
   const common: McpServerTransportOptions = {
     registry,
-    serverInfo: { name: options.name ?? "procedure-server", version: options.version ?? "1.0.0" },
+    serverInfo: { name: options.name ?? DEFAULT_SERVER_NAME, version: options.version ?? DEFAULT_SERVER_VERSION },
     toolFilter,
     ...(options.toolName ? { toolName: options.toolName } : {}),
     ...(options.listing ? { listing: options.listing } : {}),
