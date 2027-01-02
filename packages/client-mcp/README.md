@@ -372,6 +372,7 @@ The untrusted fields of a procedure stay untrusted in the output of each caller:
 
 - A tool whose output schema is an object has an `outputSchema`. Each result then has `structuredContent`, and a text block for clients that do not read it.
 - A tool of a procedure that streams has no `outputSchema`, because its result is a list of items. Each item is a text block.
+- A plain function that returns a stream must set `stream` in its metadata. Without it, the tool gives the items with `isError` and the cause.
 - The hints of a tool (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) come from the declared `effects` of its procedure.
 - `metadata.toolHints` of a procedure can make its tool look more dangerous than its effects. Refer to [Hint overrides](#hint-overrides).
 - `metadata.title` of a procedure gives the `title` of its tool.

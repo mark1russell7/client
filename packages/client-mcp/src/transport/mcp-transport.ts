@@ -189,6 +189,14 @@ function toText(value: unknown, json: "pretty" | "compact" = "pretty"): string {
 }
 
 /**
+ * The reason of the abort of a stream that this face stopped at its time limit. The invocation of
+ * `@procedures/client` knows its name, and then it ends the stream with no error.
+ */
+function readerStop(): Error {
+  return Object.assign(new Error("The stream reached its time limit"), { name: "ReaderStop" });
+}
+
+/**
  * The structured content of a result: the result as JSON, when it is an object. JSON drops
  * what JSON cannot show (a function, `undefined`) and turns a class instance into its JSON form
  * (an ObjectId into its hex text), as the text block does.
@@ -521,7 +529,7 @@ export class McpServerTransport implements ServerTransport {
       if (response.status.type === "success" && response.stream) {
         const unbounded = response.metadata?.["stream"] === "unbounded";
         // The items are the progress of a stream, unless the procedure reports its own
-        return await this.streamResult(response.stream, extra, unbounded, tool, () => progress?.used() === true, () => timeUp.abort(new Error("The stream reached its time limit")));
+        return await this.streamResult(response.stream, extra, unbounded, tool, () => progress?.used() === true, () => timeUp.abort(readerStop()));
       }
       if (response.status.type === "success") {
         const rendered = this.render(response.payload, tool);
@@ -646,6 +654,12 @@ export class McpServerTransport implements ServerTransport {
       blocks.push({ type: "text", text: `(The stream can run without an end, so the tool stopped it after ${stoppedBy}.)` });
     }
     if (count === 0) blocks.push({ type: "text", text: "(no items)" });
+    if (tool?.outputSchema !== undefined) {
+      // The list of tools promised one object. A client of the SDK refuses a result without it, and
+      // it then shows no item. It does not check an error, so the items and the cause go out as one.
+      blocks.push({ type: "text", text: "The procedure of this tool gives a stream, but it does not declare one. Set `stream` in its metadata." });
+      return { content: blocks, isError: true, _meta: { code: "OUTPUT_VALIDATION_ERROR", retryable: false } };
+    }
     return { content: blocks };
   }
 

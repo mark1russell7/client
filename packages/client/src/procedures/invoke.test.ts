@@ -18,6 +18,7 @@ import { coreProcedures } from "./core/index.js";
 import { InvocationError, invokeProcedure, invokePath, outputItems, outputValue } from "./invoke.js";
 import type { ProcedureContext } from "./types.js";
 import { createRefScope, scopeOf, withScope } from "./ref.js";
+import { metricsInterceptor } from "./interceptors.js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -214,6 +215,47 @@ describe("streams that share one signal (roadmap CLI-90)", () => {
     expect(listeners()).toBe(before);
     controller.abort();
     for (const wait of waits) await expect(wait).rejects.toMatchObject({ code: "ABORTED" });
+  });
+});
+
+describe("a silent stream that its reader stops through the signal", () => {
+  async function stoppedWith(reason: unknown, handlerThrows = false) {
+    const registry = new ProcedureRegistry();
+    registry.register(
+      defineProcedure({
+        path: ["test", "silent"],
+        input: outputSchema<Record<string, never>>(),
+        output: outputSchema<number>(),
+        handler: async function* (_input: unknown, context: ProcedureContext) {
+          yield 1;
+          if (handlerThrows) context.signal!.throwIfAborted();
+          await new Promise<never>((_, reject) => {
+            if (handlerThrows) context.signal!.addEventListener("abort", () => reject(new Error("cut")), { once: true });
+          });
+        },
+      }),
+    );
+    const controller = new AbortController();
+    const metrics = metricsInterceptor();
+    const output = await invokePath<number>(["test", "silent"], {}, { registry, signal: controller.signal, interceptors: [metrics.interceptor] });
+    const stream = outputItems(output)[Symbol.asyncIterator]();
+    await stream.next();
+    const end = stream.next().catch((error: unknown) => error);
+    controller.abort(reason);
+    return { end: await end, errors: metrics.snapshot()["test.silent"]?.errors };
+  }
+  const readerStop = Object.assign(new Error("limit"), { name: "ReaderStop" });
+
+  it("ends with no error, also when its handler throws at the abort", async () => {
+    for (const handlerThrows of [false, true]) {
+      expect(await stoppedWith(readerStop, handlerThrows)).toEqual({ end: { done: true, value: undefined }, errors: 0 });
+    }
+  });
+
+  it("ends with ABORTED for each other reason", async () => {
+    for (const reason of [undefined, null, new Error("gone")]) {
+      expect(await stoppedWith(reason)).toMatchObject({ end: { code: "ABORTED" }, errors: 1 });
+    }
   });
 });
 

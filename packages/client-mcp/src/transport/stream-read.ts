@@ -3,6 +3,7 @@
  * face reads the whole stream. A stream that can run without an end stops at the first limit.
  *
  * The time limit holds also while the stream is silent: the read does not wait for the next item.
+ * It holds also while `onItem` waits, for example for a connection that takes no message.
  */
 
 /** The limits of a stream that can run without an end. */
@@ -23,7 +24,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
  *
  * At a limit it ends the iterator. At the time limit it does not wait for that end, because an
  * iterator that waits for its next item ends only after that item. Then it also calls `onTimeUp`,
- * so the caller can abort the work behind the stream.
+ * so the caller can abort the work behind the stream. An iterator that does not end at the item
+ * limit gets the same call when the time ends.
  */
 export async function readStream(
   stream: AsyncIterable<unknown>,
@@ -64,10 +66,11 @@ export async function readStream(
       if (next.done === true) return undefined;
       if (limits && count >= limits.items) {
         await beforeTimeUp(end);
+        if (timeUp) onTimeUp();
         return "items";
       }
       try {
-        await onItem(next.value);
+        await beforeTimeUp(async () => onItem(next.value));
       } catch (error) {
         void end().catch(() => undefined);
         throw error;

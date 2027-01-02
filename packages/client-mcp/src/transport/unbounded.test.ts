@@ -8,7 +8,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { ProcedureRegistry, ProcedureServer, createProcedure, defineProcedure, outputSchema, ms } from "@procedures/client";
+import { ProcedureRegistry, ProcedureServer, createProcedure, defineProcedure, metricsInterceptor, outputSchema, ms, type Interceptor } from "@procedures/client";
 import { McpServerTransport } from "./mcp-transport.js";
 import { readStream } from "./stream-read.js";
 
@@ -38,8 +38,8 @@ function ticker(unbounded: boolean, state: { stopped: boolean }) {
   });
 }
 
-async function start(registry: ProcedureRegistry, streamLimits: { items?: number; time?: ReturnType<typeof ms> }) {
-  const server = new ProcedureServer({ registry, autoRegister: true });
+async function start(registry: ProcedureRegistry, streamLimits: { items?: number; time?: ReturnType<typeof ms> }, interceptors: Interceptor[] = []) {
+  const server = new ProcedureServer({ registry, autoRegister: true, interceptors });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   server.addTransport(new McpServerTransport(server, { registry, sdkTransport: serverSide, streamLimits }));
   await server.start();
@@ -118,6 +118,40 @@ describe("a stream of objects and a silent stream on MCP", () => {
     });
   }
 
+  it("counts a stream that stopped at the time limit as a call with no error", async () => {
+    const registry = new ProcedureRegistry();
+    registry.register(silent(1, { aborted: false }));
+    const metrics = metricsInterceptor();
+    const client = await start(registry, { time: ms(60) }, [metrics.interceptor]);
+    const { tools } = await client.listTools();
+    await client.callTool({ name: tools[0]!.name, arguments: {} }, undefined, { timeout: 3_000 });
+    await expect.poll(() => metrics.snapshot()["test.silent"]).toMatchObject({ calls: 1, errors: 0 });
+  });
+
+  it("gives the items and the cause for a stream that the procedure does not declare", async () => {
+    const registry = new ProcedureRegistry();
+    registry.register(
+      createProcedure()
+        .path(["test", "hidden"])
+        .input(z.object({}))
+        .output(z.object({ line: z.number() }))
+        .meta({ description: "hidden", effects: { reads: [], writes: [] } })
+        // A plain function: nothing tells before the call that its result is a stream
+        .handler((() =>
+          (async function* () {
+            yield { line: 1 };
+          })()) as never)
+        .build()
+    );
+    const client = await start(registry, {});
+    const { tools } = await client.listTools();
+    expect(tools[0]).toHaveProperty("outputSchema");
+    const result = (await client.callTool({ name: tools[0]!.name, arguments: {} })) as ToolResult;
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({ line: 1 });
+    expect(result.content[1]!.text).toContain("does not declare one");
+  });
+
   it("has no output schema, so a client takes a stream of objects", async () => {
     const registry = new ProcedureRegistry();
     registry.register(
@@ -171,7 +205,24 @@ describe("readStream", () => {
     const stuck: AsyncIterable<number> = {
       [Symbol.asyncIterator]: () => ({ next: async () => ({ done: false, value: 1 }), return: () => new Promise(() => undefined) }),
     };
-    expect(await readStream(stuck, { items: 1, timeMs: 50 }, () => undefined)).toBe("items");
+    let aborts = 0;
+    expect(await readStream(stuck, { items: 1, timeMs: 50 }, () => undefined, () => void aborts++)).toBe("items");
+    expect(aborts).toBe(1);
+  });
+
+  it("does not abort the work of a stream that ends at its item limit", async () => {
+    let aborts = 0;
+    expect(await readStream(numbers(5, { ended: false }), { items: 1, timeMs: 5_000 }, () => undefined, () => void aborts++)).toBe("items");
+    expect(aborts).toBe(0);
+  });
+
+  it("stops at the time limit while the reader of an item waits", async () => {
+    const state = { ended: false };
+    let aborts = 0;
+    const stop = await readStream(numbers(3, state), { items: 3, timeMs: 50 }, () => new Promise<void>(() => undefined), () => void aborts++);
+    expect(stop).toBe("time");
+    expect(aborts).toBe(1);
+    expect(state.ended).toBe(true);
   });
 
   it("takes a time limit that is longer than the longest timer", async () => {

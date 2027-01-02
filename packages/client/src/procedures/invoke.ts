@@ -343,6 +343,14 @@ function streamSignal(signal: AbortSignal): AbortSignal {
   return any ? any([signal]) : signal;
 }
 
+/**
+ * True when the reader of a stream stopped it at a limit of its own: the reason of the abort has the name
+ * `ReaderStop`. The name, and not a class, tells it, because a host and a face can hold two copies of this package.
+ */
+function stoppedByReader(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true && (signal.reason as { name?: unknown } | null | undefined)?.name === "ReaderStop";
+}
+
 /** The next item, or an abort error when the signal aborts first. */
 function nextOrAbort<T>(iterator: AsyncIterator<T>, signal: AbortSignal, path: ProcedurePath): Promise<IteratorResult<T>> {
   if (signal.aborted) return Promise.reject(abortError(path));
@@ -409,6 +417,8 @@ export function releasedAtEnd<T>(items: AsyncIterable<T>, release: () => void | 
 /**
  * The items of a handler's stream, each validated with the output schema. When the reader stops
  * early or an item is not valid, the handler's generator gets `return()`, so its `finally` runs.
+ * A reader that stops a silent stream through its signal ends the stream with no error: the call
+ * did its work, so its span and its counts have no error.
  */
 async function* validatedItems(
   procedure: AnyProcedure,
@@ -429,6 +439,7 @@ async function* validatedItems(
         // The handler threw (its generator is done), or the signal aborted (it is not)
         if (error instanceof InvocationError && error.code === "ABORTED") aborted = true;
         else done = true;
+        if (stoppedByReader(own)) return;
         throw error;
       }
       if (step.done) {

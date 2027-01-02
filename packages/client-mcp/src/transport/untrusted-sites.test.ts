@@ -5,6 +5,7 @@
 
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { markUntrusted } from "@procedures/client";
 import { createUntrustedEnvelopes } from "../untrusted.js";
 import { separateUntrusted } from "./untrusted-sites.js";
@@ -94,7 +95,8 @@ describe("the fields beside the text of an untrusted item", () => {
           const inJson = JSON.stringify(plain).slice(1, -1);
           expect(shown.includes(plain) || shown.includes(inJson)).toBe(true);
         }
-      })
+      }),
+      { seed: seedOf("mcp-server: untrusted sites") }
     );
   });
 });
