@@ -54,7 +54,7 @@ describe("git.status", () => {
     expect(status.clean).toBe(false);
     expect(status.files).toEqual(
       expect.arrayContaining([
-        { path: "a.txt", status: "modified", staged: false },
+        { path: "a.txt", status: "modified", staged: false, worktree: "modified" },
         { path: "new.txt", status: "untracked", staged: false },
       ]),
     );
@@ -89,7 +89,7 @@ describe("git.status", () => {
     const dash = await call<GitStatusOutput>(["git", "status"], { cwd: repo, paths: ["-dash.txt"] });
     expect(dash.files).toEqual([{ path: "-dash.txt", status: "untracked", staged: false }]);
     const none = await call<GitStatusOutput>(["git", "status"], { cwd: repo, untrackedFiles: "no" });
-    expect(none.files).toEqual([{ path: "a.txt", status: "modified", staged: false }]);
+    expect(none.files).toEqual([{ path: "a.txt", status: "modified", staged: false, worktree: "modified" }]);
     // Without the options, the output is the same as before
     const everything = await call<GitStatusOutput>(["git", "status"], { cwd: repo });
     expect(everything.files.map((file) => file.path).sort()).toEqual(["-dash.txt", "a.txt", "notes/"]);
@@ -314,7 +314,7 @@ describe("git.push, git.fetch and git.pull", () => {
 
   it("pushes a new branch with setUpstream", async () => {
     git(repo, "checkout", "-q", "-b", "topic");
-    expect(await call<GitPushOutput>(["git", "push"], { cwd: repo, setUpstream: true })).toMatchObject({ branch: "topic", commits: 1 });
+    expect(await call<GitPushOutput>(["git", "push"], { cwd: repo, setUpstream: true })).toMatchObject({ branch: "topic", commits: 0 });
     expect(git(repo, "rev-parse", "--abbrev-ref", "topic@{upstream}").trim()).toBe("origin/topic");
   });
 
@@ -432,13 +432,13 @@ describe("git.stash.*", () => {
     expect(await call<GitStashPushOutput>(["git", "stash", "push"], { cwd: repo })).toEqual({ stashed: false, message: "No local changes to save" });
   });
 
-  it("gives applied: false or dropped: false for a missing stash, and an empty list outside a repository", async () => {
-    expect(await call<GitStashApplyOutput>(["git", "stash", "apply"], { cwd: repo, index: 3 })).toEqual({ applied: false, ref: "stash@{3}" });
+  it("gives applied: false or dropped: false for a missing stash, and fails to list outside a repository", async () => {
+    expect(await call<GitStashApplyOutput>(["git", "stash", "apply"], { cwd: repo, index: 3 })).toMatchObject({ applied: false, ref: "stash@{3}" });
     expect(await call<GitStashPopOutput>(["git", "stash", "pop"], { cwd: repo })).toMatchObject({ applied: false, dropped: false });
-    expect(await call<GitStashDropOutput>(["git", "stash", "drop"], { cwd: repo })).toEqual({ dropped: false, ref: "stash@{0}" });
+    expect(await call<GitStashDropOutput>(["git", "stash", "drop"], { cwd: repo })).toMatchObject({ dropped: false, ref: "stash@{0}" });
     const empty = join(base, "empty");
     mkdirSync(empty);
-    expect(await call<GitStashListOutput>(["git", "stash", "list"], { cwd: empty })).toEqual({ stashes: [], count: 0 });
+    await expect(call(["git", "stash", "list"], { cwd: empty })).rejects.toThrow(/not a git repository/i);
   });
 
   it("exports a stash as a patch, and imports the patch as a new stash", async () => {

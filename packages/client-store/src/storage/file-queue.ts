@@ -15,7 +15,7 @@
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
-import { retryOnContention } from "../program-store/file.js";
+import { retryOnContention } from "../program-store/contention.js";
 import { isQueuedOperation, type QueuedOperation, type QueueStore } from "./queue.js";
 
 export type { QueuedOperation, QueueStore } from "./queue.js";

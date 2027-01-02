@@ -11,10 +11,12 @@ npm install @procedures/client @procedures/store
 ## Example
 
 ```ts
-import { Client, LocalTransport, PROCEDURE_REGISTRY, allCoreProcedures } from "@procedures/client";
-import { attachProgramStore, FileProgramStore } from "@procedures/store";
+import { Client, LocalTransport, PROCEDURE_REGISTRY, allCoreProcedures, metaProcedures } from "@procedures/client";
+import { attachProgramStore, FileProgramStore, registerStoreProcedures } from "@procedures/store";
 
-PROCEDURE_REGISTRY.registerAll(allCoreProcedures, { override: true });
+// procedure.define is a meta-procedure, and this package registers its procedures only at a call
+PROCEDURE_REGISTRY.registerAll([...allCoreProcedures, ...metaProcedures], { override: true });
+registerStoreProcedures();
 attachProgramStore(PROCEDURE_REGISTRY, new FileProgramStore("./programs.json"));
 const client = new Client(new LocalTransport({ registry: PROCEDURE_REGISTRY }));
 
@@ -35,7 +37,7 @@ console.log(await client.exec(["math", "addTen"], { x: 5 })); // 15
 | Backend | Where the programs are |
 |---|---|
 | `MemoryProgramStore` | In the memory of the process |
-| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. |
+| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. A slow writer renews its lock. |
 | `CollectionProgramStore` | In a collection storage: `InMemoryStorage` of `@procedures/collections`, `ApiStorage` (the collection procedures of a server) or `HybridStorage` (a local cache with a remote copy) |
 | `IndexedDbProgramStore` | In the IndexedDB of a browser. It is in `@procedures/store/indexeddb`. |
 
@@ -48,7 +50,7 @@ The entry `@procedures/store/indexeddb` has the stores of a browser. The package
 - `IndexedDbQueueStore` keeps the queue of a `HybridStorage`. Give each storage its own database.
 - `hasIndexedDb()` tells if the browser has IndexedDB. `MemoryProgramStore` and `MemoryQueueStore` are the fallbacks.
 - A browser can refuse to open a database, for example in a private window. Then the first operation of a store fails.
-- The store checks each record that it reads. A record of an old version or of another application is an error.
+- The store checks each record that it reads. Refer to "A bad record".
 
 ```ts
 import { IndexedDbProgramStore, MemoryProgramStore, hasIndexedDb } from "@procedures/store/indexeddb";
@@ -65,16 +67,34 @@ A host gives a registry its store with `attachProgramStore(registry, store)`. Th
 |---|---|
 | `procedure.store` | Writes the program of a procedure that `procedure.define` made. A code procedure is the error `NOT_A_PROGRAM`. |
 | `procedure.load` | Defines the stored programs of a `path`, a `prefix` or `all`. A program at the path of a code procedure is a conflict: the code stays. |
-| `procedure.sync` | `push` writes the programs of the registry. `pull` defines the stored programs. `both` pushes, then pulls the programs that the registry does not have. |
+| `procedure.sync` | `push` writes the changed programs of the registry. `pull` defines the stored programs. `both` pushes, then pulls the programs that the registry does not have. |
 | `procedure.remote` | `status` gives the kind of the store. `connect` and `disconnect` are `NOT_IMPLEMENTED`: the host makes the store. |
 
 Without a store, `procedure.store`, `load` and `sync` fail with the code `NOT_CONFIGURED`.
 
 A loaded program is a runtime-defined procedure, so it is data-driven: a server with an expose rule lets it call only the exposed procedures. Load programs only from a store that you trust. A host with no expose rule does not limit the calls of a program.
 
+The `conflicts` of `procedure.load` and `procedure.sync` name each program that they did not define or write, with the reason:
+
+- A registry remembers the version of each program that it loaded or wrote. `procedure.sync` writes over that version only.
+- A newer program of another host stays, and it is a conflict. The same is true for a program that this registry did not load.
+- To take the program of the store, call `procedure.load`. To write the program of the registry, call `procedure.store`.
+- The stored `name` and `description` stay after a load, a sync and a `procedure.store`.
+
+### A bad record
+
+A file that a person edits, or a database of an older version, can hold a record that is not a program. Such a record stops only the reads of its own key:
+
+- `list()` leaves it out, and `badRecords()` gives its key and the reason. One log record of severity WARN has the number of the bad records.
+- `get()` of its key rejects with `BadProgramRecordError`, with the code `BAD_PROGRAM_RECORD`.
+- A `put()` of its key replaces it, and a `delete()` removes it.
+- `procedure.load` and `procedure.sync` give it as a conflict.
+
+A write of a `FileProgramStore` rejects with the code `LOCKED` when another process keeps the lock, or when this process lost its lock. It then changes nothing. The option `staleMs` is the age of a lock that no process renews.
+
 ### The versions of a program
 
-A stored program has the optional fields `name`, `description` and `version`. The store sets `version` on each `put`. It ignores the version of the input. The value is opaque: compare it, and give it back as `expectedVersion`.
+A stored program has the optional fields `name`, `description` and `version`. The store sets `version` on each `put`, and the result of `put` is the stored record. It ignores the version of the input. The value is opaque: compare it, and give it back as `expectedVersion`.
 
 `put(program, { expectedVersion })` and `delete(key, { expectedVersion })` are optimistic writes (decision D11):
 
@@ -188,6 +208,7 @@ Notes:
 - `observe()` tells each write of this storage before the write resolves. It does not tell the writes of another tab.
 - With the option `versionOf`, a write can expect the version of the current item. The test and the write are one transaction.
 - The storage checks each record that it reads. A record of another application or of another version is an error.
+- The browser can close a connection, for example when the user removes the data of the site. The next operation opens the database again.
 - The contract suite of `@procedures/collections/testing` tests the storage, and a `HybridStorage` with the storage as its local copy.
 - `InMemoryStorage` of `@procedures/collections` is the fallback for a browser without IndexedDB.
 
@@ -365,6 +386,7 @@ With `versionOf`, the push of a queued write sends its base version as the expec
 - When each id of the queued write is such an echo, the write leaves the queue with no further send. Thus a subscriber of the remote gets no second change event (roadmap O69).
 - When only some ids of a batch are echoes, the batch does not leave the queue. The policy decides for the other ids, as before.
 - An id without a known base version gets no expected version. Its queued write wins, as before.
+- The storage keeps the newest deletes of the remote: 1000 after a pull, and 2000 at most without a pull. An older one is an id without a known base version.
 - The remote must test the precondition: an `ApiStorage` of the collection procedures over a storage with the same `versionOf`. A remote that cannot test it refuses each push.
 
 ### The base value of a three-way merge
@@ -450,6 +472,9 @@ const stop = users.onStatus((status) => {
 - A delta whose `since` is the cursor of the storage applies without a read of the remote.
 - A gap, a lost event, a new subscription or another delta makes the storage pull the changes since its cursor.
 - A delta that comes during a pull applies after the pull. Thus a pull does not erase a change that came during it.
+- A pull reads and writes the local copy in batches of 1000 items at most. Thus an observer gets one batch for many changed items.
+- When the local copy refuses a batch, the pull writes its items one at a time. It stops at the bad item.
+- An item with a queued write goes alone, because the conflict policy decides for it.
 - In `write-through` mode, a pull or a delta does not write over an own write that waits for the remote. After the write, the storage reads the id again, and the rules of a pull decide.
 - With `versionOf`, the storage keeps the versions of its own writes until their echoes come. The echo of an older own write does not write over a newer local write.
 - An older own write can reach the remote after a newer one. When the echo of the newer write does not come, the storage reads the id again.
@@ -708,6 +733,28 @@ A snapshot for a new tab (roadmap CLI-66):
 
 `ProcedureServer.stop()` closes each storage one time and removes the storages from the server. A closed storage rejects each operation. Before the server starts again, give it new storages with `useStorage()`.
 
+### The telemetry
+
+The sync engine, the coordinator of the tabs and the IndexedDB stores use the API of OpenTelemetry. With no SDK in the program, the calls do nothing. The scope is `@procedures/store`.
+
+| Signal | Name | Content |
+| --- | --- | --- |
+| Span | `store.sync.push`, `store.sync.pull`, `store.sync.apply` | One sync, with the counts `procedure.store.sync.sent`, `.refused`, `.changed`, `.deleted` and `.conflicts`. |
+| Span | `indexeddb readonly`, `indexeddb readwrite` | One transaction of an IndexedDB store. |
+| Histogram | `procedure.store.sync.duration` | The seconds of each push, pull and apply. |
+| Histogram | `db.client.operation.duration` | The seconds of each transaction of an IndexedDB store. |
+| Histogram | `procedure.store.tab.leaderless.duration` | The seconds in which a tab knew no leader, with the role that it then has. |
+| Up-down counter | `procedure.store.queue.depth` | The local writes that wait for the remote, over all open storages. |
+| Up-down counter | `procedure.store.tab.outbox.depth` | The batches of a tab that no leader acknowledged. |
+| Counter | `procedure.store.sync.conflicts`, `.dropped`, `.overlaps` | The conflicts, the dropped local writes with their reason, and the overlaps of the merges. |
+| Counter | `procedure.store.tab.elections`, `.failed_setups` | The tabs that started to run the sync, and the setups that failed. |
+| Counter | `procedure.store.tab.older_changes` | The late changes of another tab that a newer write replaced. |
+
+- In the sync, a failure, a dropped write, a new leader and an error of the coordinator give a log record.
+- In IndexedDB, a failed transaction and a closed connection give a log record.
+- A sync that fails again and again gives one log record for each type of error, until a sync succeeds.
+- An error gives only its `error.type`. No signal holds its message, an id, a value or the name of a collection.
+
 ### The mode of a synced registry
 
 `createSyncedRegistry({ type: "hybrid", client, mode })` takes the first mode. `setMode()` of the registry changes the mode of its storage.
@@ -724,7 +771,7 @@ The entry `@procedures/store/browser` has the parts of the store that run in a b
 - `TabGroup`: one leader tab does the sync of many collections, with one lock and one channel.
 - All of `@procedures/store/indexeddb`: `IndexedDbStorage`, the IndexedDB stores and their fallbacks in memory.
 
-No module of the entry imports a module of Node. The modules import `@procedures/client/browser` and not the root of the client, because the root imports `http` and `ws`. The test `src/browser.test.ts` examines the imports of each module of the entry. The entry is in `client.browser` of `package.json`, so the CI check of the browser entries (`scripts/check-browser-entries.ts`) bundles it for a browser too.
+No module of the entry imports a module of Node. The modules import `@procedures/client/browser` and not the root of the client, because the root imports `http` and `ws`. The telemetry uses `@opentelemetry/api` and `@mark1russell7/otel-ts/log`, which a browser can load. The test `src/browser.test.ts` examines the imports of each module of the entry. The entry is in `client.browser` of `package.json`, so the CI check of the browser entries (`scripts/check-browser-entries.ts`) bundles it for a browser too.
 
 The entry does not have these parts:
 

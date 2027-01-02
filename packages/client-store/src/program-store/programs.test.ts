@@ -148,6 +148,26 @@ describe("programs.* over the store of each partition", () => {
     await expect(call("get", { path: "a.b" }, ann)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("save gives the record of its own write, also when another writer comes after it", async () => {
+    const store = new MemoryProgramStore();
+    const put = store.put.bind(store);
+    let others = 0;
+    store.put = async (record, options) => {
+      const written = await put(record, options);
+      // Another writer saves the same key before the answer of the first save
+      if (others++ === 0) await put({ ...record, name: "other" });
+      return written;
+    };
+    const { stores, call } = host();
+    stores.set("t1", store);
+    const input = { path: "a.b", program: add(1, 2), name: "mine" };
+    const saved = await call<StoredProgram>("save", input, ann);
+    expect(saved.name).toBe("mine");
+    // The version is that of its own write, so the next save with it finds the other writer
+    await expect(call("save", { ...input, expectedVersion: saved.version }, ann)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect((await store.get("a.b"))?.name).toBe("other");
+  });
+
   it("refuses a program that is not a procedure ref, and a get without exactly one of path and key", async () => {
     const { call } = host();
     await expect(call("save", { path: "a.b", program: { input: 1 } }, ann)).rejects.toMatchObject({ code: "VALIDATION_ERROR" });

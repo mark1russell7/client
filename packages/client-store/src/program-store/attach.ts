@@ -3,28 +3,28 @@
  *
  * A host gives a registry its store with `attachProgramStore(registry, store)`. The procedures
  * `procedure.store`, `load` and `sync` use the store of the caller's registry (`ctx.registry`,
- * or the global registry). Without a store, they fail with the code NOT_CONFIGURED.
+ * or the global registry). Without a store, they fail with the code NOT_CONFIGURED. All copies of
+ * this package in a process see the same attached stores.
  */
 
 import { PROCEDURE_REGISTRY, type ProcedureContext, type ProcedureRegistryLike } from "@procedures/client";
+import { attachedStores } from "./shared-state.js";
 import type { ProgramStore } from "./types.js";
 import { ProcedureStoreError } from "../storage/procedures.js";
 
-const STORES = new WeakMap<object, ProgramStore>();
-
 /** Give a registry its program store. A second call replaces the store. */
 export function attachProgramStore(registry: object, store: ProgramStore): void {
-  STORES.set(registry, store);
+  attachedStores().set(registry, store);
 }
 
 /** Take the program store from a registry. */
 export function detachProgramStore(registry: object): void {
-  STORES.delete(registry);
+  attachedStores().delete(registry);
 }
 
 /** The program store of a registry, or undefined. */
 export function getProgramStore(registry: object): ProgramStore | undefined {
-  return STORES.get(registry);
+  return attachedStores().get(registry);
 }
 
 /** The registry of a caller: the context's registry, or the global registry. */

@@ -8,7 +8,8 @@
  *   need a Client (`ApiStorage`, `HybridStorage`), the synced registry, the serialization, the
  *   dynamic handler loader (an allowlist) and `procedure.register`.
  *
- * Importing the package registers its procedures.
+ * Importing the package registers nothing. `registerStoreProcedures()` or the entry `./register`
+ * registers its procedures.
  */
 
 export * from "./storage/index.js";

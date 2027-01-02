@@ -2,13 +2,14 @@
  * The state of a repository from its files, with no git process (roadmap CLI-123).
  *
  * A list of many working trees with `git` starts one process or more for each tree. These
- * functions read the same state from the files of the git folder: the `HEAD` files, the folders of
- * `worktrees`, the loose refs and `packed-refs`. They read no objects. A repository with the
+ * functions read the same state from the files of the git folder. They are thin calls of `@procedures/git/repo-files`, so
+ * the package has one reader of the refs, the heads and the working trees. They read no objects. A repository with the
  * `reftable` format of refs gets an error.
  */
 
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { GitRepoFiles, headOf, nodeGitFileAccess, worktreesFromFiles } from "../../repo-files.js";
 import type { GitWorktreeInfo } from "../../types.js";
 
 /** The head of a working tree: its branch, or a detached commit. */
@@ -30,9 +31,6 @@ export interface GitDirs {
 
 /** A full hash of a commit: 40 hex digits (SHA-1) or 64 (SHA-256). */
 const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-
-/** The most steps of a symbolic ref to its commit. Git stops at 5 too. */
-const MAX_SYMREF_DEPTH = 5;
 
 /** This function gives the text of a file, or undefined when the file does not exist. */
 async function textOf(path: string): Promise<string | undefined> {
@@ -85,50 +83,15 @@ async function assertFilesRefs(commonDir: string): Promise<void> {
   if (await exists(join(commonDir, "reftable"))) throw new Error(`The repository ${commonDir} keeps its refs in the reftable format: read them with git`);
 }
 
-/** This function reads `packed-refs`: the name and the hash of each ref. A peeled line (`^`) and a comment are not refs. */
-function parsePackedRefs(text: string): Map<string, string> {
-  const refs = new Map<string, string>();
-  for (const line of text.split(/\r?\n/)) {
-    if (line === "" || line.startsWith("#") || line.startsWith("^")) continue;
-    const space = line.indexOf(" ");
-    if (space < 0) continue;
-    const hash = line.slice(0, space).toLowerCase();
-    if (HASH.test(hash)) refs.set(line.slice(space + 1).trim(), hash);
-  }
-  return refs;
+/** This function gives the reader of a repository. It refuses a repository whose refs are not in files. */
+async function repoOf(commonDir: string): Promise<GitRepoFiles> {
+  await assertFilesRefs(commonDir);
+  return new GitRepoFiles(commonDir, nodeGitFileAccess());
 }
 
-/** This function adds the loose refs of a folder of refs to `out`: a hash, or `ref: <name>` for a symbolic ref. */
-async function readLoose(commonDir: string, folder: string, out: Map<string, string>): Promise<void> {
-  let entries;
-  try {
-    entries = await readdir(join(commonDir, folder), { withFileTypes: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-    throw error;
-  }
-  await Promise.all(
-    entries.map(async (entry) => {
-      const name = `${folder}/${entry.name}`;
-      if (entry.isDirectory()) return readLoose(commonDir, name, out);
-      // A lock file is a write of git that did not end
-      if (!entry.isFile() || entry.name.endsWith(".lock")) return;
-      const text = (await textOf(join(commonDir, name)))?.trim();
-      if (text !== undefined && text !== "") out.set(name, text);
-    }),
-  );
-}
-
-/** This function gives the hash of a value of a ref: a hash, or a symbolic ref that it follows in `refs`. */
-function hashOf(value: string, refs: ReadonlyMap<string, string>): string | undefined {
-  let current: string | undefined = value;
-  for (let depth = 0; current !== undefined && depth <= MAX_SYMREF_DEPTH; depth++) {
-    const lower = current.toLowerCase();
-    if (HASH.test(lower)) return lower;
-    if (!current.startsWith("ref: ")) return undefined;
-    current = refs.get(current.slice(5).trim());
-  }
-  return undefined;
+/** This function gives a head in the form of this entry: no field for no commit or no branch. */
+function headInfo(head: string | null, branch: string | null): GitHeadInfo {
+  return { ...(head !== null && { head }), ...(branch !== null && { branch }), detached: branch === null };
 }
 
 /**
@@ -137,51 +100,26 @@ function hashOf(value: string, refs: ReadonlyMap<string, string>): string | unde
  * gives the hash of its target. A symbolic ref to a missing ref is not in the result. The map goes
  * from each full name (`refs/heads/main`, `refs/remotes/origin/main`) to its hash. The repository
  * is any working tree of it, or its git folder.
+ *
+ * @deprecated Use `GitRepoFiles.refs()` of `@procedures/git/repo-files`. This function calls it, and a later version removes it.
  */
 export async function readRefs(repo: string): Promise<Map<string, string>> {
   const { commonDir } = await gitDirsOf(repo);
-  return refsOf(commonDir);
-}
-
-/** This function reads the refs of a common git folder. */
-async function refsOf(commonDir: string): Promise<Map<string, string>> {
-  await assertFilesRefs(commonDir);
-  const packed = await textOf(join(commonDir, "packed-refs"));
-  const values = new Map<string, string>(packed === undefined ? [] : parsePackedRefs(packed));
-  const loose = new Map<string, string>();
-  await readLoose(commonDir, "refs", loose);
-  for (const [name, value] of loose) values.set(name, value);
-  const refs = new Map<string, string>();
-  for (const name of [...values.keys()].sort()) {
-    const hash = hashOf(values.get(name)!, values);
-    if (hash !== undefined) refs.set(name, hash);
-  }
-  return refs;
-}
-
-/** This function gives the head of the HEAD file of a git folder, with the hashes of `refs`. */
-async function headOf(gitDir: string, refs: () => Promise<ReadonlyMap<string, string>>): Promise<GitHeadInfo> {
-  const text = (await textOf(join(gitDir, "HEAD")))?.trim();
-  if (text === undefined) throw new Error(`The git folder ${gitDir} has no HEAD file`);
-  if (text.startsWith("ref: ")) {
-    const ref = text.slice(5).trim();
-    const head = (await refs()).get(ref);
-    const branch = ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : ref;
-    return { ...(head !== undefined && { head }), branch, detached: false };
-  }
-  const head = text.toLowerCase();
-  if (!HASH.test(head)) throw new Error(`The HEAD file of ${gitDir} holds no hash and no ref`);
-  return { head, detached: true };
+  return (await repoOf(commonDir)).refs();
 }
 
 /**
  * This function reads the head of a working tree from its files: the branch and its commit, or a
  * detached commit. A linked tree reads its HEAD through its file `.git`. A branch with no commit
  * gives the branch with no `head`.
+ *
+ * @deprecated Use `headOf()` of `@procedures/git/repo-files`. This function calls it, and a later version removes it.
  */
 export async function readHead(tree: string): Promise<GitHeadInfo> {
   const { gitDir, commonDir } = await gitDirsOf(tree);
-  return headOf(gitDir, () => refsOf(commonDir));
+  const found = headOf(await repoOf(commonDir), gitDir, nodeGitFileAccess());
+  if (found === null) throw new Error(`The HEAD file of ${gitDir} is missing, or it holds no hash and no ref`);
+  return headInfo(found.head, found.branch);
 }
 
 /**
@@ -189,48 +127,31 @@ export async function readHead(tree: string): Promise<GitHeadInfo> {
  * gives them. The main tree is first. Then each linked tree follows, by the name of its folder in
  * `worktrees`. The repository is any working tree of it, or its git folder.
  *
- * A linked tree whose folder is gone is `prunable`. A tree with a file `locked` is `locked`. The
- * function reads the refs one time for all trees. A common folder with the name `.git` gives a main
- * tree. Another name gives a bare main entry.
+ * A linked tree whose folder is gone is `prunable`, except a locked tree, as in git. A common folder with the name `.git`
+ * gives a main tree. Another name gives a bare main entry. The function throws when a file of a tree is not readable.
+ *
+ * @deprecated Use `worktreesFromFiles()` of `@procedures/git/repo-files`. This function calls it, and a later version removes it.
  */
 export async function readWorktrees(main: string): Promise<GitWorktreeInfo[]> {
   const { commonDir } = await gitDirsOf(main);
-  let cached: Promise<Map<string, string>> | undefined;
-  const refs = () => (cached ??= refsOf(commonDir));
   const bare = basename(commonDir) !== ".git";
-  const mainTree: GitWorktreeInfo = bare
-    ? { path: commonDir, detached: false, bare: true, locked: false, prunable: false }
-    : { path: dirname(commonDir), ...(await headOf(commonDir, refs)), bare: false, locked: false, prunable: false };
-  let names: string[];
-  try {
-    names = (await readdir(join(commonDir, "worktrees"), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    names = [];
-  }
-  const linked = await Promise.all(
-    names.sort().map(async (name): Promise<GitWorktreeInfo | undefined> => {
-      const dir = join(commonDir, "worktrees", name);
-      const gitdir = (await textOf(join(dir, "gitdir")))?.trim();
-      // A folder of worktrees with no gitdir file is not a linked tree
-      if (gitdir === undefined || gitdir === "") return undefined;
-      const dotGit = resolve(dir, gitdir);
-      const path = dirname(dotGit);
-      const [head, locked, present] = await Promise.all([headOf(dir, refs), exists(join(dir, "locked")), exists(dotGit)]);
-      return { path, ...head, bare: false, locked, prunable: !present };
-    }),
+  const trees = worktreesFromFiles(bare ? commonDir : dirname(commonDir), await repoOf(commonDir), nodeGitFileAccess());
+  if (trees === null) throw new Error(`The files of ${commonDir} do not give each working tree: read them with git worktree list`);
+  return trees.map(({ path, head, branch, locked, prunable }, place) =>
+    bare && place === 0 ? { path, detached: false, bare: true, locked, prunable } : { path, ...headInfo(head, branch), bare: false, locked, prunable },
   );
-  return [mainTree, ...linked.filter((tree): tree is GitWorktreeInfo => tree !== undefined)];
 }
 
 /**
  * This function tells if a remote-tracking ref (`refs/remotes/*`) of the repository points at
  * the commit `sha` exactly. It gives true, else "unknown": the commit can be in the history of a
  * remote ref, and this function reads no objects. The `sha` is a full hash.
+ *
+ * @deprecated Use `GitRepoFiles.remoteTips()` of `@procedures/git/repo-files`. This function calls it, and a later version removes it.
  */
 export async function onRemote(repo: string, sha: string): Promise<true | "unknown"> {
   const hash = sha.trim().toLowerCase();
   if (!HASH.test(hash)) return "unknown";
-  for (const [name, value] of await readRefs(repo)) if (name.startsWith("refs/remotes/") && value === hash) return true;
-  return "unknown";
+  const { commonDir } = await gitDirsOf(repo);
+  return (await repoOf(commonDir)).remoteTips().has(hash) ? true : "unknown";
 }

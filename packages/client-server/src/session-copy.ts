@@ -15,7 +15,8 @@
  *    - Only one record agrees.
  *
  * The id before (`previous`) of a record does not get the record back, so two sessions cannot take an owner in turn. The command reads
- * only ids, counts and folders: no text of a transcript is in its output.
+ * only ids, counts and folders of the transcripts: no text of a transcript is in its output. It gives the file of each live session in
+ * full: its process, its id and its folder.
  */
 
 import { withoutEndSlash } from "@mark1russell7/files/url-path";
@@ -45,7 +46,12 @@ export const COPY_SCRIPT: string = [
   `  [ -f "$file" ] || continue`,
   `  pid=\${file##*/}; pid=\${pid%.json}`,
   `  [ -d "/proc/$pid" ] || continue`,
-  `  echo "${ANSWER} live $(grep -oE "\\"(sessionId|cwd)\\":\\"[^\\"]*\\"" "$file" | tr "\\n" ",")"`,
+  // The full file as one line: JSON permits a space for each line end between its parts, and it has no line end in a text
+  `  line=$(tr "\\r\\n" "  " < "$file")`,
+  // The session ended during the read, and its file is gone
+  `  [ -f "$file" ] || continue`,
+  // echo of some shells changes a backslash, and a JSON text can have one
+  `  printf "${ANSWER} live %s\\n" "$line"`,
   "done",
   "while [ $# -ge 2 ]; do",
   `  to="$claude/projects/$1/$new.jsonl"; from="$claude/projects/$1/$2.jsonl"; fork=0; total=0; shared=0`,
@@ -181,13 +187,13 @@ export function copyCommand(options: CopyCommandOptions): string[] {
   return ["sh", "-c", script, ANSWER, `${home === "/" ? "" : home}/.claude`, options.session, ...pairs];
 }
 
-/** The JSON part of a live line. */
 /** The fields of a live session. It is a function, so the import of this module builds no schema. */
-const liveSchema = () => z.object({ sessionId: z.unknown(), cwd: z.unknown() }).partial();
+const liveSchema = () => z.object({ sessionId: z.string().refine(isSessionId), cwd: z.string().optional().catch(undefined) });
 
 /**
- * This function parses the output of the command. A live line that does not parse fails the read, because an unknown session can be the
- * old one. The error has no text of the output. Other lines are skipped.
+ * This function parses the output of the command. A live line that does not parse or that has no session id fails the read, because an
+ * unknown session can be the old one. This occurs when Claude Code writes the file at the moment of the read, so a caller can read
+ * again. The error has no text of the output. Other lines are skipped.
  */
 export function copyFactsIn(output: string): CopyFacts {
   const live: { session: string; folder: string }[] = [];
@@ -195,7 +201,7 @@ export function copyFactsIn(output: string): CopyFacts {
   for (const line of output.split(/\r?\n/)) {
     if (line.startsWith(`${ANSWER} live `)) {
       const { sessionId, cwd } = liveOf(line.slice(`${ANSWER} live `.length));
-      if (isSessionId(sessionId)) live.push({ session: sessionId, folder: typeof cwd === "string" ? withoutEndSlash(cwd) : "" });
+      live.push({ session: sessionId, folder: cwd === undefined ? "" : withoutEndSlash(cwd) });
       continue;
     }
     const [marker, kind, before, ...counts] = line.split(" ");
@@ -208,7 +214,7 @@ export function copyFactsIn(output: string): CopyFacts {
 
 function liveOf(text: string): z.infer<ReturnType<typeof liveSchema>> {
   try {
-    return liveSchema().parse(JSON.parse(`{${text.replace(/,$/, "")}}`));
+    return liveSchema().parse(JSON.parse(text));
   } catch {
     throw new Error("A line of a live session does not parse, so the live sessions are not known");
   }

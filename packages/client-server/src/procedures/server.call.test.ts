@@ -107,8 +107,10 @@ async function startPeer(type: "http" | "websocket"): Promise<{ peer: Peer; addr
 describe("a peer with no discovery procedure", () => {
   it("gives a connection with no list, and one log record that tells why", async () => {
     const { address } = await startPeer("http");
-    expect((await call({ address, path: "test.echo", input: { text: "hi" } })).result).toBe("hi");
-    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === "@procedures/peer" && String(record.body).startsWith("The discovery of the procedures"));
+    const connection = await connect({ address });
+    expect(connection.remote).toMatchObject({ remotePeerId: "unknown", remoteProcedures: [] });
+    await connection.disconnect();
+    const records = (await capture.logRecords()).filter((record) => record.instrumentationScope.name === "@procedures/peer" && String(record.body).startsWith("The peer has no discovery"));
     expect(records).toHaveLength(1);
     expect(records[0]?.severityNumber).toBe(SeverityNumber.WARN);
     expect(records[0]?.attributes["exception.message"]).toEqual(expect.stringContaining("_discovery"));

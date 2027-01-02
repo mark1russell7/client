@@ -50,4 +50,22 @@ describe("generateTypeScript", () => {
     expect(text).toContain("input: {\n      id: string;\n    };");
     expect(text).toContain("output: unknown;");
   });
+
+  it("gives each procedure its exact path as a quoted key, so no name changes and no two paths share one", () => {
+    const paths = [["apps", "rightsOfCall"], ["client", "tryCatch"], ["a", "b", "c"], ["a", "b-c"], ["a", "b_c"], ["a", "bC"]];
+    const text = generateTypeScript(paths.map((path) => ({ path })));
+    expect(text).toContain("export interface Procedures {");
+    const keys = [...text.matchAll(/^ {2}("[^"]+"): \{$/gm)].map((match) => JSON.parse(match[1]!) as string);
+    expect(keys).toEqual(paths.map((path) => path.join(".")));
+  });
+
+  it("gives two keys for two paths that differ only in the place of a dot", () => {
+    const text = generateTypeScript([{ path: ["a.b", "c"] }, { path: ["a", "b.c"] }]);
+    expect([...text.matchAll(/^ {2}"([^"]+)": \{$/gm)].map((match) => match[1])).toEqual(["a%2Eb.c", "a.b%2Ec"]);
+  });
+
+  it("keeps the comment of a description closed at its own end", () => {
+    const text = generateTypeScript([{ path: ["files", "glob"], description: "Find src/*/index.ts" }]);
+    expect(text).toContain("/** Find src/*\\/index.ts */");
+  });
 });

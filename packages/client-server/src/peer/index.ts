@@ -226,6 +226,8 @@ class PeerImpl implements Peer {
   private readonly profile: Profile;
   private life: Lifecycle | undefined;
   private state: "new" | "started" | "stopped" = "new";
+  private starting: Promise<void> | undefined;
+  private stopping: Promise<void> | undefined;
 
   constructor(options: PeerOptions) {
     this.id = options.id;
@@ -234,9 +236,13 @@ class PeerImpl implements Peer {
   }
 
   async start(): Promise<void> {
-    if (this.state === "started") return;
     if (this.state === "stopped") throw new Error("This peer stopped. A peer starts one time: create a new peer.");
     this.state = "started";
+    // A second call gets the end of the one start
+    return (this.starting ??= this.run());
+  }
+
+  private async run(): Promise<void> {
     const svc = this.host.declare(service(this.id).profile(this.profile));
     // No check gates the policies of a peer: it is ready from the end of its startup
     if (!this.profile.readiness) svc.readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 });
@@ -256,9 +262,17 @@ class PeerImpl implements Peer {
   }
 
   async stop(_options: StopOptions = {}): Promise<void> {
+    if (this.starting === undefined) return;
+    return (this.stopping ??= this.shutdown(this.starting));
+  }
+
+  private async shutdown(starting: Promise<void>): Promise<void> {
+    // A stop during the start waits for its end: before, it did nothing, and the peer then opened its port and kept it.
+    // The caller of start() gets the error of a start that failed
+    await starting.catch(() => undefined);
     const life = this.life;
-    if (this.state !== "started" || life === undefined) return;
     this.state = "stopped";
+    if (life === undefined) return;
     await life.shutdown("the peer stops");
     await life.done;
   }

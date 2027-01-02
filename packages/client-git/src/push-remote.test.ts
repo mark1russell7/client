@@ -48,12 +48,18 @@ describe("the repository of a URL", () => {
       "ssh://git@github.com:22/octo/r.js.git",
       "git@github.com:octo/r.js.git",
       "git@github.com-work:octo/r.js",
+      "ssh://git@github.com-work/octo/r.js",
+      "ssh://git@ssh.github.com:443/octo/r.js.git",
+      "git@ssh.github.com:octo/r.js.git",
+      "git@github.com:/octo/r.js.git",
+      "ssh://git@github.com//octo/r.js",
+      "https://www.github.com/octo/r.js.git",
     ])
       expect(gitHubRepoOf(url), url).toBe("octo/r.js");
   });
 
   it("gives nothing for a different host or a path", () => {
-    for (const url of ["https://example.com/octo/r", "https://github.com.example.com/octo/r", "https://example.com/github.com/octo/r", "/srv/git/octo/r.git", "https://github.com/octo", ""])
+    for (const url of ["https://example.com/octo/r", "https://github.com.example.com/octo/r", "https://github.com-example.com/octo/r", "https://github.com/octo/r/tree/main", "git@example.com:github.com/octo/r.git", "https://example.com/github.com/octo/r", "/srv/git/octo/r.git", "https://github.com/octo", ""])
       expect(gitHubRepoOf(url), url).toBeUndefined();
   });
 });
@@ -114,6 +120,44 @@ describe("the repository of a push", () => {
   it("finds the push remote of the branch when the push names no remote", async () => {
     expect(await pushRepo(repo)).toBe("octo/one");
     expect(await pushRepo(tree)).toBe("octo/two");
+  });
+
+  describe("with remote.pushDefault and two remotes", () => {
+    beforeAll(() => git("config", "remote.pushDefault", "fork"));
+    afterAll(() => git("config", "--unset", "remote.pushDefault"));
+
+    it("finds the default of the configuration, also for a detached HEAD and for a branch with no commit", async () => {
+      expect(await pushRepo(repo)).toBe("octo/two");
+      git("checkout", "-q", "--detach");
+      expect(await pushRepo(repo)).toBe("octo/two");
+      git("checkout", "-q", "--orphan", "unborn");
+      expect(await pushRepo(repo)).toBe("octo/two");
+      git("config", "branch.unborn.pushRemote", "origin");
+      expect(await pushRepo(repo)).toBe("octo/one");
+      git("checkout", "-q", "main");
+    });
+  });
+
+  it("takes the only remote, also when its name is not origin", async () => {
+    const one = join(base, "one-remote");
+    execFileSync("git", ["init", "-q", "-b", "main", one]);
+    execFileSync("git", ["-C", one, "remote", "add", "up", "https://github.com/octo/up"]);
+    expect(await pushRepo(one)).toBe("octo/up");
+  });
+
+  it("gives nothing when a read fails, and not the repository of origin", async () => {
+    // A git in front of the real one: the read of the configuration passes its time limit
+    const bin = join(base, "bin");
+    mkdirSync(bin);
+    const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in *get-regexp*|*for-each-ref*) exec sleep 5;; esac\nexec ${real} "$@"\n`, { mode: 0o755 });
+    const path = process.env["PATH"] ?? "";
+    vi.stubEnv("PATH", `${bin}:${path}`);
+    try {
+      expect(await pushRepo(tree, { timeoutMs: 1_000 })).toBeUndefined();
+    } finally {
+      vi.stubEnv("PATH", path);
+    }
   });
 
   it("gives nothing for an absent folder, an unknown remote, a remote on the disk and a zero byte", async () => {

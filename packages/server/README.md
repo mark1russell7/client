@@ -246,8 +246,8 @@ The package has three procedures. They manage the background server of the `mark
 | Procedure | Function |
 |---|---|
 | `server.start` | Start the CLI server as a background process, and wait for its readiness. It writes `~/.mark/server.log`. |
-| `server.stop` | Stop the CLI servers of the lockfiles, or the server of one port. A process that does not answer as the peer of its lockfile gets no signal. |
-| `server.status` | Give the state of the CLI servers. It deletes the lockfile of a server that does not answer. |
+| `server.stop` | Stop the CLI servers of the lockfiles, or the server of one port. A process that does not answer as the peer of its lockfile gets no signal, and the lockfile of a busy server stays. |
+| `server.status` | Give the state of the CLI servers. It deletes the lockfile of a dead server. A busy server that gives no answer in time keeps its lockfile, and its row tells this. |
 
 - `import "@procedures/server/register"` registers them in the global registry. The package root and the `./module` entry register nothing.
 - `mark` finds the package from its `client.procedures` field: `mark server start`, `mark server stop` and `mark server status` run them.

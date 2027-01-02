@@ -6,7 +6,7 @@
  */
 
 import { createProcedure, type Effects, type FsRootRules, type Procedure } from "@procedures/client";
-import { checkServer, readAllLockfiles, readLockfileForPort, removeLockfileForPort, type LockfileData } from "@procedures/peer/lockfile";
+import { checkServer, readAllLockfiles, readLockfileForPort, removeStaleLockfile, type LockfileData, type ServerState } from "@procedures/peer/lockfile";
 import { ServerStatusOutputSchema, serverStatusInputSchema } from "../schemas.js";
 import type { ServerStatusInput, ServerStatusOutput } from "../types.js";
 import { SERVER_LOG_PATH as LOG_PATH } from "./server.start.js";
@@ -50,6 +50,11 @@ const STATUS_UNDER_A_ROOT: FsRootRules = {
   refuse: "it reads the lock files in the home folder (~/.mark), which hold the tokens of the servers, and it deletes the old ones",
 };
 
+/** This function gives the lockfile of a server that starts at this moment: its port is closed, and its lockfile stays. */
+function startingServer(state: ServerState, port: number): LockfileData | null {
+  return state === "dead" ? readLockfileForPort(port) : null;
+}
+
 export const serverStatusProcedure: Procedure<
   ServerStatusInput,
   ServerStatusOutput,
@@ -60,7 +65,7 @@ export const serverStatusProcedure: Procedure<
   .output(ServerStatusOutputSchema)
   .meta({
     description: "Get CLI server status",
-    // It deletes the lockfile of a server that does not answer
+    // It deletes the lockfile of a server that is gone
     effects: { reads: ["fs", "server"], writes: ["fs"], idempotent: true },
     fsRoot: STATUS_UNDER_A_ROOT,
     args: [],
@@ -91,15 +96,28 @@ export const serverStatusProcedure: Procedure<
       const lockfile = targets[0]!;
       const { pid, port, endpoint, startedAt, transport } = lockfile;
 
-      if ((await checkServer(lockfile)) !== "alive") {
-        removeLockfileForPort(port);
+      const uptime = formatUptime(startedAt);
+      const state = await checkServer(lockfile);
+      if (state === "silent") {
+        // The process lives, and it can be busy: its lockfile holds the only copy of its token, so it stays
         return {
-          running: false,
-          message: "Server is not running (cleaned up stale lockfile)",
+          running: true,
+          pid,
+          port,
+          endpoint,
+          transport,
+          startedAt,
+          uptime,
+          logFile: LOG_PATH,
+          message: `Server does not answer now, it can be busy (PID ${pid}, port ${port}, uptime ${uptime})`,
         };
       }
+      if (state !== "alive") {
+        if (removeStaleLockfile(lockfile)) return { running: false, message: "Server is not running (cleaned up stale lockfile)" };
+        const starting = startingServer(state, port);
+        return { running: false, message: starting ? `Server starts now (PID ${starting.pid}, port ${port}). It does not answer yet` : "Server is not running" };
+      }
 
-      const uptime = formatUptime(startedAt);
       return {
         running: true,
         pid,
@@ -116,28 +134,33 @@ export const serverStatusProcedure: Procedure<
     // Multiple servers - summarize
     const lines: string[] = [];
     let anyRunning = false;
+    let cleaned = false;
+    const starting: number[] = [];
 
     for (const lockfile of targets) {
       const { pid, port, endpoint, startedAt } = lockfile;
-      if ((await checkServer(lockfile)) !== "alive") {
-        removeLockfileForPort(port);
+      const state = await checkServer(lockfile);
+      if (state !== "alive" && state !== "silent") {
+        if (removeStaleLockfile(lockfile)) cleaned = true;
+        else if (startingServer(state, port)) starting.push(port);
         continue;
       }
       anyRunning = true;
       const uptime = formatUptime(startedAt);
-      lines.push(`  Port ${port}: PID ${pid}, uptime ${uptime}, ${endpoint}`);
+      lines.push(`  Port ${port}: PID ${pid}, uptime ${uptime}, ${endpoint}${state === "silent" ? " (does not answer now, it can be busy)" : ""}`);
     }
 
+    const startingText = starting.length > 0 ? `\nStarting now on port ${starting.join(", ")}` : "";
     if (!anyRunning) {
       return {
         running: false,
-        message: "No servers running (cleaned up stale lockfiles)",
+        message: `${cleaned ? "No servers running (cleaned up stale lockfiles)" : "No servers running"}${startingText}`,
       };
     }
 
     return {
       running: true,
-      message: `${lines.length} server(s) running:\n${lines.join("\n")}`,
+      message: `${lines.length} server(s) running:\n${lines.join("\n")}${startingText}`,
     };
   })
   .build();

@@ -61,8 +61,8 @@ describe("git.status", () => {
     const status = await gitStatus({ cwd: repo } as Parameters<typeof gitStatus>[0]);
     expect(status.files).toEqual(
       expect.arrayContaining([
-        { path: "b.txt", from: "a.txt", status: "renamed", staged: true },
-        { path: "my file.txt", status: "modified", staged: false },
+        { path: "b.txt", from: "a.txt", status: "renamed", staged: true, index: "renamed" },
+        { path: "my file.txt", status: "modified", staged: false, worktree: "modified" },
         { path: "new file.txt", status: "untracked", staged: false },
       ]),
     );

@@ -8,7 +8,7 @@ import { SOURCE_HOST, until } from "../test/support.js";
 import { FILE_LOCK_LOST_EVENT } from "./lock.js";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { spawnProgram, spawnProgramSync } from "./command/spawn.js";
-import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, FILE_LOCK_KEPT_EVENT, holds, isLockContention, judgeLock, LOCK_BYTES_MAX, LOCK_NO_FILE_CODE, LOCK_TOO_LARGE_CODE, lockText, parseOwner, processIdentity, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
+import { acquireLock, acquireLockAsync, acquireLockUnless, FILE_LOCK_ATTRIBUTES, FILE_LOCK_FREED_EVENT, FILE_LOCK_SCOPE, FILE_LOCK_WAIT, FILE_LOCK_KEPT_EVENT, holds, isLockContention, judgeLock, LOCK_BYTES_MAX, LOCK_NO_FILE_CODE, LOCK_TOO_LARGE_CODE, lockText, ownsLock, parseOwner, processIdentity, processRuns, readLock, releaseHeld, releaseLock, removalLock, removeIfSame, REMOVE_STALE_MS, SELF_START, selfOwner, START_MARGIN_MS, withFileLock, type LockFound, type LockOwner, type WaitPolicy } from "./lock.js";
 import { shellLockRead } from "./procedures/shell/lock/read.js";
 
 // readFileSync is a spy that calls the real function. A test of a race sets a step of another process into one read.
@@ -662,6 +662,19 @@ describe("withFileLock with long work", () => {
       await capture.shutdown();
     }
   }, 20_000);
+
+  it("ownsLock reads the file: it is false at once after another holder took the lock, and with no lock file", async () => {
+    const file = join(temp(), "x.lock");
+    expect(ownsLock(file)).toBe(false);
+    await withFileLock(file, policy, async () => {
+      expect(ownsLock(file)).toBe(true);
+      writeFileSync(file, lockText(owner({ pid: 4_000_009 })));
+      expect(ownsLock(file)).toBe(false);
+      // A lock of the old format has no owner record
+      writeFileSync(file, `${process.pid} 1`);
+      expect(ownsLock(file)).toBe(false);
+    }, busy);
+  });
 
   it("tries again after an error of the file, and tells of a lost lock when the error stays for the stale time", async () => {
     const file = join(temp(), "x.lock");

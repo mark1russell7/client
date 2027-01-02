@@ -63,6 +63,12 @@ export interface GitObject {
 /** The most commits that one walk of the remote history reads: 5,000. Past it, the walk gives `null` and git counts. */
 export const REMOTE_WALK_MAX = 5000;
 
+/** The most steps of a symbolic ref to its commit. Git stops at 5 too. */
+const SYMREF_DEPTH_MAX = 5;
+
+/** A full hash of an object: 40 hex digits (SHA-1) or 64 (SHA-256). */
+const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
 /** The deepest chain of deltas that the reader follows. */
 const DELTA_DEPTH_MAX = 64;
 
@@ -129,9 +135,12 @@ export class GitRepoFiles {
   }
 
   /** This function gives the commit of a ref, for example `refs/heads/main`, from its loose file or `packed-refs`. */
-  ref(name: string): string | null {
+  ref(name: string, depth = 0): string | null {
     const loose = readTrim(this.#files, join(this.common, ...name.split("/")));
-    if (loose !== null && loose !== "") return loose.startsWith("ref:") ? this.ref(loose.slice(4).trim()) : loose;
+    if (loose !== null && loose !== "") {
+      if (!loose.startsWith("ref:")) return loose;
+      return depth >= SYMREF_DEPTH_MAX ? null : this.ref(loose.slice(4).trim(), depth + 1);
+    }
     return this.packedRefs().get(name) ?? null;
   }
 
@@ -148,24 +157,35 @@ export class GitRepoFiles {
     return map;
   }
 
-  /** This function gives the commits of the remote refs (`refs/remotes`), loose and packed. */
-  remoteTips(): Set<string> {
-    const tips = new Set<string>();
-    for (const [name, commit] of this.packedRefs()) if (name.startsWith("refs/remotes/")) tips.add(commit);
-    const stack = [join(this.common, "refs", "remotes")];
+  /**
+   * This function gives each ref of the repository and its commit, by its full name, as `git for-each-ref` does. A loose ref
+   * file takes the place of its line in `packed-refs`. A symbolic ref has the commit of its target. A symbolic ref with no
+   * target is not in the result.
+   */
+  refs(prefix = "refs/"): Map<string, string> {
+    const names = new Set<string>();
+    for (const name of this.packedRefs().keys()) if (name.startsWith(prefix)) names.add(name);
+    const stack = [prefix.replace(/\/$/, "")];
     while (stack.length > 0) {
       const folder = stack.pop() as string;
-      for (const entry of this.#files.entries(folder) ?? []) {
-        const path = join(folder, entry.name);
-        if (entry.kind === "dir") stack.push(path);
-        else if (entry.kind === "file") {
-          const text = readTrim(this.#files, path);
-          // A symbolic ref, for example `refs/remotes/origin/HEAD`, names another remote ref.
-          if (text !== null && /^[0-9a-f]{40,64}$/.test(text)) tips.add(text);
-        }
+      for (const entry of this.#files.entries(join(this.common, ...folder.split("/"))) ?? []) {
+        const name = `${folder}/${entry.name}`;
+        if (entry.kind === "dir") stack.push(name);
+        // A lock file is a write of git that did not end
+        else if (entry.kind === "file" && !entry.name.endsWith(".lock")) names.add(name);
       }
     }
-    return tips;
+    const refs = new Map<string, string>();
+    for (const name of [...names].sort()) {
+      const commit = this.ref(name)?.toLowerCase();
+      if (commit !== undefined && HASH.test(commit)) refs.set(name, commit);
+    }
+    return refs;
+  }
+
+  /** This function gives the commits of the remote refs (`refs/remotes`), loose and packed. A loose ref replaces its packed value. */
+  remoteTips(): Set<string> {
+    return new Set(this.refs("refs/remotes/").values());
   }
 
   /** This function gives an object, or `null` when the reader cannot find it or read it. */
@@ -403,11 +423,12 @@ function fromFolder(folder: string, target: string): string {
   return absolute(target) ? target : join(folder, target);
 }
 
-/** This function gives the commit and the branch of a `HEAD` file. */
-function headOf(repo: GitRepoFiles, gitDir: string, files: GitFileAccess): { head: string | null; branch: string | null } | null {
+/** This function gives the commit and the branch of the `HEAD` file of a git folder, or `null` when it cannot read them. */
+export function headOf(repo: GitRepoFiles, gitDir: string, files: GitFileAccess): { head: string | null; branch: string | null } | null {
   const text = readTrim(files, join(gitDir, "HEAD"));
   if (text === null || text === "") return null;
-  if (!text.startsWith("ref:")) return { head: text, branch: null };
+  // A file with no ref and no hash is damaged: then the head is not known
+  if (!text.startsWith("ref:")) return HASH.test(text.toLowerCase()) ? { head: text.toLowerCase(), branch: null } : null;
   const ref = text.slice(4).trim();
   // A new branch with no commit has no ref file: git gives no HEAD line.
   return { head: repo.ref(ref), branch: ref.replace(/^refs\/heads\//, "") };
@@ -587,8 +608,12 @@ export function cleanFromFiles(tree: string, repo: GitRepoFiles, files: GitFileA
     tracked.add(entry.path);
     // A conflict, an entry of `git add -N`, a submodule, a link or a sparse folder: git status decides.
     if (entry.stage !== 0 || entry.intentToAdd || (entry.mode & 0o170000) !== 0o100000) return null;
-    if (entry.skipWorktree) continue;
     const stat = files.fileStat(join(tree, ...entry.path.split("/")));
+    if (entry.skipWorktree) {
+      // In a sparse checkout, git compares such a file when it is present, and it can have changes: git status decides.
+      if (stat !== null) return null;
+      continue;
+    }
     if (stat === null) return false;
     if (!sameStat(entry, stat)) return null;
     const entryNs = BigInt(entry.mtimeS) * 1_000_000_000n + BigInt(entry.mtimeNs);

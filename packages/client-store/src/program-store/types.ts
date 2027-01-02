@@ -56,13 +56,22 @@ export interface ProgramStore {
   readonly kind: string;
   /** The program of a key, or undefined. */
   get(key: string): Promise<StoredProgram | undefined>;
-  /** The programs, sorted by key. With a prefix, only the key and the keys under it (`prefix.x`). */
+  /**
+   * The programs, sorted by key. With a prefix, only the key and the keys under it (`prefix.x`). A
+   * record that the store cannot read is not in the list: `badRecords()` names it.
+   */
   list(prefix?: string): Promise<StoredProgram[]>;
   /**
-   * Write a program. A program of the same key is replaced. The store sets a new `version`. With
-   * `expectedVersion`, a conflict rejects with `VersionConflictError` and changes nothing.
+   * The records that the store cannot read, with the reason of each one. `put()` replaces such a
+   * record and `delete()` removes it. `get()` of its key rejects with `BadProgramRecordError`.
    */
-  put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void>;
+  badRecords?(prefix?: string): Promise<BadProgramRecord[]>;
+  /**
+   * Write a program. A program of the same key is replaced. The store sets a new `version`. With
+   * `expectedVersion`, a conflict rejects with `VersionConflictError` and changes nothing. The
+   * result is the record of this write, with its `version`, also when another writer comes after it.
+   */
+  put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram>;
   /**
    * Delete the program of a key. True when it existed. With `expectedVersion`, a conflict rejects
    * with `VersionConflictError` and changes nothing.
@@ -70,6 +79,27 @@ export interface ProgramStore {
   delete(key: string, options?: ProgramWriteOptions): Promise<boolean>;
   /** Release the resources of the store. */
   close?(): Promise<void>;
+}
+
+/** A record of a store that is not a stored program. */
+export interface BadProgramRecord {
+  /** The key of the record in the store. */
+  readonly key: string;
+  /** What is wrong with the record. */
+  readonly reason: string;
+}
+
+/** The error of a record that is not a stored program. */
+export class BadProgramRecordError extends TypeError {
+  readonly code = "BAD_PROGRAM_RECORD";
+}
+
+/**
+ * This function gives a raw record of a store as an object, for the check of its version only. The
+ * record can have a wrong shape: a write replaces it, so the write examines no other field.
+ */
+export function rawRecord(value: unknown): StoredProgram {
+  return (typeof value === "object" && value !== null ? value : {}) as StoredProgram;
 }
 
 /**
@@ -106,10 +136,11 @@ export function checkProgramVersion(key: string, current: StoredProgram | undefi
  * This function gives the next version of a counter: one more than the counter and than each
  * numeric version of the records. A record of an older release has no version: it counts as 0.
  */
-export function nextCounterVersion(counter: number, programs: Iterable<StoredProgram>): number {
+export function nextCounterVersion(counter: number, records: Iterable<unknown>): number {
   let highest = Number.isSafeInteger(counter) && counter > 0 ? counter : 0;
-  for (const program of programs) {
-    if (typeof program.version === "number" && Number.isSafeInteger(program.version) && program.version > highest) highest = program.version;
+  for (const record of records) {
+    const { version } = rawRecord(record);
+    if (typeof version === "number" && Number.isSafeInteger(version) && version > highest) highest = version;
   }
   return highest + 1;
 }
@@ -130,31 +161,31 @@ export function byKey(programs: StoredProgram[]): StoredProgram[] {
  */
 export function checkStoredProgram(value: unknown): StoredProgram {
   if (typeof value !== "object" || value === null) {
-    throw new TypeError("A stored program must be an object");
+    throw new BadProgramRecordError("A stored program must be an object");
   }
   const record = value as Partial<StoredProgram>;
   if (!Array.isArray(record.path) || record.path.length === 0 || !record.path.every((s) => typeof s === "string" && s !== "")) {
-    throw new TypeError("A stored program needs a path: a list of non-empty strings");
+    throw new BadProgramRecordError("A stored program needs a path: a list of non-empty strings");
   }
   // path-check: the entry ./indexeddb cannot load the codec (only @procedures/client/query). A segment with a dot fails here (CLI-84 follow-up).
   if (record.key !== record.path.join(".")) {
-    throw new TypeError(`The key of a stored program must be its path with dots: ${record.path.join(".")}`);
+    throw new BadProgramRecordError(`The key of a stored program must be its path with dots: ${record.path.join(".")}`);
   }
   const program = record.program as { $proc?: unknown } | undefined;
   if (typeof program !== "object" || program === null || !Array.isArray(program.$proc)) {
-    throw new TypeError(`The program of ${record.key} must be a procedure ref: { "$proc": [...], "input": ... }`);
+    throw new BadProgramRecordError(`The program of ${record.key} must be a procedure ref: { "$proc": [...], "input": ... }`);
   }
   if (typeof record.storedAt !== "number" || !Number.isFinite(record.storedAt)) {
-    throw new TypeError(`The program of ${record.key} needs storedAt, a time in milliseconds`);
+    throw new BadProgramRecordError(`The program of ${record.key} needs storedAt, a time in milliseconds`);
   }
   for (const field of ["name", "description"] as const) {
     if (record[field] !== undefined && typeof record[field] !== "string") {
-      throw new TypeError(`The ${field} of the program ${record.key} must be a string`);
+      throw new BadProgramRecordError(`The ${field} of the program ${record.key} must be a string`);
     }
   }
   const version = record.version;
   if (version !== undefined && typeof version !== "string" && !(typeof version === "number" && Number.isFinite(version))) {
-    throw new TypeError(`The version of the program ${record.key} must be a string or a finite number`);
+    throw new BadProgramRecordError(`The version of the program ${record.key} must be a string or a finite number`);
   }
   return record as StoredProgram;
 }

@@ -11,13 +11,14 @@
  */
 
 import type { CollectionStorage } from "@procedures/client";
+import { RecordSorter } from "./records.js";
 import {
-  byKey,
   checkStoredProgram,
   expectedVersionOf,
-  keyMatches,
+  type BadProgramRecord,
   type ProgramStore,
   type ProgramWriteOptions,
+  rawRecord,
   type StoredProgram,
 } from "./types.js";
 
@@ -36,6 +37,7 @@ export class CollectionProgramStore implements ProgramStore {
   private readonly storage: CollectionStorage<StoredProgram>;
 
   readonly kind = "collection";
+  private readonly sorter = new RecordSorter(this.kind);
 
   /**
    * @param storage - The storage of the records. The store closes it in `close()`. Give it the
@@ -52,17 +54,27 @@ export class CollectionProgramStore implements ProgramStore {
   }
 
   async list(prefix?: string): Promise<StoredProgram[]> {
-    const records = await this.storage.getAll();
-    return byKey(records.map((record) => checkStoredProgram(structuredClone(record))).filter((p) => keyMatches(p.key, prefix)));
+    return this.sorter.sort(await this.records(), prefix).programs;
   }
 
-  async put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void> {
+  async badRecords(prefix?: string): Promise<BadProgramRecord[]> {
+    return this.sorter.sort(await this.records(), prefix).bad;
+  }
+
+  /** Each record with its key. The storage gives copies or its own objects: a copy goes to the caller. */
+  private async records(): Promise<Array<[string, unknown]>> {
+    const records: unknown[] = await this.storage.getAll();
+    return records.map((record) => [String(rawRecord(record).key), structuredClone(record)]);
+  }
+
+  async put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram> {
     const checked = checkStoredProgram(structuredClone(program));
     const expected = expectedVersionOf(options);
     // The expected version is the base of the write. Without it, the current record is the base.
     const base = expected !== undefined ? expected : (await this.storage.get(checked.key))?.version;
     const record: StoredProgram = { ...checked, version: nextRevision(base) };
     await this.storage.set(checked.key, record, expected === undefined ? undefined : { expectedVersion: expected });
+    return structuredClone(record);
   }
 
   async delete(key: string, options?: ProgramWriteOptions): Promise<boolean> {

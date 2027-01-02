@@ -15,29 +15,43 @@ export const GitStatusInputSchema: z.ZodObject<{
   short: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   paths: z.ZodOptional<z.ZodArray<z.ZodString>>;
   untrackedFiles: z.ZodOptional<z.ZodEnum<{ no: "no"; normal: "normal"; all: "all" }>>;
+  pathsFrom: z.ZodOptional<z.ZodEnum<{ top: "top"; cwd: "cwd" }>>;
 }> = z.object({
   /** Working directory (default: process.cwd()) */
   cwd: z.string().optional().describe("Working directory (default: process.cwd())"),
   /** Show short format (default: false) */
   short: z.boolean().optional().default(false).describe("Show short format (default: false)"),
-  /** Only the files of these pathspecs (git status -- <paths>) */
-  paths: z.array(z.string().min(1)).optional().describe("Only the files of these pathspecs (git status -- <paths>)"),
+  /** Only the files of these pathspecs, from `cwd` (git status -- <paths>) */
+  paths: z.array(z.string().min(1)).optional().describe("Only the files of these pathspecs, from cwd (git status -- <paths>)"),
   /** The untracked files: none ("no"), new folders as one entry ("normal", the default of git), or each file ("all") */
   untrackedFiles: z
     .enum(["no", "normal", "all"])
     .optional()
     .describe('The untracked files (--untracked-files): "no", "normal" (a new folder is one entry) or "all" (each file)'),
+  /** The start of the paths of the output: the top of the repository ("top"), or `cwd` as in the input of git.add ("cwd") */
+  pathsFrom: z
+    .enum(["top", "cwd"])
+    .optional()
+    .describe('The start of the paths of the output: "top" (the top of the repository, the default) or "cwd", as git.add and git.restore read them'),
 });
 
 export type GitStatusInput = z.infer<typeof GitStatusInputSchema>;
 
+/** The change of a file in one place: the index, or the working tree. */
+export type GitStatusChange = "modified" | "added" | "deleted" | "renamed" | "copied";
+
 export interface GitStatusFile {
-  /** The path of the file (for a rename or a copy, the new path) */
+  /** The path of the file (for a rename or a copy, the new path). It starts at the top of the repository, or at `cwd` with `pathsFrom: "cwd"` */
   path: string;
   /** For a rename or a copy, the old path */
   from?: string | undefined;
-  status: "modified" | "added" | "deleted" | "renamed" | "copied" | "untracked" | "ignored";
+  /** The change of the file. For a file with a conflict it is `unmerged`. For a change in both places, it is the change in the index */
+  status: GitStatusChange | "untracked" | "ignored" | "unmerged";
   staged: boolean;
+  /** In git.status, the change in the index, when there is one. A file with a conflict has none */
+  index?: GitStatusChange | undefined;
+  /** In git.status, the change in the working tree, when there is one. A file with a conflict has none */
+  worktree?: GitStatusChange | undefined;
 }
 
 export interface GitStatusOutput {
@@ -59,8 +73,8 @@ export const GitAddInputSchema: z.ZodObject<{
   all: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  /** Paths to stage (default: []) */
-  paths: z.array(z.string()).optional().default([]).describe("Paths to stage (default: [])"),
+  /** Paths to stage, from `cwd` (default: []) */
+  paths: z.array(z.string()).optional().default([]).describe("Paths to stage, from cwd (default: [])"),
   /** Stage all changes (default: false) */
   all: z.boolean().optional().default(false).describe("Stage all changes (default: false)"),
   /** Working directory */
@@ -70,6 +84,7 @@ export const GitAddInputSchema: z.ZodObject<{
 export type GitAddInput = z.infer<typeof GitAddInputSchema>;
 
 export interface GitAddOutput {
+  /** The files in the index that differ from HEAD, from the top of the repository */
   staged: string[];
 }
 
@@ -141,6 +156,7 @@ export type GitPushInput = z.infer<typeof GitPushInputSchema>;
 export interface GitPushOutput {
   remote: string;
   branch: string;
+  /** The commits of the branch that the remote did not have */
   commits: number;
 }
 
@@ -149,15 +165,15 @@ export interface GitPushOutput {
 // =============================================================================
 
 export const GitPullInputSchema: z.ZodObject<{
-  remote: z.ZodDefault<z.ZodOptional<z.ZodString>>;
+  remote: z.ZodOptional<z.ZodString>;
   branch: z.ZodOptional<z.ZodString>;
   rebase: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  /** Remote name (default: origin) */
-  remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
-  /** Branch to pull (default: current branch) */
-  branch: z.string().optional().describe("Branch to pull (default: current branch)"),
+  /** Remote name (default: the remote of the upstream, or origin) */
+  remote: z.string().optional().describe("Remote name (default: the remote of the upstream, or origin)"),
+  /** Branch of the remote to pull (default: the upstream of the current branch, or the branch with the same name) */
+  branch: z.string().optional().describe("Branch of the remote to pull (default: the upstream of the current branch, or the branch with the same name)"),
   /** Rebase instead of merge (default: false) */
   rebase: z.boolean().optional().default(false).describe("Rebase instead of merge (default: false)"),
   /** Working directory */
@@ -168,9 +184,16 @@ export type GitPullInput = z.infer<typeof GitPullInputSchema>;
 
 export interface GitPullOutput {
   remote: string;
+  /** The branch of the remote */
   branch: string;
+  /** The commits of the remote that the branch did not have. A merge commit does not count */
   commits: number;
+  /** True when the branch moved to the commit of the remote, with no merge commit and no own commits */
   fastForward: boolean;
+  /** True when the pull stopped on conflicts: resolve them and commit, or call git.merge.abort (after a rebase, git.rebase.continue or git.rebase.abort) */
+  conflict?: boolean | undefined;
+  /** The files with conflicts, from the top of the repository */
+  conflicts?: string[] | undefined;
 }
 
 // =============================================================================
@@ -596,6 +619,8 @@ export interface GitStashPopOutput {
   dropped: boolean;
   /** Whether there was a merge conflict */
   conflict?: boolean | undefined;
+  /** The error of git, when it is no conflict */
+  error?: string | undefined;
 }
 
 // git.stash.apply
@@ -618,6 +643,8 @@ export interface GitStashApplyOutput {
   ref: string;
   /** Whether there was a merge conflict */
   conflict?: boolean | undefined;
+  /** The error of git, when it is no conflict */
+  error?: string | undefined;
 }
 
 // git.stash.drop
@@ -638,6 +665,8 @@ export interface GitStashDropOutput {
   dropped: boolean;
   /** Stash reference that was dropped */
   ref: string;
+  /** The error of git, when it is no conflict */
+  error?: string | undefined;
 }
 
 // git.stash.export - Export stash as patch for snapshot storage
@@ -703,13 +732,17 @@ export interface GitStashImportOutput {
 // Loose objects: a field that a schema does not name stays in the result (a strict schema would
 // remove it when the output is validated).
 
+const statusChange = z.enum(["modified", "added", "deleted", "renamed", "copied"]);
+
 const statusFile = z.looseObject({
-  path: z.string().describe("The path of the file (for a rename or a copy, the new path)"),
+  path: z.string().describe('The path of the file (for a rename or a copy, the new path), from the top of the repository, or from cwd with pathsFrom "cwd"'),
   from: z.string().optional().describe("For a rename or a copy, the old path"),
   status: z
-    .enum(["modified", "added", "deleted", "renamed", "copied", "untracked", "ignored"])
-    .describe("The change of the file"),
+    .enum(["modified", "added", "deleted", "renamed", "copied", "untracked", "ignored", "unmerged"])
+    .describe('The change of the file. "unmerged" is a file with a conflict'),
   staged: z.boolean().describe("True when the change is in the index"),
+  index: statusChange.optional().describe("The change in the index, when there is one"),
+  worktree: statusChange.optional().describe("The change in the working tree, when there is one"),
 });
 
 export const GitStatusOutputSchema: z.ZodType<GitStatusOutput> = z.looseObject({
@@ -722,7 +755,7 @@ export const GitStatusOutputSchema: z.ZodType<GitStatusOutput> = z.looseObject({
 });
 
 export const GitAddOutputSchema: z.ZodType<GitAddOutput> = z.looseObject({
-  staged: z.array(z.string()).describe("The files that the call staged"),
+  staged: z.array(z.string()).describe("The files in the index that differ from HEAD, from the top of the repository"),
 });
 
 export const GitCommitOutputSchema: z.ZodType<GitCommitOutput> = z.looseObject({
@@ -736,14 +769,16 @@ export const GitCommitOutputSchema: z.ZodType<GitCommitOutput> = z.looseObject({
 export const GitPushOutputSchema: z.ZodType<GitPushOutput> = z.looseObject({
   remote: z.string().describe("The remote"),
   branch: z.string().describe("The branch"),
-  commits: z.number().describe("The number of commits that the push sent"),
+  commits: z.number().describe("The number of commits of the branch that the remote did not have"),
 });
 
 export const GitPullOutputSchema: z.ZodType<GitPullOutput> = z.looseObject({
   remote: z.string().describe("The remote"),
   branch: z.string().describe("The branch"),
-  commits: z.number().describe("The number of commits that the pull brought"),
-  fastForward: z.boolean().describe("True for a fast-forward"),
+  commits: z.number().describe("The number of commits of the remote that the branch did not have"),
+  fastForward: z.boolean().describe("True when the branch moved to the commit of the remote, with no merge commit and no own commits"),
+  conflict: z.boolean().optional().describe("True when the pull stopped on conflicts: the merge or the rebase is open"),
+  conflicts: z.array(z.string()).optional().describe("The files with conflicts, from the top of the repository"),
 });
 
 export const GitCloneOutputSchema: z.ZodType<GitCloneOutput> = z.looseObject({
@@ -863,17 +898,20 @@ export const GitStashPopOutputSchema: z.ZodType<GitStashPopOutput> = z.looseObje
   ref: z.string().describe("The stash reference"),
   dropped: z.boolean().describe("True when the stash was dropped (false after a conflict)"),
   conflict: z.boolean().optional().describe("True when the stash had a merge conflict"),
+  error: z.string().optional().describe("The error of git, when it is no conflict"),
 });
 
 export const GitStashApplyOutputSchema: z.ZodType<GitStashApplyOutput> = z.looseObject({
   applied: z.boolean().describe("True when the stash was applied"),
   ref: z.string().describe("The stash reference"),
   conflict: z.boolean().optional().describe("True when the stash had a merge conflict"),
+  error: z.string().optional().describe("The error of git, when it is no conflict"),
 });
 
 export const GitStashDropOutputSchema: z.ZodType<GitStashDropOutput> = z.looseObject({
   dropped: z.boolean().describe("True when the stash was dropped"),
   ref: z.string().describe("The stash reference"),
+  error: z.string().optional().describe("The error of git, when it is no conflict"),
 });
 
 export const GitStashExportOutputSchema: z.ZodType<GitStashExportOutput> = z.looseObject({
@@ -1199,7 +1237,7 @@ export const GitRestoreInputSchema: z.ZodObject<{
   worktree: z.ZodOptional<z.ZodBoolean>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  paths: z.array(z.string()).min(1).describe("The paths to restore"),
+  paths: z.array(z.string()).min(1).describe("The paths to restore, from cwd"),
   source: z.string().optional().describe("The commit to restore from (default: the index for the working tree, HEAD for the index)"),
   staged: z.boolean().optional().describe("Restore the index: this unstages the changes (default: false)"),
   worktree: z.boolean().optional().describe("Restore the working tree (default: true without staged, false with staged)"),

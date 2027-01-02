@@ -613,14 +613,16 @@ describe("HybridStorage: a full pull reads only the local items that it needs", 
   /** The ids of the local items that the storage reads, and a reset. Each read of values counts. */
   function countReads(local: InMemoryStorage<Item>): { ids: () => string[]; reset: () => void } {
     const get = vi.spyOn(local, "get");
-    const others = [vi.spyOn(local, "getBatch"), vi.spyOn(local, "getEntries"), vi.spyOn(local, "getAll"), vi.spyOn(local, "find")];
+    const batch = vi.spyOn(local, "getBatch");
+    const others = [vi.spyOn(local, "getEntries"), vi.spyOn(local, "getAll"), vi.spyOn(local, "find")];
     return {
       ids: () => {
         for (const other of others) expect(other).not.toHaveBeenCalled();
-        return get.mock.calls.map(([id]) => id);
+        return [...get.mock.calls.map(([id]) => id), ...batch.mock.calls.flatMap(([ids]) => ids)];
       },
       reset: () => {
         get.mockClear();
+        batch.mockClear();
         for (const other of others) other.mockClear();
       },
     };

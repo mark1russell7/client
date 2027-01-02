@@ -46,6 +46,7 @@ import {
   type CollectionProceduresOptions,
   type CollectionStorage,
   type HostPolicy,
+  type Duration,
   type Logger,
   type ProcedurePath,
   type ProcedureRegistry,
@@ -56,6 +57,7 @@ import { errorMessage } from "@mark1russell7/text";
 import { httpFace, wsFace, type HostFace, type HostFaceFactory, type HttpFaceOptions, type WsFaceOptions } from "./faces.js";
 import { recordLogger } from "./log-records.js";
 import { callOperations, faceHandler, httpTracker, operationOfCall } from "./tracking.js";
+import { bracketed, urlHost } from "./url-host.js";
 
 /** The knobs of a transport of the service, by the names of the ordering law. */
 export type HostKnobs = Parameters<ServiceBuilder["server"]>[1];
@@ -201,6 +203,12 @@ export interface ProcedureHostOptions {
    * - Without a listener, the app mounts `probeHandler()` on its own listener.
    */
   readonly probes?: boolean | HostProbes | undefined;
+  /**
+   * The longest wait, at the close of a listener, for the answers that a client did not read yet. The default is 500 ms. Then
+   * the host closes the connections, so a client that does not read cannot make the stop fail. Keep it below the cap of the
+   * phase `close transports` of the service.
+   */
+  readonly flushLimit?: Duration | undefined;
   /** The collections by name: a storage, or a storage and its procedures. */
   readonly collections?: Readonly<Record<string, CollectionStorage<unknown> | HostCollection>> | undefined;
   /** The clock of the host: give the clock of the lifecycle. The default is the clock of the platform. */
@@ -439,7 +447,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
   // The listeners that the host owns, each one with the faces of its mount list. The responses
   // and the upgraded sockets of each listener go into one record, so the close of a face or of a
   // listener first lets each answer go out (CLI-48).
-  const outgoing = outgoingAnswers();
+  const outgoing = outgoingAnswers(clock, optionalMs(options.flushLimit, "flushLimit") ?? FLUSH_LIMIT_MS, logger);
   const listeners = options.listen ?? [];
   const onListener = new Set<string>();
   const endpoints: Array<() => HostEndpoint[]> = [];
@@ -451,7 +459,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     const host = listener.host ?? "127.0.0.1";
     const listenerName = listener.name ?? (listeners.length === 1 ? "http" : String(listener.port || index));
     const transport = httpTransport(createServer(), listener.knobs, { listen: { port: listener.port, host }, clock, callContext: requestCallContext });
-    const shown = host === "0.0.0.0" || host === "::" ? "localhost" : host;
+    const shown = urlHost(host);
     // The probes mount first: a probe path never reaches a face, and a face gets each other path as
     // before. By default they stop with the intake. The listener closes at the stop of the intake,
     // unless a face on it stays until "close transports" (the MCP face, CLI-74).
@@ -505,7 +513,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
         try {
           await transport.start(signal, lifecycle, part);
         } catch (error) {
-          throw new Error(`The ${what} server cannot listen on ${host}:${listener.port}: ${errorMessage(error)}`, { cause: error });
+          throw new Error(`The ${what} server cannot listen on ${bracketed(host)}:${listener.port}: ${errorMessage(error)}`, { cause: error });
         }
       },
       stopIntake: () => transport.stopIntake(),
@@ -652,6 +660,9 @@ interface OutgoingAnswers {
    * one turn of the event loop, so each chain of promises that writes an answer ends (the MCP SDK).
    * Then it waits for the event `finish` of each response that is ended, and for the write callback
    * of each socket that has bytes to write. An open stream that is not ended does not hold it.
+   *
+   * A client that does not read holds it for the limit at most. Then the close of the listener destroys the connection, and
+   * one log record tells the number of the answers that did not go out.
    */
   flushed(): Promise<void>;
 }
@@ -659,10 +670,15 @@ interface OutgoingAnswers {
 /** An empty write: its callback comes after each write before it. */
 const FLUSH = Buffer.alloc(0);
 
+/** The default of the option `flushLimit`: half of the cap of the phase `close transports` in the profiles of the service. */
+const FLUSH_LIMIT_MS = 500;
+
 /** This function makes the record of the answers that go out on the listeners of a host (CLI-48). */
-function outgoingAnswers(): OutgoingAnswers {
+function outgoingAnswers(clock: Clock, limitMs: number, logger: Logger | undefined): OutgoingAnswers {
   const responses = new Set<NodeResponse>();
   const sockets = new Set<Duplex>();
+  // Each face and each listener waits at its close, and one record tells of the answers that stay
+  let told = false;
   return {
     response(res) {
       if (responses.has(res)) return;
@@ -680,27 +696,50 @@ function outgoingAnswers(): OutgoingAnswers {
     async flushed() {
       await new Promise<void>((resolve) => setImmediate(resolve));
       const waits: Array<Promise<void>> = [];
+      let left = 0;
+      const wait = (start: (done: () => void) => void): void => {
+        left += 1;
+        waits.push(
+          new Promise<void>((resolve) =>
+            start(() => {
+              left -= 1;
+              resolve();
+            }),
+          ),
+        );
+      };
       for (const res of responses) {
         if (!res.writableEnded || res.writableFinished || res.destroyed) continue;
-        waits.push(
-          new Promise<void>((resolve) => {
-            res.once("finish", () => resolve());
-            res.once("close", () => resolve());
-          }),
-        );
+        wait((done) => {
+          const once = (): void => {
+            res.off("finish", once);
+            res.off("close", once);
+            done();
+          };
+          res.once("finish", once);
+          res.once("close", once);
+        });
       }
       for (const socket of sockets) {
         if (socket.destroyed || !socket.writable || socket.writableLength === 0) continue;
-        waits.push(new Promise<void>((resolve) => socket.write(FLUSH, () => resolve())));
+        wait((done) => socket.write(FLUSH, () => done()));
       }
-      await Promise.all(waits);
+      if (waits.length === 0) return;
+      let cancel: () => void = () => undefined;
+      const limit = new Promise<void>((resolve) => (cancel = clock.after(limitMs, resolve)));
+      await Promise.race([Promise.all(waits), limit]);
+      cancel();
+      if (left === 0 || told) return;
+      told = true;
+      logger?.log("warn", "The host closes its connections before each answer went out: a client does not read", { answers: left, limitMs });
     },
   };
 }
 
 export { httpFace, wsFace } from "./faces.js";
+export { urlHost } from "./url-host.js";
 export { localFace, type LocalFace } from "./local-face.js";
-export { staticFace, contentTypeOf, DEFAULT_STATIC_HEADERS, type StaticFaceOptions } from "./static-face.js";
+export { staticFace, contentTypeOf, DEFAULT_STATIC_HEADERS, IMMUTABLE_CACHE_CONTROL, type StaticFaceOptions } from "./static-face.js";
 export type { FaceCallRules, HostFace, HostFaceContext, HostFaceEndpoint, HostFaceFactory, HostFaceUpgrade, HttpFaceOptions, WsFaceOptions } from "./faces.js";
 export { callOperations, faceHandler, httpTracker, operationOfCall } from "./tracking.js";
 export type { CallDetail, CallOperation, FaceHandler, FaceHandlerOptions, HttpTracker, HttpTrackerOptions } from "./tracking.js";

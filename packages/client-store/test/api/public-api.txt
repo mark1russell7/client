@@ -17,6 +17,8 @@ ArtifactDbError: .#ArtifactDbError
 type ArtifactDbQuerySnapshot: .#ArtifactDbQuerySnapshot
 ArtifactDbStorage: .#ArtifactDbStorage
 type ArtifactDbStorageOptions: .#ArtifactDbStorageOptions
+type BadProgramRecord: .#BadProgramRecord
+BadProgramRecordError: .#BadProgramRecordError
 type ChangeEventSource: .#ChangeEventSource
 CollectionProgramStore: .#CollectionProgramStore
 ConflictError: .#ConflictError
@@ -28,6 +30,7 @@ type EventSubscriber: .#EventSubscriber
 EventsChangeFeed: .#EventsChangeFeed
 type EventsChangeFeedOptions: .#EventsChangeFeedOptions
 FileProgramStore: .#FileProgramStore
+type FileProgramStoreOptions: .#FileProgramStoreOptions
 type HandlerLoader: .#HandlerLoader
 type HandlerReference: .#HandlerReference
 type HybridMode: .#HybridMode
@@ -161,6 +164,8 @@ type QueuedOperation: .#QueuedOperation
 
 ## ./indexeddb (dist/indexeddb.d.ts): names
 
+type BadProgramRecord: .#BadProgramRecord
+BadProgramRecordError: .#BadProgramRecordError
 DEFAULT_PROGRAM_DATABASE: ./indexeddb#DEFAULT_PROGRAM_DATABASE
 type IdbFactoryLike: ./indexeddb#IdbFactoryLike
 type IdbObjectStoreLike: ./indexeddb#IdbObjectStoreLike
@@ -198,6 +203,8 @@ ArtifactDbError: .#ArtifactDbError
 type ArtifactDbQuerySnapshot: .#ArtifactDbQuerySnapshot
 ArtifactDbStorage: .#ArtifactDbStorage
 type ArtifactDbStorageOptions: .#ArtifactDbStorageOptions
+type BadProgramRecord: .#BadProgramRecord
+BadProgramRecordError: .#BadProgramRecordError
 type ChangeEventSource: .#ChangeEventSource
 ConflictError: .#ConflictError
 type ConflictResolution: .#ConflictResolution
@@ -400,6 +407,17 @@ export interface ArtifactDbStorageOptions {
     readonly now?: (() => number) | undefined;
 }
 
+### .#BadProgramRecord
+export interface BadProgramRecord {
+    readonly key: string;
+    readonly reason: string;
+}
+
+### .#BadProgramRecordError
+export declare class BadProgramRecordError extends TypeError {
+    readonly code = "BAD_PROGRAM_RECORD";
+}
+
 ### .#ChangeEventSource
 export type ChangeEventSource = EventSubscriber | EventTransport;
 
@@ -409,7 +427,8 @@ export declare class CollectionProgramStore implements ProgramStore {
     constructor(storage: CollectionStorage<StoredProgram>);
     get(key: string): Promise<StoredProgram | undefined>;
     list(prefix?: string): Promise<StoredProgram[]>;
-    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void>;
+    badRecords(prefix?: string): Promise<BadProgramRecord[]>;
+    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram>;
     delete(key: string, options?: ProgramWriteOptions): Promise<boolean>;
     close(): Promise<void>;
 }
@@ -480,11 +499,17 @@ export interface EventsChangeFeedOptions {
 export declare class FileProgramStore implements ProgramStore {
     readonly path: string;
     readonly kind = "file";
-    constructor(path: string);
+    constructor(path: string, options?: FileProgramStoreOptions);
     get(key: string): Promise<StoredProgram | undefined>;
     list(prefix?: string): Promise<StoredProgram[]>;
-    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void>;
+    badRecords(prefix?: string): Promise<BadProgramRecord[]>;
+    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram>;
     delete(key: string, options?: ProgramWriteOptions): Promise<boolean>;
+}
+
+### .#FileProgramStoreOptions
+export interface FileProgramStoreOptions {
+    readonly staleMs?: number | undefined;
 }
 
 ### .#HandlerLoader
@@ -594,7 +619,7 @@ export declare class MemoryProgramStore implements ProgramStore {
     readonly kind = "memory";
     get(key: string): Promise<StoredProgram | undefined>;
     list(prefix?: string): Promise<StoredProgram[]>;
-    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void>;
+    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram>;
     delete(key: string, options?: ProgramWriteOptions): Promise<boolean>;
 }
 
@@ -686,7 +711,7 @@ export declare class ProcedureStoreError extends Error {
 }
 
 ### .#ProcedureStoreErrorCode
-export type ProcedureStoreErrorCode = "NOT_CONFIGURED" | "NOT_IMPLEMENTED" | "NO_HANDLER" | "NOT_A_PROGRAM";
+export type ProcedureStoreErrorCode = "NOT_CONFIGURED" | "NOT_IMPLEMENTED" | "NO_HANDLER" | "NOT_A_PROGRAM" | "LOCKED";
 
 ### .#ProgramGetInput
 export interface ProgramGetInput {
@@ -744,7 +769,8 @@ export interface ProgramStore {
     readonly kind: string;
     get(key: string): Promise<StoredProgram | undefined>;
     list(prefix?: string): Promise<StoredProgram[]>;
-    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void>;
+    badRecords?(prefix?: string): Promise<BadProgramRecord[]>;
+    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram>;
     delete(key: string, options?: ProgramWriteOptions): Promise<boolean>;
     close?(): Promise<void>;
 }
@@ -1313,7 +1339,8 @@ export declare class IndexedDbProgramStore implements ProgramStore {
     get name(): string;
     get(key: string): Promise<StoredProgram | undefined>;
     list(prefix?: string): Promise<StoredProgram[]>;
-    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void>;
+    badRecords(prefix?: string): Promise<BadProgramRecord[]>;
+    put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram>;
     delete(key: string, options?: ProgramWriteOptions): Promise<boolean>;
     close(): Promise<void>;
 }

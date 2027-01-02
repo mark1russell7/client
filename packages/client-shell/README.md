@@ -651,6 +651,7 @@ await withFileLock(".git/push.lock", policy, () => push(), () => new Error("Anot
 | Function | What it does |
 |---|---|
 | `withFileLock(file, policy, work, busy)` | It does `work` while this process holds the lock. The callers of one process stand in one line. |
+| `ownsLock(file)` | It reads the lock file, and it is true when this process is its owner. Call it just before a write under the lock. |
 | `acquireLockAsync(file, policy)` | It waits for the lock. It gives the text of the lock, or null when the tries end. |
 | `acquireLockUnless(file, policy, done)` | It does the same, and it stops the wait when `done()` is true. |
 | `acquireLock(file, policy)` | It gives the steps of the wait as a generator, for a caller that must be synchronous. |

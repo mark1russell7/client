@@ -461,6 +461,24 @@ export function releaseLock(file: string, text: string): boolean {
 /** This function tells if this process holds the lock file. A test uses it. */
 export const holds = (file: string): boolean => held.has(file);
 
+/**
+ * This function reads the lock file and tells if this process is its owner. Call it just before a write under
+ * `withFileLock()`: after a sleep of the computer, the timer that aborts the signal of the work can come later than the write.
+ * A lock file that Windows holds for a moment gives true, because no other process can take it at that time.
+ */
+export function ownsLock(file: string): boolean {
+  let found: LockFound;
+  try {
+    found = readLock(file);
+  } catch (error) {
+    if (isLockContention(error)) return true;
+    throw error;
+  }
+  if (found.kind !== "owner") return false;
+  const self = selfOwner();
+  return found.owner.pid === self.pid && found.owner.start === self.start && found.owner.host === self.host;
+}
+
 /** This function writes a new file. It gives false when the file exists. */
 function writeNew(file: string, text: string): boolean {
   try {

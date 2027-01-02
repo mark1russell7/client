@@ -113,6 +113,24 @@ describe.runIf(process.platform === "linux")("the look at a new session", () => 
     expect(await look()).toEqual({ outcome: "not-live" });
   });
 
+  it("finds the old session in each form of its file that JSON permits", async () => {
+    const file = join(home, ".claude", "sessions", `${process.ppid}.json`);
+    const facts = { pid: process.ppid, sessionId: OLD, cwd: `${home}/work`, name: 'a "name" with \\n and a \n line' };
+    for (const text of [JSON.stringify(facts, null, 2), JSON.stringify(facts, null, "\t").replaceAll("\n", "\r\n"), JSON.stringify(facts)]) {
+      write(file, text);
+      expect((await look()).outcome).toBe("old-live");
+    }
+  });
+
+  it("fails the read for a live session that it cannot read, and does not give its owner away", async () => {
+    const file = join(home, ".claude", "sessions", `${process.ppid}.json`);
+    const full = JSON.stringify({ pid: process.ppid, sessionId: OLD, cwd: `${home}/work` });
+    for (const text of ["", " \n", full.slice(0, 30), JSON.stringify({ pid: 1 }), JSON.stringify({ sessionId: "" }), JSON.stringify({ sessionId: "unknown" }), "[]"]) {
+      write(file, text);
+      await expect(look(), text).rejects.toThrow("the live sessions are not known");
+    }
+  });
+
   it("gives the same outcome through the two procedures, each with a span and no session id in a metric", async () => {
     const telemetry = captureTelemetry();
     const unregister = telemetry.register();
@@ -185,7 +203,7 @@ describe("the parts of the rule", () => {
   it("fails the read of a live session that does not parse, with no text of the output in the error", () => {
     let message = "";
     try {
-      copyFactsIn('session-copy live "sessionId":"secret",,');
+      copyFactsIn('session-copy live {"sessionId":"secret",,}');
     } catch (error) {
       message = String(error);
     }
@@ -194,12 +212,12 @@ describe("the parts of the rule", () => {
   });
 
   it("skips each other line", () => {
-    expect(copyFactsIn(`a line of a profile\r\nsession-copy copy ${OLD} 1 2\nsession-copy copy ${OLD} 1 2 x\nsession-copy live \nsession-copy copy ${OLD} 1 40 7\n`)).toEqual({
+    expect(copyFactsIn(`a line of a profile\r\nsession-copy copy ${OLD} 1 2\nsession-copy copy ${OLD} 1 2 x\nsession-copy copy ${OLD} 1 40 7\n`)).toEqual({
       live: [],
       marks: new Map([[OLD, { fork: 1, total: 40, shared: 7 }]]),
     });
-    expect(copyFactsIn(`session-copy live "sessionId":"${NEW}","cwd":"/",`).live).toEqual([{ session: NEW, folder: "/" }]);
-    expect(copyFactsIn(`session-copy live "sessionId":"${NEW}",`).live).toEqual([{ session: NEW, folder: "" }]);
+    expect(copyFactsIn(`session-copy live {"sessionId":"${NEW}","cwd":"/"}`).live).toEqual([{ session: NEW, folder: "/" }]);
+    expect(copyFactsIn(`session-copy live {"sessionId":"${NEW}"}\r`).live).toEqual([{ session: NEW, folder: "" }]);
   });
 
   it("gives a command with only plain words, or no command (property)", () => {

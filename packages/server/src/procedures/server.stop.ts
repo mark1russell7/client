@@ -6,7 +6,7 @@
  */
 
 import { createProcedure, type Effects, type FsRootRules, type Procedure } from "@procedures/client";
-import { checkServer, readAllLockfiles, readLockfileForPort, removeLockfileForPort, type LockfileData } from "@procedures/peer/lockfile";
+import { checkServer, readAllLockfiles, readLockfileForPort, removeStaleLockfile, type LockfileData } from "@procedures/peer/lockfile";
 import { ServerStopOutputSchema, serverStopInputSchema } from "../schemas.js";
 import type { ServerStopInput, ServerStopOutput } from "../types.js";
 
@@ -83,12 +83,20 @@ export const serverStopProcedure: Procedure<
       // Signal the PID only when the server answers as the peer of this lockfile: Windows reuses
       // PIDs, and before, a stale lockfile made this kill an unrelated process (deep dive CLI-4)
       const state = await checkServer(lockfile);
+      if (state === "silent") {
+        // The server can be busy, or another process can have the PID: so no signal, and the lockfile with the token stays
+        allSuccess = false;
+        results.push(`Port ${port}: the server does not answer now, it can be busy (PID ${pid}); nothing stopped`);
+        continue;
+      }
       if (state !== "alive") {
-        removeLockfileForPort(port);
+        const removed = removeStaleLockfile(lockfile);
+        // A lockfile that stays is the one of a server that starts at this moment: it is not stopped
+        if (state === "dead" && !removed && readLockfileForPort(port) !== null) allSuccess = false;
         results.push(
           state === "dead"
-            ? `Port ${port}: cleaned up stale lockfile`
-            : `Port ${port}: another process answers on this port; nothing stopped (stale lockfile removed)`
+            ? `Port ${port}: ${removed ? "cleaned up stale lockfile" : "no server answers yet; nothing stopped"}`
+            : `Port ${port}: another process answers on this port; nothing stopped${removed ? " (stale lockfile removed)" : ""}`
         );
         continue;
       }
@@ -107,7 +115,7 @@ export const serverStopProcedure: Procedure<
 
       while (Date.now() - startTime < maxWait) {
         if ((await checkServer(lockfile, 300)) === "dead") {
-          removeLockfileForPort(port);
+          removeStaleLockfile(lockfile, { started: true });
           results.push(`Port ${port}: stopped (PID ${pid})`);
           stopped = true;
           break;

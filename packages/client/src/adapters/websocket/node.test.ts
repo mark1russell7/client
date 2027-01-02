@@ -131,6 +131,18 @@ describe("the WebSocketTransport of @procedures/client/node", () => {
     expect(socketOf(other)).toBeInstanceOf(Marked);
   });
 
+  it("writes no password and no token of its address to the log", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((...parts) => void lines.push(parts.join(" ")));
+    const server = await procedureServer();
+    const url = server.url.replace("ws://", "ws://user:hush@");
+    const transport = new WebSocketTransport({ url: `${url}?token=hush`, heartbeat: { enabled: false }, reconnect: { enabled: false } });
+    cleanups.push(() => transport.close());
+    await waitFor(() => transport.getState() === WebSocketState.CONNECTED);
+    expect(lines.join("\n")).toContain(`Connected to ${server.url}`);
+    expect(lines.join("\n")).not.toContain("hush");
+  });
+
   it("reads the text frames of the server: a value, a stream and the hello", async () => {
     const server = await procedureServer();
     const transport = new WebSocketTransport({ url: server.url, heartbeat: { enabled: false }, reconnect: { enabled: false } });

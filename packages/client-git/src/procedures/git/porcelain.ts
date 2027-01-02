@@ -6,7 +6,7 @@
  */
 
 import { zFields } from "./run.js";
-import type { GitStatusFile } from "../../types.js";
+import type { GitStatusChange, GitStatusFile } from "../../types.js";
 
 /** One entry of `git status --porcelain=v1 -z`. */
 export interface GitPorcelainEntry extends GitStatusFile {
@@ -21,7 +21,7 @@ const UNMERGED = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
 export function classifyStatus(xy: string): Pick<GitStatusFile, "status" | "staged"> {
   if (xy === "??") return { status: "untracked", staged: false };
   if (xy === "!!") return { status: "ignored", staged: false };
-  if (UNMERGED.has(xy)) return { status: "modified", staged: false };
+  if (UNMERGED.has(xy)) return { status: "unmerged", staged: false };
   const index = xy[0];
   const worktree = xy[1];
   if (index === "A") return { status: "added", staged: true };
@@ -33,6 +33,16 @@ export function classifyStatus(xy: string): Pick<GitStatusFile, "status" | "stag
   if (worktree === "A") return { status: "added", staged: false };
   if (worktree === "R") return { status: "renamed", staged: false };
   return { status: "modified", staged: false };
+}
+
+/** The change that one status letter names. A change of the type counts as modified, as in `classifyStatus`. */
+const CHANGES: Readonly<Record<string, GitStatusChange>> = { M: "modified", T: "modified", A: "added", D: "deleted", R: "renamed", C: "copied" };
+
+/** This function gives the change in the index and the change in the work tree from the two status letters of an entry with no conflict. */
+export function changesOf(xy: string): Pick<GitStatusFile, "index" | "worktree"> {
+  const index = CHANGES[xy[0] ?? ""];
+  const worktree = CHANGES[xy[1] ?? ""];
+  return { ...(index !== undefined && { index }), ...(worktree !== undefined && { worktree }) };
 }
 
 /**

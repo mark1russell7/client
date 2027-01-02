@@ -4,9 +4,26 @@
  * Create commit
  */
 
-import { git, type GitContext } from "./run.js";
+import { git, gitAnswerCode, gitFailure, gitTry, type GitContext, type GitRunOptions } from "./run.js";
 import { parsePorcelainV1 } from "./porcelain.js";
 import type { GitCommitInput, GitCommitOutput } from "../../types.js";
+
+/** The refs of an operation that waits for its commit. */
+const OPEN_OPERATIONS = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"] as const;
+
+/**
+ * This function tells if a merge, a cherry-pick or a revert waits for its commit. A merge needs its commit also when its
+ * files are equal to HEAD. For a cherry-pick or a revert with no change, `git commit` fails and tells the next step.
+ */
+async function isOperationOpen(run: GitRunOptions): Promise<boolean> {
+  for (const name of OPEN_OPERATIONS) {
+    const args = ["rev-parse", "--verify", "--quiet", name];
+    const result = await gitTry(args, { ...run, isAnswer: ({ exitCode }) => exitCode === 1 });
+    if (result.success) return true;
+    if (gitAnswerCode(result) !== 1) throw gitFailure(args, result);
+  }
+  return false;
+}
 
 /**
  * This function makes a commit. With `paths`, the commit has only those pathspecs, as they are in
@@ -31,7 +48,7 @@ export async function gitCommit(input: GitCommitInput, ctx: GitContext = {}): Pr
     const entries = parsePorcelainV1(await git(statusArgs, run));
     const tracked = entries.filter((entry) => entry.xy !== "??" && entry.xy !== "!!");
     const staged = tracked.filter((entry) => entry.xy[0] !== " ");
-    if ((all || paths ? tracked : staged).length === 0) {
+    if ((all || paths ? tracked : staged).length === 0 && !(await isOperationOpen(run))) {
       return { hash: "", message: "", author: "", date: "", skipped: true };
     }
   }
