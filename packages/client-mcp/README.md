@@ -81,7 +81,9 @@ The options:
 | `json` | `pretty` | The JSON of the default text blocks: `pretty` (an indent of 2 spaces) or `compact` (one line, fewer tokens). |
 | `toolFilter` | none | More filters of the tools: tags and internal procedures. |
 | `toolName` | `git.status` | The name of the tool of a procedure, a function of the path. `(path) => path.join("_")` gives `git_status`. A server that moves to the host keeps its tool names. |
-| `streamLimits` | 100 items, 30 seconds | The limits of a stream that can continue without an end. |
+| `streamLimits` | 100 items, 30 seconds, 4 MiB | The limits of a stream that can continue without an end: `items` and `time`. The result of each stream shows at most `bytes` of text. The oldest items go first, and one line tells how many are missing. |
+| `listing` | `each` | `search` lists three tools in place of each tool: one finds the tools, one describes a tool, and one starts it. |
+| `tasks` | none | The store of the long calls. Refer to [Tasks](#tasks). |
 | `debug` | `false` | With `true`, the host writes debug lines to stderr. |
 
 The host has these parts:
@@ -91,7 +93,7 @@ The host has these parts:
 | `registry`, `policy`, `server` | The registry, the `HostPolicy` and the `ProcedureServer` of the host. |
 | `expose` | The expose rule: the procedures that are tools. |
 | `transports` | One `McpServerTransport` for each face. |
-| `start()`, `stop()` | These functions start and stop the faces. The calls in flight get the grace time. A host stops one time. |
+| `start()`, `stop()` | These functions start and stop the faces. The calls in flight get the grace time. A host stops one time. Under `run()` of a service, `stop()` starts the staged stop of the service. |
 | `closed` | A promise. It resolves when the host stopped. |
 | `tools()`, `state()` | The tools of the host at this time, and the state of each face. |
 
@@ -124,16 +126,19 @@ The bin `procedures-mcp` serves the procedures of your bundles over stdio. It ha
 | `MCP_BUNDLES` | none, and it is necessary | The bundles, with a comma between them. A bundle is a package with a `module` entry, or the path of a module file. |
 | `MCP_SERVER_NAME` | `procedures-mcp` | The name of the server in the handshake. |
 | `MCP_SERVER_VERSION` | `1.0.0` | The version of the server in the handshake. |
-| `MCP_READ_ONLY` | `false` | With `true`, the tools are only the procedures that change nothing. |
+| `MCP_READ_ONLY` | `false` | With `true` or `1`, the tools are only the procedures that change nothing. |
 | `MCP_LISTING` | each tool | With `search`, the server lists the search tools in place of each tool. |
-| `MCP_TOOL_TIMEOUT_MS` | the default of the full server | The time limit of each call. `0` is no limit. |
-| `MCP_DEBUG` | `false` | With `true`, debug lines go to stderr. |
+| `MCP_TOOL_TIMEOUT_MS` | `600000` | The time limit of each call, in milliseconds. `0` is no limit. A text, or a value below zero, stops the start. |
+| `MCP_DEBUG` | `false` | With `true` or `1`, debug lines go to stderr. |
 
 - A bundle that imports `@procedures/client` declares it as a dependency or as a peer dependency, so npx installs it next to the server. Then the server uses the same copy.
 - Without that package in the install, the server uses the copy in its own file. The first start is then the fastest: a module file with no import, or a bundle with all its code in its files.
 - A bundle with its own copy of the client in its files gives the names of its untrusted fields in `metadata.untrusted`. A mark of `markUntrusted()` stays in one copy, so it does not reach the server.
 - A tool with `taskSupport` in its metadata can run as a task. The server has a task store with the default limits and `normalCalls: true`. Refer to [Tasks](#tasks).
 - The default export of a bundle is its `ProcedureModule`. Its `mcpNamespaces` give its tools. Without them, its own namespaces are its tools.
+- `mcpNamespaces` and `mcpExclude` are lists of texts. Another value stops the start. An excluded key that matches no procedure gives a warning.
+- The load of a bundle has a limit of 30 seconds. After it, the server stops with an error that names the bundle.
+- An empty value of a variable is its default.
 - Node.js 22 or later loads a module file. A module file in TypeScript needs a version of Node.js that removes the types.
 - The settings of `@procedures/mcp-dev-tools` that need more packages, for example `MCP_FS_ROOT` and `MCP_PEERS`, stop the start. Start that server for them.
 
@@ -143,7 +148,7 @@ Each face is one `McpServerTransport` on the server of the host. A host can have
 
 | Face | Function |
 |---|---|
-| `stdio: true` | The standard input and output. Over stdio, `console.log` writes to stderr from `start()` on, because stdout carries the protocol. |
+| `stdio: true` | The standard input and output. Over stdio, each method of `console` writes to stderr from `start()` on, because stdout carries the protocol. |
 | `stdio: { stdin, stdout, stopOnEnd, redirectConsole }` | Other streams, for a test or an embedding. With `stopOnEnd: true` (the default), the host stops when the input ends. |
 | `http: { path, allowedOrigins, allowedHosts, maxSessions, maxBodyBytes }` | Streamable HTTP on a listener of the app. Mount `host.handleHttp` on the listener. The face takes the browser checks of the policy, and the server checks the token of the policy. A deprecated `token` of the face becomes the token of the policy. |
 | `sdk` | One or more MCP SDK transports, for example the `InMemoryTransport` of a test. |
@@ -160,14 +165,16 @@ The Streamable HTTP face checks each request before the request reaches the MCP 
 - Then the admission of the server checks the credentials. With a token, each request sends `Authorization: Bearer <token>`. The scheme has any case, for example `bearer` (RFC 7235). The check is `tokenMatches` of the core: its time does not tell the token. A refused request gets 401 with a `WWW-Authenticate` header.
 - The token of a host is the token of its policy. A `token` of the HTTP face of `createMcpHost` becomes the token of the policy, and two different tokens stop the host with an error. `McpServerTransport` refuses a token in its HTTP options: give the token to the server. Refer to [Deprecated token options](#deprecated-token-options).
 - `guardMcpRequest` refuses a `token` option. The first call with it throws a `TypeError` that names the migration. Each later call with it gives a refusal with the status 500, without an error. Thus each request stays refused, and the log gets one error.
+- A page of a named origin can read the answers and the session id, because the endpoint sends the CORS headers for it. The value `"*"` permits no cookies.
+- A method that the endpoint does not have gets 405 with an `Allow` header. A GET or a DELETE without a session id gets 400.
 - Only an `initialize` request starts a session. Thus a stray POST makes no MCP server. The body of each request has a limit of 4 MiB (`maxBodyBytes`).
 - The face keeps at most 256 sessions by default (`maxSessions`, CLI-51). A new session above the limit closes the session that was idle longest: no task in progress and no open response (a call or a GET stream). When each session is busy, the new session gets 503 with a `Retry-After` header. A client that sends to a closed session gets 404, and a client of the MCP specification then sends a new `initialize`.
 - Each live client of the MCP SDK keeps its GET stream open. Thus the limit does not close the session of a live client, and 256 is much more than the clients of one host. To serve more clients, give a larger `maxSessions`. `maxSessions: Infinity` turns the limit off.
-- `assertLoopbackBind(host, allowRemote)` refuses a listener on an address that is not loopback, unless `allowRemote` is true.
+- `assertLoopbackBind(host, allowRemote)` refuses a listener on an address that is not loopback, unless `allowRemote` is true. The endpoint has no listener, so the owner of the listener calls it.
 
 ### Deprecated token options
 
-The server of the face checks the credentials of each request one time (CLI-2b, decision D13). The face has no token check of its own. The token options of the face have these behaviors:
+The server of the face checks the credentials of each request one time (CLI-2b, decision D13). The face has no token check of its own. The token options of the face go away in 0.79.0. Until then, they have these behaviors:
 
 | Option | Behavior | Replacement |
 |---|---|---|
@@ -181,13 +188,14 @@ The server of the face checks the credentials of each request one time (CLI-2b, 
 `host.declare(svc)` gives the host to a service of `@mark1russell7/service` (CLI-11). Then `run()` of the service starts the host, owns the signals, stops the host in stages and ends the process. The host does not start or stop by itself.
 
 - The server of the host is the transport part `mcp`. Each storage of the server is a dependency.
-- A host with a stdio face declares the trigger `stdin-close`. The end of the input starts the stop in stages, and the face does not stop the host by itself.
+- A host with a stdio face declares the trigger `stdin-close`. The end of the input starts the stop in stages, and the face does not stop the host by itself. With `stopOnEnd: false`, the host declares no trigger.
 - The HTTP face has no listener. Mount `host.handleHttp` on an `httpTransport` of `@mark1russell7/service/http`, and declare that transport on the service.
 - At the stop of the intake, the HTTP face ends the idle GET streams, as `mcpFace()` does (CLI-72). Thus the drain of the listener waits only for the calls and the tasks. Refer to [The face of a procedures host](#the-face-of-a-procedures-host).
 - The HTTP face stays on the listener through the drain, as `mcpFace()` does (CLI-74). `host.handleHttp` has `until: "close transports"`, so mount the function itself. A function that wraps it loses `until`. Then give `{ until: "close transports" }` to `mount()`.
 
 ```typescript
 import { createServer } from "node:http";
+import { seconds } from "@procedures/client";
 import { ephemeral, localDev, service } from "@mark1russell7/service";
 import { httpTransport } from "@mark1russell7/service/http";
 
@@ -197,15 +205,21 @@ await stdioHost.declare(service("my-mcp").profile(ephemeral)).run();
 
 // Over Streamable HTTP: a listener of the service, and the face at /mcp on it
 const httpHost = createMcpHost({ registry, policy: { token }, faces: { http: {} } });
+const knobs = { server_idle_close: seconds(5), server_idle_sweep_interval: seconds(1), server_retry_after: seconds(1) };
 const listener = httpTransport(createServer(), knobs, { listen: { port: 3003, host: "127.0.0.1" } });
 // The function has the stage of its mount: the face stays on the listener through the drain
 listener.mount(httpHost.handleHttp);
-const svc = httpHost.declare(service("my-mcp").profile(localDev));
-svc.server("my-mcp.listen", listener.knobs, listener);
+// localDev leaves the three policies to the service
+const svc = httpHost
+  .declare(service("my-mcp-http").profile(localDev))
+  .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
+  .liveness({ type: "window", failAfter: seconds(45) })
+  .startup(seconds(30));
+svc.server("my-mcp-http.listen", listener.knobs, listener);
 await svc.run();
 ```
 
-The `localDev` profile has no policies of readiness, liveness and startup. Declare them on the service before `run()`. The dev-tools server of `@procedures/mcp-dev-tools` (`runDevToolsServer()`) is an example of each mode.
+The `localDev` profile has no policies of readiness, liveness and startup, so the example declares them before `run()`. The dev-tools server of `@procedures/mcp-dev-tools` (`runDevToolsServer()`) is an example of each mode.
 
 ## Questions to the person
 
@@ -308,15 +322,18 @@ host.tasks?.running(); // the tasks that did not end, for a status page
 - A cancel of the task (`tasks/cancel`) aborts `ctx.signal` of the procedure. The close of a session cancels its tasks, and the stop of the host cancels each task.
 - Each task belongs to its session. A request of another session does not find it. A task without a session (stdio, an SDK transport) is visible only to the requests without a session. Such a request does not find the tasks of the HTTP sessions.
 - The store runs at most `maxRunning` tasks at one time (8 by default). A task holds its place until its procedure returns, also after a cancel. A task above the limit starts, and then fails at once. Thus the client gets a task, and the result of the task gives the reason. A full store is different: refer to `maxStored` below.
-- The time to keep a task (`ttl`) starts when the task ends. The store does not remove a task whose procedure still runs.
-- The store keeps at most 100 tasks for one session, and at most 1000 tasks for all the sessions together (`maxStored`, CLI-51). A new task removes the oldest task of its own session that ended. The store can be full, and the session can have no task that ended. Then the request of the new task gets the error `-32600`, and the store keeps nothing of it. Thus a client cannot remove the results of another session. `maxStored: Infinity` turns the total limit off.
+- The time to keep a task (`ttl`) starts when the task ends. The store does not remove a task whose procedure still runs. The default is 1 hour. The `ttl` of the host has no other limit than more than 0. The store holds the `ttl` of a client between 1 second and 1 day.
+- The results of all the tasks have at most 256 MiB of JSON (`maxStoredBytes`). A new result removes the oldest ended tasks of its session. A result with no room fails its task with a clear error.
+- The store keeps at most 100 tasks that ended for one session, and also its tasks that run. It keeps at most 1000 tasks for all the sessions together (`maxStored`, CLI-51).
+- A new task removes the oldest task of its own session that ended. The store can be full, and the session can have no task that ended. Then the request of the new task gets the error `-32600`, and the store keeps nothing of it. Thus a client cannot remove the results of another session. `maxStored: Infinity` turns the total limit off.
 - The fair share (CLI-69) keeps one client from the whole store. The store keeps the last `reserve` slots (100 of 1000 by default) for the clients below their share. The rules follow this list.
 - The function `shareKey` gives the client of a task. The default `mcpTaskShareKey` gives the principal of the request, else the session. The token of the host is the same for each caller, so it does not identify a client.
 - The timers of the store use its `clock`. A test gives a fake clock.
 - The call of a task cannot ask the person: the procedure gets no `ctx.elicit`.
 - A normal call of an optional tool runs in the request, with the progress and the cancel of the request. A normal call of a tool with `taskSupport: "required"`, or a task for a tool without task support, gets the error `-32601`.
 - With `tasks: { normalCalls: true }`, a tool with `taskSupport: "required"` also runs as a normal call. The list gives `"optional"` for it. Use it for a host that loads the tools of others: its client possibly has no tasks.
-- To share one store with other parts, give `tasks: { store: new McpTaskStore({ maxRunning: 4 }) }`. The host closes only a store that it made.
+- With the search listing, `call_tool` can run as a task too, when the host has tasks.
+- To share one store with other parts, give `tasks: { store: new McpTaskStore({ maxRunning: 4 }) }`. The host closes only a store that it made. A store together with an option of a new store is an error.
 
 The fair share applies these rules to a new task of a client:
 
@@ -355,7 +372,7 @@ createProcedure()
 - The second text block has a notice, then one envelope for each text: `<untrusted-content id="..." url="..." capture="...">`.
 - A random id marks the start and the end of each envelope of one answer. A text cannot hold the name of the tag, in any case and with any dash or space. Thus a text cannot close its envelope.
 - In the structured content and the output schema, each untrusted field is a string: the text of its envelopes.
-- The host option `untrusted` changes the tag (`tag: "untrusted-web-content"`) and the notice. Its `wrap` function replaces the envelopes.
+- The host option `untrusted` changes the tag (`tag: "untrusted-web-content"`) and the notice. A tag starts with a letter. It has letters and digits, with single dashes between them. Another tag is an error at the start. Its `wrap` function replaces the envelopes.
 - `createUntrustedEnvelopes()` gives the same envelopes for other uses.
 
 The untrusted fields of a procedure stay untrusted in the output of each caller: `client.chain`, a procedure of `procedure.define`, or a procedure of code.
@@ -371,6 +388,7 @@ The untrusted fields of a procedure stay untrusted in the output of each caller:
 - The hints of a tool (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) come from the declared `effects` of its procedure.
 - `metadata.toolHints` of a procedure can make its tool look more dangerous than its effects. Refer to [Hint overrides](#hint-overrides).
 - `metadata.title` of a procedure gives the `title` of its tool.
+- A `bigint` in a result is its decimal text.
 - A failed call gives `isError` with the code, the flag `retryable` and the reason in `_meta`. A failed stream gives its code and its flag too (CLI-48).
 - A call that a limit of the host refuses gives the code `RATE_LIMITED`, and `_meta` also has `retryAfterMs`: the wait before a retry (CLI-40).
 - The host option `content` can give other text blocks for a result that is a value. It gets the tool, the value and the default content, and it gives undefined for the default.
@@ -413,7 +431,7 @@ await server.start();
 - The options `instructions`, `stdio`, `elicitation`, `untrusted` and `content` are the same as the options of the host.
 - `toolFilter` selects the tools: `include` (a function of the path), `pathPrefix`, `includeTags`, `excludeTags` and `excludeInternal`.
 - `transport: "http"` with `httpOptions` gives Streamable HTTP. The endpoint has no listener: mount `handleHttp` on a listener. `sdkTransport` connects an MCP SDK transport.
-- `transport: "sse"` is not implemented.
+- `transport: "sse"` has no implementation, and `start()` throws an error that names `http`. The value goes away in 0.79.0.
 
 ## The face of a procedures host
 
@@ -435,7 +453,12 @@ const faces = {
 | `path` | `/mcp` | The path of the endpoint. |
 | `token` | the token of the policy | Deprecated. The server of the host checks the token of the policy. Another token stops the factory with an error (CLI-2b). Refer to [Deprecated token options](#deprecated-token-options). |
 | `allowedOrigins` | the origins of the policy | The browser origins that can send requests to the endpoint: a list, `"*"` or a function. |
+| `allowedHosts` | the hosts of the policy | The host names that a request can name, besides the loopback names and the IP addresses. |
+| `maxSessions` | 256 | The most sessions at one time. `Infinity` turns the limit off. |
+| `maxBodyBytes` | 4 MiB | The largest body of a request, in bytes. |
 | `narrowing` | none | A narrower capability for each call of the face, as a `CapabilityRequest` or a list of them. |
+
+The other options are the options of [the transport](#the-transport), for example `serverInfo`, `instructions`, `listing` and `tasks`.
 
 The face adds `narrowing` to each call as one more source of the narrowing key (`procedure-narrowing`). Thus the server applies the meet of all the sources: the capability of the policy, the request hook and the key of the caller.
 
@@ -464,10 +487,10 @@ Each other path of the listener gets 503 with `Retry-After`, and a new connectio
 
 | Procedure | Function |
 |---|---|
-| `mcp.serve` | This procedure starts an MCP host over stdio with `createMcpHost()`. Without `namespaces`, the tools come from `mcpNamespaces` and `mcpExclude` of the bundles (default `@procedures/bundle-mcp`). Without a list, no procedure is a tool. |
-| `mcp.list-tools` | This procedure lists the procedures of the registry of the caller as MCP tools. |
+| `mcp.serve` | This procedure starts an MCP host over stdio with `createMcpHost()`. Without `namespaces`, the tools come from `mcpNamespaces` and `mcpExclude` of the bundles (default `@procedures/bundle-mcp`). Without a list, no procedure is a tool. The field `warning` of the output names each namespace with no procedure. The caller cannot stop the host: a program uses `prepareServe()`, which gives the host with `stop()` and `state()`. |
+| `mcp.list-tools` | This procedure lists the procedures of the registry of the caller as MCP tools. The `name` is the key of the procedure. A host with `toolName` or `listing: "search"` gives its tools other names. |
 
-`exposeRule()`, `mergeSurfaces()` and `importBundles()` give the tool surface of some bundles.
+`importBundles()` and `mergeSurfaces()` give the tool surface of some bundles. `surfaceRule()` of `@procedures/client` gives the expose rule of a surface. `importBundles()` loads the entry `./register` of a bundle, else `./register.js`.
 
 ## Set up Claude
 
