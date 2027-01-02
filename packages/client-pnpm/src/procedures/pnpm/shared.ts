@@ -6,8 +6,8 @@
  * shell, so a package name such as `x & calc` ran a second command (deep dive WRP-5).
  *
  * On Windows, `pnpm` is often a `.cmd` file, and Node runs a `.cmd` file only through a shell.
- * So the helper finds the real program: a `pnpm.exe` (the standalone pnpm), or the `pnpm.cjs`
- * script that the `.cmd` file starts, run with Node.
+ * So the helper finds the real program: a `pnpm.exe`, or the script that the `.cmd` file starts,
+ * run with Node. `WINDOWS_LAYOUTS` has the files of each version and each installer.
  *
  * A host can give a lease: the program and the first arguments of a command that runs pnpm, for
  * example a program that holds memory for the install. The lease is data, and the command stays an
@@ -46,19 +46,48 @@ export function selectionArgs(input: PnpmSelection): string[] {
   return args;
 }
 
+/** One place of pnpm in a folder of `PATH` on Windows. */
+interface WindowsLayout {
+  /** The path of the program, from the folder of `PATH`. Node runs a script, and an `.exe` starts directly. */
+  readonly file: readonly string[];
+  /** A file of the same folder that must exist too. Without it, the layout is not the `pnpm` of a shell. */
+  readonly beside?: string;
+}
+
+/** The places of pnpm in a folder of `PATH` on Windows, in the order of the search. */
+const WINDOWS_LAYOUTS: readonly WindowsLayout[] = [
+  // The standalone pnpm
+  { file: ["pnpm.exe"] },
+  // The npm package of pnpm 12: its install script puts the executable beside its package.json
+  { file: ["node_modules", "pnpm", "pnpm.exe"] },
+  // The npm package of pnpm 11, and of pnpm 12 when npm did not run the install script
+  { file: ["node_modules", "pnpm", "bin", "pnpm.mjs"] },
+  // The npm package of pnpm 10 and older
+  { file: ["node_modules", "pnpm", "bin", "pnpm.cjs"] },
+  // Corepack. Node has its files also when corepack is off, and only `corepack enable` writes pnpm.cmd
+  { file: ["node_modules", "corepack", "dist", "pnpm.js"], beside: "pnpm.cmd" },
+];
+
+/** This function gives the pnpm of one folder of `PATH` on Windows, or undefined. */
+function windowsPnpm(dir: string): { command: string; prefix: string[] } | undefined {
+  for (const { file, beside } of WINDOWS_LAYOUTS) {
+    const program = join(dir, ...file);
+    if (!existsSync(program) || (beside !== undefined && !existsSync(join(dir, beside)))) continue;
+    return program.endsWith(".exe") ? { command: program, prefix: [] } : nodeScript(program);
+  }
+  return undefined;
+}
+
 /** The program and the first arguments that start pnpm without a shell. */
 export function resolvePnpm(): { command: string; prefix: string[] } {
-  // When pnpm runs this process, npm_execpath is its script, or its executable from pnpm 12 on
-  const fromExecPath = execPathProgram({ script: /pnpm\.c?js$/, executable: /(^|[\\/])pnpm(\.exe)?$/i });
+  // When pnpm runs this process, npm_execpath is its script: pnpm.cjs, or pnpm.mjs for pnpm 11.
+  // From pnpm 12 on it is its executable, and corepack gives that file the name pnpm-native.
+  const fromExecPath = execPathProgram({ script: /(^|[\\/])pnpm\.[cm]?js$/, executable: /(^|[\\/])pnpm(-native)?(\.exe)?$/i });
   if (fromExecPath) return fromExecPath;
   if (process.platform !== "win32") {
     return { command: "pnpm", prefix: [] };
   }
-  const found = findInPath((dir) => {
-    if (existsSync(join(dir, "pnpm.exe"))) return { command: join(dir, "pnpm.exe"), prefix: [] };
-    const script = join(dir, "node_modules", "pnpm", "bin", "pnpm.cjs");
-    return existsSync(script) ? nodeScript(script) : undefined;
-  });
+  const found = findInPath(windowsPnpm);
   if (found) return found;
   const execPath = process.env["npm_execpath"];
   throw new Error(`pnpm was not found: install pnpm, or run this from a pnpm script (npm_execpath: ${execPath ?? "not set"})`);
@@ -77,7 +106,7 @@ function pnpmPackageVersion(file: string): string | undefined {
   } catch {
     return undefined;
   }
-  // The executable of pnpm 12 is in the folder of its package, and pnpm.cjs is in the bin folder
+  // The executable of pnpm 12 is in the folder of its package, and a script is in the bin folder
   for (const dir of [dirname(real), dirname(dirname(real))]) {
     const manifest = join(dir, "package.json");
     if (!existsSync(manifest)) continue;

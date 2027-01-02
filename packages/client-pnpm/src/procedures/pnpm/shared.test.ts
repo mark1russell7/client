@@ -5,7 +5,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import { fakeShell, type FakeShellInput } from "@procedures/shell/testing";
 import { pnpmAdd } from "./add.js";
@@ -60,6 +60,79 @@ describe("pnpm procedures", () => {
       process.env["npm_execpath"] = executable;
       expect(resolvePnpm()).toEqual({ command: executable, prefix: [] });
     }
+  });
+});
+
+/** The program that a layout gives: the command and the prefix of `resolvePnpm` for a file. */
+function programOf(file: string): { command: string; prefix: string[] } {
+  return /\.[cm]?js$/.test(file) ? { command: process.execPath, prefix: [file] } : { command: file, prefix: [] };
+}
+
+describe("the pnpm that runs this process", () => {
+  it.each<[name: string, version: string, program: string]>([
+    ["pnpm 10", "10.34.10", join("bin", "pnpm.cjs")],
+    ["pnpm 11", "11.0.0", join("bin", "pnpm.mjs")],
+    ["pnpm 12", "12.31.0", "pnpm"],
+    ["pnpm 12 on Windows", "12.31.0", "pnpm.exe"],
+    ["pnpm 12 from corepack", "12.31.0", "pnpm-native"],
+    ["pnpm 12 from corepack on Windows", "12.31.0", "pnpm-native.exe"],
+  ])("is found for %s, with its version", (_name, version, program) => {
+    const file = pnpmPackage("pnpm", version, program);
+    process.env["npm_execpath"] = file;
+    expect(resolvePnpm()).toEqual(programOf(file));
+    expect(installedPnpmVersion()).toBe(version);
+  });
+
+  it("is not the program of another package manager", () => {
+    Object.defineProperty(process, "platform", { ...platform, value: "linux" });
+    for (const program of ["npm-cli.js", "not-pnpm.cjs", "pnpm-native.txt", "pnpx.mjs"]) {
+      process.env["npm_execpath"] = pnpmPackage("other", "1.0.0", program);
+      expect(resolvePnpm()).toEqual({ command: "pnpm", prefix: [] });
+    }
+  });
+});
+
+describe("the pnpm of PATH on Windows", () => {
+  /** This function makes a folder of PATH with the given empty files. */
+  function folderWith(...files: string[]): string {
+    const dir = shimFolder();
+    for (const file of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), "");
+    }
+    return dir;
+  }
+
+  /** This function sets a Windows process with these folders in PATH, outside a pnpm script. */
+  function windowsPath(...dirs: string[]): void {
+    delete process.env["npm_execpath"];
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    // Windows takes only a fully qualified folder. On POSIX, a second slash gives the same folder that form
+    process.env["PATH"] = dirs.map((dir) => (dir.startsWith("/") ? `/${dir}` : dir)).join(";");
+  }
+
+  const npmPackage = join("node_modules", "pnpm");
+  const corepack = join("node_modules", "corepack", "dist", "pnpm.js");
+
+  it.each<[name: string, files: string[], program: string]>([
+    ["the standalone pnpm", ["pnpm.exe"], "pnpm.exe"],
+    ["the npm package of pnpm 10", ["pnpm.cmd", join(npmPackage, "bin", "pnpm.cjs")], join(npmPackage, "bin", "pnpm.cjs")],
+    ["the npm package of pnpm 11", ["pnpm.cmd", join(npmPackage, "bin", "pnpm.mjs")], join(npmPackage, "bin", "pnpm.mjs")],
+    ["the npm package of pnpm 12", ["pnpm.cmd", join(npmPackage, "pnpm.exe"), join(npmPackage, "bin", "pnpm.mjs")], join(npmPackage, "pnpm.exe")],
+    ["corepack", ["pnpm.cmd", corepack], corepack],
+  ])("is found for %s", (_name, files, program) => {
+    const dir = folderWith(...files);
+    windowsPath(shimFolder(), dir);
+    expect(resolvePnpm()).toEqual(programOf(join(dir, program)));
+  });
+
+  it("is the first one of PATH, and the files of a corepack that is off do not count", () => {
+    const off = folderWith("node.exe", corepack);
+    const npm = folderWith("pnpm.cmd", join(npmPackage, "bin", "pnpm.mjs"));
+    windowsPath(off, npm, folderWith("pnpm.exe"));
+    expect(resolvePnpm()).toEqual(programOf(join(npm, npmPackage, "bin", "pnpm.mjs")));
+    windowsPath(off);
+    expect(() => resolvePnpm()).toThrow("pnpm was not found");
   });
 });
 
