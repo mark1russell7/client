@@ -210,6 +210,12 @@ ${paths
 `;
 const GATE_PATHS = "packages/core/src/**\nscripts/bench.ts\n.github/workflows/speed.yml";
 
+test("a path input of only comments and empty lines has no pattern, as the action reads it, so it matches each file", () => {
+  assert.deepEqual(lockFilterFaults(REQUIRED_GATE("# the files of the gate\n\n# packages/core/src/**"), parse), []);
+  // A pattern after a comment still counts
+  assert.equal(lockFilterFaults(REQUIRED_GATE(`# the files of the gate\n${GATE_PATHS}`), parse).length, 2);
+});
+
 test("a required gate with a path input that leaves out the lock file passes by skip on a dependency update", () => {
   const faults = lockFilterFaults(REQUIRED_GATE(GATE_PATHS), parse);
   assert.equal(faults.length, 2, faults.join("; "));
