@@ -51,4 +51,4 @@ These procedures are not tools:
 - `geo.pointLocator` and `geo.regionSimplifier` have a field with no description. The bundle has them, so a call in process can use them.
 - `notify.send`, `restic.run` and `tailscale.run` are not in the bundle. The first one posts to any topic of a public server, and the others run destructive commands.
 
-A test pins the list of tools: 93 tools. Each tool changes nothing. Each tool adds approximately 386 tokens to the tool list of a session that lists each tool. The search listing of the MCP server does not have this cost.
+A test pins the list of tools: 94 tools. Each tool changes nothing. Each tool adds approximately 386 tokens to the tool list of a session that lists each tool. The search listing of the MCP server does not have this cost.
