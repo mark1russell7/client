@@ -78,7 +78,7 @@ describe("the examples of the README", () => {
     writeFileSync(join(folder, "package.json"), '{"type":"module"}');
     writeFileSync(join(folder, "tsconfig.json"), JSON.stringify(config));
     const tsc = join(PACKAGE, "node_modules", "typescript", "bin", "tsc");
-    const output = await new Promise<string>((resolve) => void execFile(process.execPath, [tsc, "-p", folder, "--pretty", "false"], { cwd: folder }, (error, stdout, stderr) => resolve(error === null ? "" : `${stdout}${stderr}`)));
+    const output = await new Promise<string>((resolve) => void execFile(process.execPath, [tsc, "-p", folder, "--pretty", "false"], { cwd: folder }, (error, stdout, stderr) => resolve(error === null ? "" : `${error.message}\n${stdout}${stderr}`)));
     expect(output).toBe("");
   }, 120_000);
 });

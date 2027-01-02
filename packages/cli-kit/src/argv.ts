@@ -87,6 +87,15 @@ function jsonText(value: unknown): string | undefined {
   }
 }
 
+/** The JSON text of a value with the digits of each `bigint` as text, or undefined when the value has no such text. */
+function digitsText(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value, (_key, one: unknown) => (typeof one === "bigint" ? String(one) : one)) as string | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** This function gives true when a value holds a number that JSON writes as null: NaN or an infinite number. */
 function losesNumber(value: unknown): boolean {
   let lost = false;
@@ -126,7 +135,8 @@ function candidates(value: unknown): string[] {
     default:
       if (value instanceof Date && !Number.isNaN(value.getTime())) texts.push(value.toISOString());
   }
-  const json = jsonText(value);
+  // JSON has no `bigint`: a list of them has their digits as text, and the field type reads them back
+  const json = jsonText(value) ?? (typeof value === "object" ? digitsText(value) : undefined);
   if (json !== undefined && !texts.includes(json)) texts.push(json);
   return texts;
 }

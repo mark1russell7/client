@@ -5,6 +5,8 @@
  * example `"properties": 5`, gives an error that names no place. This check names the place.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
+
 /** The words that hold one schema. `true` and `false` are also schemas. */
 const ONE = ["additionalProperties", "additionalItems"];
 /** The words that hold a list of schemas. */
@@ -13,11 +15,6 @@ const LIST = ["anyOf", "oneOf", "allOf", "prefixItems"];
 const RECORD = ["properties", "definitions", "$defs"];
 /** The words that hold a text. */
 const TEXT = ["$ref", "description"];
-
-/** This function tells whether a value is an object that is no list. */
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** This function tells whether a value is a list of texts. */
 function isTextList(value: unknown): boolean {
@@ -34,7 +31,7 @@ export function jsonSchemaProblem(schema: unknown): string | undefined {
   for (let next = left.pop(); next !== undefined; next = left.pop()) {
     const { at, node } = next;
     if (typeof node === "boolean") continue;
-    if (!isObject(node)) return `${at} is not a JSON Schema: it needs an object`;
+    if (!isRecord(node)) return `${at} is not a JSON Schema: it needs an object`;
     const put = (word: string, value: unknown): void => void left.push({ at: at === "the schema" ? word : `${at}.${word}`, node: value });
     const wrong = (word: string, needs: string): string => `${at === "the schema" ? word : `${at}.${word}`} needs ${needs}`;
     for (const word of TEXT) {
@@ -46,7 +43,7 @@ export function jsonSchemaProblem(schema: unknown): string | undefined {
     for (const word of RECORD) {
       const value = node[word];
       if (value === undefined) continue;
-      if (!isObject(value)) return wrong(word, "an object");
+      if (!isRecord(value)) return wrong(word, "an object");
       for (const [name, one] of Object.entries(value)) put(`${word}.${name}`, one);
     }
     const items = node["items"];

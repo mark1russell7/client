@@ -60,6 +60,15 @@ export function metadataProblems(command: CommandLike): MetadataProblem[] {
   const add = (code: MetadataProblemCode, field: string, text: string): void => {
     problems.push({ code, path: command.path, field, message: `${command.path.join(" ")}: ${text}` });
   };
+  // The parse reads a short flag and an alias of a field by its exact name, or by its kebab-case name
+  const names = new Map<string, string>();
+  for (const field of fields.keys()) {
+    const first = names.get(toKebab(field));
+    if (first !== undefined) add("NAME_TWICE", field, `"${first}" and "${field}" have the same flag --${toKebab(field)}`);
+    else names.set(toKebab(field), field);
+  }
+  for (const field of fields.keys()) names.set(field, field);
+  const fieldOf = (name: string): string => names.get(name) ?? name;
   const known = (field: string, where: string): void => {
     if (fields.size > 0 && !fields.has(field)) add("UNKNOWN_FIELD", field, `${where} names the field "${field}", and the input has no such field`);
   };
@@ -73,21 +82,15 @@ export function metadataProblems(command: CommandLike): MetadataProblem[] {
 
   const letters = new Map<string, string>();
   for (const [field, letter] of Object.entries(meta.shorts ?? {})) {
-    known(field, "shorts");
+    known(fieldOf(field), "shorts");
     if (letter.length !== 1 || letter === "-" || letter === "=") add("BAD_SHORT", field, `the short flag "${letter}" of "${field}" is not one letter`);
     const first = letters.get(letter);
     if (first !== undefined) add("SHORT_TWICE", field, `"${first}" and "${field}" have the same short flag -${letter}`);
     else letters.set(letter, field);
   }
 
-  const names = new Map<string, string>();
-  for (const field of fields.keys()) {
-    const first = names.get(toKebab(field));
-    if (first !== undefined) add("NAME_TWICE", field, `"${first}" and "${field}" have the same flag --${toKebab(field)}`);
-    else names.set(toKebab(field), field);
-  }
-  for (const field of fields.keys()) names.set(field, field);
-  for (const [field, aliases] of Object.entries(meta.aliases ?? {})) {
+  for (const [name, aliases] of Object.entries(meta.aliases ?? {})) {
+    const field = fieldOf(name);
     known(field, "aliases");
     for (const alias of aliases) {
       const owner = names.get(alias);

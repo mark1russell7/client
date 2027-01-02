@@ -295,35 +295,113 @@ function asJsonSchema(schema: unknown, io: "input" | "output" = "input"): JsonNo
  */
 export function fieldTypeOf(schema: unknown): FieldType {
   const json = asJsonSchema(schema);
-  return json ? (nativeTypeOf(schema) ?? fieldTypeOfJson(json, walkOf(json))) : { kind: "any" };
+  return json ? withNativeTypes(fieldTypeOfJson(json, walkOf(json)), schema) : { kind: "any" };
 }
 
-/** The part of a Zod schema that tells its kind and the schema that it wraps. */
-interface ZodLike {
-  _zod?: { def?: { type?: unknown; innerType?: unknown; in?: unknown; shape?: unknown } };
+/** The part of the definition of a Zod schema that tells its kind, the schema that it wraps and the schemas in it. */
+interface ZodDefinition {
+  type?: unknown;
+  innerType?: unknown;
+  in?: unknown;
+  shape?: unknown;
+  /** The schema of the items of an array */
+  element?: unknown;
+  /** The schemas of the places of a tuple, and the schema of each item after them */
+  items?: readonly unknown[];
+  rest?: unknown;
+  /** The schema of the values of a record */
+  valueType?: unknown;
+  /** The members of a union */
+  options?: readonly unknown[];
 }
 
-/** This function gives the definition of a Zod schema below its wrappers, for example below `optional()`. */
-function zodDefinition(schema: unknown): { type?: unknown; shape?: unknown } | undefined {
-  let current = schema as ZodLike | undefined;
+/**
+ * This function gives the definition of a Zod schema below its wrappers, for example below
+ * `optional()`. `nullable` tells whether one of the wrappers takes null.
+ */
+function zodDefinition(schema: unknown): { def: ZodDefinition; nullable: boolean } | undefined {
+  let current = schema as { _zod?: { def?: ZodDefinition } } | undefined;
+  let nullable = false;
   for (let depth = 0; depth < 32; depth++) {
     const def = current?._zod?.def;
     if (!def) return undefined;
+    nullable ||= def.type === "nullable";
     const inner = def.innerType ?? (def.type === "pipe" ? def.in : undefined);
-    if (!inner) return def;
-    current = inner as ZodLike;
+    if (!inner) return { def, nullable };
+    current = inner as { _zod?: { def?: ZodDefinition } };
   }
   return undefined;
 }
 
+/** This function gives the members of a Zod union that take more than null. */
+function zodMembers(def: ZodDefinition): unknown[] {
+  return (def.options ?? []).filter((option) => zodDefinition(option)?.def.type !== "null");
+}
+
 /**
- * This function gives the type of a schema that JSON Schema cannot tell: a `bigint` and a `Date`.
- * JSON has neither, so the JSON Schema of such a field is empty. Each other schema gives undefined.
+ * This function puts the types that JSON Schema cannot tell into the type of a schema: a `bigint`
+ * and a `Date`. JSON has neither, so the JSON Schema of such a schema is empty. The function also
+ * reads the items of an array, the values of a record and the members of a union. A type with no
+ * such part comes back as the same object. The walk ends with the type, and the type has a limit.
  */
-function nativeTypeOf(schema: unknown): FieldType | undefined {
-  const type = zodDefinition(schema)?.type;
-  if (type === "bigint") return { kind: "bigint" };
-  return type === "date" ? { kind: "date", instance: true } : undefined;
+function withNativeTypes(type: FieldType, schema: unknown): FieldType {
+  const found = zodDefinition(schema);
+  if (!found) return type;
+  const { def, nullable } = found;
+  const native = (own: FieldType): FieldType => (nullable ? { ...own, nullable: true } : own);
+  if (def.type === "bigint") return native({ kind: "bigint" });
+  if (def.type === "date") return native({ kind: "date", instance: true });
+  if (def.type === "union") {
+    const members = zodMembers(def);
+    if (members.length === 1) {
+      const one = withNativeTypes(type, members[0]);
+      return one === type || members.length === def.options?.length ? one : { ...one, nullable: true };
+    }
+    const options = type.kind === "union" && type.options?.length === members.length ? type.options : [];
+    const next = options.map((option, index) => withNativeTypes(option, members[index]));
+    return next.some((option, index) => option !== options[index]) ? { ...type, options: next } : type;
+  }
+  if (type.kind === "record" && type.value) {
+    const value = withNativeTypes(type.value, def.valueType);
+    return value === type.value ? type : { ...type, value };
+  }
+  if (type.kind === "array" && type.item) {
+    const item = withNativeTypes(type.item, def.type === "tuple" ? def.rest : def.element);
+    const places = type.places?.map((place, index) => withNativeTypes(place, def.items?.[index]));
+    if (item === type.item && (places ?? []).every((place, index) => place === type.places?.[index])) return type;
+    return places ? { ...type, item, places } : { ...type, item };
+  }
+  return type;
+}
+
+/** This function gives the shapes of the objects of a Zod schema, in the order of `objectNodes()`: the object, or the members of a union. */
+function zodShapes(schema: unknown, left = { count: WALK_LIMIT }): Record<string, unknown>[] {
+  const def = left.count-- > 0 ? zodDefinition(schema)?.def : undefined;
+  if (!def) return [];
+  if (def.type === "union") return zodMembers(def).flatMap((member) => zodShapes(member, left));
+  return def.shape && Object.keys(def.shape).length > 0 ? [def.shape as Record<string, unknown>] : [];
+}
+
+/**
+ * This function gives the type of a field that JSON Schema cannot tell, from the objects that have
+ * the field. `shapes` has the Zod shape of each object at the same place. A field with no `bigint`
+ * and no `Date` gives undefined.
+ */
+function nativeFieldType(name: string, objects: readonly JsonNode[], shapes: readonly Record<string, unknown>[], walk: SchemaWalk): FieldType | undefined {
+  if (shapes.length !== objects.length) return undefined;
+  const types = new Map<string, FieldType>();
+  let native = false;
+  for (const [index, object] of objects.entries()) {
+    const shape = shapes[index]!;
+    if (!object.properties || !Object.hasOwn(object.properties, name) || !Object.hasOwn(shape, name)) continue;
+    const plain = fieldTypeOfJson(object.properties[name], walk);
+    const type = withNativeTypes(plain, shape[name]);
+    native ||= type !== plain;
+    types.set(JSON.stringify(type), type);
+  }
+  if (!native) return undefined;
+  const options = [...types.values()];
+  return options.length === 1 ? options[0] : { kind: "union", options };
 }
 
 /**
@@ -358,7 +436,9 @@ export function extractSchemaFields(schema: unknown): SchemaFieldInfo[] {
   if (!json) return [];
   const walk = walkOf(json);
   const objects = objectNodes(json, walk);
-  const shape = zodDefinition(schema)?.shape as Record<string, unknown> | undefined;
+  const shapes = zodShapes(schema);
+  // The second read of the same nodes has a limit of its own
+  const nativeWalk = walkOf(json);
   const fields: SchemaFieldInfo[] = [];
   for (const name of new Set(objects.flatMap((object) => Object.keys(object.properties ?? {})))) {
     const nodes = objects
@@ -369,7 +449,7 @@ export function extractSchemaFields(schema: unknown): SchemaFieldInfo[] {
       .map((node) => resolveRef(node, walk) ?? {});
     if (nodes.length === 0) continue;
     const field = mergedNode(nodes, nodes.length === objects.length);
-    const fieldType = (shape && Object.hasOwn(shape, name) ? nativeTypeOf(shape[name]) : undefined) ?? fieldTypeOfJson(field, walk);
+    const fieldType = nativeFieldType(name, objects, shapes, nativeWalk) ?? fieldTypeOfJson(field, walk);
     const description = field.description ?? unionMembers(field)?.find((member) => member.description)?.description;
     fields.push({
       name,
@@ -455,6 +535,24 @@ function jsonOrText(text: string): unknown {
 }
 
 /**
+ * This function converts the values of JSON that stand for a `bigint` or a `Date`: JSON has neither.
+ * A whole number or its text gives a `bigint`, and a text gives a `Date`. Each other value stays as it is.
+ */
+function fromJson(value: unknown, type: FieldType, place = 0): unknown {
+  if (type.kind === "array" && Array.isArray(value)) return value.map((one, index) => fromJson(one, itemTypeAt(type, place + index)));
+  if (type.kind === "record" && type.value && value && typeof value === "object" && !Array.isArray(value)) {
+    const item = type.value;
+    return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, fromJson(one, item)]));
+  }
+  if (type.kind === "bigint" && (Number.isSafeInteger(value) || (typeof value === "string" && /^[-+]?\d+$/.test(value)))) return BigInt(value as number | string);
+  if (type.kind === "date" && type.instance && typeof value === "string") {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date;
+  }
+  return value;
+}
+
+/**
  * This function gives the number of a text, or undefined when a JavaScript number cannot hold it: a
  * number with no end, or a whole number that loses digits.
  */
@@ -518,7 +616,7 @@ export function convertValue(text: string, type: FieldType, label: string, place
       if (text.trimStart().startsWith("[")) {
         const parsed = jsonOrText(text);
         if (Array.isArray(parsed)) {
-          return { ok: true, value: parsed };
+          return { ok: true, value: fromJson(parsed, type, place) };
         }
       }
       const converted = convertValue(text, item, label);
@@ -528,7 +626,7 @@ export function convertValue(text: string, type: FieldType, label: string, place
       if (text.trimStart().startsWith("{")) {
         const parsed = jsonOrText(text);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          return { ok: true, value: parsed };
+          return { ok: true, value: fromJson(parsed, type) };
         }
         return { ok: false, error: `${label} needs key=value or a JSON object` };
       }
@@ -550,13 +648,14 @@ export function convertValue(text: string, type: FieldType, label: string, place
       const options = type.options ?? [];
       // Zod tries the members in order: a member that takes text takes the text as it is
       for (const option of options) {
-        if (option.kind === "string" || option.kind === "date") return { ok: true, value: text };
+        if (option.kind === "string" || (option.kind === "date" && !option.instance)) return { ok: true, value: text };
         if (option.kind === "enum" && option.values?.includes(text)) return { ok: true, value: text };
         if (option.kind === "literal" && String(option.literal) === text) {
           return { ok: true, value: option.literal };
         }
       }
-      for (const option of options) {
+      // JavaScript reads most texts as a date, for example "5": a `Date` comes after the other members
+      for (const option of [...options.filter((one) => !one.instance), ...options.filter((one) => one.instance)]) {
         if (option.kind === "enum" || option.kind === "literal") continue;
         const converted = convertValue(text, option, label);
         if (converted.ok) return converted;
@@ -577,7 +676,7 @@ export function convertValue(text: string, type: FieldType, label: string, place
 export function convertList(text: string, type: FieldType, separator: string, label: string, place = 0): Converted {
   if (text.trimStart().startsWith("[")) {
     const parsed = jsonOrText(text);
-    if (Array.isArray(parsed)) return { ok: true, value: parsed };
+    if (Array.isArray(parsed)) return { ok: true, value: fromJson(parsed, type, place) };
   }
   const parts = text.split(separator).map((part) => part.trim()).filter((part) => part.length > 0);
   if (parts.length === 0) return { ok: false, error: `${label} needs one value or more` };
@@ -665,6 +764,9 @@ export function acceptedText(type: FieldType): string {
 /**
  * Add a converted value to a field that already has one. Arrays collect and records merge,
  * so a repeated flag adds to the field. Other fields take the last value.
+ *
+ * @deprecated The parse of a command line does not use this function: it adds the values to one
+ * list, with no copy for each flag. Version 0.79.0 removes this function.
  */
 export function mergeValue(previous: unknown, next: unknown, type: FieldType): unknown {
   if (previous === undefined) {

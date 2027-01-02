@@ -66,6 +66,14 @@ describe("the check of the metadata", () => {
     expect(codes({}, z.object({ dryRun: z.string(), "dry-run": z.string() }))).toEqual(["NAME_TWICE dry-run"]);
   });
 
+  it("takes the kebab-case name of a field where the parse takes it: in the short flags and in the aliases", () => {
+    const input = z.object({ dryRun: z.boolean(), name: z.string() });
+    expect(codes({ shorts: { "dry-run": "n" }, aliases: { "dry-run": ["try", "dry-run"] } }, input)).toEqual([]);
+    expect(codes({ shorts: { "dry-runs": "n" }, aliases: { "dry-run": ["name"] } }, input)).toEqual(["UNKNOWN_FIELD dry-runs", "ALIAS_TAKEN dryRun"]);
+    // The parse reads the arguments and the separators by the exact name only
+    expect(codes({ args: ["dry-run"] }, input)).toEqual(["UNKNOWN_FIELD dry-run"]);
+  });
+
   it("names the command in the text", () => {
     expect(metadataProblems({ path: ["a", "b"], input: { type: "object", properties: { x: {} } }, metadata: { args: ["y"] } })[0]?.message).toBe('a b: args names the field "y", and the input has no such field');
   });

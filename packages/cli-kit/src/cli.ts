@@ -463,7 +463,7 @@ class ProgramRun {
   async #call(source: CommandSource, input: unknown, target: Target): Promise<void> {
     const { client: option } = this.#setup.options;
     const made = typeof option === "function";
-    const client = option === undefined ? localClient(source) : made ? await untilAbort(option(target.globals), this.#signal) : option;
+    const client = option === undefined ? localClient(source) : made ? await this.#made(option(target.globals)) : option;
     try {
       await this.#printItems(client, input, target);
     } catch (error) {
@@ -473,6 +473,16 @@ class ProgramRun {
       throw error;
     } finally {
       if (made) await this.#close(client);
+    }
+  }
+
+  /** This method waits for the client of the `client` function. A client that comes after the stop of the program is closed too. */
+  async #made(wait: CliClient | Promise<CliClient>): Promise<CliClient> {
+    try {
+      return await untilAbort(wait, this.#signal);
+    } catch (error) {
+      if (this.#signal?.aborted) void Promise.resolve(wait).then((late) => this.#close(late), () => undefined);
+      throw error;
     }
   }
 

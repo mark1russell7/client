@@ -113,6 +113,50 @@ describe("the types of the fields", () => {
     expect(parseCommandLine(commandLineOf(command, { big: 2n ** 80n, at }), [command], OPTIONS).input).toEqual({ big: 2n ** 80n, at });
   });
 
+  it("reads a bigint and a Date that take null, or that are in a list, a record, a tuple or a union", () => {
+    const schema = z.object({
+      big: z.bigint().nullable().optional(),
+      at: z.date().nullish(),
+      ids: z.array(z.bigint()).optional(),
+      days: z.array(z.date()).optional(),
+      sizes: z.record(z.string(), z.bigint()).optional(),
+      pair: z.tuple([z.string(), z.bigint()]).rest(z.date()).optional(),
+      since: z.union([z.date(), z.number(), z.null()]).optional(),
+      limit: z.union([z.bigint(), z.null()]).optional(),
+    });
+    const day = new Date("2026-01-02T00:00:00.000Z");
+    const good: readonly [string[], Record<string, unknown>][] = [
+      [["--big=null", "--at=null", "--limit=null", "--since=null"], { big: null, at: null, limit: null, since: null }],
+      [["--big=5", "--at=2026-01-02", "--limit=7"], { big: 5n, at: day, limit: 7n }],
+      [["--ids=5", "--ids=6", "--days=2026-01-02"], { ids: [5n, 6n], days: [day] }],
+      [['--ids=[5,"9007199254740993"]', '--days=["2026-01-02"]'], { ids: [5n, 9007199254740993n], days: [day] }],
+      [["--sizes", "a=1", "--sizes", '{"b":2}'], { sizes: { a: 1n, b: 2n } }],
+      [["--pair=a", "--pair=2", "--pair=2026-01-02"], { pair: ["a", 2n, day] }],
+      [["--since=5"], { since: 5 }],
+      [["--since=2026-01-02"], { since: day }],
+    ];
+    const command = procedure(["run"], schema);
+    for (const [words, input] of good) {
+      expect(parse(schema, words), words.join(" ")).toMatchObject({ input, errors: [] });
+      expect(schema.safeParse(input).success).toBe(true);
+      expect(parseCommandLine(commandLineOf(command, input), [command], OPTIONS).input, words.join(" ")).toEqual(input);
+    }
+    expect(parse(schema, ["--ids=x"]).errors).toEqual(['--ids needs a whole number, not "x"']);
+    // A wrong value in a JSON list stays as it is, and the schema names it
+    expect(parse(schema, ['--ids=["x",1.5]', '--days=["never"]']).input).toEqual({ ids: ["x", 1.5], days: ["never"] });
+  });
+
+  it("reads a bigint and a Date in the members of a union of objects", () => {
+    const schema = z.union([
+      z.object({ kind: z.literal("size"), value: z.bigint(), same: z.bigint() }),
+      z.object({ kind: z.literal("day"), value: z.date(), same: z.bigint() }),
+    ]);
+    const types = new Map(extractSchemaFields(schema).map((field) => [field.name, field.type]));
+    expect([types.get("value"), types.get("same")]).toEqual(["bigint|date", "bigint"]);
+    expect(parse(schema, ["--kind=size", "--value=5", "--same=6"]).input).toEqual({ kind: "size", value: 5n, same: 6n });
+    expect(parse(schema, ["--kind=day", "--value=2026-01-02", "--same=6"]).input).toEqual({ kind: "day", value: new Date("2026-01-02"), same: 6n });
+  });
+
   it("converts each item of a tuple by the type of its place", () => {
     const schema = z.object({ size: z.tuple([z.string(), z.number()]), rest: z.tuple([z.string()]).rest(z.number()).optional() });
     expect(parse(schema, ["--size", "01", "--size", "01"]).input).toEqual({ size: ["01", 1] });
@@ -152,10 +196,10 @@ describe("the types of the fields", () => {
     for (let depth = 0; depth < 40; depth++) node = { type: ["array", "array", "string"], items: node };
     let twice: Record<string, unknown> = { type: "string" };
     for (let depth = 0; depth < 40; depth++) twice = { anyOf: [twice, twice, { type: "number" }] };
-    const start = performance.now();
+    const busy = process.cpuUsage();
     expect(fieldTypeOf(node).kind).toBe("union");
     expect(fieldTypeOf(twice).kind).toBe("union");
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(process.cpuUsage(busy).user / 1000).toBeLessThan(2000);
   });
 
   it("tells whether a schema takes other fields", () => {
@@ -256,10 +300,11 @@ describe("many values", () => {
   it("reads a flag that is there 100,000 times in linear time", () => {
     const schema = z.object({ tag: z.array(z.string()).optional(), env: z.record(z.string(), z.string()).optional() });
     const words = Array.from({ length: 100_000 }, (_, k) => (k % 2 === 0 ? `--tag=${String(k)}` : `--env=k${String(k)}=v`));
-    const start = performance.now();
+    // The time of the processor: a wait behind other programs does not count
+    const busy = process.cpuUsage();
     const { input } = parse(schema, words);
     // The copy of the list for each flag took more than a minute
-    expect(performance.now() - start).toBeLessThan(10_000);
+    expect(process.cpuUsage(busy).user / 1000).toBeLessThan(10_000);
     expect((input["tag"] as string[]).length).toBe(50_000);
     expect(Object.keys(input["env"] as object)).toHaveLength(50_000);
   }, 120_000);

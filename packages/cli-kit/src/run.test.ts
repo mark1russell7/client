@@ -1,10 +1,10 @@
 /** The steps of a run: the global flags, `--data`, the validation, the client, the abort and the problems. */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import { fakeCli, procedure, TERMINAL } from "../test/fakes.js";
 import type { ParseProblem } from "./args.js";
-import type { ProcedureCliOptions } from "./cli.js";
+import type { CliClient, ProcedureCliOptions } from "./cli.js";
 
 const copy = procedure(["copy"], z.object({ from: z.string(), dryRun: z.boolean().optional(), mode: z.enum(["fast", "safe"]).optional() }), { description: "Copy a file", args: ["from"] }, () => "done");
 
@@ -155,6 +155,19 @@ describe("the client", () => {
       throw new Error("closed");
     };
     expect(await run(["copy", "a"], { client: { call: async () => "done", close } })).toMatchObject({ code: 0, err: [] });
+  });
+
+  it("is closed when it comes after the abort", async () => {
+    const abort = new AbortController();
+    const closed: string[] = [];
+    let give = (_client: CliClient): void => undefined;
+    const client = () => new Promise<CliClient>((resolve) => { give = resolve; });
+    const running = run(["copy", "a"], { client }, abort.signal);
+    await vi.waitFor(() => expect(String(give)).toContain("native code"));
+    abort.abort(new Error("stop"));
+    expect(await running).toMatchObject({ code: 1, out: [] });
+    give({ call: async () => "done", close: () => void closed.push("close") });
+    await vi.waitFor(() => expect(closed).toEqual(["close"]));
   });
 
   it("gives a warning when it does not close", async () => {
