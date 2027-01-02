@@ -12,7 +12,7 @@ const settle = async (): Promise<void> => {
 };
 
 /** The page, its audio and its host. */
-function pageOf(options: { readonly answer?: (text: string) => { say: string[]; done: boolean }; readonly cuts?: boolean; readonly failPushes?: number; readonly failSay?: boolean } = {}) {
+function pageOf(options: { readonly answer?: (text: string) => { say: string[]; done: boolean }; readonly missed?: string[] | undefined; readonly cuts?: boolean; readonly failPushes?: number; readonly failSay?: boolean } = {}) {
   const clock = fakeClock();
   const events: { readonly seq: number; readonly type: string; readonly text?: string }[] = [];
   const calls: { readonly name: string; readonly input: Record<string, unknown> }[] = [];
@@ -26,7 +26,7 @@ function pageOf(options: { readonly answer?: (text: string) => { say: string[]; 
     async call({ service, operation }, input) {
       const name = `${service}.${operation}`;
       calls.push({ name, input: input as Record<string, unknown> });
-      if (name === "talk.start") return { state: 0, say: ["Hello"], done: false, view: "empty" };
+      if (name === "talk.start") return { state: 0, say: ["Hello"], done: false, view: "empty", ...(options.missed !== undefined && { missed: options.missed }) };
       if (name === "talk.turn") {
         const { state, text } = input as { state: number; text: string };
         return { state: state + 1, ...(options.answer?.(text) ?? { say: [`You said ${text}`], done: false }) };
@@ -236,6 +236,44 @@ describe("startVoiceTalk", () => {
       expect(own(TALK_RETRIES)).toEqual([{ [TALK_OPERATION]: "speech.live.push" }]);
       expect(own(TALK_ENDS)).toEqual(expect.arrayContaining([{ [TALK_OUTCOME]: "stopped" }, { [TALK_OUTCOME]: "failed", "error.type": "Error" }]));
       expect(JSON.stringify(points)).not.toContain("zq-private");
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
+  });
+
+  it("tells the talk how many sentences the person did not hear", async () => {
+    const page = pageOf({ answer: () => ({ say: ["one", "two", "three"], done: false }) });
+    const talk = await startVoiceTalk(page.settings);
+    await settle();
+    await page.played1();
+    await page.hear("text", "a");
+    await page.played1();
+    await page.hear("speech");
+    await page.hear("text", "b");
+    expect(page.named("talk.turn").map((input) => input["unheard"])).toEqual([0, 2]);
+    await talk.stop();
+  });
+
+  it("stays silent after a failed sound when the talk has no sentence for it, and measures no wait for silence", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      for (const missed of [undefined, ["Again, please"]]) {
+        const page = pageOf({ missed, answer: () => ({ say: [], done: false }) });
+        const talk = await startVoiceTalk(page.settings);
+        await settle();
+        await page.played1();
+        await page.hear("text", "a");
+        await page.clock.advance(180_000);
+        await page.hear("speech");
+        await page.hear("failed");
+        expect(page.played).toEqual(["Hello", ...(missed ?? [])]);
+        await talk.stop();
+      }
+      const names = (await capture.metricPoints()).map((point) => point.name);
+      expect(names).toContain(TALK_ENDS);
+      expect(names).not.toContain(TALK_WAIT);
     } finally {
       unregister();
       await capture.shutdown();

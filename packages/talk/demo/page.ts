@@ -46,7 +46,9 @@ call.addEventListener("click", () => void toggle().catch(failed));
 async function toggle(): Promise<void> {
   if (voice !== undefined) return voice.stop();
   call.disabled = true;
-  lines.replaceChildren();
+  // A talk by voice ends the typed talk before it
+  next(clear);
+  await turns;
   let audio: AudioContext | undefined;
   let stream: MediaStream | undefined;
   const release = async (): Promise<void> => {
@@ -68,7 +70,6 @@ async function toggle(): Promise<void> {
       microphone: (name) => new AudioWorkletNode(context, name) as never,
       workletUrl: "/worklet.js",
       listen: { language: "en" },
-      missed: ["I did not hear that. Please say it again."],
       onTurn: show,
       onState: (now) => (state.textContent = STATES[now]),
     });
@@ -95,17 +96,16 @@ let typed: unknown;
 // One turn at a time: each turn starts from the state of the turn before
 let turns: Promise<void> = Promise.resolve();
 const next = (step: () => Promise<void> | void): void => void (turns = turns.then(step).catch(failed));
-talk.addEventListener("change", () =>
-  next(() => {
-    typed = undefined;
-    lines.replaceChildren();
-    order.hidden = true;
-  }),
-);
+function clear(): void {
+  typed = undefined;
+  lines.replaceChildren();
+  order.hidden = true;
+}
+talk.addEventListener("change", () => next(clear));
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const words = text.value.trim();
-  if (words === "" || voice !== undefined) return;
+  if (words === "" || voice !== undefined || call.disabled) return;
   text.value = "";
   const name = talk.value;
   next(async () => {

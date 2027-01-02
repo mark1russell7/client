@@ -108,6 +108,16 @@ describe("runDialog", () => {
     const dialog = dialogOf({ missed: ["Again, please"] });
     await dialog.hear({ type: "failed" });
     expect(dialog.log.at(-1)).toBe("say Again, please");
+    // The rest of a cut answer comes after it, one time
+    const cut = dialogOf({ missed: ["Again, please"] });
+    await cut.hear({ type: "text", text: "a" });
+    for (let at = 0; at < 2; at += 1) {
+      await cut.hear({ type: "speech" });
+      await cut.hear({ type: "failed" });
+    }
+    await cut.said();
+    await cut.said();
+    expect(cut.log.filter((each) => each.startsWith("say "))).toEqual(["say 1 a", "say Again, please", "say Again, please", "say 1 a", "say 2 a"]);
     const plain = dialogOf();
     await plain.hear({ type: "failed" });
     expect(plain.log).toEqual(["listening"]);

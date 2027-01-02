@@ -3,6 +3,7 @@
  *
  * - An understander changes a text into acts. This file does the acts and chooses the sentences.
  * - The order is complete only after the person heard all of it with its total, and said yes.
+ * - A person can speak before the total. The talk then reads the order again, also after a yes.
  */
 
 import * as z from "zod";
@@ -60,6 +61,7 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
   const turnOf = (state: OrderTalkState, say: readonly string[]): TalkTurn<OrderTalkState> & { readonly view: OrderView } => ({ state, say, done: state.phase === "done", view: orderView(menu, state.order) });
   return {
     kind: "order",
+    missed: ["I did not hear that. Please say it again."],
     start: () => turnOf({ format: "talk-order/1", order: EMPTY_ORDER, phase: "open", waiting: [] }, [`Hello, this is ${menu.name}.`, "What can I get you?"]),
     readState(value) {
       const state = StateSchema.safeParse(value);
@@ -76,6 +78,10 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
       let phase: OrderTalkState["phase"] = state.phase;
       let waiting = [...state.waiting];
       let changed = false;
+      /** True when the person did not hear the total of the read-back: only the question after it can stay unheard. */
+      const cut = state.phase === "check" && (ctx.unheard ?? 0) > 1;
+      /** The order that this turn read back. */
+      let read: Order | undefined;
       const change = (act: WaitingAct | Extract<OrderAct, { type: "remove" }>): void => {
         const result = changeOrder(menu, order, act);
         const full = waiting.length === MOST_WAITING;
@@ -109,6 +115,7 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
             say.push(...answerSentences(menu, order, act));
             break;
           case "read":
+            read = order;
             say.push(...(order.lines.length === 0 ? ["Your order is empty."] : readBack(menu, order)));
             break;
           case "yes":
@@ -127,7 +134,7 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
         }
       }
       // A yes completes only the order that the person heard: a wish in the same text comes first, also a refused one
-      if (state.phase === "check" && acts.some((act) => act.type === "yes") && acts.every((act) => act.type === "yes" || act.type === "done")) phase = "done";
+      if (state.phase === "check" && !cut && acts.some((act) => act.type === "yes") && acts.every((act) => act.type === "yes" || act.type === "done")) phase = "done";
       // A removed line takes its waiting change with it
       waiting = waiting.filter((act) => waitingItem(order, act, menu) !== undefined);
       if (phase === "done") return turnOf({ ...state, order, phase, waiting }, [totalSentence(menu, order), "Your order is complete. Thank you."]);
@@ -141,7 +148,7 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
         say.push("Your order is empty.", "What can I get you?");
       } else if (phase === "check") {
         // The person hears the full order again after each change, and after the last "that is all"
-        if ((changed || state.phase !== "check") && !acts.some((act) => act.type === "read")) say.push(...readBack(menu, order));
+        if ((changed || cut || state.phase !== "check") && read !== order) say.push(...readBack(menu, order));
         say.push(CORRECT);
       } else if (!say.includes("What can I change?")) say.push(order.lines.length === 0 ? "What can I get you?" : MORE);
       return turnOf({ ...state, order, phase, waiting }, say);

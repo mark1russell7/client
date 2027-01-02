@@ -164,6 +164,24 @@ describe("the rules", () => {
     expect(await linesOf("No, also two colas")).toEqual(["1 cola", "2 colas"]);
   });
 
+  it("does not complete an order when the person spoke before the total", async () => {
+    const heard = (await host.talk("pizza", ["A cola", "That's all"])).at(-1)!;
+    expect(heard.say.slice(-2)).toEqual(["The total is 2 dollars and 25 cents.", "Is that correct?"]);
+    const again = await host.turn("pizza", heard.state, "OK", heard.say.length);
+    expect(again).toMatchObject({ done: false, say: heard.say });
+    expect((await host.turn("pizza", heard.state, "OK", 2)).done).toBe(false);
+    // Only the question stays unheard
+    expect((await host.turn("pizza", again.state, "OK", 1)).done).toBe(true);
+  });
+
+  it("reads the new order back after a change in the same text", async () => {
+    const heard = (await host.talk("pizza", ["A cola", "That's all"])).at(-1)!.state;
+    const changed = await host.turn("pizza", heard, "Can you read that back? And add a garlic bread");
+    expect(changed.say.slice(-3)).toEqual(["1 garlic bread, 4 dollars and 75 cents.", "The total is 7 dollars.", "Is that correct?"]);
+    const same = await host.turn("pizza", heard, "Can you read that back?");
+    expect(same.say.filter((sentence) => sentence.startsWith("The total"))).toHaveLength(1);
+  });
+
   it("asks again when a yes comes with a wish that it does not know", async () => {
     const heard = (await host.talk("pizza", ["A cola", "That's all"])).at(-1)!.state;
     for (const text of ["Right, and no ice", "Yes, with a straw", "Yes, and add a beer", "Yes. But quickly"]) expect((await host.turn("pizza", heard, text)).done, text).toBe(false);

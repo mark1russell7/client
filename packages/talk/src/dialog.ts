@@ -25,13 +25,16 @@ export type DialogState = "listening" | "hearing" | "thinking" | "speaking";
 export interface DialogOptions {
   /** The events of the ears. The dialog ends with this stream, or with the event `end`. */
   readonly heard: AsyncIterable<HeardEvent>;
-  /** This function gives the sentences that answer a text. An empty list is silence. */
-  readonly answer: (text: string) => Promise<readonly string[]>;
+  /**
+   * This function gives the sentences that answer a text. An empty list is silence. `unheard` is the count of the sentences
+   * that the voice did not say to their end, because the person spoke.
+   */
+  readonly answer: (text: string, unheard: number) => Promise<readonly string[]>;
   /** This function says one sentence. It resolves at the end of the sound, and stops when the signal aborts. */
   readonly speak: (sentence: string, signal: AbortSignal) => Promise<void>;
   /** The sentences of the start, for example a greeting. */
   readonly greeting?: readonly string[] | undefined;
-  /** The sentences after a sound that the speech engine could not read. */
+  /** The sentences after a sound that the speech engine could not read. The voice then says the rest. */
   readonly missed?: readonly string[] | undefined;
   readonly onState?: ((state: DialogState) => void) | undefined;
   /** This function gets an error of an answer or of the voice. The dialog then goes on. Without it, the dialog ends with the error. */
@@ -90,12 +93,12 @@ export async function runDialog(options: DialogOptions): Promise<void> {
       continue;
     }
     open = Math.max(0, open - 1);
-    if (event.type === "failed") turn(() => say(missed.length > 0 ? missed : rest));
+    if (event.type === "failed") turn(() => say(missed.length > 0 && !rest.includes(missed[0]!) ? [...missed, ...rest] : rest));
     else if (event.text.trim() === "") turn(() => say(rest));
     else
       turn(async () => {
         if (open === 0) onState?.("thinking");
-        await say(await answer(event.text));
+        await say(await answer(event.text, rest.length));
       });
   }
   open = 0;

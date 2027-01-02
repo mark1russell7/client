@@ -25,6 +25,8 @@ export interface TalkTurnInput extends TalkStartInput {
   readonly state?: unknown;
   /** The text of the person. */
   readonly text: string;
+  /** The count of the last sentences that the person did not hear to their end. The default is 0. */
+  readonly unheard?: number | undefined;
 }
 
 /** The output of a turn: the state for the next call, the sentences for the voice, and the data for a screen. */
@@ -33,6 +35,8 @@ export interface TalkOutput {
   readonly say: string[];
   readonly done: boolean;
   readonly view?: unknown;
+  /** The sentences after a sound that the speech engine could not read. Only `talk.start` gives them. */
+  readonly missed?: string[] | undefined;
 }
 
 const Name = z.string().min(1).max(64);
@@ -41,10 +45,10 @@ const Name = z.string().min(1).max(64);
 export const TalkStartInputSchema: z.ZodType<TalkStartInput> = z.object({ talk: Name }).strict();
 
 /** The schema of the input of `talk.turn`. */
-export const TalkTurnInputSchema: z.ZodType<TalkTurnInput> = z.object({ talk: Name, state: z.unknown(), text: z.string().max(MOST_TEXT) }).strict();
+export const TalkTurnInputSchema: z.ZodType<TalkTurnInput> = z.object({ talk: Name, state: z.unknown(), text: z.string().max(MOST_TEXT), unheard: z.number().int().min(0).optional() }).strict();
 
 /** The schema of the output of the two procedures. */
-export const TalkOutputSchema: z.ZodType<TalkOutput> = z.object({ state: z.unknown(), say: z.array(z.string()), done: z.boolean(), view: z.unknown().optional() });
+export const TalkOutputSchema: z.ZodType<TalkOutput> = z.object({ state: z.unknown(), say: z.array(z.string()), done: z.boolean(), view: z.unknown().optional(), missed: z.array(z.string()).optional() });
 
 /** A talk changes nothing on the host: its state goes with each call. */
 const TALK_EFFECTS: Effects = { reads: [], writes: [] };
@@ -76,7 +80,7 @@ export function createTalkProcedures({ talks, calls }: TalkHostOptions): AnyProc
       .meta({ description: "Start a talk of the host: give its first state and the sentences of the greeting", args: ["talk"], output: "json", effects: TALK_EFFECTS })
       .handler(async (input: TalkStartInput): Promise<TalkOutput> => {
         const talk = talkOf(input.talk);
-        return outputOf(talk, talk.start());
+        return { ...outputOf(talk, talk.start()), ...(talk.missed !== undefined && { missed: [...talk.missed] }) };
       })
       .build(),
     createProcedure()
@@ -94,7 +98,7 @@ export function createTalkProcedures({ talks, calls }: TalkHostOptions): AnyProc
         const talk = talkOf(input.talk);
         const state = talk.readState(input.state);
         if (state === undefined) throw new ServerError("The state is not a state of this talk. Start the talk again.", "VALIDATION_ERROR");
-        return outputOf(talk, await talk.turn(state, input.text, ctx));
+        return outputOf(talk, await talk.turn(state, input.text, { client: ctx.client, unheard: input.unheard }));
       })
       .build(),
   ];

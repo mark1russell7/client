@@ -5,8 +5,11 @@
 
 import type { ProcedureContext } from "@procedures/client";
 
-/** The part of the context of a procedure that a talk uses: the client for the nested calls. */
-export type TalkContext = Pick<ProcedureContext, "client">;
+/** What a turn knows next to its text. */
+export interface TalkContext extends Pick<ProcedureContext, "client"> {
+  /** The count of the last sentences that the person did not hear to their end, because the person spoke. The default is 0. */
+  readonly unheard?: number | undefined;
+}
 
 /** One turn of a talk. */
 export interface TalkTurn<State> {
@@ -24,6 +27,8 @@ export interface TalkTurn<State> {
 export interface Talk<State = unknown> {
   /** The kind of the talk, for the telemetry: a fixed word of the code, and not a name of a person. */
   readonly kind: string;
+  /** The sentences after a sound that the speech engine could not read. Without them, the talk stays silent. */
+  readonly missed?: readonly string[] | undefined;
   /** This function gives the first turn, before the person says a text. */
   start(): TalkTurn<State>;
   /** This function reads a state that comes back from a caller. A state that is not correct gives `undefined`. */

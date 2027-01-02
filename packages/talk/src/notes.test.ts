@@ -28,8 +28,11 @@ describe("the helper of a meeting", () => {
       ["Ada, who is our best customer?", ["I have no note about that."]],
       ["Ada, who is the person at the door?", ["I have no note about that."]],
     ];
-    let { state, say } = await host.start<TalkOutput>("meeting");
+    let { state, say, missed } = await host.start<TalkOutput>("meeting");
     expect(say).toEqual([]);
+    // A sound that the speech engine could not read is not a call of its name
+    expect(missed).toBeUndefined();
+    expect((await host.start<TalkOutput>("pizza")).missed).toEqual(["I did not hear that. Please say it again."]);
     for (const [text, expected] of meeting) {
       const answer = await host.turn<TalkOutput>("meeting", state, text);
       expect([text, answer.say]).toEqual([text, expected]);

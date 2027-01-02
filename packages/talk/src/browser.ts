@@ -87,8 +87,6 @@ export interface VoiceTalkOptions {
   readonly listen?: Readonly<Record<string, unknown>> | undefined;
   /** The input of `speech.say` with no text, for example the voice. */
   readonly voice?: Readonly<Record<string, unknown>> | undefined;
-  /** The sentences after a sound that the engine could not read. */
-  readonly missed?: readonly string[] | undefined;
   readonly onTurn?: ((turn: VoiceTurn) => void) | undefined;
   readonly onState?: ((state: DialogState) => void) | undefined;
   readonly clock?: Clock | undefined;
@@ -107,6 +105,7 @@ interface TurnAnswer {
   readonly say: readonly string[];
   readonly done: boolean;
   readonly view?: unknown;
+  readonly missed?: readonly string[] | undefined;
 }
 
 /** This function plays one WAV file to its end, or to the abort of the signal. */
@@ -243,7 +242,7 @@ export async function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTa
   const dialog = runDialog({
     heard: hear(),
     greeting: first.say,
-    missed: options.missed,
+    missed: first.missed,
     onState(now) {
       options.onState?.(now);
       // After the last sentence of a complete talk, the microphone closes
@@ -252,10 +251,12 @@ export async function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTa
         close();
       }
     },
-    answer: async (text) => {
+    answer: async (text, unheard) => {
       if (complete) return [];
       asked = clock.now();
-      const answer = (await again("talk.turn", () => client.call({ service: "talk", operation: "turn" }, { talk, state, text }, { signal }))) as TurnAnswer;
+      const answer = (await again("talk.turn", () => client.call({ service: "talk", operation: "turn" }, { talk, state, text, unheard }, { signal }))) as TurnAnswer;
+      // Silence is not a wait for the voice
+      if (answer.say.length === 0) asked = undefined;
       state = answer.state;
       complete = answer.done;
       onTurn?.({ heard: text, say: answer.say, done: answer.done, ...(answer.view !== undefined && { view: answer.view }) });

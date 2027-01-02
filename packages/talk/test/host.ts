@@ -16,7 +16,7 @@ export function hostOf(options: TalkHostOptions, ...modules: ProcedureModule[]) 
   const call = async <T>(operation: string, input: unknown): Promise<T> => JSON.parse(JSON.stringify(await client.call({ service: "talk", operation }, input))) as T;
   return {
     start: <T = OrderAnswer>(talk: string): Promise<T> => call<T>("start", { talk }),
-    turn: <T = OrderAnswer>(talk: string, state: unknown, text: string): Promise<T> => call<T>("turn", { talk, state, text }),
+    turn: <T = OrderAnswer>(talk: string, state: unknown, text: string, unheard?: number): Promise<T> => call<T>("turn", { talk, state, text, unheard }),
     /** This function does a talk to its end, and gives each answer. */
     async talk(talk: string, person: readonly string[]): Promise<OrderAnswer[]> {
       const answers = [await call<OrderAnswer>("start", { talk })];

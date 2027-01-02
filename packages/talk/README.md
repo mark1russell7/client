@@ -41,6 +41,7 @@ createRegistry(createSpeechModule(), createTalkModule({ talks: { cafe: createOrd
 - Each price is a whole number of the smallest coin, so each sum is exact.
 - The code writes each sentence from the menu and the order. The talk reads the full order back, with each price and the total.
 - The order is complete only after the person hears all of it and says yes. A change after the read-back starts a new read-back.
+- `unheard` of `talk.turn` is the count of the last sentences that the person did not hear. A yes before the total starts a new read-back.
 - An item, a size or an option that the menu does not have changes nothing, and the talk tells the reason.
 
 `understandOrder()` reads the words of a person with rules. It knows the words of the menu and a small set of English verbs.
