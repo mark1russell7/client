@@ -1,5 +1,6 @@
 ---
 "@procedures/geo": minor
+"@procedures/mcp-dev-tools": patch
 ---
 
 Small repairs of the map data, the routes, the addresses, the public data readers and the tiles.
