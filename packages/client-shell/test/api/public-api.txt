@@ -283,6 +283,7 @@ holds: ./lock#holds
 isLockContention: ./lock#isLockContention
 judgeLock: ./lock#judgeLock
 lockText: ./lock#lockText
+ownsLock: ./lock#ownsLock
 parseOwner: ./lock#parseOwner
 processIdentity: ./lock#processIdentity
 processRuns: ./lock#processRuns
@@ -1547,6 +1548,9 @@ export declare function judgeLock(found: Exclude<LockFound, {
 
 ### ./lock#lockText
 export declare const lockText: (owner: LockOwner) => string;
+
+### ./lock#ownsLock
+export declare function ownsLock(file: string): boolean;
 
 ### ./lock#parseOwner
 export declare function parseOwner(text: string): LockOwner | null;

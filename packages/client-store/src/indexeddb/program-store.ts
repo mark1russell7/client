@@ -4,19 +4,21 @@
  * The programs are in the object store `programs` of one database, with the key of each program
  * as the key of its record. IndexedDB keeps a structured clone of each record, so a caller that
  * changes a result does not change the store. The store checks each record that it reads: the
- * database of a browser can hold records of an older version or of another application.
+ * database of a browser can hold records of an older version or of another application. Such a
+ * record stops no operation on another key, and a `put()` of its key replaces it.
  *
  * The version of a record is a counter. Each put gives one more than the highest version in the
  * store, in the transaction of the write. The database has no field for a counter. Thus after a
  * delete of the record with the highest version, a later put can give that version again.
  */
 
+import { RecordSorter } from "../program-store/records.js";
 import {
-  byKey,
   checkProgramVersion,
   checkStoredProgram,
-  keyMatches,
   nextCounterVersion,
+  rawRecord,
+  type BadProgramRecord,
   type ProgramStore,
   type ProgramWriteOptions,
   type StoredProgram,
@@ -41,6 +43,7 @@ export const DEFAULT_PROGRAM_DATABASE = "procedures-programs";
 export class IndexedDbProgramStore implements ProgramStore {
   readonly kind = "indexeddb";
   private readonly connection: IdbStoreConnection;
+  private readonly sorter = new RecordSorter(this.kind);
 
   /**
    * @param name - The name of the database. The store makes it at the first operation.
@@ -62,23 +65,35 @@ export class IndexedDbProgramStore implements ProgramStore {
     });
   }
 
-  list(prefix?: string): Promise<StoredProgram[]> {
+  async list(prefix?: string): Promise<StoredProgram[]> {
+    return this.sorter.sort(await this.records(), prefix).programs;
+  }
+
+  async badRecords(prefix?: string): Promise<BadProgramRecord[]> {
+    return this.sorter.sort(await this.records(), prefix).bad;
+  }
+
+  /** Each record of the database with its key. */
+  private records(): Promise<Array<[string, unknown]>> {
     return this.connection.run("readonly", (store) => {
       const request = store.getAll();
-      return () => byKey(request.result.map((record) => checkStoredProgram(record)).filter((program) => keyMatches(program.key, prefix)));
+      return () => request.result.map((record: unknown) => [String(rawRecord(record).key), record]);
     });
   }
 
-  async put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void> {
+  async put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram> {
     const checked = checkStoredProgram(structuredClone(program));
-    await this.connection.run("readwrite", (store, fail) => {
+    return this.connection.run("readwrite", (store, fail) => {
+      let written = checked;
       // The read, the test and the write are one transaction: another tab cannot write between them
-      onResult(store.getAll(), fail, (records) => {
-        const programs = records.map((record) => checkStoredProgram(record));
-        checkProgramVersion(checked.key, programs.find((current) => current.key === checked.key), options);
-        store.put({ ...checked, version: nextCounterVersion(0, programs) });
+      onResult(store.getAll(), fail, (records: unknown[]) => {
+        // Only the versions count here. A bad record of another key does not stop the write
+        const current = records.find((record) => rawRecord(record).key === checked.key);
+        checkProgramVersion(checked.key, current === undefined ? undefined : rawRecord(current), options);
+        written = { ...checked, version: nextCounterVersion(0, records) };
+        store.put(written);
       });
-      return () => undefined;
+      return () => written;
     });
   }
 
@@ -86,10 +101,9 @@ export class IndexedDbProgramStore implements ProgramStore {
     if (options?.expectedVersion !== undefined) {
       return this.connection.run("readwrite", (store, fail) => {
         let existed = false;
-        onResult(store.get(key), fail, (record) => {
-          const current = record === undefined ? undefined : checkStoredProgram(record);
-          checkProgramVersion(key, current, options);
-          existed = current !== undefined;
+        onResult(store.get(key), fail, (record: unknown) => {
+          existed = record !== undefined;
+          checkProgramVersion(key, existed ? rawRecord(record) : undefined, options);
           if (existed) store.delete(key);
         });
         return () => existed;

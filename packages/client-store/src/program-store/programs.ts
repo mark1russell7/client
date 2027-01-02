@@ -212,9 +212,9 @@ export function createProgramProcedures(options: ProgramProceduresOptions): AnyP
         ...(input.description !== undefined && { description: input.description }),
       });
       const store = await storeOf(ctx, input.partition);
-      await store.put(record, writeOptionsOf(input.expectedVersion));
-      // The store sets the version: the record of the store is the result
-      return (await store.get(record.key)) ?? record;
+      // The store sets the version. The result is the record of this write: a read after the write
+      // can give the record of another writer
+      return store.put(record, writeOptionsOf(input.expectedVersion));
     })
     .build();
 

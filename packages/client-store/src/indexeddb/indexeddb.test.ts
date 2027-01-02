@@ -94,9 +94,27 @@ describe("IndexedDbProgramStore", () => {
     await putRaw(factory, "programs", "programs", { key: "bad.one", path: ["bad", "one"], program: { input: 1 }, storedAt: 1 });
     const store = new IndexedDbProgramStore("programs", { indexedDB: factory });
     await expect(store.get("bad.one")).rejects.toThrow("procedure ref");
-    await expect(store.list()).rejects.toThrow("procedure ref");
-    expect(await store.delete("bad.one")).toBe(true);
+    expect(await store.badRecords()).toEqual([{ key: "bad.one", reason: expect.stringContaining("procedure ref") as string }]);
     expect(await store.list()).toEqual([]);
+    expect(await store.delete("bad.one")).toBe(true);
+    expect(await store.badRecords()).toEqual([]);
+  });
+
+  it("saves and lists programs next to a bad record, and a save replaces the bad record", async () => {
+    const factory = new IDBFactory();
+    await putRaw(factory, "programs", "programs", { key: "bad.one", storedAt: 1, version: 4 });
+    const store = new IndexedDbProgramStore("programs", { indexedDB: factory });
+    // The version of the bad record counts: a new record does not get its version
+    expect(await store.put(program("good.one"))).toMatchObject({ key: "good.one", version: 5 });
+    expect((await store.list()).map((p) => p.key)).toEqual(["good.one"]);
+    await expect(store.put(program("bad.one"), { expectedVersion: 3 })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await store.put(program("bad.one"), { expectedVersion: 4 });
+    expect((await store.list()).map((p) => p.key)).toEqual(["bad.one", "good.one"]);
+    expect(await store.badRecords()).toEqual([]);
+
+    await putRaw(factory, "programs", "programs", { key: "bad.two" });
+    expect(await store.delete("bad.two", { expectedVersion: null }).catch((error: { code: string }) => error.code)).toBe("VERSION_CONFLICT");
+    expect(await store.delete("bad.two")).toBe(true);
   });
 
   it("refuses a database of the same name without its object store", async () => {

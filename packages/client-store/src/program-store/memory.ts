@@ -30,12 +30,14 @@ export class MemoryProgramStore implements ProgramStore {
     return byKey([...this.programs.values()].filter((p) => keyMatches(p.key, prefix)).map((p) => structuredClone(p)));
   }
 
-  async put(program: StoredProgram, options?: ProgramWriteOptions): Promise<void> {
+  async put(program: StoredProgram, options?: ProgramWriteOptions): Promise<StoredProgram> {
     const checked = checkStoredProgram(structuredClone(program));
     // The test and the write are one synchronous step
     checkProgramVersion(checked.key, this.programs.get(checked.key), options);
     this.counter++;
-    this.programs.set(checked.key, { ...checked, version: this.counter });
+    const record: StoredProgram = { ...checked, version: this.counter };
+    this.programs.set(checked.key, record);
+    return structuredClone(record);
   }
 
   async delete(key: string, options?: ProgramWriteOptions): Promise<boolean> {

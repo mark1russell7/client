@@ -11,10 +11,12 @@ npm install @procedures/client @procedures/store
 ## Example
 
 ```ts
-import { Client, LocalTransport, PROCEDURE_REGISTRY, allCoreProcedures } from "@procedures/client";
-import { attachProgramStore, FileProgramStore } from "@procedures/store";
+import { Client, LocalTransport, PROCEDURE_REGISTRY, allCoreProcedures, metaProcedures } from "@procedures/client";
+import { attachProgramStore, FileProgramStore, registerStoreProcedures } from "@procedures/store";
 
-PROCEDURE_REGISTRY.registerAll(allCoreProcedures, { override: true });
+// procedure.define is a meta-procedure, and this package registers its procedures only at a call
+PROCEDURE_REGISTRY.registerAll([...allCoreProcedures, ...metaProcedures], { override: true });
+registerStoreProcedures();
 attachProgramStore(PROCEDURE_REGISTRY, new FileProgramStore("./programs.json"));
 const client = new Client(new LocalTransport({ registry: PROCEDURE_REGISTRY }));
 
@@ -35,7 +37,7 @@ console.log(await client.exec(["math", "addTen"], { x: 5 })); // 15
 | Backend | Where the programs are |
 |---|---|
 | `MemoryProgramStore` | In the memory of the process |
-| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. |
+| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. A slow writer renews its lock. |
 | `CollectionProgramStore` | In a collection storage: `InMemoryStorage` of `@procedures/collections`, `ApiStorage` (the collection procedures of a server) or `HybridStorage` (a local cache with a remote copy) |
 | `IndexedDbProgramStore` | In the IndexedDB of a browser. It is in `@procedures/store/indexeddb`. |
 
@@ -48,7 +50,7 @@ The entry `@procedures/store/indexeddb` has the stores of a browser. The package
 - `IndexedDbQueueStore` keeps the queue of a `HybridStorage`. Give each storage its own database.
 - `hasIndexedDb()` tells if the browser has IndexedDB. `MemoryProgramStore` and `MemoryQueueStore` are the fallbacks.
 - A browser can refuse to open a database, for example in a private window. Then the first operation of a store fails.
-- The store checks each record that it reads. A record of an old version or of another application is an error.
+- The store checks each record that it reads. Refer to "A bad record".
 
 ```ts
 import { IndexedDbProgramStore, MemoryProgramStore, hasIndexedDb } from "@procedures/store/indexeddb";
@@ -65,16 +67,34 @@ A host gives a registry its store with `attachProgramStore(registry, store)`. Th
 |---|---|
 | `procedure.store` | Writes the program of a procedure that `procedure.define` made. A code procedure is the error `NOT_A_PROGRAM`. |
 | `procedure.load` | Defines the stored programs of a `path`, a `prefix` or `all`. A program at the path of a code procedure is a conflict: the code stays. |
-| `procedure.sync` | `push` writes the programs of the registry. `pull` defines the stored programs. `both` pushes, then pulls the programs that the registry does not have. |
+| `procedure.sync` | `push` writes the changed programs of the registry. `pull` defines the stored programs. `both` pushes, then pulls the programs that the registry does not have. |
 | `procedure.remote` | `status` gives the kind of the store. `connect` and `disconnect` are `NOT_IMPLEMENTED`: the host makes the store. |
 
 Without a store, `procedure.store`, `load` and `sync` fail with the code `NOT_CONFIGURED`.
 
 A loaded program is a runtime-defined procedure, so it is data-driven: a server with an expose rule lets it call only the exposed procedures. Load programs only from a store that you trust. A host with no expose rule does not limit the calls of a program.
 
+The `conflicts` of `procedure.load` and `procedure.sync` name each program that they did not define or write, with the reason:
+
+- A registry remembers the version of each program that it loaded or wrote. `procedure.sync` writes over that version only.
+- A newer program of another host stays, and it is a conflict. The same is true for a program that this registry did not load.
+- To take the program of the store, call `procedure.load`. To write the program of the registry, call `procedure.store`.
+- The stored `name` and `description` stay after a load, a sync and a `procedure.store`.
+
+### A bad record
+
+A file that a person edits, or a database of an older version, can hold a record that is not a program. Such a record stops only the reads of its own key:
+
+- `list()` leaves it out, and `badRecords()` gives its key and the reason. One log record of severity WARN has the number of the bad records.
+- `get()` of its key rejects with `BadProgramRecordError`, with the code `BAD_PROGRAM_RECORD`.
+- A `put()` of its key replaces it, and a `delete()` removes it.
+- `procedure.load` and `procedure.sync` give it as a conflict.
+
+A write of a `FileProgramStore` rejects with the code `LOCKED` when another process keeps the lock, or when this process lost its lock. It then changes nothing. The option `staleMs` is the age of a lock that no process renews.
+
 ### The versions of a program
 
-A stored program has the optional fields `name`, `description` and `version`. The store sets `version` on each `put`. It ignores the version of the input. The value is opaque: compare it, and give it back as `expectedVersion`.
+A stored program has the optional fields `name`, `description` and `version`. The store sets `version` on each `put`, and the result of `put` is the stored record. It ignores the version of the input. The value is opaque: compare it, and give it back as `expectedVersion`.
 
 `put(program, { expectedVersion })` and `delete(key, { expectedVersion })` are optimistic writes (decision D11):
 
