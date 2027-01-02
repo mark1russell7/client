@@ -86,6 +86,22 @@ export function toolNotFound(name: string): CallToolResult {
   return { content: [{ type: "text", text: `Tool not found: ${name}` }], isError: true, _meta: { code: "NOT_FOUND", retryable: false } };
 }
 
+/** The keys that each tool of the search listing takes, from its input schema. */
+const KEYS = new Map<string, readonly string[]>(SEARCH_LISTING_TOOLS.map((tool) => [tool.name, Object.keys(tool.inputSchema.properties ?? {})]));
+
+/**
+ * This function gives the result that refuses the first key outside the input schema of a search tool, or undefined. The
+ * server of the SDK does not examine the schema. Without this check, `call_tool` with the key `arguments` runs its tool
+ * with an empty input.
+ */
+function unknownKey(tool: string, args: Record<string, unknown> | undefined): CallToolResult | undefined {
+  const keys = KEYS.get(tool) ?? [];
+  const unknown = Object.keys(args ?? {}).find((key) => !keys.includes(key));
+  if (unknown === undefined) return undefined;
+  const hint = tool === SEARCH_LISTING_NAMES.call ? ". The input of the tool goes in the key input" : "";
+  return invalidInput(`${tool} has no key ${JSON.stringify(unknown)}. Its keys: ${keys.join(", ")}${hint}`);
+}
+
 /** The name in the arguments of `describe_tool` or `call_tool`, or the result that refuses the arguments. */
 function nameOf(args: Record<string, unknown> | undefined): string | CallToolResult {
   const name = args?.["name"];
@@ -107,6 +123,8 @@ export function toolSearchDocuments(tools: Iterable<McpTool>): SearchDocument[] 
 
 /** This function gives the result of `search_tools`: the best hits of the query over the tools. */
 export function searchToolsResult(tools: Iterable<McpTool>, args: Record<string, unknown> | undefined, json?: "pretty" | "compact"): CallToolResult {
+  const refused = unknownKey(SEARCH_LISTING_NAMES.search, args);
+  if (refused) return refused;
   const query = args?.["query"];
   if (typeof query !== "string" || query.trim().length === 0) return invalidInput("The input needs a query: the words to find");
   const limit = args?.["limit"];
@@ -127,6 +145,8 @@ export function describeToolResult(
   args: Record<string, unknown> | undefined,
   options: { readonly tasks: McpTasksOptions | undefined; readonly json?: "pretty" | "compact" | undefined },
 ): CallToolResult {
+  const refused = unknownKey(SEARCH_LISTING_NAMES.describe, args);
+  if (refused) return refused;
   const name = nameOf(args);
   if (typeof name !== "string") return name;
   const tool = tools.get(name);
@@ -142,6 +162,8 @@ export type CallTarget =
 
 /** This function gives the tool and the input of a `call_tool` call, or the result that refuses its arguments. */
 export function callTarget(tools: ReadonlyMap<string, McpTool>, args: Record<string, unknown> | undefined): CallTarget {
+  const refused = unknownKey(SEARCH_LISTING_NAMES.call, args);
+  if (refused) return { refused };
   const name = nameOf(args);
   if (typeof name !== "string") return { refused: name };
   const tool = tools.get(name);

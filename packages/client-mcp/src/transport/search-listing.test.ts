@@ -126,6 +126,19 @@ describe("the search listing", () => {
     }
   });
 
+  it("refuses a key outside the schema of a search tool, and does not call the tool", async () => {
+    const { client } = await start(catalog());
+    const refused = await call(client, SEARCH_LISTING_NAMES.call, { name: "git.status", arguments: { folder: "tmp" } });
+    expect(refused).toMatchObject({ isError: true, _meta: { code: "INVALID_INPUT", retryable: false } });
+    expect(refused.content).toEqual([{ type: "text", text: 'call_tool has no key "arguments". Its keys: name, input. The input of the tool goes in the key input' }]);
+    for (const [name, args, text] of [
+      [SEARCH_LISTING_NAMES.search, { query: "git", max: 1 }, 'search_tools has no key "max". Its keys: query, limit'],
+      [SEARCH_LISTING_NAMES.describe, { name: "git.status", full: true }, 'describe_tool has no key "full". Its keys: name'],
+    ] as const) {
+      expect(await call(client, name, args)).toMatchObject({ isError: true, content: [{ type: "text", text }], _meta: { code: "INVALID_INPUT" } });
+    }
+  });
+
   it("finds and calls only the tools that the server exposes", async () => {
     const { client } = await start(catalog(), { include: (path) => path[0] !== "admin" });
     const search = await call(client, SEARCH_LISTING_NAMES.search, { query: "reset state server" });
