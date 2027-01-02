@@ -23,14 +23,41 @@ export interface CommandOutcome {
   truncated?: { stdout: boolean; stderr: boolean } | undefined;
   /** True when an output stream passed its limit, and the helper stopped the command for it. */
   stoppedAtLimit?: boolean | undefined;
+  /** The error of the stream of the standard input. At this error, the helper stopped the command. */
+  inputError?: string | undefined;
   /** The error that kept the program from starting, for example `spawn x ENOENT`, or from ending after SIGKILL. */
   error?: string | undefined;
   /** The code of that error, for example `ENOENT`. */
   errorCode?: string | undefined;
 }
 
+/**
+ * The result of one command: its output, and how it ended. The exit code is an answer of the program only when the program
+ * ended by itself. `stopWords()` gives the reason when it did not.
+ */
+export interface ProgramResult extends CommandOutcome {
+  /** The exit code of the program. It is 1 when a signal ended the program, or when the program did not start. */
+  exitCode: number;
+  /** The standard output. */
+  stdout: string;
+  /** The standard error, or the error message when the program did not start. */
+  stderr: string;
+  /** True when the program ended by itself with the exit code 0. It is false for a program that a stop ended, also with the exit code 0. */
+  success: boolean;
+  /** The time from the start to the end, in milliseconds. */
+  duration: number;
+}
+
 /** The code of the error of a program that did not end after SIGKILL. */
 export const NO_END_CODE = "ERR_NO_END";
+
+/**
+ * This function tells if a command did not start, for example because its program is not on the host. `errorCode` has the
+ * reason. A program that did not end after SIGKILL also has an error, but it started.
+ */
+export function didNotStart(end: CommandOutcome): boolean {
+  return end.error !== undefined && end.errorCode !== NO_END_CODE;
+}
 
 /** This function gives the fields of a program that did not end after SIGKILL. */
 export function noEnd(pid: number | undefined): { error: string; errorCode: string } {
@@ -46,6 +73,7 @@ export function stopWords(end: CommandOutcome): string | undefined {
   if (end.timedOut === true) words.push(`the time limit${end.timeLimitMs === undefined ? "" : ` of ${end.timeLimitMs} ms`} stopped it`);
   if (end.aborted === true) words.push("an abort stopped it");
   if (end.stoppedAtLimit === true) words.push("it passed its output limit");
+  if (end.inputError !== undefined) words.push(`the stream of its input failed (${end.inputError})`);
   if (end.error !== undefined) words.push(end.error);
   if (words.length === 0 && end.signal !== undefined) words.push(`the signal ${end.signal} ended it`);
   return words.length === 0 ? undefined : words.join(", and ");
@@ -66,7 +94,7 @@ export function answerCode(end: CommandOutcome & { readonly exitCode: number }):
 
 /** This function gives only the fields of the end of a command that have a value, for a result that copies them. */
 export function outcomeOf(end: CommandOutcome): CommandOutcome {
-  const { signal, timedOut, timeLimitMs, aborted, truncated, stoppedAtLimit, error, errorCode } = end;
-  const fields = { signal, timedOut, timeLimitMs, aborted, truncated, stoppedAtLimit, error, errorCode };
+  const { signal, timedOut, timeLimitMs, aborted, truncated, stoppedAtLimit, inputError, error, errorCode } = end;
+  const fields = { signal, timedOut, timeLimitMs, aborted, truncated, stoppedAtLimit, inputError, error, errorCode };
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }

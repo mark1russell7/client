@@ -44,12 +44,15 @@ function diskContext(): ProcedureContext {
       mkdirSync(path as string, { recursive: true });
       return { path, created: true };
     },
-    "fs.write": ({ path, content }) => {
+    "fs.write": ({ path, content, mode }) => {
       mkdirSync(dirname(path as string), { recursive: true });
-      writeFileSync(path as string, content as string);
+      // The mode `create` refuses a file that is there, as the real procedure does
+      writeFileSync(path as string, content as string, { flag: mode === "create" ? "wx" : "w" });
       return { path, bytesWritten: (content as string).length };
     },
-    "fs.read": ({ path }) => ({ path, content: readFileSync(path as string, "utf8") }),
+    // With `allowMissing`, a file that does not exist gives the content null, as the real procedure does
+    "fs.read": ({ path, allowMissing }) =>
+      allowMissing === true && !existsSync(path as string) ? { path, content: null } : { path, content: readFileSync(path as string, "utf8") },
     "fs.read.json": ({ path }) => ({ path, data: JSON.parse(readFileSync(path as string, "utf8")) }),
     "fs.glob": ({ pattern, cwd }) => {
       const matches = globSync(pattern as string, { cwd: cwd as string }).map((path) => join(cwd as string, path));

@@ -48,6 +48,7 @@ import type { CallLimit } from "../server/limits.js";
 import type { EventPublisherOptions } from "../events/publisher.js";
 import type { EventTransport } from "../events/remote.js";
 import type { Transport } from "../client/types.js";
+import { hasPrivateMessage, withPrivateMessage } from "../private-message.js";
 import { LogStorage } from "./log-storage.js";
 
 /** The assertions of the suite on one value. The `expect` of Vitest gives them. */
@@ -309,6 +310,22 @@ function registryOf(seen: Seen): ProcedureRegistry {
           throw new VersionConflictError(CONFLICTS);
         })
         .build(),
+      // An error whose message holds data of the caller: before the output, or after the items of a stream
+      procedure(["contract", "private"])
+        .input(z.object({ text: z.string() }))
+        .output(z.string())
+        .handler(async ({ text }: { text: string }) => {
+          throw withPrivateMessage(Object.assign(new Error(`No item ${text}`), { code: "E_APP" }));
+        })
+        .build(),
+      procedure(["contract", "privateStream"])
+        .input(z.object({ text: z.string() }))
+        .output(z.string())
+        .handler(async function* ({ text }: { text: string }) {
+          yield "one";
+          throw withPrivateMessage(Object.assign(new Error(`No item ${text}`), { code: "E_APP" }));
+        } as never)
+        .build(),
       ...createCollectionProcedures(CONTRACT_COLLECTION),
     ],
   });
@@ -489,6 +506,21 @@ export function describeTransportContract(face: ContractFace, runner: ContractRu
       const error = await errorOf(caller.call(["contract", "conflict"], {}));
       expect(error).toMatchObject({ code: "VERSION_CONFLICT", retryable: false });
       if (caps.errorMetadata) expect(versionConflictsOf(error)).toEqual(CONFLICTS);
+    });
+
+    it("tells the caller that the message of an error holds its data, and keeps the message", async () => {
+      const caller = await start();
+      const error = await errorOf(caller.call(["contract", "private"], { text: "zq-private" }));
+      expect(error.code).toBe("E_APP");
+      expect(error.message).toContain("zq-private");
+      if (caps.errorMetadata) expect(hasPrivateMessage(error)).toBe(true);
+      if (caps.streams !== "items") return;
+      const late = await errorOf(itemsOf(caller.stream(["contract", "privateStream"], { text: "zq-private" })));
+      expect(late.code).toBe("E_APP");
+      expect(late.message).toContain("zq-private");
+      if (caps.errorMetadata) expect(hasPrivateMessage(late)).toBe(true);
+      // Another error has no mark
+      expect(hasPrivateMessage(await errorOf(caller.call(["contract", "fail"], { code: "E_APP" })))).toBe(false);
     });
 
     it("gives the items of a stream in order, and then the end", async () => {

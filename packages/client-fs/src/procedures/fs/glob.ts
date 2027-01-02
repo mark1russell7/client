@@ -3,7 +3,12 @@
  *
  * Find files matching glob pattern
  *
- * The matches are relative to `cwd` (or absolute with `absolute: true`), with "/" separators.
+ * These parts of a pattern are deprecated, and a later version refuses them with `ERR_FS_BAD_PATTERN`: a group such as
+ * `@(a|b)`, a range such as `{1..3}`, a class such as `[[:lower:]]`, and a `..` after a wildcard. That version also gives
+ * an error for a `cwd` that is not a folder.
+ *
+ * The matches are relative to `cwd`, with "/" separators. With `absolute: true`, they are absolute paths
+ * with the separator of the system, as the paths of the other procedures.
  * `ignore` removes the matches of its patterns and does not enter the folders that they match.
  *
  * Before, `ignore` was stripped by the input schema, and `absolute` and `dot` had no effect:
@@ -14,8 +19,11 @@ import type { ProcedurePath } from "@procedures/client";
 import { glob as nodeGlob } from "node:fs/promises";
 import { posix, relative as relativePath, resolve } from "node:path";
 import { findEntriesAsync, matchesGlob, toPosix } from "@mark1russell7/files";
-import type { GlobInput, GlobOutput } from "../../types.js";
+import type * as z from "zod";
+import { GLOB_DEFAULTS, withDefaults } from "../../defaults.js";
+import type { GlobInput, GlobInputSchema, GlobOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
+import { checkEntries } from "./entries.js";
 
 /** The path of the procedure, for its errors. */
 export const GLOB: ProcedurePath = ["fs", "glob"];
@@ -56,14 +64,15 @@ async function findMatches(input: GlobInput, signal?: AbortSignal): Promise<Glob
   let relative: string[];
   if (dot) {
     relative = await walkWithDots(root, toPosix(pattern), ignore);
+    checkEntries(relative.length, input.maxEntries, GLOB);
   } else {
     relative = [];
     for await (const match of nodeGlob(pattern, { cwd: root, exclude: [...ignore] })) {
       throwIfStopped(signal, GLOB);
       const path = toPosix(match);
-      // The exclude list of node:fs prunes folders. This check also covers the Node versions
-      // that ignore it.
+      // The exclude list of node:fs prunes folders. It does not remove each match of an ignore pattern.
       if (!ignored(path, ignore)) relative.push(path);
+      checkEntries(relative.length, input.maxEntries, GLOB);
     }
   }
 
@@ -75,6 +84,6 @@ async function findMatches(input: GlobInput, signal?: AbortSignal): Promise<Glob
 /**
  * Find files matching glob pattern
  */
-export function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput> {
-  return endAtStop(ctx?.signal, GLOB, () => findMatches(input, ctx?.signal));
+export function glob(input: z.input<typeof GlobInputSchema>, ctx?: StopContext): Promise<GlobOutput> {
+  return endAtStop(ctx?.signal, GLOB, () => findMatches(withDefaults<GlobInput, keyof typeof GLOB_DEFAULTS>(GLOB_DEFAULTS, input), ctx?.signal));
 }

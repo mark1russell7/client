@@ -101,7 +101,7 @@ describe("schtasks.query", () => {
   it("throws for a failure of a query of all the tasks, and for a program that did not start", async () => {
     useShell({ exitCode: 1, stderr: "ERROR: Access is denied.\r\n" });
     await expect(call(["schtasks", "query"], {})).rejects.toThrow(/schtasks \/Query failed \(exit 1\): ERROR: Access is denied\./);
-    useShell({ exitCode: 1, stderr: "spawn schtasks ENOENT" });
+    useShell({ error: "spawn schtasks ENOENT", errorCode: "ENOENT" });
     await expect(call(["schtasks", "query"], { name: "Backup" })).rejects.toThrow(/schtasks did not start: spawn schtasks ENOENT/);
   });
 });

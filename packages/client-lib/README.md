@@ -78,7 +78,7 @@ The output gives `success`, `packageName`, `packagePath`, `created`, `operations
 
 ## `lib.audit`
 
-Input: `rootPath` and `fix`. For each package, the output gives the files and the folders of the template that are missing, and the problems of its pnpm configuration. With `fix: true`, the procedure makes the missing folders, and the missing files that have a default content.
+Input: `rootPath` and `fix`. For each package, the output gives the files and the folders of the template that are missing, and the problems of its pnpm configuration. With `fix: true`, the procedure makes the missing folders, and the missing files that have a default content. A package that the procedure cannot examine is not valid, and its field `error` tells why.
 
 The output also has `flagNotices`: the procedure flags whose short form is also a global flag of `mark`. After the command path, the flag of the procedure wins (deep dive CLI-7).
 

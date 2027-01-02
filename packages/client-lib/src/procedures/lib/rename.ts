@@ -22,6 +22,7 @@
 
 import { Project, SyntaxKind } from "ts-morph";
 import type { ProcedureContext } from "@procedures/client";
+import { filesOf } from "../../files.js";
 import type { LibRenameInput, LibRenameOutput, RenameChange } from "../../types.js";
 import { resolveWorkspaceRoot } from "../../workspace.js";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
@@ -29,36 +30,13 @@ import { diagnostics } from "@mark1russell7/otel-ts/log";
 /** The progress of a rename: log records in the trace of the call. */
 const log = diagnostics("@procedures/lib");
 
-interface FsGlobOutput { pattern: string; matches: string[]; }
-interface FsGlobInput { pattern: string; cwd: string; absolute: boolean; ignore: string[]; }
-interface FsExistsOutput { exists: boolean; path: string; }
-interface FsReadJsonOutput { path: string; data: unknown; }
-interface FsWriteOutput { path: string; bytesWritten: number; }
-
 // The folders that hold no source of the workspace
 const IGNORE = ["**/node_modules/**", "**/dist/**", "**/.git/**"];
 
-/**
- * Find all package.json files under a root path (excluding node_modules)
- */
-async function findPackageJsonFiles(rootPath: string, ctx: ProcedureContext): Promise<string[]> {
-  const result = await ctx.client.call<FsGlobInput, FsGlobOutput>(
-    ["fs", "glob"],
-    { pattern: "**/package.json", cwd: rootPath, absolute: true, ignore: IGNORE }
-  );
-  // fs.glob returns `matches`. (Before, this read `files`, which does not exist: deep dive DATA-7.)
-  return result.matches;
-}
-
-/**
- * Find all TypeScript files under a root path (excluding node_modules, dist)
- */
-async function findTypeScriptFiles(rootPath: string, ctx: ProcedureContext): Promise<string[]> {
-  const result = await ctx.client.call<FsGlobInput, FsGlobOutput>(
-    ["fs", "glob"],
-    { pattern: "**/*.{ts,tsx}", cwd: rootPath, absolute: true, ignore: IGNORE }
-  );
-  return result.matches;
+/** This function finds the files that agree with `pattern` under a root, without `node_modules` and `dist`. */
+async function findFiles(pattern: string, rootPath: string, ctx: ProcedureContext): Promise<string[]> {
+  const { matches } = await filesOf(ctx).call(["fs", "glob"], { pattern, cwd: rootPath, absolute: true, ignore: IGNORE });
+  return matches;
 }
 
 /**
@@ -72,7 +50,7 @@ async function updatePackageJsonName(
   ctx: ProcedureContext
 ): Promise<RenameChange | null> {
   try {
-    const result = await ctx.client.call<{ path: string }, FsReadJsonOutput>(
+    const result = await filesOf(ctx).call(
       ["fs", "read", "json"],
       { path: pkgPath }
     );
@@ -81,7 +59,7 @@ async function updatePackageJsonName(
     if (pkg.name === oldName) {
       if (!dryRun) {
         pkg.name = newName;
-        await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(
+        await filesOf(ctx).call(
           ["fs", "write"],
           { path: pkgPath, content: JSON.stringify(pkg, null, 2) + "\n" }
         );
@@ -114,7 +92,7 @@ async function updatePackageJsonDependencies(
   const changes: RenameChange[] = [];
 
   try {
-    const result = await ctx.client.call<{ path: string }, FsReadJsonOutput>(
+    const result = await filesOf(ctx).call(
       ["fs", "read", "json"],
       { path: pkgPath }
     );
@@ -151,7 +129,7 @@ async function updatePackageJsonDependencies(
     }
 
     if (modified && !dryRun) {
-      await ctx.client.call<{ path: string; content: string }, FsWriteOutput>(
+      await filesOf(ctx).call(
         ["fs", "write"],
         { path: pkgPath, content: JSON.stringify(pkg, null, 2) + "\n" }
       );
@@ -282,7 +260,7 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
     };
   }
 
-  const existsResult = await ctx.client.call<{ path: string }, FsExistsOutput>(
+  const existsResult = await filesOf(ctx).call(
     ["fs", "exists"],
     { path: resolvedRoot }
   );
@@ -299,10 +277,10 @@ export async function libRename(input: LibRenameInput, ctx: ProcedureContext): P
   log.info("The rename of a package started", facts);
 
   // Find all package.json files
-  const packageJsonFiles = await findPackageJsonFiles(resolvedRoot, ctx);
+  const packageJsonFiles = await findFiles("**/package.json", resolvedRoot, ctx);
 
   // Find all TypeScript files
-  const tsFiles = await findTypeScriptFiles(resolvedRoot, ctx);
+  const tsFiles = await findFiles("**/*.{ts,tsx}", resolvedRoot, ctx);
   log.debug("The rename found its files", { ...facts, "rename.manifests": packageJsonFiles.length, "rename.sources": tsFiles.length });
 
   // 1. Update package.json name field (find the package being renamed)

@@ -19,7 +19,8 @@ import {
   defineProcedure,
   hostPolicy,
   invokePath,
-  outputSchema,
+  PRIVATE_MESSAGE_METADATA_KEY,
+  typed,
   outputValue,
   procedureServerOptions,
   type AnyProcedure,
@@ -156,8 +157,8 @@ describe("confineFsProcedures (the root of a host)", () => {
   /** A procedure of another package that reads a file with a nested call of fs.read. */
   const reader = defineProcedure({
     path: ["tool", "readFile"],
-    input: outputSchema<{ path: string }>(),
-    output: outputSchema<unknown>(),
+    input: typed<{ path: string }>(),
+    output: typed<unknown>(),
     metadata: { calls: ["fs.read"] },
     handler: (async (input: { path: string }, ctx: ProcedureContext) => ctx.client.call(["fs", "read"], { path: input.path })) as never,
   }) as AnyProcedure;
@@ -186,7 +187,7 @@ describe("confineFsProcedures (the root of a host)", () => {
   it("refuses a root that does not exist or is a file, and an fs procedure of another package", () => {
     expect(() => confineFsProcedures(createRegistry(fsModule), join(base, "missing"))).toThrow("does not exist");
     expect(() => confineFsProcedures(createRegistry(fsModule), join(root, "a.txt"))).toThrow("is not a folder");
-    const other = defineProcedure({ path: ["fs", "other"], input: outputSchema<unknown>(), output: outputSchema<unknown>(), handler: () => 1 }) as AnyProcedure;
+    const other = defineProcedure({ path: ["fs", "other"], input: typed<unknown>(), output: typed<unknown>(), handler: () => 1 }) as AnyProcedure;
     const host = createRegistry(fsModule, defineModule("other", [other]));
     expect(() => confineFsProcedures(host, root)).toThrow("cannot confine fs.other");
     // The refusal changes nothing: fs.read still reads outside the root
@@ -625,7 +626,8 @@ describe("Windows and POSIX paths", () => {
     expect(isOtherShare(at("C:\\r"), "//host/share/x", "win32")).toBe(true);
     expect(isOtherShare(at("C:\\r"), "\\\\?\\UNC\\host\\share\\x", "win32")).toBe(true);
     expect(isOtherShare(at("C:\\r"), "\\\\.\\pipe\\name", "win32")).toBe(true);
-    expect(isOtherShare(at("C:\\r"), "\\\\?\\C:\\r\\x", "win32")).toBe(true);
+    // The long form of a path on a drive is not a share
+    expect(isOtherShare(at("C:\\r"), "\\\\?\\C:\\r\\x", "win32")).toBe(false);
     expect(isOtherShare(at("C:\\r"), "C:\\r\\x", "win32")).toBe(false);
     expect(isOtherShare(at("C:\\r"), "D:\\x", "win32")).toBe(false);
     // A root on a share keeps its own share, in each form and case of the letters
@@ -665,7 +667,8 @@ describe("the refusal on the faces of a host", () => {
       metadata: {},
     });
     expect(response.status).toMatchObject({ type: "error", code: "FORBIDDEN", retryable: false });
-    expect(response.metadata).toEqual({ reason: OUTSIDE_ROOT });
+    // The message names the path, so the mark keeps it out of the telemetry of a client
+    expect(response.metadata).toEqual({ reason: OUTSIDE_ROOT, [PRIVATE_MESSAGE_METADATA_KEY]: true });
   });
 
   it("is a ClientError with the code FORBIDDEN for a Client", async () => {

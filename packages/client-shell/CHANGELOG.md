@@ -1,5 +1,74 @@
 # @procedures/shell
 
+## 0.79.0
+
+### Minor Changes
+
+- a3cf3ce: Correct many small rules of the shell package. This is a MINOR step: some calls that worked before now fail or give another result.
+  
+  These changes can need a change of a caller:
+  
+  - `programCalls` and `readProgramCalls` also give a program that a wrapper starts: `sudo git`, `env git`, `xargs git`, `eval "git a"`, `sh -c 'git a'`. A guard sees more calls than before. To keep a rule for the direct calls only, compare the first word of the command. `eval "$COMMAND"` is a possible call of each program, with `exact: false`.
+  - An output limit that is `NaN` or negative is refused. The numbers of a lock policy have the same rule. Use `Infinity` for no limit.
+  - `runMark` gives another mark at each call. A host that needs the mark two times keeps the first one.
+  - `createLineSplitter` and `streamCommand` refuse a `maxLineLength` that is less than 1 or `NaN`.
+  - `stopAll` counts only the processes that ended. For the count of all the stops, count the records with the status `running` before the call.
+  - The fake `shell.which` of `fakeShell` throws when the test gives no answers in the option `which`. Give the option the answers that the test needs.
+  - A command text for `shell.parse`, `shell.estimate` and `shell.words` has a limit of 1 MiB (`MAX_COMMAND_TEXT`). Divide a longer text, or use `readProgramCalls`, which has no limit.
+  - `runJson` of a CLI tool does not fail when the `parse` function of the caller fails by itself. The result has the error text in `dataError`, and no `data`. A caller that needs the error reads `dataError`.
+  
+  These changes are new:
+  
+  - `withFileLock` renews its lock while the work runs, and it gives the work an `AbortSignal` that tells of a lost lock. The `signal` of the policy ends the wait.
+  - `new ProcessRegistry(options)` takes the count of the records, the grace, the drain and the clock.
+  - `shell.run` and `shell.stream` take `operation`, the name of the operation for the span. The runner of `defineCliTool` gives it.
+  - `parseNdjson` reads an output with one JSON document on each line.
+  - `shell.run`, `shell.exec` and `shell.stream` take `inheritEnv`.
+  
+  `node.logs` also removes the short escape codes, for example the choice of a character set. The function is the new export `stripAnsi` of `@procedures/shell/command`.
+
+### Patch Changes
+
+- cfec49f: Each form of a command has the same start, the same telemetry and the same end, and a lock file tells more about its owner.
+  
+  - An error that `spawn` throws is the result of the command, for example for a NUL character, an argument that is too long or no free file descriptor. Before, `streamCommand`, `execProgram` and `processes` threw it, or the process ended.
+  - An `input` stream that fails stops the program. The result has the new field `inputError`. Before, the call did not end.
+  - `streamCommand` has the option `highWaterLength`: the limit of the lines that wait for the reader, in characters. A limit that is less than 1 or `NaN` is refused.
+  - `spawnProgram`, `spawnProgramSync`, `execProgramSync` and `processes` give the program the trace context, and they make a span. Each command is a point of the new histogram `shell.command.duration`. The end of a program that the caller keeps is a log record.
+  - A child gets no `TRACESTATE` of another trace, also when the caller chose its `TRACEPARENT`.
+  - `waitFor` of `processes` tells the reason of a failed start.
+  - A host with two copies of this package, or with `signal-exit`, ends at SIGINT, SIGTERM and SIGHUP. Before, each handler waited for the other one, and the host did not end.
+  - `shell.which` reads the folders of `PATH` itself and starts no program. It also works on a host with no program `which`.
+  - The owner record of a lock has the start in ticks and the id of the boot on Linux. A change of the clock does not free the lock of a live owner.
+  - A removal of a lock that fails is tried again, and `releaseLock` tells it. A lock path that is a folder, a pipe or a long file gives an error with a code. Before, a pipe stopped the process.
+  - A lock path that is a link to no file gives the error `ERR_LOCK_NO_FILE` at once. A removal lock that is such a link goes after 10 seconds, as each old removal lock does. Before, each of them blocked the process for ever.
+  - New functions: `didNotStart`, `whichProgram`, `pathFolders` and `isProgram`.
+  - `programNotFound` reads the field `errorCode` of a result first.
+  
+  These points are deprecated, and a later version changes each of them:
+  
+  - A working folder that does not exist gives ENOENT, as a program that is not there. A later version gives the code `ERR_NO_WORKING_FOLDER`.
+  - `programNotFound` reads the text of a result that has no `errorCode`. A later version reads only the code.
+  - Each value of the `env` of a `CommandSpan` is a text. In a later version, a value can be undefined, which removes the variable of the host.
+  - The second argument of `shellWhich` has no effect. A later version does not have it.
+  
+  PATCH: repairs and new optional exports, before 1.0.0.
+- 8222ce9: `@procedures/speech` says a text with a local voice engine, and `@procedures/shell` gives a stream the input of its program.
+  
+  - **`speech.say`** streams the sound of each sentence as a WAV file, while the engine makes the next one. The first engine is Piper, as a program of its own.
+  - The engine stops when the reader stops or the call aborts, so a person can mute the voice.
+  - The text goes only to the standard input of the engine. The package puts it in no argument, span, metric or log record.
+  - `findVoiceEngine()` tells if the host has the engine and a voice. The histogram `procedures.speech.say.delay` has the wait for the first sound.
+  - **`shell.stream`** takes `stdin`, as `shell.run` does.
+  - **`defineCliTool()`** has `stream()`: the lines of a command while it runs, with the span, the metric and the log record of each other command.
+  
+  PATCH: new exports and optional inputs, before 1.0.0. Each call of today operates as before. The type `CliTool` is the same: `defineCliTool()` gives the new type `StreamingCliTool`, which extends it.
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+  - @procedures/client@0.77.7
+
 ## 0.78.1
 
 ### Patch Changes

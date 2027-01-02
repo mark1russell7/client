@@ -160,10 +160,10 @@ describe("the failures", () => {
   });
 
   it("throw PROGRAM_MISSING for a program that is gone at the start, and version gives found false", async () => {
-    useShell({ exitCode: 1, stderr: `spawn ${CORE} ENOENT` });
+    useShell({ error: `spawn ${CORE} ENOENT`, errorCode: "ENOENT" });
     await expect(call(["powershell", "invoke"], { script: "1" })).rejects.toMatchObject({ code: "PROGRAM_MISSING", tool: "pwsh", searched: [CORE] });
     expect(await call<VersionOutput>(["powershell", "version"], {})).toEqual({ found: false });
-    useShell({ exitCode: 1, stderr: `spawn ${CORE} EACCES` });
+    useShell({ error: `spawn ${CORE} EACCES`, errorCode: "EACCES" });
     await expect(call(["powershell", "invoke"], { script: "1" })).rejects.toThrow(`pwsh did not start: spawn ${CORE} EACCES`);
     await expect(call(["powershell", "version"], {})).rejects.toThrow(/did not start/);
   });

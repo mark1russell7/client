@@ -5,13 +5,16 @@
  */
 
 import { EventEmitter } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   nameStartErrors,
   programPath,
   startFile,
   systemProgram,
-  whichCall,
+  whichProgram,
   windowsPathFolders,
   windowsPathValue,
 } from "./program.js";
@@ -135,25 +138,60 @@ describe("nameStartErrors", () => {
     expect(other).toMatchObject({ message: "kill EPERM", syscall: "kill" });
   });
 
-  it("throws the error when the child has no other listener, as an EventEmitter does", () => {
+  it("throws the error when the child has no listener, as an EventEmitter does", () => {
     const child = new EventEmitter();
     nameStartErrors(child, "tool", "C:\\bin\\tool.exe");
     expect(() => child.emit("error", startError("C:\\bin\\tool.exe"))).toThrow("spawn tool ENOENT");
   });
 
-  it("adds no listener when the file is the command", () => {
+  it("adds no listener of error, so a child with no listener still throws", () => {
     const child = new EventEmitter();
     nameStartErrors(child, "git", "git");
     expect(child.listenerCount("error")).toBe(0);
+    expect(() => child.emit("error", startError("git"))).toThrow("spawn git ENOENT");
   });
 });
 
-describe("whichCall", () => {
-  it("gives which on POSIX, and where with the folders of PATH only on Windows", () => {
-    expect(whichCall("git", "linux")).toEqual({ program: "which", args: ["git"] });
-    expect(whichCall("git", "win32")).toEqual({ program: "where", args: ["$PATH:git"] });
-    expect(whichCall(".\\git", "win32")).toEqual({ program: "where", args: [".\\git"] });
-    expect(whichCall("C:\\bin\\git.exe", "win32")).toEqual({ program: "where", args: ["C:\\bin\\git.exe"] });
+describe("whichProgram", () => {
+  const onPosix = (files: string[], PATH: string) => ({ platform: "linux" as const, env: { PATH }, isProgram: (path: string) => files.includes(path) });
+  const onWindows = (files: string[], env: Record<string, string>) => ({ platform: "win32" as const, env, isProgram: (path: string) => files.includes(path) });
+
+  it("gives the first program of an absolute folder of PATH", () => {
+    expect(whichProgram("git", onPosix(["/b/git", "/c/git"], "/a:/b:/c"))).toBe("/b/git");
+    expect(whichProgram("git", onPosix(["/b/git"], "/a"))).toBeUndefined();
+    expect(whichProgram("git", { platform: "linux", env: {}, isProgram: () => true })).toBeUndefined();
+  });
+
+  it("does not read a folder of PATH that is empty or relative", () => {
+    expect(whichProgram("git", { platform: "linux", env: { PATH: ":bin:./x:/usr/bin" }, isProgram: () => true })).toBe("/usr/bin/git");
+  });
+
+  it("gives a command with a folder part itself, when it is a program", () => {
+    expect(whichProgram("./git", onPosix(["./git"], "/a"))).toBe("./git");
+    expect(whichProgram("/x/git", onPosix([], "/a"))).toBeUndefined();
+    expect(whichProgram("", onPosix(["/a/"], "/a"))).toBeUndefined();
+  });
+
+  it("tries the extensions of PATHEXT on Windows, with the name of PATH in any case", () => {
+    const files = ["C:\\bin\\git.exe", "C:\\bin\\npm.cmd"];
+    expect(whichProgram("git", onWindows(files, { Path: ".;C:\\bin" }))).toBe("C:\\bin\\git.exe");
+    expect(whichProgram("npm", onWindows(files, { PATH: "C:\\bin" }))).toBe("C:\\bin\\npm.cmd");
+    expect(whichProgram("npm", onWindows(files, { PATH: "C:\\bin", PATHEXT: ".EXE" }))).toBeUndefined();
+    expect(whichProgram("git.exe", onWindows(files, { PATH: "C:\\bin" }))).toBe("C:\\bin\\git.exe");
+  });
+
+  it("gives no file that the system cannot start, and no folder", () => {
+    const folder = mkdtempSync(join(tmpdir(), "which-"));
+    try {
+      writeFileSync(join(folder, "text"), "no program", { mode: 0o644 });
+      mkdirSync(join(folder, "folder"));
+      writeFileSync(join(folder, "program"), "#!/bin/sh\n", { mode: 0o755 });
+      const options = { env: { PATH: folder } };
+      if (process.platform !== "win32") expect(whichProgram("text", options)).toBeUndefined();
+      expect(whichProgram("folder", options)).toBeUndefined();
+      expect(whichProgram("program", options)).toBe(join(folder, "program"));
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
-

@@ -2,6 +2,9 @@
  * exists procedure
  *
  * Check if file or directory exists
+ *
+ * The answer `false` for a path that the system cannot examine is deprecated. A later version gives the error of the
+ * system for such a path, for example `EACCES` or `ELOOP`.
  */
 
 import { type ExistsInput, type ExistsOutput } from "../../types.js";

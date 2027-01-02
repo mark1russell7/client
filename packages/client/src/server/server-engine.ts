@@ -1389,7 +1389,7 @@ export class ServerEngine extends Server implements RepositoryProvider, StopPart
       recordIdempotencyHit(key, source, active);
       span?.addEvent(IDEMPOTENCY_HITS, { [IDEMPOTENCY_SOURCE]: source });
     }
-    if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code }) : undefined, SpanKind.SERVER);
+    if (span) endApiSpan(span, status.type === "error" ? Object.assign(new Error(status.message), { code: status.code, metadata: response.metadata }) : undefined, SpanKind.SERVER);
     return response;
   }
 

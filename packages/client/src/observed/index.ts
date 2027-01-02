@@ -40,6 +40,39 @@ export function errorTypeOf(error: unknown): string {
   return error instanceof Error && error.name !== "" ? error.name : OTHER_ERROR_TYPE;
 }
 
+/** The options of `createDurationHistograms`. */
+export interface DurationHistogramOptions {
+  /** The name of the meter, for example `@procedures/apps`. */
+  readonly scope: string;
+  /** The description of each histogram, by name. */
+  readonly descriptions?: Readonly<Record<string, string>>;
+  /** The bucket boundaries of each histogram, in seconds. With none, the provider chooses them. */
+  readonly buckets?: readonly number[] | undefined;
+}
+
+/**
+ * This function gives a reader of the duration histograms of one scope, by name. Each histogram is in seconds. There is one
+ * histogram for each global meter provider, because a test or a host can replace the provider.
+ */
+export function createDurationHistograms({ scope, descriptions = {}, buckets }: DurationHistogramOptions): (name: string) => Histogram {
+  const histograms = new WeakMap<MeterProvider, Map<string, Histogram>>();
+  return (name) => {
+    const provider = metrics.getMeterProvider();
+    let known = histograms.get(provider);
+    if (known === undefined) histograms.set(provider, (known = new Map()));
+    let histogram = known.get(name);
+    if (histogram === undefined) {
+      histogram = provider.getMeter(scope).createHistogram(name, {
+        unit: "s",
+        description: descriptions[name] ?? "The duration of each call. The count gives the rate, and the points with error.type give the errors.",
+        ...(buckets === undefined ? {} : { advice: { explicitBucketBoundaries: [...buckets] } }),
+      });
+      known.set(name, histogram);
+    }
+    return histogram;
+  };
+}
+
 /** The report of a call: its outcome, and attributes that go only to the span (counts, the id of a component). */
 export interface CallReport<Outcome extends string = string> {
   readonly outcome: Outcome;
@@ -123,24 +156,7 @@ export function createProcedureTelemetry<Outcome extends string = string>(option
   const typeOf = options.errorType ?? errorTypeOf;
   const failureAttributes = options.failureAttributes ?? ((point: Attributes) => point);
   const descriptions: Readonly<Record<string, string>> = { ...options.histograms, [durationMetric]: options.durationDescription };
-  /** The histograms of each meter provider, by name. A test or a host can replace the global provider. */
-  const histograms = new WeakMap<MeterProvider, Map<string, Histogram>>();
-
-  const histogramOf = (name: string): Histogram => {
-    const provider = metrics.getMeterProvider();
-    let known = histograms.get(provider);
-    if (known === undefined) histograms.set(provider, (known = new Map()));
-    let histogram = known.get(name);
-    if (histogram === undefined) {
-      histogram = provider.getMeter(scope).createHistogram(name, {
-        unit: "s",
-        description: descriptions[name] ?? "The duration of each call. The count gives the rate, and the points with error.type give the errors.",
-        ...(buckets === undefined ? {} : { advice: { explicitBucketBoundaries: [...buckets] } }),
-      });
-      known.set(name, histogram);
-    }
-    return histogram;
-  };
+  const histogramOf = createDurationHistograms({ scope, descriptions, buckets });
 
   const recordDuration = (name: string, started: number, attributes: Attributes): void => histogramOf(name).record((now() - started) / 1000, attributes);
 

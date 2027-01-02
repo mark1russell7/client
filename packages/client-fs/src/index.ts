@@ -5,11 +5,11 @@
  *
  * @example
  * ```typescript
- * import { fsProcedures } from "@procedures/fs";
+ * import { createRegistry, invokePath } from "@procedures/client";
+ * import { fsModule } from "@procedures/fs";
  *
- * // Or use via client.call
- * await client.call(["fs", "read"], { path: "./file.txt" });
- * await client.call(["fs", "write"], { path: "./out.txt", content: "hello" });
+ * const registry = createRegistry(fsModule);
+ * await invokePath(["fs", "write"], { path: "./out.txt", content: "hello" }, { registry });
  * ```
  */
 

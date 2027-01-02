@@ -12,6 +12,7 @@ type ConfinedRegistry: .#ConfinedRegistry
 type EditFileOptions: .#EditFileOptions
 type EditFileResult: .#EditFileResult
 type EditTransform: .#EditTransform
+type FsLimits: .#FsLimits
 FsModuleOptions: .#FsModuleOptions
 type HealNdjsonTailOptions: .#HealNdjsonTailOptions
 KeyedLock: .#KeyedLock
@@ -20,6 +21,7 @@ type LockRelease: .#LockRelease
 type LockSkipOptions: .#LockSkipOptions
 type LockWaitOptions: .#LockWaitOptions
 NDJSON_LINE_TOO_LONG: .#NDJSON_LINE_TOO_LONG
+NOT_UTF8: .#NOT_UTF8
 type NdjsonTailAction: .#NdjsonTailAction
 type NdjsonTailResult: .#NdjsonTailResult
 OUTSIDE_ROOT: .#OUTSIDE_ROOT
@@ -64,6 +66,7 @@ writeFileAtomicSync: @mark1russell7/files/atomic#writeFileAtomicSync (external)
 ConfineOptions: .#ConfineOptions
 ConfinedFs: .#ConfinedFs
 type ConfinedRegistry: .#ConfinedRegistry
+type FsLimits: .#FsLimits
 FsModuleOptions: .#FsModuleOptions
 type RootDecision: .#RootDecision
 type RootKind: .#RootKind
@@ -82,6 +85,7 @@ rootRulesOf: .#rootRulesOf
 ConfineOptions: .#ConfineOptions
 ConfinedFs: .#ConfinedFs
 type ConfinedRegistry: .#ConfinedRegistry
+type FsLimits: .#FsLimits
 FsModuleOptions: .#FsModuleOptions
 type RootDecision: .#RootDecision
 type RootKind: .#RootKind
@@ -94,9 +98,84 @@ rootDecisionOf: .#rootDecisionOf
 rootHoldOf: .#rootHoldOf
 rootRulesOf: .#rootRulesOf
 
+## ./types (dist/call-types.d.ts): names
+
+FsCallShape: ./types#FsCallShape
+FsCalls: ./types#FsCalls
+FsClient: ./types#FsClient
+FsCopyInput: ./types#FsCopyInput
+FsCopyInputSchema: ./types:FsCopyInputSchema#CopyInputSchema
+type FsCopyOutput: ./types:FsCopyOutput#CopyOutput
+FsCopyOutputSchema: ./types:FsCopyOutputSchema#CopyOutputSchema
+FsExistsInput: ./types#FsExistsInput
+FsExistsInputSchema: ./types:FsExistsInputSchema#ExistsInputSchema
+type FsExistsOutput: ./types:FsExistsOutput#ExistsOutput
+FsExistsOutputSchema: ./types:FsExistsOutputSchema#ExistsOutputSchema
+FsFileType: ./types:FsFileType#FileType
+FsGlobInput: ./types#FsGlobInput
+FsGlobInputSchema: ./types:FsGlobInputSchema#GlobInputSchema
+type FsGlobOutput: ./types:FsGlobOutput#GlobOutput
+FsGlobOutputSchema: ./types:FsGlobOutputSchema#GlobOutputSchema
+type FsHashAlgorithm: ./types:FsHashAlgorithm#HashAlgorithm
+type FsHashInput: ./types#FsHashInput
+FsHashInputSchema: ./types#FsHashInputSchema
+type FsHashOutput: ./types#FsHashOutput
+FsHashOutputSchema: ./types#FsHashOutputSchema
+FsInputAt: ./types#FsInputAt
+type FsMissingFileOutput: ./types:FsMissingFileOutput#MissingFileOutput
+type FsMissingJsonOutput: ./types:FsMissingJsonOutput#MissingJsonOutput
+FsMkdirInput: ./types#FsMkdirInput
+FsMkdirInputSchema: ./types:FsMkdirInputSchema#MkdirInputSchema
+type FsMkdirOutput: ./types:FsMkdirOutput#MkdirOutput
+FsMkdirOutputSchema: ./types:FsMkdirOutputSchema#MkdirOutputSchema
+FsMoveInput: ./types#FsMoveInput
+FsMoveInputSchema: ./types:FsMoveInputSchema#MoveInputSchema
+type FsMoveOutput: ./types:FsMoveOutput#MoveOutput
+FsMoveOutputSchema: ./types:FsMoveOutputSchema#MoveOutputSchema
+FsOutputAt: ./types#FsOutputAt
+FsPath: ./types#FsPath
+FsReadInput: ./types#FsReadInput
+FsReadInputSchema: ./types:FsReadInputSchema#ReadInputSchema
+FsReadJsonInput: ./types#FsReadJsonInput
+FsReadJsonInputSchema: ./types:FsReadJsonInputSchema#ReadJsonInputSchema
+type FsReadJsonOutput: ./types:FsReadJsonOutput#ReadJsonOutput
+FsReadJsonOutputSchema: ./types:FsReadJsonOutputSchema#ReadJsonOutputSchema
+type FsReadOutput: ./types:FsReadOutput#ReadOutput
+FsReadOutputSchema: ./types:FsReadOutputSchema#ReadOutputSchema
+type FsReaddirEntry: ./types:FsReaddirEntry#ReaddirEntry
+FsReaddirInput: ./types#FsReaddirInput
+FsReaddirInputSchema: ./types:FsReaddirInputSchema#ReaddirInputSchema
+type FsReaddirOutput: ./types:FsReaddirOutput#ReaddirOutput
+FsReaddirOutputSchema: ./types:FsReaddirOutputSchema#ReaddirOutputSchema
+FsRmInput: ./types#FsRmInput
+FsRmInputSchema: ./types:FsRmInputSchema#RmInputSchema
+type FsRmOutput: ./types:FsRmOutput#RmOutput
+FsRmOutputSchema: ./types:FsRmOutputSchema#RmOutputSchema
+FsStatInput: ./types#FsStatInput
+FsStatInputSchema: ./types:FsStatInputSchema#StatInputSchema
+type FsStatOutput: ./types:FsStatOutput#StatOutput
+FsStatOutputSchema: ./types:FsStatOutputSchema#StatOutputSchema
+type FsTempInput: ./types#FsTempInput
+FsTempInputSchema: ./types#FsTempInputSchema
+type FsTempOutput: ./types#FsTempOutput
+FsTempOutputSchema: ./types#FsTempOutputSchema
+type FsWatchInput: ./types#FsWatchInput
+FsWatchInputSchema: ./types#FsWatchInputSchema
+type FsWatchOutput: ./types#FsWatchOutput
+FsWatchOutputSchema: ./types#FsWatchOutputSchema
+FsWriteInput: ./types#FsWriteInput
+FsWriteInputSchema: ./types:FsWriteInputSchema#WriteInputSchema
+type FsWriteJsonInput: ./types#FsWriteJsonInput
+FsWriteJsonInputSchema: ./types#FsWriteJsonInputSchema
+type FsWriteJsonOutput: ./types#FsWriteJsonOutput
+FsWriteJsonOutputSchema: ./types#FsWriteJsonOutputSchema
+type FsWriteOutput: ./types:FsWriteOutput#WriteOutput
+FsWriteOutputSchema: ./types:FsWriteOutputSchema#WriteOutputSchema
+
 ## ./root (dist/root.d.ts): names
 
 DEFAULT_ROOT_WAIT_MS: ./root#DEFAULT_ROOT_WAIT_MS
+EntryInRootOptions: ./root#EntryInRootOptions
 type HoldOptions: ./root#HoldOptions
 HoldRootOptions: ./root#HoldRootOptions
 type HoldWaitOptions: ./root#HoldWaitOptions
@@ -128,6 +207,7 @@ type LockRelease: .#LockRelease
 type LockSkipOptions: .#LockSkipOptions
 type LockWaitOptions: .#LockWaitOptions
 NDJSON_LINE_TOO_LONG: .#NDJSON_LINE_TOO_LONG
+NOT_UTF8: .#NOT_UTF8
 type NdjsonTailAction: .#NdjsonTailAction
 type NdjsonTailResult: .#NdjsonTailResult
 type WriteFileAtomicOptions: @mark1russell7/files/atomic#WriteFileAtomicOptions (external)
@@ -141,7 +221,7 @@ writeFileAtomicSync: @mark1russell7/files/atomic#writeFileAtomicSync (external)
 ## Declarations
 
 ### .#ConfineOptions
-export type ConfineOptions = Pick<FsModuleOptions, "waitMs">;
+export type ConfineOptions = Pick<FsModuleOptions, "waitMs" | "limits">;
 
 ### .#ConfinedFs
 export interface ConfinedFs {
@@ -174,10 +254,19 @@ export interface EditFileResult {
 ### .#EditTransform
 export type EditTransform<Current> = (current: Current) => string | undefined | PromiseLike<string | undefined>;
 
+### .#FsLimits
+export interface FsLimits {
+    readBytes?: number | undefined;
+    hashBytes?: number | undefined;
+    writeBytes?: number | undefined;
+    entries?: number | undefined;
+}
+
 ### .#FsModuleOptions
 export interface FsModuleOptions {
     root?: string | undefined;
     waitMs?: number | undefined;
+    limits?: FsLimits | undefined;
 }
 
 ### .#HealNdjsonTailOptions
@@ -224,6 +313,9 @@ export interface LockWaitOptions {
 ### .#NDJSON_LINE_TOO_LONG
 export declare const NDJSON_LINE_TOO_LONG = "ERR_NDJSON_LINE_TOO_LONG";
 
+### .#NOT_UTF8
+export declare const NOT_UTF8 = "ERR_FS_NOT_UTF8";
+
 ### .#NdjsonTailAction
 export type NdjsonTailAction = "none" | "truncated" | "newline";
 
@@ -259,7 +351,7 @@ export declare function confineFsProcedures(registry: ProcedureRegistry, root: s
 export declare function confineToRoot(registry: ProcedureRegistry, root: string, options?: ConfineOptions): ConfinedRegistry;
 
 ### .#copy
-export declare function copy(input: CopyInput, ctx?: StopContext): Promise<CopyOutput>;
+export declare function copy(input: z.input<typeof CopyInputSchema>, ctx?: StopContext): Promise<CopyOutput>;
 
 ### .#createFsModule
 export declare function createFsModule(options?: FsModuleOptions): ProcedureModule;
@@ -289,7 +381,7 @@ export declare function fsWatch(input: FsWatchInput, signal?: AbortSignal): Asyn
 export declare function fsWriteJson(input: FsWriteJsonInput, ctx?: StopContext): Promise<FsWriteJsonOutput>;
 
 ### .#glob
-export declare function glob(input: GlobInput, ctx?: StopContext): Promise<GlobOutput>;
+export declare function glob(input: z.input<typeof GlobInputSchema>, ctx?: StopContext): Promise<GlobOutput>;
 
 ### .#healNdjsonTail
 export declare function healNdjsonTail(path: string, options?: HealNdjsonTailOptions): Promise<NdjsonTailResult>;
@@ -301,25 +393,31 @@ export declare function healNdjsonTailSync(path: string, options?: HealNdjsonTai
 export declare function isOutsideRoot(error: unknown): boolean;
 
 ### .#mkdir
-export declare function mkdir(input: MkdirInput, ctx?: StopContext): Promise<MkdirOutput>;
+export declare function mkdir(input: z.input<typeof MkdirInputSchema>, ctx?: StopContext): Promise<MkdirOutput>;
 
 ### .#move
-export declare function move(input: MoveInput, ctx?: StopContext): Promise<MoveOutput>;
+export declare function move(input: z.input<typeof MoveInputSchema>, ctx?: StopContext): Promise<MoveOutput>;
 
 ### .#read
-export declare function read(input: ReadInput, ctx?: StopContext): Promise<ReadOutput>;
+export declare function read(input: z.input<typeof ReadInputSchema> & {
+    allowMissing?: false | undefined;
+}, ctx?: StopContext): Promise<ReadOutput>;
+export declare function read(input: z.input<typeof ReadInputSchema>, ctx?: StopContext): Promise<ReadOutput | MissingFileOutput>;
 
 ### .#readJson
-export declare function readJson(input: ReadJsonInput, ctx?: StopContext): Promise<ReadJsonOutput>;
+export declare function readJson(input: ReadJsonInput & {
+    allowMissing?: false | undefined;
+}, ctx?: StopContext): Promise<ReadJsonOutput>;
+export declare function readJson(input: ReadJsonInput, ctx?: StopContext): Promise<ReadJsonOutput | MissingJsonOutput>;
 
 ### .#readdir
-export declare function readdir(input: ReaddirInput, ctx?: StopContext): Promise<ReaddirOutput>;
+export declare function readdir(input: z.input<typeof ReaddirInputSchema>, ctx?: StopContext): Promise<ReaddirOutput>;
 
 ### .#registerFsProcedures
 export declare function registerFsProcedures(registry?: ProcedureRegistry, options?: FsModuleOptions): void;
 
 ### .#rm
-export declare function rm(input: RmInput, ctx?: StopContext): Promise<RmOutput>;
+export declare function rm(input: z.input<typeof RmInputSchema>, ctx?: StopContext): Promise<RmOutput>;
 
 ### .#rootDecisionOf
 export declare function rootDecisionOf(procedure: Pick<AnyProcedure, "path" | "metadata" | "handler">): RootDecision;
@@ -338,10 +436,15 @@ export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, o
 export declare function withLock<T>(key: string, fn: () => T | PromiseLike<T>, options: LockSkipOptions): Promise<LockOutcome<T>>;
 
 ### .#write
-export declare function write(input: WriteInput, ctx?: StopContext): Promise<WriteOutput>;
+export declare function write(input: z.input<typeof WriteInputSchema>, ctx?: StopContext): Promise<WriteOutput>;
 
 ### ./root#DEFAULT_ROOT_WAIT_MS
 export declare const DEFAULT_ROOT_WAIT_MS = 60000;
+
+### ./root#EntryInRootOptions
+export interface EntryInRootOptions {
+    readonly leadsOut?: boolean | undefined;
+}
 
 ### ./root#HoldOptions
 export interface HoldOptions extends HoldWaitOptions {
@@ -370,7 +473,7 @@ export interface ResolvedRoot {
 export type RootHoldMode = "shared" | "exclusive";
 
 ### ./root#entryInRoot
-export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath): Promise<string>;
+export declare function entryInRoot(root: ResolvedRoot, path: string, procedure: ProcedurePath, options?: EntryInRootOptions): Promise<string>;
 
 ### ./root#holdRoot
 export declare function holdRoot<T>(root: string, mode: RootHoldMode, work: (root: ResolvedRoot) => T | PromiseLike<T>, options?: HoldRootOptions): Promise<T>;
@@ -398,3 +501,379 @@ export declare function realPathOf(path: string, links?: number): Promise<string
 
 ### ./root#resolveRoot
 export declare function resolveRoot(root: string, owner?: string): Promise<ResolvedRoot>;
+
+### ./types#FsCallShape
+export interface FsCallShape<Path extends ProcedurePath, Input, Output> {
+    readonly path: Path;
+    readonly input: Input;
+    readonly output: Output;
+}
+
+### ./types#FsCalls
+export interface FsCalls {
+    "fs.read": FsCallShape<["fs", "read"], FsReadInput, FsReadOutput | FsMissingFileOutput>;
+    "fs.write": FsCallShape<["fs", "write"], FsWriteInput, FsWriteOutput>;
+    "fs.exists": FsCallShape<["fs", "exists"], FsExistsInput, FsExistsOutput>;
+    "fs.mkdir": FsCallShape<["fs", "mkdir"], FsMkdirInput, FsMkdirOutput>;
+    "fs.rm": FsCallShape<["fs", "rm"], FsRmInput, FsRmOutput>;
+    "fs.readdir": FsCallShape<["fs", "readdir"], FsReaddirInput, FsReaddirOutput>;
+    "fs.stat": FsCallShape<["fs", "stat"], FsStatInput, FsStatOutput>;
+    "fs.copy": FsCallShape<["fs", "copy"], FsCopyInput, FsCopyOutput>;
+    "fs.move": FsCallShape<["fs", "move"], FsMoveInput, FsMoveOutput>;
+    "fs.glob": FsCallShape<["fs", "glob"], FsGlobInput, FsGlobOutput>;
+    "fs.read.json": FsCallShape<["fs", "read", "json"], FsReadJsonInput, FsReadJsonOutput | FsMissingJsonOutput>;
+    "fs.write.json": FsCallShape<["fs", "write", "json"], FsWriteJsonInput, FsWriteJsonOutput>;
+    "fs.hash": FsCallShape<["fs", "hash"], FsHashInput, FsHashOutput>;
+    "fs.temp": FsCallShape<["fs", "temp"], FsTempInput, FsTempOutput>;
+    "fs.watch": FsCallShape<["fs", "watch"], FsWatchInput, FsWatchOutput>;
+}
+
+### ./types#FsClient
+export interface FsClient {
+    call(path: ["fs", "read"], input: FsReadInput & MustExist, options?: NestedCallOptions): Promise<FsReadOutput>;
+    call(path: ["fs", "read", "json"], input: FsReadJsonInput & MustExist, options?: NestedCallOptions): Promise<FsReadJsonOutput>;
+    call<Path extends FsPath>(path: Path, input: FsInputAt<Path>, options?: NestedCallOptions): Promise<FsOutputAt<Path>>;
+}
+
+### ./types#FsCopyInput
+export type FsCopyInput = z.input<typeof CopyInputSchema>;
+
+### ./types#FsExistsInput
+export type FsExistsInput = z.input<typeof ExistsInputSchema>;
+
+### ./types#FsGlobInput
+export type FsGlobInput = z.input<typeof GlobInputSchema>;
+
+### ./types#FsHashInput
+export interface FsHashInput {
+    path: string;
+    algorithm?: HashAlgorithm | undefined;
+    maxBytes?: number | undefined;
+}
+
+### ./types#FsHashInputSchema
+export declare const FsHashInputSchema: z.ZodType<FsHashInput>;
+
+### ./types#FsHashOutput
+export interface FsHashOutput {
+    path: string;
+    algorithm: HashAlgorithm;
+    hash: string;
+    size: number;
+}
+
+### ./types#FsHashOutputSchema
+export declare const FsHashOutputSchema: z.ZodType<FsHashOutput>;
+
+### ./types#FsInputAt
+export type FsInputAt<Path extends FsPath> = CallAt<Path>["input"];
+
+### ./types#FsMkdirInput
+export type FsMkdirInput = z.input<typeof MkdirInputSchema>;
+
+### ./types#FsMoveInput
+export type FsMoveInput = z.input<typeof MoveInputSchema>;
+
+### ./types#FsOutputAt
+export type FsOutputAt<Path extends FsPath> = CallAt<Path>["output"];
+
+### ./types#FsPath
+export type FsPath = FsCalls[keyof FsCalls]["path"];
+
+### ./types#FsReadInput
+export type FsReadInput = z.input<typeof ReadInputSchema>;
+
+### ./types#FsReadJsonInput
+export type FsReadJsonInput = z.input<typeof ReadJsonInputSchema>;
+
+### ./types#FsReaddirInput
+export type FsReaddirInput = z.input<typeof ReaddirInputSchema>;
+
+### ./types#FsRmInput
+export type FsRmInput = z.input<typeof RmInputSchema>;
+
+### ./types#FsStatInput
+export type FsStatInput = z.input<typeof StatInputSchema>;
+
+### ./types#FsTempInput
+export interface FsTempInput {
+    prefix?: string | undefined;
+}
+
+### ./types#FsTempInputSchema
+export declare const FsTempInputSchema: z.ZodType<FsTempInput>;
+
+### ./types#FsTempOutput
+export interface FsTempOutput {
+    path: string;
+}
+
+### ./types#FsTempOutputSchema
+export declare const FsTempOutputSchema: z.ZodType<FsTempOutput>;
+
+### ./types#FsWatchInput
+export interface FsWatchInput {
+    path: string;
+    recursive?: boolean | undefined;
+}
+
+### ./types#FsWatchInputSchema
+export declare const FsWatchInputSchema: z.ZodType<FsWatchInput>;
+
+### ./types#FsWatchOutput
+export interface FsWatchOutput {
+    event: "rename" | "change";
+    filename: string | null;
+}
+
+### ./types#FsWatchOutputSchema
+export declare const FsWatchOutputSchema: z.ZodType<FsWatchOutput>;
+
+### ./types#FsWriteInput
+export type FsWriteInput = z.input<typeof WriteInputSchema>;
+
+### ./types#FsWriteJsonInput
+export interface FsWriteJsonInput {
+    path: string;
+    value: unknown;
+    indent?: number | undefined;
+    mode?: "write" | "create" | undefined;
+}
+
+### ./types#FsWriteJsonInputSchema
+export declare const FsWriteJsonInputSchema: z.ZodType<FsWriteJsonInput>;
+
+### ./types#FsWriteJsonOutput
+export interface FsWriteJsonOutput {
+    path: string;
+    bytesWritten: number;
+}
+
+### ./types#FsWriteJsonOutputSchema
+export declare const FsWriteJsonOutputSchema: z.ZodType<FsWriteJsonOutput>;
+
+### ./types:FsCopyInputSchema#CopyInputSchema
+export declare const CopyInputSchema: z.ZodObject<{
+    src: z.ZodString;
+    dest: z.ZodString;
+    recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+}>;
+
+### ./types:FsCopyOutput#CopyOutput
+export interface CopyOutput {
+    src: string;
+    dest: string;
+}
+
+### ./types:FsCopyOutputSchema#CopyOutputSchema
+export declare const CopyOutputSchema: z.ZodType<CopyOutput>;
+
+### ./types:FsExistsInputSchema#ExistsInputSchema
+export declare const ExistsInputSchema: z.ZodObject<{
+    path: z.ZodString;
+}>;
+
+### ./types:FsExistsOutput#ExistsOutput
+export type ExistsOutput = {
+    exists: false;
+} | {
+    exists: true;
+    stats: StatOutput;
+};
+
+### ./types:FsExistsOutputSchema#ExistsOutputSchema
+export declare const ExistsOutputSchema: z.ZodType<ExistsOutput>;
+
+### ./types:FsFileType#FileType
+export declare const FileType: {
+    readonly File: "file";
+    readonly Directory: "directory";
+    readonly Other: "other";
+};
+export type FileType = (typeof FileType)[keyof typeof FileType];
+
+### ./types:FsGlobInputSchema#GlobInputSchema
+export declare const GlobInputSchema: z.ZodObject<{
+    pattern: z.ZodString;
+    cwd: z.ZodOptional<z.ZodString>;
+    absolute: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    dot: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    ignore: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    maxEntries: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### ./types:FsGlobOutput#GlobOutput
+export interface GlobOutput {
+    pattern: string;
+    matches: string[];
+}
+
+### ./types:FsGlobOutputSchema#GlobOutputSchema
+export declare const GlobOutputSchema: z.ZodType<GlobOutput>;
+
+### ./types:FsHashAlgorithm#HashAlgorithm
+export type HashAlgorithm = (typeof HASH_ALGORITHMS)[number];
+
+### ./types:FsMissingFileOutput#MissingFileOutput
+export interface MissingFileOutput {
+    path: string;
+    content: null;
+    stats: null;
+}
+
+### ./types:FsMissingJsonOutput#MissingJsonOutput
+export interface MissingJsonOutput {
+    path: string;
+    data: null;
+    stats: null;
+}
+
+### ./types:FsMkdirInputSchema#MkdirInputSchema
+export declare const MkdirInputSchema: z.ZodObject<{
+    path: z.ZodString;
+    recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+}>;
+
+### ./types:FsMkdirOutput#MkdirOutput
+export interface MkdirOutput {
+    path: string;
+    created: boolean;
+}
+
+### ./types:FsMkdirOutputSchema#MkdirOutputSchema
+export declare const MkdirOutputSchema: z.ZodType<MkdirOutput>;
+
+### ./types:FsMoveInputSchema#MoveInputSchema
+export declare const MoveInputSchema: z.ZodObject<{
+    src: z.ZodString;
+    dest: z.ZodString;
+    overwrite: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+}>;
+
+### ./types:FsMoveOutput#MoveOutput
+export interface MoveOutput {
+    src: string;
+    dest: string;
+}
+
+### ./types:FsMoveOutputSchema#MoveOutputSchema
+export declare const MoveOutputSchema: z.ZodType<MoveOutput>;
+
+### ./types:FsReadInputSchema#ReadInputSchema
+export declare const ReadInputSchema: z.ZodObject<{
+    path: z.ZodString;
+    encoding: z.ZodDefault<z.ZodOptional<z.ZodString>>;
+    offset: z.ZodOptional<z.ZodNumber>;
+    length: z.ZodOptional<z.ZodNumber>;
+    maxBytes: z.ZodOptional<z.ZodNumber>;
+    allowMissing: z.ZodOptional<z.ZodBoolean>;
+}>;
+
+### ./types:FsReadJsonInputSchema#ReadJsonInputSchema
+export declare const ReadJsonInputSchema: z.ZodObject<{
+    path: z.ZodString;
+    maxBytes: z.ZodOptional<z.ZodNumber>;
+    allowMissing: z.ZodOptional<z.ZodBoolean>;
+}>;
+
+### ./types:FsReadJsonOutput#ReadJsonOutput
+export interface ReadJsonOutput {
+    path: string;
+    data: unknown;
+    stats: StatOutput;
+}
+
+### ./types:FsReadJsonOutputSchema#ReadJsonOutputSchema
+export declare const ReadJsonOutputSchema: z.ZodType<ReadJsonOutput | MissingJsonOutput>;
+
+### ./types:FsReadOutput#ReadOutput
+export interface ReadOutput {
+    content: string;
+    path: string;
+    stats: StatOutput;
+}
+
+### ./types:FsReadOutputSchema#ReadOutputSchema
+export declare const ReadOutputSchema: z.ZodType<ReadOutput | MissingFileOutput>;
+
+### ./types:FsReaddirEntry#ReaddirEntry
+export interface ReaddirEntry {
+    name: string;
+    path: string;
+    type: FileType;
+    stats?: StatOutput | undefined;
+}
+
+### ./types:FsReaddirInputSchema#ReaddirInputSchema
+export declare const ReaddirInputSchema: z.ZodObject<{
+    path: z.ZodString;
+    recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    includeStats: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    maxEntries: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### ./types:FsReaddirOutput#ReaddirOutput
+export interface ReaddirOutput {
+    path: string;
+    entries: ReaddirEntry[];
+}
+
+### ./types:FsReaddirOutputSchema#ReaddirOutputSchema
+export declare const ReaddirOutputSchema: z.ZodType<ReaddirOutput>;
+
+### ./types:FsRmInputSchema#RmInputSchema
+export declare const RmInputSchema: z.ZodObject<{
+    path: z.ZodString;
+    recursive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    force: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+}>;
+
+### ./types:FsRmOutput#RmOutput
+export interface RmOutput {
+    path: string;
+    removed: boolean;
+}
+
+### ./types:FsRmOutputSchema#RmOutputSchema
+export declare const RmOutputSchema: z.ZodType<RmOutput>;
+
+### ./types:FsStatInputSchema#StatInputSchema
+export declare const StatInputSchema: z.ZodObject<{
+    path: z.ZodString;
+}>;
+
+### ./types:FsStatOutput#StatOutput
+export interface StatOutput {
+    path: string;
+    type: FileType;
+    size: number;
+    mtime: string;
+    ctime: string;
+    atime: string;
+    mode: number;
+}
+
+### ./types:FsStatOutputSchema#StatOutputSchema
+export declare const StatOutputSchema: z.ZodType<StatOutput>;
+
+### ./types:FsWriteInputSchema#WriteInputSchema
+export declare const WriteInputSchema: z.ZodObject<{
+    path: z.ZodString;
+    content: z.ZodString;
+    encoding: z.ZodDefault<z.ZodOptional<z.ZodString>>;
+    mode: z.ZodDefault<z.ZodOptional<z.ZodEnum<{
+        write: "write";
+        append: "append";
+        create: "create";
+    }>>>;
+}>;
+
+### ./types:FsWriteOutput#WriteOutput
+export interface WriteOutput {
+    path: string;
+    bytesWritten: number;
+}
+
+### ./types:FsWriteOutputSchema#WriteOutputSchema
+export declare const WriteOutputSchema: z.ZodType<WriteOutput>;

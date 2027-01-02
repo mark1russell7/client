@@ -18,6 +18,7 @@ import { context as otelContext, isSpanContextValid, SpanKind, trace, type Conte
 import { recordCallTree, recordDeadlineHit, recordRefusal, recordServedCall } from "../tracing/call-metrics.js";
 import { endApiSpan, hasApiTracer, recordCallSpan, remoteParent, rpcAttributes, startApiSpan } from "../tracing/otel.js";
 import { linked } from "../tracing/linked-context.js";
+import { telemetryErrorOf } from "../private-message.js";
 import { startHostSpan } from "../tracing/call-edge.js";
 
 // =============================================================================
@@ -252,7 +253,7 @@ function tracingInterceptorOf(options: TracingInterceptorOptions): Interceptor {
     span.durationMs = span.end - span.start;
     if (error !== undefined) {
       span.status = "error";
-      span.error = errorMessage(error);
+      span.error = errorMessage(telemetryErrorOf(error));
       const code = (error as { code?: unknown }).code;
       if (typeof code === "string") span.code = code;
     } else {

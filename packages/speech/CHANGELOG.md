@@ -1,5 +1,29 @@
 # @procedures/speech
 
+## 0.77.2
+
+### Patch Changes
+
+- 8222ce9: `@procedures/speech` says a text with a local voice engine, and `@procedures/shell` gives a stream the input of its program.
+  
+  - **`speech.say`** streams the sound of each sentence as a WAV file, while the engine makes the next one. The first engine is Piper, as a program of its own.
+  - The engine stops when the reader stops or the call aborts, so a person can mute the voice.
+  - The text goes only to the standard input of the engine. The package puts it in no argument, span, metric or log record.
+  - `findVoiceEngine()` tells if the host has the engine and a voice. The histogram `procedures.speech.say.delay` has the wait for the first sound.
+  - **`shell.stream`** takes `stdin`, as `shell.run` does.
+  - **`defineCliTool()`** has `stream()`: the lines of a command while it runs, with the span, the metric and the log record of each other command.
+  
+  PATCH: new exports and optional inputs, before 1.0.0. Each call of today operates as before. The type `CliTool` is the same: `defineCliTool()` gives the new type `StreamingCliTool`, which extends it.
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [a3cf3ce]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [cfec49f]
+  - @procedures/client@0.77.7
+  - @procedures/shell@0.79.0
+
 ## 0.77.1
 
 ### Patch Changes

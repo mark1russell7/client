@@ -1,5 +1,5 @@
 /**
- * The span of a command of `runCommand`, `streamCommand` and `execProgram`, with an SDK of OpenTelemetry.
+ * The span and the metric of a command, for each function of this package that starts a program, with an SDK of OpenTelemetry.
  *
  * - Each command that starts a program is one span. Its name is the name of the program and its subcommand,
  *   for example `git status`. Its parent is the active span, for example the span of a procedure call.
@@ -13,11 +13,20 @@
  * - The span does not have the list of the arguments, the environment, the working folder or the standard output: an
  *   argument can hold a secret. The conventions also tell that `process.command_args` is not a default.
  * - The child gets the variables `TRACEPARENT` and `TRACESTATE` of the span. Thus a program that
- *   reads them continues the trace. A variable of the option `env` wins over them.
+ *   reads them continues the trace. A variable of the option `env` wins over them. A span with no trace state removes the
+ *   `TRACESTATE` of the host from the child, because that state is of another trace.
+ * - Each command is one point of the histogram `shell.command.duration`, in seconds. The count of the points gives the rate,
+ *   and the points with `error.type` give the errors. A point has the program name and the subcommand, and no process id.
+ * - A program that its caller keeps (`spawnProgram`, `processes`) has a span of its start. Its end is one point of the
+ *   histogram and one log record with the trace link.
  * - With no SDK, the helpers make no span. The child gets the context of the active span, when it has one.
  */
 
+import type { ChildProcess } from "node:child_process";
+import { errorMonitor } from "node:events";
 import { context, isSpanContextValid, SpanKind, SpanStatusCode, trace, type Span, type SpanContext } from "@opentelemetry/api";
+import { diagnostics } from "@mark1russell7/otel-ts/log";
+import { createDurationHistograms, errorTypeOf } from "@procedures/client/observed";
 import { FAILURE_BYTES_MAX, failureWords, type CommandSecrets } from "./failure-words.js";
 import { OutputCollector } from "./output.js";
 import { subcommandOf } from "./subcommand.js";
@@ -40,11 +49,25 @@ export const COMMAND_SPAN_ATTRIBUTES = {
   pid: "process.pid",
   /** The exit code of the program. A program that ended on a signal has none. */
   exitCode: "process.exit.code",
-  /** The class of the failure: the exit code, the code of a start error, `timeout`, `aborted`, `output_limit`, `output_error` or the signal */
+  /** The class of the failure: the exit code, the code of a start error, `timeout`, `aborted`, `output_limit`, `output_error`, `input_error` or the signal */
   errorType: "error.type",
   /** The signal that ended the program. `SIGKILL` at a time limit tells that the program ignored the first signal. */
   signal: "shell.command.signal",
 } as const;
+
+/** The name of the histogram of the durations of the commands */
+export const COMMAND_DURATION = "shell.command.duration";
+
+/** The bucket boundaries of that histogram, in seconds: from 5 milliseconds to 30 minutes */
+const DURATION_BUCKETS: readonly number[] = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800];
+
+const histogramOf = createDurationHistograms({
+  scope: SHELL_TRACER_NAME,
+  descriptions: { [COMMAND_DURATION]: "The duration of each command. The count gives the rate, and the points with error.type give the errors." },
+  buckets: DURATION_BUCKETS,
+});
+
+const log = diagnostics(SHELL_TRACER_NAME);
 
 /** The names of the environment variables of the trace context of a child */
 export const TRACE_ENV = { traceparent: "TRACEPARENT", tracestate: "TRACESTATE" } as const;
@@ -63,6 +86,8 @@ export interface CommandEnd {
   readonly stoppedAtLimit?: boolean | undefined;
   /** True when an error of the stream of the caller stopped the program */
   readonly outputFailed?: boolean | undefined;
+  /** True when an error of the input stream stopped the program */
+  readonly inputFailed?: boolean | undefined;
   /** True when the exit code is an answer of the program, and no fault */
   readonly answer?: boolean | undefined;
   /** The error that kept the program from starting, or from ending */
@@ -71,14 +96,23 @@ export interface CommandEnd {
 
 /** The span of one command */
 export interface CommandSpan {
-  /** The variables `TRACEPARENT` and `TRACESTATE` for the environment of the child. It is empty when no span is active. */
+  /**
+   * The variables `TRACEPARENT` and `TRACESTATE` for the environment of the child. It is empty when no span is active.
+   *
+   * Deprecated: each value is a text. In a later version, a value can be undefined, which removes the variable of the host.
+   */
   readonly env: Readonly<Record<string, string>>;
   /** This method records the process id of the child. */
   started(pid: number | undefined): void;
   /** This method takes the next part of the error output. A failure writes its first line to the span, with no known secret. */
   stderr(part: Buffer | string): void;
-  /** This method ends the span. A second call does nothing. */
+  /** This method ends the span and records the duration. A second call does nothing. */
   end(end: CommandEnd): void;
+  /**
+   * This method is for a program that the caller keeps. It ends the span at the start of `child`, and it records the duration
+   * and a log record at the end of `child`. The caller calls no other method.
+   */
+  kept(child: ChildProcess): void;
 }
 
 /** This function gives the base name of a program: the text after the last `/` or `\`. */
@@ -87,13 +121,37 @@ export function executableName(command: string): string {
   return name === undefined || name === "" ? command : name;
 }
 
-/** This function gives the variables `TRACEPARENT` and `TRACESTATE` of a span context (W3C Trace Context). */
+/**
+ * This function gives the variables `TRACEPARENT` and `TRACESTATE` of a span context (W3C Trace Context). A span with no
+ * trace state gives no `TRACESTATE`.
+ */
 export function traceEnv(span: SpanContext): Record<string, string> {
   const flags = (span.traceFlags & 0xff).toString(16).padStart(2, "0");
-  const env: Record<string, string> = { [TRACE_ENV.traceparent]: `00-${span.traceId}-${span.spanId}-${flags}` };
   const state = span.traceState?.serialize();
-  if (state !== undefined && state !== "") env[TRACE_ENV.tracestate] = state;
-  return env;
+  return { [TRACE_ENV.traceparent]: `00-${span.traceId}-${span.spanId}-${flags}`, ...(state === undefined || state === "" ? {} : { [TRACE_ENV.tracestate]: state }) };
+}
+
+/** This function gives the id of the trace of a `TRACEPARENT`: the second of its four parts. */
+const traceIdOf = (parent: string | undefined): string | undefined => parent?.split("-")[1];
+
+/**
+ * This function gives the environment of a child from its whole environment `env` (default: the environment of the host) and
+ * the trace variables of its span. A `TRACEPARENT` that the caller chose wins. The `TRACEPARENT` of the host is no choice: the
+ * host got it at its own start, so it is of another trace. The child does not get the `TRACESTATE` of the host, also when the
+ * caller chose a `TRACEPARENT` with no `TRACESTATE` of its own. A copy of the state of the host counts as its own only in the trace
+ * of the host.
+ */
+export function tracedEnv(env: NodeJS.ProcessEnv | undefined, trace: Readonly<Record<string, string>>): NodeJS.ProcessEnv | undefined {
+  const chosen = env?.[TRACE_ENV.traceparent];
+  const parent = process.env[TRACE_ENV.traceparent];
+  if (chosen !== undefined && chosen !== parent) {
+    const state = env?.[TRACE_ENV.tracestate];
+    // The state of the host is right for a new parent in the trace of the host
+    const own = state !== undefined && (state !== process.env[TRACE_ENV.tracestate] || traceIdOf(chosen) === traceIdOf(parent));
+    return own ? env : { ...env, [TRACE_ENV.tracestate]: undefined };
+  }
+  if (Object.keys(trace).length === 0) return env;
+  return { ...(env ?? process.env), [TRACE_ENV.tracestate]: undefined, ...trace };
 }
 
 /** This function gives the value of `error.type` of the end of a command, or undefined for a success or an answer. */
@@ -102,6 +160,7 @@ export function commandErrorType(end: CommandEnd): string | undefined {
   if (end.aborted === true) return "aborted";
   if (end.stoppedAtLimit === true) return "output_limit";
   if (end.outputFailed === true) return "output_error";
+  if (end.inputFailed === true) return "input_error";
   // After the causes of a stop: a program that did not end after SIGKILL has the cause of the stop and an error too
   if (end.startError !== undefined) {
     const code = (end.startError as { code?: unknown } | null)?.code;
@@ -127,39 +186,69 @@ export function startCommandSpan(command: string, secrets: CommandSecrets & { re
   const name = executableName(command);
   const given = secrets.operation;
   const operation = given !== undefined && OPERATION.test(given) ? given : subcommandOf(name, run.args ?? []);
-  const attributes = { [COMMAND_SPAN_ATTRIBUTES.executableName]: name, ...(operation === undefined ? {} : { [COMMAND_SPAN_ATTRIBUTES.operation]: operation }) };
+  const title = operation === undefined ? name : `${name} ${operation}`;
+  const attributes: Record<string, string> = { [COMMAND_SPAN_ATTRIBUTES.executableName]: name, ...(operation === undefined ? {} : { [COMMAND_SPAN_ATTRIBUTES.operation]: operation }) };
   const parent = context.active();
   const parentSpan = trace.getSpanContext(parent);
   const candidate = trace
     .getTracer(SHELL_TRACER_NAME)
-    .startSpan(operation === undefined ? name : `${name} ${operation}`, { kind: SpanKind.INTERNAL, attributes }, parent);
+    .startSpan(title, { kind: SpanKind.INTERNAL, attributes }, parent);
   const own = candidate.spanContext();
   // With no SDK, the API gives a span with no ids, or with the ids of its parent: that is no span
   const span: Span | undefined = isSpanContextValid(own) && own.spanId !== parentSpan?.spanId ? candidate : undefined;
   if (span === undefined) candidate.end();
   const carried = span !== undefined ? own : parentSpan !== undefined && isSpanContextValid(parentSpan) ? parentSpan : undefined;
   const errors = new OutputCollector(FAILURE_BYTES_MAX);
+  const start = performance.now();
   let ended = false;
+  /** This function records the duration of the command. */
+  const record = (errorType: string | undefined): void =>
+    histogramOf(COMMAND_DURATION).record((performance.now() - start) / 1000, errorType === undefined ? attributes : { ...attributes, [COMMAND_SPAN_ATTRIBUTES.errorType]: errorType });
+  const end = (fact: CommandEnd): void => {
+    if (ended) return;
+    ended = true;
+    const errorType = commandErrorType(fact);
+    record(errorType);
+    if (span === undefined) return;
+    if (fact.code !== null) span.setAttribute(COMMAND_SPAN_ATTRIBUTES.exitCode, fact.code);
+    if (typeof fact.signal === "string") span.setAttribute(COMMAND_SPAN_ATTRIBUTES.signal, fact.signal);
+    if (errorType !== undefined) {
+      span.setAttribute(COMMAND_SPAN_ATTRIBUTES.errorType, errorType);
+      const message = failureWords(fact.startError instanceof Error ? fact.startError.message : errors.text(), run);
+      span.setStatus({ code: SpanStatusCode.ERROR, ...(message === undefined ? {} : { message }) });
+    }
+    span.end();
+  };
+  const started = (pid: number | undefined): void => {
+    if (span !== undefined && pid !== undefined) span.setAttribute(COMMAND_SPAN_ATTRIBUTES.pid, pid);
+  };
   return {
     env: carried === undefined ? {} : traceEnv(carried),
-    started(pid) {
-      if (span !== undefined && pid !== undefined) span.setAttribute(COMMAND_SPAN_ATTRIBUTES.pid, pid);
-    },
+    started,
     stderr(part) {
       if (span !== undefined && !errors.truncated) errors.add(typeof part === "string" ? Buffer.from(part) : part);
     },
-    end(end) {
-      if (ended || span === undefined) return;
-      ended = true;
-      if (end.code !== null) span.setAttribute(COMMAND_SPAN_ATTRIBUTES.exitCode, end.code);
-      if (typeof end.signal === "string") span.setAttribute(COMMAND_SPAN_ATTRIBUTES.signal, end.signal);
-      const errorType = commandErrorType(end);
-      if (errorType !== undefined) {
-        span.setAttribute(COMMAND_SPAN_ATTRIBUTES.errorType, errorType);
-        const message = failureWords(end.startError instanceof Error ? end.startError.message : errors.text(), run);
-        span.setStatus({ code: SpanStatusCode.ERROR, ...(message === undefined ? {} : { message }) });
+    end,
+    kept(child) {
+      const active = span === undefined ? parent : trace.setSpan(parent, span);
+      if (child.pid === undefined) {
+        (child as NodeJS.EventEmitter).once(errorMonitor, (error: Error) => {
+          end({ code: null, startError: error });
+          context.with(active, () => log.warn(`The program ${title} did not start`, { ...attributes, [COMMAND_SPAN_ATTRIBUTES.errorType]: errorTypeOf(error) }));
+        });
+        return;
       }
-      span.end();
+      started(child.pid);
+      ended = true;
+      span?.end();
+      child.once("exit", (code, signal) => {
+        const errorType = commandErrorType({ code, signal });
+        record(errorType);
+        const facts: Record<string, string | number | boolean> = { ...attributes, [COMMAND_SPAN_ATTRIBUTES.pid]: child.pid!, ...(code === null ? {} : { [COMMAND_SPAN_ATTRIBUTES.exitCode]: code }) };
+        if (signal !== null) facts[COMMAND_SPAN_ATTRIBUTES.signal] = signal;
+        if (errorType !== undefined) facts[COMMAND_SPAN_ATTRIBUTES.errorType] = errorType;
+        context.with(active, () => log.info(`The program ${title} ended`, facts));
+      });
     },
   };
 }

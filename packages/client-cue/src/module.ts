@@ -77,7 +77,7 @@ const cueAddProcedure = createProcedure()
   .output(CueAddOutputSchema)
   .meta({
     description: "Add a feature to dependencies.json",
-    calls: ["fs.exists", "fs.read", "fs.write"],
+    calls: ["fs.read", "fs.write"],
     // It writes dependencies.json again with only `$schema` and `dependencies`. Other fields go.
     effects: { reads: ["fs"], writes: ["fs"], idempotent: true },
     fsRoot: CUE_IN_A_ROOT,
@@ -96,7 +96,7 @@ const cueRemoveProcedure = createProcedure()
   .output(CueRemoveOutputSchema)
   .meta({
     description: "Remove a feature from dependencies.json",
-    calls: ["fs.exists", "fs.read", "fs.write"],
+    calls: ["fs.read", "fs.write"],
     effects: { reads: ["fs"], writes: ["fs"], idempotent: true },
     fsRoot: CUE_IN_A_ROOT,
     args: ["feature"],
@@ -134,7 +134,7 @@ const cueValidateProcedure = createProcedure()
   .output(CueValidateOutputSchema)
   .meta({
     description: "Validate dependencies.json",
-    calls: ["fs.exists", "fs.read"],
+    calls: ["fs.read"],
     effects: { reads: ["fs"], writes: [] },
     fsRoot: CUE_IN_A_ROOT,
     args: [],

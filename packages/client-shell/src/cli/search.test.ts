@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { CommandOutcome } from "../command/outcome.js";
 import { findProgram, programCandidates, ProgramMissingError, programNotFound, requireProgram, type ProgramSpec } from "./index.js";
 
 const SPEC: ProgramSpec = {
@@ -48,6 +49,14 @@ describe("the program search", () => {
   });
 
   it("tells a start that failed because the program is not there from other failures", () => {
+    expect(programNotFound({ errorCode: "ENOENT" })).toBe(true);
+    expect(programNotFound({ errorCode: "EACCES" })).toBe(false);
+    // A code wins over the words
+    const written: CommandOutcome & { exitCode: number; stdout: string; stderr: string } = { errorCode: "EACCES", exitCode: 1, stdout: "", stderr: "spawn engine ENOENT" };
+    expect(programNotFound(written)).toBe(false);
+  });
+
+  it("reads the words of a result with no code (deprecated)", () => {
     expect(programNotFound({ exitCode: 1, stdout: "", stderr: "spawn engine ENOENT\n" })).toBe(true);
     expect(programNotFound({ exitCode: 1, stdout: "x", stderr: "spawn engine ENOENT" })).toBe(false);
     expect(programNotFound({ exitCode: 2, stdout: "", stderr: "spawn engine ENOENT" })).toBe(false);
