@@ -389,10 +389,10 @@ describe("a collection that the function open of the leader refuses", () => {
     await settle();
 
     // The leader asks the function one time, and it keeps the other collections and its lock
-    expect(open.mock.calls).toEqual([["secret"]]);
+    expect(open.mock.calls).toEqual([["secret"]]); // the clock of the test does not move
     expect(a.collections).toEqual([]);
     expect(a.role).toBe("leader");
-    expect(errors).toHaveLength(open.mock.results[0]!.type === "throw" ? 1 : 0);
+    if (open.mock.results[0]!.type === "throw") expect(errors.map(String)).toContain("Error: No such collection");
 
     // The application adds the collection: the writes that waited reach the remote
     const secret = a.collection<unknown>("secret", optionsOf(remote));

@@ -163,20 +163,18 @@ describe("mergeFn gets the remote value that the queued write changed (CLI-109)"
     await hybrid.close();
   });
 
-  it("without capture, the storage keeps no remote values in memory: the base comes from the local copy", async () => {
-    const server = await serverWith(item("a", 1, "1"), item("b", 2, "1"));
-    const hybrid = hybridOf(server, { conflictResolution: "merge", mergeFn: recordingMerge().mergeFn });
-    await hybrid.syncFromRemote();
-    expect((hybrid as unknown as { baseValues: Map<string, unknown> }).baseValues.size).toBe(0);
-    await hybrid.close();
-  });
-
-  it("with capture, the storage keeps the remote value of each id that a sync reads", async () => {
+  it.each(["none", "observe"] as const)("with capture %s, the base of a write is the remote value that the last sync read", async (capture) => {
     const server = await serverWith(item("a", 1, "1"), item("b", 2, "1"));
     const local = new InMemoryStorage<Item>({ versionOf });
-    const hybrid = hybridOf(server, { conflictResolution: "merge", mergeFn: recordingMerge().mergeFn, local, capture: "observe" });
+    const { mergeFn, calls } = recordingMerge();
+    const hybrid = hybridOf(server, { conflictResolution: "merge", mergeFn, local, capture });
     await hybrid.syncFromRemote();
-    expect((hybrid as unknown as { baseValues: Map<string, unknown> }).baseValues.size).toBe(2);
+    // With capture, the local copy has the new value already when the storage gets the write
+    await (capture === "observe" ? local : hybrid).set("b", item("b", 7, "L"));
+    await server.set("b", item("b", 4, "2"));
+    await hybrid.syncToRemote();
+    expect(calls).toEqual([[item("b", 7, "L"), item("b", 4, "2"), item("b", 2, "1")]]);
+    expect(await server.get("b")).toEqual(item("b", 9, "M"));
     await hybrid.close();
   });
 

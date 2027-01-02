@@ -1,5 +1,5 @@
 /**
- * The push feed of the remote changes of a `HybridStorage` (roadmap CLI-21, CLI-15).
+ * The push feed of the remote changes of a `HybridStorage`.
  *
  * A `RemoteChangeFeed` pushes the deltas of the remote. When the `since` of a delta is the cursor
  * of the storage, the storage applies the delta without a read. A gap, a lost event or a new
@@ -36,7 +36,7 @@ export interface RemoteChanges<T> extends StorageChanges<T> {
   readonly since?: string | undefined;
   /** The origin of the writes of the delta, when one origin made all of them. */
   readonly origin?: string | undefined;
-  /** The version of each changed item, when the publisher knows it (roadmap CLI-77). */
+  /** The version of each changed item, when the publisher knows it. */
   readonly versions?: ReadonlyArray<{ readonly id: string; readonly version: string }> | undefined;
   /**
    * The other fields of the change event of the delta, for example a `traceparent`.
@@ -46,7 +46,7 @@ export interface RemoteChanges<T> extends StorageChanges<T> {
 }
 
 /**
- * A hint of the remote (roadmap CLI-15): the ids that changed between two versions, without their
+ * A hint of the remote: the ids that changed between two versions, without their
  * values. A value reaches a subscriber only through a read, with the checks of a read.
  */
 export interface RemoteChangeHint {
@@ -60,10 +60,10 @@ export interface RemoteChangeHint {
   readonly deleted: readonly string[];
   /** The origin of the writes, when one origin made all of them. */
   readonly origin?: string | undefined;
-  /** The version of each changed item, when the publisher knows it (roadmap CLI-77). */
+  /** The version of each changed item, when the publisher knows it. */
   readonly versions?: ReadonlyArray<{ readonly id: string; readonly version: string }> | undefined;
   /**
-   * True: the publisher cannot tell what changed (roadmap CLI-77). The listener reads the remote in
+   * True: the publisher cannot tell what changed. The listener reads the remote in
    * full: `HybridStorage` does a full pull.
    */
   readonly reset?: boolean | undefined;
@@ -96,7 +96,7 @@ export interface RemoteChangeListener<T> {
   onError?(error: unknown): void;
 }
 
-/** A push feed of the changes of a remote storage (roadmap CLI-21). */
+/** A push feed of the changes of a remote storage. */
 export interface RemoteChangeFeed<T> {
   /**
    * This method starts to push the changes to a listener. Each new subscription calls `onGap()`
@@ -219,7 +219,7 @@ function eventOf<T>(data: unknown): { readonly changes: RemoteChanges<T> } | { r
 }
 
 /**
- * The push feed of the change events of the core collection procedures (roadmap CLI-15). It
+ * The push feed of the change events of the core collection procedures. It
  * subscribes to the topic `collections.<name>` with `events.subscribe`. The delivery of the events
  * is at most once, so the feed treats them as hints:
  *

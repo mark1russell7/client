@@ -4,7 +4,8 @@
  *
  * - `before`: the local copy has no `getIds()`, so the pull reads each local entry, and the local
  *   copy copies each value (`structuredClone`). Each pull did this before `getIds()`.
- * - `after`: the local copy is an `InMemoryStorage` with `getIds()`. The pull reads only the ids.
+ * - `after`: the local copy is an `InMemoryStorage` with `getIds()`. The pull lists the ids without a
+ *   copy of the values. It still gets each local item that it compares with its remote item.
  * - `versions`: as `after`, with `versionOf`. The storage knows the version of each local item, so
  *   the pull reads no local item.
  *

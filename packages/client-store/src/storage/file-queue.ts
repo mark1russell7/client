@@ -1,5 +1,5 @@
 /**
- * A queue store in a JSON Lines file, for Node (roadmap R28).
+ * A queue store in a JSON Lines file, for Node.
  *
  * This module is the entry `@procedures/store/file-queue`. It uses `node:fs`, so the root of the
  * package does not import it.

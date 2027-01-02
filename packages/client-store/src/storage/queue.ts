@@ -1,5 +1,5 @@
 /**
- * The queue of `HybridStorage` and the store that keeps it (roadmap R28).
+ * The queue of `HybridStorage` and the store that keeps it.
  *
  * A write that waits for the remote is a `QueuedOperation`. The storage keeps the queue in
  * memory and writes each change to a `QueueStore` before it acknowledges the write. A new storage
@@ -9,7 +9,7 @@
  *   same instance loads its queue, so the tests can simulate a restart.
  * - `FileQueueStore` keeps the queue in a JSON Lines file. It is in `@procedures/store/file-queue`,
  *   because it uses `node:fs`. The root of the package stays usable in a browser.
- * - `IndexedDbQueueStore` keeps the queue in IndexedDB, for a browser (roadmap R45). It is in
+ * - `IndexedDbQueueStore` keeps the queue in IndexedDB, for a browser. It is in
  *   `@procedures/store/indexeddb`, and it implements the four methods of `QueueStore` on one
  *   object store.
  */
@@ -32,7 +32,7 @@ export interface QueuedOperation {
    */
   base?: Array<[string, string | null]>;
   /**
-   * The remote value at the version of `base`, for each id with a known value (roadmap CLI-109). `null`: the remote had
+   * The remote value at the version of `base`, for each id with a known value. `null`: the remote had
    * no item. Only a storage with `versionOf` and the policy `merge` writes it, and `mergeFn` gets it as the base of a
    * three-way merge. An operation from before this field loads, and its merge gets no base.
    */
@@ -40,7 +40,7 @@ export interface QueuedOperation {
 }
 
 /**
- * The store that keeps the queue of a `HybridStorage` (roadmap R28). The storage calls the
+ * The store that keeps the queue of a `HybridStorage`. The storage calls the
  * methods one at a time, in the order of the changes.
  */
 export interface QueueStore {
@@ -139,7 +139,7 @@ export function withoutId(op: QueuedOperation, id: string): QueuedOperation | un
 }
 
 /**
- * The operations of one id each that a batch holds, in its order, with the base version of each id (roadmap CLI-108).
+ * The operations of one id each that a batch holds, in its order, with the base version of each id.
  * A set, a delete and a clear give an array of the operation itself.
  */
 export function singlesOf(op: QueuedOperation): QueuedOperation[] {
@@ -163,7 +163,7 @@ export function singlesOf(op: QueuedOperation): QueuedOperation[] {
 
 /**
  * This function cuts a batch into batches of consecutive ids within the caps, in its order, with the base version of
- * each id (roadmap CLI-121). The size of a chunk is the UTF-8 bytes of the JSON texts of its entries with the commas
+ * each id. The size of a chunk is the UTF-8 bytes of the JSON texts of its entries with the commas
  * between them. An entry over `maxBytes` goes in a chunk alone. A set, a delete and a clear give an array of the operation itself.
  */
 export function chunksOf(op: QueuedOperation, maxItems: number, maxBytes: number): QueuedOperation[] {
