@@ -10,7 +10,7 @@
  * - `--slow <ms>` is the flip test of the gate: each message gets to its reader later by that time.
  *
  * At a top rung, a computer can be too slow. The child then prints `{"skipped": <reason>}`, and `freshRun` skips the case.
- * At each other rung, the same fault is an error.
+ * A lost write and a second session of a query are an error at each rung.
  *
  * The strategy `local` has its readers in the server process, because it is a call in process.
  */
@@ -21,7 +21,7 @@ import { parseArgs } from "node:util";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { median } from "@mark1russell7/rigor-statistics";
 import { memoryLiveSource } from "../src/contract/live/source.js";
-import { isTop, LIMIT_MS, parseCase, rateOf, ROWS, writesFor, writesOf } from "./live-cases.js";
+import { isTop, LIMIT_MS, parseCase, rateOf, ROWS, slowReason, writesFor, writesOf } from "./live-cases.js";
 import { machineMs, openQueries, registryOf, serve } from "./live-rig.js";
 import type { FromReaders, ToReaders } from "./live-readers.js";
 
@@ -37,9 +37,8 @@ if (!(seconds > 0) || !(slowMs >= 0)) throw new RangeError("--seconds is more th
 const gc = (globalThis as { gc?: () => void }).gc;
 if (gc === undefined) throw new Error("this process needs --expose-gc");
 
-/** This function ends a child whose computer is too slow for the case. */
+/** This function ends a child whose computer is too slow for a top rung. */
 function tooSlow(reason: string): Promise<never> {
-  if (!isTop(id)) throw new Error(`${id}: ${reason}`);
   return new Promise(() => void process.stdout.write(`${JSON.stringify({ skipped: reason })}\n`, () => process.exit(0)));
 }
 
@@ -128,12 +127,8 @@ while (read.delays.slice(ROWS).includes(null) && machineMs() < until) {
 }
 const delays = read.delays.slice(ROWS);
 readers.close();
-const lost = delays.filter((delay) => delay === null).length;
-if (lost > 0) await tooSlow(`${lost} of ${delays.length} writes did not get to each query`);
-if (read.sessions !== open) await tooSlow(`${open} queries opened ${read.sessions} sessions`);
-// A queue that grows has no steady delay, so its law has no meaning
-const end = median(delays.slice(-Math.ceil(delays.length / 4)) as number[]);
-if (isTop(id) && end > LIMIT_MS) await tooSlow(`the median delay at the end of the window is ${Math.round(end)} ms, so the messages wait in a queue that grows`);
+const reason = slowReason(id, { delays, sessions: read.sessions });
+if (reason !== undefined) await tooSlow(reason);
 
 const line = { ms: median(delays as number[]), hash: canonicalHash(source.rows().map(({ id: row, values: { n } }) => [row, n])), delays, cpuMsPerSecond: (cpu.user + cpu.system) / 1_000 / windowSeconds, bytes };
 process.stdout.write(`${JSON.stringify(line)}\n`, () => process.exit(0));
