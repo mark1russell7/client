@@ -80,7 +80,8 @@ describe("askGit in a damaged repository", () => {
     // A linked worktree whose admin folder is gone
     mkdirSync(join(base, "tree"));
     writeFileSync(join(base, "tree", ".git"), `gitdir: ${join(base, "gone", "worktrees", "tree")}\n`);
-    expect(damaged(await askGit(["remote"], { cwd: join(base, "tree") }))).toMatch(/not a git repository/);
+    // A newer git has other words for it
+    expect(damaged(await askGit(["remote"], { cwd: join(base, "tree") }))).toMatch(/not a git repository|gitfile does not point to a valid repository/);
     expect((await capture.logRecords()).length).toBe(4);
   });
 

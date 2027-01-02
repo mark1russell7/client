@@ -251,6 +251,14 @@ describe("the program store procedures", () => {
     expect(await client.exec(["procedure", "sync"], {})).toMatchObject({ pushed: 0, conflicts: [] });
   });
 
+  it("a bad record of a path with a dot in a segment keeps that path in the conflict", async () => {
+    const storage = new InMemoryStorage<StoredProgram>({ versionOf: storedProgramVersion });
+    await storage.set("s.v1%2E0", { key: "s.v1%2E0" } as unknown as StoredProgram);
+    const { client } = startProcess(new CollectionProgramStore(storage));
+    const result = await client.exec<{ conflicts: unknown[] }>(["procedure", "load"], { all: true });
+    expect(result.conflicts).toEqual([{ path: ["s", "v1.0"], reason: expect.stringContaining("cannot read") as string }]);
+  });
+
   it("a second loaded copy of the package sees the attached store", async () => {
     const registry = new ProcedureRegistry();
     const store = new MemoryProgramStore();

@@ -5,11 +5,13 @@
  * for static type checking on clients.
  */
 
+import { pathToKey } from "@procedures/client";
 import type { ProcedureInfo } from "../types.js";
 
 /**
  * This function gives the text of a declaration file: the interface `Procedures`. Each key is the exact path of a procedure with
- * dots, for example `"users.getUser"`, so no name changes and no two paths share a name.
+ * dots, for example `"users.getUser"`, so no name changes and no two paths share a name. A dot in a segment is `%2E`, as in the
+ * name of the method.
  *
  * @example
  * ```typescript
@@ -29,7 +31,7 @@ export function generateTypeScript(procedures: ProcedureInfo[]): string {
     // The end of a comment in a description does not end the comment of the declaration
     if (proc.description) lines.push(`  /** ${proc.description.replaceAll("*/", "*\\/")} */`);
     // The types come from the JSON Schemas. A procedure without one has `unknown`
-    lines.push(`  ${JSON.stringify(proc.path.join("."))}: {`);
+    lines.push(`  ${JSON.stringify(pathToKey(proc.path))}: {`);
     lines.push(`    path: ${JSON.stringify(proc.path)};`);
     lines.push(`    input: ${jsonSchemaToTs(proc.inputSchema, "    ")};`);
     lines.push(`    output: ${jsonSchemaToTs(proc.outputSchema, "    ")};`);

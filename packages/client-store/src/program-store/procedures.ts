@@ -149,7 +149,7 @@ async function definePrograms(ctx: ProcedureContext, store: ProgramStore, progra
 /** The records that the store cannot read, as conflicts: a load cannot define them. */
 async function badConflicts(store: ProgramStore, prefix?: string): Promise<Conflict[]> {
   const bad = (await store.badRecords?.(prefix)) ?? [];
-  return bad.map(({ key, reason }) => ({ path: key.split("."), reason: `The store cannot read this record: ${reason}` }));
+  return bad.map(({ key, reason }) => ({ path: keyToPath(key), reason: `The store cannot read this record: ${reason}` }));
 }
 
 // =============================================================================
@@ -403,7 +403,7 @@ export const procedureSyncProcedure: AnyProcedure = createProcedure()
       const result = await definePrograms(ctx, store, toPull);
       pulled = result.loaded;
       const named = new Set(conflicts.map((conflict) => pathToKey(conflict.path)));
-      const bad = (await badConflicts(store)).filter((conflict) => !named.has(conflict.path.join(".")));
+      const bad = (await badConflicts(store)).filter((conflict) => !named.has(pathToKey(conflict.path)));
       conflicts.push(...result.conflicts, ...bad);
     }
     return { pushed, pulled, conflicts, message: `Sync ${direction}: pushed ${pushed}, pulled ${pulled}` };

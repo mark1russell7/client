@@ -59,6 +59,11 @@ describe("generateTypeScript", () => {
     expect(keys).toEqual(paths.map((path) => path.join(".")));
   });
 
+  it("gives two keys for two paths that differ only in the place of a dot", () => {
+    const text = generateTypeScript([{ path: ["a.b", "c"] }, { path: ["a", "b.c"] }]);
+    expect([...text.matchAll(/^ {2}"([^"]+)": \{$/gm)].map((match) => match[1])).toEqual(["a%2Eb.c", "a.b%2Ec"]);
+  });
+
   it("keeps the comment of a description closed at its own end", () => {
     const text = generateTypeScript([{ path: ["files", "glob"], description: "Find src/*/index.ts" }]);
     expect(text).toContain("/** Find src/*\\/index.ts */");
