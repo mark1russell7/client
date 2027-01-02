@@ -324,6 +324,8 @@ const stamp = (r: ScheduledRun): string => `${r.created_at.slice(0, 16).replace(
  * until `MISSING_PERIODS` periods after it. An older workflow file or an older run does not change this. `workflowUrl` is the page of the runs of the workflow.
  * - `green` is the newest green run of any event. A push deploy after the last scheduled run keeps the site fresh, so it counts as a run.
  * - `state` is the state of the workflow. A state other than "active" (for example disabled_inactivity) stops the schedule: a problem at once.
+ * - The order is the state, then the missing periods, then the red runs. A schedule that stopped stays stopped after the repair of its
+ *   last red run, so the red run is not the problem to name.
  */
 export function scheduleProblem(w: {
   readonly repo: string;
@@ -338,29 +340,6 @@ export function scheduleProblem(w: {
   readonly green?: GreenRun | null | undefined;
   readonly state?: string | undefined;
 }): ScheduleProblem | null {
-  const done = w.runs.find((r) => r.status === "completed");
-  const streak = redStreak(w.runs);
-  if (done && streak.length >= RED_STREAK_MIN) {
-    // The key holds the newest run, so a third red run gives a new problem.
-    return {
-      kind: "red-streak",
-      key: `red-streak:${w.repo}:${done.id}`,
-      url: done.html_url,
-      since: streak.at(-1)?.created_at ?? done.created_at,
-      text: `${w.repo} ${w.name}: ${streak.length} scheduled runs in a row are red. The newest of ${stamp(done)} is ${done.conclusion}. Runs, newest first: ${streak.map((r) => `${stamp(r)} ${r.html_url}`).join(", ")}.`,
-    };
-  }
-  if (done && done.conclusion && RED_CONCLUSIONS.includes(done.conclusion)) {
-    const when = `${done.created_at.slice(0, 16).replace("T", " ")} UTC`;
-    return {
-      kind: "red",
-      key: `red:${w.repo}:${done.id}`,
-      url: done.html_url,
-      text: done.event === "workflow_dispatch"
-        ? `${w.repo} ${w.name}: the run of ${when} is red (${done.conclusion}). It was started by hand because GitHub made no scheduled run in its period.`
-        : `${w.repo} ${w.name}: the scheduled run of ${when} is red (${done.conclusion}).`,
-    };
-  }
   if (w.state !== undefined && w.state !== "active") {
     return {
       kind: "schedule-off",
@@ -369,6 +348,14 @@ export function scheduleProblem(w: {
       text: `${w.repo} ${w.name}: GitHub turned the workflow off (${w.state}), so its schedule makes no run.`,
     };
   }
+  return missingProblem(w) ?? redProblem(w);
+}
+
+/** The input of `scheduleProblem`. */
+type ScheduledWorkflow = Parameters<typeof scheduleProblem>[0];
+
+/** This function gives the problem of a schedule whose newest run is too old, or `null`. */
+function missingProblem(w: ScheduledWorkflow): ScheduleProblem | null {
   const period = cronPeriodMs(w.crons);
   if (period === null) return null;
   const lastRun = w.runs[0] ? Date.parse(w.runs[0].created_at) : undefined;
@@ -393,6 +380,35 @@ export function scheduleProblem(w: {
     newest,
   };
 }
+
+/** This function gives the problem of a schedule whose newest completed runs are red, or `null`. */
+function redProblem(w: ScheduledWorkflow): ScheduleProblem | null {
+  const done = w.runs.find((r) => r.status === "completed");
+  const streak = redStreak(w.runs);
+  if (done && streak.length >= RED_STREAK_MIN) {
+    // The key holds the newest run, so a third red run gives a new problem.
+    return {
+      kind: "red-streak",
+      key: `red-streak:${w.repo}:${done.id}`,
+      url: done.html_url,
+      since: streak.at(-1)?.created_at ?? done.created_at,
+      text: `${w.repo} ${w.name}: ${streak.length} scheduled runs in a row are red. The newest of ${stamp(done)} is ${done.conclusion}. Runs, newest first: ${streak.map((r) => `${stamp(r)} ${r.html_url}`).join(", ")}.`,
+    };
+  }
+  if (done && done.conclusion && RED_CONCLUSIONS.includes(done.conclusion)) {
+    const when = `${done.created_at.slice(0, 16).replace("T", " ")} UTC`;
+    return {
+      kind: "red",
+      key: `red:${w.repo}:${done.id}`,
+      url: done.html_url,
+      text: done.event === "workflow_dispatch"
+        ? `${w.repo} ${w.name}: the run of ${when} is red (${done.conclusion}). It was started by hand because GitHub made no scheduled run in its period.`
+        : `${w.repo} ${w.name}: the scheduled run of ${when} is red (${done.conclusion}).`,
+    };
+  }
+  return null;
+}
+
 /**
  * This function gives the UTC times ("HH:MM") of the night runs of a workflow file that uses the shared action `nightly-tick`. Such a workflow has an hourly cron, but each day has one night run: the first tick after the time `after`.
  * The action itself starts a night run at the next tick when GitHub drops a tick. A step that calls the action from a

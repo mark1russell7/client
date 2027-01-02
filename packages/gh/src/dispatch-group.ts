@@ -2,13 +2,15 @@
  * `@procedures/gh/dispatch-group`: the concurrency group of a workflow before a dispatch starts a run.
  *
  * A concurrency group of GitHub Actions keeps one run that holds the group and one pending run. A newer pending run cancels
- * the older pending run. With `cancel-in-progress`, a new run also cancels the run that holds the group. Thus a tool reads the
- * group before it dispatches a workflow.
+ * the older pending run. With `cancel-in-progress`, a new run also cancels the run that holds the group. With `queue: max`, the
+ * group keeps up to 100 pending runs, and a new run cancels none of them. Thus a tool reads the group before it dispatches a workflow.
  *
  * - `dispatchGroups` takes the reader of an expression, and gives the functions that need it. `evaluateExpression` of
  *   `@mark1russell7/conventions` is such a reader. This entry does not import it, so a tool with no dispatch does not load it.
  * - The functions compare the group of the new run with the group of each active run. They read no API: the caller gives the runs.
  */
+
+import { fieldOf } from "@mark1russell7/optional/read";
 
 /** The event of each run that a dispatch starts. */
 export const DISPATCH_EVENT = "workflow_dispatch";
@@ -32,6 +34,8 @@ export interface GroupConcurrency {
   readonly group: string;
   /** The value of `cancel-in-progress`: true, false or the text of an expression. */
   readonly cancelInProgress: boolean | string;
+  /** The value of `queue`. With `max`, the group keeps its pending runs. Absent, or `single`: a newer run replaces the pending run. */
+  readonly queue?: string;
 }
 
 /** An active run of the workflow, from the runs API of GitHub. */
@@ -57,8 +61,11 @@ export interface DispatchSide {
 export type GroupVerdict =
   /** The new run cancels no run and waits for no run. */
   | { readonly kind: "free"; readonly reason: string }
-  /** The new run waits as the pending run of the group, behind the runs that hold it. */
-  | { readonly kind: "waits"; readonly behind: readonly GroupRun[]; readonly group: string }
+  /**
+   * The new run waits as a pending run of the group, behind the runs that hold it. With `queue: "max"`, `behind` also has the pending
+   * runs, which come first, and no newer run replaces the new run.
+   */
+  | { readonly kind: "waits"; readonly behind: readonly GroupRun[]; readonly group: string; readonly queue?: "max" }
   /** The new run cancels `runs`. `behind` has the runs of the group that it does not cancel: the new run waits behind them. */
   | { readonly kind: "cancels"; readonly runs: readonly GroupRun[]; readonly behind: readonly GroupRun[]; readonly group: string; readonly reason: string }
   /** The reader cannot tell if the new run shares the group with these runs, or if it cancels them. */
@@ -118,7 +125,8 @@ export interface DispatchGroups {
   readonly cancelsInProgress: (concurrency: GroupConcurrency) => boolean | undefined;
   /**
    * This function gives the verdict on a dispatch from the `concurrency` of the workflow and its runs. The new run cancels a
-   * pending run of the same group. It cancels a run that holds the group only when `cancel-in-progress` is true on a dispatch.
+   * pending run of the same group, but not in a group with `queue: max`. It cancels a run that holds the group only when
+   * `cancel-in-progress` is true on a dispatch.
    */
   readonly dispatchVerdict: (concurrency: GroupConcurrency | null, side: DispatchSide, runs: readonly GroupRun[]) => GroupVerdict;
   /** This function tells if the verdict needs the commit of the new run: the group depends on the commit on a dispatch. */
@@ -176,12 +184,19 @@ export function dispatchGroups(evaluate: GroupExpressionReader): DispatchGroups 
     const pending = same.filter((run) => run.status === "pending");
     const holding = same.filter((run) => run.status !== "pending");
     const cancel = cancelsInProgress(concurrency);
-    if (pending.length > 0 || (holding.length > 0 && cancel === true)) {
+    const { queue = "single" } = concurrency;
+    if (pending.length > 0 && cancel !== true && queue !== "single" && queue !== "max") {
+      return { kind: "unknown", runs: pending, group, reason: "the reader does not know the value of queue, so it cannot tell if the group keeps its pending runs" };
+    }
+    // GitHub does not permit queue: max together with cancel-in-progress, so cancel-in-progress decides.
+    const keeps = queue === "max" && cancel !== true;
+    if ((!keeps && pending.length > 0) || (holding.length > 0 && cancel === true)) {
       const reason = pending.length > 0 ? "a new run of a group replaces its pending run" : "the group has cancel-in-progress on a dispatch";
       return { kind: "cancels", runs: [...pending, ...(cancel === true ? holding : [])], behind: cancel === true ? [] : holding, group, reason };
     }
     if (holding.length > 0 && cancel === undefined) return { kind: "unknown", runs: holding, group, reason: "an expression gives cancel-in-progress, and the reader cannot tell its value on a dispatch" };
     if (unsure.length > 0) return { kind: "unknown", runs: unsure, group, reason: "the group depends on an input or a context that the runs API does not give" };
+    if (keeps && same.length > 0) return { kind: "waits", behind: [...pending, ...holding], group, queue: "max" };
     if (holding.length > 0) return { kind: "waits", behind: holding, group };
     return { kind: "free", reason: active.length === 0 ? "no run of the workflow is active" : "no active run shares the group" };
   };
@@ -198,10 +213,11 @@ export function dispatchGroups(evaluate: GroupExpressionReader): DispatchGroups 
  *
  * - A newer run of the group cancels the pending run, and the inputs of the dispatch are then lost with no error.
  * - A dispatch with no input loses nothing: the run that replaces it has the same defaults.
+ * - A group with `queue: max` keeps its pending runs, so there is no risk.
  * - `pending: true` accepts the risk.
  */
 export function pendingInputsRisk(verdict: GroupVerdict | null, inputs: readonly string[], pending = false): GroupRun | null {
-  if (pending || inputs.length === 0 || verdict?.kind !== "waits") return null;
+  if (pending || inputs.length === 0 || verdict?.kind !== "waits" || verdict.queue === "max") return null;
   return verdict.behind.at(-1) ?? null;
 }
 
@@ -271,7 +287,12 @@ export interface WorkflowGroups {
   readonly jobGroups: readonly string[];
 }
 
-/** This function gives the groups of a parsed workflow file. */
-export function workflowGroups(workflow: GroupWorkflow): WorkflowGroups {
-  return { concurrency: workflow.concurrency, jobGroups: workflow.jobs.filter((job) => job.concurrency !== null).map((job) => job.id) };
+/**
+ * This function gives the groups of a parsed workflow file. `document` is the plain YAML document of the same file. The reader of the
+ * conventions does not give `concurrency.queue`, so the function takes it from the document.
+ */
+export function workflowGroups(workflow: GroupWorkflow, document?: unknown): WorkflowGroups {
+  const queue = fieldOf(fieldOf(document, "concurrency"), "queue");
+  const concurrency = workflow.concurrency === null || queue === undefined || queue === null ? workflow.concurrency : { ...workflow.concurrency, queue: String(queue) };
+  return { concurrency, jobGroups: workflow.jobs.filter((job) => job.concurrency !== null).map((job) => job.id) };
 }

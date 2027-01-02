@@ -871,7 +871,7 @@ const procedures: AnyProcedure[] = [
       cancels: z.array(groupRun).describe("The runs that a dispatch cancels"),
       behind: z.array(groupRun).describe("The runs that a dispatch waits for"),
       unsure: z.array(groupRun).describe("The active runs that the reader cannot place"),
-      waitFirst: groupRun.optional().describe("The run to wait for before a dispatch with inputs. A newer run replaces a waiting run, and its inputs are lost"),
+      waitFirst: groupRun.optional().describe("The run to wait for before a dispatch with inputs. A newer run replaces a waiting run, and its inputs are lost. Absent for a group with queue: max, which keeps its waiting runs"),
       complete: z.boolean().describe("False when a status has more active runs than one page"),
     }),
     READS,
@@ -894,7 +894,7 @@ const procedures: AnyProcedure[] = [
       crons: z.array(z.string()).describe("The cron lines of now. An empty list means no schedule"),
       since: z.string().optional().describe("The time of the commit that last changed the cron lines"),
       periodMs: z.number().optional().describe("The largest gap between two times of the cron lines, in milliseconds"),
-      next: z.string().optional().describe("The next time of the cron lines"),
+      next: z.string().optional().describe("The next time of the cron lines (absent for a workflow that is not active)"),
       record: z
         .object({
           slots: z.number().describe("The periods whose grace passed"),

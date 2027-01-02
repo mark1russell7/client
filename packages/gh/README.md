@@ -467,9 +467,9 @@ const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name
 
 | Entry | What it gives |
 |---|---|
-| `@procedures/gh/dispatch-group` | `dispatchGroups` tells which runs a start cancels or waits for. It takes the expression reader of `@mark1russell7/conventions`. |
+| `@procedures/gh/dispatch-group` | `dispatchGroups` tells which runs a start cancels or waits for. A group with `queue: max` keeps its waiting runs, so a start there cancels none of them. It takes the expression reader of `@mark1russell7/conventions`. |
 | `@procedures/gh/workflow-rules` | `pathFilterFaults`, `lockFilterFaults` and `paidRunFaults` read the text of a workflow. `filterMatches` reads the path patterns of GitHub. |
-| `@procedures/gh/scheduled-runs` | `cronTimes` gives the times of cron lines. `schedulePeriods` and `dropRecord` count the periods that GitHub dropped. `scheduleProblem` reads the newest runs. |
+| `@procedures/gh/scheduled-runs` | `cronTimes` gives the times of cron lines. `schedulePeriods` and `dropRecord` count the periods that GitHub dropped. `scheduleProblem` names the first problem: a workflow that is off, then missing periods, then red runs. |
 | `@procedures/gh/cron-history` | `cronVersions` reads the cron lines of many files at each time of the past. `cronSlots` gives the times of each version. |
 | `@procedures/gh/head-minutes` | `headMinutes` counts the minutes of the cancelled runs, and of the green runs on a head that a later push replaced. `readHeads` stops when the search has more than the 1,000 pull requests that GitHub gives. |
 | `@procedures/gh/run-change` | `changeOfRun` gives the pull request and the start of the diff of a run. `liveBodyOf` reads the body that the pull request has at this time. |
