@@ -4,7 +4,7 @@
  * the lines of another member out. A merge kept the other side of a third member, and a fourth member is not in the join.
  */
 
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
@@ -280,6 +280,14 @@ describe("git.join.check", () => {
     commit("start", files);
   }
 
+  /** This function commits a program mode. git writes it to the index, so a file system with no such mode has the same result. */
+  function setMode(path: string): void {
+    git(repos.repo, "update-index", "--chmod=+x", path);
+    git(repos.repo, "commit", "-q", "-m", "mode");
+    // The file on the disk gets the mode too, so the next checkout finds no change
+    git(repos.repo, "checkout", "-q", "--", path);
+  }
+
   /** This function joins a member, but each path keeps the state of the other side, as a wrong decision at a conflict does. */
   function joinButKeep(name: string, ...paths: readonly string[]): void {
     git(repos.repo, "checkout", "-q", "-b", "joined", "main");
@@ -292,8 +300,7 @@ describe("git.join.check", () => {
   it("holds each change with no line to compare that a merge dropped: a binary file, a short line, a mode, a deletion", async () => {
     start({ "logo.png": BEFORE, ".version": "22\n", "run.sh": text("run"), "old.ts": text("old"), "data.txt": text("data"), ".gitattributes": "data.txt -diff\n" });
     member("quiet", { "logo.png": AFTER, "new.png": AFTER + "new", ".version": "24\n", "old.ts": null, "data.txt": text("other"), "kept.ts": text("kept") });
-    chmodSync(join(repos.repo, "run.sh"), 0o755);
-    git(repos.repo, "commit", "-q", "-a", "-m", "mode");
+    setMode("run.sh");
     joinButKeep("quiet", "logo.png", "new.png", ".version", "run.sh", "old.ts", "data.txt");
     squash();
     const [found] = (await check({ members: [{ head: "quiet" }] })).members;
@@ -309,6 +316,42 @@ describe("git.join.check", () => {
     ]);
     expect(found?.holds).toHaveLength(6);
     expect(found?.holds[3]).toBe("new.png: the target does not have this file");
+  });
+
+  it("holds a small file that a merge dropped, also when other files have some of its lines or its content", async () => {
+    const small = `export default config;\n${lines(9, "small").join("\n")}\n`;
+    start({ "other.ts": "export default config;\n", "old/__init__.py": "", "logo.png": BEFORE, "few.ts": text("few") });
+    member("big", { "big.ts": lines(500, "big").join("\n"), "small.ts": small, "pkg/__init__.py": "", "copy.png": BEFORE, "few.ts": `${text("few")}export default config;\nconst extra = more(1);\n` });
+    joinButKeep("big", "small.ts", "pkg/__init__.py", "copy.png", "few.ts");
+    squash();
+    const [found] = (await check({ members: [{ head: "big" }] })).members;
+    expect(found?.share).toBeLessThan(0.1);
+    expect(found?.lost).toEqual([
+      { path: "copy.png", lost: "file" },
+      { path: "few.ts", lost: "content" },
+      { path: "pkg/__init__.py", lost: "file" },
+      { path: "small.ts", lost: "file" },
+    ]);
+  });
+
+  it("holds the mode of a file in which the merge combined the lines of two members", async () => {
+    start({ "run.sh": text("run") });
+    member("first", { "run.sh": text("run").replace("compute(1)", "first(1)") });
+    setMode("run.sh");
+    member("last", { "run.sh": text("run").replace("compute(28)", "last(28)") });
+    git(repos.repo, "checkout", "-q", "-b", "joined", "main");
+    git(repos.repo, "merge", "-q", "--no-ff", "-m", "join first", "first");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "last");
+    git(repos.repo, "update-index", "--chmod=-x", "run.sh");
+    git(repos.repo, "commit", "-q", "-m", "join last");
+    git(repos.repo, "checkout", "-q", "--", "run.sh");
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map(({ missing, lost }) => ({ missing, lost }))).toEqual([
+      { missing: 0, lost: [{ path: "run.sh", lost: "mode" }] },
+      { missing: 0, lost: [] },
+    ]);
+    expect(result.members[0]?.holds).toEqual(["run.sh: the target has another mode, and no later commit changed the mode of the member"]);
   });
 
   it("holds no later change: a commit that writes the file again, a move of a binary file, and a removal", async () => {
@@ -333,6 +376,23 @@ describe("git.join.check", () => {
       { lost: [], holds: [] },
       { lost: [], holds: [] },
     ]);
+  });
+
+  it("holds no later change of a file that a merge combined, and holds a combined file without the lines of the member", async () => {
+    const list = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const withLine = (at: number, line: string): string => `${list.with(at, line).join("\n")}\n`;
+    start({ "good.txt": withLine(0, "a"), "bad.txt": withLine(0, "a") });
+    member("first", { "good.txt": withLine(0, "a1"), "bad.txt": withLine(0, "a1") });
+    member("last", { "good.txt": withLine(7, "h1"), "bad.txt": withLine(7, "h1") });
+    joinOf("first");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "last");
+    // A person writes the wrong result of the merge: it has no line of the first member, and it is no side of the merge
+    writeFileSync(join(repos.repo, "bad.txt"), `${list.with(7, "h1").with(3, "d1").join("\n")}\n`);
+    git(repos.repo, "commit", "-q", "-a", "-m", "join last");
+    commit("write the lists again", { "good.txt": "x\ny\n", "bad.txt": "x\ny\n" });
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map((one) => one.lost)).toEqual([[{ path: "bad.txt", lost: "content" }], []]);
   });
 
   it("has the same answer with each configuration of the user that changes the output of git", async () => {

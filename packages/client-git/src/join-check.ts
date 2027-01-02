@@ -8,8 +8,8 @@
  * - The added lines of a member are the lines with `+` in the diff from its merge base to its head.
  * - A line is there when the target has the same text in the same file, or in another file (a move). The count and the place of
  *   the spaces do not count. A line with fewer than `LINE_CHARS` letters and digits does not count, because each file has such lines.
- * - The check also compares the state of each path. A binary file, a file with short lines, a mode or a deletion that a merge
- *   dropped is lost. A commit after the head of the member that changed the path is a later change, and no loss.
+ * - The check also compares the state of each path. A binary file, a small file, a file with short lines, a mode or a deletion
+ *   that a merge dropped is lost. A commit after the head of the member that changed the path is a later change, and no loss.
  * - The check sees text, not behavior. A line that a later change wrote in other words counts as missing. Thus a hold is a
  *   question for a reader, and not a proof of a loss. The check does not compare the lines that the member removed from a file
  *   in which it also added lines.
@@ -19,9 +19,9 @@
  */
 
 import { metrics } from "@opentelemetry/api";
-import { isLost, missingPart, pathHolds, rawChanges, rawHistory, RAW_LOG_FORMAT, treeStates, type JoinLostPath, type JoinPaths, type PathFacts, type PathHistory, type PathState } from "./join-paths.js";
+import { isLost, mergedIds, missingParts, pathHolds, rawChanges, rawHistory, RAW_LOG_FORMAT, treeStates, type JoinLostPath, type JoinPaths, type LostPart, type PathChange, type PathFacts, type PathHistory, type PathState } from "./join-paths.js";
 import { readObjects } from "./objects.js";
-import { EACH_PARENT, STABLE_CONFIG, STABLE_DIFF, STABLE_GREP, STABLE_LOG } from "./stable-options.js";
+import { EACH_PARENT, STABLE_CONFIG, STABLE_DIFF, STABLE_ENV, STABLE_GREP, STABLE_LOG } from "./stable-options.js";
 import { tracedStep } from "./traced-step.js";
 import { commitOf } from "./procedures/git/refs.js";
 import { git, gitAnswerCode, GitError, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
@@ -286,9 +286,9 @@ export function contentHolds(content: JoinContent, removals: readonly JoinRemova
     if (file.added < limits.fileLines || file.missing / file.added < limits.fileShare) continue;
     holds.push(`${file.path}: ${file.missing} of ${file.added} added lines are missing${file.onTarget ? "" : ", and the target has no such file"}`);
   }
-  // A file with a hold of its own needs no second one
+  // A file with a hold of its own needs no second one for its content
   const named = new Set(content.files.filter((file) => file.added >= limits.fileLines && file.missing / file.added >= limits.fileShare).map((file) => file.path));
-  holds.push(...pathHolds(paths.lost.filter((one) => !named.has(one.path))));
+  holds.push(...pathHolds(paths.lost.filter((one) => one.lost === "mode" || !named.has(one.path))));
   if (holds.length > 0) for (const removal of removals) holds.push(`${removal.commit.slice(0, 10)} took ${removal.lines} of them out: ${removal.subject}`);
   return holds;
 }
@@ -309,10 +309,12 @@ interface Trees {
   readonly limits: JoinCheckLimits;
   /** The pathspecs of all the files that the check reads. */
   readonly paths: readonly string[];
-  /** The state of each path in the target and in the join, and the ids of the contents of the target. */
+  /** The state of each path in the target and in the join, and the paths of each content of the target. */
   readonly targetStates: ReadonlyMap<string, PathState>;
   readonly joinStates: ReadonlyMap<string, PathState>;
-  readonly targetIds: ReadonlySet<string>;
+  readonly targetPaths: ReadonlyMap<string, readonly string[]>;
+  /** This function gives the state of each path of a commit. */
+  readonly statesOf: (commit: string) => Promise<ReadonlyMap<string, PathState>>;
 }
 
 /** The limits of a check: each limit that the caller gives, and the default for the others. */
@@ -324,61 +326,93 @@ const limitsOf = (given: JoinCheck["limits"] = {}): JoinCheckLimits => ({
   removals: given.removals ?? JOIN_CHECK_LIMITS.removals,
 });
 
+/** The line keys of objects, by name. An object that does not exist is not in the answer. */
+async function objectLines(names: readonly string[], run: GitRunOptions): Promise<Map<string, Set<string>>> {
+  const objects = await readObjects(names, run);
+  if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");
+  return new Map([...objects].flatMap(([name, { body }]) => (body == null ? [] : [[name, lineKeys(body.toString("utf8"))] as const])));
+}
+
 /** The line keys of the files of the target. A file that the target does not have is not in the answer. */
 async function targetFiles(target: string, paths: readonly string[], run: GitRunOptions): Promise<Map<string, Set<string>>> {
-  const objects = await readObjects(paths.map((path) => `${target}:${path}`), run);
-  if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");
-  const files = new Map<string, Set<string>>();
-  for (const path of paths) {
-    const body = objects.get(`${target}:${path}`)?.body;
-    if (body != null) files.set(path, lineKeys(body.toString("utf8")));
-  }
-  return files;
+  const files = await objectLines(paths.map((path) => `${target}:${path}`), run);
+  return new Map(
+    paths.flatMap((path) => {
+      const keys = files.get(`${target}:${path}`);
+      return keys === undefined ? [] : [[path, keys] as const];
+    }),
+  );
 }
 
 /** The line keys of the target that contain one of the texts. A match of git is a part of a line, so the answer has more lines. */
 async function linesElsewhere(trees: Trees, texts: readonly string[], run: GitRunOptions): Promise<Set<string>> {
-  const args = ["grep", ...STABLE_GREP, "-h", "-I", "-F", "-f", "-", trees.target, "--", ...trees.paths];
+  const args = [...STABLE_CONFIG, "grep", ...STABLE_GREP, "-h", "-I", "-F", "-f", "-", trees.target, "--", ...trees.paths];
   const found = await gitTry(args, { ...run, input: `${[...new Set(texts)].join("\n")}\n` });
   // The exit code 1 is an answer: no file of the target has one of the lines
   if (!found.success && (gitAnswerCode(found) !== 1 || found.stderr !== "")) throw gitFailure(args, found, run.timeout);
   return lineKeys(found.stdout);
 }
 
-/** True when the target has the change of a text file with short lines, next to another change of the same file. */
-function hasShortLines(file: PatchLines | undefined, target: ReadonlySet<string> | undefined): boolean {
-  if (file === undefined || target === undefined) return false;
+/** True when a content has the full change of a text file, also its short lines, next to another change of the same file. */
+function hasChange(file: PatchLines | undefined, content: ReadonlySet<string> | undefined): boolean {
+  if (file === undefined || content === undefined) return false;
   const added = new Set(file.added.map(lineKey).filter((key) => key !== ""));
   const removed = file.removed.map(lineKey).filter((key) => lineCounts(key) && !added.has(key));
-  return added.size + removed.length > 0 && [...added].every((key) => target.has(key)) && !removed.some((key) => target.has(key));
+  return added.size + removed.length > 0 && [...added].every((key) => content.has(key)) && !removed.some((key) => content.has(key));
+}
+
+/** A change of a member, with a part that the target does not have. */
+interface Suspect {
+  readonly change: PathChange;
+  readonly part: LostPart;
 }
 
 /**
- * This function gives the paths of a member that the join lost in full. `content` has the lines that the line check compared.
- * A file with such lines is lost only when each of them is missing. The line check tells the other cases.
+ * True when the lines of a file do not clear it. A merge that kept the state from before the member dropped the file, also
+ * when other files have some of its lines. In each other case, the share of the missing lines decides: a small file is below
+ * the limits of the line check.
+ */
+function linesAreMissing({ change }: Suspect, facts: PathFacts, file: JoinFile | undefined, limits: JoinCheckLimits): boolean {
+  const isBefore = (states: ReadonlyMap<string, PathState>): boolean => states.get(change.path)?.id === change.from?.id;
+  if (facts.joined && isBefore(facts.join) && isBefore(facts.target)) return true;
+  return file !== undefined && file.missing > 0 && file.missing / file.added >= limits.fileShare;
+}
+
+/** For each path, the contents of merges that have the change of the member next to the change of another one. */
+async function carriedIds(suspects: readonly Suspect[], history: readonly PathHistory[], texts: ReadonlyMap<string, PatchLines>, run: GitRunOptions): Promise<Map<string, Set<string>>> {
+  const merged = new Map(suspects.filter(({ change, part }) => (part === "file" || part === "content") && texts.has(change.path)).map(({ change }) => [change.path, mergedIds(change.path, history)]));
+  const ids = [...new Set([...merged.values()].flat())];
+  const contents = ids.length === 0 ? new Map<string, Set<string>>() : await objectLines(ids, run);
+  return new Map([...merged].map(([path, all]) => [path, new Set(all.filter((id) => hasChange(texts.get(path), contents.get(id))))]));
+}
+
+/**
+ * This function gives the paths of a member that the join lost. `content` has the lines that the line check compared, and
+ * `counted` has the files with such lines (`linesAreMissing`).
  */
 async function lostPaths(range: { readonly base: string; readonly head: string }, trees: Trees, joined: boolean, patch: string, content: JoinContent, counted: ReadonlySet<string>, run: GitRunOptions): Promise<JoinPaths> {
   const changes = rawChanges(await git([...STABLE_CONFIG, "diff", ...RAW_OPTIONS, range.base, range.head, "--", ...trees.paths], run));
-  const facts: PathFacts = { target: trees.targetStates, join: trees.joinStates, targetIds: trees.targetIds, joined };
-  const gone = new Set(content.files.filter((file) => file.missing === file.added).map((file) => file.path));
+  const facts: PathFacts = { target: trees.targetStates, join: trees.joinStates, targetPaths: trees.targetPaths, base: await trees.statesOf(range.base), joined };
+  const counts = new Map(content.files.map((file) => [file.path, file]));
   const texts = patchLines(patch);
-  let suspects = changes.flatMap((change) => {
-    const part = missingPart(change, facts);
-    if (part === undefined || ((part === "file" || part === "content") && counted.has(change.path) && !gone.has(change.path))) return [];
-    return [{ change, part }];
-  });
+  let suspects: Suspect[] = changes
+    .flatMap((change) => missingParts(change, facts).map((part) => ({ change, part })))
+    .filter((one) => one.part === "mode" || one.part === "deletion" || !counted.has(one.change.path) || linesAreMissing(one, facts, counts.get(one.change.path), trees.limits));
   const short = suspects.filter(({ change, part }) => part === "content" && !counted.has(change.path) && texts.has(change.path)).map(({ change }) => change.path);
   if (short.length > 0) {
     const files = await targetFiles(trees.target, short, run);
-    suspects = suspects.filter(({ change, part }) => part !== "content" || counted.has(change.path) || !hasShortLines(texts.get(change.path), files.get(change.path)));
+    suspects = suspects.filter(({ change, part }) => part !== "content" || counted.has(change.path) || !hasChange(texts.get(change.path), files.get(change.path)));
   }
   const history: PathHistory[] = [];
-  for (let at = 0; joined && at < suspects.length; at += PATHS_AT_ONCE) {
-    const paths = suspects.slice(at, at + PATHS_AT_ONCE).map(({ change }) => change.path);
+  // A path with two lost parts is one path of the log: two logs of one path give each merge two times
+  const suspected = [...new Set(suspects.map(({ change }) => change.path))];
+  for (let at = 0; joined && at < suspected.length; at += PATHS_AT_ONCE) {
+    const paths = suspected.slice(at, at + PATHS_AT_ONCE);
     const log = ["log", ...STABLE_LOG, EACH_PARENT, ...RAW_OPTIONS, "--full-history", "--ancestry-path", RAW_LOG_FORMAT, `${range.head}..${trees.join}`, "--", ...paths];
     history.push(...rawHistory(await git(["--literal-pathspecs", ...STABLE_CONFIG, ...log], run)));
   }
-  return { compared: changes.length, lost: suspects.filter(({ change, part }) => isLost(change, part, facts, history)).map(({ change, part }) => ({ path: change.path, lost: part })) };
+  const carried = await carriedIds(suspects, history, texts, run);
+  return { compared: changes.length, lost: suspects.filter(({ change, part }) => isLost(change, part, facts, history, carried.get(change.path))).map(({ change, part }) => ({ path: change.path, lost: part })) };
 }
 
 /** This function compares one member with the join and with the target. */
@@ -432,16 +466,29 @@ const outcomeOf = (held: number): string => (held > 0 ? "held" : "passed");
 export async function checkJoin(check: JoinCheck, run: GitRunOptions = {}): Promise<JoinCheckResult> {
   return tracedStep(STEPS, "git.join_check", async (span) => {
     const target = await commitOf(check.target, run);
-    const top = { ...run, cwd: (await git(["rev-parse", "--show-cdup"], run)).trim() === "" ? run.cwd : (await git(["rev-parse", "--show-toplevel"], run)).trim() };
+    const top = { ...run, env: { ...run.env, ...STABLE_ENV }, cwd: (await git(["rev-parse", "--show-cdup"], run)).trim() === "" ? run.cwd : (await git(["rev-parse", "--show-toplevel"], run)).trim() };
     const join = check.join === undefined ? target : await commitOf(check.join, run);
-    const statesOf = async (commit: string): Promise<Map<string, PathState>> => treeStates(await git(["ls-tree", "-r", "-z", "--full-tree", commit], top));
+    const read = new Map<string, Promise<ReadonlyMap<string, PathState>>>();
+    // Many members of a join have one base
+    const statesOf = (commit: string): Promise<ReadonlyMap<string, PathState>> => {
+      const states = read.get(commit) ?? git(["ls-tree", "-r", "-z", "--full-tree", commit], top).then(treeStates);
+      read.set(commit, states);
+      return states;
+    };
     const targetStates = await statesOf(target);
+    const targetPaths = new Map<string, string[]>();
+    for (const [path, { id }] of targetStates) {
+      const paths = targetPaths.get(id);
+      if (paths === undefined) targetPaths.set(id, [path]);
+      else paths.push(path);
+    }
     const trees: Trees = {
       target,
       join,
       targetStates,
-      joinStates: join === target ? targetStates : await statesOf(join),
-      targetIds: new Set([...targetStates.values()].map((state) => state.id)),
+      joinStates: await statesOf(join),
+      targetPaths,
+      statesOf,
       limits: limitsOf(check.limits),
       paths: [".", ...(check.exclude ?? []).map((pattern) => `:(exclude,glob)${pattern}`)],
     };

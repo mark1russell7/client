@@ -1,7 +1,7 @@
 /** The comparison of the paths of a member with the target (`join-paths.ts`), with no git. */
 
 import { describe, expect, it } from "vitest";
-import { isLost, missingPart, pathHolds, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
+import { isLost, mergedIds, missingParts, pathHolds, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
 
 const id = (letter: string): string => letter.repeat(40);
 const NONE = "0".repeat(40);
@@ -10,7 +10,8 @@ const states = (state: PathState | undefined): ReadonlyMap<string, PathState> =>
 const facts = (target: PathState | undefined, join: PathState | undefined = target, joined = true): PathFacts => ({
   target: states(target),
   join: states(join),
-  targetIds: new Set(target === undefined ? [] : [target.id]),
+  targetPaths: new Map(target === undefined ? [] : [[target.id, ["x"]]]),
+  base: states(file("a")),
   joined,
 });
 
@@ -34,12 +35,13 @@ describe("the output of git", () => {
 
   it("gives the count of the parents of each commit of a log, and its changes", () => {
     const change = `:100644 100644 ${id("a")} ${id("b")} M\0x\0`;
-    const history = rawHistory(`\u0001${id("1")}\0\n${change}\0\u0001${id("1")} ${id("2")}\0${change}\0\u0001${id("3")}\0`);
+    const history = rawHistory(`\u0001${id("7")} ${id("1")}\0\n${change}\0\u0001${id("8")} ${id("1")} ${id("2")}\0${change}\0\u0001${id("9")} ${id("3")}\0`);
     expect(history.map(({ parents, changes }) => [parents, changes.length])).toEqual([
       [1, 1],
       [2, 1],
       [1, 0],
     ]);
+    expect(history.map(({ commit }) => commit)).toEqual([id("7"), id("8"), id("9")]);
     expect(history[0]?.changes[0]).toEqual({ path: "x", from: file("a"), to: file("b") });
   });
 });
@@ -48,25 +50,54 @@ describe("the part that the target does not have", () => {
   const changed: PathChange = { path: "x", from: file("a"), to: file("b") };
 
   it("is the file, the content, the deletion or the mode", () => {
-    expect(missingPart(changed, facts(file("b")))).toBeUndefined();
-    expect(missingPart(changed, facts(file("a")))).toBe("content");
-    expect(missingPart(changed, facts(undefined))).toBe("file");
-    expect(missingPart({ ...changed, to: undefined }, facts(file("a")))).toBe("deletion");
-    expect(missingPart({ ...changed, to: undefined }, facts(undefined))).toBeUndefined();
-    expect(missingPart({ ...changed, to: file("a", "100755") }, facts(file("a")))).toBe("mode");
-    expect(missingPart({ ...changed, to: file("a", "100755") }, facts(file("c", "100755")))).toBeUndefined();
+    expect(missingParts(changed, facts(file("b")))).toEqual([]);
+    expect(missingParts(changed, facts(file("a")))).toEqual(["content"]);
+    expect(missingParts(changed, facts(undefined))).toEqual(["file"]);
+    expect(missingParts({ ...changed, to: undefined }, facts(file("a")))).toEqual(["deletion"]);
+    expect(missingParts({ ...changed, to: undefined }, facts(undefined))).toEqual([]);
+    expect(missingParts({ ...changed, to: file("a", "100755") }, facts(file("a")))).toEqual(["mode"]);
+    expect(missingParts({ ...changed, to: file("a", "100755") }, facts(file("c", "100755")))).toEqual([]);
   });
 
-  it("is nothing when another path of the target has the content", () => {
-    expect(missingPart(changed, { ...facts(undefined), targetIds: new Set([id("b")]) })).toBeUndefined();
+  it("is the content and the mode when the member changed the two", () => {
+    expect(missingParts({ ...changed, to: file("b", "100755") }, facts(file("c")))).toEqual(["content", "mode"]);
+    expect(missingParts({ path: "x", from: undefined, to: file("b", "100755") }, facts(file("c")))).toEqual(["content", "mode"]);
+  });
+
+  it("is nothing when the content moved, but a path that had the content before the member is no move", () => {
+    const moved: PathFacts = { ...facts(undefined), targetPaths: new Map([[id("b"), ["y"]]]) };
+    expect(missingParts(changed, moved)).toEqual([]);
+    expect(missingParts(changed, { ...moved, base: new Map([["y", file("b")]]) })).toEqual(["file"]);
+    expect(missingParts(changed, { ...moved, base: new Map([["y", file("c")]]) })).toEqual([]);
+  });
+
+  it("is an empty file of a join, also when another path has a new empty file", () => {
+    const empty = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
+    const added: PathChange = { path: "x", from: undefined, to: { mode: "100644", id: empty } };
+    const other = { ...facts(undefined), targetPaths: new Map([[empty, ["y"]]]) };
+    expect(missingParts(added, other)).toEqual(["file"]);
+    expect(missingParts(added, { ...other, joined: false })).toEqual([]);
+  });
+
+  it("is no loss when a later commit changed the content that a merge made from the member and another side", () => {
+    const merge = (commit: string, from: string, to: string) => ({ commit, parents: 2, changes: [{ path: "x", from: file(from), to: file(to) }] });
+    // The merge 1 differs from its two parents. The merge 2 has the content of one parent
+    const merges = [merge("1", "b", "d"), merge("1", "c", "d"), merge("2", "b", "e")];
+    expect(mergedIds("x", merges)).toEqual([id("d")]);
+    expect(mergedIds("y", merges)).toEqual([]);
+    const later = [...merges, { commit: "3", parents: 1, changes: [{ path: "x", from: file("d"), to: file("f") }] }];
+    expect(isLost(changed, "content", facts(file("f")), later)).toBe(true);
+    expect(isLost(changed, "content", facts(file("f")), later, new Set([id("d")]))).toBe(false);
+    // The join has the content of the merge, and the change came after the join
+    expect(isLost(changed, "content", facts(file("f"), file("d")), merges, new Set([id("d")]))).toBe(false);
   });
 
   it("is a loss only when no later commit changed it, and a merge is no such commit", () => {
-    const back = (parents: number) => [{ parents, changes: [{ path: "x", from: file("b"), to: file("a") }] }];
+    const back = (parents: number) => [{ commit: "1", parents, changes: [{ path: "x", from: file("b"), to: file("a") }] }];
     expect(isLost(changed, "content", facts(file("a")), [])).toBe(true);
     expect(isLost(changed, "content", facts(file("a")), back(2))).toBe(true);
     expect(isLost(changed, "content", facts(file("a")), back(1))).toBe(false);
-    expect(isLost(changed, "content", facts(file("a")), [{ parents: 1, changes: [{ path: "y", from: file("b"), to: file("a") }] }])).toBe(true);
+    expect(isLost(changed, "content", facts(file("a")), [{ commit: "1", parents: 1, changes: [{ path: "y", from: file("b"), to: file("a") }] }])).toBe(true);
   });
 
   it("is a loss after a good join only when the target has the state from before the member", () => {

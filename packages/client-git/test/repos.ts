@@ -71,6 +71,10 @@ export function useHostileConfig(path: string): void {
     "log.showSignature": "true",
   };
   for (const [name, value] of Object.entries(config)) git(path, "config", name, value);
+  // The attributes file of a user can make a text file a binary file
+  const attributes = join(path, ".git", "attributes-of-the-user");
+  writeFileSync(attributes, "*.ts -diff\n*.json -diff\n*.txt -text -diff\n");
+  git(path, "config", "core.attributesFile", attributes);
 }
 
 /** The folders of the current test. */

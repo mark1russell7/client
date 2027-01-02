@@ -1,9 +1,10 @@
 /**
- * The paths of a member that a join lost in full. The comparison of lines (`join-check.ts`) does not see a binary file, a file
+ * The paths of a member that a join lost. The comparison of lines (`join-check.ts`) does not see a binary file, a file
  * with short lines only, a mode or a deletion. This file compares the state of each path: its mode and the id of its content.
  *
- * A path is lost when the target has another state and no commit after the head of the member changed it. A merge is no
- * such commit: it only selected another side.
+ * A path is lost when the target has another state and no commit after the head of the member changed it. A merge that
+ * selected another side is no such commit. A merge can also combine the sides. Then a commit that changes the combined
+ * content is a later change too.
  */
 
 /** One state of a path: its mode and the id of its content. No state is a path that does not exist. */
@@ -62,8 +63,9 @@ export function treeStates(output: string): Map<string, PathState> {
   return states;
 }
 
-/** The commits that changed a path: the changes of the log, with the count of the parents of the commit. */
+/** The changes of a commit against one parent, with the count of the parents. A merge has one record for each parent that differs. */
 export interface PathHistory {
+  readonly commit: string;
   readonly parents: number;
   readonly changes: readonly PathChange[];
 }
@@ -71,8 +73,8 @@ export interface PathHistory {
 /** The mark of a commit in the output of a log with `RAW_LOG_FORMAT`. */
 const COMMIT = "\u0001";
 
-/** The format of the log that `rawHistory` reads: the parents of each commit. */
-export const RAW_LOG_FORMAT: string = `--format=${COMMIT}%P`;
+/** The format of the log that `rawHistory` reads: each commit and its parents. */
+export const RAW_LOG_FORMAT: string = `--format=${COMMIT}%H %P`;
 
 /** This function reads the output of `git log --diff-merges=separate --raw -z --no-abbrev` with `RAW_LOG_FORMAT`. */
 export function rawHistory(output: string): PathHistory[] {
@@ -83,7 +85,8 @@ export function rawHistory(output: string): PathHistory[] {
       // git puts a NUL or a line end between the format and the first change
       const at = part.indexOf(":");
       const head = at < 0 ? part : part.slice(0, at);
-      return { parents: head.split(/[^0-9a-f]+/).filter((id) => id !== "").length, changes: at < 0 ? [] : rawChanges(part.slice(at).replace(/\0+$/, "\0")) };
+      const [commit = "", ...parents] = head.split(/[^0-9a-f]+/).filter((id) => id !== "");
+      return { commit, parents: parents.length, changes: at < 0 ? [] : rawChanges(part.slice(at).replace(/\0+$/, "\0")) };
     });
 }
 
@@ -91,34 +94,60 @@ export function rawHistory(output: string): PathHistory[] {
 export interface PathFacts {
   readonly target: ReadonlyMap<string, PathState>;
   readonly join: ReadonlyMap<string, PathState>;
-  /** The ids of the contents of the target, at each path. A file that moved is not lost. */
-  readonly targetIds: ReadonlySet<string>;
+  /** The paths of each content of the target. A file that moved is not lost. */
+  readonly targetPaths: ReadonlyMap<string, readonly string[]>;
+  /** The state of each path before the member. A path that had the content already is no move. */
+  readonly base: ReadonlyMap<string, PathState>;
   /** False when the head of the member is no ancestor of the join. Then no history tells about the path. */
   readonly joined: boolean;
 }
 
 const sameId = (a: PathState | undefined, b: PathState | undefined): boolean => a?.id === b?.id;
 
-/** This function gives the part of a change that the target does not have, or `undefined`. It does not read the history. */
-export function missingPart(change: PathChange, { target, targetIds }: PathFacts): LostPart | undefined {
-  const now = target.get(change.path);
-  if (change.to === undefined) return now === undefined ? undefined : "deletion";
-  if (!sameId(change.from, change.to) && !sameId(now, change.to) && !targetIds.has(change.to.id)) return now === undefined ? "file" : "content";
-  const setMode = change.from === undefined || change.from.mode !== change.to.mode;
-  return setMode && now !== undefined && now.mode !== change.to.mode ? "mode" : undefined;
+/** The ids of a file with no byte (SHA-1 and SHA-256). Each such file has the same content, so the content does not show a move. */
+const EMPTY: ReadonlySet<string> = new Set(["e69de29bb2d1d6434b8b29ae775ad8c2e48c5391", "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813"]);
+
+/** True when the target has the content of the member at a different path, and that path did not have it before the member. */
+function hasMoved(change: PathChange, id: string, { targetPaths, base, joined }: PathFacts): boolean {
+  // In a join, the history shows the move of an empty file
+  if (joined && EMPTY.has(id)) return false;
+  return (targetPaths.get(id) ?? []).some((path) => path !== change.path && base.get(path)?.id !== id);
+}
+
+/** This function gives the parts of a change that the target does not have. It does not read the history. */
+export function missingParts(change: PathChange, facts: PathFacts): LostPart[] {
+  const now = facts.target.get(change.path);
+  if (change.to === undefined) return now === undefined ? [] : ["deletion"];
+  const parts: LostPart[] = [];
+  if (!sameId(change.from, change.to) && !sameId(now, change.to) && !hasMoved(change, change.to.id, facts)) parts.push(now === undefined ? "file" : "content");
+  if (now !== undefined && change.from?.mode !== change.to.mode && now.mode !== change.to.mode) parts.push("mode");
+  return parts;
+}
+
+/**
+ * This function gives the contents that a merge made for a path: the content of the merge is not the content of one of its
+ * parents. Such a content can have the change of the member. The caller reads the content to know it.
+ */
+export function mergedIds(path: string, history: readonly PathHistory[]): string[] {
+  const merges = new Map<string, { id: string; differs: number; parents: number }>();
+  for (const { commit, parents, changes } of history) {
+    const to = parents < 2 ? undefined : changes.find((one) => one.path === path)?.to;
+    if (to !== undefined) merges.set(commit, { id: to.id, differs: (merges.get(commit)?.differs ?? 0) + 1, parents });
+  }
+  return [...new Set([...merges.values()].filter((merge) => merge.differs === merge.parents).map((merge) => merge.id))];
 }
 
 /**
  * This function tells if a missing part is a loss, and not a later change. `history` has the commits from the head of the
- * member to the join that changed the path.
+ * member to the join that changed the path. `carried` has the contents of merges that have the change of the member.
  */
-export function isLost(change: PathChange, part: LostPart, facts: PathFacts, history: readonly PathHistory[]): boolean {
+export function isLost(change: PathChange, part: LostPart, facts: PathFacts, history: readonly PathHistory[], carried: ReadonlySet<string> = new Set()): boolean {
   const read = (state: PathState | undefined): string | undefined => (part === "mode" ? state?.mode : state?.id);
+  const hasPart = (state: PathState | undefined): boolean => read(state) === read(change.to) || (part !== "mode" && state !== undefined && carried.has(state.id));
   const isBefore = read(facts.target.get(change.path)) === read(change.from);
   // With no history of the member, or after a join that had the path, only the state from before the member is a loss
-  if (!facts.joined || read(facts.join.get(change.path)) === read(change.to)) return isBefore;
-  const later = history.some(({ parents, changes }) => parents < 2 && changes.some((one) => one.path === change.path && read(one.from) === read(change.to) && read(one.to) !== read(change.to)));
-  return !later;
+  if (!facts.joined || hasPart(facts.join.get(change.path))) return isBefore;
+  return !history.some(({ parents, changes }) => parents < 2 && changes.some((one) => one.path === change.path && hasPart(one.from) && !hasPart(one.to)));
 }
 
 const TEXTS: Readonly<Record<LostPart, string>> = {

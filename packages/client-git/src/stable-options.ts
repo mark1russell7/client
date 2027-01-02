@@ -3,8 +3,14 @@
  * `git log` and `git grep`, or stop the command. Each command whose output the package reads as data takes its list from here.
  */
 
-/** The options before the name of the command: no quotes for a letter that is not ASCII, and the files of a first commit in a log. */
-export const STABLE_CONFIG = ["-c", "core.quotePath=false", "-c", "log.showRoot=true"] as const;
+/**
+ * The options before the name of the command: no quotes for a letter that is not ASCII, the files of a first commit in a log,
+ * and no attributes file of the user. An attribute can make a text file a binary file, and then a patch has no lines.
+ */
+export const STABLE_CONFIG = ["-c", "core.quotePath=false", "-c", "log.showRoot=true", "-c", "core.attributesFile=/dev/null"] as const;
+
+/** The variable that stops the attributes file of the system. No option does this. */
+export const STABLE_ENV: Readonly<Record<string, string>> = Object.freeze({ GIT_ATTR_NOSYSTEM: "1" });
 
 /**
  * The options of each diff, also of a log with a diff. No program of the repository starts, a file has no rename, the order

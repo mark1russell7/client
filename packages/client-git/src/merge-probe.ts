@@ -17,7 +17,8 @@
  */
 
 import { existsSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { rename, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { withLock } from "@procedures/fs/files";
@@ -160,6 +161,9 @@ const LOST_OBJECT = /\b(?:bad object|(?:missing|unable to parse) (?:object|commi
 /** The text of git for a ref that a different process holds or changed during the fetch. */
 const LOCKED_REF = /\bcannot lock ref\b|\.lock': File exists/;
 
+/** The texts of git for a cache that a different process is making or has just deleted. */
+const NOT_READY = /\bnot a git repository\b|\bcould not lock config file\b|\.lock': File exists/i;
+
 const saysOf = (pattern: RegExp, result: ProbeRunResult): boolean => result.code !== 0 && pattern.test(`${result.stderr}\n${result.stdout}`);
 
 /** The most refs that a repair reads one by one. A cache with more refs starts again, and that costs fewer commands. */
@@ -176,9 +180,37 @@ async function dropLostRefs(dir: string, env: Readonly<Record<string, string>>, 
   for (const line of lines) {
     const [ref = "", id = ""] = line.split(" ");
     if ((await run("git", ["--git-dir", dir, "cat-file", "-e", `${id}^{tree}`], options)).code === 0) continue;
-    if ((await run("git", ["--git-dir", dir, "update-ref", "-d", ref], options)).code === 0) dropped++;
+    // With the lost id: a different process can have written a good commit to the ref after the read
+    if ((await run("git", ["--git-dir", dir, "update-ref", "-d", ref, id], options)).code === 0) dropped++;
   }
   return dropped;
+}
+
+/** The id of the folder of a cache on the disk, or undefined. A new folder at the same path has a different id. */
+const folderId = (dir: string): Promise<bigint | undefined> =>
+  stat(dir, { bigint: true }).then(
+    (found) => found.ino,
+    () => undefined,
+  );
+
+/** One try of a caller in a cache. */
+interface CacheTry {
+  /** The id of the folder that the try uses. */
+  folder: bigint | undefined;
+  /** True for the second try, after a different process changed the folder. Then `git init` completes a folder with a part of a cache. */
+  readonly again: boolean;
+}
+
+/**
+ * This function does the work one time. When it fails and a different process replaced, deleted or only started the cache in
+ * that time, the function does the work one more time. `failure` gives the text of a failed work.
+ */
+async function tryCache<T>(dir: string, work: (at: CacheTry) => Promise<T>, failure: (result: T) => string | undefined): Promise<T> {
+  const at: CacheTry = { folder: undefined, again: false };
+  const result = await work(at);
+  const why = failure(result);
+  if (why === undefined || !(NOT_READY.test(why) || (at.folder !== undefined && at.folder !== (await folderId(dir))))) return result;
+  return work({ folder: undefined, again: true });
 }
 
 /** The turn of a caller for a cache. The callers of one process read and write one cache one after the other. */
@@ -188,25 +220,46 @@ const inTurn = <T>(dir: string, work: () => Promise<T>): Promise<T> => withLock(
  * This function fetches the base branch and the heads of pull requests into the bare cache of their repository. It makes the cache when
  * none exists. The caller examines the names first (`badTarget`).
  *
- * - The calls of one process for one cache run one after the other. Two processes can fetch into one cache at the same time. Then
- *   git refuses the second write of a ref, and this function fetches one more time.
+ * - The calls of one process for one cache run one after the other. Two processes can use one cache at the same time. Then git can
+ *   refuse the second write of a ref, or one process can replace the folder of the other one. After each of the two, this function
+ *   tries one more time. It gives the reason of a second failure.
  * - A lost object of the cache needs no person. The function drops the refs that need the object and fetches again. When that is not
  *   sufficient, it makes the cache new. `repair` tells it.
  */
 export async function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run: ProbeRun = runGit): Promise<CacheFetch> {
-  return inTurn(cacheDir(options.cache, t), () => fetchInTurn(t, pulls, options, run));
+  const dir = cacheDir(options.cache, t);
+  return inTurn(dir, () => tryCache(dir, (at) => fetchInTurn(t, pulls, options, run, at), (fetched) => ("why" in fetched ? fetched.why : undefined)));
+}
+
+/**
+ * This function gives the folder of a cache a different name, and gives that name. The folder has only copies of the remote. A
+ * rename is one step, so no process sees a folder from which a part is gone.
+ */
+async function moveAway(dir: string): Promise<string | undefined> {
+  const old = `${dir}.old-${randomUUID()}`;
+  try {
+    await rename(dir, old);
+    return old;
+  } catch (error) {
+    // A different process deleted the folder first
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
 }
 
 /** The work of `fetchCache` in the turn of the caller. With `renew`, the cache starts again with no object. */
-async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run: ProbeRun, renew = false): Promise<CacheFetch> {
+async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run: ProbeRun, at: CacheTry, renew = false): Promise<CacheFetch> {
   const dir = cacheDir(options.cache, t);
   const env = { ...NO_PROMPT_ENV, ...(options.objects ? { GIT_ALTERNATE_OBJECT_DIRECTORIES: options.objects } : {}) };
-  // The folder has only copies of the remote
-  if (renew) await rm(dir, { recursive: true, force: true });
-  if (renew || !(options.exists ?? existsSync)(dir)) {
+  // When a different process replaced the folder after the failure, its new cache stays
+  const old = renew && (await folderId(dir)) === at.folder ? await moveAway(dir) : undefined;
+  if (renew || at.again || !(options.exists ?? existsSync)(dir)) {
     const init = await run("git", ["init", "-q", "--bare", dir], { timeoutMs: MERGE_PROBE_GIT_MS, env: NO_PROMPT_ENV });
     if (init.code !== 0) return { why: reasonOf("init", init) };
   }
+  // The old folder goes after the new one is there, so the new one has a different id
+  if (old !== undefined) await rm(old, { recursive: true, force: true, maxRetries: 3 });
+  at.folder = await folderId(dir);
   const base = `refs/remotes/origin/${t.base}`;
   const url = options.url ?? `https://github.com/${t.owner}/${t.repo}.git`;
   const refs = [`+refs/heads/${t.base}:${base}`, ...pulls.map((n) => `+refs/pull/${String(n)}/head:${pullRef(n)}`)];
@@ -220,7 +273,7 @@ async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">,
       fetch = await fetchOnce();
       repair = "refs";
     }
-    if (saysOf(LOST_OBJECT, fetch)) return fetchInTurn(t, pulls, options, run, true);
+    if (saysOf(LOST_OBJECT, fetch)) return fetchInTurn(t, pulls, options, run, at, true);
   }
   return fetch.code === 0 ? { dir, env, base, ...(repair === undefined ? {} : { repair }) } : { why: reasonOf("fetch", fetch) };
 }
@@ -228,19 +281,17 @@ async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">,
 async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: ProbeRun, repaired: (repair: CacheRepair) => void): Promise<MergeProbe> {
   const bad = badTarget(t);
   if (bad !== undefined) return { outcome: "failed", why: bad };
-  const mergeIn = async (renew: boolean): Promise<ProbeRunResult | { readonly why: string }> => {
-    const cache = await fetchInTurn(t, [t.n], options, run, renew);
+  const mergeIn = async (at: CacheTry, renew = false): Promise<ProbeRunResult | { readonly why: string }> => {
+    const cache = await fetchInTurn(t, [t.n], options, run, at, renew);
     if ("why" in cache) return cache;
     if (cache.repair !== undefined) repaired(cache.repair);
     const { dir, env, base } = cache;
     const args = ["-c", "core.quotePath=false", "--git-dir", dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", base, t.head.toLowerCase()];
     const merge = await run("git", args, { cwd: dir, timeoutMs: MERGE_PROBE_GIT_MS, env });
     // A fetch with nothing to bring does not read the trees, so the merge can be the first command that needs a lost object
-    return !renew && saysOf(LOST_OBJECT, merge) ? mergeIn(true) : merge;
+    return !renew && saysOf(LOST_OBJECT, merge) ? mergeIn(at, true) : merge;
   };
-  try {
-    // The merge is in the turn too: a repair of a different caller deletes refs
-    const merge = await inTurn(cacheDir(options.cache, t), () => mergeIn(false));
+  const answerOf = (merge: ProbeRunResult | { readonly why: string }): MergeProbe => {
     if ("why" in merge) return { outcome: "failed", why: merge.why };
     if (merge.code === 0) return { outcome: "clean" };
     // Exit 1 is also the exit of "not something we can merge" (a head that the fetch did not bring). A conflict writes
@@ -248,6 +299,11 @@ async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: P
     const out = merge.stdout.replace(/\r/g, "");
     if (merge.code === 1 && TREE.test(out.split("\n")[0]?.trim() ?? "")) return { outcome: "conflict", paths: conflictedPaths(out) };
     return { outcome: "failed", why: reasonOf("merge-tree", merge) };
+  };
+  try {
+    const dir = cacheDir(options.cache, t);
+    // The merge is in the turn too: a repair of a different caller deletes refs
+    return await inTurn(dir, () => tryCache(dir, async (at) => answerOf(await mergeIn(at)), (answer) => (answer.outcome === "failed" ? answer.why : undefined)));
   } catch (e) {
     return { outcome: "failed", why: `git: ${e instanceof Error ? e.message : String(e)}`.slice(0, 160) };
   }
