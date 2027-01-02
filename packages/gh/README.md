@@ -437,7 +437,7 @@ These entries hold the rules of the procedures above. They have pure functions o
 
 | Entry | What it gives |
 |---|---|
-| `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `latestChecks` removes the older runs of the same check. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
+| `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `newestResults` is the one rule for the newest result of each check, and `latestChecks` is an older name of it. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
 | `@procedures/gh/rollup` | `readRollupState` gives the state of a commit from all the pages of its checks. `rollupPageRequest` and `extractRollupPage` are the request and the answer of one page. The caller gives the send of a GraphQL request. |
 | `@procedures/gh/late-reads` | `lateRead` reads a fact again until GitHub gives it, or tells why there is none. `readMergeable`, `readCommitPulls`, `readHeadChecks` and `readPushRun` are its reads. |
 | `@procedures/gh/incidents` | `readIncidents` and `openIncident` read the incidents of GitHub. `incidentLookup` reads them one time, at its first use. The caller gives the send of the request. |
@@ -454,6 +454,8 @@ const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name
 ```
 
 - GitHub keeps the cancelled run of a check next to its new run. `gh.pr.verdict` reads only the newest run of each check, so an old cancelled run is no failure.
+- A check is its workflow and its name. Two workflows can have a job with the same name, and a green one does not hide a red one.
+- A red job stays red when a newer run of its workflow skips the job or does not have it. Only a newer result of the job replaces it.
 - The plan of `gh.pr.restack` has a rebase only after the merge of the parent. Before that, the old commits of the parent are still in the branch.
 - `gh.pr.hot-spots` reads at most 500 pull requests, and more is an error. GitHub gives 100 files for each pull request. The field `cut` names each one that can have more.
 - A green run can have a skipped job, because GitHub counts a skipped job as a success. `gh.run.skips` finds these runs, with one read of the jobs for each run.
