@@ -13,8 +13,10 @@ MAX_CANDIDATE_CHARS: .#MAX_CANDIDATE_CHARS
 MAX_LABEL_CHARS: .#MAX_LABEL_CHARS
 MAX_SDP_CHARS: .#MAX_SDP_CHARS
 NEW_NEGOTIATION: .#NEW_NEGOTIATION
+NEW_WAIT: .#NEW_WAIT
 NO_RESTART: .#NO_RESTART
 NegotiationState: .#NegotiationState
+NewConnection: .#NewConnection
 PEER_ID_PATTERN: .#PEER_ID_PATTERN
 POLITE_RESTART_WAIT: .#POLITE_RESTART_WAIT
 PeerId: .#PeerId
@@ -40,11 +42,13 @@ decodeMember: .#decodeMember
 isPeerId: .#isPeerId
 isPolite: .#isPolite
 joinView: .#joinView
+newWait: .#newWait
 offerEnded: .#offerEnded
 offerStarted: .#offerStarted
 onCandidateError: .#onCandidateError
 onConnectionState: .#onConnectionState
 onDescription: .#onDescription
+onNewWait: .#onNewWait
 onRemoteOffer: .#onRemoteOffer
 remoteAnswerSet: .#remoteAnswerSet
 restartDue: .#restartDue
@@ -121,6 +125,9 @@ export declare const MAX_SDP_CHARS = 65536;
 ### .#NEW_NEGOTIATION
 export declare const NEW_NEGOTIATION: NegotiationState;
 
+### .#NEW_WAIT
+export declare const NEW_WAIT = 5000;
+
 ### .#NO_RESTART
 export declare const NO_RESTART: RestartState;
 
@@ -129,6 +136,14 @@ export interface NegotiationState {
     readonly makingOffer: boolean;
     readonly ignoreOffer: boolean;
     readonly settingRemoteAnswer: boolean;
+}
+
+### .#NewConnection
+export interface NewConnection {
+    readonly connection: string;
+    readonly signaling: SignalingState;
+    readonly described: boolean;
+    readonly sending: boolean;
 }
 
 ### .#PEER_ID_PATTERN
@@ -266,6 +281,9 @@ export declare function isPolite(me: PeerId, other: PeerId): boolean;
 ### .#joinView
 export declare function joinView(me: PeerId, members: readonly RoomMember[], seq?: number): RoomStep;
 
+### .#newWait
+export declare function newWait(polite: boolean): number;
+
 ### .#offerEnded
 export declare function offerEnded(state: NegotiationState): NegotiationState;
 
@@ -283,6 +301,9 @@ export declare function onDescription(state: NegotiationState, polite: boolean, 
     readonly state: NegotiationState;
     readonly decision: DescriptionDecision;
 };
+
+### .#onNewWait
+export declare function onNewWait({ connection, signaling, described, sending }: NewConnection): "stop" | "wait" | "offer" | "restart";
 
 ### .#onRemoteOffer
 export declare function onRemoteOffer(state: RestartState, polite: boolean): RestartStep;

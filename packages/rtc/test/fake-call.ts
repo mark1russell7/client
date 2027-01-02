@@ -31,6 +31,8 @@ export class FakeConnection implements ConnectionLike {
   #newIce = false;
   /** The number in the ICE name of this side. An offer or an answer after a restart has a new number, as the ICE credentials of an SDP text. */
   #ice = 0;
+  /** The ICE name of the last gathering. A browser gathers one time for each ICE name. */
+  #gathered: string | undefined;
 
   readonly owner: string;
 
@@ -48,7 +50,11 @@ export class FakeConnection implements ConnectionLike {
       this.negotiated();
       this.#offerAgain();
     } else {
-      if (this.#newIce) this.#ice += 1;
+      // An offer with a new ICE name ends the need for a restart.
+      if (this.#newIce) {
+        this.#ice += 1;
+        this.#restartNeeded = false;
+      }
       this.#newIce = false;
       this.localDescription = { type: "offer", sdp: `offer-${++this.#offers}-from-${this.owner} ${this.localIce}` };
       this.signalingState = "have-local-offer";
@@ -67,14 +73,21 @@ export class FakeConnection implements ConnectionLike {
 
   /** A browser gathers the candidates after setLocalDescription ends, in a later task. */
   #gather(): void {
-    task(() => this.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: `cand-${this.owner}`, sdpMid: "0", sdpMLineIndex: 0 }) } }));
+    const usernameFragment = this.localIce;
+    if (this.#gathered === usernameFragment) return;
+    this.#gathered = usernameFragment;
+    task(() => this.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: `cand-${this.owner}`, sdpMid: "0", sdpMLineIndex: 0, usernameFragment }) } }));
   }
 
   async setRemoteDescription(description: SessionDescription): Promise<void> {
     await Promise.resolve();
     if (description.type === "offer") {
       // The implicit rollback of a local offer.
-      if (this.signalingState === "have-local-offer") this.rollbacks += 1;
+      if (this.signalingState === "have-local-offer") {
+        this.rollbacks += 1;
+        // A rollback of the first offer drops its ICE name.
+        if (this.remote === null) this.#ice += 1;
+      }
       this.signalingState = "have-remote-offer";
       const before = this.remoteIce;
       this.remote = description;
@@ -138,8 +151,11 @@ export function localStream(hasTrack = true): StreamLike & { track: TrackLike } 
   return { track, getTracks: () => (hasTrack ? [track] : []) };
 }
 
-/** The fault of one send of a signal: it throws before the relay has the signal, or it answers `"after"` and the reply is lost. */
-export type SendFault = (person: string, body: SignalBody) => "after" | undefined;
+/**
+ * The fault of one send of a signal: it throws before the relay has the signal, it answers `"after"` and the reply is lost, or it
+ * answers `"lost"`: the sender gets a good reply, and the signal does not come to the member.
+ */
+export type SendFault = (person: string, body: SignalBody) => "after" | "lost" | undefined;
 
 /** The calls of a relay in the same process, as one person. */
 export function calls(relay: () => RtcRelay, person: string, fault: SendFault = () => undefined): RelayCalls {
@@ -152,6 +168,7 @@ export function calls(relay: () => RtcRelay, person: string, fault: SendFault = 
     signal: (peer, to, body) =>
       step(() => {
         const when = fault(person, body);
+        if (when === "lost") return;
         relay().send(peer, person, to, body);
         if (when === "after") throw reset();
       }),

@@ -1,7 +1,7 @@
 /**
  * The stacks of the overlay from rules. Each rule gives, for collections (and, when it names them,
  * for some documents), a read stack (top layer first), the write targets (the first one is the
- * default) and a merge mode. A rule names layers with variables, and the app resolves them, for
+ * default) and a merge mode. A stack writes only to layers that it reads. A rule names layers with variables, and the app resolves them, for
  * example `$me` to the layer of the signed-in user. The first rule for a document wins, so a rule
  * for some documents goes before the rule of their collection.
  */
@@ -15,7 +15,7 @@ export interface StackRule {
   readonly doc?: string | readonly string[] | undefined;
   /** The read stack, top layer first. */
   readonly read: readonly string[];
-  /** The write targets. The default is the top layer of the read stack. */
+  /** The write targets. A target that the rule does not read does not count. The default is the top layer of the read stack. */
   readonly write?: string | readonly string[] | undefined;
   /** The merge mode (default `field`). */
   readonly mode?: MergeMode | undefined;
@@ -26,7 +26,7 @@ export interface ResolvedStack {
   readonly docs?: readonly string[];
   /** The read stack, top layer first. */
   readonly layers: readonly string[];
-  /** The write targets. The first one is the default. */
+  /** The write targets. The first one is the default, and each one is in `layers`. */
   readonly write: readonly string[];
   readonly mode: MergeMode;
 }
@@ -38,7 +38,9 @@ const listOf = (value: string | readonly string[] | undefined): string[] => (val
 
 /**
  * This function resolves the rules to the stacks of each collection. A rule whose read stack
- * resolves to no layer does not apply. After a rule for all the documents of a collection, a later
+ * resolves to no layer does not apply. A write target that is not in the read stack leaves the rule,
+ * so no write goes to a layer where the reader does not see it. With no target left, the top layer of
+ * the read stack is the target. The function compares the layers, not the variables. After a rule for all the documents of a collection, a later
  * rule of that collection does not apply.
  */
 export function resolveStacks(rules: readonly StackRule[] | undefined, resolve: LayerResolver): Map<string, ResolvedStack[]> {
@@ -48,7 +50,7 @@ export function resolveStacks(rules: readonly StackRule[] | undefined, resolve: 
     const resolved = (values: string[]): string[] => values.map((value) => resolve(value)).filter((layer): layer is string => typeof layer === "string" && layer !== "");
     const layers = [...new Set(resolved(listOf(rule.read)))];
     if (layers.length === 0) continue;
-    const write = resolved(listOf(rule.write));
+    const write = resolved(listOf(rule.write)).filter((layer) => layers.includes(layer));
     const docs = rule.doc === undefined ? undefined : listOf(rule.doc);
     const stack: ResolvedStack = {
       ...(docs ? { docs } : {}),

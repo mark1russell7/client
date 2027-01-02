@@ -147,6 +147,33 @@ describe("the stacks from rules", () => {
     expect(stackOf(stacks, "unknown", "x")).toBeUndefined();
   });
 
+  it("keeps only the write targets that the rule reads", () => {
+    const writeOf = (read: string[], write: string | string[]): readonly string[] | undefined => resolveStacks([{ collection: "notes", read, write }], resolverFor("u1")).get("notes")?.[0]?.write;
+    // The only target is a layer that the rule does not read: the writes go to the top layer.
+    expect(writeOf(["$me", "$board"], "$space")).toEqual(["user:u1"]);
+    // The other targets stay in their sequence, so the first one that stays is the default.
+    expect(writeOf(["$me", "$board"], ["$space", "$board", "$me"])).toEqual(["board:b1", "user:u1"]);
+    // The rule compares the layers: a name and a variable of one layer are the same target.
+    expect(writeOf(["$board"], "board:b1")).toEqual(["board:b1"]);
+    expect(writeOf(["board:b1"], ["board:b2", "$board"])).toEqual(["board:b1"]);
+  });
+
+  it("gives no stack that writes to a layer that it does not read, for each pair of lists", () => {
+    const names = ["$me", "$board", "$space", "$unknown"];
+    const lists = Array.from({ length: 2 ** names.length }, (_, bits) => names.filter((_name, at) => (bits >> at) & 1));
+    let stacks = 0;
+    for (const read of lists) {
+      for (const write of lists) {
+        for (const stack of resolveStacks([{ collection: "notes", read, write }], resolverFor("u1")).get("notes") ?? []) {
+          stacks += 1;
+          expect(stack.write.length).toBeGreaterThan(0);
+          expect(stack.layers).toEqual(expect.arrayContaining([...stack.write]));
+        }
+      }
+    }
+    expect(stacks).toBe(14 * 16);
+  });
+
   it("skips a rule that resolves to no layer, removes repeated layers, and keeps a pattern collection", () => {
     const stacks = resolveStacks(
       [

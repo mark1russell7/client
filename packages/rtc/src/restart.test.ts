@@ -173,6 +173,39 @@ describe("a call whose path is cut", () => {
     await sides.end();
   });
 
+  // The relay gives a good reply to the lost signal, so its sender sees no error.
+  it.each(IDS.flatMap((ids) => [undefined, "ana", "ben"].map((deaf) => ({ ids, deaf }))))("has sound again when one signal of the restart is lost, for each signal in turn (ids $ids, no loss seen by $deaf)", async ({ ids, deaf }) => {
+    const lost = new Set<string>();
+    for (let frame = 0; ; frame += 1) {
+      const plan = faultPlanOf([{ connection: 0, direction: "up", at: { frame }, kind: "drop", count: 1 }]);
+      let on = false;
+      let next = 0;
+      let hit: string | undefined;
+      const fault: SendFault = (_, body) => {
+        if (!on) return undefined;
+        const at = next;
+        next += 1;
+        if (!faultsOf(plan, 0).some((one) => "frame" in one.at && one.at.frame === at)) return undefined;
+        hit = body.kind === "description" ? body.description.type : body.kind;
+        return "lost";
+      };
+      const sides = await start(ids, pathCut(1), { deaf, fault });
+      on = true;
+      await sides.run(CUT_AT + STEP);
+      // The next restart comes after one wait more.
+      await sides.run(CUT_AT + 1 + LIMIT * 2, sides.hasSound);
+      const name = `signal ${String(frame)} of the restart: ${String(hit)}`;
+      expect(sides.hasSound(), name).toBe(true);
+      await sides.run(sides.clock.now() + 30_000);
+      expect(sides.hasSound(), name).toBe(true);
+      for (const { handle } of sides.people) expect(handle.state(), name).toMatchObject({ status: "in-call", error: undefined });
+      await sides.end();
+      if (hit === undefined) break;
+      lost.add(hit);
+    }
+    for (const word of ["offer", "answer", "candidate"]) expect(lost).toContain(word);
+  });
+
   it("restarts nothing when the connection comes back alone", async () => {
     const sides = await start(IDS[0], faultPlanOf([]));
     for (const pc of sides.connections) pc.become("disconnected");
