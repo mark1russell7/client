@@ -32,7 +32,7 @@ export const COPY_BROKEN = "COPY_BROKEN";
 /** The name of one of the two copies: `first` is the store of the app, and `second` is its copy. */
 export type MediaCopyName = "first" | "second";
 
-/** One problem of a copy. It is in a file or in the record of a document. */
+/** One problem of a copy. It is in a file or in the record of a document. Without both, it is in the mark of the proofs. */
 export interface MediaCopyProblem {
   readonly copy: MediaCopyName;
   /** The id of the file. */
@@ -331,13 +331,27 @@ export async function copyMedia(first: BlobStore, second: BlobStore, options: Me
         problems.push(...written.problems);
       }
       // The mark of the proofs tells about the documents of `first`, so the one of an earlier copy goes before them
-      const marked = (await first.refs.get(PROOF_MARK)) !== undefined;
-      if (!marked && (await second.refs.get(PROOF_MARK)) !== undefined) await second.refs.delete(PROOF_MARK);
+      let marked: boolean | undefined;
+      try {
+        marked = (await first.refs.get(PROOF_MARK)) !== undefined;
+      } catch (error) {
+        // The mark of `second` stays. It can only make an owner send its bytes again
+        problems.push({ copy: "first", ...unreadable(error, signal) });
+      }
+      try {
+        if (marked === false && (await second.refs.get(PROOF_MARK)) !== undefined) await second.refs.delete(PROOF_MARK);
+      } catch (error) {
+        problems.push({ copy: "second", ...unreadable(error, signal) });
+      }
       // The proofs go first, so a document of the second copy does not ask its owner for bytes that the owner sent
       problems.push(...(await writeProofs(first, second, signal)));
       const documents = await writeDocuments(first, second, signal);
       problems.push(...documents.problems);
-      if (marked) await second.refs.put(PROOF_MARK, new Uint8Array(0));
+      try {
+        if (marked === true) await second.refs.put(PROOF_MARK, new Uint8Array(0));
+      } catch (error) {
+        problems.push({ copy: "second", ...unreadable(error, signal) });
+      }
       return { ids: [...new Set([...own, ...have])].sort(), ...sum, documents: documents.written, documentNames: documents.names, problems };
     },
     ({ files, chunks, bytes, problems }) => report(problems, { [MEDIA_ATTRIBUTES.files]: files, [MEDIA_ATTRIBUTES.chunks]: chunks, [MEDIA_ATTRIBUTES.bytes]: bytes }),

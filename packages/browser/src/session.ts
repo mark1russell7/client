@@ -441,16 +441,19 @@ class Session implements BrowserSession {
   async #waitFor(sessionId: string, expression: string, options: PageWaitOptions): Promise<unknown> {
     const { timeout, every = WAIT_EVERY_MS } = options;
     const end = timeout === undefined ? Number.POSITIVE_INFINITY : performance.now() + timeout;
+    const late = `The page did not get to the state in ${timeout} ms: ${expression}`;
+    const read = (): Promise<unknown> => this.#evaluate(sessionId, expression);
     for (;;) {
       let value: unknown;
       try {
-        value = await this.#evaluate(sessionId, expression);
+        // A promise of the page that does not settle also stops here. A read near the limit, and with a limit of 0, has a short time to answer
+        value = await (timeout === undefined ? read() : deadline(read, Math.max(WAIT_EVERY_MS, end - performance.now()), undefined, late));
       } catch (error) {
         // The next page answers the next read
         if (!(error instanceof CdpError && PAGE_WENT.test(error.message))) throw error;
       }
       if (value) return value;
-      if (performance.now() >= end) throw new Error(`The page did not get to the state in ${timeout} ms: ${expression}`);
+      if (performance.now() >= end) throw new Error(late);
       await new Promise((next) => setTimeout(next, every));
     }
   }

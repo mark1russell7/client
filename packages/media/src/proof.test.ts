@@ -111,6 +111,15 @@ describe("a stored file in the document of a new owner", () => {
     expect((await store.status("empty", empty.token)).files[0]).toMatchObject({ state: "complete" });
   });
 
+  it("keeps the right of an owner from before the option for its later documents too", async () => {
+    const { blobs, ada } = await setup(undefined);
+    const store = mediaStore(blobs, { proof: "bytes" });
+    expect((await store.putDocument("ada-2", documentWith(FILE), ada.token)).missing).toEqual([]);
+    await store.dropDocument("ada", ada.token);
+    expect((await store.putDocument("ada-3", documentWith(FILE), ada.token)).missing).toEqual([]);
+    expect((await store.putDocument("ben", documentWith(FILE))).missing).toEqual([ID]);
+  });
+
   it.each(["linked", "pending"] as const)("gives no right through an entry that was %s before", async (state) => {
     const { store } = await setup("bytes");
     const pending = documentWith(FILE);
@@ -221,6 +230,29 @@ describe("a stored file in the document of a new owner", () => {
     // The file was complete for Ben, because the id was the right at that time
     expect((await restored.status("ben", ben.token)).missing).toEqual([]);
     expect((await restored.status("ada", ada.token)).missing).toEqual([]);
+  });
+
+  it("tells an error of the mark as a problem of its copy, and copies the files and documents", async () => {
+    const { blobs, ada } = await setup("bytes");
+    const fault = Object.assign(new Error("a fault of the disk"), { code: "EIO" });
+    const mark = "media/proof";
+    const sick = (store: BlobStore, method: "get" | "put" | "delete"): BlobStore => {
+      const call = store.refs[method] as (name: string, ...rest: unknown[]) => Promise<unknown>;
+      return { ...store, refs: { ...store.refs, [method]: (name: string, ...rest: unknown[]) => (name === mark ? Promise.reject(fault) : call(name, ...rest)) } };
+    };
+    const problem = (copy: "first" | "second") => ({ files: 1, documents: 1, problems: [{ copy, state: "unreadable", error: "EIO" }] });
+    expect(await copyMedia(sick(blobs, "get"), blobStore(memoryBytes()))).toMatchObject(problem("first"));
+    const second = blobStore(memoryBytes());
+    expect(await copyMedia(blobs, sick(second, "put"))).toMatchObject(problem("second"));
+    expect((await mediaStore(second, { proof: "bytes" }).status("ada", ada.token)).missing).toEqual([]);
+    // The mark of an earlier copy does not go
+    await blobs.refs.delete(mark);
+    for (const method of ["get", "delete"] as const) {
+      const target = blobStore(memoryBytes());
+      await target.refs.put(mark, EMPTY);
+      expect(await copyMedia(blobs, sick(target, method))).toMatchObject(problem("second"));
+      expect(await target.refs.get(mark)).toBeDefined();
+    }
   });
 
   it("keeps the open upload of an owner when a document with no owner gets the last byte", async () => {

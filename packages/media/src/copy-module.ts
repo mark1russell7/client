@@ -34,7 +34,7 @@ const problemsSchema = z
       error: z.string().optional().describe("The code of the error of an unreadable problem, for example EIO"),
     }),
   )
-  .describe(`The first ${MAX_COPY_PROBLEMS} problems`);
+  .describe(`The first ${MAX_COPY_PROBLEMS} problems. A problem with no file and no document is in the mark of the proofs`);
 const strictSchema = z.boolean().optional().describe("True gives the error COPY_BROKEN for a problem, so a scheduled program fails. The default is false");
 
 /** The input of `media.copy`. */

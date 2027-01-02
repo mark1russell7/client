@@ -287,6 +287,8 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
         for (const id of mediaIds(document)) {
           if (!isStored(document.$media[id]!) || id === EMPTY_ID) continue;
           if ((await isThere(ownedPool(id, stored.owner).upload)) || !(await isThere(fileRef(id)))) owes.push(id);
+          // The right is of the owner, so each later document of that owner has it too
+          else await refs.put(provedRef(id, stored.owner), new Uint8Array(0));
         }
         await writeDocument(name, stored.owner, owes, stored.value);
       });

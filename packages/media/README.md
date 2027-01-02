@@ -91,7 +91,7 @@ A host with a stronger rule does these three steps:
 
 1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
    - A linked file gives no proof, because nobody showed its bytes.
-   - The first call with the option reads each document one time. An owner keeps its right to the files that are complete then.
+   - The first call with the option reads each document one time. An owner keeps its right to the files that are complete then, also for its later documents.
    - A document with an error in that step asks its owner for the bytes again. The span `media.proof` and a log record have the error.
    - `sweep()` removes the proof of an owner that has no document with the file. A document with an error stops this step, and the span `media.proof.sweep` has the error.
 2. Give `createMediaModule()` the option `holders`. Without it, `media.read` and `media.text` give a file to each caller with its id, also with the proof.

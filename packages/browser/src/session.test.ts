@@ -460,6 +460,17 @@ describe("a page of a session", () => {
     });
   });
 
+  it("stops a wait at its own limit when the promise of the script does not settle, and the page operates after it", async () => {
+    const { launcher } = fakeLauncher({ script: (expression) => (expression === "forever()" ? null : { result: { value: "text" } }) });
+    await withBrowserSession(options(launcher), async (session) => {
+      const use = session.page({ html: "x" }, async (page) => {
+        await expect(page.waitFor("forever()", { timeout: 20 })).rejects.toThrow("The page did not get to the state in 20 ms: forever()");
+        return page.text();
+      }, { timeout: 2000 });
+      await expect(use).resolves.toBe("text");
+    });
+  });
+
   it("gives the error of use, removes its temporary page, and gives an error page only with errorPage", async () => {
     const { launcher, browsers } = fakeLauncher({ navigationError: (url) => (url.startsWith("https:") ? "net::ERR_CONNECTION_REFUSED" : undefined), errorPage: true, script: () => ({ result: { value: "refused" } }) });
     const folder = scratch();

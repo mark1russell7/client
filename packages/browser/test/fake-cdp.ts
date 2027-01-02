@@ -42,8 +42,8 @@ export interface FakeSettings {
   plain?: boolean;
   /** When true, the screenshot has no data. */
   noShotData?: boolean;
-  /** The answer of each script of a page: the result of `Runtime.evaluate`, or the message of an error of the protocol. */
-  script?: (expression: string, url: string) => Record<string, unknown> | string;
+  /** The answer of each script of a page: the result of `Runtime.evaluate`, or the message of an error of the protocol. `null` gives no answer. */
+  script?: (expression: string, url: string) => Record<string, unknown> | string | null;
 }
 
 /** A fake browser: a transport that answers the messages of the protocol, as Chrome does. */
@@ -188,7 +188,9 @@ export class FakeBrowser implements CdpTransport {
         return this.#reply(id, { virtualTimeTicksBase: 0 }, sessionId);
       }
       case "Runtime.evaluate": {
-        const answer = this.settings.script?.(String(params["expression"]), this.#urlOf.get(sessionId!) ?? "") ?? { result: { type: "undefined" } };
+        const answer = this.settings.script === undefined ? undefined : this.settings.script(String(params["expression"]), this.#urlOf.get(sessionId!) ?? "");
+        if (answer === null) return;
+        if (answer === undefined) return this.#reply(id, { result: { type: "undefined" } }, sessionId);
         if (typeof answer === "string") return this.#message(JSON.stringify({ id, error: { code: -32000, message: answer }, sessionId }));
         return this.#reply(id, answer, sessionId);
       }
