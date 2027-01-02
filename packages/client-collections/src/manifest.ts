@@ -19,7 +19,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for comparing elements.",
+          "description": "Equality function for comparing elements. One call of a pure procedure, as data, for the function Eq<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -61,7 +61,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for comparing elements.",
+          "description": "Equality function for comparing elements. One call of a pure procedure, as data, for the function Eq<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -112,7 +112,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "supplier": {
           "type": "object",
-          "description": "This value makes the initial accumulator.",
+          "description": "This value makes the initial accumulator. One call of a pure procedure, as data, for the function () => A1.",
           "required": [
             "$proc"
           ],
@@ -137,7 +137,7 @@ export const manifest: ExportsManifest = {
         },
         "accumulator": {
           "type": "object",
-          "description": "This value incorporates an element into the accumulator and gives the next accumulator. A mutable accumulator (a list, a map) gives itself. An immutable one (a count, a sum) gives the new value. (Before, the result was ignored, so every immutable collector - counting, summing, minBy, maxBy, reducing, first, last - given its seed: BUGS-2026-07 C12.)",
+          "description": "This value incorporates an element into the accumulator and gives the next accumulator. A mutable accumulator (a list, a map) gives itself. An immutable one (a count, a sum) gives the new value. (Before, the result was ignored, so every immutable collector - counting, summing, minBy, maxBy, reducing, first, last - given its seed: BUGS-2026-07 C12.) One call of a pure procedure, as data, for the function (acc: A1, element: T) => A1. It reads each parameter as {\"$ref\": \"<name>\"}: acc, element.",
           "required": [
             "$proc"
           ],
@@ -168,7 +168,7 @@ export const manifest: ExportsManifest = {
         },
         "combiner": {
           "type": "object",
-          "description": "This value combines two accumulators (for parallel streams).",
+          "description": "This value combines two accumulators (for parallel streams). One call of a pure procedure, as data, for the function (acc1: A1, acc2: A1) => A1. It reads each parameter as {\"$ref\": \"<name>\"}: acc1, acc2.",
           "required": [
             "$proc"
           ],
@@ -199,7 +199,511 @@ export const manifest: ExportsManifest = {
         },
         "finisher": {
           "type": "object",
-          "description": "This value transforms the accumulator into the final result.",
+          "description": "This value transforms the accumulator into the final result. One call of a pure procedure, as data, for the function (acc: A1) => R1. It reads each parameter as {\"$ref\": \"<name>\"}: acc.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "supplier",
+        "accumulator",
+        "finisher"
+      ]
+    },
+    "Collector_T_A2_R2": {
+      "type": "object",
+      "properties": {
+        "supplier": {
+          "type": "object",
+          "description": "This value makes the initial accumulator. One call of a pure procedure, as data, for the function () => A2.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [],
+            "inputs": [],
+            "output": {}
+          }
+        },
+        "accumulator": {
+          "type": "object",
+          "description": "This value incorporates an element into the accumulator and gives the next accumulator. A mutable accumulator (a list, a map) gives itself. An immutable one (a count, a sum) gives the new value. (Before, the result was ignored, so every immutable collector - counting, summing, minBy, maxBy, reducing, first, last - given its seed: BUGS-2026-07 C12.) One call of a pure procedure, as data, for the function (acc: A2, element: T) => A2. It reads each parameter as {\"$ref\": \"<name>\"}: acc, element.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc",
+              "element"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "combiner": {
+          "type": "object",
+          "description": "This value combines two accumulators (for parallel streams). One call of a pure procedure, as data, for the function (acc1: A2, acc2: A2) => A2. It reads each parameter as {\"$ref\": \"<name>\"}: acc1, acc2.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc1",
+              "acc2"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "finisher": {
+          "type": "object",
+          "description": "This value transforms the accumulator into the final result. One call of a pure procedure, as data, for the function (acc: A2) => R2. It reads each parameter as {\"$ref\": \"<name>\"}: acc.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "supplier",
+        "accumulator",
+        "finisher"
+      ]
+    },
+    "Collector_T_A_D": {
+      "type": "object",
+      "properties": {
+        "supplier": {
+          "type": "object",
+          "description": "This value makes the initial accumulator. One call of a pure procedure, as data, for the function () => A.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [],
+            "inputs": [],
+            "output": {}
+          }
+        },
+        "accumulator": {
+          "type": "object",
+          "description": "This value incorporates an element into the accumulator and gives the next accumulator. A mutable accumulator (a list, a map) gives itself. An immutable one (a count, a sum) gives the new value. (Before, the result was ignored, so every immutable collector - counting, summing, minBy, maxBy, reducing, first, last - given its seed: BUGS-2026-07 C12.) One call of a pure procedure, as data, for the function (acc: A, element: T) => A. It reads each parameter as {\"$ref\": \"<name>\"}: acc, element.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc",
+              "element"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "combiner": {
+          "type": "object",
+          "description": "This value combines two accumulators (for parallel streams). One call of a pure procedure, as data, for the function (acc1: A, acc2: A) => A. It reads each parameter as {\"$ref\": \"<name>\"}: acc1, acc2.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc1",
+              "acc2"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "finisher": {
+          "type": "object",
+          "description": "This value transforms the accumulator into the final result. One call of a pure procedure, as data, for the function (acc: A) => D. It reads each parameter as {\"$ref\": \"<name>\"}: acc.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "supplier",
+        "accumulator",
+        "finisher"
+      ]
+    },
+    "Collector_T_A_R": {
+      "type": "object",
+      "properties": {
+        "supplier": {
+          "type": "object",
+          "description": "This value makes the initial accumulator. One call of a pure procedure, as data, for the function () => A.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [],
+            "inputs": [],
+            "output": {}
+          }
+        },
+        "accumulator": {
+          "type": "object",
+          "description": "This value incorporates an element into the accumulator and gives the next accumulator. A mutable accumulator (a list, a map) gives itself. An immutable one (a count, a sum) gives the new value. (Before, the result was ignored, so every immutable collector - counting, summing, minBy, maxBy, reducing, first, last - given its seed: BUGS-2026-07 C12.) One call of a pure procedure, as data, for the function (acc: A, element: T) => A. It reads each parameter as {\"$ref\": \"<name>\"}: acc, element.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc",
+              "element"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "combiner": {
+          "type": "object",
+          "description": "This value combines two accumulators (for parallel streams). One call of a pure procedure, as data, for the function (acc1: A, acc2: A) => A. It reads each parameter as {\"$ref\": \"<name>\"}: acc1, acc2.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc1",
+              "acc2"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "finisher": {
+          "type": "object",
+          "description": "This value transforms the accumulator into the final result. One call of a pure procedure, as data, for the function (acc: A) => R. It reads each parameter as {\"$ref\": \"<name>\"}: acc.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc"
+            ],
+            "inputs": [
+              {}
+            ],
+            "output": {}
+          }
+        }
+      },
+      "required": [
+        "supplier",
+        "accumulator",
+        "finisher"
+      ]
+    },
+    "Collector_U_A_R": {
+      "type": "object",
+      "properties": {
+        "supplier": {
+          "type": "object",
+          "description": "This value makes the initial accumulator. One call of a pure procedure, as data, for the function () => A.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [],
+            "inputs": [],
+            "output": {}
+          }
+        },
+        "accumulator": {
+          "type": "object",
+          "description": "This value incorporates an element into the accumulator and gives the next accumulator. A mutable accumulator (a list, a map) gives itself. An immutable one (a count, a sum) gives the new value. (Before, the result was ignored, so every immutable collector - counting, summing, minBy, maxBy, reducing, first, last - given its seed: BUGS-2026-07 C12.) One call of a pure procedure, as data, for the function (acc: A, element: U) => A. It reads each parameter as {\"$ref\": \"<name>\"}: acc, element.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc",
+              "element"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "combiner": {
+          "type": "object",
+          "description": "This value combines two accumulators (for parallel streams). One call of a pure procedure, as data, for the function (acc1: A, acc2: A) => A. It reads each parameter as {\"$ref\": \"<name>\"}: acc1, acc2.",
+          "required": [
+            "$proc"
+          ],
+          "properties": {
+            "$proc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "input": {},
+            "$when": {
+              "const": "$never"
+            }
+          },
+          "x-procedures-program": {
+            "params": [
+              "acc1",
+              "acc2"
+            ],
+            "inputs": [
+              {},
+              {}
+            ],
+            "output": {}
+          }
+        },
+        "finisher": {
+          "type": "object",
+          "description": "This value transforms the accumulator into the final result. One call of a pure procedure, as data, for the function (acc: A) => R. It reads each parameter as {\"$ref\": \"<name>\"}: acc.",
           "required": [
             "$proc"
           ],
@@ -246,7 +750,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for keys.",
+          "description": "Equality function for keys. One call of a pure procedure, as data, for the function Eq<K>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -279,7 +783,7 @@ export const manifest: ExportsManifest = {
         },
         "hash": {
           "type": "object",
-          "description": "Hash function for keys.",
+          "description": "Hash function for keys. One call of a pure procedure, as data, for the function Hash<K>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -310,7 +814,7 @@ export const manifest: ExportsManifest = {
         },
         "keyEq": {
           "type": "object",
-          "description": "This option is the old name of `eq`. When both are given, `eq` wins.",
+          "description": "This option is the old name of `eq`. When both are given, `eq` wins. One call of a pure procedure, as data, for the function Eq<K>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -343,7 +847,7 @@ export const manifest: ExportsManifest = {
         },
         "keyHash": {
           "type": "object",
-          "description": "This option is the old name of `hash`. When both are given, `hash` wins.",
+          "description": "This option is the old name of `hash`. When both are given, `hash` wins. One call of a pure procedure, as data, for the function Hash<K>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -374,7 +878,7 @@ export const manifest: ExportsManifest = {
         },
         "valueEq": {
           "type": "object",
-          "description": "Equality function for values (used in containsValue).",
+          "description": "Equality function for values (used in containsValue). One call of a pure procedure, as data, for the function Eq<V>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -420,7 +924,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for elements.",
+          "description": "Equality function for elements. One call of a pure procedure, as data, for the function Eq<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -453,7 +957,7 @@ export const manifest: ExportsManifest = {
         },
         "hash": {
           "type": "object",
-          "description": "Hash function for elements.",
+          "description": "Hash function for elements. One call of a pure procedure, as data, for the function Hash<T>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -532,7 +1036,7 @@ export const manifest: ExportsManifest = {
         },
         "of": {
           "type": "object",
-          "description": "This function gives the size of an entry, a whole number of 0 or more. The cache calls it one time for each `set` and keeps the result, so a later change of the value does not change the sum.",
+          "description": "This function gives the size of an entry, a whole number of 0 or more. The cache calls it one time for each `set` and keeps the result, so a later change of the value does not change the sum. One call of a pure procedure, as data, for the function (value: V, key: K) => number. It reads each parameter as {\"$ref\": \"<name>\"}: value, key.",
           "required": [
             "$proc"
           ],
@@ -582,7 +1086,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for keys.",
+          "description": "Equality function for keys. One call of a pure procedure, as data, for the function Eq<K>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -615,7 +1119,7 @@ export const manifest: ExportsManifest = {
         },
         "hash": {
           "type": "object",
-          "description": "Hash function for keys.",
+          "description": "Hash function for keys. One call of a pure procedure, as data, for the function Hash<K>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -646,7 +1150,7 @@ export const manifest: ExportsManifest = {
         },
         "valueEq": {
           "type": "object",
-          "description": "Equality function for values.",
+          "description": "Equality function for values. One call of a pure procedure, as data, for the function Eq<V>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -688,7 +1192,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "eq": {
           "type": "object",
-          "description": "Equality function for comparing elements.",
+          "description": "Equality function for comparing elements. One call of a pure procedure, as data, for the function Eq<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -806,7 +1310,7 @@ export const manifest: ExportsManifest = {
         },
         "compare": {
           "type": "object",
-          "description": "Comparator for ordering elements. Lower values have higher priority (min heap).",
+          "description": "Comparator for ordering elements. Lower values have higher priority (min heap). One call of a pure procedure, as data, for the function Compare<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -839,7 +1343,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for elements.",
+          "description": "Equality function for elements. One call of a pure procedure, as data, for the function Eq<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -886,7 +1390,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "compare": {
           "type": "object",
-          "description": "Comparison function for keys.",
+          "description": "Comparison function for keys. One call of a pure procedure, as data, for the function Compare<K>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -919,7 +1423,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for keys.",
+          "description": "Equality function for keys. One call of a pure procedure, as data, for the function Eq<K>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -952,7 +1456,7 @@ export const manifest: ExportsManifest = {
         },
         "valueEq": {
           "type": "object",
-          "description": "Equality function for values.",
+          "description": "Equality function for values. One call of a pure procedure, as data, for the function Eq<V>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -990,7 +1494,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "compare": {
           "type": "object",
-          "description": "Comparison function for elements.",
+          "description": "Comparison function for elements. One call of a pure procedure, as data, for the function Compare<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -1023,7 +1527,7 @@ export const manifest: ExportsManifest = {
         },
         "eq": {
           "type": "object",
-          "description": "Equality function for elements.",
+          "description": "Equality function for elements. One call of a pure procedure, as data, for the function Eq<T>. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -1617,7 +2121,7 @@ export const manifest: ExportsManifest = {
                 "x-procedures-handle": "@mark1russell7/collections#Collector"
               },
               {
-                "$ref": "#/$defs/Collector_T_A1_R1"
+                "$ref": "#/$defs/Collector_T_A_R"
               }
             ]
           }
@@ -3215,7 +3719,7 @@ export const manifest: ExportsManifest = {
                 "x-procedures-handle": "@mark1russell7/collections#Collector"
               },
               {
-                "$ref": "#/$defs/Collector_T_A1_R1"
+                "$ref": "#/$defs/Collector_T_A_R"
               }
             ]
           }
@@ -3569,7 +4073,7 @@ export const manifest: ExportsManifest = {
                 "x-procedures-handle": "@mark1russell7/collections#Collector"
               },
               {
-                "$ref": "#/$defs/Collector_T_A1_R1"
+                "$ref": "#/$defs/Collector_U_A_R"
               }
             ]
           }
@@ -3936,7 +4440,7 @@ export const manifest: ExportsManifest = {
                 "x-procedures-handle": "@mark1russell7/collections#Collector"
               },
               {
-                "$ref": "#/$defs/Collector_T_A1_R1"
+                "$ref": "#/$defs/Collector_T_A_D"
               }
             ]
           }
@@ -5246,7 +5750,7 @@ export const manifest: ExportsManifest = {
                 "x-procedures-handle": "@mark1russell7/collections#Collector"
               },
               {
-                "$ref": "#/$defs/Collector_T_A1_R1"
+                "$ref": "#/$defs/Collector_U_A_R"
               }
             ]
           }
@@ -8457,7 +8961,7 @@ export const manifest: ExportsManifest = {
                 "x-procedures-handle": "@mark1russell7/collections#Collector"
               },
               {
-                "$ref": "#/$defs/Collector_T_A1_R1"
+                "$ref": "#/$defs/Collector_T_A2_R2"
               }
             ]
           },

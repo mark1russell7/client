@@ -39,7 +39,7 @@ class RecordingRemote extends InMemoryStorage<Item> {
     return super.set(id, value, options);
   }
   override async delete(id: string, options?: StorageItemWriteOptions) {
-    await this.record({ method: "delete", ids: [id] });
+    await this.record({ method: "delete", ids: [id], ...(options?.expectedVersion !== undefined && { expected: [[id, options.expectedVersion]] }) });
     return super.delete(id, options);
   }
   override async setBatch(items: Array<[string, Item]>, options?: StorageBatchWriteOptions) {
@@ -204,8 +204,8 @@ describe("the merged send of the queue (CLI-121)", () => {
     await hybrid.delete("b");
     await hybrid.flush();
     expect(remote.calls).toEqual([
-      { method: "delete", ids: ["a"] },
-      { method: "delete", ids: ["b"] },
+      { method: "delete", ids: ["a"], expected: [["a", "1"]] },
+      { method: "delete", ids: ["b"], expected: [["b", "1"]] },
     ]);
     await hybrid.close();
   });
@@ -347,5 +347,18 @@ describe("the merged send of the queue (CLI-121)", () => {
     const remote = new RecordingRemote();
     expect(() => hybridOver(remote, { pushBatch: { maxItems: 0 } })).toThrow(RangeError);
     expect(() => hybridOver(remote, { pushBatch: { maxBytes: 1.5 } })).toThrow(RangeError);
+  });
+});
+
+describe("the list of deleteBatch", () => {
+  it("stays as it was at the call, also when the caller changes its array before the push", async () => {
+    const remote = new RecordingRemote();
+    const { hybrid } = hybridOver(remote);
+    const ids = ["a", "b"];
+    await hybrid.deleteBatch(ids);
+    ids.splice(0, 2, "c");
+    await hybrid.syncToRemote();
+    expect(remote.calls.filter(({ method }) => method.startsWith("delete")).flatMap((call) => call.ids).sort()).toEqual(["a", "b"]);
+    await hybrid.close();
   });
 });

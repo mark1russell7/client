@@ -65,7 +65,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "decompress": {
           "type": "object",
-          "description": "The Brotli decompress function. A WOFF2 file needs it.",
+          "description": "The Brotli decompress function. A WOFF2 file needs it. One call of a pure procedure, as data, for the function Decompress. It reads each parameter as {\"$ref\": \"<name>\"}: data.",
           "required": [
             "$proc"
           ],

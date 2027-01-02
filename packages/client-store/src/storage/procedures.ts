@@ -4,6 +4,9 @@
  * With `persist`, the procedure goes into the store of a synced registry (`createSyncedRegistry()`),
  * and only with a handler that the store's loader allows: never a stub (deep dive CORE-16). Without
  * a store, `persist` fails with the code NOT_CONFIGURED.
+ * When the store cannot write the record, the call fails with the error of the store.
+ *
+ * The next MINOR removes the synced registry, and with it the inputs `persist` and `handlerRef`.
  *
  * The programs of `procedure.define` have their own store: `procedure.store`, `load` and `sync`
  * (../program-store/procedures.ts, roadmap 3.2).
@@ -16,6 +19,7 @@ import { pathToKey } from "@procedures/client";
 import type { HandlerReference, SerializedProcedure } from "./types.js";
 import { deserializeProcedure, deserializeProcedureSync } from "./serialization.js";
 import { getProcedureStore, type SyncedProcedureRegistry } from "./synced-registry.js";
+import { PendingWriteError } from "./hybrid.js";
 import { ProcedureStoreError } from "../errors.js";
 
 // =============================================================================
@@ -68,9 +72,15 @@ interface RegisterInput {
   metadata?: Record<string, unknown>;
   /** Whether procedure supports streaming */
   streaming?: boolean;
-  /** Handler reference for loading */
+  /**
+   * Handler reference for loading
+   * @deprecated The next MINOR removes it, together with the synced registry. Use `procedure.define`.
+   */
   handlerRef?: HandlerReference;
-  /** Whether to persist to storage */
+  /**
+   * Whether to persist to storage
+   * @deprecated The next MINOR removes it, together with the synced registry. Use `procedure.define`, then `procedure.store`.
+   */
   persist?: boolean;
 }
 
@@ -116,8 +126,18 @@ export const procedureRegisterProcedure: AnyProcedure = defineProcedure({
             "that the handler loader of the store allows."
         );
       }
-      store.register(procedure, { override: false, handlerRef });
-      await store.flushWrites();
+      store.register(procedure, { override: false, persist: false });
+      try {
+        await store.storeProcedure(path, { handlerRef });
+      } catch (error) {
+        // The local copy and the queue of the store keep the record, and a later sync sends it
+        if (error instanceof PendingWriteError) {
+          return { success: true, message: `Registered ${key}. The store sends the record when its remote is available`, path, hasHandler: true };
+        }
+        // The caller gets the failure, and a second try of the same path can work
+        callerRegistry(ctx).unregister(path);
+        throw error;
+      }
       return { success: true, message: `Registered and stored ${key}`, path, hasHandler: true };
     }
 

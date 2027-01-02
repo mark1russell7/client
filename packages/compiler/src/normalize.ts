@@ -681,7 +681,9 @@ export function findDefinitions(program: unknown): Map<string, Definition> {
             runtime: true,
             hasHandler: true,
           };
-          definitions.set(entry.key, { entry, body: aggregation, pointer: childPointer(childPointer(pointer, "input"), "aggregation") });
+          const last = definitions.get(entry.key);
+          const earlier = last ? { earlier: [...(last.earlier ?? []), last] } : {};
+          definitions.set(entry.key, { entry, body: aggregation, pointer: childPointer(childPointer(pointer, "input"), "aggregation"), ...earlier });
         }
       }
       visit(input, childPointer(pointer, "input"), depth + 1);

@@ -104,11 +104,11 @@ export const manifest: ExportsManifest = {
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "number"
               }
             ],
+            "items": {
+              "type": "number"
+            },
             "minItems": 2
           }
         },
@@ -185,11 +185,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             }
           }
@@ -265,11 +265,11 @@ export const manifest: ExportsManifest = {
               },
               {
                 "type": "number"
-              },
-              {
-                "type": "number"
               }
             ],
+            "items": {
+              "type": "number"
+            },
             "minItems": 2
           }
         },
@@ -348,11 +348,11 @@ export const manifest: ExportsManifest = {
                   },
                   {
                     "type": "number"
-                  },
-                  {
-                    "type": "number"
                   }
                 ],
+                "items": {
+                  "type": "number"
+                },
                 "minItems": 2
               }
             }
@@ -427,11 +427,11 @@ export const manifest: ExportsManifest = {
             },
             {
               "type": "number"
-            },
-            {
-              "type": "number"
             }
           ],
+          "items": {
+            "type": "number"
+          },
           "minItems": 2
         },
         "bbox": {
@@ -507,11 +507,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             }
           }
@@ -668,11 +668,11 @@ export const manifest: ExportsManifest = {
                 },
                 {
                   "type": "number"
-                },
-                {
-                  "type": "number"
                 }
               ],
+              "items": {
+                "type": "number"
+              },
               "minItems": 2
             }
           },

@@ -16,7 +16,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "empty": {
           "type": "object",
-          "description": "This function gives the document before version 1.",
+          "description": "This function gives the document before version 1. One call of a pure procedure, as data, for the function () => D.",
           "required": [
             "$proc"
           ],
@@ -41,7 +41,7 @@ export const manifest: ExportsManifest = {
         },
         "diff": {
           "type": "object",
-          "description": "This function gives the changes from `before` to `after`. Their apply to `before` gives `after`.",
+          "description": "This function gives the changes from `before` to `after`. Their apply to `before` gives `after`. One call of a pure procedure, as data, for the function (before: D, after: D) => readonly C[]. It reads each parameter as {\"$ref\": \"<name>\"}: before, after.",
           "required": [
             "$proc"
           ],
@@ -75,7 +75,7 @@ export const manifest: ExportsManifest = {
         },
         "apply": {
           "type": "object",
-          "description": "This function applies the changes in order, or gives the problems of the first change that does not fit.",
+          "description": "This function applies the changes in order, or gives the problems of the first change that does not fit. One call of a pure procedure, as data, for the function (doc: D, changes: readonly C[]) => Result<D, readonly P[]>. It reads each parameter as {\"$ref\": \"<name>\"}: doc, changes.",
           "required": [
             "$proc"
           ],
@@ -111,7 +111,7 @@ export const manifest: ExportsManifest = {
         },
         "read": {
           "type": "object",
-          "description": "This function reads a document from data, or gives its problems.",
+          "description": "This function reads a document from data, or gives its problems. One call of a pure procedure, as data, for the function (data: unknown) => Result<D, readonly P[]>. It reads each parameter as {\"$ref\": \"<name>\"}: data.",
           "required": [
             "$proc"
           ],
@@ -142,7 +142,7 @@ export const manifest: ExportsManifest = {
         },
         "changeText": {
           "type": "object",
-          "description": "This function gives the words of one change for a person. `before` is the document that the change applies to. The words read the target of the change from `before`. Thus a change by position names the item that it changes in `before`.",
+          "description": "This function gives the words of one change for a person. `before` is the document that the change applies to. The words read the target of the change from `before`. Thus a change by position names the item that it changes in `before`. One call of a pure procedure, as data, for the function (change: C, before: D) => string. It reads each parameter as {\"$ref\": \"<name>\"}: change, before.",
           "required": [
             "$proc"
           ],
@@ -175,7 +175,7 @@ export const manifest: ExportsManifest = {
         },
         "problemText": {
           "type": "object",
-          "description": "This function gives the words of one problem for a person.",
+          "description": "This function gives the words of one problem for a person. One call of a pure procedure, as data, for the function (problem: P) => string. It reads each parameter as {\"$ref\": \"<name>\"}: problem.",
           "required": [
             "$proc"
           ],
@@ -206,7 +206,7 @@ export const manifest: ExportsManifest = {
         },
         "isChange": {
           "type": "object",
-          "description": "This function tells if a value has the form of a change. With no function, each object is a change.",
+          "description": "This function tells if a value has the form of a change. With no function, each object is a change. One call of a pure procedure, as data, for the function (value: unknown) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],
@@ -414,7 +414,7 @@ export const manifest: ExportsManifest = {
         },
         "isChange": {
           "type": "object",
-          "description": "This function tells if a value has the form of a change. The default accepts each object.",
+          "description": "This function tells if a value has the form of a change. The default accepts each object. One call of a pure procedure, as data, for the function (value: unknown) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
           "required": [
             "$proc"
           ],

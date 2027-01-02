@@ -15,6 +15,7 @@ import {
   isControlFlowPath,
   pathToKey,
   runtimeProgramOf,
+  validateSchema,
   RAW_INPUT_TAG,
   RUNS_REFS_TAG,
   type AnyProcedure,
@@ -37,6 +38,16 @@ export interface ProcedureFacts {
   rawInput(path: ProcedurePath): boolean;
   /** The program of a procedure that `procedure.define` made, when the source can see it. */
   body(path: ProcedurePath): unknown;
+  /**
+   * Each program that the path can run, when a program defines the path again. The order and the branch of a
+   * define are not known before the run, so a call can run each one. `undefined` is a program that the source cannot see.
+   */
+  bodies?(path: ProcedurePath): readonly unknown[] | undefined;
+  /**
+   * True when the schema of the procedure accepts an input, and false when it refuses it. `undefined`: the source has no
+   * schema, or its answer needs a wait. A JSON Schema does not show each rule of a schema, for example `z.coerce`.
+   */
+  accepts?(path: ProcedurePath, input: unknown): boolean | undefined;
   /** The core procedure at the path, when the entry describes exactly that procedure. */
   core(path: ProcedurePath): AnyProcedure | undefined;
 }
@@ -124,17 +135,37 @@ export function registryFacts(registry: RegistryLike, options: FactsOptions = {}
       const procedure = registry.get(path);
       return procedure ? runtimeProgramOf(procedure) : undefined;
     },
+    accepts: (path, input) => {
+      const schema = isStringPath(path) ? registry.get(path)?.input : undefined;
+      if (!schema) return undefined;
+      try {
+        const result = validateSchema(schema, input);
+        if (!(result instanceof Promise)) return result.ok;
+        result.catch(() => undefined);
+      } catch {
+        // The schema cannot answer before the run
+      }
+      return undefined;
+    },
   };
+}
+
+/** True when a path has a code procedure. `procedure.define` refuses to replace it. */
+export function isCodeProcedure(facts: ProcedureFacts, path: ProcedurePath): boolean {
+  const entry = facts.entry(path);
+  return entry !== undefined && entry.runtime !== true;
 }
 
 /**
  * The facts with the procedures that the program defines (`procedure.define` with a literal path
- * and body). A later call of such a path is known, and its body gives its effects.
+ * and body). A later call of such a path is known, and its bodies give its effects. A code procedure
+ * keeps its facts, because no define can replace it.
  */
 export function withDefinitions(facts: ProcedureFacts, definitions: ReadonlyMap<string, Definition>): ProcedureFacts {
-  if (definitions.size === 0) return facts;
-  const defined = (path: ProcedurePath): Definition | undefined => (isStringPath(path) ? definitions.get(pathToKey(path)) : undefined);
-  const definedRaw = [...definitions.values()].filter((definition) => entryTakesRawInput(definition.entry)).map((definition) => definition.entry.key);
+  const possible = new Map([...definitions].filter(([, definition]) => !isCodeProcedure(facts, definition.entry.path)));
+  if (possible.size === 0) return facts;
+  const defined = (path: ProcedurePath): Definition | undefined => (isStringPath(path) ? possible.get(pathToKey(path)) : undefined);
+  const definedRaw = [...possible.values()].filter((definition) => entryTakesRawInput(definition.entry)).map((definition) => definition.entry.key);
   return {
     hash: facts.hash,
     rawKeys: [...new Set([...facts.rawKeys, ...definedRaw])],
@@ -148,6 +179,13 @@ export function withDefinitions(facts: ProcedureFacts, definitions: ReadonlyMap<
       const definition = defined(path);
       return definition ? definition.body : facts.body(path);
     },
+    bodies: (path) => {
+      const definition = defined(path);
+      if (!definition) return facts.bodies?.(path);
+      const before = facts.bodies?.(path) ?? (facts.entry(path) ? [facts.body(path)] : []);
+      return [...before, ...(definition.earlier ?? []).map((earlier) => earlier.body), definition.body];
+    },
+    accepts: (path, input) => (defined(path) ? undefined : facts.accepts?.(path, input)),
     core: (path) => (defined(path) ? undefined : facts.core(path)),
   };
 }
@@ -158,4 +196,6 @@ export interface Definition {
   readonly body: unknown;
   /** The pointer of the aggregation in the program. */
   readonly pointer: string;
+  /** The other definitions of the same path that come before this one in the program. */
+  readonly earlier?: readonly Definition[] | undefined;
 }

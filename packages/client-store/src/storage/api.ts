@@ -217,6 +217,12 @@ function wait(clock: Clock, ms: number, signal: AbortSignal | undefined, describ
   });
 }
 
+/** True for a patch whose indexes are positions in a list: a second send of it changes the list two times. */
+function changesPositions(fields: StoragePatch): boolean {
+  const { $insert, $remove } = fields as { $insert?: object; $remove?: object };
+  return Object.keys($insert ?? {}).length > 0 || Object.keys($remove ?? {}).length > 0;
+}
+
 /** True when the server does not know a procedure: an older server without `ids`. */
 function isNotFound(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "NOT_FOUND";
@@ -453,6 +459,10 @@ export class ApiStorage<T> implements CollectionStorage<T> {
    * query policy. An older server without the procedure answers `NOT_FOUND`. Then this call and
    * each later call read the entries and run the query here, with the same result.
    *
+   * A query without a limit gives all matches, or the `maxLimit` of the policy of this storage. It reads them in pages, because the server limits
+   * each answer. The pages are not one snapshot: a change between two pages can hide an entry. A
+   * query with a limit makes one call.
+   *
    * @param policy - The policy that the storage applies before it sends the query. The default is
    *   the option `queryPolicy`. The server applies its own policy too.
    */
@@ -462,20 +472,41 @@ export class ApiStorage<T> implements CollectionStorage<T> {
     const problems = [...selectorProblems(selector, limits), ...queryOptionsProblems(options, limits)];
     if (problems.length > 0) throw new TypeError(`The query is not correct: ${problems.join(". ")}`);
     if (!this.findUnsupported) {
-      const input = {
-        selector,
-        ...(options.sort !== undefined && { sort: options.sort }),
-        ...(options.skip !== undefined && { skip: options.skip }),
-        ...(options.limit !== undefined && { limit: options.limit }),
-      };
       try {
-        return entriesOf<T>(await this.call<unknown>("find", input), `${this.options.service}.find`);
+        return await this.findPages(selector, options, limits?.maxLimit);
       } catch (error) {
         if (!isNotFound(error)) throw error;
         this.findUnsupported = true;
       }
     }
     return queryEntries(await this.getEntries(), selector, options, limits);
+  }
+
+  /**
+   * The entries of a query from the `find` procedure. The server cuts an answer without a limit at the `maxLimit` of its
+   * query policy, and the answer does not show the cut. So a query without a limit reads the next pages until a page
+   * gives no new entry, or until it has the `maxLimit` of the policy of this storage.
+   */
+  private async findPages(selector: StorageSelector, options: StorageQueryOptions, most = Number.POSITIVE_INFINITY): Promise<Array<[string, T]>> {
+    const found = new Map<string, T>();
+    const start = options.skip ?? 0;
+    for (let skip = start; ; ) {
+      const page = entriesOf<T>(
+        await this.call<unknown>("find", {
+          selector,
+          ...(options.sort !== undefined && { sort: options.sort }),
+          ...((options.skip !== undefined || skip > start) && { skip }),
+          ...(options.limit !== undefined && { limit: options.limit }),
+        }),
+        `${this.options.service}.find`
+      );
+      if (options.limit !== undefined) return page;
+      const before = found.size;
+      // An item that moved to a later page during the read counts one time, with its last value
+      for (const [id, value] of page) found.set(id, value);
+      if (found.size === before || found.size >= most) return [...found].slice(0, most);
+      skip += page.length;
+    }
   }
 
   async has(id: string): Promise<boolean> {
@@ -511,11 +542,14 @@ export class ApiStorage<T> implements CollectionStorage<T> {
    * This method changes an item on the server in one step: the `patch` procedure of the collection
    * (roadmap CLI-14). The fields are a JSON Merge Patch, or the operations `$set` and `$unset`.
    * It gives the new item, or undefined for a missing id.
+   *
+   * A patch with `$insert` or `$remove` goes one time, without a retry. Its indexes are positions
+   * in the list of now, so a second send after a lost answer changes the list two times.
    */
   async patch(id: string, fields: StoragePatch, options?: StorageWriteOptions): Promise<T | undefined> {
     const [problem] = patchProblems(fields);
     if (problem !== undefined) throw new TypeError(`The patch of ${id} is not correct: ${problem}`);
-    const result = await this.call<unknown>("patch", { id, fields, ...this.originOf(options) });
+    const result = await this.call<unknown>("patch", { id, fields, ...this.originOf(options) }, changesPositions(fields) ? 1 : this.options.attempts);
     if (!isFoundOutput(result)) throw new Error(`${this.options.service}.patch did not return { found, value }`);
     return result.found ? (result.value as T) : undefined;
   }
@@ -619,7 +653,11 @@ export class ApiStorage<T> implements CollectionStorage<T> {
    * wait before retry `n` is `backoffDelay(backoff, n)`, or the wait that the error asks for when
    * it is longer.
    */
-  private async call<TRes>(operation: keyof Required<ApiStorageOptions>["operations"], payload: unknown): Promise<TRes> {
+  private async call<TRes>(
+    operation: keyof Required<ApiStorageOptions>["operations"],
+    payload: unknown,
+    attempts: number = this.options.attempts,
+  ): Promise<TRes> {
     if (this.closed) throw new Error(`The ApiStorage of ${this.options.service} is closed`);
     const method: Method = {
       service: this.options.service,
@@ -632,7 +670,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
       try {
         return await this.attempt<TRes>(method, payload, label);
       } catch (error) {
-        if (attempt >= this.options.attempts || !isRetryable(error) || this.options.signal?.aborted) {
+        if (attempt >= attempts || !isRetryable(error) || this.options.signal?.aborted) {
           // A conflict of a precondition gives its current items (roadmap CLI-16)
           throw asVersionConflictError(error) ?? error;
         }

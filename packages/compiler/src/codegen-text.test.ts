@@ -4,7 +4,9 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { describeRegistry } from "@procedures/client/browser";
 import { makeHarness } from "../test/harness.js";
+import { compileProgram } from "./program.js";
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -34,6 +36,14 @@ describe("the source text", () => {
     const result = (text.outcome as { value: { final: Record<string, Record<string, unknown>> } }).value.final;
     expect(Object.hasOwn(result["data"]!, "__proto__")).toBe(true);
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+  });
+
+  it("keeps a registry hash of another host as data, also in the comment", async () => {
+    for (const end of ["\n", "\r", LINE_SEPARATOR, PARAGRAPH_SEPARATOR]) {
+      const manifest = { ...describeRegistry(makeHarness().registry), hash: `x${end}throw new Error("INJECTED");${end}//` };
+      const { code } = await compileProgram({ $proc: ["t", "num"], input: { value: 1 } }, { manifest });
+      expect(code.split(/[\n\r\u2028\u2029]/).filter((line) => line.startsWith("throw"))).toEqual([]);
+    }
   });
 
   it("writes the numbers that JSON does not have", async () => {

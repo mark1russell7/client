@@ -1736,7 +1736,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "max": {
           "type": "object",
-          "description": "The largest count of units of a product, for example from `kitMax`. A candidate with a max of 0 buys no unit.",
+          "description": "The largest count of units of a product, for example from `kitMax`. A candidate with a max of 0 buys no unit. One call of a pure procedure, as data, for the function (product: SupplyProduct) => number. It reads each parameter as {\"$ref\": \"<name>\"}: product.",
           "required": [
             "$proc"
           ],
@@ -3293,7 +3293,7 @@ export const manifest: ExportsManifest = {
           },
           "max": {
             "type": "object",
-            "description": "The largest count of units of a product. The default is 1 for each product",
+            "description": "The largest count of units of a product. The default is 1 for each product One call of a pure procedure, as data, for the function (product: SupplyProduct) => number. It reads each parameter as {\"$ref\": \"<name>\"}: product.",
             "required": [
               "$proc"
             ],

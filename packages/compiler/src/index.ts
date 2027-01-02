@@ -24,8 +24,8 @@ export { inferEffects, toEffects, NO_EFFECTS, UNKNOWN_EFFECTS } from "./effects.
 export type { EffectSummary, EffectsAnalysis, MayEffects, MustEffects as MustEffectSets, BodyEffects } from "./effects.js";
 export { apiOperationEffects } from "./api-effects.js";
 export { checkCalls } from "./checks.js";
-export { checkShape, shapeOf } from "./schema.js";
-export type { Shape, SchemaIssue } from "./schema.js";
+export { checkShape, examineShape, shapeOf } from "./schema.js";
+export type { Shape, SchemaIssue, SchemaProblem, ShapeOptions, ShapeReport } from "./schema.js";
 export { foldProgram } from "./fold.js";
 export { compileClosure } from "./codegen-closure.js";
 export { emitText } from "./codegen-text.js";

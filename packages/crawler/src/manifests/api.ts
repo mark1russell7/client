@@ -329,7 +329,7 @@ export const manifest: ExportsManifest = {
         },
         "random": {
           "type": "object",
-          "description": "This function gives a number in [0, 1) for the jitter of a backoff.",
+          "description": "This function gives a number in [0, 1) for the jitter of a backoff. One call of a pure procedure, as data, for the function () => number.",
           "required": [
             "$proc"
           ],
@@ -425,7 +425,7 @@ export const manifest: ExportsManifest = {
         "properties": {
           "header": {
             "type": "object",
-            "description": "This function gives the value of one header. Each name is in lowercase.",
+            "description": "This function gives the value of one header. Each name is in lowercase. One call of a pure procedure, as data, for the function (name: string) => string | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: name.",
             "required": [
               "$proc"
             ],

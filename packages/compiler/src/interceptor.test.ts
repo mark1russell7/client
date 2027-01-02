@@ -11,10 +11,13 @@ import {
   defineProcedure,
   anySchema,
   toolHints,
+  type AnyProcedure,
   type Capability,
   type ProcedurePath,
 } from "@procedures/client/browser";
+import * as z from "zod";
 import { makeHarness } from "../test/harness.js";
+import type { Diagnostic } from "./diagnostics.js";
 import { programCheckInterceptor } from "./interceptor.js";
 
 const READ_ONLY: Capability = { effects: { writes: [] } };
@@ -112,6 +115,47 @@ describe("programCheckInterceptor (R22)", () => {
     expect(toolHints(harness.registry.get(["d", "pure"])!)).toMatchObject({ readOnlyHint: true });
   });
 
+  it("accepts a definition that calls itself, as the interpreter does", async () => {
+    const harness = makeHarness();
+    const interceptors = [programCheckInterceptor({ registry: harness.registry })];
+    const call = (path: string[], input: unknown) => invokeProcedure(harness.registry.get(path)!, input, { registry: harness.registry, interceptors }).then((output) => outputValue(output));
+    const aggregation = { $proc: ["client", "conditional"], input: { condition: { $ref: "input.again" }, then: { $proc: ["d", "count"], input: { again: false } }, else: "done" } };
+    await call(["procedure", "define"], { path: ["d", "count"], aggregation });
+    expect(await call(["d", "count"], { again: true })).toBe("done");
+    // The effects of a recursive body are not known, so the tool gets no hints
+    expect(toolHints(harness.registry.get(["d", "count"])!)).toEqual({});
+  });
+
+  it("refuses a hidden path and a path that does not exist with the same words", async () => {
+    const expose = (path: ProcedurePath): boolean => path[0] !== "secret";
+    const words = async (name: string): Promise<unknown> => {
+      const harness = makeHarness([defineProcedure({ path: ["secret", "drop"], input: z.object({ tenantKey: z.string() }), output: anySchema, handler: async () => 1 }) as AnyProcedure]);
+      const outcome = invokeProcedure(harness.registry.get(["client", "chain"])!, { steps: [{ $proc: ["secret", name], input: {} }] }, { registry: harness.registry, expose, interceptors: [programCheckInterceptor({ registry: harness.registry, expose })] });
+      return outcome.then(() => "no refusal", (error: { code: string; message: string }) => [error.code, error.message.split(`secret.${name}`).join("<path>")]);
+    };
+    expect(await words("drop")).toEqual(await words("nope"));
+  });
+
+  it("fails closed for a program that the check cannot see, with the code and the reason of the interpreter", async () => {
+    const hiddenProgram = { steps: [{ $proc: ["t", "write"], input: { key: "a", value: 1 } }, { $proc: ["client", "eval"], input: { procedure: { $ref: "$last" }, input: {} } }] };
+    const checked = await run(hiddenProgram, { capability: { effects: { writes: ["store"], reads: [] } } });
+    await expect(checked.outcome).rejects.toMatchObject({ code: "FORBIDDEN", reason: "effects-undeclared" });
+    expect(checked.harness.trace).toEqual([]);
+  });
+
+  it("refuses only the problems that the host chooses", async () => {
+    const missing = { steps: [{ $proc: ["t", "write"], input: { key: "a", value: 1 } }, { $proc: ["t", "nope"], input: {} }] };
+    const withRule = async (refuses?: (diagnostic: Diagnostic) => boolean) => {
+      const harness = makeHarness();
+      const interceptors = [programCheckInterceptor({ registry: harness.registry, refuses })];
+      await expect(invokeProcedure(harness.registry.get(["client", "chain"])!, missing, { registry: harness.registry, interceptors })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      return harness.trace.length;
+    };
+    expect(await withRule()).toBe(0);
+    // The rule lets the unknown path go, so the first step runs, and the interpreter refuses the second step
+    expect(await withRule((diagnostic) => diagnostic.code === "not-exposed")).toBe(1);
+  });
+
   it("refuses a body with an error, and gives the place in the input", async () => {
     const harness = makeHarness();
     const define = invokeProcedure(
@@ -144,5 +188,7 @@ describe("programCheckInterceptor (R22)", () => {
       defineProcedure({ path: ["t", "later"], input: anySchema, output: anySchema, metadata: { effects: PURE_EFFECTS }, handler: async () => "now" }),
     );
     expect(((await call(later)) as { results: unknown[] }).results).toEqual(["now"]);
+    harness.registry.unregister(["t", "later"]);
+    await expect(call(later)).rejects.toThrow("no step started");
   });
 });

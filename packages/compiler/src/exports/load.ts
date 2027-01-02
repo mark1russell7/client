@@ -24,9 +24,9 @@ import type { ExportProcedure, ExportsConstruct, ExportsJsonSchema, ExportsManif
 import { CODEC_KEYWORD, CONSTRUCT_KEYWORD, EXPORTS_MANIFEST_FORMAT } from "./types.js";
 import { argumentsOf, isPromiseLike, secondCallOf, type Maker, type PackageFunction } from "./arguments.js";
 import { codecDecoder, MAX_ITERATED_ITEMS } from "./codecs.js";
-import { withDefinitions } from "./definitions.js";
+import { withDefinitions, withProgramDefinitions } from "./definitions.js";
+import { encoded } from "./encode.js";
 import { handleKindsOf } from "./handles.js";
-import { jsonValue } from "./json.js";
 import { reachesProgram, registerOperator, withSubPrograms } from "./programs.js";
 
 export { jsonValue } from "./json.js";
@@ -120,9 +120,12 @@ interface Bound {
   readonly makers: readonly (Maker | undefined)[];
 }
 
-/** The schema of a value from its JSON Schema and the definitions of the manifest. The first use builds it. */
+/**
+ * The schema of a value from its JSON Schema and the definitions of the manifest. The first use builds it.
+ * A registry copies the record of a sub-program as it is, so the record gets its definitions.
+ */
 function schemaOf(schema: ExportsJsonSchema, defs: ExportsManifest["$defs"]): z.ZodType {
-  return lazySchema(() => z.fromJSONSchema(withDefinitions(schema, defs) as never) as z.ZodType);
+  return lazySchema(() => z.fromJSONSchema(withProgramDefinitions(withDefinitions(schema, defs), defs) as never) as z.ZodType);
 }
 
 function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() => Promise<ExportsFunctions>), defs: ExportsManifest["$defs"]): AnyProcedure {
@@ -141,19 +144,20 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   const eager = typeof source === "function" ? undefined : bind(source);
   let bound = eager;
   // The decoded form of each codec of the input, for example a bigint for its decimal string
-  const decode = codecDecoder(procedure.input, defs);
+  const decode = codecDecoder(procedure.input, defs, procedure.path);
   // The output of a lazy sequence is the list of its items
   const iterated = procedure.output[CODEC_KEYWORD] === "iterated";
-  const callWith = (functions: Bound, record: Record<string, unknown>, signal?: Signal): unknown => {
-    const decoded = decode === undefined ? record : (decode(record) as Record<string, unknown>);
+  // `json` is the input before its functions and its handles came into it
+  const callWith = (functions: Bound, record: Record<string, unknown>, json: Record<string, unknown>, signal?: Signal): unknown => {
+    const decoded = decode === undefined ? record : (decode(record, json) as Record<string, unknown>);
     const first = functions.fn(...argumentsOf(procedure, decoded, functions.makers));
     const made = procedure.secondCall === undefined ? first : secondCallOf(procedure, first, decoded, functions.makers);
     if (!iterated) return made;
     return isPromiseLike(made) ? made.then((given) => itemsOf(procedure, given, signal)) : itemsOf(procedure, made, signal);
   };
-  const call = async (record: Record<string, unknown>, signal?: Signal): Promise<unknown> => {
+  const call = async (record: Record<string, unknown>, json: Record<string, unknown>, signal?: Signal): Promise<unknown> => {
     bound ??= bind(await (source as () => Promise<ExportsFunctions>)());
-    return callWith(bound, record, signal);
+    return callWith(bound, record, json, signal);
   };
   // The kind of each handle input, and the kind of a handle output
   const properties = (procedure.input["properties"] ?? {}) as Record<string, ExportsJsonSchema>;
@@ -177,7 +181,8 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
       ...(procedure.fsRoot !== undefined ? { fsRoot: procedure.fsRoot } : {}),
     },
     handler: async (value: unknown, ctx?: ProcedureContext) => {
-      let record = (value ?? {}) as Record<string, unknown>;
+      const json = (value ?? {}) as Record<string, unknown>;
+      let record = json;
       if (programs) record = (await withSubPrograms(record, procedure.input, defs, procedure.path, ctx)) as Record<string, unknown>;
       // A union of a handle and a list takes the list as it is, so a call with no handle needs no scope.
       // The inline form of a record is an object too: only an object with the one key `handle` is a handle
@@ -187,10 +192,10 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
         record = { ...record };
         for (const [name, kinds] of refs) record[name] = scope.get(record[name] as HandleRef, kinds);
       }
-      if (handleOutput === undefined) return jsonValue(await call(record, ctx?.signal));
+      if (handleOutput === undefined) return encoded(await call(record, json, ctx?.signal), procedure.output, defs);
       // The scope must exist before the call, so a call with no scope opens no object
       const scope = handleScopeOf(ctx);
-      const made = await call(record);
+      const made = await call(record, json);
       if (made === undefined || made === null) return null;
       try {
         return scope.open(handleOutput, made);
@@ -207,7 +212,7 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   const operatorEffects = handleInputs.length === 0 ? procedure.effects : withoutHandleReads(procedure.effects);
   if (eager !== undefined && !programs && operatorInput !== undefined && handleOutput === undefined && procedure.async !== true && isPure(operatorEffects)) {
     const listInput = operatorInput === procedure.input ? input : schemaOf(operatorInput, defs);
-    registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => jsonValue(callWith(eager, record)) });
+    registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => encoded(callWith(eager, record, record), procedure.output, defs) });
   }
   return defined;
 }
@@ -253,7 +258,8 @@ function constructsOf(procedure: ExportProcedure): (ExportsConstruct | undefined
 /**
  * The items of a lazy sequence, up to the `maxItems` of the output. A sequence with more items is an
  * error, because a short list looks like the full result. The end of the read closes the generator,
- * also after an error. A caller that aborts the call stops the read between two items.
+ * also after an error. A caller that aborts the call stops the read, also when a sequence with
+ * promises gives no more items.
  */
 function itemsOf(procedure: ExportProcedure, sequence: unknown, signal: Signal | undefined): unknown[] | Promise<unknown[]> {
   const limit = typeof procedure.output["maxItems"] === "number" ? procedure.output["maxItems"] : MAX_ITERATED_ITEMS;
@@ -266,13 +272,47 @@ function itemsOf(procedure: ExportProcedure, sequence: unknown, signal: Signal |
     items.push(item);
   };
   if (procedure.async === true && sequence !== null && typeof sequence === "object" && Symbol.asyncIterator in sequence) {
-    return (async () => {
-      for await (const item of sequence as AsyncIterable<unknown>) add(item);
-      return items;
-    })();
+    return readAll(sequence as AsyncIterable<unknown>, add, signal).then(() => items);
   }
   for (const item of sequence as Iterable<unknown>) add(item);
   return items;
+}
+
+/**
+ * This function gives each item of a sequence with promises to `add`. The abort of the signal ends the
+ * read at once. Then the function starts the close of the sequence and does not wait for it, because
+ * the sequence can wait for its next item.
+ */
+async function readAll(sequence: AsyncIterable<unknown>, add: (item: unknown) => void, signal: Signal | undefined): Promise<void> {
+  signal?.throwIfAborted();
+  const iterator = sequence[Symbol.asyncIterator]();
+  let stop = (): void => undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    stop = () => reject(signal?.reason as Error);
+  });
+  // A rejection with no reader after the last item is not a fault
+  aborted.catch(() => undefined);
+  signal?.addEventListener("abort", stop, { once: true });
+  const close = async (): Promise<void> => {
+    await iterator.return?.();
+  };
+  // False while the sequence makes an item: after its own error, a sequence is closed
+  let open = false;
+  try {
+    for (;;) {
+      const step = await Promise.race([iterator.next(), aborted]);
+      if (step.done === true) return;
+      open = true;
+      add(step.value);
+      open = false;
+    }
+  } catch (error) {
+    const closed = open || signal?.aborted === true ? close().catch(() => undefined) : undefined;
+    if (signal?.aborted !== true) await closed;
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
 }
 
 /** True when the effects read nothing and change nothing. */

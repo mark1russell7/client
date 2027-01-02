@@ -1849,12 +1849,16 @@ class CollectionSync<T> implements TabCollection<T> {
     }
   }
 
-  /** This method tells a tab that the queue store of the leader holds its batches up to `seq`. */
+  /**
+   * This method tells a tab that the queue store of the leader holds its batches up to `seq`. When the store refused
+   * a write, the tab keeps its batches, and the status has the failure. The next batch that the store takes
+   * acknowledges them too.
+   */
   private acknowledge(to: string, seq: number): void {
     const hybrid = this.hybrid;
     if (!hybrid) return;
-    hybrid.whenQueued().then(
-      () => void this.post({ v: PROTOCOL, type: "ack", from: this.group.id, to, seq }),
+    hybrid.whenStored().then(
+      (stored) => void (stored && this.post({ v: PROTOCOL, type: "ack", from: this.group.id, to, seq })),
       (error: unknown) => this.group.onError(error),
     );
   }

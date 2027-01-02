@@ -93,10 +93,19 @@ mergeThreeWay({ a: 1 }, { a: 2 }, { a: 3 });
 - `allOf`, `anyOf` and `oneOf`. The check examines `oneOf` as `anyOf`, so a value that agrees with two branches passes.
 - `properties`, `required`, `additionalProperties` and `patternProperties`
 - `items`, `prefixItems`, `additionalItems`, `minItems` and `maxItems`
-- `minLength`, `maxLength` and `pattern`. The lengths count UTF-16 code units.
+- `minLength`, `maxLength` and `pattern`. The lengths count code points.
 - `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and `multipleOf`
 
 The check ignores `format` and the other annotations, as the standard tells. The output field `unchecked` lists each keyword of the schema that the check does not examine. Examples are `not`, `if`, `uniqueItems`, `minProperties` and a `$ref` to another document. When `unchecked` is empty, the verdict is complete. A `oneOf` in the schema goes into `unchecked` too, because its check is not complete.
+
+`unchecked` also lists each rule that the check did not apply, with its reason:
+
+- a `$ref` with no target, or a `$ref` to itself
+- a pattern that is not valid
+- a pattern that can take too long on its text, for example `^(a+)+$` on a long text
+- a pattern on the next texts, after all the patterns together took 5,000,000 steps
+- a pattern with a back reference, a look behind or a group with its own flags
+- the rest of a check that arrives at 2,000,000 steps or 500 levels of schemas
 
 In a program, an object with `$ref` is a reference to the result of a step. Put a schema that has a `$ref` in `$literal`:
 

@@ -15,7 +15,7 @@ import { capabilityRefusal, type AnyProcedure, type Capability, type Effects, ty
 import { isCallLike, type IRNode, walk } from "./ir.js";
 import { isStringPath, type ProcedureFacts } from "./facts.js";
 import { isUnknown, toEffects, type EffectsAnalysis } from "./effects.js";
-import { checkShape, shapeOf, withExtra } from "./schema.js";
+import { checkShape, knownValue, shapeOf, withExtra } from "./schema.js";
 import type { Diagnostic } from "./diagnostics.js";
 
 /** The options of the pass. */
@@ -65,6 +65,17 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
     if (node.kind === "dynamic" && node.model) walk(node.model, visit);
     const path = node.path;
     if (!isStringPath(path) || path.length === 0 || path.some((segment) => segment.length === 0)) return;
+    // The expose rule comes first, as in the interpreter: a hidden path and a path that does not exist give the same
+    // answer. The effects and the input of a hidden procedure stay unknown to the caller.
+    if (!facts.exposed(path)) {
+      diagnostics.push({
+        severity: "error",
+        code: "not-exposed",
+        message: `The host does not expose ${node.key}. A program runs its calls through data-driven procedures, and they can call only exposed procedures.`,
+        pointer: node.pointer,
+      });
+      return;
+    }
     const entry = facts.entry(path);
     if (!entry) {
       diagnostics.push({
@@ -74,14 +85,6 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
         pointer: node.pointer,
       });
       return;
-    }
-    if (!facts.exposed(path)) {
-      diagnostics.push({
-        severity: "error",
-        code: "not-exposed",
-        message: `The host does not expose ${node.key}. A program runs its calls through data-driven procedures, and they can call only exposed procedures.`,
-        pointer: node.pointer,
-      });
     }
     if (capability) {
       const refusal = capabilityRefusal(asProcedure(path, entry.effects), capability);
@@ -112,9 +115,14 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
         }
       }
       if (!(node.kind === "dynamic" && (node.reason === "invalid-control-flow" || node.reason === "cyclic"))) {
-        for (const issue of checkShape(withExtra(shapeOf(node.input), node.extra), entry.input)) {
+        const shape = withExtra(shapeOf(node.input), node.extra);
+        const issues = checkShape(shape, entry.input);
+        // The JSON Schema can refuse more than the schema that wrote it: the schema of the registry decides, when it can
+        const known = issues.length > 0 ? knownValue(shape) : undefined;
+        const accepted = known && facts.accepts?.(path, known.value);
+        for (const issue of accepted === true ? [] : issues) {
           diagnostics.push({
-            severity: "error",
+            severity: issue.inexact && accepted !== false ? "warning" : "error",
             code: "input-schema",
             message: `The input of ${node.key} does not agree with its schema: ${issue.path ? `${issue.path}: ` : ""}${issue.message}.`,
             pointer: issue.pointer,

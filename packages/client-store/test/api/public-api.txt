@@ -527,6 +527,7 @@ export declare class HybridStorage<T> implements CollectionStorage<T> {
     syncToRemote(): Promise<void>;
     flush(): Promise<void>;
     whenQueued(): Promise<void>;
+    whenStored(): Promise<boolean>;
     sync(): Promise<void>;
     close(): Promise<void>;
     getMetadata(): Promise<StorageMetadata>;

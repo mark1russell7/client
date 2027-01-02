@@ -40,7 +40,9 @@ export type ApiPair = readonly [name: string, value: ApiTerm];
  * - `count`: an integer of 0 or more, or a text of decimal digits.
  * - `number`: a finite number.
  * - `bool`: a truth value.
- * - `date`: a text in the form of RFC 2822 or of ISO 8601. The field holds its time in milliseconds.
+ * - `date`: a date with a time in the form of RFC 2822 or of RFC 3339, or a day, for example `2026-11-18`. The field holds
+ *   its time in milliseconds. A day starts at 00:00 UTC. A time with no offset from UTC does not fit, because its value
+ *   depends on the host. A day that its month does not have does not fit.
  */
 export type ApiDecode = "any" | "text" | "integer" | "count" | "number" | "bool" | "date";
 
@@ -118,7 +120,7 @@ export interface ApiRequestSpec {
 export interface ApiResponseSpec {
   /** The range of the HTTP statuses of a success. The default is 200 to 299. */
   readonly ok?: readonly [from: number, to: number];
-  /** The form of the body: a JSON object (the default), a JSON value, or no body. */
+  /** The form of the body of a success: a JSON object (the default), a JSON value, or no body. An error answer can have a body in each case. */
   readonly body?: "object" | "json" | "none";
   /** The JSON Schema of the body of a success. */
   readonly schema?: ApiJsonSchema;
@@ -147,6 +149,8 @@ export interface ApiRequest {
   /** The headers. They hold the credentials. */
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;
+  /** The rule of a redirect: `fetch` gives the redirect as the answer. So no header with a credential goes to another origin. */
+  readonly redirect?: "manual";
 }
 
 /** The parts of an HTTP response that `extractApiResponse` reads. A `Response` of `fetch` and its text fit it. */
@@ -309,6 +313,7 @@ function responseIssues(response: unknown): string[] {
   const body = response["body"];
   if (body !== undefined && body !== "object" && body !== "json" && body !== "none") issues.push("The body of the response is not object, json or none.");
   if (response["schema"] !== undefined && !isSchema(response["schema"])) issues.push("The schema of the response is not a JSON Schema.");
+  if (body === "none" && isRecord(response["schema"])) issues.push("A response with the body none has no schema.");
   const fields = response["fields"];
   if (!Array.isArray(fields)) return [...issues, "The fields of the response are not a list."];
   const seen = new Set<string>();
@@ -470,6 +475,8 @@ const form = (pairs: readonly (readonly [string, string])[]): string => new WEB.
 const FORM = "application/x-www-form-urlencoded";
 const JSON_TYPE = "application/json";
 const SEGMENT = /^(?:[A-Za-z0-9\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f]{2})*$/;
+/** A segment that the URL standard reads as the same path or as the path above. It also reads `%2e` as a dot. */
+const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
 const HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
 
 class BuildError extends Error {
@@ -481,6 +488,18 @@ class BuildError extends Error {
     this.kind = kind;
     this.errors = errors;
   }
+}
+
+/** This function reads a value as JSON: an undefined property goes. A value that JSON cannot hold gives a failure. */
+function jsonOf(value: unknown, kind: ApiBuildFailure["kind"], what: string): unknown {
+  let text: string | undefined;
+  try {
+    text = JSON.stringify(value) as string | undefined;
+  } catch {
+    text = undefined;
+  }
+  if (text === undefined) throw new BuildError(kind, [`The ${what} is not JSON.`]);
+  return JSON.parse(text);
 }
 
 function needValue(c: Compiled, doc: ApiTerm, names: Readonly<Record<string, unknown>>, what: string): unknown {
@@ -544,8 +563,9 @@ function authHeader(c: Compiled, auth: ApiAuth, names: Readonly<Record<string, u
 }
 
 function credentialOf(c: Compiled, auth: ApiAuth, credentials: Readonly<Record<string, unknown>>): unknown {
-  const credential = Object.hasOwn(credentials, auth.secret) ? credentials[auth.secret] : undefined;
-  if (credential === undefined || credential === null) throw new BuildError("credential", [`No credential has the binding ${auth.secret}.`]);
+  const bound = Object.hasOwn(credentials, auth.secret) ? credentials[auth.secret] : undefined;
+  if (bound === undefined || bound === null) throw new BuildError("credential", [`No credential has the binding ${auth.secret}.`]);
+  const credential = jsonOf(bound, "credential", `credential ${auth.secret}`);
   // The problems give only the paths, never a value: a value can be a secret.
   const problems = c.credential?.(credential) ?? [];
   if (problems.length > 0) {
@@ -560,13 +580,14 @@ function credentialOf(c: Compiled, auth: ApiAuth, credentials: Readonly<Record<s
 function pathOf(c: Compiled, request: ApiRequestSpec, names: Readonly<Record<string, unknown>>): string {
   const path = needText(c, request.path, names, "the path");
   const segments = path.split("/").slice(1);
-  if (!path.startsWith("/") || segments.some((segment) => segment === "." || segment === ".." || !SEGMENT.test(segment))) {
+  if (!path.startsWith("/") || segments.some((segment) => DOT_SEGMENT.test(segment) || !SEGMENT.test(segment))) {
     throw new BuildError("operation", ["The path is not a slash and segments of RFC 3986 with no dot segment."]);
   }
   return path;
 }
 
-function buildOrThrow(c: Compiled, operation: ApiOperation, input: unknown, credentials: Readonly<Record<string, unknown>>): ApiRequest {
+function buildOrThrow(c: Compiled, operation: ApiOperation, value: unknown, credentials: Readonly<Record<string, unknown>>): ApiRequest {
+  const input = jsonOf(value, "input", "input");
   const problems = c.input(input);
   if (problems.length > 0) throw new BuildError("input", problems.map((problem) => (problem.path === "" ? problem.message : `${problem.path}: ${problem.message}`)));
   const auth = operation.service.auth;
@@ -590,12 +611,15 @@ function buildOrThrow(c: Compiled, operation: ApiOperation, input: unknown, cred
     if (!HEADER_VALUE.test(value)) throw new BuildError("operation", [`The value of the header ${name} has a control character.`]);
     headers[name] = value;
   }
-  return body === undefined ? { url, method: request.method, headers } : { url, method: request.method, headers, body };
+  return { url, method: request.method, headers, ...(body === undefined ? {} : { body }), redirect: "manual" };
 }
 
 /**
  * This function gives the request of one call of an operation. It checks the input against the input schema and
  * the credential against its schema, then it evaluates the terms. It does not send the request.
+ *
+ * It reads the input and the credential as JSON, so a property with the value `undefined` is absent. The request tells
+ * `fetch` to follow no redirect.
  *
  * @param operation - The operation document. A document with a problem of its structure makes the function throw.
  * @param input - The input of the call. The terms read it as the name `input`.
@@ -628,6 +652,38 @@ function parseBody(text: string, form: "object" | "json" | "none"): unknown {
   }
 }
 
+/** A day, or a day and a time with its offset from UTC (RFC 3339). The seconds are optional, as in ISO 8601. */
+const DAY_FIRST = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:[Tt ]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)(?:[Zz]|([+-](?:[01]\d|2[0-3])):?([0-5]\d)))?$/;
+/** A date and a time with its zone (RFC 2822). The day of the week and the seconds are optional. */
+const MAIL_DATE = /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), *)?(\d{1,2}) +(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) +(\d{4}) +((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?) +(?:([+-](?:[01]\d|2[0-3]))([0-5]\d)|(GMT|UTC?|[ECMP][SD]T))$/;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The hours of the zones of North America that RFC 2822 names, at standard time. */
+const ZONE_HOURS: Readonly<Record<string, number>> = { E: -5, C: -6, M: -7, P: -8 };
+
+/** This function gives the hours of a zone name as the offset of an ISO 8601 text. */
+function zoneHours(zone: string): string {
+  const standard = ZONE_HOURS[zone[0]!];
+  if (standard === undefined || zone.length !== 3) return "+00";
+  return `-0${-(standard + (zone[1] === "D" ? 1 : 0))}`;
+}
+
+/** This function gives the time of a date text in milliseconds, or `undefined` for a text that does not fit the decoder `date`. */
+function dateOf(text: string): number | undefined {
+  const day = DAY_FIRST.exec(text);
+  const mail = day === null ? MAIL_DATE.exec(text) : null;
+  let parts: readonly [date: string, time: string, hours: string, minutes: string];
+  if (day !== null) parts = [text.slice(0, 10), day[4] ?? "00:00", day[5] ?? "+00", day[6] ?? "00"];
+  else if (mail !== null) {
+    const month = String(MONTHS.indexOf(mail[2]!) + 1).padStart(2, "0");
+    parts = [`${mail[3]!}-${month}-${mail[1]!.padStart(2, "0")}`, mail[4]!, mail[5] ?? zoneHours(mail[7]!), mail[6] ?? "00"];
+  } else return undefined;
+  const [date, time, hours, minutes] = parts;
+  // `Date` moves a day that the month does not have into the next month, so the text of the day then differs.
+  const start = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || start.toISOString().slice(0, 10) !== date) return undefined;
+  return Date.parse(`${date}T${time}${hours}:${minutes}`);
+}
+
 function decode(value: unknown, decoder: ApiDecode): unknown {
   switch (decoder) {
     case "any":
@@ -643,10 +699,8 @@ function decode(value: unknown, decoder: ApiDecode): unknown {
       return typeof value === "number" && Number.isFinite(value) ? value : undefined;
     case "bool":
       return typeof value === "boolean" ? value : undefined;
-    case "date": {
-      const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
-      return Number.isFinite(at) ? at : undefined;
-    }
+    case "date":
+      return typeof value === "string" ? dateOf(value) : undefined;
   }
 }
 
@@ -698,10 +752,12 @@ export function extractApiResponse(operation: ApiOperation, response: ApiRespons
   const spec = operation.response;
   const errors = operation.service.errors;
   const form = spec.body ?? "object";
-  const body = parseBody(response.text, form);
-  const names = { status: response.status, body };
   const [from, to] = spec.ok ?? [200, 299];
-  if (response.status < from || response.status > to) {
+  const failed = response.status < from || response.status > to;
+  // The form `none` tells that a success has no body. The body of an error answer can hold its message and its code.
+  const body = parseBody(response.text, failed && form === "none" ? "json" : form);
+  const names = { status: response.status, body };
+  if (failed) {
     const rule = errors?.statuses?.find((each) => response.status >= each.from && response.status <= each.to) ?? errors?.otherwise;
     const kind = rule?.kind ?? "server";
     const reason = rule === undefined ? `The service gave HTTP ${response.status}.` : reasonOf(c, rule.reason, names);

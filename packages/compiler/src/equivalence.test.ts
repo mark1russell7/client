@@ -81,6 +81,9 @@ describe("the compiled program operates as the interpreter", { timeout: PROPERTY
         const closure = await harness.runCompiled(compiled.run);
         expect(closure.outcome).toEqual(interpreted.outcome);
         expect([...closure.trace].sort()).toEqual([...interpreted.trace].sort());
+        const text = await harness.runText(compiled.body);
+        expect(text.outcome).toEqual(interpreted.outcome);
+        expect([...text.trace].sort()).toEqual([...interpreted.trace].sort());
       }),
       { seed: seedOf("compiler: unbounded parallel tasks"), numRuns: 200 },
     );

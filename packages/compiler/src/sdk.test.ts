@@ -31,6 +31,7 @@ import { schemaToType, toTypeScriptSdk } from "./typescript-sdk.js";
 import { OPENRPC_VERSION, toOpenRpc } from "./openrpc.js";
 import { compilerModule } from "./module.js";
 import { makeHarness } from "../test/harness.js";
+import { dangling } from "../test/references.js";
 import type { SdkOpenrpcOutput, SdkTypescriptOutput } from "./types.js";
 
 const packageDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -128,6 +129,33 @@ describe("toOpenRpc", () => {
     expect(document.methods.find((method) => method.name === "files.write")!["x-effects"]).toEqual({ reads: [], writes: ["fs"], destructive: true });
     expect(document.methods.find((method) => method.name === "jobs.list")!["x-effects"]).toBeUndefined();
     expect(document.methods.find((method) => method.name === "misc.any")!.deprecated).toBe(true);
+  });
+
+  it("puts each definition into the components, so each reference starts at the document", () => {
+    interface Tree {
+      readonly name: string;
+      readonly children: Tree[];
+    }
+    const tree: z.ZodType<Tree> = z.object({ name: z.string(), children: z.lazy(() => z.array(tree)) });
+    const named: z.ZodType<Tree> = z.object({ name: z.string(), children: z.lazy(() => z.array(named)) }).meta({ id: "Named tree" });
+    const registry = new ProcedureRegistry();
+    registry.register(procedure(["tree", "walk"], tree, z.object({ left: named, right: named }), {}));
+    registry.register(procedure(["tree", "copy"], z.object({ tree }), tree, {}));
+    const described = describeRegistry(registry);
+    const sample = { const: { $ref: "#/definitions/data" } };
+    const entry = { ...described.procedures[0]!, key: "raw.refs", path: ["raw", "refs"], input: { $defs: { "a/b c": { type: "string" } }, properties: { $ref: { $ref: "#/$defs/a~1b%20c" }, same: { $ref: "#/properties/$ref" }, sample } }, output: {} };
+    const document = toOpenRpc({ ...described, procedures: [...described.procedures, entry] });
+    expect(dangling({ document })).toEqual(["#/definitions/data"]);
+    const names = Object.keys(document.components?.schemas ?? {});
+    expect(names).toHaveLength(new Set(names).size);
+    for (const name of names) expect(name).toMatch(/^[A-Za-z0-9._-]+$/);
+    const text = JSON.stringify(document);
+    expect(text).not.toMatch(/"(?:definitions|\$defs)":/);
+    // The value of a const is data, so its text stays
+    const raw = document.components!.schemas["raw.refs.input"] as { properties: Record<string, unknown> };
+    expect(raw.properties).toEqual({ $ref: { $ref: "#/components/schemas/raw.refs.input.a_b_c" }, same: { $ref: "#/components/schemas/raw.refs.input/properties/$ref" }, sample });
+    expect(document.methods.find((method) => method.name === "raw.refs")!.params[0].schema).toEqual({ $ref: "#/components/schemas/raw.refs.input" });
+    expect(toOpenRpc(describeRegistry(testRegistry())).components).toBeUndefined();
   });
 
   it("takes the title, the version and the description from the options", () => {

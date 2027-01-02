@@ -11,7 +11,8 @@
  *   the item, so the storage keeps any JSON value, also `null`. `order` keeps the order of the
  *   first set of the id.
  * - The storage reads only its own documents. A document of the collection without these two
- *   fields is not an item: the storage does not read, count or delete it.
+ *   fields is not an item: the storage does not read, count or delete it. A write to its id rejects
+ *   with the code `FOREIGN_DOCUMENT` and changes nothing.
  * - An id can have each character. The storage escapes each character that the path grammar of
  *   the db refuses, as `~` and two hexadecimal digits for each UTF-8 byte.
  * - The storage cannot test a version: a write with an expected version rejects with a
@@ -329,6 +330,12 @@ export class ArtifactDbStorage<T> implements CollectionStorage<T> {
 
   /** This method reads the document of an id. It gives undefined for a missing document and for a document of another writer. */
   private async read(id: string): Promise<Envelope | undefined> {
+    const data = await this.document(id);
+    return isEnvelope(data) ? { value: jsonCopy(data.value), order: data.order } : undefined;
+  }
+
+  /** This method reads the data of the document of an id, of each writer. It gives undefined for a missing document. */
+  private async document(id: string): Promise<ArtifactDbData | undefined> {
     const ref = this.ref(id);
     let snapshot: ArtifactDbDocSnapshot;
     try {
@@ -336,8 +343,7 @@ export class ArtifactDbStorage<T> implements CollectionStorage<T> {
     } catch (error) {
       throw storeError(error);
     }
-    const data = snapshot.exists ? snapshot.data() : undefined;
-    return isEnvelope(data) ? { value: jsonCopy(data.value), order: data.order } : undefined;
+    return snapshot.exists ? (snapshot.data() ?? {}) : undefined;
   }
 
   /** This method lists the items of the collection, in the order of the first set of each id. */
@@ -364,9 +370,12 @@ export class ArtifactDbStorage<T> implements CollectionStorage<T> {
     return this.lastOrder;
   }
 
-  /** This method writes the document of an id. An id that exists keeps its order. */
+  /** This method writes the document of an id. An id that exists keeps its order. A document of another writer stays. */
   private async write(id: string, value: unknown): Promise<void> {
-    const old = await this.read(id);
+    const old = await this.document(id);
+    if (old !== undefined && !isEnvelope(old)) {
+      throw new ArtifactDbError("foreign_document", `The document ${this.collection}/${artifactDbSegment(id)} is not an item of this storage. The write did not replace it`, undefined);
+    }
     const order = old === undefined ? this.nextOrder() : old.order;
     if (old !== undefined && old.order > this.lastOrder) this.lastOrder = old.order;
     try {

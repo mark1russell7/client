@@ -24,6 +24,7 @@
           "src/generate.ts",
           "src/mermaid.ts",
           "src/names.ts",
+          "src/openrpc-components.ts",
           "src/openrpc.ts",
           "src/print.ts",
           "src/typescript-sdk.ts"
@@ -37,6 +38,7 @@
           "src/ir.ts",
           "src/module.ts",
           "src/normalize.ts",
+          "src/pattern-cost.ts",
           "src/program.ts",
           "src/refs.ts",
           "src/runtime.ts",

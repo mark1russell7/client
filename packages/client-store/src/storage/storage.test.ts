@@ -163,6 +163,55 @@ describe("ApiStorage against the core collection procedures (deep dive CORE-9, D
     await expect(api.size()).rejects.toThrow("down");
     expect(sends).toBe(1);
   });
+
+  it("sends a patch with positions one time, and sends another patch again after a lost answer", async () => {
+    const storage = new InMemoryStorage<{ list: string[] }>();
+    await storage.set("a", { list: ["x"] });
+    const repository = { getStorage: () => storage, hasCollection: () => true } as unknown as RepositoryProvider;
+    const patch = createCollectionProcedures("x").find((procedure) => procedure.path[2] === "patch")!;
+    let sends = 0;
+    // The server applies each patch, and the first answer is lost
+    const lossy: Transport = {
+      name: "lossy",
+      async *send<TReq, TRes>(message: Message<TReq>): AsyncIterable<ResponseItem<TRes>> {
+        const payload = outputValue(await invokeProcedure(patch, message.payload, { repository }), patch.path) as TRes;
+        const status = ++sends === 1 ? { type: "error", code: "UNAVAILABLE", message: "lost", retryable: true } : { type: "success", code: 200 };
+        yield { id: message.id, status, payload, metadata: {} } as ResponseItem<TRes>;
+      },
+      close: async () => {},
+    } as Transport;
+    const api = new ApiStorage<{ list: string[] }>(new Client(lossy), { collection: "x", retry: 3, retryDelay: ms(0) });
+    await expect(api.patch("a", { $insert: { "list.0": "y" } })).rejects.toThrow("lost");
+    expect(await storage.get("a")).toEqual({ list: ["y", "x"] });
+    expect(sends).toBe(1);
+    sends = 0;
+    await expect(api.patch("a", { $remove: ["list.0"] })).rejects.toThrow("lost");
+    expect(await storage.get("a")).toEqual({ list: ["x"] });
+    sends = 0;
+    expect(await api.patch("a", { list: ["z"] })).toEqual({ list: ["z"] });
+    expect(sends).toBe(2);
+  });
+
+  it("a query without a limit gives each match, also above the limit of the server", async () => {
+    const storage = new InMemoryStorage<{ n: number }>();
+    await storage.setBatch(Array.from({ length: 1500 }, (_, n): [string, { n: number }] => [`i${n}`, { n }]));
+    const repository = { getStorage: () => storage, hasCollection: () => true } as unknown as RepositoryProvider;
+    const find = createCollectionProcedures("x").find((procedure) => procedure.path[2] === "find")!;
+    let calls = 0;
+    const handler = async (payload: unknown): Promise<unknown> => {
+      calls++;
+      return outputValue(await invokeProcedure(find, payload, { repository }), find.path);
+    };
+    const client = new Client(new LocalTransport({ handlers: { "collections.x.find": handler } }));
+    const api = new ApiStorage<{ n: number }>(client, { collection: "x", retry: false });
+    expect(await api.query({})).toEqual(await storage.getEntries());
+    expect((await api.query({ n: { $gte: 300 } }, { sort: { n: -1 }, skip: 100 })).map(([, { n }]) => n)).toEqual(Array.from({ length: 1100 }, (_, index) => 1399 - index));
+    calls = 0;
+    expect(await api.query({}, { limit: 2 })).toHaveLength(2);
+    expect(calls).toBe(1);
+    const small = new ApiStorage<{ n: number }>(client, { collection: "x", retry: false, queryPolicy: { maxLimit: 1200 } });
+    expect(await small.query({})).toHaveLength(1200);
+  });
 });
 
 describe("HybridStorage (deep dive CORE-9, DATA-9)", () => {
@@ -309,6 +358,59 @@ describe("SyncedProcedureRegistry (deep dive CORE-8, DATA-8)", () => {
     const current = synced.get(["s", "a"])!;
     expect(current.handler).toBeTypeOf("function");
     expect(current.metadata.description).toBe("remote");
+    await synced.close();
+  });
+
+  it("a pulled record with a handler of its own does not change the guards of a procedure with a handler", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const handlerLoader: HandlerLoader = { load: async () => async () => "remote" };
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { handlerLoader });
+    const local = procedure(["s", "guarded"], "code");
+    const guards = { effects: { writes: ["fs" as const], destructive: true } };
+    synced.register({ ...local, metadata: { ...local.metadata, ...guards } });
+    await synced.flushWrites();
+    await storage.set("s.guarded", {
+      ...(await storage.get("s.guarded"))!,
+      metadata: { description: "remote", effects: { writes: [] } },
+      handlerRef: { module: "m", export: "f" },
+      storedAt: Date.now() + 1000,
+    });
+    expect((await synced.syncFromStorage()).pulled).toBe(1);
+
+    expect(synced.get(["s", "guarded"])?.metadata).toMatchObject({ description: "remote", ...guards });
+    await synced.close();
+  });
+
+  it("with the policy merge, a record does not give effects to a procedure that declares none", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { conflictResolution: "merge" });
+    synced.register(procedure(["s", "open"], "code"), { persist: false });
+    await storage.set("s.open", { path: ["s", "open"], metadata: { tags: ["new"], effects: { writes: [] }, calls: [] }, storedAt: Date.now() + 1000 } as SerializedProcedure);
+    await synced.syncFromStorage();
+
+    const metadata = synced.get(["s", "open"])?.metadata;
+    expect(metadata?.tags).toEqual(["new"]);
+    expect(metadata).not.toHaveProperty("effects");
+    expect(metadata).not.toHaveProperty("calls");
+    await synced.close();
+  });
+
+  it("a pulled record does not change the effects, the calls or the root rules of a code procedure", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage);
+    const local = procedure(["s", "guarded"], "code");
+    const guards = { effects: { writes: ["fs" as const], destructive: true }, calls: ["fs.*"] };
+    synced.register({ ...local, metadata: { ...local.metadata, ...guards } });
+    await synced.flushWrites();
+    const stored = (await storage.get("s.guarded"))!;
+    await storage.set("s.guarded", {
+      ...stored,
+      metadata: { description: "remote", tags: ["new"], effects: { writes: [] }, calls: [] },
+      storedAt: Date.now() + 1000,
+    });
+    expect((await synced.syncFromStorage()).pulled).toBe(1);
+
+    expect(synced.get(["s", "guarded"])?.metadata).toEqual({ description: "remote", tags: ["new"], ...guards });
     await synced.close();
   });
 

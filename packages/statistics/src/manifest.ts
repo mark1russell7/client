@@ -2288,7 +2288,7 @@ export const manifest: ExportsManifest = {
         },
         "information": {
           "type": "object",
-          "description": "This function gives the information of a pick between two items, or `undefined` when the pair is not permitted. The value is a finite number. The default is `pairInformation` with the default scale, and it permits each pair.",
+          "description": "This function gives the information of a pick between two items, or `undefined` when the pair is not permitted. The value is a finite number. The default is `pairInformation` with the default scale, and it permits each pair. One call of a pure procedure, as data, for the function (a: T, b: T) => number | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -2438,7 +2438,7 @@ export const manifest: ExportsManifest = {
         },
         "statistic": {
           "type": "object",
-          "description": "The statistic of the differences. The default is the mean.",
+          "description": "The statistic of the differences. The default is the mean. One call of a pure procedure, as data, for the function (differences: readonly number[]) => number. It reads each parameter as {\"$ref\": \"<name>\"}: differences.",
           "required": [
             "$proc"
           ],
@@ -2900,7 +2900,15 @@ export const manifest: ExportsManifest = {
         "se": {
           "type": "array",
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null",
+                "x-procedures-codec": "undefined"
+              }
+            ]
           },
           "description": "The standard error of each log-strength. Elo has no standard error, so each value is `undefined`. For Glicko-2, it is the RD as a log-strength."
         },
@@ -4622,7 +4630,7 @@ export const manifest: ExportsManifest = {
         },
         "compare": {
           "type": "object",
-          "description": "The order of `a` and `b`: below 0, 0 or above 0. It is `NaN` when they have no order.",
+          "description": "The order of `a` and `b`: below 0, 0 or above 0. It is `NaN` when they have no order. One call of a pure procedure, as data, for the function (a: N, b: N) => number. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -5301,7 +5309,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "draw": {
           "type": "object",
-          "description": "This function gives `true` for an event of the fit half. A seeded stream makes the holdout repeatable.",
+          "description": "This function gives `true` for an event of the fit half. A seeded stream makes the holdout repeatable. One call of a pure procedure, as data, for the function () => boolean.",
           "required": [
             "$proc"
           ],
@@ -5619,7 +5627,7 @@ export const manifest: ExportsManifest = {
         },
         "statistic": {
           "type": "object",
-          "description": "The statistic of the two groups. The default is the median of `a` minus the median of `b`.",
+          "description": "The statistic of the two groups. The default is the median of `a` minus the median of `b`. One call of a pure procedure, as data, for the function (a: readonly number[], b: readonly number[]) => number. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
           "required": [
             "$proc"
           ],
@@ -12371,7 +12379,7 @@ export const manifest: ExportsManifest = {
           },
           "statistic": {
             "type": "object",
-            "description": "The statistic of the chances of each curve, in the order of the curves and of their reads",
+            "description": "The statistic of the chances of each curve, in the order of the curves and of their reads One call of a pure procedure, as data, for the function (chances: readonly (readonly number[])[]) => number. It reads each parameter as {\"$ref\": \"<name>\"}: chances.",
             "required": [
               "$proc"
             ],
@@ -12454,7 +12462,7 @@ export const manifest: ExportsManifest = {
           },
           "statistics": {
             "type": "object",
-            "description": "The statistics of the chances of each curve, in the order of the curves and of their reads",
+            "description": "The statistics of the chances of each curve, in the order of the curves and of their reads One call of a pure procedure, as data, for the function (chances: readonly (readonly number[])[]) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: chances.",
             "required": [
               "$proc"
             ],
@@ -12796,7 +12804,7 @@ export const manifest: ExportsManifest = {
           },
           "draw": {
             "type": "object",
-            "description": "This function gives `true` for an event of the fit half, for example `() => random(seed).chance(0.5)` with one stream",
+            "description": "This function gives `true` for an event of the fit half, for example `() => random(seed).chance(0.5)` with one stream One call of a pure procedure, as data, for the function () => boolean.",
             "required": [
               "$proc"
             ],

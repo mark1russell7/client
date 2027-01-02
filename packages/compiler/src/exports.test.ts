@@ -222,7 +222,7 @@ describe("generateExportsManifest", () => {
   });
 
   it("fails closed on a type that grows at each level", () => {
-    expect(manifest.exempt.find((exemption) => exemption.name === "grow")?.detail).toMatch(/^value\.next\.next\..*: a type deeper than 64 levels$/);
+    expect(manifest.exempt.find((exemption) => exemption.name === "grow")?.detail).toMatch(/^value\.next\.next\..*: the recursive type Grow, which grows at each level$/);
     expect(Object.keys(manifest.$defs).filter((name) => name.startsWith("Grow"))).toEqual([]);
   });
 

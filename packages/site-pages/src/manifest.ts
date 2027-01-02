@@ -790,7 +790,7 @@ export const manifest: ExportsManifest = {
         },
         "imageAlt": {
           "type": "object",
-          "description": "This function gives the text alternative of the Open Graph image of a route.",
+          "description": "This function gives the text alternative of the Open Graph image of a route. One call of a pure procedure, as data, for the function (route: StaticRoute, site: SiteFacts) => string. It reads each parameter as {\"$ref\": \"<name>\"}: route, site.",
           "required": [
             "$proc"
           ],
@@ -4164,7 +4164,7 @@ export const manifest: ExportsManifest = {
               },
               "headingDate": {
                 "type": "object",
-                "description": "This function gives the date of a version without another date: the commit that added its heading.",
+                "description": "This function gives the date of a version without another date: the commit that added its heading. One call of a pure procedure, as data, for the function (version: string, file: string) => string | null. It reads each parameter as {\"$ref\": \"<name>\"}: version, file.",
                 "required": [
                   "$proc"
                 ],

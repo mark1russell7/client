@@ -22,6 +22,9 @@ import {
 
 /**
  * Options for ProcedureStorageAdapter.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface ProcedureStorageAdapterOptions {
   /** Handler loader for restoring handlers from references */
@@ -50,6 +53,9 @@ export interface ProcedureStorageAdapterOptions {
  * // Load a procedure
  * const proc = await adapter.load(['lib', 'scan']);
  * ```
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export class ProcedureStorageAdapter {
   private readonly storage: CollectionStorage<SerializedProcedure>;

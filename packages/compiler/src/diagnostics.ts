@@ -3,6 +3,8 @@
  * source in the program.
  */
 
+import type { CapabilityRefusalReason } from "@procedures/client/browser";
+
 /** The severity of a diagnostic. An error makes `ok` false: the host does not start the program. */
 export type Severity = "error" | "warning" | "info";
 
@@ -18,6 +20,8 @@ export type DiagnosticCode =
   | "not-exposed"
   /** The capability refuses the call: its effects, or a destructive procedure. */
   | "capability-refused"
+  /** `procedure.define` names the path of a code procedure, so it fails at each run. */
+  | "code-procedure"
   /** The compiler cannot see what a call runs, so it does not know its effects. */
   | "effects-unknown"
   /** A `$ref` reads a name that no scope has. */
@@ -95,4 +99,13 @@ function comparePointers(a: string, b: string): number {
     return x < y ? -1 : 1;
   }
   return left.length - right.length;
+}
+
+const REASONS: readonly CapabilityRefusalReason[] = ["effects-undeclared", "effects-exceeded", "clearance", "deadline"];
+
+/** The reason of a refusal of the capability: the diagnostic names it in its message. */
+export function refusalReasonOf(diagnostic: Diagnostic): CapabilityRefusalReason | undefined {
+  if (diagnostic.code === "effects-unknown") return "effects-undeclared";
+  if (diagnostic.code !== "capability-refused") return undefined;
+  return REASONS.find((reason) => diagnostic.message.includes(`(${reason})`));
 }

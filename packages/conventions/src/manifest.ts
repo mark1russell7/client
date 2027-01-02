@@ -422,7 +422,7 @@ export const manifest: ExportsManifest = {
         },
         "ignored": {
           "type": "object",
-          "description": "This function tells if `.gitignore` ignores a path.",
+          "description": "This function tells if `.gitignore` ignores a path. One call of a pure procedure, as data, for the function (path: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
           "required": [
             "$proc"
           ],

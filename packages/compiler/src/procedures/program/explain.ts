@@ -5,20 +5,21 @@
  * effects and the answer of the capability, and the diagnostics. No call of the program starts.
  */
 
-import { PROCEDURE_REGISTRY, type ProcedureContext } from "@procedures/client/browser";
+import type { ProcedureContext } from "@procedures/client/browser";
 import { explainProgram } from "../../explain.js";
 import { toCapability, type CallExplanationOutput, type ProgramExplainInput, type ProgramExplainOutput } from "../../types.js";
+import { programOf } from "./program-input.js";
 import { effectsOutput } from "./effects-output.js";
+import { hostOf } from "./host.js";
 
 /**
  * This function explains a program against the registry and the expose rule of the host. The
  * capability is the capability of the input, or the capability of the caller.
  */
 export async function programExplain(input: ProgramExplainInput, ctx?: ProcedureContext): Promise<ProgramExplainOutput> {
-  const result = explainProgram(input.program, {
-    registry: ctx?.registry ?? PROCEDURE_REGISTRY,
-    expose: ctx?.expose,
-    capability: input.capability ? toCapability(input.capability) : ctx?.capability,
+  const result = explainProgram(programOf(input.program), {
+    ...hostOf(ctx),
+    ...(input.capability ? { capability: toCapability(input.capability) } : {}),
     mode: input.mode,
   });
   return {

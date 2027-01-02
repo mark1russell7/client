@@ -395,7 +395,7 @@ export const manifest: ExportsManifest = {
         },
         "widthOf": {
           "type": "object",
-          "description": "This function gives the width of a text, in pixels. The default is `estimateWidth`.",
+          "description": "This function gives the width of a text, in pixels. The default is `estimateWidth`. One call of a pure procedure, as data, for the function (text: string, fontSize: number) => number. It reads each parameter as {\"$ref\": \"<name>\"}: text, fontSize.",
           "required": [
             "$proc"
           ],
@@ -1244,7 +1244,7 @@ export const manifest: ExportsManifest = {
               },
               "measure": {
                 "type": "object",
-                "description": "This function gives the size of a leaf. A host can use it to measure the label.",
+                "description": "This function gives the size of a leaf. A host can use it to measure the label. One call of a pure procedure, as data, for the function (node: NodeSpec) => Size | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
                 "required": [
                   "$proc"
                 ],

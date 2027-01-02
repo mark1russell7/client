@@ -7,9 +7,10 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import { InMemoryStorage } from "@procedures/collections";
-import { PROCEDURE_REGISTRY, invokeProcedure, outputValue } from "@procedures/client";
+import { PROCEDURE_REGISTRY, invokeProcedure, ms, outputValue } from "@procedures/client";
 import type { AnyProcedure, ProcedurePath } from "@procedures/client";
 import { procedureRegisterProcedure } from "./procedures.js";
+import { HybridStorage } from "./hybrid.js";
 import { SyncedProcedureRegistry, getProcedureStore } from "./synced-registry.js";
 import type { HandlerLoader, SerializedProcedure } from "./types.js";
 
@@ -69,5 +70,55 @@ describe("procedure.register with a synced registry", () => {
       await store.close();
     }
     expect(getProcedureStore(PROCEDURE_REGISTRY)).toBeUndefined();
+  });
+
+  it("fails when the store cannot write the record, and a second try works", async () => {
+    class FullStorage extends InMemoryStorage<SerializedProcedure> {
+      full = true;
+      override async setBatch(items: Array<[string, SerializedProcedure]>): Promise<void> {
+        if (this.full) throw new Error("no space left on device");
+        return super.setBatch(items);
+      }
+    }
+    const storage = new FullStorage();
+    const store = new SyncedProcedureRegistry(PROCEDURE_REGISTRY, storage, { handlerLoader: loader });
+    const input = { path: ["cb16", "full"], persist: true, handlerRef: { module: "@cb16/handlers", export: "f" } };
+    try {
+      added.push(["cb16", "full"]);
+      await expect(run(procedureRegisterProcedure, input)).rejects.toThrow("no space left on device");
+      expect(PROCEDURE_REGISTRY.has(["cb16", "full"])).toBe(false);
+
+      storage.full = false;
+      expect(await run(procedureRegisterProcedure, input)).toMatchObject({ success: true, hasHandler: true });
+      expect((await store.getAdapter().getRaw(["cb16", "full"]))?.handlerRef).toEqual(input.handlerRef);
+    } finally {
+      await store.close();
+    }
+  });
+
+  it("keeps the procedure when the remote of the store is not available, because the queue has the record", async () => {
+    class DownStorage extends InMemoryStorage<SerializedProcedure> {
+      down = true;
+      override async setBatch(items: Array<[string, SerializedProcedure]>): Promise<void> {
+        if (this.down) throw Object.assign(new Error("the remote is down"), { code: "UNAVAILABLE", retryable: true });
+        return super.setBatch(items);
+      }
+    }
+    const remote = new DownStorage();
+    const storage = new HybridStorage<SerializedProcedure>(remote, { mode: "write-through", syncOnInit: false, syncInterval: ms(0) });
+    const store = new SyncedProcedureRegistry(PROCEDURE_REGISTRY, storage, { handlerLoader: loader });
+    try {
+      added.push(["cb16", "waits"]);
+      const result = await run(procedureRegisterProcedure, { path: ["cb16", "waits"], persist: true, handlerRef: { module: "@cb16/handlers", export: "f" } });
+      expect(result).toMatchObject({ success: true, hasHandler: true });
+      expect(result.message).toContain("when its remote is available");
+      expect(PROCEDURE_REGISTRY.has(["cb16", "waits"])).toBe(true);
+
+      remote.down = false;
+      await storage.syncToRemote();
+      expect(await remote.has("cb16.waits")).toBe(true);
+    } finally {
+      await store.close();
+    }
   });
 });

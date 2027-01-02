@@ -3696,7 +3696,7 @@
     {
       "name": "grow",
       "reason": "input-not-json",
-      "detail": "value.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.value: a type deeper than 64 levels"
+      "detail": "value.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.next.value: the recursive type Grow, which grows at each level"
     },
     {
       "name": "handlerOf",

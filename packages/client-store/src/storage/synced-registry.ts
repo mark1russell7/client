@@ -7,7 +7,7 @@
 
 import { StorageListeners, type CollectionStorage } from "@procedures/collections";
 import { ProcedureRegistry } from "@procedures/client";
-import type { AnyProcedure, ProcedurePath, RegistrationOptions } from "@procedures/client";
+import type { AnyProcedure, ProcedureMetadata, ProcedurePath, RegistrationOptions } from "@procedures/client";
 import { pathToKey } from "@procedures/client";
 import type {
   SerializedProcedure,
@@ -42,6 +42,9 @@ function hasModes(storage: unknown): storage is StorageWithModes {
 
 /**
  * Extended registration options with persistence flag.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface SyncedRegistrationOptions extends RegistrationOptions {
   /** Whether to persist this procedure to storage (default: true) */
@@ -66,6 +69,9 @@ const STORES = new WeakMap<ProcedureRegistry, SyncedProcedureRegistry>();
  *
  * @param registry - A procedure registry
  * @returns The synced registry of the newest wrapper that is not closed, or undefined
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureRegistry | undefined {
   return STORES.get(registry);
@@ -74,6 +80,11 @@ export function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureR
 // =============================================================================
 // Synced Procedure Registry
 // =============================================================================
+
+/** The description and the tags of a stored record: the only metadata that a record gives to a procedure with a handler. */
+function recordTexts({ metadata: { description, tags } = {} }: AnyProcedure): Pick<ProcedureMetadata, "description" | "tags"> {
+  return { ...(description !== undefined && { description }), ...(tags !== undefined && { tags }) };
+}
 
 /**
  * Procedure registry with storage synchronization.
@@ -88,7 +99,7 @@ export function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureR
  * change counter for each path. A change on one side only is not a conflict: the changed side
  * wins. A change on both sides (or a path with no sync yet) is a conflict, and the
  * `conflictResolution` option decides. A record with no handler never replaces a procedure
- * that has one: the procedure keeps its handler and takes the record's metadata.
+ * that has one: the procedure keeps its handler, and takes only the record's description and tags.
  *
  * @example
  * ```typescript
@@ -110,6 +121,9 @@ export function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureR
  * // Manual sync
  * const result = await registry.sync('both');
  * ```
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export class SyncedProcedureRegistry {
   private readonly baseRegistry: ProcedureRegistry;
@@ -677,7 +691,8 @@ export class SyncedProcedureRegistry {
         // Merge metadata, keep local handler
         const merged: AnyProcedure = {
           ...local,
-          metadata: { ...remote.metadata, ...local.metadata },
+          // A procedure with a handler takes only texts from the record, as keepHandler() tells
+          metadata: { ...(local.handler ? recordTexts(remote) : remote.metadata), ...local.metadata },
         };
         this.baseRegistry.register(merged, { override: true });
         return {
@@ -695,17 +710,13 @@ export class SyncedProcedureRegistry {
 
   /**
    * The remote version of a procedure. When the remote record gives no handler (a stub), the
-   * local handler and schemas stay, and the remote metadata applies.
+   * local handler and schemas stay. Each remote version of a procedure with a handler keeps the local metadata, and only
+   * the description and the tags of the record apply. The guards of a host read the effects, the calls and the root
+   * rules, and each writer of the storage can write a record.
    */
   private keepHandler(local: AnyProcedure, remote: AnyProcedure): AnyProcedure {
-    if (remote.handler || !local.handler) {
-      return remote;
-    }
-    const merged: AnyProcedure = { ...local, metadata: { ...remote.metadata } };
-    if (remote.streaming !== undefined) {
-      merged.streaming = remote.streaming;
-    }
-    return merged;
+    if (!local.handler) return remote;
+    return { ...(remote.handler ? remote : local), metadata: { ...local.metadata, ...recordTexts(remote) } };
   }
 
   // ===========================================================================

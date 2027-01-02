@@ -33,6 +33,9 @@ const anySchema: {
 
 /**
  * Options for serializing a procedure.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface SerializeOptions {
   /** Handler reference to store (optional, handlers can't be serialized directly) */
@@ -61,6 +64,9 @@ export interface SerializeOptions {
  *   },
  * });
  * ```
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function serializeProcedure(
   procedure: AnyProcedure,
@@ -96,6 +102,9 @@ export function serializeProcedure(
 
 /**
  * Options for deserializing a procedure.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface DeserializeOptions {
   /** Handler loader to restore handlers from references */
@@ -122,6 +131,9 @@ export interface DeserializeOptions {
  *   handlerLoader: myLoader,
  * });
  * ```
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export async function deserializeProcedure(
   data: SerializedProcedure,
@@ -157,6 +169,9 @@ export async function deserializeProcedure(
 /**
  * Synchronous version that always returns a stub.
  * Use when you don't need to load handlers.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function deserializeProcedureSync(data: SerializedProcedure): AnyProcedure {
   const procedure: AnyProcedure = {
@@ -183,6 +198,9 @@ export function deserializeProcedureSync(data: SerializedProcedure): AnyProcedur
  *
  * @param pathOrProcedure - Procedure path or procedure object
  * @returns Storage key string
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function getProcedureKey(pathOrProcedure: ProcedurePath | AnyProcedure): string {
   const path = Array.isArray(pathOrProcedure) ? pathOrProcedure : pathOrProcedure.path;
@@ -191,6 +209,9 @@ export function getProcedureKey(pathOrProcedure: ProcedurePath | AnyProcedure): 
 
 /**
  * Get the storage key from a serialized procedure.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function getSerializedKey(data: SerializedProcedure): string {
   return pathToKey(data.path);
@@ -206,6 +227,9 @@ export function getSerializedKey(data: SerializedProcedure): string {
  * @param procedures - Procedures to serialize
  * @param options - Serialization options
  * @returns Array of [key, serialized] tuples for batch storage
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function serializeProcedures(
   procedures: AnyProcedure[],
@@ -223,6 +247,9 @@ export function serializeProcedures(
  * @param items - Array of serialized procedures
  * @param options - Deserialization options
  * @returns Array of procedures
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export async function deserializeProcedures(
   items: SerializedProcedure[],
@@ -255,6 +282,9 @@ export async function deserializeProcedures(
  *   export: "libScanHandler",
  * });
  * ```
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function createDynamicHandlerLoader(allowedModules: readonly string[]): HandlerLoader {
   const allowed = (specifier: string): boolean => {

@@ -473,7 +473,7 @@ export const manifest: ExportsManifest = {
               },
               "measure": {
                 "type": "object",
-                "description": "This function gives the size of a leaf. A host can use it to measure the label.",
+                "description": "This function gives the size of a leaf. A host can use it to measure the label. One call of a pure procedure, as data, for the function (node: NodeSpec) => Size | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: node.",
                 "required": [
                   "$proc"
                 ],

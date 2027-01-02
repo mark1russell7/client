@@ -140,7 +140,7 @@ Under a read-only capability (`{ effects: { writes: [] } }`, or `hostPolicy({ re
 These parts moved here from `@procedures/client` (roadmap 3.2):
 
 - `ApiStorage` and `HybridStorage`, the collection storages that need a `Client`. Before, they were in `@procedures/client/collections`.
-- The synced registry (`createSyncedRegistry()`, `SyncedProcedureRegistry`), the serialization of procedures, and the dynamic handler loader with an allowlist (`createDynamicHandlerLoader`).
+- The synced registry (`createSyncedRegistry()`, `SyncedProcedureRegistry`), the serialization of procedures, and the dynamic handler loader with an allowlist (`createDynamicHandlerLoader`). They are deprecated.
 - `procedure.register`, which registers a procedure from a handler reference.
 
 An import of `@procedures/store/register` registers its procedures. An import of the package root registers nothing.
@@ -157,7 +157,8 @@ The contract suite of `@procedures/collections/testing` tests `ApiStorage`, and 
 
 - **The queries.** `query(selector, { sort, skip, limit })` gives the result of `queryEntries()` of `@procedures/collections`. `ApiStorage.query()` sends the JSON selector to the procedure `collections.<name>.find`, so the server applies it.
 - **The patches.** `ApiStorage.patch(id, fields)` sends a patch to the procedure `collections.<name>.patch`. The server changes the item in one step. A patch is a JSON Merge Patch, or the operations `{ $set, $unset, $remove, $insert }`. An index of `$remove` or `$insert` is a position at the time of the patch. A client that works from an older read uses the version check of the collection, where the collection has one.
-- **The query policy.** The server applies the policy of its host to each `find`. The default policy does not permit `$regex`, and a `find` gets at most 1000 items.
+- **The query policy.** The server applies the policy of its host to each `find`. The default policy does not permit `$regex`, and one answer of `find` has at most 1000 items.
+- **A query without a limit.** `ApiStorage.query()` reads the next pages until it has each match. The pages are not one snapshot, so a change between two pages can hide an entry. A `maxLimit` in the option `queryPolicy` is the largest result.
 - **The preconditions.** `set`, `delete` and `setBatch` take an expected version of the current item (roadmap CLI-16). `ApiStorage` sends it to the collection procedures, and the storage of the server tests it. A conflict rejects with `VersionConflictError`, with the current items. A storage that cannot test it rejects the write.
 
 Notes:
@@ -248,12 +249,12 @@ import { FileQueueStore } from "@procedures/store/file-queue";
 const users = new HybridStorage(new ApiStorage(client, { collection: "users" }), {
   mode: "write-back",
   queueStore: new FileQueueStore("./users.queue.jsonl"),
-  versionOf: (user) => user.etag,
+  versionOf: (user) => user.rev, // The writer sets a new rev before each write
   conflictResolution: "remote",
   pullInterval: minutes(1),
 });
 
-await users.setMode("local-only"); // No remote call. The writes wait in the queue.
+await users.setMode("local-only"); // Sends nothing. The writes wait in the queue.
 await users.setMode("write-through"); // The switch sends the queue, then syncs the local copy.
 ```
 
@@ -261,7 +262,8 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 
 - A switch waits for the operations that run. An operation that starts during the switch waits for the switch.
 - A switch to a remote mode sends the queue first. When the remote fails, the mode stays, and `setMode()` throws `ModeSwitchError`.
-- A switch to `local-only` makes no remote call. The queue stays until the next switch to a remote mode.
+- A switch to `local-only` sends nothing. The queue stays until the next switch to a remote mode.
+- A switch from `remote-only` to `local-only` reads the remote one time to fill the local copy. When the remote is not available, the switch goes on. The local copy then has only the queued writes, until the next remote mode reads all items.
 - A switch to `remote-only` drops the local copy after the queue arrives at the remote.
 - A switch from `local-only` or `remote-only` to a mode with a local copy syncs the local copy. The reads wait for the sync.
 - The switches and the syncs run one at a time.
@@ -276,12 +278,13 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - A full queue refuses the next write with `QueueFullError`. The limit is `maxOfflineOps`, 1000 by default.
 - A push keeps a write that the remote cannot take at this time (`isUnavailable` gives true). This write and the later writes stay in the queue.
 - A queued write that the remote refuses leaves the queue, and the push goes on with the next write.
-- A refusal is an error for which `isRefusal` gives true. The default codes are `FORBIDDEN`, `VALIDATION_ERROR`, `INVALID_REQUEST`, `NOT_EXPOSED` and `NOT_DECLARED`.
+- A refusal is an error for which `isRefusal` gives true. The default codes are `FORBIDDEN`, `VALIDATION_ERROR`, `INVALID_REQUEST`, `NOT_EXPOSED`, `NOT_DECLARED` and `FOREIGN_DOCUMENT`.
 - Another error, for example `TIMEOUT` or `UNAUTHORIZED`, keeps the write at the head of the queue. The next push sends it again.
 - After a refusal, the local copy gets the remote values of its ids again. An id that a later queued write changes keeps its local value.
 - The option `onRefused` gets each refusal: the write, its ids, the error, and `restored`. An error of the hook does not stop the push.
 - The option `onDropped` gets each queued write that leaves the queue with no send that the remote took. The causes are a conflict that the policy `remote` decides, a delete of the remote, and a refusal. It gets one call for each id, with the value of the queued write, the reason and the sync. `getMetadata()` gives the count as `stats.dropped`.
 - The hook can write the value again. The sync waits for the hook, and an error of the hook does not stop the sync. After a crash, the hook can get a write again.
+- The hook can start a sync or change the mode. The sync that waits for the hook then goes on without it.
 - The option `queueStore` keeps the queue. The storage writes each change to the store before the write ends.
 - A new storage with the same store loads the queue, shows its writes, and sends them.
 - `MemoryQueueStore` is the default. `FileQueueStore` keeps the queue in a JSON Lines file, for Node.
@@ -316,7 +319,9 @@ const users = new HybridStorage(new ApiStorage(client, { collection: "users" }),
 
 - A sync asks the remote for the changes since the version of the last sync. `ApiStorage` uses the procedure `collections.<name>.changes`.
 - A remote without a change log gives all its entries.
-- The option `versionOf` gives the version of an item, for example its ETag.
+- The option `versionOf` gives the version of an item, for example a revision field.
+- The writer of an item must set its version before the write, for example `rev: crypto.randomUUID()`. After a send, the storage takes the version of the sent value as the version of the remote.
+- A version that the server puts on the item, for example an ETag, gives a false conflict at the next write of the id. Do not use such a field in `versionOf`.
 - With versions, a conflict is a queued local write of an id whose remote version changed. The option `conflictResolution` gives the result.
 - The values of `conflictResolution` are `local`, `remote`, `merge` with `mergeFn`, and `error`. With `error`, the sync throws `ConflictError`.
 
@@ -371,6 +376,8 @@ With `versionOf`, the push of a queued write sends its base version as the expec
 
 With `versionOf` and the policy `merge`, a queued write also keeps its base value (roadmap CLI-109). The base value is the remote item at the base version.
 
+Without `versionOf`, the policy `merge` merges each local item that is not equal to its remote item, and it queues the merged value. So a `mergeFn` without a version must give the same result when it merges again. The mode `read-only` sends nothing, so it takes the remote item.
+
 - `mergeFn(local, remote, base)` gets the base value as its third argument. Thus a merge can keep the changes of both sides.
 - `base` is `null` when the remote had no item at the base version.
 - `base` is undefined when the storage does not know the item at the base version. An example is a write after a restart, before a sync reads the item.
@@ -381,6 +388,7 @@ With `versionOf` and the policy `merge`, a queued write also keeps its base valu
 - A write of the storage reads its base value from the local copy before the write.
 - A captured change of `capture: "observe"` has no value before it. Thus with capture, the storage keeps in memory the remote value of each id that a sync reads.
 - The option `sendBaseVersions: false` stops the expected versions. Then a queued write replaces the remote item, as before CLI-16.
+- A write with an expected version that waits in the queue keeps it as its base version. With `sendBaseVersions: false`, the queue cannot send it. Then the write does not wait, and the error of the remote passes through.
 - A write of the mode `write-through` goes to the remote directly. It sends only the expected version of its caller.
 
 ### The overlaps of a merge
@@ -635,9 +643,15 @@ users.getStatus(); // The last status, in each tab
 
 - `role` is `follower`, `leader`, `single` or `closed`. `onRole()` tells each change.
 - The options `locks` and `channel` take a lock manager and a channel factory, for example the ones of a test. `null` sets the single mode.
-- `HybridStorage.whenQueued()` resolves when the queue store holds the queue. The leader acknowledges the batches of the followers after it.
+- `HybridStorage.whenQueued()` resolves when the writes of the queue to its store ended, also after a failed write.
+- `HybridStorage.whenStored()` resolves with `true` when the queue store holds each write before the call. After a failed write, it resolves with `false`.
+- The leader acknowledges a batch only after `whenStored()` gives `true`. Without it, the follower keeps the batch.
 
-A test holds the law of convergence. Two devices with three tabs each write through proxies that cut, reset, delay and stall their connections. Leaders stop during a push. After the faults stop, each tab and the server hold the same records. Each write reached the server, or `onDropped` got it, or a later write of the device replaced it.
+A test holds the law of convergence. Two devices with three tabs each write through proxies that cut, reset, delay and stall their connections. Leaders stop during a push, and followers stop at any time. After the faults stop, each tab and the server hold the same records. Each write reached the server, or `onDropped` got it, or a later write of the device replaced it. One exception is a write of a closed tab that no leader acknowledged.
+
+A second test holds the same two laws for parallel calls. Two `HybridStorage` clients of one server start writes, batches, clears, pushes and pulls with no wait. The answers of the server come in each order, and an outage loses some of them.
+
+The test has one limit. Two writes of one id at the same time in `write-through` mode can reach the server in the other order. Wait for the first write before the second one.
 
 Many collections in one group (roadmap CLI-64):
 
@@ -707,6 +721,17 @@ A snapshot for a new tab (roadmap CLI-66):
 - When the time ends, the server closes the old storage. A call that still uses it then fails with the error of a closed storage.
 
 `ProcedureServer.stop()` closes each storage one time and removes the storages from the server. A closed storage rejects each operation. Before the server starts again, give it new storages with `useStorage()`.
+
+### The synced registry goes away
+
+The next MINOR of this package removes the synced registry, its factories, `ProcedureStorageAdapter`, the serialization and the handler loader. Do not use them in new code.
+
+- The reason: a search of 60 repositories on 2027-01-02 found no user. The [decisions log](../documentation/DECISIONS-2026-10.md) has the names and the method of the search. The program store does the same work, and its records hold the full program.
+- The registry has known faults that no release repairs. A write during a flush can go away, and a deleted record can come back.
+- To keep a procedure after a restart, make it with `procedure.define`. Then save it with `procedure.store`.
+- A procedure with a handler in code lives in a package. Its `register` entry registers it at each start.
+- `procedure.register` keeps its work without `persist`. The next MINOR removes its inputs `persist` and `handlerRef`.
+- `ArtifactDbStorage`, `ApiStorage` and `HybridStorage` stay. They have users.
 
 ### The mode of a synced registry
 
