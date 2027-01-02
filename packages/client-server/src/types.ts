@@ -117,6 +117,20 @@ export interface ServerDisconnectOutput {
 }
 
 // =============================================================================
+// server.close Types
+// =============================================================================
+
+export interface ServerCloseInput {
+  /** The id of the server, from `server.create` */
+  serverId: string;
+}
+
+export interface ServerCloseOutput {
+  /** True when this call stopped the server. False when no server with this id runs. */
+  success: boolean;
+}
+
+// =============================================================================
 // manifest.generate Types
 // =============================================================================
 
@@ -129,6 +143,8 @@ export interface ManifestGenerateInput {
   namespace?: string[] | undefined;
   /** Output directory for files */
   outputDir?: string | undefined;
+  /** The time that the files show (ISO 8601). The default is the time of the call. With a fixed time, equal registries give equal files. */
+  generatedAt?: string | undefined;
 }
 
 export interface ManifestGenerateOutput {
@@ -157,8 +173,8 @@ export interface PeerConnection {
   remotePeerId: string;
   /** Transport type used */
   transport: TransportType;
-  /** Connection state */
-  state: "connecting" | "connected" | "disconnected" | "error";
+  /** The present state. An HTTP connection has no open socket between two calls: it is `connected` until its `disconnect()`. */
+  readonly state: "connecting" | "connected" | "disconnected" | "error";
   /** Remote procedures */
   remoteProcedures: ProcedureInfo[];
   /** When connection was established */
@@ -175,6 +191,7 @@ export interface ProcedureAnnounceMessage {
   procedures: ProcedureInfo[];
 }
 
+/** @deprecated No peer sends this message. Call `_discovery.announce` again for the present list. The type goes away in 0.79.0. */
 export interface ProcedureUpdateMessage {
   type: "procedure-update";
   peerId: string;

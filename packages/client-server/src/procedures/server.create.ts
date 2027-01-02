@@ -10,12 +10,18 @@ import { serverCreateInputSchema } from "../input-schemas.js";
 import type { ServerCreateInput, ServerCreateOutput } from "../types.js";
 import { createPeer, type Peer } from "../peer/index.js";
 import { exposeRule } from "../expose.js";
+import { newPeerId } from "../host/host-id.js";
 
 // Use pass-through schemas for simplicity (validation happens at Zod level if needed)
 const serverCreateOutputSchema = wrapSchema<ServerCreateOutput>(ServerCreateOutputSchema);
 
 // Active peers (module-level state for now, could be in context)
 const activePeers = new Map<string, Peer>();
+
+/** This function removes the peers that stopped, for example because their owner called `stop()`. */
+function dropStoppedPeers(): void {
+  for (const [id, peer] of activePeers) if (peer.getServer().stopping) activePeers.delete(id);
+}
 
 export const serverCreateProcedure: Procedure<
   ServerCreateInput,
@@ -35,7 +41,7 @@ export const serverCreateProcedure: Procedure<
     const registry = ctx?.registry instanceof ProcedureRegistry ? ctx.registry : PROCEDURE_REGISTRY;
 
     // Generate unique server ID
-    const serverId = `peer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const serverId = newPeerId();
 
     // Default transports if not specified
     // A server-wide token goes to each transport that has none of its own
@@ -58,7 +64,8 @@ export const serverCreateProcedure: Procedure<
     // Start the peer
     await peer.start();
 
-    // Store for later reference
+    // Store for later reference, for server.close
+    dropStoppedPeers();
     activePeers.set(serverId, peer);
 
     // Get procedure count
@@ -75,16 +82,29 @@ export const serverCreateProcedure: Procedure<
   .build();
 
 /**
- * Get an active peer by ID
+ * This function gives a peer of `server.create` that runs, by its id.
  */
 export function getPeer(serverId: string): Peer | undefined {
+  dropStoppedPeers();
   return activePeers.get(serverId);
 }
 
 /**
- * Get all active peer IDs
+ * This function stops a peer of `server.create`. It gives false when no peer with this id runs.
+ */
+export async function closePeer(serverId: string): Promise<boolean> {
+  const peer = getPeer(serverId);
+  if (peer === undefined) return false;
+  activePeers.delete(serverId);
+  await peer.stop();
+  return true;
+}
+
+/**
+ * This function gives the ids of the peers of `server.create` that run.
  */
 export function getActivePeerIds(): string[] {
+  dropStoppedPeers();
   return Array.from(activePeers.keys());
 }
 

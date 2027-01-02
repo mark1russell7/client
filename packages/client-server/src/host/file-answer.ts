@@ -1,8 +1,8 @@
 /**
  * The answer of a file for the static face: the whole file, one range of it, or 304.
  *
- * - The function opens the file one time, before the head. The size, the tag and the bytes come from that open
- *   file, so a build that replaces the file during the send does not mix two versions.
+ * - The function opens the file one time, before the head. The size, the tag and the bytes come from that open file.
+ *   Thus a build that replaces the file during the send does not mix two versions.
  * - A file that cannot open gives an error before the head, so the caller gets 500 and not half an answer.
  * - A file that becomes longer during the send goes out with its first size. A file that becomes shorter closes
  *   the connection, because the head already promised more bytes.

@@ -22,7 +22,6 @@
  *   (`log-records.ts`). The option `logger` replaces the records and the console.
  */
 
-import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse as NodeResponse } from "node:http";
 import type { Duplex } from "node:stream";
@@ -55,6 +54,7 @@ import {
 } from "@procedures/client";
 import { requestCallContext } from "@procedures/client/node";
 import { errorMessage } from "@mark1russell7/text";
+import { announceInterceptor, newPeerId } from "./host-id.js";
 import { httpFace, wsFace, type HostFace, type HostFaceFactory, type HttpFaceOptions, type WsFaceOptions } from "./faces.js";
 import { keepStage, stageOf } from "../http/stage.js";
 import { recordLogger } from "./log-records.js";
@@ -377,11 +377,6 @@ function probesOf(probes: ProcedureHostOptions["probes"]): { prefix: string; unt
  */
 const LISTENER_PROBE_KINDS: readonly ProbeKind[] = Object.freeze(["startup", "readiness", "liveness"]);
 
-/** This function gives a new random id of a peer. Two peers of one process never get the same id. */
-export function newPeerId(): string {
-  return `peer-${randomUUID()}`;
-}
-
 /**
  * The names of the listeners. The default name is the port. Two listeners with one port, for example on two
  * addresses, or with the port 0, also get their place in the list, because each part of a service has its own name.
@@ -439,6 +434,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     ...(traced ? [tracingInterceptor({ onSpan: () => undefined })] : []),
     ...(base.interceptors ?? []),
     ...(metrics ? [metrics.interceptor] : []),
+    announceInterceptor(id),
   ];
   const logger = options.logger === false ? undefined : (options.logger ?? options.serverOptions?.logger ?? recordLogger());
   const server = new ProcedureServer({
@@ -446,7 +442,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
     // The policy has only the rules that it gives, and each of them wins over an option of the server
     ...base,
     strictCalls: policy.strictCalls || options.serverOptions?.strictCalls === true,
-    ...(interceptors.length > 0 ? { interceptors } : {}),
+    interceptors,
     // The logger of the host goes to the server, and each face gets it from the handler (CLI-87)
     logger,
     autoRegister: options.autoRegister ?? true,

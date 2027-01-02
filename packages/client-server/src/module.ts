@@ -11,6 +11,7 @@ import { definePackage, type AnyProcedure, type ProcedureModule, type PackageDef
 
 // Import all procedures
 import { serverCreateProcedure } from "./procedures/server.create.js";
+import { serverCloseProcedure } from "./procedures/server.close.js";
 import { serverConnectProcedure } from "./procedures/server.connect.js";
 import { serverDisconnectProcedure } from "./procedures/server.disconnect.js";
 import { manifestGenerateProcedure } from "./procedures/manifest.generate.js";
@@ -25,6 +26,7 @@ import { sessionCopyCommandProcedure, sessionCopyVerdictProcedure } from "./proc
  */
 export const procedures: readonly AnyProcedure[] = [
   serverCreateProcedure,
+  serverCloseProcedure,
   serverConnectProcedure,
   serverDisconnectProcedure,
   manifestGenerateProcedure,

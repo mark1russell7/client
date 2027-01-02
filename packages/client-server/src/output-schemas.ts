@@ -12,6 +12,7 @@ import type {
   ManifestGenerateOutput,
   ServerConnectOutput,
   ServerCreateOutput,
+  ServerCloseOutput,
   ServerDisconnectOutput,
 } from "./types.js";
 import type { ServerCallOutput } from "./procedures/server.call.js";
@@ -25,7 +26,7 @@ const procedureInfo = () => z.looseObject({
 });
 
 export const ServerCreateOutputSchema: z.ZodType<ServerCreateOutput> = lazySchema(() => z.looseObject({
-  serverId: z.string().describe("The id of the server: server.stop takes it"),
+  serverId: z.string().describe("The id of the server: server.close takes it"),
   endpoints: z
     .array(
       z.looseObject({
@@ -45,6 +46,10 @@ export const ServerConnectOutputSchema: z.ZodType<ServerConnectOutput> = lazySch
 
 export const ServerDisconnectOutputSchema: z.ZodType<ServerDisconnectOutput> = lazySchema(() => z.looseObject({
   success: z.boolean().describe("True when the connection closed"),
+}));
+
+export const ServerCloseOutputSchema: z.ZodType<ServerCloseOutput> = lazySchema(() => z.looseObject({
+  success: z.boolean().describe("True when the call stopped the server, false when no server with this id runs"),
 }));
 
 export const ManifestGenerateOutputSchema: z.ZodType<ManifestGenerateOutput> = lazySchema(() => z.looseObject({

@@ -7,6 +7,9 @@
 export { serverCreateProcedure, getPeer, getActivePeerIds } from "./server.create.js";
 export type { ServerCreateInput, ServerCreateOutput } from "./server.create.js";
 
+export { serverCloseProcedure } from "./server.close.js";
+export type { ServerCloseInput, ServerCloseOutput } from "./server.close.js";
+
 export { serverConnectProcedure } from "./server.connect.js";
 export type { ServerConnectInput, ServerConnectOutput } from "./server.connect.js";
 

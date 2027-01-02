@@ -51,7 +51,10 @@ export interface LocalOptions {
 }
 
 /** The parts of the credentials of a request that the check reads. */
-export type LocalFacts = Pick<Credentials, "headers" | "connection">;
+export interface LocalFacts extends Pick<Credentials, "connection"> {
+  /** The headers, as `credentials.headers` of a procedure or as `headers` of a request of Node.js */
+  readonly headers?: Readonly<Record<string, unknown>> | undefined;
+}
 
 /** This function tells if the TCP peer of a connection is on the loopback address: `127.0.0.0/8`, `::1`, or IPv4 in IPv6. */
 export function isLoopbackPeer(connection: RequestConnection | undefined): boolean {

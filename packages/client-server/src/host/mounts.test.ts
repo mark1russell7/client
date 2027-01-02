@@ -20,7 +20,8 @@ import type { Lifecycle } from "@mark1russell7/service";
 import type { MountStage } from "@mark1russell7/service/http";
 import { fakeClock, fakeProcess } from "@mark1russell7/service/testing";
 import { createProcedure, createRegistry, hostPolicy, ms, seconds, type ProcedureRegistry } from "@procedures/client";
-import { createProcedureHost, httpFace, localFace, newPeerId, wsFace, LOCAL_LISTENER_KNOBS, type HostFaceFactory, type ProcedureHost, type ProcedureHostOptions } from "./index.js";
+import { createProcedureHost, httpFace, localFace, wsFace, LOCAL_LISTENER_KNOBS, type HostFaceFactory, type ProcedureHost, type ProcedureHostOptions } from "./index.js";
+import { newPeerId } from "./host-id.js";
 import { serviceOf, type TestStages } from "../../test/service.js";
 
 const cleanups: Array<() => Promise<unknown>> = [];
