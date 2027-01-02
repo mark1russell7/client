@@ -3,7 +3,8 @@
  *
  * - NOT_CONFIGURED: the caller's registry has no store.
  * - NOT_IMPLEMENTED: the action has no safe implementation (`procedure.remote connect`).
- * - NO_HANDLER: `procedure.register` with `persist` got no handler that the loader allows.
+ * - NO_HANDLER: `procedure.register` with `persist` got no handler that the loader allows. The
+ *   protocol uses the same code for a call of a procedure without a handler.
  * - NOT_A_PROGRAM: `procedure.store` got a code procedure. Only a procedure that
  *   `procedure.define` made is a program: code lives in a package.
  */

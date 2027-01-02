@@ -2,9 +2,11 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/store",
   "version": "0.77.1",
-  "description": "A program store for procedure-as-data: save the programs that procedure.define makes, load them back after a restart, in memory, a JSON file, IndexedDB or a remote collection storage.",
+  "description": "The sync engine of a local copy with a remote collection (an offline queue, conflict policies, one leader tab), and a program store: save the programs of procedure.define and load them after a restart.",
   "keywords": [
     "program-store",
+    "sync",
+    "offline-first",
     "procedures",
     "json-programs",
     "persistence",

@@ -35,7 +35,7 @@ console.log(await client.exec(["math", "addTen"], { x: 5 })); // 15
 | Backend | Where the programs are |
 |---|---|
 | `MemoryProgramStore` | In the memory of the process |
-| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. Each write writes the full file, so use it for some hundreds of programs, not for thousands. It refuses a value that JSON changes, such as `NaN` or a `Date`. |
+| `FileProgramStore` | In one JSON file. A lock file and an atomic rename keep the programs of two processes. Each write writes the full file, so use it for some hundreds of programs, not for thousands. It refuses a value that JSON changes, for example `NaN` or a `Date`. |
 | `CollectionProgramStore` | In a collection storage: `InMemoryStorage` of `@procedures/collections`, `ApiStorage` (the collection procedures of a server) or `HybridStorage` (a local cache with a remote copy) |
 | `IndexedDbProgramStore` | In the IndexedDB of a browser. It is in `@procedures/store/indexeddb`. |
 
@@ -146,6 +146,25 @@ These parts moved here from `@procedures/client` (roadmap 3.2):
 
 An import of `@procedures/store/register` registers its procedures. An import of the package root registers nothing.
 
+### The errors of the procedures
+
+A procedure of this package that cannot do its work throws a `ProcedureStoreError`. The package root exports the class and the type `ProcedureStoreErrorCode`.
+
+| Code | Cause | Next step |
+| --- | --- | --- |
+| `NOT_CONFIGURED` | The registry of the caller has no program store, or no storage for `persist`. | Give it one with `attachProgramStore()`, or use a synced registry for `persist`. |
+| `NOT_IMPLEMENTED` | `procedure.remote` got the action `connect` or `disconnect`. | Make the store in the code of the host. |
+| `NO_HANDLER` | `procedure.register` got `persist: true`, and no handler came from the `handlerRef`. | Give the registry a handler loader that permits the module of the `handlerRef`. |
+| `NOT_A_PROGRAM` | `procedure.store` got a code procedure. | Store only a procedure of `procedure.define`. Code lives in a package. |
+
+The code `NO_HANDLER` also exists in the protocol. There it says that a call reached a procedure without a handler.
+
+A server with the option `errors: { expose: "coded" }` hides an error with a code that it does not know. `NOT_CONFIGURED` and `NOT_A_PROGRAM` are such codes. Name them, and then the caller gets the code and the message:
+
+```ts
+const errors = { expose: "coded", codes: ["NOT_CONFIGURED", "NOT_A_PROGRAM"] } as const;
+```
+
 ### The contract of `ApiStorage` and `HybridStorage`
 
 The contract suite of `@procedures/collections/testing` tests `ApiStorage`, and `HybridStorage` in each mode. The two storages agree with `InMemoryStorage` and `SqliteStorage`:
@@ -172,7 +191,7 @@ Notes:
 - `ApiStorage.query()` examines the form of a selector before it sends it. Its option `queryPolicy` adds the limits of the client.
 - A host turns `$regex` on with `server.registerCollectionProcedures(name, { queryPolicy })` or `createCollectionProcedures(name, { queryPolicy })`.
 - A server before `found` ignores it and gives the item. Then a stored `null` reads back as `undefined`, as before.
-- A server before the procedure `ids` answers `NOT_FOUND`. Then `ApiStorage.getIds()` reads the ids from the entries, and it does not ask for `ids` again.
+- A server before the procedure `ids` answers `NOT_FOUND`. Then `ApiStorage.getIds()` reads the ids from the entries. It asks for `ids` again after one minute.
 - `HybridStorage.close()` waits for the operations, the switch and the syncs that run. Then it sends the queue, and it closes the remote and the local copy.
 - `SyncedProcedureRegistry.close()` closes its storage. After it, `register()` and `unregister()` change only the registry in memory.
 
@@ -413,6 +432,8 @@ The timers and the retries run on a clock: `Clock` of `@mark1russell7/service/cl
 - A run that succeeds sets the delay back to its interval.
 - `ApiStorage` waits `backoffDelay` between its tries, with full jitter. The options are `retryDelay`, `retryFactor`, `maxRetryDelay` and `retryJitter`.
 - An error with `retryAfterMs` gets at least that wait.
+- `close()` ends the retries. A call over its time rejects with the code `TIMEOUT`, and a stopped call with the code `ABORTED`.
+- A try can do its write and lose the answer. The retry of a `set`, a `setBatch` or a `delete` then knows its own write, and it reports no conflict.
 - The timeout of each call of `ApiStorage` uses the clock too.
 
 `HybridStorage.getStatus()` gives the state of the sync. `onStatus(listener)` sends the status at each change. The storages of this package do not write to the console.
@@ -506,8 +527,8 @@ const cursors = new HybridStorage(new ApiStorage(client, { collection: "cursors"
 An application can keep the items of many partitions with one key form, for example `<scope>|<id>`. `mapStorageKeys(inner, map)` gives the sync a local copy with the ids of the remote.
 
 - `toKey(id)` gives the key inside, and `toId(key)` gives the id outside. `prefixKeyMap(prefix)` makes the map of a prefix.
+- `owns(key)` tells which keys belong to the map. With it, several partitions can share one storage inside: each sees, counts and clears only its own items. A prefix map has it. Without `owns`, the storage inside holds the items of one partition only.
 - The batches of `observe()`, the changes, and the ids of a version conflict have the ids outside.
-- The storage inside holds the items of one map only. Its size and its clear are those of the partition.
 - The result has an optional method only when the storage inside has it.
 
 ```ts
@@ -721,6 +742,7 @@ The entry `@procedures/store/browser` has the parts of the store that run in a b
 
 - `HybridStorage`, its errors and its types.
 - `ApiStorage`, the remote storage over the collection procedures of a server.
+- `ArtifactDbStorage`, a remote storage over the db of an artifact page.
 - `EventsChangeFeed`, the push feed of the remote changes, and `joinHints`, the limit of its rate.
 - `mapStorageKeys` and `prefixKeyMap`, a local copy with other keys inside.
 - `TabCoordinator`: one leader tab does the sync of a `HybridStorage`, and the other tabs copy its changes.
