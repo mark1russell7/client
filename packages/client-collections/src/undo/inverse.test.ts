@@ -1,15 +1,10 @@
+import { mulberry32, seedOf } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { applyPatch, patchProblems, type StoragePatch, type StoragePatchOperations } from "@procedures/client/query";
 import { inversePatch } from "../index.js";
 
-/** A small random generator with a seed, so each run tests the same sequence. */
-function random(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
+/** The random numbers of a test, with a seed from its name, so each run tests the same sequence. */
+const random = (name: string): (() => number) => mulberry32(seedOf(`undo: ${name}`));
 
 /** The patch, its inverse, and the check that the inverse gives the item before the patch. */
 function roundTrip(before: Record<string, unknown>, patch: StoragePatch): StoragePatchOperations | undefined {
@@ -74,7 +69,7 @@ describe("inversePatch", () => {
   });
 
   it("finds an inverse patch for each patch of one operation, and moves undo by moves (1500 random items)", () => {
-    const next = random(18);
+    const next = random("inverse of random batches");
     const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)]!;
     const leaf = (): unknown => pick([0, 1, "s", null, true]);
     const value = (depth: number): unknown => {

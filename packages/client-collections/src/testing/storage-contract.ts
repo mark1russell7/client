@@ -45,6 +45,7 @@ import {
 } from "@procedures/client/query";
 import assert from "node:assert/strict";
 import { inspect } from "node:util";
+import { mulberry32, randomOf, seedOf } from "@mark1russell7/rigor-generators";
 import { rejects } from "@mark1russell7/rigor-testkit";
 
 /** This function gives the text of a value for the message of a failed check, on one line. */
@@ -301,14 +302,18 @@ function plainBatch(batch: StorageChangeBatch<unknown>): unknown[] {
   return batch.map((change) => Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)));
 }
 
-/** A random number generator with a seed, so a failed sequence comes again in the next run. */
-function seeded(seed: number): (below: number) => number {
-  let state = seed >>> 0;
-  return (below) => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state % below;
-  };
+/** The random numbers of a case, with a seed from its name. Thus a failed sequence comes again in the next run. */
+function seeded(name: string): (below: number) => number {
+  const seed = seedOf(`collection storage contract: ${name}`);
+  const random = randomOf(mulberry32(seed), seed);
+  return (below) => random.below(below);
 }
+
+/** The ids that a storage can confuse: with a key of an object, with a path, with a different case or with no id. */
+const UNUSUAL_IDS: readonly string[] = ["__proto__", "constructor", "a/b", "a.b", "a%2Fb", "a b", " a", "a", "A", "$set", "\u00e9", "e\u0301", "\u6f22\u5b57", "..", "null"];
+
+/** The least number of random queries of the suite that match an entry. Below it, the suite compares too many empty lists. */
+const MIN_QUERIES_WITH_RESULT = 15;
 
 /**
  * This function gives the cases of the contract for a storage. Each case makes its own storage
@@ -527,6 +532,53 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
     }),
   );
 
+  add("the storage keeps copies in a delta: a change of its items does not change the storage or the next delta", (context) =>
+    withStorage(create, async (storage) => {
+      if (lacks(storage, "getChangesSince", context)) return;
+      const changes = changesOf(storage);
+      const start = await changes();
+      await storage.set("a", item("a", 1, ["x"]));
+      const read = (await changes(start.version)).changed[0]![1];
+      read.n = 99;
+      read.tags!.push("changed after getChangesSince");
+      assert.deepStrictEqual(await storage.get("a"), item("a", 1, ["x"]), "get() after a change of an item of a delta");
+      assert.deepStrictEqual((await changes(start.version)).changed, [["a", item("a", 1, ["x"])]], "the same delta again");
+    }),
+  );
+
+  add("the empty id is an id of its own, or the storage refuses it", () =>
+    withStorage(create, async (storage) => {
+      await storage.set("a", item("a", 1));
+      const isRefused = await storage.set("", item("", 2)).then(
+        () => false,
+        () => true,
+      );
+      assert.deepStrictEqual(await storage.size(), isRefused ? 1 : 2, "size() after the write of the empty id");
+      assert.deepStrictEqual(await storage.get("a"), item("a", 1), 'get("a") after the write of the empty id');
+      if (!isRefused) assert.deepStrictEqual(await storage.get(""), item("", 2), "get() of the empty id");
+    }),
+  );
+
+  add("each id is its own id: a name of an object property, a path and a different case", () =>
+    withStorage(create, async (storage) => {
+      const entries = UNUSUAL_IDS.map((id, n): [string, ContractItem] => [id, item(id, n)]);
+      const [[first, value], ...rest] = entries as [[string, ContractItem], ...Array<[string, ContractItem]>];
+      await storage.set(first, value);
+      await storage.setBatch(rest);
+      assert.deepStrictEqual(await storage.size(), entries.length, "size() with the unusual ids");
+      for (const [id, expected] of entries) {
+        assert.deepStrictEqual(await storage.get(id), expected, `get(${show(id)})`);
+        assert.deepStrictEqual(await storage.has(id), true, `has(${show(id)})`);
+      }
+      assert.deepStrictEqual(await storage.getBatch([...UNUSUAL_IDS]), new Map(entries), "getBatch() of the unusual ids");
+      if (storage.getEntries) assert.deepStrictEqual(await storage.getEntries(), entries, "getEntries() of the unusual ids");
+      for (const [index, id] of UNUSUAL_IDS.entries()) {
+        assert.deepStrictEqual(await storage.delete(id), true, `delete(${show(id)})`);
+        assert.deepStrictEqual(await storage.size(), entries.length - index - 1, `size() after delete(${show(id)})`);
+      }
+    }),
+  );
+
   add("the storage keeps JSON values, also null", () =>
     withStorage(create, async (typed) => {
       const storage = typed as unknown as CollectionStorage<unknown>;
@@ -682,7 +734,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
 
   add("a random sequence of writes agrees with a Map, and each version gives the right changes in the right order", () =>
     withStorage(create, async (storage) => {
-      const random = seeded(45);
+      const random = seeded("writes");
       const pool = ["a", "b", "c", "d", "e", "f", "g"];
       const pick = (): string => pool[random(pool.length)]!;
       const model = new Map<string, ContractItem>();
@@ -695,8 +747,8 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
       };
       const versions: Array<{ version: string; entries: Map<string, ContractItem>; at: number }> = [];
       const hasChanges = typeof storage.getChangesSince === "function";
-      for (let step = 0; step < 80; step++) {
-        const kind = random(20);
+      for (let step = 0; step < 100; step++) {
+        const kind = random(24);
         let label: string;
         if (kind < 8) {
           const id = pick();
@@ -746,7 +798,12 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
       if (storage.getEntries) assert.deepStrictEqual(await storage.getEntries(), [...model.entries()], "getEntries() after the sequence");
       if (storage.getIds) assert.deepStrictEqual(await storage.getIds(), [...model.keys()], "getIds() after the sequence");
       if (!hasChanges) return;
-      assert.ok(versions.length > 0, "the sequence saved no version: change the seed");
+      // A sequence with no such version cannot find a log with a wrong order
+      const isMixed = (at: number): boolean => {
+        const ids = [...lastChange].filter(([, change]) => change.at > at && !change.deleted).map(([id]) => id);
+        return ids.some((id, index) => index > 0 && id < ids[index - 1]!);
+      };
+      assert.ok(versions.some((saved) => isMixed(saved.at)), "no saved version has changes that are out of the order of the ids: change the seed");
       for (const [index, saved] of versions.entries()) {
         const result = await storage.getChangesSince!(saved.version);
         if (result.full) {
@@ -826,11 +883,12 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
     withStorage(createWithQueryPolicy ? () => createWithQueryPolicy(REGEX_POLICY) : create, async (typed) => {
       if (lacks(typed, "query", context)) return;
       const storage = typed as unknown as JsonStorage;
-      const random = randomQueries(seeded(20));
+      const random = randomQueries(seeded("queries"));
       const entries: Array<[string, unknown]> = [...DOCUMENTS];
       for (let index = 0; index < 13; index++) entries.push([`r${index}`, random.document(`r${index}`)]);
       await storage.setBatch(entries);
-      for (let round = 0; round < 60; round++) {
+      let withResult = 0;
+      for (let round = 0; round < 120; round++) {
         const selector = random.selector(2);
         const options = random.options();
         const label = `query(${show(selector)}, ${show(options)})`;
@@ -842,7 +900,9 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
         }
         if (expected === undefined) await rejects(() => storage.query!(selector, options), label);
         else assert.deepStrictEqual(await storage.query!(selector, options), expected, label);
+        if (expected !== undefined && expected.length > 0) withResult++;
       }
+      assert.ok(withResult >= MIN_QUERIES_WITH_RESULT, `only ${withResult} of the random queries match an entry`);
     }),
   );
 
@@ -940,6 +1000,9 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
         await rejects(() => storage.patch!("a", fields as never), `patch() with the fields ${show(fields)}`);
       }
       assert.deepStrictEqual(await storage.get("a"), { id: "a", n: 2, meta: { kind: "k1", score: 11 }, tags: ["y", "z"] }, "get() after the patches that were not correct");
+      // The check of the patch is before the read of the item, so a missing id hides no wrong patch
+      await rejects(() => storage.patch!("missing", [1] as never), "patch() of a missing id with a patch that is not correct");
+      assert.deepStrictEqual(await storage.has("missing"), false, "has() of a missing id after a patch that was not correct");
     }),
   );
 
@@ -1081,6 +1144,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
       await storage.delete("a", { origin: "sync" });
       await storage.deleteBatch(["b"], { origin: "app" });
       await storage.set("c", item("c", 3), {});
+      if (storage.patch) await storage.patch("c", { n: 30 }, { origin: "app" });
       await storage.clear({ origin: "reset" });
       stop();
       assert.deepStrictEqual(
@@ -1091,6 +1155,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
           [{ type: "delete", id: "a", origin: "sync" }],
           [{ type: "delete", id: "b", origin: "app" }],
           [{ type: "set", id: "c", value: item("c", 3) }],
+          ...(storage.patch ? [[{ type: "set", id: "c", value: item("c", 30), origin: "app" }]] : []),
           [{ type: "clear", origin: "reset" }],
         ],
         "the batches with their origins",
@@ -1290,6 +1355,51 @@ function addPreconditionCases(
       // An id without an expected version has no precondition
       await storage.setBatch([["a", item("a", 2)], ["b", item("b", 2)], ["c", item("c", 1)]], { expectedVersions: [["a", "v1"], ["b", "v1"]] });
       assert.deepStrictEqual(await storage.getBatch(["a", "b", "c"]), new Map([["a", item("a", 2)], ["b", item("b", 2)], ["c", item("c", 1)]]), "the items after the batch");
+    }),
+  );
+
+  add("setBatch() tests the expected version of an id that is not in the batch, or refuses the batch", () =>
+    withStorage(versioned, async (storage) => {
+      await storage.set("a", item("a", 1));
+      const error = await rejects(() => storage.setBatch([["b", item("b", 1)]], { expectedVersions: [["a", "v9"]] }), "setBatch() with a stale version of an id outside the batch");
+      assert.deepStrictEqual(await storage.has("b"), false, "the item of the refused batch");
+      // A storage on a wire sends each expected version with its item, so it refuses the batch before the call
+      if (error instanceof TypeError) return;
+      assert.deepStrictEqual(conflictsOfRejection(error, "setBatch() with a stale version of an id outside the batch"), [{ id: "a", expected: "v9", found: true, value: item("a", 1), version: "v1" }], "the conflict of an id outside the batch");
+      await storage.setBatch([["b", item("b", 1)]], { expectedVersions: [["a", "v1"]] });
+      assert.deepStrictEqual(await storage.has("b"), true, "the item of the batch with the current version of an id outside it");
+    }),
+  );
+
+  add("the storage keeps copies in a conflict: a change of its item does not change the storage", () =>
+    withStorage(versioned, async (storage) => {
+      await storage.set("a", item("a", 1, ["x"]));
+      const error = await rejects(() => storage.set("a", item("a", 2), { expectedVersion: "v9" }), "set() with a stale version");
+      const [conflict] = conflictsOfRejection(error, "set() with a stale version");
+      (conflict!.value as ContractItem).tags!.push("changed after the conflict");
+      assert.deepStrictEqual(await storage.get("a"), item("a", 1, ["x"]), "get() after a change of the value of a conflict");
+    }),
+  );
+
+  add("observe(): a write with an expected version has the origin of its write", (context) =>
+    withStorage(versioned, async (storage) => {
+      if (lacks(storage, "observe", context)) return;
+      await storage.set("a", item("a", 1));
+      const batches: unknown[][] = [];
+      const stop = storage.observe!((batch) => batches.push(plainBatch(batch)));
+      await storage.set("a", item("a", 2), { expectedVersion: "v1", origin: "sync" });
+      await storage.setBatch([["a", item("a", 3)]], { expectedVersions: [["a", "v2"]], origin: "app" });
+      await storage.delete("a", { expectedVersion: "v3", origin: "sync" });
+      stop();
+      assert.deepStrictEqual(
+        batches,
+        [
+          [{ type: "set", id: "a", value: item("a", 2), origin: "sync" }],
+          [{ type: "set", id: "a", value: item("a", 3), origin: "app" }],
+          [{ type: "delete", id: "a", origin: "sync" }],
+        ],
+        "the batches of the writes with an expected version",
+      );
     }),
   );
 

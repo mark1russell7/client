@@ -10,7 +10,23 @@
       "reads": [],
       "writes": []
     },
+    "closedOptions": true,
+    "omittedOptions": [
+      "initialCapacity"
+    ],
     "functions": {
+      "keysBetween": {
+        "note": "A call makes 100,000 keys at most."
+      },
+      "planChunks": {
+        "note": "A call makes 100,000 chunks at most."
+      },
+      "range": {
+        "note": "A call makes 100,000 numbers at most."
+      },
+      "rangeTo": {
+        "note": "A call makes 100,000 numbers at most."
+      },
       "summaryTree": {
         "exempt": "The entry ./summary-tree wraps the summary tree: collections.summaryTree.of makes a tree, and the procedures of that namespace take it."
       },

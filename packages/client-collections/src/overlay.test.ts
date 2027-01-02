@@ -1,3 +1,4 @@
+import { mulberry32, seedOf } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { applyPatch } from "@procedures/client/query";
 import { UNSET, copyAsPatch, isUnset, mergeCopies, resolveStacks, stackOf, type StackRule } from "./index.js";
@@ -58,8 +59,7 @@ describe("the overlay and applyPatch", () => {
   });
 
   it("merges as applyPatch does: each copy is a patch over the copies under it (400 random stacks)", () => {
-    let seed = 11;
-    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const rand = mulberry32(seedOf("overlay: random stacks"));
     const keys = ["a", "b", "c", "d"];
     const valueOf = (): unknown => {
       const r = rand();

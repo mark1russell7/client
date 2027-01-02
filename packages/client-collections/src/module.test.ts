@@ -13,6 +13,7 @@ import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import * as home from "@mark1russell7/collections";
 import { createRegistry, HandleScope, invokePath, isHandleRef, outputValue, tracingInterceptor } from "@procedures/client";
+import { MAX_MADE_ITEMS } from "./limits.js";
 import { collectionsManifest, collectionsModule } from "./module.js";
 
 const registry = createRegistry(collectionsModule);
@@ -21,6 +22,16 @@ const call = async <T>(name: string, input: unknown, handles?: HandleScope): Pro
 
 /** The number of runs of each property. */
 const RUNS = 60;
+
+/** The plain form of a value of the home: each collection is the list of its items, at each depth. */
+function listed(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  if (Symbol.iterator in value) return [...(value as Iterable<unknown>)].map(listed);
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, listed(item)]));
+}
+
+/** The name of the one parameter of a constructor. */
+const parameterOf = (name: string): string => Object.keys(collectionsManifest.procedures.find((one) => one.name === name)!.input["properties"] as object)[0]!;
 
 /** A list of integer ranges, also empty ranges and ranges that overlap. */
 const ranges = fc.array(
@@ -194,6 +205,93 @@ describe("@procedures/collections", () => {
     await expect(call("lruCache", { capacity: 2, onEvict: hash }, handles)).rejects.toThrow(/onEvict/);
     const omitted = Object.fromEntries(collectionsManifest.procedures.flatMap(({ name, omitted: left }) => (left === undefined ? [] : [[name, left]])));
     expect(omitted).toEqual({ lruCache: ["capacity.onEvict", "onEvict"], ttlCache: ["options.onExpire", "options.clock"] });
+    await handles.end();
+  });
+
+  it("makes a copy of the collection of a handle with each constructor", async () => {
+    const handles = new HandleScope();
+    const list = await call<unknown>("arrayList", { optionsOrElements: [3, 1, 2] }, handles);
+    for (const name of ["arrayList", "arrayDeque", "linkedList", "hashSet", "treeSet", "priorityQueue"]) {
+      const copy = await call<unknown>(name, { [parameterOf(name)]: list }, handles);
+      const items = await call<number[]>("toArray", { iterable: copy }, handles);
+      expect([...items].sort(), name).toEqual([1, 2, 3]);
+    }
+    const map = await call<unknown>("hashMap", { optionsOrEntries: [["a", 1], ["b", 2]] }, handles);
+    for (const name of ["hashMap", "linkedHashMap", "treeMap"]) {
+      const copy = await call<unknown>(name, { [parameterOf(name)]: map }, handles);
+      const items = await call<Array<{ key: string; value: number }>>("toArray", { iterable: copy }, handles);
+      expect(items.map(({ key, value }) => `${key}${value}`).sort(), name).toEqual(["a1", "b2"]);
+      await expect(call(name, { [parameterOf(name)]: list }, handles), name).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    }
+    await handles.end();
+  });
+
+  it("refuses a wrong name of an option, and the memory size of a collection", async () => {
+    const handles = new HandleScope();
+    for (const [name, input] of [
+      ["treeSet", { optionsOrElements: { comprae: 1 } }],
+      ["asyncQueue", { options: { capasity: 2 } }],
+      ["arrayList", { optionsOrElements: { initialCapacity: 1e9 } }],
+    ] as const) {
+      await expect(call(name, input, handles), name).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    }
+    expect(JSON.stringify(collectionsManifest)).not.toContain("initialCapacity");
+    await handles.end();
+  });
+
+  it("stops a call that makes too many items before the work", async () => {
+    const limit = MAX_MADE_ITEMS;
+    const handles = new HandleScope();
+    for (const [name, input] of [
+      ["range", { start: 0, end: 4e9 }],
+      ["range", { start: limit + 1, end: 0, step: -1 }],
+      ["range", { start: 0, end: 1, step: 1e-9 }],
+      ["rangeTo", { n: limit + 1 }],
+      ["keysBetween", { prev: null, next: null, count: limit + 1 }],
+      ["planChunks", { span: { start: 0, end: 4e9 }, chunkSize: 1 }],
+      ["planChunks", { span: { start: 0, end: limit + 1 }, chunkSize: 1, received: [{ start: 5, end: 5 }] }],
+    ] as const) {
+      await expect(call(name, input, handles), name).rejects.toThrow(/the limit is 100000/);
+    }
+    const all = await call<unknown>("rangeTo", { n: limit }, handles);
+    expect(await call("count", { iterable: all }, handles)).toBe(limit);
+    // Only the missing parts count: a long span with a short rest is a small plan
+    const received = [{ start: 0, end: 4e9 - 3 }];
+    expect(await call("planChunks", { span: { start: 0, end: 4e9 }, chunkSize: 1, received })).toEqual(home.planChunks({ start: 0, end: 4e9 }, 1, received));
+    await handles.end();
+  });
+
+  it("gives each collected value as JSON: a collection is the list of its items, with no private state", async () => {
+    const program = (name: string, input: Record<string, unknown>) => ({ $proc: ["collections", name], input, $when: "$never" });
+    const hash = program("hashNumber", { num: { $ref: "element" } });
+    const isOne = program("deepEq", { a: { $ref: "element" }, b: 1 });
+    const compare = program("numberCompare", { a: { $ref: "a" }, b: { $ref: "b" } });
+    const iterable = [4, 1, 3, 1];
+    const collectors: ReadonlyArray<readonly [string, Record<string, unknown>, unknown]> = [
+      ["averagingNumber", { mapper: hash }, home.averagingNumber(home.hashNumber)],
+      ["collectToArray", {}, home.collectToArray()],
+      ["collectToList", {}, home.collectToList()],
+      ["collectToMap", { keyExtractor: hash, valueExtractor: hash }, home.collectToMap(home.hashNumber, home.hashNumber)],
+      ["collectToSet", {}, home.collectToSet()],
+      ["counting", {}, home.counting()],
+      ["first", {}, home.first()],
+      ["last", {}, home.last()],
+      ["groupingBy", { classifier: hash }, home.groupingBy(home.hashNumber)],
+      ["partitioningBy", { predicate: isOne }, home.partitioningBy((element: number) => element === 1)],
+      ["maxBy", { comparator: compare }, home.maxBy(home.numberCompare)],
+      ["minBy", { comparator: compare }, home.minBy(home.numberCompare)],
+      ["summarizingNumber", { mapper: hash }, home.summarizingNumber(home.hashNumber)],
+      ["summingNumber", { mapper: hash }, home.summingNumber(home.hashNumber)],
+      ["toList", {}, home.toList()],
+    ];
+    const handles = new HandleScope();
+    for (const [name, input, own] of collectors) {
+      const result = await call<unknown>("collect", { iterable, collector: await call(name, input, handles) }, handles);
+      expect(JSON.parse(JSON.stringify(result)), name).toEqual(listed(home.collect(iterable, own as home.Collector<number, unknown, unknown>)));
+    }
+    const groups = await call<unknown>("groupBy", { iterable, keyExtractor: program("hashNumber", { num: { $ref: "value" } }) }, handles);
+    const entries = await call<unknown>("toArray", { iterable: groups }, handles);
+    expect(JSON.parse(JSON.stringify(entries))).toEqual(listed(home.groupBy(iterable, home.hashNumber)));
     await handles.end();
   });
 

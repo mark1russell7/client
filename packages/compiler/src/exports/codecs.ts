@@ -34,8 +34,7 @@ export function nonFiniteNumberSchema(): ExportsJsonSchema {
   return { anyOf: [{ type: "number" }, { enum: [...NON_FINITE_FORMS], [CODEC_KEYWORD]: "non-finite" }] };
 }
 
-/** The most items that a procedure reads from a lazy sequence: the `maxItems` of the codec `iterated`. */
-export const MAX_ITERATED_ITEMS = 100_000;
+export { MAX_ITERATED_ITEMS } from "./json.js";
 
 /**
  * This function gives the schema of an `Error`: the codec `error`. The fields are a fixed list, so no other

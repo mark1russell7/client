@@ -154,7 +154,7 @@ async function compileSubProgram(call: Record<string, unknown>, program: Exports
   const decode = codecDecoder(program.output, context.defs);
   return (...args: unknown[]): unknown => {
     // A package can give more arguments than the parameters, as Array.prototype.map does
-    const value = body(args.slice(0, program.params.length).map(jsonValue));
+    const value = body(args.slice(0, program.params.length).map((arg) => jsonValue(arg)));
     if (value === null && program.undefinedForNull === true) return undefined;
     const checked = result.safeParse(value);
     if (!checked.success) {

@@ -1401,6 +1401,7 @@ export interface ExportsFunctionOverlay {
     readonly exempt?: string;
     readonly signature?: number;
     readonly errors?: readonly string[];
+    readonly note?: string;
 }
 
 ### ./generate#ExportsOverlay
@@ -1410,6 +1411,8 @@ export interface ExportsOverlay {
     readonly functions?: Readonly<Record<string, ExportsFunctionOverlay>>;
     readonly constructors?: Readonly<Record<string, string>>;
     readonly nonFinite?: boolean;
+    readonly closedOptions?: boolean;
+    readonly omittedOptions?: readonly string[];
 }
 
 ### ./generate#GenerateExportsOptions

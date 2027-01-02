@@ -255,6 +255,9 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - The field `signature` of the overlay names one signature of a function with more than one, by its index from 0. The procedure takes the inputs of that signature. An index that the function does not have is an error of the generator.
 - The field `errors` of the overlay names the parameters of the type `unknown` that take an error. The procedure then takes the error as data, with the codec `error`.
 - The field `nonFinite` of the overlay gives each number of the manifest the codec `non-finite`.
+- The field `closedOptions` of the overlay closes each options object of an input. Then a wrong name of an option is an error, and not an ignored property.
+- The field `omittedOptions` of the overlay names the optional properties that no procedure takes, for example `initialCapacity`.
+- The field `note` of a function in the overlay puts a text at the end of the description, for example a limit.
 
 Each other function gets an exemption with its reason and the part of the signature that decided:
 

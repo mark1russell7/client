@@ -96,7 +96,10 @@ The functions of the root entry of `@mark1russell7/collections` are procedures i
 - A class of the home is a handle kind. For example, `range` gives a handle of an `ArrayList`. `joining` gives a handle of a `Collector`, and `collect` takes it.
 - The functions of a lazy sequence, for example `map`, `filter`, `take`, `chunk`, `window` and `zip`. Each one gives a list of its items. A sequence with more than 100,000 items is an error.
 - `toMap` takes a key extractor and a value extractor. `ttlCache` and `lruCache` give a cache, and they take no callback of an expired or a removed entry.
-- An iterable input takes a JSON array or a handle of a list.
+- An iterable input takes a JSON array or a handle of a collection. A constructor that gets a handle makes a copy, so a later change of one collection does not change the other.
+- A wrong name of an option is an error. No procedure takes `initialCapacity`: it allocates memory and has no effect on a result.
+- `range`, `rangeTo`, `keysBetween` and `planChunks` make 100,000 items at most. A larger call stops with `VALIDATION_ERROR` before the work.
+- A collection inside an output is the list of its items. For example, `groupBy` with the collector `toArrayList` gives an array for each group.
 
 A host registers the procedures with `createRegistry(collectionsModule)` from `@procedures/collections/module`, or with `import "@procedures/collections/register"` for the global registry. The package root registers nothing.
 
@@ -359,12 +362,14 @@ describeCollectionStorageContract(
 ```
 
 - The suite tests the reads, the writes and the batches, the order of the entries, `getIds`, and the results as new arrays.
-- It tests the copies, the JSON values with `null`, and the writes at the same time.
+- It tests the copies, the JSON values with `null`, and the writes at the same time. The items of a delta and of a conflict are copies too.
+- It tests unusual ids, for example `__proto__` and two Unicode forms of one letter. Each one is an id of its own. A storage can refuse the empty id.
+- It tests the origin of each write, also of a patch and of a write with a precondition.
 - It tests `getChangesSince` with its versions and its order, `flush`, `getMetadata`, `close` and the errors.
 - It tests `query()` with fixed and random selectors against `queryEntries()`, `patch()` with patches at the same time, and the batches and origins of `observe()`.
 - It tests the preconditions of the writes. A storage of `create()` must reject a write with an expected version. With `createWithVersions`, the suite tests the conflicts, the current items, `null`, the batches, and two writes at the same time.
 - A case for an optional method skips a storage without the method.
-- A random sequence of writes runs against a `Map`. Each saved version must give the right changes, in the order of the last change of each id.
+- The random cases have fixed seeds, so a failure occurs again. A random sequence of writes runs against a `Map`. Each saved version must give the right changes, in the order of the last change of each id.
 - The suite imports no test framework. The caller gives `describe` and `it`, and a failed check throws the `AssertionError` of `node:assert`. The `rejects` check comes from `@mark1russell7/rigor-testkit`, an optional peer dependency that this entry needs. The runtime entries do not import this entry.
 - The suite has no option that hides a difference of a storage. Before, the options `copies` and `nullValues` declared the differences, and the suite sorted each delta.
 

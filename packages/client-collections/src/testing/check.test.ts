@@ -4,13 +4,14 @@
 
 import { AssertionError } from "node:assert";
 import { describe, it, expect } from "vitest";
+import type { StoragePatch } from "@procedures/client/query";
 import { InMemoryStorage } from "../storage/memory.js";
-import type { StorageChanges } from "../storage/interface.js";
-import { collectionStorageContract, type ContractCase, type ContractItem, type ContractStorage } from "./index.js";
+import type { StorageBatchWriteOptions, StorageChanges, StorageItemWriteOptions } from "../storage/interface.js";
+import { collectionStorageContract, contractVersionOf, type ContractCase, type ContractItem, type ContractStorage } from "./index.js";
 
 /** The case of the suite with this start of its name, for a storage. */
 function caseOf(create: () => ContractStorage, start: string): ContractCase {
-  const found = collectionStorageContract({ create }).find((contractCase) => contractCase.name.startsWith(start));
+  const found = collectionStorageContract({ create, createWithVersions: create }).find((contractCase) => contractCase.name.startsWith(start));
   if (!found) throw new Error(`no case starts with ${start}`);
   return found;
 }
@@ -103,6 +104,77 @@ describe("the contract suite finds a broken storage", () => {
       }
     }
     await expect(caseOf(() => new Broken(), "after close()").run()).rejects.toThrow(/get\(\) after close\(\) must reject with an Error whose message says "closed", not 'no'/);
+  });
+
+  it("a delta or a conflict that holds the values of the storage", async () => {
+    const keeps = () => new InMemoryStorage<ContractItem>({ copies: false, versionOf: contractVersionOf });
+    await expect(caseOf(keeps, "the storage keeps copies in a delta").run()).rejects.toThrow(/get\(\) after a change of an item of a delta/);
+    await expect(caseOf(keeps, "the storage keeps copies in a conflict").run()).rejects.toThrow(/get\(\) after a change of the value of a conflict/);
+  });
+
+  it("a storage that makes one id of two", async () => {
+    const forms: ReadonlyArray<readonly [string, (id: string) => string]> = [
+      ["no case", (id) => id.toLowerCase()],
+      ["one Unicode form", (id) => id.normalize()],
+      ["no space at an end", (id) => id.trim()],
+      ["one separator", (id) => id.replace("/", ".")],
+      ["a decoded path", (id) => decodeURIComponent(id)],
+    ];
+    for (const [name, form] of forms) {
+      class Broken extends InMemoryStorage<ContractItem> {
+        override async setBatch(items: Array<[string, ContractItem]>, options?: StorageBatchWriteOptions): Promise<void> {
+          await super.setBatch(items.map(([id, value]): [string, ContractItem] => [form(id), value]), options);
+        }
+      }
+      await expect(caseOf(() => new Broken(), "each id is its own id").run(), name).rejects.toThrow(AssertionError);
+    }
+  });
+
+  it("a storage that loses an item with an empty id, but not one that refuses it", async () => {
+    class Broken extends InMemoryStorage<ContractItem> {
+      override async set(id: string, value: ContractItem, options?: StorageItemWriteOptions): Promise<void> {
+        if (id !== "") await super.set(id, value, options);
+      }
+    }
+    await expect(caseOf(() => new Broken(), "the empty id is an id of its own").run()).rejects.toThrow(/size\(\) after the write of the empty id/);
+    class Refuses extends InMemoryStorage<ContractItem> {
+      override async set(id: string, value: ContractItem, options?: StorageItemWriteOptions): Promise<void> {
+        if (id === "") throw new Error("an id is a non-empty string");
+        await super.set(id, value, options);
+      }
+    }
+    await caseOf(() => new Refuses(), "the empty id is an id of its own").run();
+  });
+
+  it("a patch() that gives undefined for a missing id before it looks at the patch, or that loses its origin", async () => {
+    class Late extends InMemoryStorage<ContractItem> {
+      override async patch(id: string, fields: StoragePatch): Promise<ContractItem | undefined> {
+        return (await this.has(id)) ? super.patch(id, fields) : undefined;
+      }
+    }
+    const late = collectionStorageContract({ create: () => new Late() }).filter(({ name }) => name.includes("patch"));
+    const messages = await Promise.all(late.map((one) => one.run().then(() => "", (error: unknown) => String(error))));
+    expect(messages.join("\n")).toMatch(/patch\(\) of a missing id with a patch that is not correct/);
+    const origin = collectionStorageContract({ create: () => new Late() }).filter(({ name }) => name.includes("origin"));
+    const lost = await Promise.all(origin.map((one) => one.run().then(() => "", (error: unknown) => String(error))));
+    expect(lost.filter((message) => message !== "")).not.toEqual([]);
+  });
+
+  it("a write with an expected version that loses its origin, or that skips an id outside the batch", async () => {
+    class Broken extends InMemoryStorage<ContractItem> {
+      constructor() {
+        super({ versionOf: contractVersionOf });
+      }
+      override async set(id: string, value: ContractItem, options?: StorageItemWriteOptions): Promise<void> {
+        await super.set(id, value, options?.expectedVersion === undefined ? options : { expectedVersion: options.expectedVersion });
+      }
+      override async setBatch(items: Array<[string, ContractItem]>, options?: StorageBatchWriteOptions): Promise<void> {
+        const inside = new Set(items.map(([id]) => id));
+        await super.setBatch(items, { ...options, expectedVersions: (options?.expectedVersions ?? []).filter(([id]) => inside.has(id)) });
+      }
+    }
+    await expect(caseOf(() => new Broken(), "observe(): a write with an expected version").run()).rejects.toThrow(/the batches of the writes with an expected version/);
+    await expect(caseOf(() => new Broken(), "setBatch() tests the expected version of an id that is not").run()).rejects.toThrow(/a stale version of an id outside the batch/);
   });
 
   it("skips a case for an optional method that the storage does not have", async () => {
