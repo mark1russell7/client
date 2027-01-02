@@ -1,5 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import { existsSync, lstatSync, lutimesSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, lutimesSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import fc from "fast-check";
@@ -203,6 +203,26 @@ describe("a path that cannot be a lock", () => {
     }
     expect(isLockContention({ code: "ENOSPC" }, "win32")).toBe(false);
     expect(isLockContention(null, "win32")).toBe(false);
+  });
+
+  // A folder with no write permission gives EACCES, as Windows does for a file that another process deletes
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("waits for a file that Windows holds, and then takes the lock", () => {
+    const folder = temp();
+    const file = join(folder, "held.lock");
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    chmodSync(folder, 0o555);
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    try {
+      const steps = acquireLock(file, policy);
+      expect(steps.next()).toEqual({ done: false, value: { kind: "pause", ms: policy.pauseMs } });
+      chmodSync(folder, 0o755);
+      const held = steps.next();
+      expect(held).toEqual({ done: true, value: readFileSync(file, "utf8") });
+      releaseLock(file, held.value as string);
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+      chmodSync(folder, 0o755);
+    }
   });
 });
 
