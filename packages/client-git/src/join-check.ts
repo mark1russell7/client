@@ -11,15 +11,21 @@
  * - The check sees text, not behavior. A line that a later change wrote in other words counts as missing. Thus a hold is a
  *   question for a reader, and not a proof of a loss. The check does not compare the lines that the member removed.
  *
+ * - Each git command has the time limit `JOIN_CHECK_GIT_MS`, when the caller gives no other one.
+ *
  * `checkJoin` starts git, reads only the repository and changes nothing. The other functions have no I/O. This entry point
  * registers no procedures. The procedure of the check is `git.join.check`.
  */
 
 import { metrics } from "@opentelemetry/api";
-import { readObjects } from "./objects.js";
+import { checkedNames, memberFault, type MemberFault } from "./member-fault.js";
+import { readObjects, readObjectsOrThrow } from "./objects.js";
 import { tracedStep } from "./traced-step.js";
+import { gitArg } from "./procedures/git/args.js";
 import { commitOf } from "./procedures/git/refs.js";
-import { git, gitAnswerCode, GitError, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
+import { git, gitAnswerCode, gitFailure, gitStopped, gitTry, zFields, type GitRunOptions } from "./procedures/git/run.js";
+
+export type { MemberFault } from "./member-fault.js";
 
 /** The name of the tracer and of the meter of the check */
 export const JOIN_CHECK_SCOPE = "@procedures/git/join-check";
@@ -42,6 +48,9 @@ export const JOIN_CHECK_ATTRIBUTES = {
 
 /** The name of the counter of the examined members, by outcome */
 export const JOIN_CHECK_COUNTER = "procedure.git.join_check.examined";
+
+/** The time limit of each git command of the check in milliseconds, when the options give none. */
+export const JOIN_CHECK_GIT_MS: number = 10 * 60_000;
 
 /** The fewest letters and digits of a line that counts. */
 export const LINE_CHARS = 6;
@@ -124,6 +133,8 @@ export interface JoinCheck {
   readonly exclude?: readonly string[] | undefined;
   /** The limits that are not the default ones. A limit with the value undefined keeps its default. */
   readonly limits?: { readonly [Name in keyof JoinCheckLimits]?: JoinCheckLimits[Name] | undefined } | undefined;
+  /** With `true`, a member with a wrong name is in `faults`, and the check goes on. The default is an error for the whole check. */
+  readonly leaveFaults?: boolean | undefined;
 }
 
 /** The answer of a check. */
@@ -133,8 +144,10 @@ export interface JoinCheckResult {
   /** The hash of the join. */
   join: string;
   members: JoinMemberCheck[];
-  /** The count of the members with a hold. */
+  /** The count of the members with a hold. A member in `faults` has one too, because the check proves nothing for it. */
   held: number;
+  /** The members that git could not read, with the reasons. Only a check with `leaveFaults` and a fault has this field. */
+  faults?: MemberFault[];
 }
 
 /** This function gives the text of a line that the check compares: one space for each run of spaces, and none around it. */
@@ -238,28 +251,68 @@ export function compareLines(lines: ReadonlyMap<string, readonly string[]>, targ
 /** The mark of a commit in the log of the history. A patch has no line that starts with it. */
 export const COMMIT_MARK = "\u0001commit ";
 
-/**
- * This function finds the commits that took the missing lines out. `log` has `COMMIT_MARK`, the hash and the subject before
- * each patch. A line that the same patch also adds is a move. A merge counts one time, with the parent that lost the most
- * lines. The commit with the most lines is the first. Of two commits with the same count, the older one is the first. A
- * later merge of an old branch only repeats the loss.
- */
-export function lineRemovals(log: string, missingLines: ReadonlyMap<string, ReadonlySet<string>>, most: number = JOIN_CHECK_LIMITS.removals): JoinRemoval[] {
+/** What a log tells of the missing lines: the commits that took them out, and the files that a commit moved them to. */
+interface LineHistory {
+  readonly removals: JoinRemoval[];
+  readonly movedTo: ReadonlySet<string>;
+}
+
+/** This function follows the missing lines through a log, from the oldest commit to the newest one. */
+function lineHistory(log: string, missingLines: ReadonlyMap<string, ReadonlySet<string>>, most: number): LineHistory {
   const found = new Map<string, JoinRemoval>();
+  // The missing lines by file. A move adds the line to the set of its new file
+  const followed = new Map([...missingLines].map(([path, keys]) => [path, new Set(keys)] as const));
+  const movedTo = new Set<string>();
+  const lastMove = new Map<string, { readonly commit: string; readonly subject: string }>();
+  const removed = new Set<string>();
+  const order: string[] = [];
+  const count = (commit: string, subject: string, lines: number): void => void found.set(commit, { commit, subject, lines });
   for (const part of log.split(COMMIT_MARK).slice(1)) {
     const [head = ""] = part.split("\n", 1);
     const [commit = ""] = head.split(" ", 1);
+    const subject = head.slice(commit.length + 1);
+    if (order.at(-1) !== commit) order.push(commit);
+    const files = [...patchLines(part.slice(head.length + 1))].map(([path, file]) => ({ path, removed: file.removed, added: new Set(file.added.map(lineKey)) }));
+    const moves: (readonly [string, string])[] = [];
     let lines = 0;
-    for (const [path, file] of patchLines(part.slice(head.length + 1))) {
-      const gone = missingLines.get(path);
+    for (const file of files) {
+      const gone = followed.get(file.path);
       if (gone === undefined) continue;
-      const kept = new Set(file.added.map(lineKey));
-      lines += new Set(file.removed.map(lineKey).filter((key) => gone.has(key) && !kept.has(key))).size;
+      for (const key of new Set(file.removed.map(lineKey))) {
+        if (!gone.has(key) || file.added.has(key)) continue;
+        const places = files.filter((other) => other.added.has(key));
+        for (const { path } of places) moves.push([path, key]);
+        if (places.length > 0) lastMove.set(key, { commit, subject });
+        else {
+          lines++;
+          removed.add(key);
+        }
+      }
     }
-    if (lines > (found.get(commit)?.lines ?? 0)) found.set(commit, { commit, subject: head.slice(commit.length + 1), lines });
+    for (const [path, key] of moves) {
+      movedTo.add(path);
+      const keys = followed.get(path) ?? new Set<string>();
+      followed.set(path, keys.add(key));
+    }
+    if (lines > (found.get(commit)?.lines ?? 0)) count(commit, subject, lines);
   }
-  // The log is in the order of the history, and the sort is stable
-  return [...found.values()].sort((a, b) => b.lines - a.lines).slice(0, most);
+  // No commit of the log takes the line out of its new file, for example an excluded file. Then the move took it out of the check
+  for (const [key, { commit, subject }] of lastMove) if (!removed.has(key)) count(commit, subject, (found.get(commit)?.lines ?? 0) + 1);
+  const place = new Map(order.map((commit, at) => [commit, at]));
+  const removals = [...found.values()].sort((a, b) => b.lines - a.lines || (place.get(a.commit) ?? 0) - (place.get(b.commit) ?? 0));
+  return { removals: removals.slice(0, most), movedTo };
+}
+
+/**
+ * This function finds the commits that took the missing lines out. `log` has `COMMIT_MARK`, the hash and the subject before
+ * each patch, the oldest commit first. A line that the same patch also adds is a move, also in a different file. The function then
+ * looks for the line in its new file. When no commit takes it out there, the move counts.
+ *
+ * A merge counts one time, with the parent that lost the most lines. The commit with the most lines is the first. Of two commits
+ * with the same count, the older one is the first. A later merge of an old branch only repeats the loss.
+ */
+export function lineRemovals(log: string, missingLines: ReadonlyMap<string, ReadonlySet<string>>, most: number = JOIN_CHECK_LIMITS.removals): JoinRemoval[] {
+  return lineHistory(log, missingLines, most).removals;
 }
 
 /**
@@ -290,19 +343,26 @@ interface Trees {
   readonly paths: readonly string[];
 }
 
-/** The limits of a check: each limit that the caller gives, and the default for the others. */
-const limitsOf = (given: JoinCheck["limits"] = {}): JoinCheckLimits => ({
-  share: given.share ?? JOIN_CHECK_LIMITS.share,
-  fileLines: given.fileLines ?? JOIN_CHECK_LIMITS.fileLines,
-  fileShare: given.fileShare ?? JOIN_CHECK_LIMITS.fileShare,
-  historyFiles: given.historyFiles ?? JOIN_CHECK_LIMITS.historyFiles,
-  removals: given.removals ?? JOIN_CHECK_LIMITS.removals,
-});
+/**
+ * The limits of a check: each limit that the caller gives, and the default for the others. A comparison with `NaN` or with a share
+ * over 1 finds no hold. Thus the function throws a `RangeError` for such a limit.
+ */
+function limitsOf(given: JoinCheck["limits"] = {}): JoinCheckLimits {
+  const limits = {
+    share: given.share ?? JOIN_CHECK_LIMITS.share,
+    fileLines: given.fileLines ?? JOIN_CHECK_LIMITS.fileLines,
+    fileShare: given.fileShare ?? JOIN_CHECK_LIMITS.fileShare,
+    historyFiles: given.historyFiles ?? JOIN_CHECK_LIMITS.historyFiles,
+    removals: given.removals ?? JOIN_CHECK_LIMITS.removals,
+  };
+  for (const name of ["share", "fileShare"] as const) if (!(limits[name] >= 0 && limits[name] <= 1)) throw new RangeError(`The limit ${name} is a share from 0 to 1, and not ${limits[name]}`);
+  for (const name of ["fileLines", "historyFiles", "removals"] as const) if (!Number.isInteger(limits[name]) || limits[name] < 0) throw new RangeError(`The limit ${name} is a whole number from 0, and not ${limits[name]}`);
+  return limits;
+}
 
 /** The line keys of the files of the target. A file that the target does not have is not in the answer. */
 async function targetFiles(target: string, paths: readonly string[], run: GitRunOptions): Promise<Map<string, Set<string>>> {
-  const objects = await readObjects(paths.map((path) => `${target}:${path}`), run);
-  if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");
+  const objects = await readObjectsOrThrow(paths.map((path) => `${target}:${path}`), run);
   const files = new Map<string, Set<string>>();
   for (const path of paths) {
     const body = objects.get(`${target}:${path}`)?.body;
@@ -311,8 +371,36 @@ async function targetFiles(target: string, paths: readonly string[], run: GitRun
   return files;
 }
 
+/** A search for more texts than this count reads the files. The time of `git grep` is the product of the texts and the lines. */
+const GREP_TEXTS = 200;
+
+/** The files of one read of the target. */
+const FILES_AT_ONCE = 200;
+
+/**
+ * This function gives the keys that a text file of the target has, and reads each file one time. It gives null when the files of one
+ * read are too large for the output limit of git.
+ */
+async function keysInFiles(trees: Trees, wanted: ReadonlySet<string>, run: GitRunOptions): Promise<Set<string> | null> {
+  const args = ["grep", "--no-color", "-l", "-z", "-I", "-e", "", trees.target, "--", ...trees.paths];
+  const listed = await gitTry(args, { ...run, isAnswer: ({ exitCode, stderr }) => exitCode === 1 && stderr === "" });
+  if (!listed.success && (gitAnswerCode(listed) !== 1 || listed.stderr !== "")) throw gitFailure(args, listed, run.timeout);
+  // Each name has the form <target>:<path>
+  const names = zFields(listed.stdout);
+  const found = new Set<string>();
+  for (let at = 0; at < names.length && found.size < wanted.size; at += FILES_AT_ONCE) {
+    const objects = await readObjects(names.slice(at, at + FILES_AT_ONCE), run);
+    if (objects === null) return null;
+    for (const { body } of objects.values()) for (const line of (body?.toString("utf8") ?? "").split("\n")) if (wanted.has(lineKey(line))) found.add(lineKey(line));
+  }
+  return found;
+}
+
 /** The line keys of the target that contain one of the texts. A match of git is a part of a line, so the answer has more lines. */
 async function linesElsewhere(trees: Trees, texts: readonly string[], run: GitRunOptions): Promise<Set<string>> {
+  const wanted = new Set(texts.map(lineKey));
+  const keys = wanted.size > GREP_TEXTS ? await keysInFiles(trees, wanted, run) : null;
+  if (keys !== null) return keys;
   const args = ["grep", "--no-color", "-h", "-I", "-F", "-f", "-", trees.target, "--", ...trees.paths];
   const found = await gitTry(args, { ...run, input: `${[...new Set(texts)].join("\n")}\n` });
   // The exit code 1 is an answer: no file of the target has one of the lines
@@ -320,9 +408,47 @@ async function linesElsewhere(trees: Trees, texts: readonly string[], run: GitRu
   return lineKeys(found.stdout);
 }
 
+/** The most times that the check reads the history again for the new files of the moved lines. */
+const MOVES_FOLLOWED = 4;
+
+/**
+ * This function gives the commits that took the missing lines out. It reads the commits of the join with the head of the member. Then
+ * it reads the commits of the target that the join does not have, for example the commits after a squash merge.
+ */
+async function removalsOf(head: string, missingLines: ReadonlyMap<string, ReadonlySet<string>>, worst: readonly string[], trees: Trees, run: GitRunOptions): Promise<JoinRemoval[]> {
+  const { target, join, limits } = trees;
+  const read = async (range: readonly string[], paths: readonly string[]): Promise<string> => {
+    // A merge gives one patch for each parent
+    const log = ["log", "-m", "-p", ...PATCH_OPTIONS, "--full-history", "--topo-order", "--reverse", `--format=${COMMIT_MARK}%H %s`];
+    const before = ["--literal-pathspecs", "-c", "core.quotePath=false"];
+    const after = [...range, "--", ...paths];
+    // The full patch of a commit tells a move to a different file. When it is too long, the patch of the files is sufficient
+    const full = await gitTry([...before, ...log, "--full-diff", ...after], run);
+    return full.success ? full.stdout : gitStopped(full) === "too long" ? git([...before, ...log, ...after], run) : Promise.reject(gitFailure(["log"], full, run.timeout));
+  };
+  // Only a commit with the head as an ancestor can take a line of the member out of the join
+  const ranges = [["--ancestry-path", `${head}..${join}`]];
+  if (join !== target) {
+    const question = ["merge-base", join, target];
+    const shared = await gitTry(question, { ...run, isAnswer: ({ exitCode }) => exitCode === 1 });
+    if (!shared.success && gitAnswerCode(shared) !== 1) throw gitFailure(question, shared, run.timeout);
+    if (shared.success) ranges.push([`${shared.stdout.trim()}..${target}`]);
+  }
+  let paths = [...worst];
+  for (let round = 1; ; round++) {
+    let log = "";
+    for (const range of ranges) log += await read(range, paths);
+    const { removals, movedTo } = lineHistory(log, missingLines, limits.removals);
+    const all = [...new Set([...paths, ...movedTo])];
+    if (all.length === paths.length || round > MOVES_FOLLOWED) return removals;
+    paths = all;
+  }
+}
+
 /** This function compares one member with the join and with the target. */
 async function examine(member: JoinMember, trees: Trees, run: GitRunOptions): Promise<JoinMemberCheck> {
   const { target, join, limits, paths } = trees;
+  checkedNames(() => [gitArg("ref", member.head), gitArg("ref", member.base ?? "")]);
   const head = await commitOf(member.head, run);
   const known = { name: member.name ?? member.head, head };
   const base = (await git(["merge-base", member.base === undefined ? target : await commitOf(member.base, run), head], run)).trim();
@@ -343,9 +469,7 @@ async function examine(member: JoinMember, trees: Trees, run: GitRunOptions): Pr
   let removals: JoinRemoval[] = [];
   if (joined && contentHolds(content, [], limits).length > 0) {
     const worst = content.files.slice(0, limits.historyFiles).map((file) => file.path);
-    // Only a commit with the head as an ancestor can take a line of the member out. A merge gives one patch for each parent
-    const history = ["log", "-m", "-p", ...PATCH_OPTIONS, "--full-history", "--ancestry-path", "--topo-order", "--reverse", `--format=${COMMIT_MARK}%H %s`, `${head}..${join}`, "--", ...worst];
-    if (worst.length > 0) removals = lineRemovals(await git(["--literal-pathspecs", "-c", "core.quotePath=false", ...history], run), missingLines, limits.removals);
+    if (worst.length > 0) removals = await removalsOf(head, missingLines, worst, trees, run);
   }
   return { ...known, ...content, removals, holds: [...(joined ? [] : [`the head ${head.slice(0, 10)} is no ancestor of the join ${join.slice(0, 10)}`]), ...contentHolds(content, removals, limits)] };
 }
@@ -366,31 +490,41 @@ const outcomeOf = (held: number): string => (held > 0 ? "held" : "passed");
  * for (const member of members) for (const hold of member.holds) report(`${member.name}: ${hold}`);
  * ```
  */
-export async function checkJoin(check: JoinCheck, run: GitRunOptions = {}): Promise<JoinCheckResult> {
-  return tracedStep(STEPS, "git.join_check", async (span) => {
+export async function checkJoin(check: JoinCheck, options: GitRunOptions = {}): Promise<JoinCheckResult> {
+  const run = { ...options, timeout: options.timeout ?? JOIN_CHECK_GIT_MS };
+  return tracedStep(STEPS, "git.join_check", async (span, finish) => {
+    const limits = limitsOf(check.limits);
     const target = await commitOf(check.target, run);
     const top = { ...run, cwd: (await git(["rev-parse", "--show-cdup"], run)).trim() === "" ? run.cwd : (await git(["rev-parse", "--show-toplevel"], run)).trim() };
     const trees: Trees = {
       target,
       join: check.join === undefined ? target : await commitOf(check.join, run),
-      limits: limitsOf(check.limits),
+      limits,
       paths: [".", ...(check.exclude ?? []).map((pattern) => `:(exclude,glob)${pattern}`)],
     };
     const examined = metrics.getMeter(JOIN_CHECK_SCOPE).createCounter(JOIN_CHECK_COUNTER, { unit: "{member}", description: "The members of joins that the check examined, by outcome" });
     const members: JoinMemberCheck[] = [];
+    const faults: MemberFault[] = [];
     for (const member of check.members) {
-      members.push(
-        await tracedStep(STEPS, "git.join_check.member", async (child) => {
+      try {
+        const answer = await tracedStep(STEPS, "git.join_check.member", async (child, tell) => {
           const answer = await examine(member, trees, top);
           const outcome = outcomeOf(answer.holds.length);
-          child.setAttributes({ [JOIN_CHECK_ATTRIBUTES.outcome]: outcome, [JOIN_CHECK_ATTRIBUTES.added]: answer.added, [JOIN_CHECK_ATTRIBUTES.missing]: answer.missing });
+          tell(outcome);
+          child.setAttributes({ [JOIN_CHECK_ATTRIBUTES.added]: answer.added, [JOIN_CHECK_ATTRIBUTES.missing]: answer.missing });
           examined.add(1, { [JOIN_CHECK_ATTRIBUTES.outcome]: outcome });
           return answer;
-        }),
-      );
+        });
+        members.push(answer);
+      } catch (error) {
+        if (check.leaveFaults !== true) throw error;
+        faults.push(memberFault(member.name ?? member.head, error));
+        examined.add(1, { [JOIN_CHECK_ATTRIBUTES.outcome]: "failed" });
+      }
     }
-    const held = members.filter((member) => member.holds.length > 0).length;
-    span.setAttributes({ [JOIN_CHECK_ATTRIBUTES.outcome]: outcomeOf(held), [JOIN_CHECK_ATTRIBUTES.members]: members.length, [JOIN_CHECK_ATTRIBUTES.held]: held });
-    return { target, join: trees.join, members, held };
+    const held = members.filter((member) => member.holds.length > 0).length + faults.length;
+    finish(outcomeOf(held));
+    span.setAttributes({ [JOIN_CHECK_ATTRIBUTES.members]: members.length + faults.length, [JOIN_CHECK_ATTRIBUTES.held]: held });
+    return { target, join: trees.join, members, held, ...(faults.length === 0 ? {} : { faults }) };
   });
 }

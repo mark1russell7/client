@@ -29,6 +29,7 @@ import {
   patchLines,
   type JoinCheckResult,
 } from "./join-check.js";
+import { memberFault } from "./member-fault.js";
 
 const patch = (path: string, removed: readonly string[], added: readonly string[], create = false): string =>
   [`diff --git a/${path} b/${path}`, create ? "--- /dev/null" : `--- a/${path}`, `+++ b/${path}`, `@@ -1,${removed.length} +1,${added.length} @@`, ...removed.map((line) => `-${line}`), ...added.map((line) => `+${line}`), ""].join("\n");
@@ -128,6 +129,16 @@ describe("the commits that took lines out", () => {
   it("do not include a move in the file, another file and a commit that adds the lines", () => {
     const log = logged("1".repeat(40), "move", patch("a.ts", lines(4), lines(4))) + logged("2".repeat(40), "other", patch("b.ts", lines(4), [])) + logged("3".repeat(40), "add", patch("a.ts", [], lines(4)));
     expect(lineRemovals(log, missing)).toEqual([]);
+  });
+
+  it("follow a move to a different file, and name the commit that takes the lines out there", () => {
+    const moved = logged("1".repeat(40), "move", patch("a.ts", lines(4), []) + patch("new.ts", [], lines(4), true));
+    const gone = logged("2".repeat(40), "take out", patch("new.ts", lines(3), []));
+    expect(lineRemovals(moved + gone, missing)).toEqual([
+      { commit: "2".repeat(40), subject: "take out", lines: 3 },
+      // The log has no removal of the fourth line, so the move took it out of the files of the check
+      { commit: "1".repeat(40), subject: "move", lines: 1 },
+    ]);
   });
 
   it("count a merge one time, with the parent that lost the most", () => {
@@ -232,6 +243,57 @@ describe("git.join.check", () => {
     const result = await check({ join: undefined, members: [{ head: "outside" }, { head: "in" }, { head: "in", base: before }] });
     expect(result.join).toBe(result.target);
     expect(result.members.map((one) => one.holds)).toEqual([[expect.stringMatching(/^the head [0-9a-f]{10} is no ancestor of the join [0-9a-f]{10}$/)], [expect.stringContaining("give the base from before the merge")], []]);
+  });
+
+  it("names the commit that took the lines out after a squash merge, and after a move of the file", async () => {
+    member("lost", { "lost.ts": text("lost") });
+    joinOf("lost");
+    squash();
+    git(repos.repo, "mv", "lost.ts", "moved.ts");
+    commit("move", {});
+    commit("take it out", { "moved.ts": null });
+    const result = await check({ members: [{ head: "lost" }] });
+    expect(result.members[0]?.removals).toEqual([{ commit: sha("main"), subject: "take it out", lines: 30 }]);
+  });
+
+  it("refuses a limit that turns the holds off", async () => {
+    for (const limits of [{ share: Number.NaN }, { share: 1.1 }, { fileShare: -0.1 }, { fileLines: 1.5 }, { historyFiles: -1 }, { removals: Number.NaN }]) {
+      await expect(checkJoin({ target: "main", members: [], limits }, { cwd: repos.repo })).rejects.toThrow(RangeError);
+    }
+  });
+
+  it("gives a member with a wrong name as a fault with the option, and checks the others", async () => {
+    member("one", { "one.ts": text("one") });
+    joinOf("one");
+    squash();
+    const input = { target: "main", join: "joined", members: [{ head: "gone", name: "#1" }, { head: "one" }, { head: "one", base: "--x" }] };
+    const result = await checkJoin({ ...input, leaveFaults: true }, { cwd: repos.repo });
+    expect(result).toMatchObject({ held: 2, members: [{ name: "one", holds: [] }], faults: [{ name: "#1", reason: expect.stringContaining("gone") }, { name: "one", reason: expect.stringContaining("must not start") }] });
+    // Only the names of a member are its fault
+    const stopped = Object.assign(new Error("git log was aborted"), { name: "AbortError" });
+    expect(() => memberFault("#1", stopped)).toThrow(stopped);
+  });
+
+  it("finds many moved lines in the files, with the same answer as a search of few lines and with one read of each file", async () => {
+    const many = lines(900, "many");
+    member("many", { "many.ts": `${many.join("\n")}\n`, "few.ts": `${many.slice(0, 90).join("\n")}\n` });
+    joinOf("many");
+    // A binary file is no place for a line, in the two forms of the search
+    const [line = ""] = many;
+    commit("move", { "many.ts": null, "few.ts": null, "x/a.ts": many.slice(1, 400).map((one) => `\t${one}`).join("\n"), "x/b c.ts": many.slice(401).join("\n"), "x/binary": `${line}\n\u0000` });
+    squash();
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const result = await check({ members: [{ head: "many" }], limits: { share: 0 } });
+      expect(result.members[0]).toMatchObject({ added: 990, missing: 3, files: [{ path: "many.ts", missing: 2 }, { path: "few.ts", missing: 1 }] });
+      // One grep gives the names of the text files. The reads are of the files of the member and of all text files
+      const names = (await capture.spans()).map(({ name }) => name);
+      expect(["git grep", "git cat-file"].map((name) => names.filter((each) => each === name).length)).toEqual([1, 2]);
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
   });
 
   it("takes the limits of the caller, and a limit with no value keeps its default", async () => {
