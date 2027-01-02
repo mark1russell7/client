@@ -1447,6 +1447,9 @@ A host with a root (`mark --fs-root`, `procedure-server --fs-root`, `MCP_FS_ROOT
 - The configuration of the system does not apply. The global configuration has only `user.name`, `user.email` and `init.defaultBranch` of the host, so a credential helper of the host does not apply.
 - Git starts no hook and no `core.fsmonitor` program. Only the transports https, http, ssh and git are permitted, and git does not go into a submodule.
 - Before the first command in a folder, the procedure examines the repository. It refuses a repository outside the root, a repository with submodules, and a configuration key that starts a program. Examples are `filter.*.clean`, `core.sshCommand`, `credential.helper` and `include.path`.
+- Each link and each alternate object folder of the repository must stay in the root. This is also true for the links in a folder that a link points to.
+- A procedure does not continue a rebase whose todo file starts a program.
+- The refs of `git.diff` and `git.nameStatus` are refs only, and git does not read them as paths.
 - A refusal is `FORBIDDEN` with the reason `outside-root`. The error names each refused key.
 
 The list of the keys is in [CAPABILITIES-2026-10.md](../documentation/CAPABILITIES-2026-10.md#git-under-a-root).
@@ -1457,6 +1460,7 @@ When the capability of a call does not permit `process`, each `git.*` procedure 
 
 - Git starts no hook, no `core.fsmonitor` program and no remote helper, and git does not go into a submodule.
 - Before the first command in a folder, the procedure examines the repository. It refuses a configuration key that starts a program, also in an included file. Examples are `filter.*.clean`, `diff.external` and `core.sshCommand`.
+- It does not continue a rebase whose todo file starts a program.
 - It refuses a repository with submodules, and a URL with `::`.
 - The programs of the system and global configuration apply, because they are programs of the host.
 - A refusal is `FORBIDDEN` with the reason `effects-exceeded`. The error names each refused key.

@@ -112,6 +112,13 @@ export interface ApiStorageOptions {
   maxRetryDelay?: Duration;
 
   /**
+   * The longest wait that a server can ask for with `retryAfterMs` of its error. For a longer wait, the call does not
+   * try again: it rejects with the error, which has the value.
+   * @default 1 minute
+   */
+  maxRetryAfter?: Duration;
+
+  /**
    * The random part of each wait, from 0 to 1. With 1 (full jitter), the wait is a random time from
    * 0 to the backoff, so the clients that failed together do not retry together. 0 gives the
    * backoff exactly. A server that asks for a wait (`retryAfterMs` of the error) gets at least it.
@@ -286,6 +293,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
     version?: string;
     operations: Required<NonNullable<ApiStorageOptions["operations"]>>;
     timeout: number;
+    maxRetryAfter: number;
     attempts: number;
     backoff: Backoff;
     clock: Clock;
@@ -339,6 +347,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
         ...options.operations,
       },
       timeout: optionalMs(options.timeout, "timeout") ?? 30000,
+      maxRetryAfter: optionalMs(options.maxRetryAfter, "maxRetryAfter") ?? 60000,
       attempts:
         options.retry === false ? 1 : options.retry === true || options.retry === undefined ? 3 : Math.max(1, options.retry),
       backoff: {
@@ -636,6 +645,7 @@ export class ApiStorage<T> implements CollectionStorage<T> {
           // A conflict of a precondition gives its current items (roadmap CLI-16)
           throw asVersionConflictError(error) ?? error;
         }
+        if (retryAfterOf(error) > this.options.maxRetryAfter) throw error;
         const delay = Math.max(backoffDelay(this.options.backoff, attempt, this.options.random), retryAfterOf(error));
         await wait(this.options.clock, delay, this.options.signal, () => error as Error);
       }

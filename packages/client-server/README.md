@@ -188,10 +188,10 @@ const read = {
 const host = createProcedureHost({
   registry,
   faces: {
-    http: { basePath: "/rpc" },
-    ws: { path: "/rpc/ws" },
     readHttp: httpFace({ basePath: "/rpc/read", ...read }),
     readWs: wsFace({ path: "/rpc/read/ws", ...read }),
+    http: { basePath: "/rpc" },
+    ws: { path: "/rpc/ws" },
   },
   listen: [{ port: 3000, knobs: LOCAL_LISTENER_KNOBS }],
 });
@@ -200,6 +200,7 @@ const host = createProcedureHost({
 
 - **`narrowing`** (`CapabilityRequest` or a list of them): a narrower capability for each call of the face, as `mcpFace({ narrowing })` (CLI-43). The face adds it as one more source of the narrowing key (CLI-30). The server applies the meet of all the sources, so a `Procedure-Narrowing` header of the page cannot make the face wider. The nested calls of a call get the narrowed capability. Thus `client.chain` and a program of `procedure.define` cannot write through the face. A narrowing that is not valid stops the host with an error.
 - **`expose`** (a list of patterns, a tool surface or a function): the procedures that the callers of the face reach, as `hostPolicy({ expose })`. The server meets it with the expose rule of the host, for the call and for each nested call. A call outside it gets `NOT_FOUND`, and a nested call of a data-driven procedure outside it gets `NOT_EXPOSED`. The rule applies to each procedure, also to `host.health`, `host.info`, `host.metrics` and `events.subscribe`.
+- The base path of a face can be under the base path of another face, as `/rpc/read` and `/rpc`. The host then gives a request first to the face with the longer base path, in each order of the options.
 - A face without these options serves the same calls as before. The option objects of `faces.http` and `faces.ws` take them too.
 
 ### The built files of a page
@@ -220,7 +221,7 @@ const host = createProcedureHost({
 });
 ```
 
-- Put the face last. The first face that takes a request serves it, so the procedure faces keep their paths.
+- A face with a longer base path gets its requests first, so the procedure faces keep their paths. For two faces with one base path, the order of the options applies: put the static face last.
 - The face takes each `GET` and `HEAD` request under its `basePath` (default `/`). The face adds a `/` at the start of a base path that has none.
 - Each path stays in `root`. A path that leaves it, also through a symbolic link, gets 404.
 - A path with a segment that starts with `.` gets 404, so the `.env` or `.git` of a root stay hidden. Only `.well-known` is served.
@@ -288,14 +289,11 @@ const peer = await createPeer({
     {
       type: "http",
       port: 3000,
-      host: "0.0.0.0",
       basePath: "/api",
-      cors: true,
     },
     {
       type: "websocket",
       port: 3001,
-      host: "0.0.0.0",
       path: "/ws",
     },
   ],
@@ -315,6 +313,20 @@ console.log(peer.getEndpoints());
 // Stop the peer
 await peer.stop();
 ```
+
+The default address is `127.0.0.1`: only this computer can reach the peer. With `host: "0.0.0.0"`, each computer of the network can call each procedure of the peer, for example `shell.run`. Give such a peer a `token`, and name its procedures with `expose`:
+
+```typescript
+import { createPeer, exposeRule } from "@procedures/peer";
+
+const shared = await createPeer({
+  id: "shared",
+  transports: [{ type: "http", port: 3000, host: "0.0.0.0", token: process.env.PEER_TOKEN }],
+  expose: exposeRule(["notes.*"]),
+});
+```
+
+A host writes a warning to its log when a listener is not on loopback and the host authenticates no caller.
 
 ### Using Server Procedures
 
@@ -615,7 +627,9 @@ Create a transport-agnostic peer that exposes procedures.
 ```typescript
 {
   transports?: TransportConfig[],  // Default: [{ type: "http", port: 3000 }]
-  autoRegister?: boolean           // Default: true
+  autoRegister?: boolean,          // Default: true
+  token?: string,                  // The secret that each request must send
+  expose?: string[]                // The procedures to serve. Default: each procedure that the host of the caller exposes
 }
 ```
 
@@ -624,9 +638,12 @@ Create a transport-agnostic peer that exposes procedures.
 {
   serverId: string,
   endpoints: Array<{ type: TransportType, address: string }>,
-  procedureCount: number
+  procedureCount: number,
+  token?: string                   // A new token, when the input gave none and the host authenticated the caller
 }
 ```
+
+The new server serves no procedure that the host of the caller hides.
 
 ### `server.connect`
 

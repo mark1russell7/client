@@ -30,7 +30,7 @@ export class IndexedDbQueueStore implements QueueStore {
    */
   constructor(name: string, options: IndexedDbOptions = {}) {
     if (typeof name !== "string" || name === "") throw new TypeError("IndexedDbQueueStore needs the name of a database");
-    this.connection = new IdbStoreConnection(name, "operations", { autoIncrement: true }, options.indexedDB);
+    this.connection = new IdbStoreConnection(name, "operations", { autoIncrement: true }, options.indexedDB, options);
   }
 
   /** The name of the database. */

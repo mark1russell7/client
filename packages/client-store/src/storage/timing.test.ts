@@ -381,6 +381,22 @@ describe("ApiStorage on the clock and the backoff (CLI-13)", () => {
     expect(await size).toBe(3);
   });
 
+  it("a wait longer than maxRetryAfter ends the call at once with the error", async () => {
+    const clock = fakeClock();
+    const busy = Object.assign(new Error("busy"), { retryable: true, retryAfterMs: 86_400_000 });
+    let calls = 0;
+    const client = { call: async () => (++calls, Promise.reject(busy)) } as unknown as Client;
+    for (const options of [{}, { maxRetryAfter: seconds(5) }]) {
+      const api = new ApiStorage(client, { collection: "x", retryDelay: ms(10), retryJitter: 0, clock, ...options });
+      const size = api.size();
+      const failed = expect(size).rejects.toBe(busy);
+      await clock.advance(0);
+      expect(clock.pending).toBe(0);
+      await failed;
+    }
+    expect(calls).toBe(2);
+  });
+
   it("the timeout of a call runs on the clock", async () => {
     const clock = fakeClock();
     const { transport } = scripted(["hang"]);

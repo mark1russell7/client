@@ -71,7 +71,8 @@ export function joinedHint(first: RemoteChangeHint, second: RemoteChangeHint): R
  * hints of the window join into one hint, and that hint goes at the end of the window.
  *
  * - A delta with values first gives the joined hint, so the order of the changes stays.
- * - A gap drops the joined hint, because the listener then reads all the changes.
+ * - A gap drops the joined hint, because the listener then reads the changes since its version.
+ * - A joined hint with `reset` goes before the gap: only a reset makes the listener read all the items.
  * - An error first gives the joined hint, because no later event of the feed repeats it.
  * - A listener without `onHint` gets the feed with no window.
  *
@@ -125,7 +126,8 @@ export function joinHints<T>(feed: RemoteChangeFeed<T>, options: JoinHintsOption
           else pending = pending === undefined ? hint : joinedHint(pending, hint);
         },
         onGap: () => {
-          take();
+          const hint = take();
+          if (hint?.reset === true) send(hint);
           listener.onGap();
         },
         onError: (error) => {

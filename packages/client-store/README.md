@@ -127,6 +127,8 @@ const registry = createRegistry(createProgramModule({ partition, storeFor }));
 | `programs.remove` | Deletes `{ path, expectedVersion? }`. It gives `{ removed, key }`. | It writes `programs`, and it is destructive. |
 
 - Each procedure takes an optional `partition`, which only selects. The resolver gets the context and the requested partition, and it decides.
+- The requested partition is text of the caller. A resolver must check it before it joins it to the tenant, for example against the scopes of that tenant.
+- A partition with a segment `.` or `..` is refused, in the input and in the result of the resolver. Thus `../t2` does not reach the file of another tenant when `storeFor` makes a path from the partition.
 - A `null` result of the resolver refuses the call with `FORBIDDEN`, reason `partition-not-allowed`, as `createCollectionProcedures` does.
 - The function `storeFor` gives the store of a partition. Give the same store for the same partition each time, and a store of its own to each tenant. Thus one tenant does not read the programs of another tenant.
 - `programs.save` checks the record with `checkStoredProgram`, and the program with the check of `procedure.define`. It takes the program as data (the tag `raw-input`), so the save runs nothing of it.
@@ -172,7 +174,8 @@ Notes:
 - A host turns `$regex` on with `server.registerCollectionProcedures(name, { queryPolicy })` or `createCollectionProcedures(name, { queryPolicy })`.
 - A server before `found` ignores it and gives the item. Then a stored `null` reads back as `undefined`, as before.
 - A server before the procedure `ids` answers `NOT_FOUND`. Then `ApiStorage.getIds()` reads the ids from the entries, and it does not ask for `ids` again.
-- `HybridStorage.close()` waits for the operations, the switch and the syncs that run. Then it sends the queue, and it closes the remote and the local copy.
+- `HybridStorage.close()` stops a pull that waits for the remote. It waits for the operations, the switch and the push that run. Then it sends the queue, and it closes the remote and the local copy.
+- `HybridStorage.close({ grace: seconds(5) })` ends after that time at the latest, also when the remote gives no answer. The queue store keeps the writes that the remote did not take.
 - `SyncedProcedureRegistry.close()` closes its storage. After it, `register()` and `unregister()` change only the registry in memory.
 
 ### The collection storage of a browser
@@ -265,6 +268,8 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - A switch to `remote-only` drops the local copy after the queue arrives at the remote.
 - A switch from `local-only` or `remote-only` to a mode with a local copy syncs the local copy. The reads wait for the sync.
 - The switches and the syncs run one at a time.
+- A switch to `local-only` stops the syncs that wait for the remote. Such a sync rejects with `SyncStoppedError`, and its writes stay in the queue.
+- By default, a read waits until the first sync ends. With the option `firstSyncWait`, for example `seconds(2)`, the reads then give the local copy, and the first sync goes on.
 
 ### The queue
 
@@ -281,7 +286,15 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - After a refusal, the local copy gets the remote values of its ids again. An id that a later queued write changes keeps its local value.
 - The option `onRefused` gets each refusal: the write, its ids, the error, and `restored`. An error of the hook does not stop the push.
 - The option `onDropped` gets each queued write that leaves the queue with no send that the remote took. The causes are a conflict that the policy `remote` decides, a delete of the remote, and a refusal. It gets one call for each id, with the value of the queued write, the reason and the sync. `getMetadata()` gives the count as `stats.dropped`.
-- The hook can write the value again. The sync waits for the hook, and an error of the hook does not stop the sync. After a crash, the hook can get a write again.
+- The hooks `onDropped` and `onRefused` can use each operation of the storage, for example to write the value again. An error of a hook does not stop the sync. After a crash, a hook can get a write again.
+- The writes, the timers, a mode switch and `close()` do not wait for a hook. Only the promises of `sync()`, `syncFromRemote()`, `syncToRemote()` and `flush()` wait for the hooks of their own sync.
+- In the mode `write-through`, a write waits behind an older queued write that fails. It throws `PendingWriteError`, and the local copy keeps it.
+- In the modes `write-through` and `remote-only`, a direct write of an id starts after the older direct writes of that id ended. The writes of other ids do not wait.
+- The newest write of an id wins in the queue. An older write that fails later does not go in the queue for that id, and its promise resolves.
+- A refused write is undone. The local copy gets the last value that the remote or the queue took, not the value of another refused write.
+- A change that `capture` finds during the load of the queue goes in the queue, also after `close()`. The close sends it, or the queue store keeps it.
+- `dropPending(id)` takes the queued writes of an id out of the queue with no send. The local copy gets the remote value. `dropPending("*")` takes the queued clears out.
+- An error of `isTooLarge` makes the batches of `pushBatch` smaller. After 10 good sends, the limit grows again, up to `maxItems`.
 - The option `queueStore` keeps the queue. The storage writes each change to the store before the write ends.
 - A new storage with the same store loads the queue, shows its writes, and sends them.
 - `MemoryQueueStore` is the default. `FileQueueStore` keeps the queue in a JSON Lines file, for Node.
@@ -346,7 +359,10 @@ const storage = new HybridStorage<Counter>(remote, {
   mergeFn: mergeCounters as NonNullable<HybridStorageOptions["mergeFn"]>,
 });
 ```
+
+- A throw of `mergeFn` is a conflict of that id. The sync goes on with the other ids, and then it throws `ConflictError`. Its `cause` is the error of `mergeFn`.
 - Without versions, a queued write always wins. A local value that differs from the remote value is a conflict.
+- A remote value that left the remote before the end of a direct write of its id can be old. The sync then reads the id again.
 - A pull reads a local item only when the result depends on it. A pull does not read the item of a queued write that wins.
 - With versions, the storage knows the version of each local item that it wrote or read. Then a pull reads a local item only for a conflict, or when the version is not known.
 - Without versions, a pull reads each local item without a queued write. It compares the JSON of the local item and the remote item.
@@ -381,6 +397,7 @@ With `versionOf` and the policy `merge`, a queued write also keeps its base valu
 - A write of the storage reads its base value from the local copy before the write.
 - A captured change of `capture: "observe"` has no value before it. Thus with capture, the storage keeps in memory the remote value of each id that a sync reads.
 - The option `sendBaseVersions: false` stops the expected versions. Then a queued write replaces the remote item, as before CLI-16.
+- A queued `deleteBatch` goes as one `delete` for each id with a known base version, and as one batch for the other ids. The contract of `deleteBatch` has no expected versions. With `sendBaseVersions: false`, it stays one batch.
 - A write of the mode `write-through` goes to the remote directly. It sends only the expected version of its caller.
 
 ### The overlaps of a merge
@@ -410,8 +427,11 @@ The timers and the retries run on a clock: `Clock` of `@mark1russell7/service/cl
 - The timers of `HybridStorage` do not keep a Node process alive. These timers are the push of `write-back`, the periodic pull, and the send of the queue after a failure.
 - After a failed run of a timer, the next delay grows with `backoffDelay` of `@mark1russell7/service/backoff`. The option `backoff` gives the `factor`, the `maxDelay` and the `jitter`.
 - A run that succeeds sets the delay back to its interval.
+- A failed first sync, and a failed pull of the push feed, run again with the same backoff. With `pullInterval`, the periodic pull does this work.
+- A push feed that ends, or that cannot subscribe, subscribes again with the same backoff.
+- A server that answers `getChangesSince()` with `NOT_FOUND` gets full reads. The storage tries the changes again after 20 pulls, after a new subscription of the feed and after a mode switch.
 - `ApiStorage` waits `backoffDelay` between its tries, with full jitter. The options are `retryDelay`, `retryFactor`, `maxRetryDelay` and `retryJitter`.
-- An error with `retryAfterMs` gets at least that wait.
+- An error with `retryAfterMs` gets at least that wait. When the server asks for more than `maxRetryAfter` (1 minute), the call rejects at once with the error.
 - The timeout of each call of `ApiStorage` uses the clock too.
 
 `HybridStorage.getStatus()` gives the state of the sync. `onStatus(listener)` sends the status at each change. The storages of this package do not write to the console.
@@ -423,7 +443,13 @@ The timers and the retries run on a clock: `Clock` of `@mark1russell7/service/cl
 | `syncing` | True while a push or a pull runs |
 | `lastSync` | The time of the last pull that succeeded |
 | `mode` | The mode of the storage |
-| `error` | The newest failure of a load, a push, a pull, the queue store or the sync state store, with its `operation` and its `error`. A later success of the same work clears it. |
+| `error` | The newest failure, with its `operation` and its `error`. A later success of the same work clears it. |
+
+The `operation` of an error tells its work: `load`, `push`, `pull`, `sync`, `store`, `read`, `feed` or `version`.
+
+- `read`: the remote refused the read of one item. The read gives `undefined`, and the storage stays connected.
+- `feed`: the push feed ended. The error stays until the feed gives an event.
+- `version`: the option `versionOf` threw for some remote items. `ItemVersionError.ids` gives their ids. The pull applies the items, and it goes on with the others.
 
 ```ts
 const stop = users.onStatus((status) => {
@@ -579,11 +605,23 @@ The option `copy` tells the kind of the local copy:
 - For two writes of the same millisecond, the order of the messages at the leader decides. It also decides for a tab of an older release, which sends no time.
 - In the mode `"tab"`, the leader then sends its value of that id, and each copy takes it. An observer of a copy that has the value already gets no batch for it.
 
+The cursor of the sync with `copy: "tab"`:
+
+- The store of the sync state has one cursor for all the tabs, and each tab has its own copy. Thus the cursor can be newer than the copy of a new leader.
+- A new leader uses the stored cursor only when its copy is complete. Else its first pull reads all the items.
+- A copy is complete after a snapshot of a complete leader, or after a full pull.
+- Is the copy of each tab durable, and does it have each item up to the cursor? Then give `durableCopy: true`, and the new leader pulls only the changes.
+
 A new leader and a closed tab:
 
 - A follower keeps each own batch until the leader acknowledges it. The leader acknowledges a batch when its queue store holds it.
+- When the queue store refuses the queue, the leader sends no acknowledgement. It tries the write of the store again after a backoff.
+- The follower keeps these batches only in its memory. When its tab closes before the acknowledgement, the writes do not reach the remote. `pendingChanges` of its status counts them, so an application can warn the person before the close.
+- When no acknowledgement comes in the time `ackTimeout` (30 seconds), the follower gives an error with the code `LEADER_SILENT` to `onError`. Its status then has `connected: false`, and it sends the batches again until a leader answers.
+- When a local copy refuses a batch of another tab, the tab writes the changes again after a backoff.
 - A new leader tells the other tabs. Each follower then sends the batches that no leader acknowledged. Thus a write during the change of the leader reaches the new leader.
 - `close()` of the leader sends the queue, and then it releases the lock. The queue store keeps the operations that the remote did not take.
+- `close({ grace })` sets the longest wait for that last push, as in `HybridStorage`. With `ms(0)`, the tab releases the lock at once.
 - When the browser closes the tab of the leader, the browser releases the lock. The next leader loads the shared queue store and pushes the queue.
 - When the leader stops during a push, the next leader sends the operation again. A set or a delete gives the same result two times.
 - The load of the queue writes the queued operations to the local copy again. Thus the observers can get them again, with the origin `syncOrigin`.
@@ -593,11 +631,12 @@ A setup that fails (roadmap CLI-67):
 
 - A tab becomes the leader only after its `HybridStorage` loaded the queue. Until then, the tab is a follower.
 - When `remote()` throws or the load of the queue fails, the tab gives the error to `onError`. Then it releases the lock, and another tab can lead.
+- A load of the queue that takes more than `setupTimeout` (30 seconds) is a failed setup too. The error has the code `SETUP_TIMEOUT`.
 - The tab stays a follower, and it asks for the lock again after a backoff. Thus a short failure does not leave the browser without a sync.
 - The option `retry` sets the backoff: `delay` (1 second), `factor` (2), `maxDelay` (1 minute) and `jitter` (0.5).
 - After `n` failures in a row, the wait is `delay × factor^(n − 1)`, at most `maxDelay`. The jitter makes each wait shorter by up to its fraction.
 - A setup that succeeds sets the wait back to `delay`. `close()` stops a wait.
-- In the single mode, the tab tries its setup again after the same backoff.
+- In the single mode, the tab tries its setup again after the same backoff. Its role is `follower` until the queue loaded, and then `single`.
 - The options `clock` and `random` take the clock and the random numbers of the backoff, for example `fakeClock` of `@mark1russell7/service/testing` in a test.
 
 The status of the sync (roadmap CLI-65):
@@ -606,6 +645,7 @@ The status of the sync (roadmap CLI-65):
 - `onStatus()` tells each new status to a listener, one time.
 - The leader gives the status of its own `HybridStorage`. It sends each change to the followers, and it answers the hello of a new tab with its status.
 - After a change of the leader, a follower keeps the last status until the new leader sends its status.
+- In a follower, `pendingChanges` is the count of the leader and the own changes that no leader acknowledged.
 - A message keeps only values that a structured clone can copy. Thus in a follower, `error.error` is an `Error` with the `name`, the `message` and the `code` of the error of the leader.
 - A tab of an older release ignores the status messages. It still copies the batches, because the version of the messages stays 1.
 
@@ -647,7 +687,7 @@ Many collections in one group (roadmap CLI-64):
 - A `TabCollection` has `observe()`, `onRole()`, `getStatus()`, `onStatus()`, `role`, `isLeader` and `syncStorage`, as a `TabCoordinator`.
 - The options of a collection are `local`, `copy`, `remote`, `hybrid` and `snapshot`, as the options of a `TabCoordinator`. Give a different `queueStore` to each collection.
 - The leader of the group has one `HybridStorage` for each collection. Each message has the name of its collection. Each collection has its own batches, acknowledgements and status.
-- Each collection leads when its own queue loaded. It tells the other tabs at once, and the followers then send their batches of that collection. Thus a slow collection does not stop the batches of the other collections.
+- Each collection leads when its own queue loaded, and the group leads with its first collection. The collection tells the other tabs at once, and the followers then send their batches of that collection. Thus a slow collection does not stop the batches of the other collections.
 - A collection whose setup fails tries again alone after its backoff, and the other collections keep their sync.
 - After a failed setup, the tab sends a status of the collection with the error (operation `load`) to the other tabs. Thus a follower does not show the status of an old leader.
 - When no collection of the group leads or loads its queue, the tab releases the lock. It asks for the lock again after the backoff, as a `TabCoordinator` does.
@@ -690,7 +730,7 @@ A snapshot for a new tab (roadmap CLI-66):
 - The new tab keeps the values of its own writes after the snapshot. The snapshot does not delete an item that only the new tab has.
 - One case is different: the leader got a write of the new tab before the snapshot, and the snapshot has no entry for the item. Then the item was deleted, and the new tab deletes it too.
 - When the leader changes before the last chunk, the tab asks the new leader. It does not use the chunks of the old leader.
-- When no chunk comes in the time `snapshot.timeout` (10 seconds by default), the tab gives an error to `onError`. Then it writes the batches that waited, without a snapshot.
+- When no chunk comes in the time `snapshot.timeout` (10 seconds by default), the tab gives an error to `onError`. Then it writes the batches that waited, without a snapshot. It asks again after the backoff of `retry`, when a leader answers.
 - In the tab that holds the lock, no other tab sends a snapshot. The snapshot ends when the collection leads. While the collection loads its queue, the wait renews itself, at most 5 times. Thus the batches wait at most 6 × `snapshot.timeout`, also when the load stops.
 - A leader of an older release does not answer. Thus a new tab with a leader of an older release gets the error after the timeout.
 - The leader reads all the entries at one time, and the new tab keeps all the chunks until the last one. Thus a snapshot is for a copy that fits in the memory of a tab.

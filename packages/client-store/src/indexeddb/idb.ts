@@ -6,6 +6,10 @@
  * this module reads a global value when it loads: Node can import it.
  */
 
+// The clock entry has 228 bytes. The browser entry of the client, with its durations, is too large for a page that
+// needs only a store, so `openTimeoutMs` is a number of milliseconds.
+import { platformClock, type Cancel, type Clock } from "@mark1russell7/service/clock";
+
 // The event handlers take `any`: the DOM handlers take their own event types, and a parameter of
 // the type `unknown` does not accept them.
 
@@ -34,6 +38,8 @@ export interface IdbDatabaseLike {
   transaction(names: string | string[], mode?: "readonly" | "readwrite"): IdbTransactionLike;
   close(): void;
   onversionchange: ((event: any) => void) | null;
+  /** The browser calls it when it closes the connection itself, for example after a clear of the site data. */
+  onclose?: ((event: any) => void) | null;
 }
 
 /** A transaction. */
@@ -81,14 +87,34 @@ export interface IdbCursorLike {
   continue(): void;
 }
 
+/** The time limit of the open of a database. */
+export interface IdbOpenOptions {
+  /**
+   * The longest wait for the open of the database, in milliseconds. Another connection can block an
+   * open, for example with a delete of the database that waits. After the time, the operation rejects
+   * with an error that names the database, and the next operation opens it again. `0`: no limit.
+   * @default 20000
+   */
+  openTimeoutMs?: number;
+
+  /**
+   * The clock of `openTimeoutMs`. A test gives `fakeClock` of `@mark1russell7/service/testing`.
+   * @default the clock of the platform (`platformClock()` of `@mark1russell7/service/clock`)
+   */
+  clock?: Clock;
+}
+
 /** The options of the IndexedDB stores. */
-export interface IndexedDbOptions {
+export interface IndexedDbOptions extends IdbOpenOptions {
   /**
    * The factory of the databases. The tests give the one of `fake-indexeddb`.
    * @default the `indexedDB` of the global scope
    */
   indexedDB?: IdbFactoryLike;
 }
+
+/** The longest wait for the open of a database, in milliseconds. */
+const OPEN_TIMEOUT = 20_000;
 
 /** The `indexedDB` of the global scope, or undefined (Node, an old browser, some private windows). */
 function globalFactory(): IdbFactoryLike | undefined {
@@ -101,6 +127,11 @@ function globalFactory(): IdbFactoryLike | undefined {
  */
 export function hasIndexedDb(): boolean {
   return globalFactory() !== undefined;
+}
+
+/** True for the error of a connection that is closed: the browser can close it between two operations. */
+function isClosedConnection(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { name?: unknown }).name === "InvalidStateError";
 }
 
 /** The error of a request or a transaction, as an `Error`. */
@@ -139,7 +170,8 @@ export type IdbWork<R> = (transaction: IdbTransactionLike, fail: (error: unknown
 
 /**
  * One database, version 1, with its object stores. The connection opens at the first operation,
- * and a failed open tries again at the next operation.
+ * and a failed open tries again at the next operation. After the browser closed the connection, the
+ * next operation opens the database again.
  */
 export class IdbConnection {
   /** The name of the database. */
@@ -150,7 +182,12 @@ export class IdbConnection {
   /** The function that writes the first records when the open makes the object stores. */
   private readonly onCreate?: ((store: (name: string) => IdbObjectStoreLike) => void) | undefined;
 
+  private readonly openTimeout: number;
+  private readonly clock: Clock;
+
   private connection: Promise<IdbDatabaseLike> | undefined;
+  /** The open database of `connection`, or undefined while it opens */
+  private db: IdbDatabaseLike | undefined;
   private closed = false;
 
   constructor(
@@ -158,11 +195,15 @@ export class IdbConnection {
     stores: readonly IdbStoreSchema[],
     factory: IdbFactoryLike | undefined,
     onCreate?: (store: (name: string) => IdbObjectStoreLike) => void,
+    options: IdbOpenOptions = {},
   ) {
     this.database = database;
     this.stores = stores;
     this.factory = factory;
     this.onCreate = onCreate;
+    this.openTimeout = options.openTimeoutMs ?? OPEN_TIMEOUT;
+    if (!(this.openTimeout >= 0)) throw new RangeError(`openTimeoutMs must be a number of 0 or more, not ${this.openTimeout}`);
+    this.clock = options.clock ?? platformClock();
   }
 
   /**
@@ -171,13 +212,23 @@ export class IdbConnection {
    * request, a throw of the work and a call of `fail` abort the transaction: each request is undone.
    */
   async transaction<R>(mode: "readonly" | "readwrite", names: readonly string[], work: IdbWork<R>): Promise<R> {
+    const start = (db: IdbDatabaseLike): IdbTransactionLike => db.transaction(names.length === 1 ? names[0]! : [...names], mode);
     const db = await this.open();
+    let transaction: IdbTransactionLike;
+    try {
+      transaction = start(db);
+    } catch (error) {
+      if (!isClosedConnection(error)) throw error;
+      // The browser closed the connection: one new open
+      this.drop(db);
+      transaction = start(await this.open());
+    }
+    // No await comes here: a transaction without a request ends at the end of its task
     return new Promise<R>((resolve, reject) => {
-      let transaction: IdbTransactionLike | undefined;
       let failure: { readonly error: unknown } | undefined;
       const abort = (): void => {
         try {
-          transaction?.abort();
+          transaction.abort();
         } catch {
           // The transaction ended already
         }
@@ -190,7 +241,6 @@ export class IdbConnection {
       };
       let read: () => R;
       try {
-        transaction = db.transaction(names.length === 1 ? names[0]! : [...names], mode);
         read = work(transaction, fail);
       } catch (error) {
         // A request that the work made before the throw does not commit
@@ -211,17 +261,30 @@ export class IdbConnection {
     });
   }
 
-  /** This method closes the connection. A later operation throws. */
+  /**
+   * This method closes the connection. A later operation throws. The method does not wait for an open
+   * that did not end: the connection closes when that open ends.
+   */
   async close(): Promise<void> {
     this.closed = true;
     const connection = this.connection;
+    const opened = this.db !== undefined;
     this.connection = undefined;
+    this.db = undefined;
     if (!connection) return;
-    try {
-      (await connection).close();
-    } catch {
-      // The open failed: there is nothing to close
-    }
+    // The operations that waited for the connection make their transactions first
+    const done = connection.then(
+      (db) => db.close(),
+      () => undefined, // The open failed: there is nothing to close
+    );
+    if (opened) await done;
+  }
+
+  /** This method forgets a connection that is closed. The next operation opens the database again. */
+  private drop(db: IdbDatabaseLike): void {
+    if (this.db !== db) return;
+    this.db = undefined;
+    this.connection = undefined;
   }
 
   private open(): Promise<IdbDatabaseLike> {
@@ -241,11 +304,23 @@ export class IdbConnection {
     if (!factory) return Promise.reject(new Error("IndexedDB is not available in this environment"));
     return new Promise<IdbDatabaseLike>((resolve, reject) => {
       let request: IdbOpenRequestLike;
+      let late = false;
+      let cancel: Cancel | undefined;
       try {
         request = factory.open(this.database, 1);
       } catch (error) {
         reject(error);
         return;
+      }
+      if (this.openTimeout > 0) {
+        cancel = this.clock.after(this.openTimeout, () => {
+          late = true;
+          reject(
+            new Error(`IndexedDB did not open the database ${this.database} in ${this.openTimeout} ms. Another connection can block it, for example in another tab.`),
+          );
+        });
+        // The wait must not keep a Node process alive
+        cancel.unref?.();
       }
       request.onupgradeneeded = () => {
         const db = request.result;
@@ -266,6 +341,12 @@ export class IdbConnection {
       };
       request.onsuccess = () => {
         const db = request.result;
+        cancel?.();
+        if (late) {
+          // The operation has its error already, and a new open can run
+          db.close();
+          return;
+        }
         const missing = this.stores.find((schema) => !db.objectStoreNames.contains(schema.name));
         if (missing) {
           db.close();
@@ -275,11 +356,16 @@ export class IdbConnection {
         // Another tab wants a new version: close this connection, so the upgrade can run
         db.onversionchange = () => {
           db.close();
-          this.connection = undefined;
+          this.drop(db);
         };
+        db.onclose = () => this.drop(db);
+        if (!this.closed) this.db = db;
         resolve(db);
       };
-      request.onerror = () => reject(errorOf(request.error, `IndexedDB could not open the database ${this.database}`));
+      request.onerror = () => {
+        cancel?.();
+        reject(errorOf(request.error, `IndexedDB could not open the database ${this.database}`));
+      };
     });
   }
 }
@@ -298,10 +384,11 @@ export class IdbStoreConnection {
     store: string,
     storeOptions: { keyPath?: string; autoIncrement?: boolean },
     factory: IdbFactoryLike | undefined,
+    options: IdbOpenOptions = {},
   ) {
     this.database = database;
     this.store = store;
-    this.connection = new IdbConnection(database, [{ name: store, options: storeOptions }], factory);
+    this.connection = new IdbConnection(database, [{ name: store, options: storeOptions }], factory, undefined, options);
   }
 
   /**

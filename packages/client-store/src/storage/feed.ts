@@ -92,7 +92,10 @@ export interface RemoteChangeListener<T> {
    * a new subscription. The listener reads the changes since its cursor.
    */
   onGap(): void;
-  /** This function gets the error that stops the feed. The listener then reads the changes only with its pulls. */
+  /**
+   * This function gets the error that stops the feed. A `HybridStorage` stops the subscription, and it subscribes again
+   * with its backoff.
+   */
   onError?(error: unknown): void;
 }
 

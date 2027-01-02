@@ -16,6 +16,11 @@ describe("the metadata of a network request", () => {
     expect(wireMetadata({ headers: "fake", query: "q", note: "v" }, new Set(["headers", "query"]))).toEqual({ note: "v" });
   });
 
+  it("drops the connection of a caller, which only a face sets", () => {
+    expect(wireMetadata({ connectionId: "conn_1", note: "v" })).toEqual({ note: "v" });
+    expect(isWireMetadataKey("connectionId")).toBe(false);
+  });
+
   it("gives an empty object for no metadata", () => {
     expect(wireMetadata(undefined)).toEqual({});
   });

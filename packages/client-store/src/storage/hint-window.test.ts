@@ -60,6 +60,15 @@ describe("joinHints", () => {
     expect(log).toEqual(["hint 1", "hint 3", "hint 4", "hint 5"]);
   });
 
+  it("a joined hint with reset goes before a gap: a gap alone makes no full read", () => {
+    const { feed, hints, log } = setup();
+    feed.listener!.onHint!(hint("0", "1", ["a"]));
+    feed.listener!.onHint!(hint("1", "2", [], [], { reset: true }));
+    feed.listener!.onGap();
+    expect(log).toEqual(["hint 1", "hint 2", "gap"]);
+    expect(hints[1]!.reset).toBe(true);
+  });
+
   it("a delta and an error first give the joined hint, a gap drops it, and a stop ends the window", async () => {
     const { clock, feed, log, stop } = setup();
     feed.listener!.onHint!(hint("0", "1", ["a"]));

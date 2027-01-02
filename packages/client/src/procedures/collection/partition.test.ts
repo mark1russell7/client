@@ -288,6 +288,15 @@ describe("the partitions of the collection procedures (CLI-17)", () => {
     expect(PARTITION_PATTERN.test("member:b1:u1")).toBe(true);
     expect(PARTITION_PATTERN.test("x".repeat(257))).toBe(false);
   });
+
+  it("has no segment that is a dot or two dots, so no partition is a path to another tenant", () => {
+    for (const bad of [".", "..", "../t2", "./t2", "t1/../t2", "t1/./x", "t1/..", "t1/.", "t1//../../t2"]) {
+      expect(PARTITION_PATTERN.test(bad), bad).toBe(false);
+    }
+    for (const good of ["a.b", ".hidden", "..a", "a..", "...", "t1/a..b", "t1/.x/v1.2", "acme/space"]) {
+      expect(PARTITION_PATTERN.test(good), good).toBe(true);
+    }
+  });
 });
 
 describe("the subscriptions of a partitioned collection (CLI-17)", () => {

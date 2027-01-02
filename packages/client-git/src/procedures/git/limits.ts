@@ -11,10 +11,11 @@
  * these changes:
  *
  * - The options of `noProgramConfig()` turn off the hooks, `core.fsmonitor`, `ext::`, the remote
- *   helpers and the recursion into submodules.
+ *   helpers, the recursion into submodules and the automatic maintenance.
  * - Before the first git command in a folder, `examineForLimits()` examines the repository. A key
  *   of its configuration that starts a program (`startsProgram()`) is refused, also in a file that
  *   the configuration includes. A repository with submodules is refused.
+ * - Before a command that continues a rebase, the todo file must have no `exec` line.
  *
  * When the capability does not permit `network` reads and `fs` writes, git does not fetch a
  * missing object of a partial clone (`GIT_NO_LAZY_FETCH`).
@@ -28,6 +29,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { join, resolve } from "node:path";
 import { InvocationError, permitsEffects, type Capability, type ProcedurePath } from "@procedures/client";
 import { runCommand } from "@procedures/shell/command";
+import { continuesRebase, programOfOpenRebase } from "./repository-files.js";
 import { exists, gitRootSetup, noProgramConfig, parseConfigList, refusedConfigKeys, startsProgram } from "./root.js";
 
 /** The limits of one call of a git procedure. */
@@ -134,5 +136,10 @@ export async function limitedGitCommand(
     current.examined.set(folder, examined);
   }
   await examined;
+  if (continuesRebase(command.args)) {
+    const located = await runCommand("git", { args: ["rev-parse", "--absolute-git-dir"], cwd: folder, env });
+    const program = located.success ? await programOfOpenRebase(located.stdout.replace(/\r?\n$/, "")) : undefined;
+    if (program !== undefined) throw noProgram(current.procedure, program);
+  }
   return { args: [...noProgramConfig(files.hooks, "always"), ...command.args], cwd: command.cwd, env };
 }

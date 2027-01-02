@@ -5,6 +5,9 @@
  * and remove are refused, and a saved program that writes is refused when it runs.
  */
 
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import {
   Client,
@@ -24,6 +27,7 @@ import {
   type Transport,
 } from "@procedures/client";
 import * as z from "zod";
+import { FileProgramStore } from "./file.js";
 import { MemoryProgramStore } from "./memory.js";
 import { createProgramModule, createProgramProcedures } from "./programs.js";
 import type { ProgramStore, StoredProgram } from "./types.js";
@@ -57,14 +61,14 @@ function notesProcedure(notes: Map<string, unknown>): AnyProcedure {
 }
 
 /** A host: the core, the program procedures over a store of each partition, and a notes procedure. */
-function host(partition: PartitionResolver = byTenant) {
+function host(partition: PartitionResolver = byTenant, newStore: (name: string | undefined) => ProgramStore = () => new MemoryProgramStore()) {
   const stores = new Map<string | undefined, ProgramStore>();
   const notes = new Map<string, unknown>();
   const module = createProgramModule({
     partition,
     storeFor: (name) => {
       let store = stores.get(name);
-      if (!store) stores.set(name, (store = new MemoryProgramStore()));
+      if (!store) stores.set(name, (store = newStore(name)));
       return store;
     },
   });
@@ -117,6 +121,27 @@ describe("programs.* over the store of each partition", () => {
     expect(await call("remove", { path: "a.secret" }, bob)).toEqual({ removed: false, key: "a.secret" });
     expect((await call<StoredProgram[]>("list", {}, ann)).map((p) => p.key)).toEqual(["a.secret"]);
     expect([...stores.keys()].sort()).toEqual(["t1", "t2", "t2/t1"]);
+  });
+
+  it("keeps a tenant out of the file of another tenant", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "programs-"));
+    try {
+      const { call, stores } = host(byTenant, (name) => new FileProgramStore(join(dir, `${name}.json`)));
+      await call("save", { path: "b.secret", program: add(1, 1) }, bob);
+      // The resolver joins the text of the caller behind the tenant: "t1/../t2" is the file of bob
+      for (const partition of ["../t2", "./../t2", "x/../../t2"]) {
+        await expect(call("list", { partition }, ann), partition).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+        await expect(call("remove", { path: "b.secret", partition }, ann), partition).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+      }
+      // A resolver that makes such a partition itself is refused too, before a store opens
+      const own = host(() => "t1/../t2", (name) => new FileProgramStore(join(dir, `${name}.json`)));
+      await expect(own.call("list", {}, ann)).rejects.toThrow("gave a partition that is not valid");
+      expect(own.stores.size).toBe(0);
+      expect((await call<StoredProgram[]>("list", {}, bob)).map((p) => p.key)).toEqual(["b.secret"]);
+      expect([...stores.keys()]).toEqual(["t2"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("refuses a call when the resolver gives null, as the collection procedures do", async () => {

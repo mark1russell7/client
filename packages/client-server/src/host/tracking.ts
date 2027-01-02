@@ -20,6 +20,7 @@ import type { IncomingMessage, ServerResponse as NodeResponse } from "node:http"
 import type { Lifecycle, Operation, OperationOf, RequestEnd, RequestEvent, RouteRequest } from "@mark1russell7/service";
 import type { Scope } from "@mark1russell7/service/scope";
 import {
+  HIDDEN_ERROR_MESSAGE,
   IDEMPOTENCY_KEY_METADATA,
   effectsOf,
   idempotencyKeyOf,
@@ -28,6 +29,7 @@ import {
   methodToPath,
   ms,
   pathToKey,
+  type ExposedError,
   type ProcedureRegistry,
   type ProcedureServer,
   type RequestHandler,
@@ -133,29 +135,53 @@ function inBandEnd(end: Extract<RequestEnd, { kind: "refused" | "cut" }>): Error
   });
 }
 
-/** The items of a stream call after its head. The reader that stops early stops the call. */
-async function* streamRest(events: AsyncIterator<RequestEvent<Part>>): AsyncGenerator<unknown, void, undefined> {
+/**
+ * The items of a stream call after its head. The reader that stops early stops the call.
+ *
+ * This is an object and not a generator. A `return()` of a generator that did not start does not
+ * run its `finally`. A face calls `return()` with no `next()` when its caller left before the head,
+ * and the call then stayed in flight for ever.
+ */
+function streamRest(events: AsyncIterator<RequestEvent<Part>>): AsyncIterableIterator<unknown, void, undefined> {
   let ended = false;
-  try {
-    for (;;) {
-      const next = await events.next();
-      if (next.done) {
+  const stop = async (): Promise<void> => {
+    if (ended) return;
+    ended = true;
+    await events.return?.(undefined);
+  };
+  const rest: AsyncIterableIterator<unknown, void, undefined> = {
+    [Symbol.asyncIterator]: () => rest,
+    async next(): Promise<IteratorResult<unknown, void>> {
+      while (!ended) {
+        let next: IteratorResult<RequestEvent<Part>>;
+        try {
+          next = await events.next();
+        } catch (error) {
+          await stop();
+          throw error;
+        }
+        if (next.done) {
+          ended = true;
+          break;
+        }
+        const event = next.value;
+        if (event.kind === "item") {
+          if ("value" in event.value) return { done: false, value: event.value.value };
+          continue;
+        }
         ended = true;
-        return;
+        if (event.kind === "done") break;
+        if (event.kind === "failed") throw event.error;
+        throw inBandEnd(event);
       }
-      const event = next.value;
-      if (event.kind === "item") {
-        if ("value" in event.value) yield event.value.value;
-        continue;
-      }
-      ended = true;
-      if (event.kind === "done") return;
-      if (event.kind === "failed") throw event.error;
-      throw inBandEnd(event);
-    }
-  } finally {
-    if (!ended) await events.return?.(undefined);
-  }
+      return { done: true, value: undefined };
+    },
+    async return(): Promise<IteratorResult<unknown, void>> {
+      await stop();
+      return { done: true, value: undefined };
+    },
+  };
+  return rest;
 }
 
 /** This function does one call through `life.request`, and gives the response of the face. */
@@ -192,8 +218,15 @@ async function trackedCall(life: Lifecycle, options: FaceHandlerOptions, request
       return;
     }
     const { stream: _items, ...head } = response;
-    yield { head, streams: true };
-    for await (const value of items) yield { value };
+    let read = false;
+    try {
+      yield { head, streams: true };
+      read = true;
+      for await (const value of items) yield { value };
+    } finally {
+      // The caller left before the first item: the stream of the server closes, and its call ends
+      if (!read) await items[Symbol.asyncIterator]().return?.(undefined);
+    }
   };
 
   let events: AsyncIterator<RequestEvent<Part>>;
@@ -265,6 +298,9 @@ export function faceHandler(options: FaceHandlerOptions): FaceHandler {
  *   `HEAD`, `once` for another method.
  * - A refusal, a cut before the response starts and an error get a JSON error of wire v1:
  *   `UNAVAILABLE` (503, retryable) or `INTERNAL_ERROR` (500).
+ * - An error of `serve` goes through the error policy and the logger of the server. The caller gets
+ *   "internal error", or the result of the `map` function of the policy. It does not get the text
+ *   of the error, because such a route can answer callers without credentials.
  * - Without a service, `serve` starts at once.
  */
 export type HttpTracker = (
@@ -283,17 +319,34 @@ export interface HttpTrackerOptions {
   readonly face: string;
   /** This function gives the lifecycle of the service, or null. Without a lifecycle, each request starts directly. */
   readonly life: () => Lifecycle | null;
+  /** The server of the host: its error policy and its logger get each error of a request. Without it, the error goes to no log. */
+  readonly server?: Pick<ProcedureServer, "exposeError"> | undefined;
+}
+
+/** The error that the caller of a failed request gets, without a `map` function of the error policy. */
+const HIDDEN_FAILURE: ExposedError = Object.freeze({ code: "INTERNAL_ERROR", message: HIDDEN_ERROR_MESSAGE, retryable: false });
+
+/**
+ * This function gives the response of an end of a request. The server of the host logs a failure
+ * and applies its error policy, as the last-resort catch of a face does (CLI-80).
+ */
+function requestEnd(options: HttpTrackerOptions, key: string, end: RequestEnd): ServerResponse {
+  if (end.kind !== "failed") return endResponse("", end);
+  const request: ServerRequest = { id: "", method: { service: options.face, operation: key }, payload: undefined, metadata: {} };
+  const exposed = options.server?.exposeError(end.error, request, HIDDEN_FAILURE) ?? HIDDEN_FAILURE;
+  return failure("", exposed.code, exposed.message, exposed.retryable === true);
 }
 
 /** This function writes the JSON error of an end of a request, when its response did not start. */
-function writeEnd(res: NodeResponse, end: RequestEnd): void {
+function writeEnd(options: HttpTrackerOptions, res: NodeResponse, key: string, end: RequestEnd): void {
   if (end.kind === "done") return;
+  // The failure goes to the log also when the response started
+  const { status } = requestEnd(options, key, end);
   if (res.headersSent || res.writableEnded) {
     // The response started: only a close of the connection tells the caller
     if (!res.writableEnded) res.destroy();
     return;
   }
-  const { status } = endResponse("", end);
   if (status.type !== "error") return;
   res.statusCode = status.code === "UNAVAILABLE" ? 503 : 500;
   res.setHeader("Content-Type", "application/json");
@@ -320,7 +373,7 @@ export function httpTracker(options: HttpTrackerOptions): HttpTracker {
       try {
         await work(new AbortController().signal);
       } catch (error) {
-        writeEnd(res, { kind: "failed", error, delivered: 0 });
+        writeEnd(options, res, key, { kind: "failed", error, delivered: 0 });
       }
       return;
     }
@@ -332,6 +385,6 @@ export function httpTracker(options: HttpTrackerOptions): HttpTracker {
     } catch (error) {
       end = { kind: "failed", error: new Error(`The service of the host has no route for this request: ${errorMessage(error)}`), delivered: 0 };
     }
-    writeEnd(res, end);
+    writeEnd(options, res, key, end);
   };
 }
