@@ -123,7 +123,7 @@ export interface ProcedureCliOptions {
    *
    * The function makes one client for each run. The program closes that client after the call, with
    * `Symbol.asyncDispose` or `close()`, so an open connection does not keep the process alive. The
-   * program never closes a client that the option gives as a value: the caller owns it.
+   * program does not close a client that the option gives as a value: the caller owns it.
    */
   client?: CliClient | ((globals: Globals) => CliClient | Promise<CliClient>) | undefined;
   /**
@@ -149,8 +149,8 @@ export interface ProcedureCliOptions {
   readFile?: ((path: string) => string) | false | undefined;
   /**
    * The function that gets the problems of a wrong command line as records, before the program
-   * prints their texts: the problems of the parse, an unknown command, a wrong `--format` or
-   * `--data`, and an invalid input. A program can log them or write them as JSON. The run then ends
+   * prints their texts. These are the problems of the parse, an unknown command, a wrong `--format`
+   * or `--data`, and an invalid input. A program can log them or write them as JSON. The run then ends
    * with `usageExitCode`.
    */
   onProblems?: ((problems: readonly ParseProblem[], path: readonly string[]) => void) | undefined;
@@ -232,7 +232,7 @@ async function closeClient(client: CliClient): Promise<void> {
   else await client.close?.();
 }
 
-/** This function tells whether an error is the refusal of the input by a client. */
+/** This function tells if an error is the refusal of the input by a client. */
 function refusesInput(error: unknown): boolean {
   return (error as { code?: unknown } | null | undefined)?.code === "VALIDATION_ERROR";
 }
@@ -416,7 +416,7 @@ class ProgramRun {
     }
   }
 
-  /** A required argument that is missing: in a terminal, the program asks for it. */
+  /** In a terminal, the program asks for each necessary argument that is missing. */
   async #ask(input: Record<string, unknown>, target: Target): Promise<Record<string, unknown>> {
     const { options } = this.#setup;
     const missing = missingFields(fieldsOf(target.procedure), input);
@@ -434,7 +434,7 @@ class ProgramRun {
 
   /**
    * A procedure with a schema validates the input here. A description without a schema leaves the
-   * validation to the client: this step finds only a missing field and a value that is not in a list.
+   * validation to the client. This step finds only a missing field and a value that is not in a list.
    */
   async #validate(input: Record<string, unknown>, target: Target): Promise<unknown> {
     const { procedure } = target;
