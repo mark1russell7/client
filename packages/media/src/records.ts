@@ -13,6 +13,8 @@ import { utf8Bytes, utf8Text } from "./web.js";
 export const DOC_PREFIX = "media/docs/";
 /** The prefix of the refs of the complete files. */
 export const FILE_PREFIX = "media/files/";
+/** The prefix of the refs of the proofs of a store with `proof: "bytes"`: `<id>/<owner>`. */
+export const PROVED_PREFIX = "media/proved/";
 
 export const docRef = (name: string): string => `${DOC_PREFIX}${name}`;
 export const fileRef = (id: string): string => `${FILE_PREFIX}${id}`;
@@ -59,17 +61,20 @@ const OWNER = /^[0-9a-f]{64}$/;
 /** A document of the store, with the SHA-256 of its owner token. A document of an earlier version has no owner. */
 export interface StoredDocument {
   readonly owner: string | undefined;
-  /** The ids of the files whose bytes the owner did not send before the put. Only a store with `proof: "bytes"` writes them. */
-  readonly owes: readonly string[];
+  /**
+   * The ids of the files whose bytes the owner did not send before the put. Only a store with `proof: "bytes"` writes
+   * them, also an empty list. A record of a store without that option has none.
+   */
+  readonly owes: readonly string[] | undefined;
   readonly value: unknown;
 }
 
 /** This function gives a document from its record, or `undefined` for a broken record. A plain document is from an earlier version: it has no owner. */
 export function storedDocumentOf(value: unknown): StoredDocument | undefined {
-  if (!isRecord(value) || value["format"] !== OWNED_FORMAT) return { owner: undefined, owes: [], value };
+  if (!isRecord(value) || value["format"] !== OWNED_FORMAT) return { owner: undefined, owes: undefined, value };
   const { owner, owes } = value;
   if (typeof owner !== "string" || !OWNER.test(owner) || !("document" in value)) return undefined;
-  return { owner, owes: Array.isArray(owes) ? owes.filter(isMediaId) : [], value: value["document"] };
+  return { owner, owes: Array.isArray(owes) ? owes.filter(isMediaId) : undefined, value: value["document"] };
 }
 
 /**

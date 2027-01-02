@@ -93,12 +93,15 @@ export async function readFile(host: FileCellHost | undefined, { document, offse
     const bytes = rangeOf(decodeBase64(file.entry.base64)!, offset, length);
     return bytes === undefined ? { ok: false, code: "BAD_RANGE" } : answer(bytes);
   }
+  // The state comes from the document of the cell. The store can have the file from another person.
+  if (file.entry.state !== "complete") return { ok: false, code: "NOT_COMPLETE" };
   try {
     return answer((await host!.media.read(file.id, offset, length)).bytes);
   } catch (error) {
     if (error instanceof MediaStoreError) {
-      if (error.code === "NO_FILE") return NOT_FOUND;
-      if (error.code === "NOT_COMPLETE" || error.code === "BAD_RANGE") return { ok: false, code: error.code };
+      // The file went after the read of its state. NOT_COMPLETE of the store tells about the upload of another person.
+      if (error.code === "NO_FILE" || error.code === "NOT_COMPLETE") return NOT_FOUND;
+      if (error.code === "BAD_RANGE") return { ok: false, code: error.code };
     }
     throw error;
   }

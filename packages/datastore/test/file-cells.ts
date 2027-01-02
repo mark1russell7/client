@@ -3,7 +3,7 @@
 import { blobStore, memoryBytes } from "@mark1russell7/backup";
 import { createRegistry, invokePath, outputValue, type ProcedureContext, type ProcedureRegistry } from "@procedures/client";
 import { createMediaModule, type HostMediaStore } from "@procedures/media";
-import { mediaStore } from "@procedures/media/store";
+import { mediaStore, type MediaStoreOptions } from "@procedures/media/store";
 import type { MediaCall } from "@procedures/media/upload";
 import type { Catalog, SchemaChange } from "../src/catalog/index.js";
 import { schemaAlgebra } from "../src/catalog/index.js";
@@ -52,8 +52,8 @@ export interface Garden {
 }
 
 /** This function makes the host. Ada reads each row. Ben reads only the row `open`. */
-export function garden(): Garden {
-  const media = mediaStore(blobStore(memoryBytes()));
+export function garden(options: MediaStoreOptions = {}): Garden {
+  const media = mediaStore(blobStore(memoryBytes()), options);
   const store = openDatastore({ catalog: FILE_CATALOG, adapter: memoryAdapter(), changes: schemaAlgebra(STORE) });
   const asked: Garden["asked"] = [];
   const touched: string[] = [];

@@ -15,13 +15,15 @@
  *
  * A copy does not repair a file that the second copy has a record of. Thus the check finds a lost blob, and a person sees it.
  *
+ * The proofs of a store with `proof: "bytes"` go with the documents, so each owner keeps its right in the second copy.
+ *
  * The bytes of an open upload stay in the first store only. A document goes to the second copy with its files `pending`.
  */
 
 import { BackupError, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { createSha256 } from "@mark1russell7/rigor-generators";
 import { isMediaId } from "./document.js";
-import { DOC_PREFIX, FILE_PREFIX, docRef, isDocumentRecord, lockOf, readStoredBytes, writeStoredBytes } from "./records.js";
+import { DOC_PREFIX, FILE_PREFIX, PROVED_PREFIX, docRef, isDocumentRecord, lockOf, readStoredBytes, writeStoredBytes } from "./records.js";
 import { errorTypeOf, MEDIA_ATTRIBUTES, observedMediaCall, type MediaCallReport, type MediaObserveOptions } from "./telemetry.js";
 
 /** The code of a copy that lost a file or a chunk, or that has a bad one. It is also the `error.type` of the telemetry. */
@@ -287,6 +289,23 @@ async function writeDocuments(first: BlobStore, second: BlobStore, signal: Abort
   return { names, written, problems };
 }
 
+/** This function writes each proof of the bytes of an owner that `second` does not have. A store without the option has none. */
+async function writeProofs(first: BlobStore, second: BlobStore, signal: AbortSignal | undefined): Promise<MediaCopyProblem[]> {
+  const problems: MediaCopyProblem[] = [];
+  const proofs = await namesOf(first, PROVED_PREFIX);
+  const have = new Set(proofs.length === 0 ? [] : await namesOf(second, PROVED_PREFIX));
+  for (const name of proofs) {
+    if (have.has(name)) continue;
+    signal?.throwIfAborted();
+    try {
+      await second.refs.put(`${PROVED_PREFIX}${name}`, new Uint8Array(0));
+    } catch (error) {
+      problems.push({ copy: "second", file: name.split("/")[0]!, ...unreadable(error, signal) });
+    }
+  }
+  return problems;
+}
+
 /**
  * This function copies each complete file and each correct document that `second` does not have. It writes nothing in
  * `first`. An error of one file or one document is a problem of the result, and the copy goes on with the others. A
@@ -311,6 +330,8 @@ export async function copyMedia(first: BlobStore, second: BlobStore, options: Me
         if (written.problems.length === 0) sum.files += 1;
         problems.push(...written.problems);
       }
+      // The proofs go first, so a document of the second copy does not ask its owner for bytes that the owner sent
+      problems.push(...(await writeProofs(first, second, signal)));
       const documents = await writeDocuments(first, second, signal);
       problems.push(...documents.problems);
       return { ids: [...new Set([...own, ...have])].sort(), ...sum, documents: documents.written, documentNames: documents.names, problems };

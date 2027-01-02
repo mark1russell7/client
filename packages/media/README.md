@@ -90,6 +90,9 @@ The rule is this: the id of a file is the right to read the file. The id is the 
 A host with a stronger rule does these two steps:
 
 1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
+   - A linked file gives no proof, because nobody showed its bytes.
+   - Set the option before the first put. An owner keeps its right to the files that were complete before the option.
+   - `sweep()` removes the proof of an owner that has no document with the file.
 2. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`. Or accept it when the author can read another document with it.
 
 ## The procedures
@@ -333,12 +336,14 @@ loop.start();
 - `media.verify` also finds a file that completed after the last copy. The check of a round examines only the files that its copy saw.
 - The procedures are for the operator of the store. `createMediaModule()` does not have them, and the hook `before` refuses each other caller.
 - To restore, give the second store to `mediaStore()`, or copy it to a new empty store with `copyMedia(second, empty)`.
+- The copy has the proofs of a store with `proof: "bytes"`. Thus each owner keeps its right after a restore.
 - Each step gives a span, a point of the histogram `procedures.media.copy.duration` and, for a problem, a log record. No signal holds an id or a name.
 
 The copy has these limits:
 
 - It does not copy the bytes of an open upload. The document of that upload has the state `pending` in the second copy, and the client sends the bytes again.
 - A document that goes from the first store stays in the second copy.
+- `media.verify` does not examine the proofs of a store with `proof: "bytes"`. Without its proof, an owner sends the bytes again.
 - When the two stores lose the record of a file, the check does not know the file.
 
 ## Limits of this version
