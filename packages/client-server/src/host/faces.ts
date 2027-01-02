@@ -164,6 +164,14 @@ function browserOptions(browser: BrowserGuardOptions, http: boolean): BrowserGua
 }
 
 /**
+ * The options of a face without the keys that have no value. An option with the value `undefined` is an
+ * option that the app did not give, so it does not replace a rule of the host.
+ */
+function givenOptions<T extends object>(options: T): T {
+  return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as T;
+}
+
+/**
  * This function gives the HTTP face: `procedureHandler` of `@procedures/client/node`, under
  * `options.basePath` (default `/api`). The browser checks of the policy apply, and the options win over them.
  * The options `narrowing` and `expose` set the rules of the calls of the face.
@@ -181,7 +189,7 @@ export function httpFace(options: HttpFaceOptions = {}): HostFaceFactory {
     const handler = procedureHandler(ruledHandler(context, { narrowing, expose }, "HTTP"), {
       clock: context.clock,
       ...browserOptions(context.policy.browser, true),
-      ...handlerOptions,
+      ...givenOptions(handlerOptions),
     });
     return {
       handler: (req, res, scope) => (match === undefined || match(req)) && handler(req, res, scope),
@@ -205,6 +213,8 @@ export function httpFace(options: HttpFaceOptions = {}): HostFaceFactory {
  *   `UNAVAILABLE` (CLI-48). Before, the connections closed at the abort, and a cut stream lost its end.
  * - The options `narrowing` and `expose` set the rules of the calls of the face. The
  *   upgrade does not change: the rules apply to each call over the connection.
+ * - The heartbeat uses the clock of the host. The WebSocket server of the face is ready when the host is
+ *   made, and it has no port: the log line of its start tells that it can take an upgrade.
  */
 export function wsFace(options: WsFaceOptions = {}): HostFaceFactory {
   return (context) => {
@@ -214,7 +224,13 @@ export function wsFace(options: WsFaceOptions = {}): HostFaceFactory {
     // The credentials of the upgrade have the connection of its socket (CLI-71), as each call over it
     const admits = (req: IncomingMessage): Promise<boolean> =>
       server.admits(requestCredentials({ headers: req.headers as Record<string, unknown>, url: req.url, socket: req.socket }, { tokenQuery: "token" }));
-    const upgrade = upgradeHandler(handler, { ...browserOptions(context.policy.browser, false), authenticate: admits, ...upgradeOptions });
+    const upgrade = upgradeHandler(handler, {
+      clock: context.clock,
+      ...browserOptions(context.policy.browser, false),
+      // Only an `authenticate` of the app replaces the admission of the server
+      authenticate: admits,
+      ...givenOptions(upgradeOptions),
+    });
     const transport = upgrade.transport;
     // A live key ends when the connection of its owner closes (LIVE-STATE-2026-11.md)
     transport.onDisconnect((connection) => {
@@ -230,7 +246,8 @@ export function wsFace(options: WsFaceOptions = {}): HostFaceFactory {
           if (signal?.aborted) {
             // After the cooperative abort, the service cuts each call, at the latest at the deadline,
             // and each cut call ends in-band. The connections stay open until those calls end
-            // (CLI-48). This wait has no timer of its own: the cap of the phase limits it.
+            // (CLI-48). This wait has no timer of its own: the cap of the phase limits it. The drain of
+            // the transport reads its deadline on the clock of the platform, so this line does too.
             await upgrade.drain(realClock.now() + UNTIL_CLOSE_MS);
             // The close starts here. The stage "close transports" waits for the close handshakes,
             // so a cut at the deadline does not make the drain late.

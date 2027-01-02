@@ -66,8 +66,10 @@ describe("the body of a request", () => {
 describe("the stage of a wrapper", () => {
   const staged = (until: string): (() => boolean) => Object.assign(() => true, { until });
 
-  it("takes the first stage of the handlers", () => {
+  it("takes the latest stage of the handlers, in each order", () => {
     expect(stageOf([() => true, undefined, null, staged("close transports"), staged("stop intake")])).toBe("close transports");
+    expect(stageOf([staged("stop intake"), staged("close transports")])).toBe("close transports");
+    expect(stageOf([staged("stop intake"), () => true])).toBe("stop intake");
     expect(stageOf([])).toBeUndefined();
   });
 

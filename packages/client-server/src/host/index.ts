@@ -2,7 +2,7 @@
  * The procedures host: one factory for each procedures server in Node (CLI-7, decision D2).
  *
  * `createProcedureHost()` builds the server, its faces and its stop parts from one set of
- * options. It starts nothing and installs no signal handler. The service of the process declares
+ * options. It opens no port and installs no signal handler. The service of the process declares
  * the parts (`host.declare(svc)`), and only the entry of the process starts `run()`.
  *
  * - The faces: HTTP (`procedureHandler`), WebSocket (`upgradeHandler`), MCP (`mcpFace()` of
@@ -22,12 +22,14 @@
  *   (`log-records.ts`). The option `logger` replaces the records and the console.
  */
 
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse as NodeResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import type { Check, CheckFn, Dependency, DependencyHandle, Health, Lifecycle, Operation, OperationOf, ServiceBuilder, TransportImpl } from "@mark1russell7/service";
 import { httpTransport, pathOf, probeHandler, type HttpKnobs, type MountStage, type ProbeKind, type RequestHandler } from "@mark1russell7/service/http";
 import type { KeyedLimiter } from "@mark1russell7/service/limiter";
+import type { Scope } from "@mark1russell7/service/scope";
 import {
   PROCEDURE_REGISTRY,
   ProcedureServer,
@@ -54,6 +56,7 @@ import {
 import { requestCallContext } from "@procedures/client/node";
 import { errorMessage } from "@mark1russell7/text";
 import { httpFace, wsFace, type HostFace, type HostFaceFactory, type HttpFaceOptions, type WsFaceOptions } from "./faces.js";
+import { keepStage, stageOf } from "../http/stage.js";
 import { recordLogger } from "./log-records.js";
 import { callOperations, faceHandler, httpTracker, operationOfCall } from "./tracking.js";
 
@@ -118,7 +121,10 @@ export interface ProcedureHostFaces {
 
 /** A listener that the host owns: an `httpTransport` of the service on one port. */
 export interface HostListener {
-  /** The name of the listener: its part is `<host>.listen.<name>`. The default is `http`, or the port when the host has more listeners. */
+  /**
+   * The name of the listener: its part is `<host>.listen.<name>`. The default is `http`, or the port when the
+   * host has more listeners. Two listeners with one port get the port and their place in the list, for example `3000-1`.
+   */
   readonly name?: string | undefined;
   /** The port. 0 gives a free port, and `host.info` gives the real one. */
   readonly port: number;
@@ -149,7 +155,7 @@ export interface HostControllerOptions {
 export interface ProcedureHostOptions {
   /** The name of the host: the prefix of the names of its parts, and the name of its controller. The default is `procedures`. */
   readonly name?: string | undefined;
-  /** The id of the host: `host.info` and `host.health` give it as `peerId`. The default is a new id. */
+  /** The id of the host: `host.info` and `host.health` give it as `peerId`. The default is a new random id. */
   readonly id?: string | undefined;
   /** The registry of the procedures. The default is the global registry. */
   readonly registry?: ProcedureRegistry | undefined;
@@ -218,7 +224,10 @@ export interface ProcedureHostOptions {
    *   the records too. Do not use it on a logger that makes log records of its own.
    */
   readonly logger?: Logger | false | undefined;
-  /** More options of the server: `idempotency`, `authenticate`, `ambientCredentials`, the loggers. */
+  /**
+   * More options of the server: `idempotency`, `authenticate`, `ambientCredentials`, the loggers. A rule that
+   * the policy gives wins over the same field here, for example the capability, the depth and the resources.
+   */
   readonly serverOptions?: HostServerOptions | undefined;
   /** More endpoints for `host.info`, after the endpoints of the listeners, for example `local://in-process`. */
   readonly endpoints?: readonly HostEndpoint[] | undefined;
@@ -238,7 +247,12 @@ export interface HostDependency {
   readonly handle: DependencyHandle;
 }
 
-/** A check of the host for the service, with its function. */
+/**
+ * A check of the host for the service, with its function.
+ *
+ * @deprecated No host gives a check: the handles of `dependencies` have the checks of the storages. The type
+ * goes away in 0.79.0.
+ */
 export interface HostCheck {
   readonly check: Check;
   readonly run: CheckFn;
@@ -288,10 +302,17 @@ export interface ProcedureHost {
   readonly registry: ProcedureRegistry;
   /** The policy of the host. Its expose rule is the option `expose` when the options give it. */
   readonly policy: HostPolicy;
-  /** The request handler of the faces that are on no listener of the host, for the mount list of the app. */
-  readonly handler: (req: IncomingMessage, res: NodeResponse) => boolean;
-  /** The upgrade handler of the faces that are on no listener of the host. */
-  readonly upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
+  /**
+   * The request handler of the faces that are on no listener of the host, for the mount list of the app.
+   * Its property `until` is the latest stage of its faces, so `mount()` of the service keeps it until then.
+   * `scope` is the scope of the request, as `mount()` gives it. The faces get it.
+   */
+  readonly handler: ((req: IncomingMessage, res: NodeResponse, scope?: Scope) => boolean) & { readonly until?: MountStage };
+  /**
+   * The upgrade handler of the faces that are on no listener of the host. It gives true when a face took the
+   * socket. When it gives false, the app answers the socket or closes it. `until` and `scope` are as for `handler`.
+   */
+  readonly upgrade: ((req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope) => boolean) & { readonly until?: MountStage };
   /** The transports: the procedure server first, then the stop parts of the faces, then each listener of the host. */
   readonly parts: readonly HostPart[];
   /**
@@ -299,6 +320,11 @@ export interface ProcedureHost {
    * (`usePartitions()` of the server). The host reads them at each read.
    */
   readonly dependencies: readonly HostDependency[];
+  /**
+   * The list of the checks is always empty.
+   *
+   * @deprecated Read `dependencies`: each handle has the checks of its storage. The field goes away in 0.79.0.
+   */
   readonly checks: readonly HostCheck[];
   /** The controller of the calls, with one route pattern for each face. */
   readonly controllers: readonly HostController[];
@@ -351,13 +377,27 @@ function probesOf(probes: ProcedureHostOptions["probes"]): { prefix: string; unt
  */
 const LISTENER_PROBE_KINDS: readonly ProbeKind[] = Object.freeze(["startup", "readiness", "liveness"]);
 
-/**
- * The stage of the mount of a handler of a face: its `until`, as `mount()` of the service reads it on a
- * handler (CLI-74). The host wraps each handler of a face, so it gives the stage to the mount.
- */
-function stageOf(handler: unknown): MountStage | undefined {
-  return (handler as { readonly until?: MountStage | undefined }).until;
+/** This function gives a new random id of a peer. Two peers of one process never get the same id. */
+export function newPeerId(): string {
+  return `peer-${randomUUID()}`;
 }
+
+/**
+ * The names of the listeners. The default name is the port. Two listeners with one port, for example on two
+ * addresses, or with the port 0, also get their place in the list, because each part of a service has its own name.
+ */
+function listenerNames(listeners: readonly HostListener[]): string[] {
+  if (listeners.length === 1) return [listeners[0]!.name ?? "http"];
+  return listeners.map((listener, index) => {
+    if (listener.name !== undefined) return listener.name;
+    if (listener.port === 0) return String(index);
+    const shared = listeners.some((other, place) => place !== index && other.name === undefined && other.port === listener.port);
+    return shared ? `${listener.port}-${index}` : String(listener.port);
+  });
+}
+
+/** The answer to an upgrade that a face did not take, for example after the stop of its intake. */
+const UPGRADE_REFUSED = "HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 
 /** This function gives the probes of a listener of a host: `probeHandler()` of the service, without the report. */
 function listenerProbes(health: () => Health | null | undefined, prefix: string): RequestHandler {
@@ -365,8 +405,8 @@ function listenerProbes(health: () => Health | null | undefined, prefix: string)
 }
 
 /**
- * This function builds a procedures host. It starts nothing: the service of the process starts
- * its parts (`host.declare(svc)` and `run()`). `createPeer()` declares them in a service of its own.
+ * This function builds a procedures host. It opens no port and takes no call from the network: the service of
+ * the process starts its parts (`host.declare(svc)` and `run()`). `createPeer()` declares them in a service of its own.
  *
  * @example
  * ```typescript
@@ -381,7 +421,7 @@ function listenerProbes(health: () => Health | null | undefined, prefix: string)
  */
 export function createProcedureHost(options: ProcedureHostOptions = {}): ProcedureHost {
   const name = options.name ?? "procedures";
-  const id = options.id ?? `peer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const id = options.id ?? newPeerId();
   const registry = options.registry ?? PROCEDURE_REGISTRY;
   // The option expose wins over the rule of the policy. The server and each face get the same
   // rule, so a face lists only the procedures that the server serves (CLI-47).
@@ -402,8 +442,10 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
   ];
   const logger = options.logger === false ? undefined : (options.logger ?? options.serverOptions?.logger ?? recordLogger());
   const server = new ProcedureServer({
-    ...base,
     ...options.serverOptions,
+    // The policy has only the rules that it gives, and each of them wins over an option of the server
+    ...base,
+    strictCalls: policy.strictCalls || options.serverOptions?.strictCalls === true,
     ...(interceptors.length > 0 ? { interceptors } : {}),
     // The logger of the host goes to the server, and each face gets it from the handler (CLI-87)
     logger,
@@ -441,6 +483,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
   // listener first lets each answer go out (CLI-48).
   const outgoing = outgoingAnswers();
   const listeners = options.listen ?? [];
+  const names = listenerNames(listeners);
   const onListener = new Set<string>();
   const endpoints: Array<() => HostEndpoint[]> = [];
   // The probes of the service on each listener (CLI-9, D5): from the health of the lifecycle, which
@@ -449,7 +492,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
   const probeBases: Array<() => string | undefined> = [];
   const listenerParts: HostPart[] = listeners.map((listener, index) => {
     const host = listener.host ?? "127.0.0.1";
-    const listenerName = listener.name ?? (listeners.length === 1 ? "http" : String(listener.port || index));
+    const listenerName = names[index]!;
     const transport = httpTransport(createServer(), listener.knobs, { listen: { port: listener.port, host }, clock, callContext: requestCallContext });
     const shown = host === "0.0.0.0" || host === "::" ? "localhost" : host;
     // The probes mount first: a probe path never reaches a face, and a face gets each other path as
@@ -477,7 +520,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
             if (taken) outgoing.response(res);
             return taken;
           },
-          { until: stageOf(handle) },
+          { until: stageOf([handle]) },
         );
       }
       if (face.upgrade) {
@@ -486,9 +529,11 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
           upgrade.match,
           (req, socket, head, scope) => {
             outgoing.socket(socket as Duplex);
-            upgrade.handler(req, socket as Duplex, head as Buffer, scope);
+            const taken = upgrade.handler(req, socket as Duplex, head as Buffer, scope);
+            // A face that did not take the socket wrote no answer: without this one, the client waits
+            if (taken === false) (socket as Duplex).end(UPGRADE_REFUSED);
           },
-          { until: stageOf(upgrade.handler) },
+          { until: stageOf([upgrade.handler]) },
         );
       }
       return face;
@@ -499,7 +544,7 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
       return mounted.flatMap((face) => (face.endpoint ? [{ type: face.endpoint.type, address: `${face.endpoint.scheme}://${shown}:${address.port}${face.endpoint.path}` }] : []));
     });
     // The faces of a listener of WebSocket only: the error of its listen names WebSocket
-    const what = mounted.every((face) => face.upgrade && !face.handler) ? "WebSocket" : "HTTP";
+    const what = mounted.length > 0 && mounted.every((face) => face.upgrade && !face.handler) ? "WebSocket" : "HTTP";
     const impl: TransportImpl = {
       start: async (signal, lifecycle, part) => {
         try {
@@ -522,21 +567,24 @@ export function createProcedureHost(options: ProcedureHostOptions = {}): Procedu
 
   // The faces on no listener: the app mounts them
   const appFaces = [...faces.entries()].filter(([faceName]) => !onListener.has(faceName)).map(([, face]) => face);
-  const handler = (req: IncomingMessage, res: NodeResponse): boolean => {
-    for (const face of appFaces) if (face.handler?.(req, res)) return true;
+  const handleApp = (req: IncomingMessage, res: NodeResponse, scope?: Scope): boolean => {
+    for (const face of appFaces) if (face.handler?.(req, res, scope)) return true;
     return false;
   };
-  const upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): boolean => {
+  const upgradeApp = (req: IncomingMessage, socket: Duplex, head: Buffer, scope?: Scope): boolean => {
     for (const face of appFaces) {
       const match = face.upgrade?.match;
       if (match === undefined) continue;
       if (typeof match === "string" ? pathOf(req.url) === match : match(req)) {
-        face.upgrade!.handler(req, socket, head);
-        return true;
+        // A handler gives false for a socket that it did not take
+        if (face.upgrade!.handler(req, socket, head, scope) !== false) return true;
       }
     }
     return false;
   };
+  // The mount of the app reads the stage on the function, as it does for the handler of one face
+  const handler: ProcedureHost["handler"] = keepStage(handleApp, ...appFaces.map((face) => face.handler));
+  const upgrade: ProcedureHost["upgrade"] = keepStage(upgradeApp, ...appFaces.map((face) => face.upgrade?.handler));
 
   // The transports: the server first, so its part has the lifecycle before a listener takes a call
   const serverPart: HostPart = {
