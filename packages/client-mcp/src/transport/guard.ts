@@ -22,7 +22,8 @@
  *   When each session is busy, the new session gets 503 with `Retry-After`. `Infinity` turns the
  *   limit off.
  * - `assertLoopbackBind` refuses a listener on an address that is not loopback, unless the
- *   operator allows it. The owner of the listener calls it before it listens.
+ *   operator allows it. This package opens no listener, so it does not call the function: the
+ *   owner of the listener calls it before it listens.
  */
 
 import type { IncomingMessage } from "node:http";
@@ -65,7 +66,10 @@ export type McpGuardResult =
   | { readonly ok: true }
   | {
       readonly ok: false;
-      /** 500 only for a removed `token` option, after its first error (CLI-2b). */
+      /**
+       * 403 for a request that the browser checks refuse, and 500 for a removed `token` option after
+       * its first error. The function gives no 401, 405 or 415. These values go away in 0.79.0.
+       */
       readonly status: 401 | 403 | 405 | 415 | 500;
       readonly code: string;
       /** The reason of a FORBIDDEN refusal of wire v1, for example `origin-not-allowed` (CLI-4). */
@@ -74,7 +78,7 @@ export type McpGuardResult =
       readonly headers?: Readonly<Record<string, string>> | undefined;
     };
 
-/** The message for a `token` option of `guardMcpRequest` (CLI-2b). It names the migration. */
+/** The message for a `token` option of `guardMcpRequest`. It names the migration. The check of the option goes away in 0.79.0. */
 const TOKEN_OPTION_REMOVED =
   "guardMcpRequest checks no token since CLI-2b: remove its token option. Give the token to the server, hostPolicy({ token }) or new ProcedureServer({ token }). " +
   "After guardMcpRequest, admit each request with server.admission(credentials), and answer 401 when ok is false.";

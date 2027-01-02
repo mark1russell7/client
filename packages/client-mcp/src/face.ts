@@ -45,7 +45,7 @@ export interface McpFaceOptions extends Omit<McpServerTransportOptions, "transpo
    * The token of the policy. The server of the host checks the token of each request (CLI-2b),
    * so the face has no token of its own. Another token than the token of the policy throws an
    * error.
-   * @deprecated Give the token only in the policy: `hostPolicy({ token })`.
+   * @deprecated Give the token only in the policy: `hostPolicy({ token })`. This option goes away in 0.79.0.
    */
   readonly token?: string | undefined;
   /**

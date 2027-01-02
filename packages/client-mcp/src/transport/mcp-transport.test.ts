@@ -82,4 +82,9 @@ describe("McpServerTransport", () => {
     expect(result.isError).toBeFalsy();
     expect(JSON.parse(result.content[0]!.text)).toEqual({ tag: "late", input: {} });
   });
+
+  it("names the HTTP transport in the error of the transport with no implementation", async () => {
+    const transport = new McpServerTransport(new ProcedureServer({ registry: new ProcedureRegistry(), autoRegister: false }), { transport: "sse" });
+    await expect(transport.start()).rejects.toThrow("Use transport: 'http'");
+  });
 });
