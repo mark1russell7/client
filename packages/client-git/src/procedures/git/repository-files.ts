@@ -116,7 +116,11 @@ export async function programOfOpenRebase(gitDir: string): Promise<string | unde
   return undefined;
 }
 
-/** True for a git command that can run the todo file of an open rebase. An abort reads no line of it. */
+/** The words after `rebase` that end an open rebase. Git then reads no line of the todo file. */
+const ENDS_REBASE: ReadonlySet<string> = new Set(["--abort", "--quit"]);
+
+/** True for a git command that can run the todo file of an open rebase: each rebase, but not the exact command that ends one. */
 export function continuesRebase(args: readonly string[]): boolean {
-  return args[0] === "rebase" && !args.includes("--abort") && !args.includes("--quit");
+  const [command, word, ...rest] = args;
+  return command === "rebase" && !(word !== undefined && ENDS_REBASE.has(word) && rest.length === 0);
 }

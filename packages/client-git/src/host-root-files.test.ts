@@ -403,7 +403,7 @@ describe("the todo file of an open rebase", () => {
   });
 
   it("is read only by a command that continues the rebase", () => {
-    expect([["rebase", "--continue"], ["rebase", "--skip"], ["rebase", "main"]].every(continuesRebase)).toBe(true);
+    expect([["rebase", "--continue"], ["rebase", "--skip"], ["rebase", "main"], ["rebase"], ["rebase", "main", "--abort"]].every(continuesRebase)).toBe(true);
     expect([["rebase", "--abort"], ["rebase", "--quit"], ["status"]].some(continuesRebase)).toBe(false);
   });
 });
