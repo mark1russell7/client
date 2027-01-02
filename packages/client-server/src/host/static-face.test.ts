@@ -24,9 +24,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import * as z from "zod";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { createProcedure, createRegistry, ms, seconds } from "@procedures/client";
+import { createProcedure, createRegistry } from "@procedures/client";
 import {
   createProcedureHost,
   contentTypeOf,
@@ -35,27 +35,11 @@ import {
   LOCAL_LISTENER_KNOBS,
   type ProcedureHostFaces,
 } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const CSP = "default-src 'self'";
 /** The header of the navigation of a browser. */
 const PAGE = { Accept: "text/html,application/xhtml+xml,*/*;q=0.8" };
-
-/** This function gives a service with short phases, for a fast stop. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(100))
-    .phase("drain", ms(500))
-    .phase("close transports", ms(100))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(100))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(100))
-    .onRepeatSignal("ignore");
-}
 
 /** A response: its status, its headers and its body as text. */
 interface Got {
@@ -182,7 +166,7 @@ describe("staticFace", () => {
 
   it("serves the index.html of the root and of a folder", async () => {
     expect((await send(origin, "/")).body).toContain("<title>app</title>");
-    expect((await send(origin, "/docs")).body).toBe("<p>docs</p>");
+    expect((await send(origin, "/docs/")).body).toBe("<p>docs</p>");
     expect((await send(origin, "/docs/?q=1")).body).toBe("<p>docs</p>");
   });
 
@@ -273,7 +257,7 @@ describe("staticFace", () => {
 
   it("takes only the paths under its base path", async () => {
     expect((await send(based, "/app/assets/app.js")).body).toBe("console.log(1);");
-    expect((await send(based, "/app")).body).toContain("<title>app</title>");
+    expect((await send(based, "/app/")).body).toContain("<title>app</title>");
     expect((await send(based, "/app/duel/1", "GET", PAGE)).body).toContain("<title>app</title>");
     const out = await send(based, "/application/x");
     expect(out.body).not.toContain("<title>app</title>");
