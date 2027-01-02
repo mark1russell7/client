@@ -12,7 +12,7 @@
  *    - A live session has the new id, and its folder is the folder of the record.
  *    - The transcript of the new id is a copy of the transcript of the old id (`isCopiedTranscript`).
  *    - No live session has the old id. Two live copies are a decision of a person.
- *    - Only one record agrees.
+ *    - Only one owner agrees. Two records of one owner are not a conflict.
  *
  * The id before (`previous`) of a record does not get the record back, so two sessions cannot take an owner in turn. The command reads
  * only ids, counts and folders: no text of a transcript is in its output.
@@ -57,7 +57,8 @@ export const COPY_SCRIPT: string = [
   `      if [ -f "$from" ]; then shared=$(grep -cF "$ids" "$from"); fi`,
   "    fi",
   "  fi",
-  `  echo "${ANSWER} copy $2 $fork $total $shared"`,
+  // The last word is the project folder: two records can have one old id in two folders
+  `  echo "${ANSWER} copy $2 $fork $total $shared $1"`,
   "  shift 2",
   "done",
 ].join("\n");
@@ -97,8 +98,10 @@ export interface CopyMarks {
 export interface CopyFacts {
   /** The live sessions with their folders. */
   readonly live: readonly { readonly session: string; readonly folder: string }[];
-  /** The marks by old session id. */
+  /** The marks by old session id. For an id in two folders, it has the marks of the last folder. */
   readonly marks: ReadonlyMap<string, CopyMarks>;
+  /** The marks by project folder and old session id, with a slash between them. `copyVerdict` uses these marks first. */
+  readonly marksByFolder?: ReadonlyMap<string, CopyMarks> | undefined;
 }
 
 /** The outcomes of a look at a new session. */
@@ -192,18 +195,22 @@ const liveSchema = () => z.object({ sessionId: z.unknown(), cwd: z.unknown() }).
 export function copyFactsIn(output: string): CopyFacts {
   const live: { session: string; folder: string }[] = [];
   const marks = new Map<string, CopyMarks>();
+  const marksByFolder = new Map<string, CopyMarks>();
   for (const line of output.split(/\r?\n/)) {
     if (line.startsWith(`${ANSWER} live `)) {
       const { sessionId, cwd } = liveOf(line.slice(`${ANSWER} live `.length));
       if (isSessionId(sessionId)) live.push({ session: sessionId, folder: typeof cwd === "string" ? withoutEndSlash(cwd) : "" });
       continue;
     }
-    const [marker, kind, before, ...counts] = line.split(" ");
-    if (marker !== ANSWER || kind !== "copy" || before === undefined || counts.length !== 3 || !counts.every((one) => /^\d+$/.test(one))) continue;
+    const [marker, kind, before, ...rest] = line.split(" ");
+    const counts = rest.slice(0, 3);
+    const key = rest[3];
+    if (marker !== ANSWER || kind !== "copy" || before === undefined || counts.length !== 3 || rest.length > 4 || !counts.every((one) => /^\d+$/.test(one))) continue;
     const [fork, total, shared] = counts.map(Number) as [number, number, number];
     marks.set(before, { fork, total, shared });
+    if (key !== undefined) marksByFolder.set(`${key}/${before}`, { fork, total, shared });
   }
-  return { live, marks };
+  return { live, marks, marksByFolder };
 }
 
 function liveOf(text: string): z.infer<ReturnType<typeof liveSchema>> {
@@ -229,9 +236,11 @@ export function copyVerdict(session: string, candidates: readonly CopyCandidate[
   if (own.length === 0) return { outcome: "not-live" };
   const here = candidates.filter((one) => own.some(({ folder }) => folder === one.folder));
   if (here.length === 0) return { outcome: "other-folder" };
-  const copies = here.filter((one) => isCopiedTranscript(facts.marks.get(one.before)));
-  const [candidate] = copies;
-  if (candidate === undefined) return { outcome: "no-copy" };
-  if (copies.length > 1) return { outcome: "two-owners" };
-  return { outcome: facts.live.some((one) => one.session === candidate.before) ? "old-live" : "followed", candidate };
+  const marksOf = (one: CopyCandidate): CopyMarks | undefined => facts.marksByFolder?.get(`${projectKeyOf(one.folder)}/${one.before}`) ?? facts.marks.get(one.before);
+  const copies = here.filter((one) => isCopiedTranscript(marksOf(one)));
+  const [first] = copies;
+  if (first === undefined) return { outcome: "no-copy" };
+  if (new Set(copies.map((one) => one.owner)).size > 1) return { outcome: "two-owners" };
+  const alive = copies.find((one) => facts.live.some(({ session: id }) => id === one.before));
+  return alive === undefined ? { outcome: "followed", candidate: first } : { outcome: "old-live", candidate: alive };
 }

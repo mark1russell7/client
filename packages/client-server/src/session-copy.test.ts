@@ -84,6 +84,19 @@ describe.runIf(process.platform === "linux")("the look at a new session", () => 
     expect((await look()).outcome).toBe("followed");
   });
 
+  it("keeps the marks of a folder when another record has the same old id in another folder", async () => {
+    const followed = { outcome: "followed", candidate: { owner: "alpha", before: OLD, folder: `${home}/work` } };
+    for (const records of [
+      [record(), record({ owner: "beta", folder: "~/other" })],
+      [record({ owner: "beta", folder: "~/other" }), record()],
+    ])
+      expect(await look(records)).toEqual(followed);
+  });
+
+  it("follows when the same owner has two records", async () => {
+    expect((await look([record(), record()])).outcome).toBe("followed");
+  });
+
   it("does not follow a new session in the folder of the record", async () => {
     put(NEW, transcript(NEW, range(700, 60)));
     expect(await look()).toEqual({ outcome: "no-copy" });
@@ -173,6 +186,14 @@ describe("the parts of the rule", () => {
     expect(copyCandidates([record()], at)).toEqual([{ owner: "alpha", before: OLD, folder: "/home/someone/work" }]);
   });
 
+  it("does not follow when one of the records of the owner is live", () => {
+    const other = OLD.replace("a1", "c3");
+    const at = { owner: "alpha", folder: "/w" };
+    const marks = new Map([OLD, other].map((id) => [id, { fork: 1, total: 1, shared: 0 }]));
+    const facts = { live: [NEW, other].map((session) => ({ session, folder: "/w" })), marks };
+    expect(copyVerdict(NEW, [{ ...at, before: OLD }, { ...at, before: other }], facts)).toEqual({ outcome: "old-live", candidate: { ...at, before: other } });
+  });
+
   it("needs five shared messages, or each one of a short transcript", () => {
     expect(isCopiedTranscript(undefined)).toBe(false);
     expect(isCopiedTranscript({ fork: 0, total: 0, shared: 0 })).toBe(false);
@@ -197,7 +218,14 @@ describe("the parts of the rule", () => {
     expect(copyFactsIn(`a line of a profile\r\nsession-copy copy ${OLD} 1 2\nsession-copy copy ${OLD} 1 2 x\nsession-copy live \nsession-copy copy ${OLD} 1 40 7\n`)).toEqual({
       live: [],
       marks: new Map([[OLD, { fork: 1, total: 40, shared: 7 }]]),
+      marksByFolder: new Map(),
     });
+    expect(copyFactsIn(`session-copy copy ${OLD} 1 40 7 -srv-a\nsession-copy copy ${OLD} 0 40 0 -srv-b\nsession-copy copy ${OLD} 0 0 0 -srv-c more\n`).marksByFolder).toEqual(
+      new Map([
+        [`-srv-a/${OLD}`, { fork: 1, total: 40, shared: 7 }],
+        [`-srv-b/${OLD}`, { fork: 0, total: 40, shared: 0 }],
+      ]),
+    );
     expect(copyFactsIn(`session-copy live "sessionId":"${NEW}","cwd":"/",`).live).toEqual([{ session: NEW, folder: "/" }]);
     expect(copyFactsIn(`session-copy live "sessionId":"${NEW}",`).live).toEqual([{ session: NEW, folder: "" }]);
   });
