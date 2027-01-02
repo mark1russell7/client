@@ -142,7 +142,7 @@ createMediaModule({ store, texts: { read: fileTextReader() } });
 | File | Text |
 | --- | --- |
 | PDF | The text layer, with the optional peer `unpdf`. A scan has no text layer: use `@procedures/ocr` |
-| Word, PowerPoint, Excel, OpenDocument | The paragraphs, slides, notes, cells and comments, with no deleted text |
+| Word, PowerPoint, Excel, OpenDocument | The paragraphs, slides, notes, cells and comments, with no deleted text. A cell gives its stored value, so a date of Excel is a number |
 | Web page, SVG | The text with no tags |
 | Other text | UTF-8, UTF-16 with a mark, or windows-1252 for `.txt`, `.csv`, `.tsv`, `.md` and `.log` |
 
