@@ -516,6 +516,7 @@ const starts = filterMatches(["packages/**", "!**/*.md"], "packages/gh/src/rest.
 - Each decision of `gh.run.change` is one log record and one point of the counter `gh.run.change.decisions`. The record does not have the body.
 - `gh.run.change` gives a `reason` for a run with no change: `no-run`, `base-checkout`, `merge-queue` or `other-event`.
 - Each verdict of `gh.pr.verdict` is one log record and one point of the counter `gh.pr.verdicts`. The record has the count of each kind of check and the merge state of GitHub.
+- Each decision of `gh.pr.behind` is one log record and one point of the counter `gh.pr.behind.decisions`. The record has the code of the decision and the count of the blocked files.
 
 ### Limits of the checks and the runs
 

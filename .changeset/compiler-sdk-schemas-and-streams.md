@@ -9,7 +9,7 @@ The typed SDK and the OpenRPC document keep more facts of the manifest.
 - The keywords beside `anyOf` and `oneOf`, and each part of `allOf`, give an intersection.
 - A required name with no property stays in the type. `patternProperties` gives an index signature.
 - A deprecated procedure has the tag `@deprecated`.
-- The method of a stream with no end gives an `AsyncIterable`. It calls the new optional `SdkClient.stream()`.
+- The new option `streams` of `toTypeScriptSdk()` and `sdk.typescript` is for a stream with no end. Its method then gives an `AsyncIterable` through `SdkClient.stream()`. Without the option, the method gives a promise as before, with a warning in its comment.
 - Two paths with one type name get a hash of their own path as the suffix, not a number.
 - The OpenRPC document has `x-unbounded-stream`, and the schema `false` stays a schema that takes no value.
 - `SdkOpenrpcOutput` is the type `OpenRpcDocument`, and the output schema of `sdk.openrpc` has each field of a method.

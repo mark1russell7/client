@@ -15,6 +15,9 @@
       "stryker": {
         "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}"
       },
+      "notRead": {
+        "src/readme.test.ts": "it compiles the examples of the README and imports no source, so it finds no mutant"
+      },
       "gate": 72,
       "gateOver": "package",
       "cuts": {
@@ -22,7 +25,7 @@
           "files": [
             "src/**/*.ts"
           ],
-          "count": 13
+          "count": 12
         }
       }
     },

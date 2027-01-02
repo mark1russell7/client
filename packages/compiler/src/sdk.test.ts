@@ -249,7 +249,7 @@ describe("toOpenRpc", () => {
 
 describe("toTypeScriptSdk", () => {
   it("writes the types and the methods of each procedure (golden), and the methods call the client", async () => {
-    const code = toTypeScriptSdk(sdkManifest());
+    const code = toTypeScriptSdk(sdkManifest(), { streams: true });
     await expect(code).toMatchFileSnapshot("../test/golden/sdk.ts");
     expect(code).toContain("export type FilesReadInput = {");
     expect(code).toContain('  "mode-bits"?: number | undefined;');
@@ -310,8 +310,15 @@ describe("toTypeScriptSdk", () => {
     expect(new Set(names([dots!, dash!, third!]))).toEqual(new Set([...two, expect.stringMatching(/^AB_/)]));
   });
 
-  it("marks a deprecated procedure, and gives a stream with no end as an AsyncIterable", async () => {
+  it("gives the promise of a stream with no end when the option streams is off, with a warning", () => {
     const code = toTypeScriptSdk(sdkManifest());
+    expect(code).toContain("/** Watch a file. The stream of this procedure can continue without an end, so the promise can stay pending. Make the SDK with the option `streams` to get its items. */\n    readonly watch: (input: FilesWatchInput) => Promise<FilesWatchOutput>;");
+    expect(code).toContain("  call(path: string[], input: unknown): Promise<unknown>;\n}");
+    expect(code).not.toContain("client.stream");
+  });
+
+  it("marks a deprecated procedure, and gives a stream with no end as an AsyncIterable with the option streams", async () => {
+    const code = toTypeScriptSdk(sdkManifest(), { streams: true });
     expect(code).toContain("    /** @deprecated */\n    readonly any: ");
     expect(code).toContain("    /**\n     * Use misc.any\n     * @deprecated\n     */\n    readonly old: ");
     expect(code).toContain("readonly watch: (input: FilesWatchInput) => AsyncIterable<FilesWatchOutput>;");
@@ -329,7 +336,7 @@ describe("toTypeScriptSdk", () => {
     expect(seen).toEqual([["files", "watch"], { path: "p" }, "change"]);
     expect(() => createSdk({ call }).files.watch({ path: "p" })).toThrow("The client has no stream(), and files.watch is a stream with no end");
     // An SDK of streams only has no helper that it does not use
-    const streams = toTypeScriptSdk(manifestWith([entryOf(["log"], { unboundedStream: true })]));
+    const streams = toTypeScriptSdk(manifestWith([entryOf(["log"], { unboundedStream: true })]), { streams: true });
     expect(streams).not.toContain("const call");
     expect(toTypeScriptSdk(manifestWith([entryOf(["log"], {})]))).not.toContain("stream");
   });

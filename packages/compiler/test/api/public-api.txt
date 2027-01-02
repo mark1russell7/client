@@ -1167,7 +1167,9 @@ export type SdkOpenrpcOutput = OpenRpcDocument;
 export declare const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput>;
 
 ### .#SdkTypescriptInput
-export type SdkTypescriptInput = SdkInput;
+export interface SdkTypescriptInput extends SdkInput {
+    streams?: boolean | undefined;
+}
 
 ### .#SdkTypescriptInputSchema
 export declare const SdkTypescriptInputSchema: z.ZodType<SdkTypescriptInput>;
@@ -1231,6 +1233,7 @@ export interface TryNode extends ControlBase {
 ### .#TypeScriptSdkOptions
 export interface TypeScriptSdkOptions {
     readonly header?: string | undefined;
+    readonly streams?: boolean | undefined;
 }
 
 ### .#UNKNOWN_EFFECTS

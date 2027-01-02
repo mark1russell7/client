@@ -4,6 +4,7 @@
  * The decision of the merge rule for a pull request that is behind its base branch
  */
 
+import { logs, metrics, SeverityNumber } from "@opentelemetry/api";
 import type { ProcedureContext } from "@procedures/client";
 import { numberOf, recordOf, textOf } from "@mark1russell7/optional/read";
 import { BEHIND_MERGE_DEFAULTS, behindMergeTargetOf, comparePath, readBehindMerge, type BehindMergePolicy } from "../../../behind-merge.js";
@@ -18,6 +19,31 @@ function policyOf(input: GhPrBehindInput): BehindMergePolicy {
     mergeableReads: input.reads ?? BEHIND_MERGE_DEFAULTS.mergeableReads,
     mergeableBackoff: input.waitMs === undefined ? BEHIND_MERGE_DEFAULTS.mergeableBackoff : { base: input.waitMs, factor: 1 },
   };
+}
+
+/** The name of the metric: the count of the decisions by their code. */
+export const BEHIND_METRIC = "gh.pr.behind.decisions";
+
+/**
+ * This function writes one record and counts one point for a decision.
+ * A person can then find why a branch did or did not merge.
+ * A branch that is not behind has the code `not-behind`. The record has the count of the blocked files, not their names.
+ */
+function record({ pr, behind, baseAgeHours, verdict }: GhPrBehindOutput): void {
+  const code = verdict?.code ?? "not-behind";
+  metrics.getMeter("@procedures/gh").createCounter(BEHIND_METRIC, { unit: "{decision}", description: "The decisions of the merge rule for a branch that is behind." }).add(1, { "gh.behind.code": code });
+  logs.getLogger("@procedures/gh").emit({
+    severityNumber: SeverityNumber.INFO,
+    severityText: "INFO",
+    body: `the decision for a pull request behind its base branch is ${code}`,
+    attributes: {
+      "gh.pr": pr,
+      "gh.behind.code": code,
+      "gh.behind.commits": behind,
+      ...(baseAgeHours == null ? {} : { "gh.behind.base_age_hours": baseAgeHours }),
+      ...(verdict === undefined ? {} : { "gh.behind.merge": verdict.merge, "gh.behind.files": verdict.files.length }),
+    },
+  });
 }
 
 /**
@@ -36,7 +62,12 @@ export async function ghPrBehind(input: GhPrBehindInput, ctx: ProcedureContext):
   if (target === undefined) throw new Error(`GitHub gave no compare of ${base} with the pull request ${input.pr}`);
   const ahead = numberOf(compare.data, "ahead_by") ?? null;
   const facts = { pr: input.pr, head, base, ahead, behind: target.behind, baseAgeHours: target.baseAgeHours };
-  if (target.behind === 0) return facts;
+  if (target.behind === 0) {
+    record(facts);
+    return facts;
+  }
   const { merge, code, reason, files } = await readBehindMerge(policyOf(input), io, target);
-  return { ...facts, verdict: { merge, code, reason, files: [...(files ?? [])] } };
+  const output = { ...facts, verdict: { merge, code, reason, files: [...(files ?? [])] } };
+  record(output);
+  return output;
 }

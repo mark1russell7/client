@@ -217,7 +217,7 @@ const source = toTypeScriptSdk(manifest);
 - A deprecated procedure has the tag `@deprecated`.
 - The interface `Sdk`, with a method for each procedure at `sdk.<namespace>.<name>`.
 - The function `createSdk(client)`. Each method sends its path and its input to `client.call(path, input)`.
-- The method of a stream with no end gives an `AsyncIterable`. It calls the optional `client.stream(path, input)`.
+- With `streams: true`, the method of a stream with no end gives an `AsyncIterable`. It calls the optional `client.stream(path, input)`. Without the option, the method gives the promise of `client.call()`, and its comment has a warning.
 
 `sdk.openrpc` and `sdk.typescript` give `NOT_FOUND` for a namespace with no procedure.
 

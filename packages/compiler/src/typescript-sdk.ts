@@ -6,8 +6,8 @@
  *
  * - One input type and one output type for each procedure.
  * - The interface `Sdk`, with one method for each procedure at `sdk.<namespace>.<name>`.
- * - The function `createSdk(client)`, whose methods call `client.call(path, input)`. The method of a stream with
- *   no end uses `client.stream(path, input)`, and it gives an `AsyncIterable` of the items.
+ * - The function `createSdk(client)`, whose methods call `client.call(path, input)`. With the option `streams`,
+ *   the method of a stream with no end calls `client.stream(path, input)` and gives an `AsyncIterable` of the items.
  * - One named type for each definition of a schema, for example `FilesReadInput_Range`.
  *
  * The converter knows a part of JSON Schema. It knows objects with the `required` list, arrays, tuples,
@@ -24,6 +24,11 @@ import { hashOf, MANIFEST_FORMAT, type ProcedureEntry, type ProcedureManifest } 
 export interface TypeScriptSdkOptions {
   /** The text of the first comment of the module. The default names the manifest and its hash. */
   readonly header?: string | undefined;
+  /**
+   * True: the method of a stream with no end calls `client.stream(path, input)` and gives an `AsyncIterable` of the items.
+   * The default is `false`: the method gives the promise of `client.call()`, and its comment has a warning.
+   */
+  readonly streams?: boolean | undefined;
 }
 
 type Schema = Record<string, unknown>;
@@ -305,6 +310,8 @@ interface SdkProcedure {
   readonly optionalInput: boolean;
   /** True: an absent input becomes `{}`. */
   readonly emptyObject: boolean;
+  /** True: the method gives an `AsyncIterable`, because the stream can continue without an end and the option `streams` is on. */
+  readonly stream: boolean;
 }
 
 /** A node of the tree of the paths: a procedure, the children, or both. */
@@ -313,21 +320,25 @@ interface PathNode {
   readonly children: Map<string, PathNode>;
 }
 
-/** True: the stream of the procedure can continue without an end, so no promise gives its result. */
-const isStream = ({ entry }: SdkProcedure): boolean => entry.unboundedStream === true;
-
 /** The type of the result of a method. */
 function resultType(procedure: SdkProcedure): string {
-  return `${isStream(procedure) ? "AsyncIterable" : "Promise"}<${procedure.output}>`;
+  return `${procedure.stream ? "AsyncIterable" : "Promise"}<${procedure.output}>`;
 }
 
 function signature(procedure: SdkProcedure): string {
   return `(input${procedure.optionalInput ? "?" : ""}: ${procedure.input}) => ${resultType(procedure)}`;
 }
 
-/** The lines of the doc comment of a method: the description, and the tag of a deprecated procedure. */
-function methodComment({ description, deprecated }: ProcedureEntry, indent: string): string[] {
-  const text = description ? commentText(description) : "";
+/** The warning at a method that gives the promise of a stream with no end. */
+const NO_END = "The stream of this procedure can continue without an end, so the promise can stay pending. Make the SDK with the option `streams` to get its items.";
+
+/** The lines of the doc comment of a method: the description, the warning of a stream, and the tag of a deprecated procedure. */
+function methodComment({ entry, stream }: SdkProcedure, indent: string): string[] {
+  const { description, deprecated } = entry;
+  const summary = description ? commentText(description) : "";
+  const warned = entry.unboundedStream === true && !stream;
+  // A description often has no full stop, and the warning is a sentence of its own
+  const text = !warned ? summary : summary === "" ? NO_END : `${summary.replace(/[.\s]+$/, "")}. ${NO_END}`;
   if (deprecated !== true) return text === "" ? [] : [`${indent}/** ${text} */`];
   if (text === "") return [`${indent}/** @deprecated */`];
   return [`${indent}/**`, `${indent} * ${text}`, `${indent} * @deprecated`, `${indent} */`];
@@ -337,7 +348,7 @@ function methodComment({ description, deprecated }: ProcedureEntry, indent: stri
 function interfaceMembers(node: PathNode, indent: string): string[] {
   const lines: string[] = [];
   for (const [segment, child] of node.children) {
-    if (child.procedure) lines.push(...methodComment(child.procedure.entry, indent));
+    if (child.procedure) lines.push(...methodComment(child.procedure, indent));
     lines.push(`${indent}readonly ${propertyName(segment)}: ${memberType(child, indent)};`);
   }
   return lines;
@@ -360,7 +371,7 @@ function memberValue(node: PathNode, indent: string): string {
   const procedure = node.procedure;
   const path = `[${procedure.entry.path.map((segment) => JSON.stringify(segment)).join(", ")}]`;
   const argument = procedure.emptyObject ? "input ?? {}" : "input";
-  const fn = `(input${procedure.optionalInput ? "?" : ""}: ${procedure.input}): ${resultType(procedure)} => ${isStream(procedure) ? "stream" : "call"}(${path}, ${argument})`;
+  const fn = `(input${procedure.optionalInput ? "?" : ""}: ${procedure.input}): ${resultType(procedure)} => ${procedure.stream ? "stream" : "call"}(${path}, ${argument})`;
   return members ? `withMembers(${fn}, ${members})` : fn;
 }
 
@@ -385,7 +396,7 @@ export function toTypeScriptSdk(manifest: ProcedureManifest, options: TypeScript
     const outputTypes = new SchemaTypes(entry.output, output);
     const emptyObject = noRequired(inputTypes.resolved);
     const anyInput = inputTypes.typeOf(inputTypes.resolved) === "unknown";
-    return { entry, input, output, inputTypes, outputTypes, optionalInput: anyInput || emptyObject, emptyObject };
+    return { entry, input, output, inputTypes, outputTypes, optionalInput: anyInput || emptyObject, emptyObject, stream: options.streams === true && entry.unboundedStream === true };
   });
 
   const root: PathNode = { procedure: undefined, children: new Map() };
@@ -410,10 +421,10 @@ export function toTypeScriptSdk(manifest: ProcedureManifest, options: TypeScript
   for (const procedure of procedures) {
     const key = commentText(procedure.entry.key);
     out.push(...procedure.inputTypes.source(`The input of \`${key}\`.`));
-    out.push(...procedure.outputTypes.source(`${isStream(procedure) ? "One item of the stream" : "The output"} of \`${key}\`.`));
+    out.push(...procedure.outputTypes.source(`${procedure.stream ? "One item of the stream" : "The output"} of \`${key}\`.`));
   }
 
-  const streams = procedures.some(isStream);
+  const streams = procedures.some(({ stream }) => stream);
   out.push(
     "/** A client that calls a procedure by its path: `ctx.client` of a procedure handler, or an adapter of a `Client`. */",
     "export interface SdkClient {",
@@ -447,7 +458,7 @@ export function toTypeScriptSdk(manifest: ProcedureManifest, options: TypeScript
     out.push(
       "export function createSdk(client: SdkClient): Sdk {",
       // The strict options refuse a helper that no method uses
-      ...(procedures.every(isStream) ? [] : ["  const call = <T>(path: string[], input: unknown): Promise<T> => client.call(path, input) as Promise<T>;"]),
+      ...(procedures.every(({ stream }) => stream) ? [] : ["  const call = <T>(path: string[], input: unknown): Promise<T> => client.call(path, input) as Promise<T>;"]),
       ...(streams
         ? [
             "  const stream = <T>(path: string[], input: unknown): AsyncIterable<T> => {",

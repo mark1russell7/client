@@ -270,9 +270,11 @@ export interface SdkInput {
   namespace?: string | undefined;
 }
 
-const SdkInputSchema: z.ZodType<SdkInput> = z.object({
+const sdkInputShape = {
   namespace: z.string().min(1).optional().describe("Only the procedures under this first path segment. A namespace with no procedure is an error"),
-}) as z.ZodType<SdkInput>;
+};
+
+const SdkInputSchema: z.ZodType<SdkInput> = z.object(sdkInputShape) as z.ZodType<SdkInput>;
 
 /** The input of `sdk.openrpc`. */
 export type SdkOpenrpcInput = SdkInput;
@@ -320,9 +322,14 @@ export const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput> = z.object({
 // =============================================================================
 
 /** The input of `sdk.typescript`. */
-export type SdkTypescriptInput = SdkInput;
+export interface SdkTypescriptInput extends SdkInput {
+  streams?: boolean | undefined;
+}
 
-export const SdkTypescriptInputSchema: z.ZodType<SdkTypescriptInput> = SdkInputSchema;
+export const SdkTypescriptInputSchema: z.ZodType<SdkTypescriptInput> = z.object({
+  ...sdkInputShape,
+  streams: z.boolean().optional().describe("True: the method of a stream with no end gives an AsyncIterable through client.stream(). The default is false: it gives the promise of client.call()"),
+}) as z.ZodType<SdkTypescriptInput>;
 
 /** The output of `sdk.typescript`. */
 export interface SdkTypescriptOutput {

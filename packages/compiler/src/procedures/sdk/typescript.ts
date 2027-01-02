@@ -13,5 +13,5 @@ import { manifestOf } from "./manifest.js";
 /** This function gives the source of the SDK of the procedures that the host exposes. */
 export async function sdkTypescript(input: SdkTypescriptInput, ctx?: ProcedureContext): Promise<SdkTypescriptOutput> {
   const manifest = manifestOf(input, ctx);
-  return { code: toTypeScriptSdk(manifest), procedures: manifest.procedures.length, registryHash: manifest.hash };
+  return { code: toTypeScriptSdk(manifest, { streams: input.streams }), procedures: manifest.procedures.length, registryHash: manifest.hash };
 }

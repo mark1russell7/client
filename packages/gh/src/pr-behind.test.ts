@@ -1,9 +1,11 @@
 /** gh.pr.behind with a fake shell: the order of its reads, its decision, and the limits of its input. */
 
-import { describe, expect, it } from "vitest";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeShell } from "@procedures/shell/testing";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { ghModule } from "./module.js";
+import { BEHIND_METRIC } from "./procedures/gh/pr/behind.js";
 import type { GhPrBehindOutput } from "./types.js";
 
 const HEAD = "a".repeat(40);
@@ -81,5 +83,35 @@ describe("gh.pr.behind", () => {
   it("throws for a pull request with no head, and for one that does not exist", async () => {
     await expect(behind({ pull: { state: "open" } })).rejects.toThrow("no head and no base branch for the pull request 7");
     await expect(behind({}, { pr: 8 })).rejects.toThrow("HTTP 404");
+  });
+});
+
+describe("the telemetry of gh.pr.behind", () => {
+  const capture = captureTelemetry();
+  let unregister: () => void = () => undefined;
+
+  beforeAll(() => {
+    unregister = capture.register();
+  });
+
+  afterAll(async () => {
+    unregister();
+    await capture.shutdown();
+  });
+
+  it("writes one record and counts one point for each decision, and the record names no file", async () => {
+    await behind({});
+    await behind({ files: ["packages/secret-name/package.json"] });
+    await behind({ behind: 0 });
+    const records = (await capture.logRecords()).filter((record) => record.attributes["gh.behind.code"] !== undefined);
+    expect(records.map(({ severityText, attributes }) => [severityText, attributes["gh.pr"], attributes["gh.behind.code"], attributes["gh.behind.commits"], attributes["gh.behind.merge"], attributes["gh.behind.files"]])).toEqual([
+      ["INFO", 7, "behind-merge", 4, true, 0],
+      ["INFO", 7, "blocked-file", 4, false, 1],
+      ["INFO", 7, "not-behind", 0, undefined, undefined],
+    ]);
+    expect(records[0]?.attributes["gh.behind.base_age_hours"]).toBeCloseTo(2, 1);
+    expect(JSON.stringify(records.map(({ body, attributes }) => [body, attributes]))).not.toContain("secret-name");
+    const points = (await capture.metricPoints()).filter((point) => point.name === BEHIND_METRIC);
+    expect(points.map((point) => [point.attributes["gh.behind.code"], point.value]).sort()).toEqual([["behind-merge", 1], ["blocked-file", 1], ["not-behind", 1]]);
   });
 });

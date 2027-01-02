@@ -4,7 +4,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { context } from "@opentelemetry/api";
+import { context, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { Client, LocalTransport, PURE_EFFECTS, createRegistry, effectsOf } from "@procedures/client/browser";
@@ -86,11 +86,30 @@ describe("the telemetry of the API operations", () => {
     context.disable();
   });
 
+  it("gives a span and a point of the duration for each of the three procedures, and an error for a failed call", async () => {
+    await call("issues", { operation: OPERATION });
+    await call("build", { operation: OPERATION, input: { q: "a" } });
+    await call("read", { operation: OPERATION, status: 200, text: "{}" });
+    const names = ["api.build", "api.issues", "api.read"];
+    expect((await capture.spans()).map((span) => span.name).filter((name) => name.startsWith("api.")).sort()).toEqual(names);
+    const points = (await capture.metricPoints()).filter((point) => point.name === "rpc.client.call.duration");
+    expect(points.map((point) => point.attributes["rpc.method"]).sort()).toEqual(names);
+
+    await expect(call("build", { operation: { ...OPERATION, format: "api-operation/9" }, input: {} })).rejects.toThrow();
+    const failed = (await capture.spans()).filter((span) => span.attributes["error.type"] === "VALIDATION_ERROR");
+    expect(failed.map((span) => [span.name, span.status.code])).toEqual([["api.build", SpanStatusCode.ERROR]]);
+    const codes = (await capture.metricPoints()).filter((point) => point.name === "rpc.client.call.duration" && point.attributes["rpc.method"] === "api.build").map((point) => point.attributes["rpc.status_code"]);
+    // Each read gives the points after the read before it
+    expect(codes).toEqual(["VALIDATION_ERROR"]);
+  });
+
   it("gives a span for a build, and no signal holds the credential", async () => {
     await call("build", { operation: OPERATION, input: { q: "a" }, credentials: { example: { token: SECRET } } });
     await call("build", { operation: OPERATION, input: {}, credentials: { example: { token: SECRET } } });
     const spans = await capture.spans();
     expect(spans.map((span) => span.name)).toContain("api.build");
+    expect(spans.filter((span) => span.name === "api.build")).toHaveLength(2);
+    expect((await capture.metricPoints()).length).toBeGreaterThan(0);
     const signals = [
       ...spans.map((span) => [span.name, span.attributes, span.events, span.status]),
       ...(await capture.logRecords()).map((record) => [record.body, record.attributes]),

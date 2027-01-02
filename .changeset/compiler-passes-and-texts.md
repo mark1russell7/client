@@ -12,7 +12,7 @@ The checks, the texts and the two forms of compiled code agree with the interpre
 - A diagram marks the nearest visible node of each error. `program.diagram` takes `capability`, and its output has `ok`.
 - The functions of `./api` are also the procedures `api.issues`, `api.build` and `api.read`, in the new entry `./api/module`.
 - The new entry `./passes` has each pass and helper. The root entry keeps them with a deprecation mark.
-- `compiler.wraps.check` and `compiler.wraps.write` take the folder in the field `dir`. The field `package` stays as a deprecated name.
+- `compiler.wraps.check` and `compiler.wraps.generate` take the folder in the field `dir`. The field `package` stays as a deprecated name.
 - The names `programModule`, `ProgramCheckOptions` and the types `Export*` of the overlay have a deprecation mark and a new name.
 
 PATCH: repairs, new optional fields and new exports, before 1.0.0.
