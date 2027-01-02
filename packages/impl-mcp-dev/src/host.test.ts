@@ -225,7 +225,7 @@ describe("the dev-tools host with MCP_PNPM_LEASE", () => {
   });
 
   it("does not start with a lease that has no program", async () => {
-    await expect(createDevToolsHost({ ...config, pnpmLease: [] })).rejects.toThrow("has no program");
+    await expect(createDevToolsHost({ ...config, pnpmLease: [] })).rejects.toThrow("a list of words with text");
   });
 });
 

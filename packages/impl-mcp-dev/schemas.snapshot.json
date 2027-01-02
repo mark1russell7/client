@@ -2576,6 +2576,7 @@
     "type": "object",
     "properties": {
       "packages": {
+        "minItems": 1,
         "type": "array",
         "items": {
           "type": "string"
@@ -2601,13 +2602,18 @@
         "description": "Run in each package of the workspace (--recursive)",
         "type": "boolean"
       },
+      "failIfNoMatch": {
+        "description": "Fail when the filter matches no package (--fail-if-no-match). Without it, pnpm then does nothing and gives success",
+        "type": "boolean"
+      },
       "cwd": {
         "description": "Working directory",
         "type": "string"
       },
       "timeout": {
-        "description": "Timeout in milliseconds",
-        "type": "number"
+        "description": "Timeout in milliseconds. At the timeout, pnpm and its children end. 0 is no limit",
+        "type": "number",
+        "minimum": 0
       }
     },
     "required": [
@@ -2625,7 +2631,7 @@
         }
       },
       "dev": {
-        "description": "Save as dev dependency",
+        "description": "Save the packages as dev dependencies (--save-dev). It needs packages",
         "type": "boolean"
       },
       "frozen": {
@@ -2633,7 +2639,7 @@
         "type": "boolean"
       },
       "noFrozen": {
-        "description": "Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile)",
+        "description": "Change the lockfile when it does not fit package.json, also in CI (--no-frozen-lockfile). With packages, pnpm does this without the option",
         "type": "boolean"
       },
       "offline": {
@@ -2663,13 +2669,18 @@
         "description": "Run in each package of the workspace (--recursive)",
         "type": "boolean"
       },
+      "failIfNoMatch": {
+        "description": "Fail when the filter matches no package (--fail-if-no-match). Without it, pnpm then does nothing and gives success",
+        "type": "boolean"
+      },
       "cwd": {
         "description": "Working directory",
         "type": "string"
       },
       "timeout": {
-        "description": "Timeout in milliseconds",
-        "type": "number"
+        "description": "Timeout in milliseconds. At the timeout, pnpm and its children end. 0 is no limit",
+        "type": "number",
+        "minimum": 0
       }
     }
   },
@@ -2690,11 +2701,11 @@
         "maximum": 9007199254740991
       },
       "prod": {
-        "description": "Only the dependencies, not the dev dependencies (--prod)",
+        "description": "Only the dependencies, not the dev dependencies (--prod). With dev: the two kinds",
         "type": "boolean"
       },
       "dev": {
-        "description": "Only the dev dependencies (--dev)",
+        "description": "Only the dev dependencies (--dev). With prod: the two kinds",
         "type": "boolean"
       },
       "filter": {
@@ -2708,13 +2719,18 @@
         "description": "Run in each package of the workspace (--recursive)",
         "type": "boolean"
       },
+      "failIfNoMatch": {
+        "description": "Fail when the filter matches no package (--fail-if-no-match). Without it, pnpm then does nothing and gives success",
+        "type": "boolean"
+      },
       "cwd": {
         "description": "Working directory",
         "type": "string"
       },
       "timeout": {
-        "description": "Timeout in milliseconds",
-        "type": "number"
+        "description": "Timeout in milliseconds. At the timeout, pnpm and its children end. 0 is no limit",
+        "type": "number",
+        "minimum": 0
       }
     }
   },
@@ -2729,11 +2745,11 @@
         }
       },
       "prod": {
-        "description": "Only the dependencies, not the dev dependencies (--prod)",
+        "description": "Only the dependencies, not the dev dependencies (--prod). With dev: the two kinds",
         "type": "boolean"
       },
       "dev": {
-        "description": "Only the dev dependencies (--dev)",
+        "description": "Only the dev dependencies (--dev). With prod: the two kinds",
         "type": "boolean"
       },
       "filter": {
@@ -2747,13 +2763,18 @@
         "description": "Run in each package of the workspace (--recursive)",
         "type": "boolean"
       },
+      "failIfNoMatch": {
+        "description": "Fail when the filter matches no package (--fail-if-no-match). Without it, pnpm then does nothing and gives success",
+        "type": "boolean"
+      },
       "cwd": {
         "description": "Working directory",
         "type": "string"
       },
       "timeout": {
-        "description": "Timeout in milliseconds",
-        "type": "number"
+        "description": "Timeout in milliseconds. At the timeout, pnpm and its children end. 0 is no limit",
+        "type": "number",
+        "minimum": 0
       }
     }
   },
@@ -2761,6 +2782,7 @@
     "type": "object",
     "properties": {
       "packages": {
+        "minItems": 1,
         "type": "array",
         "items": {
           "type": "string"
@@ -2782,13 +2804,18 @@
         "description": "Run in each package of the workspace (--recursive)",
         "type": "boolean"
       },
+      "failIfNoMatch": {
+        "description": "Fail when the filter matches no package (--fail-if-no-match). Without it, pnpm then does nothing and gives success",
+        "type": "boolean"
+      },
       "cwd": {
         "description": "Working directory",
         "type": "string"
       },
       "timeout": {
-        "description": "Timeout in milliseconds",
-        "type": "number"
+        "description": "Timeout in milliseconds. At the timeout, pnpm and its children end. 0 is no limit",
+        "type": "number",
+        "minimum": 0
       }
     },
     "required": [
@@ -2813,11 +2840,11 @@
         "maximum": 9007199254740991
       },
       "prod": {
-        "description": "Only the dependencies, not the dev dependencies (--prod)",
+        "description": "Only the dependencies, not the dev dependencies (--prod). With dev: the two kinds",
         "type": "boolean"
       },
       "dev": {
-        "description": "Only the dev dependencies (--dev)",
+        "description": "Only the dev dependencies (--dev). With prod: the two kinds",
         "type": "boolean"
       },
       "filter": {
@@ -2831,13 +2858,18 @@
         "description": "Run in each package of the workspace (--recursive)",
         "type": "boolean"
       },
+      "failIfNoMatch": {
+        "description": "Fail when the filter matches no package (--fail-if-no-match). Without it, pnpm then does nothing and gives success",
+        "type": "boolean"
+      },
       "cwd": {
         "description": "Working directory",
         "type": "string"
       },
       "timeout": {
-        "description": "Timeout in milliseconds",
-        "type": "number"
+        "description": "Timeout in milliseconds. At the timeout, pnpm and its children end. 0 is no limit",
+        "type": "number",
+        "minimum": 0
       }
     },
     "required": [
