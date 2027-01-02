@@ -4,50 +4,28 @@
  * a host with a lease runs install, add, remove and update under the lease, as an argument list.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { beforeEach, describe, expect, it } from "vitest";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { createRegistry, invokePath, outputValue, type ProcedurePath } from "@procedures/client";
 import { fakeShell, type FakeShell } from "@procedures/shell/testing";
+import { usePnpmEnv } from "../test/pnpm-env.js";
+import type { PnpmStorePathOutput } from "./types.js";
 
 const { createPnpmModule, pnpmModule, registerPnpmProcedures } = await import("./module.js");
 const { resolvePnpm, runPnpm } = await import("./procedures/pnpm/shared.js");
 const { pnpmInstall } = await import("./procedures/pnpm/install.js");
 const { PnpmInstallInputSchema } = await import("./types.js");
 
-const saved = { execPath: process.env["npm_execpath"], path: process.env["PATH"] };
-const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
-const savedEnv = ["LOCALAPPDATA", "APPDATA", "USERPROFILE", "HOME", "XDG_DATA_HOME"].map((name) => [name, process.env[name]] as const);
-
-function restore(name: string, value: string | undefined): void {
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
-}
-
-afterEach(() => {
-  restore("npm_execpath", saved.execPath);
-  restore("PATH", saved.path);
-  for (const [name, value] of savedEnv) restore(name, value);
-  Object.defineProperty(process, "platform", platform);
-});
-
-function setPlatform(value: string): void {
-  Object.defineProperty(process, "platform", { ...platform, value });
-}
-
-function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), "pnpm-module-"));
-}
+const env = usePnpmEnv();
 
 describe("the procedures of the module", () => {
   let shell: FakeShell;
   let script: string;
 
   beforeEach(() => {
-    script = join(tempDir(), "pnpm.cjs");
-    writeFileSync(script, "");
-    process.env["npm_execpath"] = script;
+    script = env.script();
     shell = fakeShell({ stdout: "[]" });
   });
 
@@ -87,13 +65,58 @@ describe("the procedures of the module", () => {
     expect(await call(["pnpm", "pack"], { dryRun: true, destination: "-out" })).toEqual(["pack", "--json", "--dry-run", "--pack-destination=-out"]);
   });
 
-  it("give each option of an install, and put each one that changes its memory in the typed call", async () => {
+  it("give each option of an install", async () => {
     const options = { noFrozen: true, offline: true, preferOffline: true, ignoreScripts: true, lockfileOnly: true };
     expect(await call(["pnpm", "install"], options)).toEqual(["install", "--no-frozen-lockfile", "--offline", "--prefer-offline", "--ignore-scripts", "--lockfile-only"]);
-    const install = createRegistry(shell.module, pnpmModule).get(["pnpm", "install"])!;
-    // The filter has a place of its own in the typed call, and the other two do not change the memory
-    const noInput = ["cwd", "filter", "timeout"];
-    expect([...install.metadata.job!.inputs!, ...noInput].sort()).toEqual(Object.keys(PnpmInstallInputSchema.shape).sort());
+  });
+
+  it("have a resource model for each command that changes the dependencies, with each input that changes its memory", () => {
+    const withModel = pnpmModule.procedures.filter((procedure) => procedure.metadata.job !== undefined);
+    expect(withModel.map((procedure) => procedure.path[1])).toEqual(["install", "add", "remove", "link", "update"]);
+    for (const { path, metadata, input } of withModel) {
+      const names = Object.keys((input as unknown as typeof PnpmInstallInputSchema).shape);
+      // The filter has a place of its own in the typed call, and the other three do not change the memory
+      const expected = names.filter((name) => !["cwd", "filter", "failIfNoMatch", "timeout"].includes(name));
+      expect(metadata.job, path.join(".")).toEqual({ kind: "install", inputs: expected, ...(names.includes("filter") ? { filter: "filter" } : {}) });
+    }
+  });
+
+  it("put --fail-if-no-match before the command, and let pnpm add packages with no option for the lockfile", async () => {
+    expect(await call(["pnpm", "run"], { script: "build", filter: ["app"], failIfNoMatch: true })).toEqual(["--filter=app", "--fail-if-no-match", "run", "build"]);
+    expect(await call(["pnpm", "install"], { packages: ["zod"], noFrozen: true })).toEqual(["install", "zod"]);
+  });
+
+  it("refuse an input with which pnpm always fails", async () => {
+    const registry = createRegistry(shell.module, pnpmModule);
+    const inputs: [string, object][] = [
+      ["install", { dev: true }],
+      ["install", { dev: true, packages: [] }],
+      ["add", { packages: [] }],
+      ["remove", { packages: [] }],
+    ];
+    for (const [name, input] of inputs) await expect(invokePath(["pnpm", name], input, { registry }), name).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    // A valid input of each procedure, with a wrong time limit
+    const valid: Record<string, object> = { add: { packages: ["x"] }, remove: { packages: ["x"] }, why: { packages: ["x"] }, run: { script: "x" }, exec: { command: "x" } };
+    for (const { path } of pnpmModule.procedures) {
+      const result = invokePath(path, { ...valid[path[1]!], timeout: -1 }, { registry });
+      await expect(result, path.join(".")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    }
+    expect(shell.calls).toEqual([]);
+  });
+
+  it("refuse a name that pnpm reads as an option", async () => {
+    const registry = createRegistry(shell.module, pnpmModule);
+    const named = pnpmModule.procedures.flatMap(({ path, input }) => {
+      const { shape } = input as unknown as { shape: Record<string, unknown> };
+      const field = ["packages", "script", "command", "path"].find((name) => name in shape);
+      return field === undefined ? [] : [[path, { [field]: field === "packages" ? ["--global"] : "--global" }] as const];
+    });
+    expect(named.map(([path]) => path[1])).toEqual(["install", "add", "remove", "link", "run", "exec", "list", "why", "outdated", "update"]);
+    for (const [path, input] of named) {
+      const result = invokePath(path, input, { registry }).then((output) => outputValue(output));
+      await expect(result, path.join(".")).rejects.toThrow('starts with "-"');
+    }
+    expect(shell.calls).toEqual([]);
   });
 
   it("refuse an install with frozen and noFrozen", async () => {
@@ -103,13 +126,6 @@ describe("the procedures of the module", () => {
     expect(shell.calls).toEqual([]);
     // The schema refuses the input, so a host asks for no lease
     expect(PnpmInstallInputSchema.safeParse({ frozen: true, noFrozen: true }).error?.issues.map((issue) => issue.path)).toEqual([["noFrozen"]]);
-  });
-
-  it("refuse a link path that starts with -", async () => {
-    const registry = createRegistry(shell.module, pnpmModule);
-    const result = invokePath(["pnpm", "link"], { path: "--dir=/" }, { registry }).then((output) => outputValue(output));
-    await expect(result).rejects.toThrow('starts with "-"');
-    expect(shell.calls).toEqual([]);
   });
 
   it("register in a registry", async () => {
@@ -126,9 +142,7 @@ describe("the module of a host with a lease", () => {
   let script: string;
 
   beforeEach(() => {
-    script = join(tempDir(), "pnpm.cjs");
-    writeFileSync(script, "");
-    process.env["npm_execpath"] = script;
+    script = env.script();
     shell = fakeShell({ stdout: "[]" });
   });
 
@@ -202,10 +216,9 @@ describe("the module of a host with a lease", () => {
   });
 
   it("refuses a lease with no program, and a word with no text", () => {
-    expect(() => createPnpmModule({ lease: [] })).toThrow("has no program");
-    expect(() => createPnpmModule({ lease: ["lease", ""] })).toThrow("a string with text");
-    expect(() => createPnpmModule({ lease: ["lease", 8] as unknown as string[] })).toThrow("a string with text");
-    expect(() => createPnpmModule({ lease: "lease run --" as unknown as string[] })).toThrow("has no program");
+    for (const wrong of [[], ["lease", ""], ["lease", 8], "lease run --"]) {
+      expect(() => createPnpmModule({ lease: wrong as string[] })).toThrow("a list of words with text");
+    }
   });
 
   it("gives the lease to a command function, and a wrong lease is the error of the command", async () => {
@@ -214,7 +227,7 @@ describe("the module of a host with a lease", () => {
     expect(shell.calls.at(-1)).toMatchObject({ command: "lease", args: ["--", process.execPath, script, "install", "--frozen-lockfile"] });
     const failed = await runPnpm(["install"], {}, ctx, { lease: [] });
     expect(failed).toMatchObject({ success: false, exitCode: 1 });
-    expect(failed.stderr).toContain("has no program");
+    expect(failed.stderr).toContain("a list of words with text");
     expect(shell.calls).toHaveLength(1);
   });
 
@@ -232,7 +245,7 @@ describe("resolvePnpm", () => {
   });
 
   it("takes pnpm from npm_execpath: its script or its executable", () => {
-    const dir = tempDir();
+    const dir = env.folder();
     const exe = join(dir, "pnpm.exe");
     writeFileSync(exe, "");
     process.env["npm_execpath"] = exe;
@@ -240,18 +253,18 @@ describe("resolvePnpm", () => {
   });
 
   it("gives pnpm on the PATH outside Windows", () => {
-    setPlatform("linux");
+    env.platform("linux");
     expect(resolvePnpm()).toEqual({ command: "pnpm", prefix: [] });
   });
 
   it("finds pnpm.exe or the pnpm script on the PATH on Windows, and fails when there is none", () => {
-    setPlatform("win32");
+    env.platform("win32");
     // Windows reads only a full path of PATH, with a drive or two slashes. Linux reads two slashes as one
     const windowsPath = (...folders: string[]): string => folders.map((folder) => (folder.startsWith("/") ? `/${folder}` : folder)).join(";");
-    const empty = tempDir();
-    const withExe = tempDir();
+    const empty = env.folder();
+    const withExe = env.folder();
     writeFileSync(join(withExe, "pnpm.exe"), "");
-    const withScript = tempDir();
+    const withScript = env.folder();
     mkdirSync(join(withScript, "node_modules", "pnpm", "bin"), { recursive: true });
     writeFileSync(join(withScript, "node_modules", "pnpm", "bin", "pnpm.cjs"), "");
 
@@ -269,69 +282,97 @@ describe("pnpm.store.path", () => {
   let script: string;
 
   beforeEach(() => {
-    script = join(tempDir(), "pnpm.cjs");
-    writeFileSync(script, "");
-    process.env["npm_execpath"] = script;
+    script = env.script();
     // By default pnpm fails, so the procedure gives the default of the platform
     shell = fakeShell({ exitCode: 1, stderr: "pnpm is not installed" });
   });
 
-  async function storePath(input: object = {}): Promise<{ path: string; exists: boolean; platform: string }> {
+  async function storePath(input: object = {}): Promise<PnpmStorePathOutput> {
     const registry = createRegistry(shell.module, pnpmModule);
-    return (await outputValue(await invokePath(["pnpm", "store", "path"], input, { registry }))) as { path: string; exists: boolean; platform: string };
+    return (await outputValue(await invokePath(["pnpm", "store", "path"], input, { registry }))) as PnpmStorePathOutput;
+  }
+
+  /** This function makes the folders of a store, one for each format. */
+  function makeStore(folder: string, ...formats: string[]): string {
+    for (const format of formats) mkdirSync(`${folder}/${format}`, { recursive: true });
+    return folder;
+  }
+
+  /** A home folder with no store, and no variable that names another place. */
+  function emptyHome(): string {
+    const home = env.folder();
+    for (const name of ["PNPM_HOME", "XDG_DATA_HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE"]) delete process.env[name];
+    process.env["HOME"] = home;
+    return home;
   }
 
   it("gives the path that pnpm prints, from argv through shell.run", async () => {
-    const dir = tempDir();
+    const dir = env.folder();
     shell = fakeShell({ stdout: `${dir}\n` });
-    expect(await storePath({ cwd: dir })).toMatchObject({ path: dir, exists: true });
+    expect(await storePath({ cwd: dir, timeout: 5_000 })).toEqual({ path: dir, exists: true, platform: process.platform, success: true, exitCode: 0, stderr: "" });
     expect(shell.calls).toHaveLength(1);
-    expect(shell.calls[0]).toMatchObject({ args: [script, "store", "path"], cwd: dir });
+    expect(shell.calls[0]).toMatchObject({ args: [script, "store", "path"], cwd: dir, timeout: 5_000 });
   });
 
-  it("gives the default when pnpm is not found or prints nothing", async () => {
-    setPlatform("linux");
-    const home = tempDir();
-    process.env["HOME"] = home;
-    delete process.env["XDG_DATA_HOME"];
+  it("tells that the path is a default when pnpm fails, and does not take the output of the failure", async () => {
+    const home = emptyHome();
+    env.platform("linux");
+    shell = fakeShell({ exitCode: 1, stdout: "/a/path/of/an/error", stderr: "ERR_PNPM_INVALID_SETTING" });
+    expect(await storePath()).toEqual({
+      path: `${home}/.local/share/pnpm/store/v11`,
+      exists: false,
+      platform: "linux",
+      success: false,
+      exitCode: 1,
+      stderr: "ERR_PNPM_INVALID_SETTING",
+    });
     shell = fakeShell({ stdout: "  \n" });
-    expect((await storePath()).path).toBe(`${home}/.local/share/pnpm/store/v3`);
-    setPlatform("win32");
+    expect(await storePath()).toMatchObject({ path: `${home}/.local/share/pnpm/store/v11`, success: false, exitCode: 0 });
+  });
+
+  it("gives the default of Windows with the reason when pnpm is not found", async () => {
+    const local = emptyHome();
+    env.platform("win32");
     delete process.env["npm_execpath"];
-    process.env["PATH"] = tempDir();
-    process.env["LOCALAPPDATA"] = home;
-    delete process.env["APPDATA"];
-    expect(await storePath()).toMatchObject({ path: `${home}\\pnpm\\store\\v3`, exists: false, platform: "win32" });
-    expect(shell.calls).toHaveLength(1);
-  });
-
-  it("gives the default of Windows when pnpm does not run", async () => {
-    setPlatform("win32");
-    const local = tempDir();
-    const roaming = tempDir();
+    process.env["PATH"] = env.folder();
     process.env["LOCALAPPDATA"] = local;
-    process.env["APPDATA"] = roaming;
-    expect((await storePath()).path).toBe(`${local}\\pnpm\\store\\v3`);
-    mkdirSync(`${roaming}\\pnpm\\store\\v3`, { recursive: true });
-    expect(await storePath()).toMatchObject({ path: `${roaming}\\pnpm\\store\\v3`, exists: true, platform: "win32" });
-    mkdirSync(`${local}\\pnpm\\store\\v3`, { recursive: true });
-    expect((await storePath()).path).toBe(`${local}\\pnpm\\store\\v3`);
+    const result = await storePath();
+    expect(result).toMatchObject({ path: `${local.replaceAll("/", "\\")}\\pnpm\\store\\v11`, exists: false, platform: "win32", success: false });
+    expect(result.stderr).toContain("pnpm was not found");
+    expect(shell.calls).toEqual([]);
     delete process.env["LOCALAPPDATA"];
-    delete process.env["APPDATA"];
-    process.env["USERPROFILE"] = local;
-    expect((await storePath()).path).toBe(`${local}\\AppData\\Local\\pnpm\\store\\v3`);
+    process.env["USERPROFILE"] = "C:\\Users\\me";
+    expect((await storePath()).path).toBe("C:\\Users\\me\\AppData\\Local\\pnpm\\store\\v11");
   });
 
-  it("gives the default of macOS and Linux when pnpm does not run", async () => {
-    setPlatform("linux");
-    const home = tempDir();
-    process.env["HOME"] = home;
-    delete process.env["XDG_DATA_HOME"];
-    expect((await storePath()).path).toBe(`${home}/.local/share/pnpm/store/v3`);
-    mkdirSync(`${home}/.pnpm-store/v3`, { recursive: true });
-    expect((await storePath()).path).toBe(`${home}/.pnpm-store/v3`);
-    process.env["XDG_DATA_HOME"] = join(home, "data");
-    mkdirSync(`${join(home, "data")}/pnpm/store/v3`, { recursive: true });
-    expect(await storePath()).toMatchObject({ path: `${join(home, "data")}/pnpm/store/v3`, exists: true, platform: "linux" });
+  it("takes the newest format of a store, by its number", async () => {
+    const home = emptyHome();
+    env.platform("linux");
+    const store = makeStore(`${home}/.local/share/pnpm/store`, "v3", "v9", "v10", "v11-old", "tmp");
+    expect(await storePath()).toMatchObject({ path: `${store}/v10`, exists: true, success: false });
+  });
+
+  it("looks in the folders in the order of pnpm, and passes a folder with no store", async () => {
+    const home = emptyHome();
+    env.platform("linux");
+    const expectStore = async (folder: string): Promise<void> => {
+      makeStore(folder, "v10");
+      expect((await storePath()).path).toBe(`${folder}/v10`);
+    };
+    await expectStore(`${home}/.pnpm-store`);
+    await expectStore(`${home}/.local/share/pnpm/store`);
+    env.platform("darwin");
+    await expectStore(`${home}/Library/pnpm/store`);
+    process.env["XDG_DATA_HOME"] = `${home}/data`;
+    await expectStore(`${home}/data/pnpm/store`);
+    process.env["PNPM_HOME"] = `${home}/pnpm-home`;
+    await expectStore(`${home}/pnpm-home/store`);
+  });
+
+  it("uses the home folder of the user when no variable names it", async () => {
+    emptyHome();
+    env.platform("linux");
+    delete process.env["HOME"];
+    expect((await storePath()).path.startsWith(homedir())).toBe(true);
   });
 });

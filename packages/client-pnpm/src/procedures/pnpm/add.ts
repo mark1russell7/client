@@ -15,13 +15,13 @@ import type { PnpmAddInput, PnpmCommandOutput } from "../../types.js";
  *
  * @example
  * // Add a package
- * await client.call(["pnpm", "add"], {
+ * await ctx.client.call(["pnpm", "add"], {
  *   packages: ["lodash"],
  * });
  *
  * @example
  * // Add as dev dependency
- * await client.call(["pnpm", "add"], {
+ * await ctx.client.call(["pnpm", "add"], {
  *   packages: ["vitest", "@types/node"],
  *   dev: true,
  * });
@@ -31,13 +31,11 @@ export async function pnpmAdd(
   ctx: ProcedureContext,
   options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
-  {
-    const args: string[] = [...selectionArgs(input), "add", ...input.packages.map((p) => pnpmArg("package", p))];
+  const args: string[] = [...selectionArgs(input), "add", ...input.packages.map((p) => pnpmArg("package", p))];
 
-    // Add flags
-    if (input.dev) args.push("--save-dev");
-    if (input.global) args.push("--global");
+  // Add flags
+  if (input.dev) args.push("--save-dev");
+  if (input.global) args.push("--global");
 
-    return runPnpm(args, input, ctx, options);
-  }
+  return runPnpm(args, input, ctx, options);
 }

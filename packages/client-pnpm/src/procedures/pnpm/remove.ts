@@ -15,7 +15,7 @@ import type { PnpmRemoveInput, PnpmCommandOutput } from "../../types.js";
  *
  * @example
  * // Remove packages
- * await client.call(["pnpm", "remove"], {
+ * await ctx.client.call(["pnpm", "remove"], {
  *   packages: ["lodash"],
  * });
  */
@@ -24,12 +24,10 @@ export async function pnpmRemove(
   ctx: ProcedureContext,
   options: PnpmHostOptions = {}
 ): Promise<PnpmCommandOutput> {
-  {
-    const args: string[] = [...selectionArgs(input), "remove", ...input.packages.map((p) => pnpmArg("package", p))];
+  const args: string[] = [...selectionArgs(input), "remove", ...input.packages.map((p) => pnpmArg("package", p))];
 
-    // Add flags
-    if (input.global) args.push("--global");
+  // Add flags
+  if (input.global) args.push("--global");
 
-    return runPnpm(args, input, ctx, options);
-  }
+  return runPnpm(args, input, ctx, options);
 }

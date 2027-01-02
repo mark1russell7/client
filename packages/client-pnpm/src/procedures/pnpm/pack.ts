@@ -14,7 +14,7 @@ import type { PnpmPackInput, PnpmPackOutput } from "../../types.js";
  * Make a tarball of the package
  *
  * @example
- * const { data } = await client.call(["pnpm", "pack"], { cwd: "packages/app", dryRun: true });
+ * const { data } = await ctx.client.call(["pnpm", "pack"], { cwd: "packages/app", dryRun: true });
  */
 export async function pnpmPack(input: PnpmPackInput, ctx: ProcedureContext): Promise<PnpmPackOutput> {
   const args = ["pack", "--json"];

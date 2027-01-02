@@ -10,19 +10,17 @@
 
 import type { ProcedureContext } from "@procedures/client";
 import { answerCode } from "@procedures/shell/cli";
-import { pnpmArg, runPnpmJson, selectionArgs } from "./shared.js";
+import { kindArgs, pnpmArg, runPnpmJson, selectionArgs } from "./shared.js";
 import type { PnpmOutdatedInput, PnpmOutdatedOutput } from "../../types.js";
 
 /**
  * List the outdated packages as JSON
  *
  * @example
- * const { data } = await client.call(["pnpm", "outdated"], { recursive: true });
+ * const { data } = await ctx.client.call(["pnpm", "outdated"], { recursive: true });
  */
 export async function pnpmOutdated(input: PnpmOutdatedInput, ctx: ProcedureContext): Promise<PnpmOutdatedOutput> {
-  const args = [...selectionArgs(input), "outdated", "--format", "json"];
-  if (input.prod) args.push("--prod");
-  if (input.dev) args.push("--dev");
+  const args = [...selectionArgs(input), "outdated", "--format", "json", ...kindArgs(input)];
   args.push(...(input.packages ?? []).map((name) => pnpmArg("package", name)));
   const result = await runPnpmJson(args, input, ctx);
   if (answerCode(result) === 1 && result.data !== undefined) result.success = true;

@@ -11,32 +11,45 @@ PNPM_OPERATIONS: .#PNPM_OPERATIONS
 type PnpmAddInput: .#PnpmAddInput
 PnpmAddInputSchema: .#PnpmAddInputSchema
 type PnpmCommandOutput: .#PnpmCommandOutput
+PnpmCommandOutputSchema: .#PnpmCommandOutputSchema
 type PnpmExecInput: .#PnpmExecInput
 PnpmExecInputSchema: .#PnpmExecInputSchema
+type PnpmExecOutput: .#PnpmExecOutput
 type PnpmHostOptions: .#PnpmHostOptions
 type PnpmInstallInput: .#PnpmInstallInput
 PnpmInstallInputSchema: .#PnpmInstallInputSchema
 type PnpmJsonOutput: .#PnpmJsonOutput
+PnpmJsonOutputSchema: .#PnpmJsonOutputSchema
 type PnpmLinkInput: .#PnpmLinkInput
 PnpmLinkInputSchema: .#PnpmLinkInputSchema
 type PnpmListInput: .#PnpmListInput
 PnpmListInputSchema: .#PnpmListInputSchema
+type PnpmListOutput: .#PnpmListOutput
 type PnpmOperation: .#PnpmOperation
 type PnpmOutdatedInput: .#PnpmOutdatedInput
 PnpmOutdatedInputSchema: .#PnpmOutdatedInputSchema
+type PnpmOutdatedOutput: .#PnpmOutdatedOutput
 type PnpmPackInput: .#PnpmPackInput
 PnpmPackInputSchema: .#PnpmPackInputSchema
+type PnpmPackOutput: .#PnpmPackOutput
 type PnpmRemoveInput: .#PnpmRemoveInput
 PnpmRemoveInputSchema: .#PnpmRemoveInputSchema
 type PnpmRunInput: .#PnpmRunInput
 PnpmRunInputSchema: .#PnpmRunInputSchema
+type PnpmStorePathInput: .#PnpmStorePathInput
+PnpmStorePathInputSchema: .#PnpmStorePathInputSchema
+type PnpmStorePathOutput: .#PnpmStorePathOutput
+PnpmStorePathOutputSchema: .#PnpmStorePathOutputSchema
 type PnpmUpdateInput: .#PnpmUpdateInput
 PnpmUpdateInputSchema: .#PnpmUpdateInputSchema
+type PnpmUpdateOutput: .#PnpmUpdateOutput
 type PnpmWhyInput: .#PnpmWhyInput
 PnpmWhyInputSchema: .#PnpmWhyInputSchema
+type PnpmWhyOutput: .#PnpmWhyOutput
 createPnpmModule: .#createPnpmModule
 installedPnpmVersion: .#installedPnpmVersion
 pnpmAdd: .#pnpmAdd
+pnpmErrorCode: .#pnpmErrorCode
 pnpmExec: .#pnpmExec
 pnpmInstall: .#pnpmInstall
 pnpmLink: .#pnpmLink
@@ -46,6 +59,7 @@ pnpmOutdated: .#pnpmOutdated
 pnpmPack: .#pnpmPack
 pnpmRemove: .#pnpmRemove
 pnpmRun: .#pnpmRun
+pnpmStorePath: .#pnpmStorePath
 pnpmUpdate: .#pnpmUpdate
 pnpmWhy: .#pnpmWhy
 registerPnpmProcedures: .#registerPnpmProcedures
@@ -88,6 +102,7 @@ export declare const PnpmAddInputSchema: z.ZodObject<{
     global: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
@@ -95,6 +110,9 @@ export declare const PnpmAddInputSchema: z.ZodObject<{
 ### .#PnpmCommandOutput
 export interface PnpmCommandOutput extends CliToolOutput {
 }
+
+### .#PnpmCommandOutputSchema
+export declare const PnpmCommandOutputSchema: z.ZodType<PnpmCommandOutput>;
 
 ### .#PnpmExecInput
 export type PnpmExecInput = z.infer<typeof PnpmExecInputSchema>;
@@ -105,9 +123,13 @@ export declare const PnpmExecInputSchema: z.ZodObject<{
     args: z.ZodOptional<z.ZodArray<z.ZodString>>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
+
+### .#PnpmExecOutput
+export type PnpmExecOutput = PnpmCommandOutput;
 
 ### .#PnpmHostOptions
 export interface PnpmHostOptions {
@@ -129,6 +151,7 @@ export declare const PnpmInstallInputSchema: z.ZodObject<{
     lockfileOnly: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
@@ -137,6 +160,9 @@ export declare const PnpmInstallInputSchema: z.ZodObject<{
 export interface PnpmJsonOutput extends PnpmCommandOutput {
     data?: unknown;
 }
+
+### .#PnpmJsonOutputSchema
+export declare const PnpmJsonOutputSchema: z.ZodType<PnpmJsonOutput>;
 
 ### .#PnpmLinkInput
 export type PnpmLinkInput = z.infer<typeof PnpmLinkInputSchema>;
@@ -160,9 +186,13 @@ export declare const PnpmListInputSchema: z.ZodObject<{
     dev: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
+
+### .#PnpmListOutput
+export type PnpmListOutput = PnpmJsonOutput;
 
 ### .#PnpmOperation
 export type PnpmOperation = (typeof PNPM_OPERATIONS)[number];
@@ -177,9 +207,13 @@ export declare const PnpmOutdatedInputSchema: z.ZodObject<{
     dev: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
+
+### .#PnpmOutdatedOutput
+export type PnpmOutdatedOutput = PnpmJsonOutput;
 
 ### .#PnpmPackInput
 export type PnpmPackInput = z.infer<typeof PnpmPackInputSchema>;
@@ -192,6 +226,9 @@ export declare const PnpmPackInputSchema: z.ZodObject<{
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
 
+### .#PnpmPackOutput
+export type PnpmPackOutput = PnpmJsonOutput;
+
 ### .#PnpmRemoveInput
 export type PnpmRemoveInput = z.infer<typeof PnpmRemoveInputSchema>;
 
@@ -201,6 +238,7 @@ export declare const PnpmRemoveInputSchema: z.ZodObject<{
     global: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
@@ -214,9 +252,32 @@ export declare const PnpmRunInputSchema: z.ZodObject<{
     args: z.ZodOptional<z.ZodArray<z.ZodString>>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
+
+### .#PnpmStorePathInput
+export type PnpmStorePathInput = z.infer<typeof PnpmStorePathInputSchema>;
+
+### .#PnpmStorePathInputSchema
+export declare const PnpmStorePathInputSchema: z.ZodObject<{
+    cwd: z.ZodOptional<z.ZodString>;
+    timeout: z.ZodOptional<z.ZodNumber>;
+}>;
+
+### .#PnpmStorePathOutput
+export interface PnpmStorePathOutput {
+    path: string;
+    exists: boolean;
+    platform: string;
+    success: boolean;
+    exitCode: number;
+    stderr: string;
+}
+
+### .#PnpmStorePathOutputSchema
+export declare const PnpmStorePathOutputSchema: z.ZodType<PnpmStorePathOutput>;
 
 ### .#PnpmUpdateInput
 export type PnpmUpdateInput = z.infer<typeof PnpmUpdateInputSchema>;
@@ -229,9 +290,13 @@ export declare const PnpmUpdateInputSchema: z.ZodObject<{
     dev: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
+
+### .#PnpmUpdateOutput
+export type PnpmUpdateOutput = PnpmCommandOutput;
 
 ### .#PnpmWhyInput
 export type PnpmWhyInput = z.infer<typeof PnpmWhyInputSchema>;
@@ -244,9 +309,13 @@ export declare const PnpmWhyInputSchema: z.ZodObject<{
     dev: z.ZodOptional<z.ZodBoolean>;
     filter: z.ZodOptional<z.ZodArray<z.ZodString>>;
     recursive: z.ZodOptional<z.ZodBoolean>;
+    failIfNoMatch: z.ZodOptional<z.ZodBoolean>;
     cwd: z.ZodOptional<z.ZodString>;
     timeout: z.ZodOptional<z.ZodNumber>;
 }>;
+
+### .#PnpmWhyOutput
+export type PnpmWhyOutput = PnpmJsonOutput;
 
 ### .#createPnpmModule
 export declare function createPnpmModule(options?: PnpmHostOptions): ProcedureModule;
@@ -256,6 +325,9 @@ export declare function installedPnpmVersion(): string | undefined;
 
 ### .#pnpmAdd
 export declare function pnpmAdd(input: PnpmAddInput, ctx: ProcedureContext, options?: PnpmHostOptions): Promise<PnpmCommandOutput>;
+
+### .#pnpmErrorCode
+export declare function pnpmErrorCode(result: Pick<PnpmCommandOutput, "stdout" | "stderr" | "success">): string | undefined;
 
 ### .#pnpmExec
 export declare function pnpmExec(input: PnpmExecInput, ctx: ProcedureContext): Promise<PnpmExecOutput>;
@@ -283,6 +355,9 @@ export declare function pnpmRemove(input: PnpmRemoveInput, ctx: ProcedureContext
 
 ### .#pnpmRun
 export declare function pnpmRun(input: PnpmRunInput, ctx: ProcedureContext): Promise<PnpmCommandOutput>;
+
+### .#pnpmStorePath
+export declare function pnpmStorePath(input: PnpmStorePathInput, ctx: ProcedureContext): Promise<PnpmStorePathOutput>;
 
 ### .#pnpmUpdate
 export declare function pnpmUpdate(input: PnpmUpdateInput, ctx: ProcedureContext, options?: PnpmHostOptions): Promise<PnpmUpdateOutput>;

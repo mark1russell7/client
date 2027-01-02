@@ -5,19 +5,22 @@
  *
  * @example
  * ```typescript
- * import { Client } from "@procedures/client";
+ * import { Client, createRegistry, LocalTransport } from "@procedures/client";
+ * import { pnpmModule } from "@procedures/pnpm/module";
+ *
+ * const client = new Client(new LocalTransport({ registry: createRegistry(pnpmModule) }));
  *
  * // Install dependencies
- * await client.call(["pnpm", "install"], {});
+ * await client.exec(["pnpm", "install"], {});
  *
  * // Add a package
- * await client.call(["pnpm", "add"], {
+ * await client.exec(["pnpm", "add"], {
  *   packages: ["lodash"],
  *   dev: true,
  * });
  *
  * // Link a package
- * await client.call(["pnpm", "link"], {
+ * await client.exec(["pnpm", "link"], {
  *   path: "../other-package",
  * });
  * ```
@@ -38,6 +41,14 @@ export type {
   PnpmOutdatedInput,
   PnpmUpdateInput,
   PnpmPackInput,
+  PnpmStorePathInput,
+  PnpmStorePathOutput,
+  PnpmExecOutput,
+  PnpmListOutput,
+  PnpmWhyOutput,
+  PnpmOutdatedOutput,
+  PnpmUpdateOutput,
+  PnpmPackOutput,
 } from "./types.js";
 
 export {
@@ -52,6 +63,10 @@ export {
   PnpmOutdatedInputSchema,
   PnpmUpdateInputSchema,
   PnpmPackInputSchema,
+  PnpmStorePathInputSchema,
+  PnpmCommandOutputSchema,
+  PnpmJsonOutputSchema,
+  PnpmStorePathOutputSchema,
 } from "./types.js";
 
 // Procedures
@@ -67,10 +82,11 @@ export {
   pnpmOutdated,
   pnpmUpdate,
   pnpmPack,
+  pnpmStorePath,
 } from "./procedures/pnpm/index.js";
 
 // How the procedures find pnpm (no shell): other packages that run pnpm use it too
-export { installedPnpmVersion, resolvePnpm, type PnpmHostOptions } from "./procedures/pnpm/shared.js";
+export { installedPnpmVersion, pnpmErrorCode, resolvePnpm, type PnpmHostOptions } from "./procedures/pnpm/shared.js";
 
 // The telemetry of each command: the operation of the span and the metric, and the lease attribute
 export { PNPM_LEASE_ATTRIBUTE, PNPM_OPERATIONS, pnpmOperation, type PnpmOperation } from "./procedures/pnpm/shared.js";

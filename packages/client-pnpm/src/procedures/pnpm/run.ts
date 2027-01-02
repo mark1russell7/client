@@ -13,13 +13,13 @@ import type { PnpmRunInput, PnpmCommandOutput } from "../../types.js";
  *
  * @example
  * // Run build script
- * await client.call(["pnpm", "run"], {
+ * await ctx.client.call(["pnpm", "run"], {
  *   script: "build",
  * });
  *
  * @example
  * // Run test with arguments
- * await client.call(["pnpm", "run"], {
+ * await ctx.client.call(["pnpm", "run"], {
  *   script: "test",
  *   args: ["--watch"],
  * });
@@ -28,14 +28,12 @@ export async function pnpmRun(
   input: PnpmRunInput,
   ctx: ProcedureContext
 ): Promise<PnpmCommandOutput> {
-  {
-    const args: string[] = [...selectionArgs(input), "run", pnpmArg("script", input.script)];
+  const args: string[] = [...selectionArgs(input), "run", pnpmArg("script", input.script)];
 
-    // Add additional arguments
-    if (input.args && input.args.length > 0) {
-      args.push("--", ...input.args);
-    }
-
-    return runPnpm(args, input, ctx);
+  // Add additional arguments
+  if (input.args && input.args.length > 0) {
+    args.push("--", ...input.args);
   }
+
+  return runPnpm(args, input, ctx);
 }

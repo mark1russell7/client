@@ -14,7 +14,7 @@ import type { PnpmExecInput, PnpmExecOutput } from "../../types.js";
  * Run a program of the dependencies with pnpm exec
  *
  * @example
- * await client.call(["pnpm", "exec"], { command: "tsc", args: ["--noEmit"], filter: ["@scope/app"] });
+ * await ctx.client.call(["pnpm", "exec"], { command: "tsc", args: ["--noEmit"], filter: ["@scope/app"] });
  */
 export async function pnpmExec(input: PnpmExecInput, ctx: ProcedureContext): Promise<PnpmExecOutput> {
   const args = [...selectionArgs(input), "exec", "--", pnpmArg("command", input.command), ...(input.args ?? [])];
