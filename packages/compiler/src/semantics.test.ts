@@ -29,7 +29,7 @@ function deepData(levels: number): unknown {
 const cyclic: Record<string, unknown> = { a: num(1) };
 cyclic["self"] = cyclic;
 
-const CASES: Array<{ name: string; program: unknown; mode?: "exec" | "body"; input?: unknown; outcome?: Outcome | ((outcome: Outcome) => void); text?: false }> = [
+const CASES: Array<{ name: string; program: unknown; mode?: "exec" | "body"; input?: unknown; outcome?: Outcome | ((outcome: Outcome) => void); text?: false; defineRefuses?: RegExp }> = [
   { name: "10 levels of nested calls start", program: call("t.num", { value: nested(10) }) },
   { name: "11 levels of nested calls fail", program: call("t.num", { value: nested(11) }), outcome: { ok: false, error: "Hydration depth exceeded maximum of 10" } },
   { name: "an operand starts a new count of the depth", program: call("client.chain", { steps: [num(nested(10)), num(nested(10))] }) },
@@ -82,7 +82,7 @@ const CASES: Array<{ name: string; program: unknown; mode?: "exec" | "body"; inp
   { name: "client.eval of a $ref to a call that an earlier step gave", program: call("client.chain", { steps: [{ ...call("t.echo", { $literal: num(5) }), $name: "r" }, call("client.eval", { procedure: ref("r") })] }) },
   { name: "the body of a defined procedure reads input", mode: "body", input: { x: 2 }, program: call("client.chain", { steps: [num(ref("input.x")), call("client.eval", { procedure: ["t", "num"], input: { value: ref("input") } })] }) },
   { name: "a body whose root takes raw input gets the scope of input", mode: "body", input: { x: 3 }, program: call("client.eval", { procedure: ["t", "echo"], input: { got: ref("input.x") } }) },
-  { name: "a body that is not a call is hydrated", mode: "body", input: 4, program: { a: num(ref("input")) } },
+  { name: "a body that is not a call is hydrated", mode: "body", defineRefuses: /aggregation/, input: 4, program: { a: num(ref("input")) } },
   { name: "a root call with $never starts", program: { ...num(1), $when: "$never" } },
   { name: "client.exec(path) starts the path with {}", program: ["t", "echo"] },
   { name: "a $literal call is data", program: call("t.echo", { a: { $literal: num(1) } }) },
@@ -98,8 +98,13 @@ describe("the rules that random programs rarely reach", () => {
       const compiled = await harness.compile(item.program, { mode: item.mode });
       let interpreted;
       if (item.mode === "body") {
-        await harness.client.exec({ $proc: ["procedure", "define"], input: { path: ["case", "body"], aggregation: item.program } }).catch(() => undefined);
-        interpreted = harness.registry.has(["case", "body"]) ? await harness.interpret(["case", "body"], item.input) : undefined;
+        const define = harness.client.exec({ $proc: ["procedure", "define"], input: { path: ["case", "body"], aggregation: item.program } });
+        // A case that the define refuses names the reason: a define that fails for another reason is a fault
+        if (item.defineRefuses) await expect(define).rejects.toThrow(item.defineRefuses);
+        else {
+          await define;
+          interpreted = await harness.interpret(["case", "body"], item.input);
+        }
       } else {
         interpreted = await harness.interpret(item.program);
       }

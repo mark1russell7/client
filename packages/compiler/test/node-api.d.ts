@@ -55,6 +55,8 @@ declare class AbortController {
 /** The globals of Node.js that the tests of `src/api.ts` use. */
 declare function btoa(data: string): string;
 
+declare function setImmediate(callback: () => void): unknown;
+
 declare class URL {
   constructor(url: string);
   readonly pathname: string;

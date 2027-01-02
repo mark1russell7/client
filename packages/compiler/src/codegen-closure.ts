@@ -31,7 +31,19 @@ import {
 /** The state of one run: the context and the value of each binding. */
 interface State {
   readonly ctx: ProgramContext;
+  /** The context of the calls: in a task with `failFast`, it starts no call after the first error. */
+  readonly calls: ProgramContext;
   readonly vars: unknown[];
+}
+
+/** The state in a control-flow procedure: the interpreter makes a run of its own for it, and a failed sibling does not stop that run. */
+function ownRun(state: State): State {
+  return state.calls === state.ctx ? state : { ...state, calls: state.ctx };
+}
+
+/** The state of one iteration. A task of an earlier iteration can still run after an error, and it keeps its own values. */
+function ownValues(state: State): State {
+  return { ctx: state.ctx, calls: state.ctx, vars: state.vars.slice() };
 }
 
 type Run = (state: State) => Promise<unknown>;
@@ -49,7 +61,7 @@ export function compileClosure(ir: ProgramIR, options: ClosureOptions): Compiled
   const rawKeys = [...options.rawKeys];
   return async (ctx: ProgramContext, input?: unknown): Promise<unknown> => {
     if (mode === "exec" && input !== undefined) return execWithInput(ctx, program, input, rawKeys);
-    const state: State = { ctx, vars: new Array<unknown>(bindingCount) };
+    const state: State = { ctx, calls: ctx, vars: new Array<unknown>(bindingCount) };
     if (inputBinding) state.vars[inputBinding.id] = input;
     return root(state);
   };
@@ -111,7 +123,7 @@ function compile(node: IRNode): Run {
     case "call": {
       const input = compile(node.input);
       const { path, extra } = node;
-      return async (state) => call(state.ctx, path, merge(await input(state), extra));
+      return async (state) => call(state.calls, path, merge(await input(state), extra));
     }
     case "deferred": {
       const input = compile(node.input);
@@ -121,7 +133,7 @@ function compile(node: IRNode): Run {
     case "dynamic": {
       const input = compile(node.input);
       const { path, extra, scope } = node;
-      return async (state) => callRaw(state.ctx, path, merge(await input(state), extra), framesOf(scope, state.vars));
+      return async (state) => callRaw(state.calls, path, merge(await input(state), extra), framesOf(scope, state.vars));
     }
     case "fail": {
       const text = node.message;
@@ -131,7 +143,8 @@ function compile(node: IRNode): Run {
       const initial = node.initialInput ? compile(node.initialInput) : undefined;
       const initialId = node.initial?.id;
       const steps = node.steps.map((step) => [step.result.id, compile(step.node)] as const);
-      return async (state) => {
+      return async (outer) => {
+        const state = ownRun(outer);
         if (initial && initialId !== undefined) state.vars[initialId] = await initial(state);
         const results: unknown[] = [];
         for (const [id, run] of steps) {
@@ -145,13 +158,22 @@ function compile(node: IRNode): Run {
     case "parallel": {
       const tasks = node.tasks.map(compile);
       const { concurrency, failFast } = node;
-      return async (state) => parallel(tasks.map((task) => () => task(state)), concurrency, failFast);
+      return async (outer) => {
+        const state = ownRun(outer);
+        return parallel(
+          tasks.map((task) => (calls = state.ctx) => task({ ...state, calls })),
+          concurrency,
+          failFast,
+          state.ctx,
+        );
+      };
     }
     case "conditional": {
       const condition = compile(node.condition);
       const thenRun = node.then ? compile(node.then) : undefined;
       const elseRun = node.else ? compile(node.else) : undefined;
-      return async (state) => {
+      return async (outer) => {
+        const state = ownRun(outer);
         const branch = truthy(await condition(state)) ? thenRun : elseRun;
         return branch ? branch(state) : undefined;
       };
@@ -160,7 +182,8 @@ function compile(node: IRNode): Run {
       const tried = compile(node.try);
       const caught = compile(node.catch);
       const errorId = node.error.id;
-      return async (state) => {
+      return async (outer) => {
+        const state = ownRun(outer);
         try {
           const value = await tried(state);
           return { success: true, value };
@@ -176,7 +199,8 @@ function compile(node: IRNode): Run {
     case "or": {
       const values = node.values.map(compile);
       const stop = node.kind === "and" ? (value: unknown) => !value : (value: unknown) => Boolean(value);
-      return async (state) => {
+      return async (outer) => {
+        const state = ownRun(outer);
         let last: unknown = undefined;
         for (const run of values) {
           last = await run(state);
@@ -190,11 +214,12 @@ function compile(node: IRNode): Run {
       const fn = node.fn ? compile(node.fn) : undefined;
       const itemId = node.item.id;
       const indexId = node.index.id;
-      return async (state) => {
-        const values = await list(state);
+      return async (outer) => {
+        const values = await list(ownRun(outer));
         if (!fn) return { results: values };
         const results: unknown[] = [];
         for (const [index, item] of values.entries()) {
+          const state = ownValues(outer);
           state.vars[itemId] = item;
           state.vars[indexId] = index;
           results.push(await fn(state));
@@ -204,14 +229,15 @@ function compile(node: IRNode): Run {
     }
     case "reduce": {
       const initial = compile(node.initial);
-      if (!node.fn || !node.items) return initial;
+      if (!node.fn || !node.items) return async (outer) => initial(ownRun(outer));
       const list = compileItems(node.items);
       const fn = compile(node.fn);
       const { acc: accBinding, item: itemBinding, index: indexBinding } = node;
-      return async (state) => {
-        const values = await list(state);
-        let acc = await initial(state);
+      return async (outer) => {
+        const values = await list(ownRun(outer));
+        let acc = await initial(ownRun(outer));
         for (const [index, item] of values.entries()) {
+          const state = ownValues(outer);
           state.vars[accBinding.id] = acc;
           state.vars[itemBinding.id] = item;
           state.vars[indexBinding.id] = index;

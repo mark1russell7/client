@@ -71,8 +71,13 @@ function pointerComment(pointer: Pointer): string {
   return ` // ${str(pointer)}`;
 }
 
+/** The nodes of the control-flow procedures. */
+const CONTROL_FLOW: ReadonlySet<IRNode["kind"]> = new Set<IRNode["kind"]>(["chain", "parallel", "conditional", "try", "and", "or", "map", "reduce"]);
+
 class Emitter {
   private readonly ts: boolean;
+  /** The task with `failFast` whose calls the emitter writes. `context` is the name of its context, when a call uses it. */
+  private task: { context?: string } | undefined;
 
   readonly diagnostics: Diagnostic[] = [];
   private temps = 0;
@@ -94,9 +99,22 @@ class Emitter {
     return `rt.${name}`;
   }
 
+  /** The name of the context of the calls: a task with `failFast` has a context of its own. */
   ctx(): string {
     this.usesContext = true;
-    return "ctx";
+    return this.task ? (this.task.context ??= this.temp()) : "ctx";
+  }
+
+  /**
+   * The function of a task with `failFast`. Its calls use the context that `rt.parallel` gives, and that
+   * context starts no call after the first error. An older runtime gives no context, so `ctx` is the default.
+   */
+  failFastTask(node: IRNode, indent: string): { readonly source: string; readonly usesTask: boolean } {
+    const task: { context?: string } = {};
+    this.task = task;
+    const expression = this.expr(node, indent);
+    this.task = undefined;
+    return { source: `async (${task.context === undefined ? "" : `${task.context} = ctx`}) => (${expression})`, usesTask: task.context !== undefined };
   }
 
   type(annotation: string): string {
@@ -183,6 +201,16 @@ class Emitter {
 
   /** The expression of a node. `indent` is the indent of the line that holds it. */
   expr(node: IRNode, indent: string): string {
+    if (!CONTROL_FLOW.has(node.kind)) return this.node(node, indent);
+    // The interpreter makes a run of its own for a control-flow procedure: a failed sibling does not stop it
+    const outer = this.task;
+    this.task = undefined;
+    const source = this.node(node, indent);
+    this.task = outer;
+    return source;
+  }
+
+  private node(node: IRNode, indent: string): string {
     const deeper = `${indent}  `;
     switch (node.kind) {
       case "literal":
@@ -229,9 +257,14 @@ class Emitter {
         return this.block(lines, indent, node.pointer, node.implicit ? "implicit chain" : "client.chain");
       }
       case "parallel": {
-        const tasks = node.tasks.map((task) => `async () => (${this.expr(task, deeper)})`);
         const concurrency = node.concurrency === undefined ? "undefined" : String(node.concurrency);
-        return `(await ${this.rt("parallel")}([${tasks.join(", ")}], ${concurrency}, ${node.failFast ? "true" : "false"}))`;
+        if (node.failFast) {
+          const failFastTasks = node.tasks.map((task) => this.failFastTask(task, deeper));
+          const context = failFastTasks.some((task) => task.usesTask) ? ", ctx" : "";
+          return `(await ${this.rt("parallel")}([${failFastTasks.map((task) => task.source).join(", ")}], ${concurrency}, true${context}))`;
+        }
+        const tasks = node.tasks.map((task) => `async () => (${this.expr(task, deeper)})`);
+        return `(await ${this.rt("parallel")}([${tasks.join(", ")}], ${concurrency}, false))`;
       }
       case "conditional": {
         const lines = [
