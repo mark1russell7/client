@@ -92,7 +92,7 @@ describe("a field that takes one value or a list", () => {
     z.object({
       path: z.union([z.string(), z.array(z.string())]).optional(),
       level: z.union([z.enum(["info", "error"]), z.array(z.enum(["info", "error"]))]).optional(),
-      port: z.union([z.number(), z.array(z.number())]).optional(),
+      size: z.union([z.number(), z.array(z.number())]).optional(),
       limit: z.union([z.number(), z.string()]).optional(),
     }),
   );
@@ -106,8 +106,8 @@ describe("a field that takes one value or a list", () => {
     [['--path=["a","b"]', "--path=c"], { path: ["a", "b", "c"] }],
     [["--path=a", '--path=["b"]'], { path: ["a", "b"] }],
     [["--level=info", "--level=error"], { level: ["info", "error"] }],
-    [["--port=1", "--port=2"], { port: [1, 2] }],
-    [["--port=[1,2]"], { port: [1, 2] }],
+    [["--size=1", "--size=2"], { size: [1, 2] }],
+    [["--size=[1,2]"], { size: [1, 2] }],
   ] as const)("gets each value: %j", (argv, input) => {
     const parsed = parse([...argv], store);
     expect(parsed).toMatchObject({ errors: [] });
@@ -125,7 +125,7 @@ describe("a field that takes one value or a list", () => {
   });
 
   it("has a command line for a list", () => {
-    const input = { path: ["a", "b"], port: [1, 2] };
+    const input = { path: ["a", "b"], size: [1, 2] };
     expect(parse(commandLineOf(store, input).slice(1), store).input).toEqual(input);
   });
 });
