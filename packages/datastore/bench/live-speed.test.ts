@@ -9,11 +9,11 @@ import { canonicalHash } from "@mark1russell7/rigor-generators";
 import type { LiveMessage } from "../src/contract/live/format.js";
 import { LIVE_STRATEGIES, type LiveStrategy, type LiveStrategyName } from "../src/contract/live/reader.js";
 import { memoryLiveSource } from "../src/contract/live/source.js";
-import { CASES, GATE_RUNG, parseCase, rateOf, RUNGS, writesFor, writesOf, type CaseKind } from "./live-cases.js";
+import { CASES, GATE_RUNG, isTop, LIMIT_MS, parseCase, rateOf, RUNGS, TOP_RUNGS, writesFor, writesOf, type CaseKind } from "./live-cases.js";
 import { machineMs, openQueries, registryOf, serve, slowed } from "./live-rig.js";
-import { delayRecordCases, delayVerdict, LAWS, LIMIT_MS, liveLaw, type ChildValues, type LiveJob } from "./live-speed.js";
+import { delayRecordCases, delayVerdict, lawData, LAWS, liveLaw, type ChildValues, type LiveJob } from "./live-speed.js";
 import { runGate } from "./run-gate.js";
-import { lawLines, MIN_JOBS, rungValues } from "./runs.js";
+import { dataFaults, lawLines, MIN_JOBS, rungValues } from "./runs.js";
 
 type Values = (id: string, spread: number) => ChildValues;
 
@@ -94,18 +94,40 @@ describe("the capacity laws of live queries", () => {
     return { delays: [(4 + sent / 200) * spread], cpuMsPerSecond: (0.5 + open * 0.01 + sent * 0.05) * spread, bytes: (200_000 + open * 45_000) * spread };
   });
 
-  it("gives each law an interval at each rung, up to 1,000,000 changes a day", () => {
+  it("gives each law an interval at each rung, up to 100,000,000 changes a day", () => {
     for (const item of LAWS.filter(({ strategy }) => strategy === "websocket")) {
       const made = liveLaw(item, jobs, run);
       if ("problems" in made) throw new Error(made.problems.join(" "));
       expect(made.law.id).toBe(`client/live-query/websocket/${item.measure}-by-${item.variable}`);
       const values = rungValues(made.law);
-      expect(values.at(-1)!.load).toBe(item.variable === "changes" ? rateOf(1_000_000) : 1_000);
-      expect(values).toHaveLength(RUNGS.length);
+      expect(values.at(-1)!.load).toBe(item.variable === "changes" ? rateOf(100_000_000) : 1_000);
+      const rungs = item.variable === "changes" ? RUNGS.length + TOP_RUNGS.length : RUNGS.length;
+      expect(values).toHaveLength(rungs);
       for (const { value, low, high } of values) expect(low <= value && value <= high && low > 0).toBe(true);
-      expect(lawLines(made.law)).toHaveLength(RUNGS.length + 1);
+      expect(lawLines(made.law)).toHaveLength(rungs + 1);
     }
   }, 60_000);
+
+  /** This function makes the last job skip a case, as `freshRun` does. */
+  const skips = (id: string, reason: string): LiveJob[] =>
+    jobs.map((job, index) => (index < jobs.length - 1 ? job : { ...job, records: job.records.filter((record) => record.case !== id), skipped: [{ case: id, reason }] }));
+
+  it("leaves a top rung out of each job when one computer is too slow for it, and keeps the reason", () => {
+    const id = "websocket-100000000-100";
+    const data = lawData(skips(id, "a write was 1001 ms late"));
+    expect(data.unrun).toEqual([{ case: id, reasons: ["job 5: a write was 1001 ms late"] }]);
+    expect(data.cases).toEqual(CASES.laws.filter((other) => other !== id));
+    expect(dataFaults(data.cases, data.jobs)).toBeUndefined();
+    const made = liveLaw(LAWS.find(({ strategy, measure, variable }) => strategy === "websocket" && measure === "cpu" && variable === "changes")!, data.jobs, run);
+    if ("problems" in made) throw new Error(made.problems.join(" "));
+    expect(rungValues(made.law).at(-1)!.load).toBe(rateOf(10_000_000));
+  }, 60_000);
+
+  it("still fails for a skip of a different rung", () => {
+    const { cases, jobs: ran, unrun } = lawData(skips("websocket-1000000-100", "took more than 120000 ms"));
+    expect(unrun).toEqual([]);
+    expect(dataFaults(cases, ran)).toMatchObject({ outcome: "block" });
+  });
 
   it("has four laws for each strategy, and refuses a record with no values", () => {
     expect(LAWS).toHaveLength(LIVE_STRATEGIES.length * 4);
@@ -122,6 +144,11 @@ describe("the cases", () => {
     expect(39 / (made.windowMs / 1_000)).toBeCloseTo(100_000 / 86_400);
     expect(canonicalHash(writesFor(id, 39))).toBe(canonicalHash(made));
     expect(made.writes.every(({ at }, n) => at < made.windowMs && at >= (made.writes[n - 1]?.at ?? 0))).toBe(true);
+  });
+
+  it("has the two top rungs for each strategy, and not in the gate", () => {
+    expect(CASES.laws.filter(isTop)).toEqual(LIVE_STRATEGIES.flatMap((strategy) => [`${strategy}-10000000-100`, `${strategy}-100000000-100`]));
+    expect(CASES.gate.filter(isTop)).toEqual([]);
   });
 
   it("refuses an unknown case", () => {

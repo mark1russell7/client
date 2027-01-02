@@ -1349,7 +1349,9 @@ The telemetry:
 The workflow `live-query-delay.yml` measures the delay from a write to the last of 100 open queries that shows it, for each strategy.
 
 - **The gate:** at 1.2 changes a second (100,000 a day), the p99 of the delay is 1 s or less. The poll case reads each 500 ms.
-- **The laws:** `@mark1russell7/capacity` holds the delay and the CPU time over the changes a second. It holds the CPU time and the memory over the open queries. Each law has an interval at each rung, from 10,000 to 1,000,000 changes a day.
+- **The laws:** `@mark1russell7/capacity` holds the delay and the CPU time over the changes a second. It holds the CPU time and the memory over the open queries. Each law has an interval at each rung that it measures.
+- **The rungs:** the changes go from 10,000 to 100,000,000 a day, with 100 open queries. The laws over the open queries use 1,000,000 changes a day.
+- **A rung that does not run:** a computer can be too slow for 10,000,000 or 100,000,000 changes a day. The run then records the reason in `rungs-not-run.json`, and the laws end at the last rung that runs.
 
 A `pollStrategy` with its default wait of 2 s shows a write up to 2 s late. Give it a shorter wait when the page needs one second.
 

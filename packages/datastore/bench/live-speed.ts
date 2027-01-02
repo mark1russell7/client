@@ -14,11 +14,8 @@ import type { Run } from "@mark1russell7/capacity";
 import type { GateRecordCase, PairedTime } from "@mark1russell7/rigor-bench";
 import { quantile, quantileInterval } from "@mark1russell7/rigor-statistics";
 import { LIVE_STRATEGIES, type LiveStrategyName } from "../src/contract/live/reader.js";
-import { BUSY_RUNG, CASES, parseCase, POLL_MS, rateOf, ROWS, USUAL_OPEN } from "./live-cases.js";
+import { BUSY_RUNG, CASES, isTop, LIMIT_MS, parseCase, POLL_MS, rateOf, ROWS, USUAL_OPEN } from "./live-cases.js";
 import { dataFaults, makeLaw, unreadCases, type JobFile, type MadeLaw } from "./runs.js";
-
-/** The longest p99 of the delay, in milliseconds. A person who waits less than one second keeps the thought. */
-export const LIMIT_MS = 1_000;
 
 /** The values that a child gives, in addition to its time. */
 export interface ChildValues {
@@ -93,6 +90,36 @@ export function delayRecordCases({ outcome, readings }: DelayVerdict): GateRecor
 
 /** This function gives a reading of the gate as text. */
 export const delayText = ({ case: id, writes, median, p99, low, high }: DelayReading): string => `${id}: p99 ${p99.toFixed(1)} ms (${low.toFixed(1)} to ${high.toFixed(1)}), median ${median.toFixed(1)} ms, ${writes} writes`;
+
+/** A top rung that does not run on the computers of a run, with the reason of each job that skipped it. */
+export interface UnrunCase {
+  readonly case: string;
+  readonly reasons: readonly string[];
+}
+
+/** The data of the laws: the cases that each job ran, and the top rungs that do not run. */
+export interface LawData {
+  readonly cases: readonly string[];
+  readonly jobs: readonly LiveJob[];
+  readonly unrun: readonly UnrunCase[];
+}
+
+/**
+ * This function takes the top rungs that a job skipped out of a run. Such a rung leaves each job, because the laws need
+ * the same rungs from each computer. A skip of a different case stays, and `dataFaults` finds it.
+ */
+export function lawData(jobs: readonly LiveJob[]): LawData {
+  const unrun = CASES.laws.filter(isTop).flatMap((id) => {
+    const reasons = jobs.flatMap(({ job, skipped }) => skipped.filter((skip) => skip.case === id).map(({ reason }) => `job ${job}: ${reason}`));
+    return reasons.length > 0 ? [{ case: id, reasons }] : [];
+  });
+  const ran = (id: string): boolean => !unrun.some((item) => item.case === id);
+  return {
+    cases: CASES.laws.filter(ran),
+    jobs: jobs.map((job) => ({ ...job, records: job.records.filter((record) => ran(record.case)), skipped: job.skipped.filter((skip) => ran(skip.case)) })),
+    unrun,
+  };
+}
 
 /** The load variables of the laws. */
 const VARIABLES = {

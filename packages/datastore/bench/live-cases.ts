@@ -15,6 +15,15 @@ const DAY_SECONDS = 86_400;
 export const RUNGS = [10_000, 30_000, 100_000, 300_000, 1_000_000] as const;
 export const GATE_RUNG = 100_000;
 
+/**
+ * The two top counts of changes a day of the laws: 116 and 1,157 changes a second. A computer can be too slow for such a
+ * rung. Its child then tells the reason, and the laws end at the last rung that runs.
+ */
+export const TOP_RUNGS = [10_000_000, 100_000_000] as const;
+
+/** The longest p99 of the delay, in milliseconds. A person who waits less than one second keeps the thought. */
+export const LIMIT_MS = 1_000;
+
 /** The counts of open queries of the laws, and the count of a case that has another variable. */
 export const OPEN = [10, 30, 100, 300, 1_000] as const;
 export const USUAL_OPEN = 100;
@@ -50,7 +59,7 @@ export const rateOf = (rung: number): number => rung / DAY_SECONDS;
 export const CASES: Readonly<Record<CaseKind, readonly string[]>> = {
   gate: LIVE_STRATEGIES.map((strategy) => idOf({ strategy, rung: GATE_RUNG, open: USUAL_OPEN })),
   laws: LIVE_STRATEGIES.flatMap((strategy) => [
-    ...RUNGS.map((rung) => idOf({ strategy, rung, open: USUAL_OPEN })),
+    ...[...RUNGS, ...TOP_RUNGS].map((rung) => idOf({ strategy, rung, open: USUAL_OPEN })),
     ...OPEN.filter((open) => open !== USUAL_OPEN).map((open) => idOf({ strategy, rung: BUSY_RUNG, open })),
   ]),
 };
@@ -62,6 +71,9 @@ export function parseCase(id: string): LiveCase {
   const [rung, open] = parts.slice(-2).map(Number);
   return { strategy: parts.slice(0, -2).join("-") as LiveStrategyName, rung: rung!, open: open! };
 }
+
+/** This function tells that a case is at a top rung. */
+export const isTop = (id: string): boolean => (TOP_RUNGS as readonly number[]).includes(parseCase(id).rung);
 
 /** This function gives the count of the writes of a child for a window of at least `seconds`. A slow rung has 3 writes or more. */
 export const writesOf = (rung: number, seconds: number): number => Math.max(3, Math.ceil(rateOf(rung) * seconds));

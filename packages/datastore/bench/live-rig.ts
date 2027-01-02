@@ -122,15 +122,18 @@ export function openQueries(name: LiveStrategyName, target: Target, count: numbe
   return {
     ready: Promise.all(queries.map(({ reader }) => reader.ready)),
     sessions: () => queries.reduce((sum, { reader }) => sum + reader.sessions, 0),
-    delays: (writtenAt) =>
-      writtenAt.map((at, index) => {
-        let last = 0;
-        for (const { seen } of queries) {
-          const shown = seen.find(({ position }) => position > index);
-          if (shown === undefined) return null;
-          last = Math.max(last, shown.at - at);
+    delays: (writtenAt) => {
+      const last: (number | null)[] = writtenAt.map(() => 0);
+      for (const { seen } of queries) {
+        // The positions of a query only grow, so one pass over its changes finds the first one for each write
+        let next = 0;
+        for (const [index, at] of writtenAt.entries()) {
+          while (next < seen.length && seen[next]!.position <= index) next += 1;
+          const before = last[index]!;
+          last[index] = before === null || next === seen.length ? null : Math.max(before, seen[next]!.at - at);
         }
-        return last;
-      }),
+      }
+      return last;
+    },
   };
 }
