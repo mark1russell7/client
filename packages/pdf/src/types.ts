@@ -23,7 +23,7 @@ export const PdfRenderInputSchema: z.ZodType<PdfRenderInput> = z
     html: z.string().optional().describe("The HTML text of the page"),
     file: z.string().min(1).optional().describe("The path of an HTML file"),
     output: z.string().min(1).optional().describe("The path of the PDF file (default: a file in a new temporary folder)"),
-    executable: z.string().min(1).optional().describe("The browser program (default: PDF_BROWSER, CHROME_PATH, then a search)"),
+    executable: z.string().min(1).optional().describe("The browser program (default: BROWSER_PROGRAM, PDF_BROWSER, CHROME_PATH, then a search)"),
     args: z.array(z.string()).optional().describe("More flags for the browser, for example --no-sandbox"),
     timeout: z.number().int().positive().optional().describe("The time limit, in milliseconds (default: 60000)"),
   })

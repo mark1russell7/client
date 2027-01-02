@@ -116,6 +116,8 @@ describe("a browser session", () => {
     await withBrowserSession(options(launcher), async (session) => {
       await expect(session.printPdf({ url: "--disable-web-security" }, join(dir, "a.pdf"))).rejects.toThrow(/printPdf needs an http, https or file address/);
       await expect(session.printPdf({ url: "javascript:alert(1)" }, join(dir, "a.pdf"))).rejects.toThrow(/printPdf needs an http, https or file address/);
+      // The text of the error has no address, because its query can have a secret
+      await expect(session.printPdf({ url: "ws://example.com/a?token=abc" }, join(dir, "a.pdf"))).rejects.toThrow(/^printPdf needs an http, https or file address, not an address with ws:$/);
       await expect(session.printPdf({ html: "x", url: "https://example.com/" } as never, join(dir, "a.pdf"))).rejects.toThrow(/one of url, html and file/);
     });
     expect(browsers[0]!.methods()).not.toContain("Target.createTarget");

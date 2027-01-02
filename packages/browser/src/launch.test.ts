@@ -144,7 +144,8 @@ describe("launchChromium", () => {
     const chromium = fakeChromium([]);
     const failed = (await launchChromium(chromium, { ...host(true), launch }).catch((reason: unknown) => reason)) as BrowserLaunchError;
     expect(chromium.calls).toHaveLength(1);
-    expect(failed.facts.failures.map(({ source }) => source)).toEqual(["requested"]);
+    expect(failed.facts.failures).toMatchObject([{ source: "bundled", requested: true }]);
+    expect(failed.message).toContain("The requested browser did not start");
   });
 
   it("gives the same error on a computer with no browser and no folder", async () => {
@@ -154,6 +155,7 @@ describe("launchChromium", () => {
     const error = (await launchChromium(chromium, { ...host(false), env: {} }).catch((reason: unknown) => reason)) as BrowserLaunchError;
     expect(error.message).toContain("Playwright wants: an unknown build.\nInstalled builds in an unknown folder: none.\nSystem browser: none found.");
     expect(error.facts.failures.map((failure) => failure.source)).toEqual(["bundled"]);
+    expect(error.facts.failures[0]).not.toHaveProperty("requested");
     expect(error.cause).toBe(error.facts.failures[0]!.error);
   });
 

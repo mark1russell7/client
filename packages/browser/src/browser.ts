@@ -53,6 +53,12 @@ export interface FindBrowserOptions {
    * file that this process can start. A folder is not a program.
    */
   readonly exists?: ((path: string) => boolean) | undefined;
+  /**
+   * The function that gives the true path of a file.
+   *
+   * @deprecated Only `findBrowsers` reads it: use `FindBrowsersOptions`. The version 1.0.0, or the first version after 2027-12-31, removes it here.
+   */
+  readonly realPath?: ((path: string) => string) | undefined;
 }
 
 /** The options of `findBrowsers`. */
@@ -122,7 +128,7 @@ export function findBrowser(options: FindBrowserOptions = {}): string | undefine
  * This function finds Microsoft Edge, in the install folders and on the `PATH`. It is `findBrowser` with `only: ["edge"]`, so
  * it ignores the variables that name a program. It gives `undefined` on a computer with no Edge.
  */
-export function findEdge(options: Omit<FindBrowserOptions, "executable" | "only"> = {}): string | undefined {
+export function findEdge(options: Omit<FindBrowserOptions, "executable" | "only" | "realPath"> = {}): string | undefined {
   return findBrowser({ env: options.env, platform: options.platform, exists: options.exists, only: ["edge"] });
 }
 

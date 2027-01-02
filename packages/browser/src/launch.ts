@@ -116,11 +116,10 @@ export interface LaunchChromiumOptions<LaunchOptions extends object> extends Fin
 
 /** One browser that did not start. */
 export interface LaunchFailure {
-  /**
-   * The origin of the browser. `bundled` is the build of Playwright, and `requested` is the browser that `channel` or
-   * `executablePath` of the launch options names. `system` is a browser that `findBrowsers` found.
-   */
-  readonly source: "bundled" | "requested" | "system";
+  /** The try: `bundled` is the first one, with the launch options of the caller. `system` is a browser that `findBrowsers` found. */
+  readonly source: "bundled" | "system";
+  /** `true` when `channel` or `executablePath` of the launch options names the browser of the first try. */
+  readonly requested?: boolean | undefined;
   /** The path of a system browser. */
   readonly program?: string | undefined;
   readonly error: unknown;
@@ -137,7 +136,7 @@ export interface BrowserLaunchFacts {
   /** The path of the first system browser, or `undefined` when the search found none. */
   readonly system: string | undefined;
   /** The path of each system browser, in the order of the search. */
-  readonly systems: readonly string[];
+  readonly systems?: readonly string[] | undefined;
   /** Each browser that did not start, in order. */
   readonly failures: readonly LaunchFailure[];
 }
@@ -148,14 +147,18 @@ function causeLine(error: unknown): string {
   return lines.find((line) => line.includes("[err]")) ?? lines.find((line) => line !== "") ?? "no message";
 }
 
+/** This function gives the name of the origin of a browser, for the error and for the signals. */
+const originOf = ({ source, requested }: Pick<LaunchFailure, "source" | "requested">): string => (requested === true ? "requested" : source);
+
 function launchMessage(facts: BrowserLaunchFacts): string {
+  const systems = facts.systems ?? (facts.system === undefined ? [] : [facts.system]);
   const builds = facts.installed.map((build) => build.folder).join(", ");
   return [
     "No Chromium browser started.",
     `Playwright wants: ${facts.wanted ?? "an unknown build"}.`,
     `Installed builds in ${facts.folder ?? "an unknown folder"}: ${builds === "" ? "none" : builds}.`,
-    `System browser: ${facts.systems.length === 0 ? "none found" : facts.systems.join(", ")}.`,
-    ...facts.failures.map(({ source, program, error }) => `The ${source} browser ${program === undefined ? "" : `${program} `}did not start: ${causeLine(error)}`),
+    `System browser: ${systems.length === 0 ? "none found" : systems.join(", ")}.`,
+    ...facts.failures.map((failure) => `The ${originOf(failure)} browser ${failure.program === undefined ? "" : `${failure.program} `}did not start: ${causeLine(failure.error)}`),
   ].join("\n");
 }
 
@@ -219,18 +222,18 @@ export async function launchChromium<LaunchOptions extends object, Browser>(
   const span = trace.getTracer(BROWSER_TRACER_NAME).startSpan("browser launch", { kind: SpanKind.INTERNAL });
   const failures: LaunchFailure[] = [];
   const fallBack = (failure: LaunchFailure): void => {
-    span.addEvent(LAUNCH_FALLBACK_EVENT, { [LAUNCH_SPAN_ATTRIBUTES.source]: failure.source, [LAUNCH_SPAN_ATTRIBUTES.errorType]: errorType(failure.error) });
+    span.addEvent(LAUNCH_FALLBACK_EVENT, { [LAUNCH_SPAN_ATTRIBUTES.source]: originOf(failure), [LAUNCH_SPAN_ATTRIBUTES.errorType]: errorType(failure.error) });
     attempt(() => options.onFallback?.(failure));
   };
   const requested = requestedBrowser(options.launch);
-  const first = requested === undefined ? "bundled" : "requested";
+  const first = { source: "bundled", ...(requested === undefined ? {} : { requested: true }) } as const;
   try {
     try {
       const browser = await chromium.launch(options.launch);
-      span.setAttributes({ [LAUNCH_SPAN_ATTRIBUTES.source]: first, [LAUNCH_SPAN_ATTRIBUTES.attempts]: 1 });
+      span.setAttributes({ [LAUNCH_SPAN_ATTRIBUTES.source]: originOf(first), [LAUNCH_SPAN_ATTRIBUTES.attempts]: 1 });
       return browser;
     } catch (error) {
-      failures.push({ source: first, error });
+      failures.push({ ...first, error });
     }
     const systems = findBrowsers(options);
     for (const program of systems) {

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { fakeLauncher, PNG } from "../test/fake-cdp.js";
 import { scratch } from "../test/scratch.js";
 import { pipeLauncher, type BrowserLauncher } from "./cdp.js";
+import type { BrowserError } from "./errors.js";
 import { renderPdf } from "./pdf.js";
 import type { CommandRunner, HeadlessOptions, RenderResult } from "./run.js";
 import { renderScreenshot } from "./screenshot.js";
@@ -107,6 +108,15 @@ describe.each(PATHS)("a render of a $name", ({ kind, wire }) => {
     for (const program of [FIRST, SECOND]) expect(error.message).toContain(`${program}: `);
     expect(tried).toEqual([FIRST, SECOND]);
     expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("names the two browsers when the second one makes a bad file", async () => {
+    const { options } = wire(kind, (program) => (program === FIRST ? { exit: 0 } : "bad"));
+    const error = (await kind.render({ html: "x", folder: scratch(), ...HOST, ...options }).catch((caught: unknown) => caught)) as BrowserError;
+    expect(error.message).toContain(`${FIRST}: `);
+    expect(error.message).toContain(`${SECOND}: `);
+    expect(error.code).toBe((error.cause as BrowserError).code);
+    expect(["BAD_FILE", "NO_FILE"]).toContain(error.code);
   });
 
   it("starts no other browser for a browser that the caller names", async () => {

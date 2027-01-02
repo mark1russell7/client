@@ -4,7 +4,7 @@
  */
 
 import type { Clock } from "@mark1russell7/algebra/clock";
-import type { CdpConnection, CdpListener } from "./cdp.js";
+import { CdpError, type CdpConnection, type CdpListener } from "./cdp.js";
 import { addressText, BrowserError } from "./errors.js";
 import type { PageFacts } from "./run.js";
 
@@ -151,17 +151,24 @@ export class PageTab {
     return this.#errors.length === 0 ? {} : { pageErrors: [...this.#errors] };
   }
 
-  /** This function reads the expression again and again until its value is true. */
-  async #ready(expression: string, address: string): Promise<void> {
+  /**
+   * This function reads the expression again and again until its value is true. An error of the expression, and a navigation that
+   * ends the read, mean that the page is not ready. Only the compiler tells that the text is not an expression. The run of a correct
+   * expression can also throw a `SyntaxError`, for example from `JSON.parse`.
+   */
+  async #ready(text: string, address: string): Promise<void> {
     const closed = `The page ${address} closed before waitFor was true`;
+    const expression = `(async () => Boolean(await (${text}\n)))()`;
+    const call = async (method: string, params: Record<string, unknown>) =>
+      (await this.wait(this.send(method, params), closed)) as { result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string } } };
+    const { exceptionDetails: fault } = await call("Runtime.compileScript", { expression, sourceURL: "", persistScript: false });
+    if (fault !== undefined) throw new Error(`The option waitFor is not an expression: ${fault.exception?.description ?? "SyntaxError"}`);
     for (;;) {
-      const read = this.send("Runtime.evaluate", { expression: `(async () => Boolean(await (${expression}\n)))()`, awaitPromise: true, returnByValue: true });
-      const { result, exceptionDetails } = (await this.wait(read, closed)) as {
-        result?: { value?: unknown };
-        exceptionDetails?: { exception?: { className?: string; description?: string } };
-      };
-      if (exceptionDetails === undefined && result?.value === true) return;
-      if (exceptionDetails?.exception?.className === "SyntaxError") throw new Error(`The option waitFor is not an expression: ${exceptionDetails.exception.description ?? "SyntaxError"}`);
+      const read = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }).catch((error: unknown) => {
+        if (error instanceof CdpError) return undefined;
+        throw error;
+      });
+      if (read !== undefined && read.exceptionDetails === undefined && read.result?.value === true) return;
       await this.wait(this.#pause(WAIT_FOR_STEP_MS).ended, closed);
     }
   }

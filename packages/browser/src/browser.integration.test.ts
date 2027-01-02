@@ -210,7 +210,8 @@ describe.skipIf(browser === undefined)("a page of a server with a real browser",
     expect(hosts).toEqual([]);
   }, 120_000);
 
-  it("prints 4 pages in a session in less time than 4 renders, each with a browser of its own", async () => {
+  // The load of a shared computer changes the times, so this test runs in CI only
+  it.skipIf(process.env["CI"] === undefined)("prints 4 pages in a session in less time than 4 renders, each with a browser of its own", async () => {
     const folder = scratch();
     const html = "<h1>Page</h1>";
     const timeOf = async (work: () => Promise<unknown>): Promise<number> => {
@@ -219,15 +220,23 @@ describe.skipIf(browser === undefined)("a page of a server with a real browser",
       return performance.now() - started;
     };
     const names = ["1.pdf", "2.pdf", "3.pdf", "4.pdf"].map((name) => join(folder, name));
-    const renders = await timeOf(async () => {
-      for (const output of names) await renderPdf({ html, output, args: extra, timeout: 60_000 });
-    });
-    const session = await timeOf(() =>
-      withBrowserSession({ args: extra, timeout: 60_000 }, async (open) => {
-        for (const output of names) await open.printPdf({ html }, output);
-      }),
-    );
-    expect(session).toBeLessThan(renders);
+    const [renders, sessions]: [number[], number[]] = [[], []];
+    // The least time of three turns has the least noise
+    for (let turn = 0; turn < 3; turn += 1) {
+      renders.push(
+        await timeOf(async () => {
+          for (const output of names) await renderPdf({ html, output, args: extra, timeout: 60_000 });
+        }),
+      );
+      sessions.push(
+        await timeOf(() =>
+          withBrowserSession({ args: extra, timeout: 60_000 }, async (open) => {
+            for (const output of names) await open.printPdf({ html }, output);
+          }),
+        ),
+      );
+    }
+    expect(Math.min(...sessions)).toBeLessThan(Math.min(...renders));
   }, 120_000);
 });
 

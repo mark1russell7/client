@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
@@ -36,7 +36,7 @@ function falseBrowser(status: (url: string) => number | null, paint: (type: "png
             seen.waits.push(timeout);
             throw new Error("the page is not idle");
           },
-          screenshot: async ({ type }) => Buffer.from(paint(type)),
+          screenshot: async ({ path, type }) => writeFileSync(path, paint(type)),
         }),
         close: async () => void seen.openContexts--,
       };
@@ -158,6 +158,13 @@ describe("takeShots", () => {
     const pages = ["/guide/?a=/b#part", "guide/", "https://other.example/x?y"];
     await takeShots(pages.map((page, index) => shot(`s${index}`, { page })), { site: "https://example.com/docs/", launch });
     expect(seen.pages).toEqual(["https://example.com/docs/guide/?a=/b#part", "https://example.com/docs/guide/", "https://other.example/x?y"]);
+  });
+
+  it("keeps the host of a page that names one, and takes the pages of a folder", async () => {
+    const { seen, launch } = falseBrowser(() => 200);
+    await takeShots([shot("a", { page: "//other.example/x" })], { site: SITE, launch });
+    await takeShots([shot("b", { page: "index.html?q#part" })], { site: "file:///srv/site/", launch });
+    expect(seen.pages).toEqual([`${new URL(SITE).protocol}//other.example/x`, "file:///srv/site/index.html?q#part"]);
   });
 
   it("gives the result when the callback throws and when a close throws, and records each one on the span", async () => {

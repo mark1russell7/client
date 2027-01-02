@@ -6,14 +6,15 @@
  * open, and for a page whose status matters. It is also for a script that has a browser of Playwright.
  */
 
-import { mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { mkdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { writeFileAtomic } from "@mark1russell7/files/atomic";
 import { joinUrlPath } from "@mark1russell7/files/url-path";
 import { errorMessage } from "@mark1russell7/text";
 import { SpanKind, SpanStatusCode, context, trace, type Context, type Span } from "@opentelemetry/api";
+import { withTemporaryFolder } from "./files.js";
 import { watchNetwork, type NetworkWatch, type QuietPage, type StreamRule } from "./network.js";
-import { screenshotFormatOf } from "./screenshot-format.js";
+import { SCREENSHOT_EXTENSIONS, screenshotFormatOf } from "./screenshot-format.js";
 import { BROWSER_TRACER_NAME, errorType } from "./signals.js";
 
 /** The names of the attributes of the spans of `takeShots`. No span has an address, a path or an error text. */
@@ -62,8 +63,8 @@ export interface ShotPage {
   /** The listener of the requests. A plan with `isStream` needs it. */
   readonly on?: QuietPage["on"];
   readonly off?: QuietPage["off"];
-  /** This method gives the bytes of the picture. */
-  screenshot(options: { type: "png" | "jpeg"; animations: "disabled" }): Promise<Uint8Array>;
+  /** This method writes the picture to `path` in the format `type`. */
+  screenshot(options: { path: string; type: "png" | "jpeg"; animations: "disabled" }): Promise<unknown>;
 }
 
 /** The part of a browser of Playwright that a shot uses. */
@@ -132,14 +133,17 @@ function shotFormatOf({ file }: PageShot): "png" | "jpeg" {
   return format;
 }
 
-/** This function gives the address of a page of the site. The path of the site comes before the path of the page. */
+/**
+ * This function gives the address of a page of the site. The path of the site comes before the path of the page. A page with its own
+ * host, for example `//other.example/x`, keeps that host.
+ */
 function shotUrl(page: string, site: string): string {
   if (URL.canParse(page)) return page;
-  const base = new URL(site);
-  // The URL class reads the query and the fragment, and it encodes the path
-  const { pathname, search, hash } = new URL(page, base.origin);
-  const url = new URL(base.origin);
-  url.pathname = joinUrlPath(base.pathname, pathname);
+  const url = new URL(site);
+  if (/^[\\/]{2}/.test(page)) return new URL(page, url).href;
+  // The URL class reads the query and the fragment, and it encodes the path. The host of this address is not in the result
+  const { pathname, search, hash } = new URL(page, "http://page.invalid");
+  url.pathname = joinUrlPath(url.pathname, pathname);
   url.search = search;
   url.hash = hash;
   return url.href;
@@ -169,10 +173,15 @@ async function takeShot(span: Span, browser: ShotBrowser, shot: PageShot, option
     const idleMs = options.idleMs ?? SHOT_IDLE_MS;
     if (network === undefined) await page.waitForLoadState("networkidle", { timeout: idleMs }).catch(() => undefined);
     else await network.quiet(idleMs);
-    const bytes = await page.screenshot({ type: shotFormatOf(shot), animations: "disabled" });
-    await mkdir(dirname(shot.file), { recursive: true });
-    // The temporary name is unique, so two plans can write the same file at the same time
-    await writeFileAtomic(shot.file, bytes, { fsync: false });
+    const type = shotFormatOf(shot);
+    // Each shot has its own temporary folder, so two plans can write the same file at the same time
+    await withTemporaryFolder("procedures-shot-", undefined, async (folder) => {
+      const path = join(folder, `shot${SCREENSHOT_EXTENSIONS[type]}`);
+      await page.screenshot({ path, type, animations: "disabled" });
+      const bytes = await readFile(path);
+      await mkdir(dirname(shot.file), { recursive: true });
+      await writeFileAtomic(shot.file, bytes, { fsync: false });
+    });
     return undefined;
   } catch (error) {
     if (error instanceof NoListenerError) throw error;

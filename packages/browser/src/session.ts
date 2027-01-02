@@ -3,7 +3,7 @@
  * target (a tab) over the Chrome DevTools Protocol, and the target closes after its file. Thus a
  * print of 143 pages starts one browser, not 143 browsers.
  *
- * Each page has its own cookies, storage and cache, in a browser context of its own, unless the session has `sharedStorage`.
+ * With `sharedStorage: false`, each page has its own cookies, storage and cache, in a browser context of its own.
  *
  * The session prints a PDF file with no header and no footer, with the page size of the CSS and with the backgrounds. Options
  * change these settings. The session can also take a screenshot.
@@ -61,8 +61,9 @@ export interface BrowserSessionOptions extends FindBrowserOptions, HostPolicyOpt
   /** The folder that gets the temporary folder of the profile. The default is the temporary folder of the system. */
   readonly folder?: string | undefined;
   /**
-   * When true, all the pages use the one profile of the session, so a page sees the cookies and the storage of an earlier page. Use
-   * it for a login that the next pages need. The default is false: each page has a browser context of its own.
+   * With `false`, each page has its own cookies and its own storage, in a browser context of its own. With `true`, all the pages use
+   * the one profile of the session, so a page sees the login of an earlier page. The default is `true`. A later version with
+   * a break changes it to `false`, so give the value that the work needs.
    */
   readonly sharedStorage?: boolean | undefined;
   /** The function that starts the browser (default: a start with `--remote-debugging-pipe`). The tests give their own. */
@@ -224,7 +225,7 @@ class Session implements BrowserSession {
     this.#scale = deviceScale(options.args ?? []);
     this.#signal = options.signal;
     this.#clock = options.clock ?? realClock;
-    this.#sharedStorage = options.sharedStorage === true;
+    this.#sharedStorage = options.sharedStorage ?? true;
     const launch = options.launcher ?? pipeLauncher;
     const transport = launch(browser, sessionArgs(join(work, "profile"), [...gate.args, ...(options.args ?? [])]));
     this.#connection = new CdpConnection(transport);

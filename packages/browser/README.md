@@ -90,7 +90,7 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 
 - `openBrowserSession(options)` starts the browser, and gives the session. `withBrowserSession(options, use)` also closes the session after `use`, also when `use` throws.
 - The options are those of the table [The options of each render](#the-options-of-each-render), without `output` and `runner`. The search of the browser is the search of `findBrowser`.
-- Each page has its own cookies and its own storage, as a private window. With `sharedStorage: true`, the pages share them, for example after a login.
+- With `sharedStorage: false`, each page has its own cookies and its own storage, as a private window. The default is `true`: the pages share them, for example after a login. A later version changes the default to `false`, so give the value that the work needs.
 - `session.printPdf(source, output, options)` prints one page. The source is `{ file }`, `{ html }` or `{ url }`. The address of `url` starts with `http:`, `https:` or `file:`.
 - The print has the settings and the options of `renderPdf`.
 - The PDF file comes as a stream in parts of 1 MB, so a large file does not make one large message.
@@ -161,7 +161,7 @@ The second step waits for the end of the browser, at most 5 seconds. Then it sto
 
 ### The errors
 
-Each error of a render, of a session and of a connection is a `BrowserError` with a `code`:
+An error of the browser, of the page or of its file is a `BrowserError` with a `code`:
 
 | Code | What occurred |
 |---|---|
@@ -176,6 +176,8 @@ Each error of a render, of a session and of a connection is a `BrowserError` wit
 | `BAD_STATUS` | The server gave a status that is not a success, and `answer` is `"ok"`. |
 | `POLICY_BYPASSED` | No request went through the policy proxy. |
 | `CLOSED` | The session, the page or the connection is closed. |
+
+A wrong option gives a plain `Error` or a `RangeError` with no code. A call that the browser refuses gives a `CdpError` with the number of the protocol.
 
 The text of an error has the origin and the path of a page, and not its query, because a query can have a secret. The field `address` has the full address. The field is not enumerable, so a log of the error does not print it.
 
@@ -265,9 +267,9 @@ const browser = await launchChromium(chromium, { launch: { headless: true } });
 
 1. The helper starts the bundled build of Playwright.
 2. When that build does not start, the helper tries each browser that `findBrowsers` gives, in order.
-3. When no browser starts, it throws a `BrowserLaunchError`. The message names the wanted build, each installed build and the system browsers. The field `facts` has the same data, and the cause is an `AggregateError` with each failure.
+3. When no browser starts, it throws a `BrowserLaunchError`. The message names the wanted build, each installed build and the system browsers. The field `facts` has the same data, and the cause of two or more failures is an `AggregateError`.
 
-With `channel` or `executablePath` in `launch`, the first try is the browser of the caller, and its source is `requested`. The function `onFallback` gets each start that failed.
+With `channel` or `executablePath` in `launch`, the first try is the browser of the caller, and its failure has `requested: true`. The function `onFallback` gets each start that failed.
 
 `chromiumBuilds(names)` gives the Chromium builds of a folder listing. `playwrightBrowsersFolder(options)` gives the folder of the builds. With an SDK of OpenTelemetry, each launch is one span, `browser launch`. The span names the browser that started, and it has no path. Each failed start is one event of the span, `browser.launch.fallback`.
 

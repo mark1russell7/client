@@ -51,7 +51,9 @@ export interface FakeSettings {
   /** The errors of the scripts of each page. */
   exceptions?: readonly string[];
   /** The result of each read of an expression: a value, or the class of an error. The argument counts the reads. */
-  evaluate?: (read: number, expression: string) => { readonly value: unknown } | { readonly error: string };
+  evaluate?: (read: number, expression: string) => { readonly value: unknown } | { readonly error: string } | { readonly refused: string };
+  /** The text of the syntax error that the compiler of the browser gives for each expression. */
+  badSyntax?: string;
   /** When true, the virtual time of the page does not end. */
   noBudgetEnd?: boolean;
   /** When true, the load event comes before the answer of Page.navigate. */
@@ -264,10 +266,15 @@ export class FakeBrowser implements CdpTransport {
         this.#afterDialog = undefined;
         return then?.();
       }
+      case "Runtime.compileScript": {
+        const description = this.settings.badSyntax;
+        return this.#reply(id, description === undefined ? {} : { exceptionDetails: { text: "Uncaught", exception: { className: "SyntaxError", description } } }, sessionId);
+      }
       case "Runtime.evaluate": {
         const expression = String(params["expression"]);
         if (expression === "0") return this.#reply(id, { result: { type: "number", value: 0 } }, sessionId);
         const read = this.settings.evaluate?.(++this.#reads, expression) ?? { value: true };
+        if ("refused" in read) return this.#refuse(id, read.refused);
         if ("value" in read) return this.#reply(id, { result: { type: typeof read.value, value: read.value } }, sessionId);
         return this.#reply(id, { result: { type: "object", subtype: "error" }, exceptionDetails: { text: "Uncaught", exception: { className: read.error, description: `${read.error}: made up` } } }, sessionId);
       }

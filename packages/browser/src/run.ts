@@ -143,9 +143,11 @@ async function renderWithNext(render: HeadlessRender, source: PageSource, option
     try {
       return { ...(await renderOnce(render, source, options, next, output)), noFileFrom: first };
     } catch (second) {
-      if (!madeNoFile(second)) throw second;
-      countNoFile(render);
-      throw new BrowserError(second.code, `Two browsers made no good ${render.noun}.\n${first}: ${error.message}\n${next}: ${second.message}`, { cause: second });
+      if (madeNoFile(second)) countNoFile(render);
+      // A cancel is not a fault of a browser
+      if (!(second instanceof BrowserError) || second.code === "CANCELLED") throw second;
+      const text = `Two browsers made no good ${render.noun}.\n${first}: ${error.message}\n${next}: ${second.message}`;
+      throw new BrowserError(second.code, text, { cause: second, address: second.address });
     }
   }
 }

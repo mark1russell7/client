@@ -12,9 +12,11 @@ export type PageSource = { readonly url: string } | { readonly html: string } | 
 /** The schemes of an address that the browser can load. */
 const PAGE_SCHEMES: ReadonlySet<string> = new Set(["http:", "https:", "file:"]);
 
-/** This function throws when `url` is not an `http`, `https` or `file` address. The error names `caller`. */
+/** This function throws when `url` is not an `http`, `https` or `file` address. The error names `caller` and the scheme only, because an address can have a secret. */
 function checkPageUrl(url: string, caller: string): void {
-  if (!PAGE_SCHEMES.has(URL.canParse(url) ? new URL(url).protocol : "")) throw new Error(`${caller} needs an http, https or file address, not "${url}"`);
+  const scheme = URL.canParse(url) ? new URL(url).protocol : undefined;
+  if (scheme !== undefined && PAGE_SCHEMES.has(scheme)) return;
+  throw new Error(`${caller} needs an http, https or file address, not ${scheme === undefined ? "a text with no scheme" : `an address with ${scheme}`}`);
 }
 
 /**

@@ -127,8 +127,17 @@ describe("the option waitFor", () => {
     expect(methods.lastIndexOf("Runtime.evaluate")).toBeLessThan(methods.indexOf("Page.printToPDF"));
   });
 
-  it("ends the print at once for a syntax error, and at the time limit for a value that stays false", async () => {
-    await expect(print({ evaluate: () => ({ error: "SyntaxError" }) }, { waitFor: "a b" })).rejects.toThrow("The option waitFor is not an expression: SyntaxError: made up");
+  it("reads the expression again after a SyntaxError of its run, and after a navigation ends the read", async () => {
+    // JSON.parse of a text that is not complete throws a SyntaxError, though the expression is correct
+    const reads = [{ error: "SyntaxError" }, { refused: "Inspected target navigated or closed" }, { value: true }] as const;
+    const { fake } = await print({ evaluate: (read) => reads[read - 1]! }, { waitFor: "JSON.parse(state.textContent).ready" });
+    expect(fake.methods().filter((method) => method === "Runtime.evaluate").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("ends the print at once for a text that is not an expression, and at the time limit for a value that stays false", async () => {
+    const evaluate = vi.fn(() => ({ value: true }));
+    await expect(print({ badSyntax: "SyntaxError: Unexpected identifier 'b'", evaluate }, { waitFor: "a b" })).rejects.toThrow("The option waitFor is not an expression: SyntaxError: Unexpected identifier 'b'");
+    expect(evaluate).not.toHaveBeenCalled();
     await expect(print({ evaluate: () => ({ value: false }) }, { waitFor: "false", timeout: 150 })).rejects.toMatchObject({ code: "TIMEOUT" });
   });
 });
@@ -155,14 +164,14 @@ describe("the storage of the pages", () => {
   };
 
   it("gives each page a browser context of its own, and disposes it", async () => {
-    const { fake } = await inSession({}, two);
+    const { fake } = await inSession({}, two, { sharedStorage: false });
     expect(new Set(contexts(fake)).size).toBe(2);
     expect(contexts(fake)).not.toContain(undefined);
     expect([fake.contexts.size, fake.targets.size]).toEqual([0, 0]);
   });
 
-  it("uses the one profile of the session with sharedStorage, and closes each target", async () => {
-    const { fake } = await inSession({}, two, { sharedStorage: true });
+  it.each([{ sharedStorage: true }, {}])("uses the one profile of the session with %j, and closes each target", async (options) => {
+    const { fake } = await inSession({}, two, options);
     expect(contexts(fake)).toEqual([undefined, undefined]);
     expect(fake.methods()).not.toContain("Target.createBrowserContext");
     expect(fake.targets.size).toBe(0);

@@ -275,7 +275,7 @@ export interface BrowserLaunchFacts {
     readonly folder: string | undefined;
     readonly installed: readonly ChromiumBuild[];
     readonly system: string | undefined;
-    readonly systems: readonly string[];
+    readonly systems?: readonly string[] | undefined;
     readonly failures: readonly LaunchFailure[];
 }
 
@@ -383,6 +383,7 @@ export interface FindBrowserOptions {
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
     readonly platform?: NodeJS.Platform | undefined;
     readonly exists?: ((path: string) => boolean) | undefined;
+    readonly realPath?: ((path: string) => string) | undefined;
 }
 
 ### .#FindBrowsersOptions
@@ -426,7 +427,8 @@ export interface LaunchChromiumOptions<LaunchOptions extends object> extends Fin
 
 ### .#LaunchFailure
 export interface LaunchFailure {
-    readonly source: "bundled" | "requested" | "system";
+    readonly source: "bundled" | "system";
+    readonly requested?: boolean | undefined;
     readonly program?: string | undefined;
     readonly error: unknown;
 }
@@ -681,9 +683,10 @@ export interface ShotPage {
     readonly on?: QuietPage["on"];
     readonly off?: QuietPage["off"];
     screenshot(options: {
+        path: string;
         type: "png" | "jpeg";
         animations: "disabled";
-    }): Promise<Uint8Array>;
+    }): Promise<unknown>;
 }
 
 ### .#ShotsResult
@@ -742,7 +745,7 @@ export declare function findBrowser(options?: FindBrowserOptions): string | unde
 export declare function findBrowsers(options?: FindBrowsersOptions): string[];
 
 ### .#findEdge
-export declare function findEdge(options?: Omit<FindBrowserOptions, "executable" | "only">): string | undefined;
+export declare function findEdge(options?: Omit<FindBrowserOptions, "executable" | "only" | "realPath">): string | undefined;
 
 ### .#isImageFile
 export declare function isImageFile(path: string, format: ScreenshotFormat): boolean;
