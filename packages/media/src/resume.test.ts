@@ -107,12 +107,14 @@ function handClock(): Clock & { readonly waits: { ms: number; run: () => void }[
     waits,
     now: () => 0,
     after(ms, run) {
-      const wait = { ms, run };
-      waits.push(wait);
-      return () => {
+      const forget = (): void => {
         const at = waits.indexOf(wait);
         if (at >= 0) waits.splice(at, 1);
       };
+      // A timer that ran waits no more
+      const wait = { ms, run: () => (forget(), run()) };
+      waits.push(wait);
+      return forget;
     },
   };
 }
@@ -300,6 +302,80 @@ describe("uploadKept and resumeUploads", () => {
   });
 });
 
+describe("the record of an open upload", () => {
+  for (const kind of ["memory", "indexeddb", "a journal with no update"]) {
+    it(`does not come back after a sign-out (${kind})`, async () => {
+      const { update: _update, ...simple } = memoryUploadJournal();
+      const journal = kind === "memory" ? memoryUploadJournal() : kind === "indexeddb" ? indexedDbUploadJournal({ indexedDB: new IDBFactory() }) : simple;
+      const server = host();
+      // The sign-out comes while the store has the put, and this host gives no signal
+      let during: number | undefined;
+      let before: number | undefined;
+      server.state.gate = async (procedure) => {
+        if (procedure === "chunk") during = (await journal.list()).length;
+        if (procedure !== "put") return;
+        before = (await journal.list()).length;
+        await journal.clear();
+      };
+      const photo = bytesOf(100, 30);
+      await uploadKept(server.call, { journal, name: "shelf", document: documentWith(photo), files: filesOf(photo) });
+      expect(before).toBe(1);
+      expect(during).toBe(0);
+    });
+  }
+
+  it("is not written by an upload that starts after the stop", async () => {
+    const journal = memoryUploadJournal();
+    const photo = bytesOf(100, 31);
+    const upload = { journal, name: "shelf", document: documentWith(photo), files: filesOf(photo) };
+    await expect(uploadKept(host().call, { ...upload, signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
+    expect(await journal.list()).toEqual([]);
+  });
+
+  it("gives its token to a new start with the same name", async () => {
+    const server = host();
+    const journal = memoryUploadJournal();
+    const photo = bytesOf(300, 32);
+    const upload = { journal, name: "shelf", document: documentWith(photo), files: filesOf(photo), chunkBytes: 100, tries: 1 };
+    let down = true;
+    server.state.gate = (procedure) => {
+      if (down && procedure === "chunk" && server.chunks.length === 1) throw new Error("cut");
+    };
+    await expect(uploadKept(server.call, upload)).rejects.toMatchObject({ code: "TOO_MANY_TRIES" });
+    const [open] = await journal.list();
+    down = false;
+    expect(await uploadKept(server.call, upload)).toMatchObject({ token: open!.token, sentBytes: 200, kept: true });
+    expect(await server.stored(sha256Hex(photo))).toEqual(photo);
+    expect(await journal.list()).toEqual([]);
+  });
+
+  it("stays when a new start has another token", async () => {
+    const server = host();
+    const journal = memoryUploadJournal();
+    const open = openUpload();
+    await journal.put(open);
+    const other = { journal, name: open.name, document: open.document, files: open.files, token: createOwnerToken() };
+    const refused = await uploadKept(server.call, other).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ code: "OPEN_UPLOAD" });
+    expect(String(refused)).not.toContain(open.token);
+    expect(await journal.list()).toEqual([open]);
+    expect(server.calls).toEqual([]);
+    expect(await uploadKept(server.call, { ...other, token: open.token })).toMatchObject({ token: open.token });
+  });
+
+  it("frees the lock of an upload that stopped with no answer", async () => {
+    const server = host();
+    const journal = memoryUploadJournal();
+    const photo = bytesOf(100, 33);
+    const upload = { journal, name: "phone", document: documentWith(photo), files: filesOf(photo) };
+    const controller = new AbortController();
+    server.state.gate = (procedure) => (procedure === "chunk" ? (setTimeout(() => controller.abort(), 0), new Promise(() => undefined)) : undefined);
+    await expect(uploadKept(server.call, { ...upload, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    server.state.gate = () => undefined;
+    expect(await uploadKept(server.call, upload)).toMatchObject({ sentBytes: 100 });
+  });
+});
+
 describe("the locks of the uploads", () => {
   it("lets one call send a name, and gives BUSY to the other", async () => {
     const server = host();
@@ -455,11 +531,47 @@ describe("keepUploadsGoing", () => {
     expect(onResumed).not.toHaveBeenCalled();
   });
 
+  it("tries an upload of this page again after the wait, but not an upload that the person stopped", async () => {
+    const server = host();
+    const journal = memoryUploadJournal();
+    const clock = handClock();
+    const states: string[] = [];
+    const going = keepUploadsGoing(server.call, { journal, clock, againMs: 5000, onResumed: (now) => states.push(now.map(({ state }) => state).join()) });
+    await vi.waitFor(() => expect(states).toEqual([""]));
+    const photo = bytesOf(100, 34);
+    const upload = { journal, name: "shelf", document: documentWith(photo), files: filesOf(photo), tries: 1 };
+    server.state.gate = () => Promise.reject(new Error("the server starts again"));
+    const controller = new AbortController();
+    const stopped = uploadKept(server.call, { ...upload, signal: controller.signal });
+    controller.abort();
+    await expect(stopped).rejects.toMatchObject({ name: "AbortError" });
+    expect(clock.waits).toEqual([]);
+    await expect(uploadKept(server.call, upload)).rejects.toMatchObject({ code: "TOO_MANY_TRIES" });
+    await expect(uploadKept(server.call, upload)).rejects.toMatchObject({ code: "TOO_MANY_TRIES" });
+    expect(clock.waits.map(({ ms }) => ms)).toEqual([5000]);
+    server.state.gate = () => undefined;
+    clock.waits[0]!.run();
+    await vi.waitFor(() => expect(states).toEqual(["", "done"]));
+    expect(await server.stored(sha256Hex(photo))).toEqual(photo);
+    going.stop();
+    // A loop that stopped gets no word of a later upload
+    clock.waits.length = 0;
+    server.state.gate = () => Promise.reject(new Error("the server starts again"));
+    await expect(uploadKept(server.call, { ...upload, name: "after" })).rejects.toMatchObject({ code: "TOO_MANY_TRIES" });
+    expect(clock.waits).toEqual([]);
+  });
+
   it("gives the error of a journal that does not open", async () => {
     const onError = vi.fn();
     const journal = { ...memoryUploadJournal(), list: () => Promise.reject(new Error("no IndexedDB")) };
-    const going = keepUploadsGoing(host().call, { journal, onError });
+    const clock = handClock();
+    const going = keepUploadsGoing(host().call, { journal, onError, clock, againMs: 5000 });
     await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
+    // The journal can open at a later time, so the loop goes on
+    expect(clock.waits.map(({ ms }) => ms)).toEqual([5000]);
+    clock.waits[0]!.run();
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
     going.stop();
+    expect(clock.waits).toEqual([]);
   });
 });

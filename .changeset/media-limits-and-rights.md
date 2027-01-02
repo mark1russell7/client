@@ -18,6 +18,12 @@ New, with no change of the default:
 - The text of a file has the value of each cell, the comments of a sheet and of a slide, and no deleted text of OpenDocument. A text that starts with `PK` is a text.
 - `fileTextReader()` has the new options `maxWaiting` and `maxWaitingBytes`. A file over a limit gives `failed` at once.
 - All the parts of an office document together have at most 128 MiB. A worker that does not start, or bytes that do not go to it, no longer stop the later files.
+- The signal of an upload stops it at once, also while a call has no answer. `MediaCall` gets the signal as an optional third argument, and `limitCalls()` gives it to the request.
+- An upload gets a new try after an answer that the network cut, and it goes on after a sweep of the store in the middle.
+- `media.put` counts as a write of an open upload, so a sweep does not drop an upload that starts again.
+- An open upload does not write its record again after `journal.clear()`. `MediaUploadJournal` has the optional step `update` for this.
+- A second `uploadKept()` with the same name takes the owner token of the open upload. Another token gives the new code `OPEN_UPLOAD`.
+- `keepUploadsGoing()` also tries an upload again that failed in the same page, and it goes on after an error of the journal.
 - `copyMedia()` and `verifyMedia()` examine the records of the documents. A damaged record does not replace the good record of the second copy.
 - An error of one file does not stop the copy. It is a problem with the new state `unreadable` and its code in `error`. Before, `copyMedia()` rejected. A problem has `file` or `document`, so `file` is now optional.
 

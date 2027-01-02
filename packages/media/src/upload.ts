@@ -25,8 +25,9 @@ import type { MediaDocument } from "./document.js";
 import { createOwnerToken, isOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import { browserNetwork, type MediaNetwork } from "./network.js";
 import { planChunks, type ByteRange } from "./ranges.js";
+import { chunkAnswer, putAnswer, statusAnswer } from "./upload-answers.js";
 import { countUploadBytes, MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
-import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput } from "./types.js";
+import type { MediaPutOutput, MediaStatusOutput } from "./types.js";
 
 export {
   CALL_LIMIT_MAX_MS,
@@ -41,8 +42,13 @@ export { DEFAULT_HASH_CHUNK_BYTES, mediaIdOf, type MediaIdOptions } from "./medi
 export { createOwnerToken } from "./media-store.js";
 export { browserNetwork, type MediaNetwork } from "./network.js";
 
-/** This function starts a procedure by its path with an input, and gives its output. It throws the error of the call. */
-export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
+/**
+ * This function starts a procedure by its path with an input, and gives its output. It throws the error of the call.
+ * `signal` is the signal of the upload: give it to `fetch`, so a stop of the upload also stops the request.
+ *
+ * In a browser and in Node.js the signal is an `AbortSignal`. The type takes a function with that type of the parameter.
+ */
+export type MediaCall = { call(path: readonly string[], input: unknown, signal?: MediaUploadSignal): Promise<unknown> }["call"];
 
 /** This function gives the bytes of a range of a file. A browser gives `file.slice(start, end).arrayBuffer()`. */
 export type MediaBytesOf = (id: string, range: ByteRange) => Uint8Array | Promise<Uint8Array>;
@@ -89,7 +95,7 @@ export interface UploadMediaOptions {
   readonly clock?: Clock | undefined;
   /** The random numbers of the jitter, from 0 up to 1. The default is `Math.random`. */
   readonly random?: (() => number) | undefined;
-  /** This signal stops the upload. The helper then throws the reason of the signal. */
+  /** This signal stops the upload at once, also while a call has no answer. The helper then throws the reason of the signal. */
   readonly signal?: MediaUploadSignal | undefined;
   /** This function gets the progress of a file after each chunk. */
   readonly onProgress?: ((progress: MediaUploadProgress) => void) | undefined;
@@ -140,6 +146,8 @@ export type MediaUploadErrorCode =
   | "NO_BYTES"
   /** Another tab or another call sends the upload with this name at this time. */
   | "BUSY"
+  /** The journal has an open upload with this name and another owner token. Only the function `uploadKept()` gives this code. */
+  | "OPEN_UPLOAD"
   /** The document of the store does not name a file of the upload. Another client replaced the document. */
   | "NO_FILE"
   /** The signal stopped the upload, and it had no reason. */
@@ -241,10 +249,31 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (
   /** The first fault of a file. The other files stop at their next step. */
   let fault: { readonly error: unknown } | undefined;
 
+  const stopReason = (): unknown => signal?.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`);
+
   const stopIfDone = (): void => {
-    if (signal?.aborted === true) throw signal.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`);
+    if (signal?.aborted === true) throw stopReason();
     if (fault !== undefined) throw fault.error;
   };
+
+  /** This function gives the result of the work, or throws at the instant of the stop. The work can go on, and its result goes away. */
+  const orStop = async <T>(work: T | Promise<T>): Promise<T> => {
+    if (signal === undefined) return work;
+    let forget: () => void = () => undefined;
+    const stop = new Promise<never>((_, reject) => {
+      const onAbort = (): void => reject(stopReason());
+      forget = () => signal.removeEventListener("abort", onAbort);
+      if (signal.aborted) onAbort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    });
+    try {
+      return await Promise.race([work, stop]);
+    } finally {
+      forget();
+    }
+  };
+
+  const send = (procedure: string, input: unknown): Promise<unknown> => orStop(call(["media", procedure], input, signal));
 
   /** This function waits for a time, or until the network is back when `forNetwork` is true. */
   const pause = (delay: number, forNetwork: boolean): Promise<void> =>
@@ -261,7 +290,7 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (
       };
       const onAbort = (): void => {
         end();
-        reject(signal?.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`));
+        reject(stopReason());
       };
       const cancel = clock.after(delay, wake);
       signal?.addEventListener("abort", onAbort, { once: true });
@@ -312,10 +341,10 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (
     }
   };
 
-  const status = (): Promise<MediaStatusOutput> => withTries(async () => (await call(["media", "status"], { name, token })) as MediaStatusOutput);
+  const status = (): Promise<MediaStatusOutput> => withTries(async () => statusAnswer(await send("status", { name, token })));
 
   const put = async (value: MediaDocument): Promise<MediaPutOutput> => {
-    const answer = await withTries(async () => (await call(["media", "put"], { name, document: value, token })) as MediaPutOutput);
+    const answer = await withTries(async () => putAnswer(await send("put", { name, document: value, token })));
     // A store without owners gives no token. Then the calls send the token of the helper, and the store ignores it.
     token = answer.token ?? token;
     return answer;
@@ -325,6 +354,8 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (
   let missing: string[];
   if (start === "put") {
     missing = [...(await put(document)).missing];
+    // A stopped upload tells nothing to the host: the host can have removed its record of the upload
+    stopIfDone();
     await options.onStored?.(token);
   } else {
     first = await status();
@@ -339,6 +370,7 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (
   /**
    * The store forgets an upload with no write for a long time, but it keeps the document. This put makes the store wait
    * for the bytes again. It sends the document of the store, so it changes no newer document. One put does it for all files.
+   * An upload of each start can come to this point, for example after a long sleep of the device.
    */
   let renewed: Promise<unknown> | undefined;
   const renew = (): Promise<unknown> => (renewed ??= status().then((now) => put(now.document as MediaDocument)));
@@ -353,7 +385,7 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (
     let file = files.get(id);
     let failures = 0;
     let stalls = 0;
-    let asked = start === "put";
+    let asked = false;
     for (;;) {
       if (file === undefined) throw new MediaUploadError("NO_FILE", `The document ${name} of the store does not name the file ${id}`, { id });
       if (file.state === "complete") return progress(id, file.size, file.size, "complete");
@@ -361,11 +393,11 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, onSent: (
       try {
         for (const range of planChunks(size, chunkBytes, file.ranges)) {
           stopIfDone();
-          const bytes = await bytesOf(id, range);
+          const bytes = await orStop(bytesOf(id, range));
           if (bytes.length !== range.end - range.start) {
             throw new MediaUploadError("BAD_BYTES", `bytesOf gave ${bytes.length} bytes of the file ${id} for the range ${range.start} to ${range.end}`, { id });
           }
-          const answer = (await call(["media", "chunk"], { id, offset: range.start, base64: encodeBase64(bytes), token })) as MediaChunkOutput;
+          const answer = chunkAnswer(await send("chunk", { id, offset: range.start, base64: encodeBase64(bytes), token }));
           sentBytes += bytes.length;
           onSent(bytes.length);
           failures = 0;

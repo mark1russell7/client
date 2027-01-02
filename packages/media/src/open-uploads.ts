@@ -51,6 +51,13 @@ export interface OpenMediaUpload {
 export interface MediaUploadJournal {
   /** This function writes a record. It replaces the record with the same name. */
   put(upload: OpenMediaUpload): Promise<void>;
+  /**
+   * This function replaces the record with the same name and the same token. With no such record it changes nothing. Thus a
+   * step of an upload does not write a record again after a sign-out removed it.
+   *
+   * A journal with no `update` gets a `list` and then a `put`. These are two steps, so a `clear` between them has no effect.
+   */
+  update?(upload: OpenMediaUpload): Promise<void>;
   /** This function gives the records, the oldest first. It gives no record that it cannot read. */
   list(): Promise<readonly OpenMediaUpload[]>;
   /** This function removes the record of a name, when its token is `token`. Thus an old upload does not remove the record of a newer one. */
@@ -93,6 +100,9 @@ export function memoryUploadJournal(): MediaUploadJournal {
   const records = new Map<string, OpenMediaUpload>();
   return {
     put: async (upload) => void records.set(upload.name, upload),
+    update: async (upload) => {
+      if (records.get(upload.name)?.token === upload.token) records.set(upload.name, upload);
+    },
     list: async () => openUploadsOf([...records.values()]),
     remove: async (name, token) => {
       if (records.get(name)?.token === token) records.delete(name);

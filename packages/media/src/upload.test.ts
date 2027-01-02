@@ -1,7 +1,7 @@
 // The tests use the timers and the AbortController of Node.js. The package code does not.
 /// <reference types="node" />
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { blobStore, memoryBytes } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import type { Clock } from "@mark1russell7/service/clock";
@@ -316,6 +316,81 @@ describe("uploadMedia", () => {
 
     const stopped = { aborted: true, reason: undefined, addEventListener: () => undefined, removeEventListener: () => undefined };
     await expect(uploadMedia(call, { name: "wait", document: documentWith([photo]), bytesOf: reader([photo]), signal: stopped })).rejects.toMatchObject({ code: "ABORTED" });
+  });
+
+  it("stops at once while a call or the read of a file gives no answer, and gives the signal to the call", async () => {
+    const photo = bytesOf(100, 21);
+    const document = documentWith([photo]);
+    const hang = new Promise<never>(() => undefined);
+    for (const step of ["put", "status", "chunk", "bytesOf"]) {
+      const { call } = wire();
+      const controller = new AbortController();
+      const stop = new Error("the person stopped the upload");
+      const signals = new Set<unknown>();
+      const onStored = vi.fn();
+      const reached = (): Promise<never> => {
+        setTimeout(() => controller.abort(stop), 0);
+        return hang;
+      };
+      const slow = (path: readonly string[], input: unknown, signal: AbortSignal): Promise<unknown> => {
+        signals.add(signal);
+        return path[1] === step ? reached() : call(path, input);
+      };
+      const upload = uploadMedia(slow, { name: step, document, bytesOf: step === "bytesOf" ? reached : reader([photo]), signal: controller.signal, onStored });
+      await expect(upload).rejects.toBe(stop);
+      expect([...signals]).toEqual([controller.signal]);
+      expect(onStored).toHaveBeenCalledTimes(step === "put" ? 0 : 1);
+    }
+  });
+
+  it("tells the host nothing when the signal stops the upload with the answer of the put", async () => {
+    const photo = bytesOf(100, 22);
+    const { call } = wire();
+    const controller = new AbortController();
+    const onStored = vi.fn();
+    const stopsAtPut: MediaCall = async (path, input) => {
+      const answer = await call(path, input);
+      if (path[1] === "put") queueMicrotask(() => queueMicrotask(() => controller.abort()));
+      return answer;
+    };
+    await expect(uploadMedia(stopsAtPut, { name: "late", document: documentWith([photo]), bytesOf: reader([photo]), signal: controller.signal, onStored })).rejects.toMatchObject({ name: "AbortError" });
+    expect(onStored).not.toHaveBeenCalled();
+  });
+
+  it("goes on after the store swept the upload in the middle", async () => {
+    const photos = [bytesOf(900, 23), bytesOf(800, 24)];
+    const { call, calls, store, stored } = wire();
+    let chunks = 0;
+    const swept: MediaCall = async (path, input) => {
+      if (path[1] === "chunk" && (chunks += 1) === 4) await store.sweep(0);
+      return call(path, input);
+    };
+    const result = await uploadMedia(swept, { name: "asleep", document: documentWith(photos), bytesOf: reader(photos), chunkBytes: 200, parallel: 2 });
+    expect(result.retries).toBe(0);
+    for (const photo of photos) expect(await stored(sha256Hex(photo))).toEqual(photo);
+    // One more put for the two files
+    expect(calls.filter((name) => name === "media.put")).toHaveLength(2);
+  });
+
+  it("tries again after an answer that the network cut", async () => {
+    const photo = bytesOf(600, 25);
+    for (const step of ["put", "status", "chunk"]) {
+      for (const answer of ['{"name":"cu', {}, null, { missing: [1], files: [{}], document: {}, state: "partial" }]) {
+        const { call, stored } = wire();
+        let cuts = 0;
+        const cut: MediaCall = async (path, input) => {
+          const output = await call(path, input);
+          return path[1] === step && (cuts += 1) === 1 ? answer : output;
+        };
+        const progress: MediaUploadProgress[] = [];
+        const result = await uploadMedia(cut, { name: "cut", document: documentWith([photo]), bytesOf: reader([photo]), chunkBytes: 200, clock: instantClock(), onProgress: (now) => progress.push(now) });
+        expect(result.retries).toBe(1);
+        expect(progress.every(({ received }) => Number.isSafeInteger(received))).toBe(true);
+        expect(await stored(sha256Hex(photo))).toEqual(photo);
+      }
+    }
+    const never: MediaCall = async () => "<html>";
+    await expect(uploadMedia(never, { name: "cut", document: documentWith([photo]), bytesOf: reader([photo]), clock: instantClock(), tries: 2 })).rejects.toMatchObject({ code: "TOO_MANY_TRIES", cause: { code: "BAD_ANSWER" } });
   });
 
   it("checks its options", async () => {

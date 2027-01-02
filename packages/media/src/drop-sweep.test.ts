@@ -85,6 +85,20 @@ describe("sweep", () => {
     expect(await names(blobs, "media/owned/")).toEqual([]);
   });
 
+  it("counts a new put of the document as a write, so an upload that starts again stays", async () => {
+    const { clock, store } = setup();
+    const photo = bytesOf(400, 9);
+    const id = sha256Hex(photo);
+    const token = createOwnerToken();
+    await store.putDocument("shelf", documentWith(photo), token);
+    await store.putChunk(id, 0, photo.subarray(0, 100), token);
+    clock.set(START + 24 * 60 * MINUTE);
+    await store.putDocument("shelf", documentWith(photo), token);
+    clock.set(START + 24 * 60 * MINUTE + 1_000);
+    expect(await store.sweep(60 * MINUTE)).toMatchObject({ uploads: 0 });
+    expect(await store.putChunk(id, 100, photo.subarray(100), token)).toMatchObject({ state: "complete" });
+  });
+
   it("drops the parts that a crash left with no upload, at each age", async () => {
     const { blobs, store } = setup();
     const id = sha256Hex(bytesOf(50, 4));

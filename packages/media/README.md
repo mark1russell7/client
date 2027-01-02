@@ -200,7 +200,7 @@ The entry `./upload` has `uploadMedia(call, options)`. It operates in a browser 
 ```ts
 import { uploadMedia } from "@procedures/media/upload";
 
-const call = (path: readonly string[], input: unknown) => client.call([...path], input);
+const call = (path: readonly string[], input: unknown, signal?: AbortSignal) => client.call([...path], input, { signal });
 const bytesOf = async (id: string, range: { start: number; end: number }) =>
   new Uint8Array(await fileOf(id).slice(range.start, range.end).arrayBuffer());
 const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, parallel: 3, signal });
@@ -214,7 +214,10 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 
 - A step has 5 tries in a row (`tries`). An accepted chunk starts the count again.
 - `isRetryableUploadError` tells which errors get a new try. A refusal, for example `SIZE_CONFLICT` or `FORBIDDEN`, gets no new try.
-- `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk.
+- `signal` stops the upload at once, also in a wait and while a call has no answer. `call` gets the signal as its third argument, so `fetch` can stop too.
+- An answer with a wrong form, for example a cut body, gets a new try.
+- When the store swept the upload in the middle, the helper puts the document again one time and goes on.
+- `onProgress` gets the state of a file after each chunk.
 - The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
 - While the browser has no network, a failed step waits for the network and does not count as a try. The option `network` replaces the network state of the browser.
 - Each upload gives a span `media.upload`, a point of the histogram `procedures.media.upload.duration` and a count of `procedures.media.upload.bytes`. A failure gives a log record with the trace context. No signal holds a name, an id or a token.
@@ -252,16 +255,17 @@ await uploadKept(call, { journal, name: "shelf-3", document, files: [{ id, sourc
 ```
 
 1. `uploadKept` writes the upload in the journal before its first call. It removes the upload from the journal at the end.
-2. `keepUploadsGoing` goes on with the open uploads when the page loads and when the network is back. While an upload stays open, it tries again after 60 seconds (`againMs`).
+2. `keepUploadsGoing` goes on with the open uploads when the page loads and when the network is back. While an upload stays open, it tries again after 60 seconds (`againMs`). It also does this for an `uploadKept` of the page with the same `journal` object.
 3. A new page asks `media.status` for the ranges of the store, and sends only the missing chunks. It does not send the document again, so a newer document stays.
 
 - `source` is a `File`, a `Blob` or a file handle of the browser. IndexedDB keeps a copy of a `File`, and only a reference with a handle.
 - After a reload, a browser can ask for the permission of a file handle again. The upload then has the state `open` with the code `NO_BYTES`. Call `resume()` after the permission.
 - Two tabs do not send one upload at the same time. The lock is the Web Locks API, and `uploadKept` gives the code `BUSY` when another tab has it.
+- A second `uploadKept` with the name of an open upload takes the owner token of that upload. Another `token` gives the code `OPEN_UPLOAD`, and the record stays.
 - A refusal that stays, for example `NOT_OWNER`, removes the upload from the journal. A cut or an ended session keeps it. An upload that is older than 7 days (`maxAgeMs`) goes away.
 - A chunk that is on its way at the instant of the reload can go again. The store takes it one time.
 - When the journal fails, the upload goes on, and its result has `kept: false`.
-- The journal holds owner tokens. Call `journal.clear()` at a sign-out, and use one `database` name for each person.
+- The journal holds owner tokens. Stop the signal of the uploads and call `journal.clear()` at a sign-out, and use one `database` name for each person.
 
 ### The open uploads of a host with its own protocol
 

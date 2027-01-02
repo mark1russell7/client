@@ -450,8 +450,9 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
               return true;
             }
             const upload = await readUpload(pool);
-            if (upload === undefined) await writeUpload(pool, { size: entry.size, parts: [] });
-            else if (upload.size !== entry.size) throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
+            if (upload !== undefined && upload.size !== entry.size) throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
+            // The write gives an open upload the time of now, so a sweep does not drop an upload that starts again.
+            await writeUpload(pool, upload ?? { size: entry.size, parts: [] });
             return false;
           });
           if (!has) missing.push(id);
