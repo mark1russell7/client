@@ -227,11 +227,12 @@ export type SoundModelResult<TModel extends WorkspaceModel = WorkspaceModel> =
 
 const sound = new WeakSet<WorkspaceModel>();
 
-/** This function freezes a value and each value in it. */
-function freezeAll(value: unknown): void {
-  if (typeof value !== "object" || value === null || Object.isFrozen(value)) return;
+/** This function freezes a value and each value in it. A frozen value can hold a part that is not frozen, so `seen` stops a cycle. */
+function freezeAll(value: unknown, seen = new Set<object>()): void {
+  if (typeof value !== "object" || value === null || seen.has(value)) return;
+  seen.add(value);
   Object.freeze(value);
-  for (const part of Object.values(value)) freezeAll(part);
+  for (const part of Object.values(value)) freezeAll(part, seen);
 }
 
 /**

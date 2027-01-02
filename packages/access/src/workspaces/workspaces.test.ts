@@ -383,6 +383,12 @@ describe("the model check", () => {
     expect(soundModel(withHome("ben", "gone"))).toEqual({ ok: false, problems: [expect.stringContaining('the home "gone"')] });
   });
 
+  it("freezes each part of a sound model that is frozen only at its top", () => {
+    const model = Object.freeze(structuredClone(MODEL)) as WorkspaceModel;
+    expect(soundModel(model).ok).toBe(true);
+    expect(() => (model.workspaces[2]?.members as unknown[]).pop()).toThrow(TypeError);
+  });
+
   it("finds no person for an identity with no text, also when a person has an empty identity", () => {
     const model = withPeople({ id: "dee", title: "Dee", identities: [""] });
     expect(personOf(model, "")).toBeUndefined();
