@@ -31,7 +31,13 @@ gitCommit: .#gitCommit
 gitDiff: .#gitDiff
 gitDirsOf: .#gitDirsOf
 gitFetch: .#gitFetch
+gitHasChanges: .#gitHasChanges
+gitHasLocalCommits: .#gitHasLocalCommits
+gitHasStagedChanges: .#gitHasStagedChanges
+gitHasUnstagedChanges: .#gitHasUnstagedChanges
+gitHasUntrackedFiles: .#gitHasUntrackedFiles
 gitInit: .#gitInit
+gitIsClean: .#gitIsClean
 gitJoinCheck: .#gitJoinCheck
 gitJoinMake: .#gitJoinMake
 gitLog: .#gitLog
@@ -44,6 +50,7 @@ gitNameStatus: .#gitNameStatus
 gitObjectsRead: .#gitObjectsRead
 gitPull: .#gitPull
 gitPush: .#gitPush
+gitPushRepo: .#gitPushRepo
 gitRebase: .#gitRebase
 gitRebaseAbort: .#gitRebaseAbort
 gitRebaseContinue: .#gitRebaseContinue
@@ -72,6 +79,7 @@ gitTry: .#gitTry
 gitWorktreeAdd: .#gitWorktreeAdd
 gitWorktreeList: .#gitWorktreeList
 gitWorktreeRemove: .#gitWorktreeRemove
+gitWorktreeUnlink: .#gitWorktreeUnlink
 nameStatusArgs: .#nameStatusArgs
 onRemote: .#onRemote
 parseCredentialRequest: .#parseCredentialRequest
@@ -99,6 +107,9 @@ GitRepoFiles: ./repo-files#GitRepoFiles
 GitWorktreeEntry: ./repo-files#GitWorktreeEntry
 IndexEntry: ./repo-files#IndexEntry
 REMOTE_WALK_MAX: ./repo-files#REMOTE_WALK_MAX
+REPO_FILES_ATTRIBUTES: ./repo-files#REPO_FILES_ATTRIBUTES
+REPO_FILES_SCOPE: ./repo-files#REPO_FILES_SCOPE
+StoredObject: ./repo-files#StoredObject
 applyDelta: ./repo-files#applyDelta
 cleanFromFiles: ./repo-files#cleanFromFiles
 nodeGitFileAccess: ./repo-files#nodeGitFileAccess
@@ -135,6 +146,7 @@ cacheDir: ./merge-probe#cacheDir
 conflictNext: ./merge-probe#conflictNext
 conflictedPaths: ./merge-probe#conflictedPaths
 fetchCache: ./merge-probe#fetchCache
+mergedTree: ./merge-probe#mergedTree
 pathsText: ./merge-probe#pathsText
 probeMerge: ./merge-probe#probeMerge
 pullRef: ./merge-probe#pullRef
@@ -149,6 +161,7 @@ JOIN_BRANCHES_ATTRIBUTES: ./join-branches#JOIN_BRANCHES_ATTRIBUTES
 JOIN_BRANCHES_COUNTER: ./join-branches#JOIN_BRANCHES_COUNTER
 JOIN_BRANCHES_SCOPE: ./join-branches#JOIN_BRANCHES_SCOPE
 JoinedBranch: ./join-branches#JoinedBranch
+type MemberFault: ./join-branches#MemberFault
 joinBranches: ./join-branches#joinBranches
 
 ## ./join-check (dist/join-check.d.ts): names
@@ -156,6 +169,7 @@ joinBranches: ./join-branches#joinBranches
 COMMIT_MARK: ./join-check#COMMIT_MARK
 JOIN_CHECK_ATTRIBUTES: ./join-check#JOIN_CHECK_ATTRIBUTES
 JOIN_CHECK_COUNTER: ./join-check#JOIN_CHECK_COUNTER
+JOIN_CHECK_GIT_MS: ./join-check#JOIN_CHECK_GIT_MS
 JOIN_CHECK_LIMITS: ./join-check#JOIN_CHECK_LIMITS
 JOIN_CHECK_SCOPE: ./join-check#JOIN_CHECK_SCOPE
 JoinCheck: ./join-check#JoinCheck
@@ -168,6 +182,7 @@ JoinMember: ./join-check#JoinMember
 JoinMemberCheck: ./join-check#JoinMemberCheck
 JoinRemoval: ./join-check#JoinRemoval
 LINE_CHARS: ./join-check#LINE_CHARS
+type MemberFault: ./join-branches#MemberFault
 PatchLines: ./join-check#PatchLines
 addedLines: ./join-check#addedLines
 checkJoin: ./join-check#checkJoin
@@ -196,6 +211,7 @@ GH_CREDENTIAL_ARGS: ./network#GH_CREDENTIAL_ARGS
 GIT_NETWORK_MS: ./network#GIT_NETWORK_MS
 NetworkGitCall: ./network#NetworkGitCall
 NetworkGitCommand: ./network#NetworkGitCommand
+NetworkGitOptions: ./network#NetworkGitOptions
 NetworkGitOutcome: ./network#NetworkGitOutcome
 NetworkGitWorkerData: ./network#NetworkGitWorkerData
 WORKER_MARGIN_MS: ./network#WORKER_MARGIN_MS
@@ -217,6 +233,8 @@ catFileReader: ./objects#catFileReader
 objectNames: ./objects#objectNames
 parseObjects: ./objects#parseObjects
 readObjects: ./objects#readObjects
+readObjectsOrThrow: ./objects#readObjectsOrThrow
+readObjectsOrThrowSync: ./objects#readObjectsOrThrowSync
 readObjectsSync: ./objects#readObjectsSync
 runGitSync: ./objects#runGitSync
 
@@ -253,8 +271,10 @@ workOntoHead: ./work-files#workOntoHead
 
 ## ./worktree-links (dist/worktree-links.d.ts): names
 
+FailedLink: ./worktree-links#FailedLink
 OutsideLink: ./worktree-links#OutsideLink
 UNLINK_SPAN_ATTRIBUTES: ./worktree-links#UNLINK_SPAN_ATTRIBUTES
+UnlinkOutsideError: ./worktree-links#UnlinkOutsideError
 UnlinkOutsideOptions: ./worktree-links#UnlinkOutsideOptions
 UnlinkOutsideResult: ./worktree-links#UnlinkOutsideResult
 WorktreePlace: ./worktree-links#WorktreePlace
@@ -401,8 +421,26 @@ export declare function gitDirsOf(tree: string): Promise<GitDirs>;
 ### .#gitFetch
 export declare function gitFetch(input: GitFetchInput, ctx?: GitContext): Promise<GitFetchOutput>;
 
+### .#gitHasChanges
+export declare function gitHasChanges(input: GitPredicateInput, ctx?: GitContext): Promise<GitPredicateOutput>;
+
+### .#gitHasLocalCommits
+export declare function gitHasLocalCommits(input: GitPredicateInput, ctx?: GitContext): Promise<GitPredicateOutput>;
+
+### .#gitHasStagedChanges
+export declare function gitHasStagedChanges(input: GitPredicateInput, ctx?: GitContext): Promise<GitPredicateOutput>;
+
+### .#gitHasUnstagedChanges
+export declare function gitHasUnstagedChanges(input: GitPredicateInput, ctx?: GitContext): Promise<GitPredicateOutput>;
+
+### .#gitHasUntrackedFiles
+export declare function gitHasUntrackedFiles(input: GitPredicateInput, ctx?: GitContext): Promise<GitPredicateOutput>;
+
 ### .#gitInit
 export declare function gitInit(input: GitInitInput, ctx?: GitContext): Promise<GitInitOutput>;
+
+### .#gitIsClean
+export declare function gitIsClean(input: GitPredicateInput, ctx?: GitContext): Promise<GitPredicateOutput>;
 
 ### .#gitJoinCheck
 export declare function gitJoinCheck(input: GitJoinCheckInput, ctx?: GitContext): Promise<GitJoinCheckOutput>;
@@ -439,6 +477,9 @@ export declare function gitPull(input: GitPullInput, ctx?: GitContext): Promise<
 
 ### .#gitPush
 export declare function gitPush(input: GitPushInput, ctx?: GitContext): Promise<GitPushOutput>;
+
+### .#gitPushRepo
+export declare function gitPushRepo(input: GitPushRepoInput, ctx?: GitContext): Promise<GitPushRepoOutput>;
 
 ### .#gitRebase
 export declare function gitRebase(input: GitRebaseInput, ctx?: GitContext): Promise<GitRebaseOutput>;
@@ -523,6 +564,9 @@ export declare function gitWorktreeList(input: GitWorktreeListInput, ctx?: GitCo
 
 ### .#gitWorktreeRemove
 export declare function gitWorktreeRemove(input: GitWorktreeRemoveInput, ctx?: GitContext): Promise<GitWorktreeRemoveOutput>;
+
+### .#gitWorktreeUnlink
+export declare function gitWorktreeUnlink(input: GitWorktreeUnlinkInput): GitWorktreeUnlinkOutput;
 
 ### .#nameStatusArgs
 export declare function nameStatusArgs(input: GitNameStatusInput): string[];
@@ -631,6 +675,8 @@ export interface BranchJoin {
     readonly base: string;
     readonly members: readonly BranchToJoin[];
     readonly branch?: string | undefined;
+    readonly leaveFaults?: boolean | undefined;
+    readonly refuseMergeDrivers?: boolean | undefined;
 }
 
 ### ./join-branches#BranchJoinResult
@@ -640,6 +686,7 @@ export interface BranchJoinResult {
     branch: string | null;
     members: JoinedBranch[];
     left: number;
+    faults?: MemberFault[];
 }
 
 ### ./join-branches#BranchToJoin
@@ -677,6 +724,12 @@ export type JoinedBranch = {
     conflicts: string[];
 });
 
+### ./join-branches#MemberFault
+export interface MemberFault {
+    name: string;
+    reason: string;
+}
+
 ### ./join-branches#joinBranches
 export declare function joinBranches(input: BranchJoin, run?: GitRunOptions): Promise<BranchJoinResult>;
 
@@ -696,6 +749,9 @@ export declare const JOIN_CHECK_ATTRIBUTES: {
 ### ./join-check#JOIN_CHECK_COUNTER
 export declare const JOIN_CHECK_COUNTER = "procedure.git.join_check.examined";
 
+### ./join-check#JOIN_CHECK_GIT_MS
+export declare const JOIN_CHECK_GIT_MS: number;
+
 ### ./join-check#JOIN_CHECK_LIMITS
 export declare const JOIN_CHECK_LIMITS: JoinCheckLimits;
 
@@ -711,6 +767,7 @@ export interface JoinCheck {
     readonly limits?: {
         readonly [Name in keyof JoinCheckLimits]?: JoinCheckLimits[Name] | undefined;
     } | undefined;
+    readonly leaveFaults?: boolean | undefined;
 }
 
 ### ./join-check#JoinCheckLimits
@@ -728,6 +785,7 @@ export interface JoinCheckResult {
     join: string;
     members: JoinMemberCheck[];
     held: number;
+    faults?: MemberFault[];
 }
 
 ### ./join-check#JoinComparison
@@ -786,7 +844,7 @@ export interface PatchLines {
 export declare function addedLines(patch: string): Map<string, string[]>;
 
 ### ./join-check#checkJoin
-export declare function checkJoin(check: JoinCheck, run?: GitRunOptions): Promise<JoinCheckResult>;
+export declare function checkJoin(check: JoinCheck, options?: GitRunOptions): Promise<JoinCheckResult>;
 
 ### ./join-check#compareLines
 export declare function compareLines(lines: ReadonlyMap<string, readonly string[]>, targetFile: (path: string) => ReadonlySet<string> | null, elsewhere?: ReadonlySet<string>): JoinComparison;
@@ -835,7 +893,7 @@ export declare const MERGE_PROBE_GIT_MS = 30000;
 export declare const MERGE_PROBE_SCOPE = "@procedures/git/merge-probe";
 
 ### ./merge-probe#MergeProbe
-export type MergeProbe = {
+export type MergeProbe = ({
     readonly outcome: "conflict";
     readonly paths: readonly string[];
 } | {
@@ -843,6 +901,8 @@ export type MergeProbe = {
 } | {
     readonly outcome: "failed";
     readonly why: string;
+}) & {
+    readonly movedTo?: string;
 };
 
 ### ./merge-probe#MergeProbeOptions
@@ -851,6 +911,9 @@ export interface MergeProbeOptions {
     readonly objects?: string | undefined;
     readonly exists?: ((path: string) => boolean) | undefined;
     readonly url?: string | undefined;
+    readonly fetchMs?: number | undefined;
+    readonly gitMs?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
 }
 
 ### ./merge-probe#MergeProbeTarget
@@ -873,6 +936,7 @@ export interface ProbeRunOptions {
     readonly cwd?: string;
     readonly timeoutMs?: number;
     readonly env?: Readonly<Record<string, string>>;
+    readonly signal?: AbortSignal | undefined;
 }
 
 ### ./merge-probe#ProbeRunResult
@@ -902,6 +966,9 @@ export declare function conflictedPaths(out: string): string[];
 
 ### ./merge-probe#fetchCache
 export declare function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run?: ProbeRun): Promise<CacheFetch>;
+
+### ./merge-probe#mergedTree
+export declare function mergedTree(out: string): string | undefined;
 
 ### ./merge-probe#pathsText
 export declare function pathsText(paths: readonly string[], limit?: number): string;
@@ -935,6 +1002,11 @@ export type NetworkGitCommand = Pick<CommandOptions, "args" | "timeout" | "maxOu
     input?: string;
 };
 
+### ./network#NetworkGitOptions
+export interface NetworkGitOptions {
+    readonly signal?: AbortSignal | undefined;
+}
+
 ### ./network#NetworkGitOutcome
 export interface NetworkGitOutcome {
     readonly started: boolean;
@@ -967,7 +1039,7 @@ export declare const networkArgs: (args: readonly string[]) => readonly string[]
 export declare function outcomeOf(args: readonly string[], result: CommandResult, limitMs?: number): NetworkGitOutcome;
 
 ### ./network#runNetworkGit
-export declare function runNetworkGit(call: NetworkGitCall, limitMs?: number): Promise<NetworkGitOutcome>;
+export declare function runNetworkGit(call: NetworkGitCall, limitMs?: number, options?: NetworkGitOptions): Promise<NetworkGitOutcome>;
 
 ### ./network#runNetworkGitSync
 export declare function runNetworkGitSync(call: NetworkGitCall, limitMs?: number): NetworkGitOutcome;
@@ -1006,6 +1078,12 @@ export declare function parseObjects(bytes: Buffer, names: readonly string[]): M
 
 ### ./objects#readObjects
 export declare function readObjects(names: readonly string[], options?: Omit<GitRunOptions, "input" | "encoding">): Promise<Map<string, GitObject> | null>;
+
+### ./objects#readObjectsOrThrow
+export declare function readObjectsOrThrow(names: readonly string[], options?: Omit<GitRunOptions, "input" | "encoding">): Promise<Map<string, GitObject>>;
+
+### ./objects#readObjectsOrThrowSync
+export declare function readObjectsOrThrowSync(root: string, names: readonly string[], run?: GitSyncRunner): Map<string, GitObject>;
 
 ### ./objects#readObjectsSync
 export declare function readObjectsSync(root: string, names: readonly string[], run?: GitSyncRunner): Map<string, GitObject> | null;
@@ -1049,6 +1127,7 @@ export interface GitFileStat {
     readonly size: number;
     readonly mtimeNs: bigint;
     readonly ctimeNs: bigint;
+    readonly executable?: boolean | undefined;
 }
 
 ### ./repo-files#GitIndex
@@ -1059,19 +1138,20 @@ export interface GitIndex {
 }
 
 ### ./repo-files#GitObject
-export interface GitObject {
-    readonly type: "commit" | "tree" | "blob" | "tag";
-    readonly body: Buffer;
-}
+export type GitObject = StoredObject;
 
 ### ./repo-files#GitRepoFiles
 export declare class GitRepoFiles {
     readonly common: string;
+    readonly refsInFiles: boolean;
+    readonly bare: boolean | undefined;
     constructor(common: string, files: GitFileAccess);
-    ref(name: string): string | null;
+    ref(name: string, depth?: number): string | null;
+    refIsAbsent(name: string, depth?: number): boolean;
+    hasReplacements(): boolean;
     packedRefs(): Map<string, string>;
     remoteTips(): Set<string>;
-    object(id: string, depth?: number): GitObject | null;
+    object(id: string, depth?: number): StoredObject | null;
     commit(id: string): {
         tree: string;
         parents: string[];
@@ -1105,10 +1185,26 @@ export interface IndexEntry {
     readonly stage: number;
     readonly skipWorktree: boolean;
     readonly intentToAdd: boolean;
+    readonly assumeUnchanged: boolean;
 }
 
 ### ./repo-files#REMOTE_WALK_MAX
 export declare const REMOTE_WALK_MAX = 5000;
+
+### ./repo-files#REPO_FILES_ATTRIBUTES
+export declare const REPO_FILES_ATTRIBUTES: {
+    readonly outcome: "procedure.git.repo_files.outcome";
+    readonly cause: "procedure.git.repo_files.cause";
+};
+
+### ./repo-files#REPO_FILES_SCOPE
+export declare const REPO_FILES_SCOPE = "@procedures/git/repo-files";
+
+### ./repo-files#StoredObject
+export interface StoredObject {
+    readonly type: "commit" | "tree" | "blob" | "tag";
+    readonly body: Buffer;
+}
 
 ### ./repo-files#applyDelta
 export declare function applyDelta(base: Buffer, delta: Buffer): Buffer | null;
@@ -1174,6 +1270,11 @@ export declare function setAside(root: string, paths: readonly string[], archive
 ### ./work-files#workOntoHead
 export declare function workOntoHead(root: string, gitDir: string, paths: readonly string[], bases: WorkBases, rules?: WorkMergeRules, run?: GitSyncRunner): OntoHead;
 
+### ./worktree-links#FailedLink
+export interface FailedLink extends OutsideLink {
+    readonly reason: string;
+}
+
 ### ./worktree-links#OutsideLink
 export interface OutsideLink {
     readonly path: string;
@@ -1183,9 +1284,18 @@ export interface OutsideLink {
 ### ./worktree-links#UNLINK_SPAN_ATTRIBUTES
 export declare const UNLINK_SPAN_ATTRIBUTES: Readonly<Record<"outcome" | "links", string>>;
 
+### ./worktree-links#UnlinkOutsideError
+export declare class UnlinkOutsideError extends Error {
+    readonly removed: readonly OutsideLink[];
+    readonly failed: readonly FailedLink[];
+    readonly code: string | undefined;
+    constructor(removed: readonly OutsideLink[], failed: readonly FailedLink[], code: string | undefined);
+}
+
 ### ./worktree-links#UnlinkOutsideOptions
 export interface UnlinkOutsideOptions extends WorktreePlace {
     readonly dryRun?: boolean | undefined;
+    readonly report?: ((link: OutsideLink, reason?: string) => void) | undefined;
 }
 
 ### ./worktree-links#UnlinkOutsideResult

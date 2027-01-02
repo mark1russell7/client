@@ -22,6 +22,7 @@ The start of git:
 
 - A signal and a time limit also stop the examination of a repository. An error names a working folder that is not there.
 - The entries `ask` and `push-remote` load no procedure and no schema.
+- The package root also exports the handlers of the predicates, of `git.push.repo` and of `git.worktree.unlink`.
 - `ownerRepoOf` gives no user, no password and no folder of a page as the owner.
 
 The reads from the files of git:
