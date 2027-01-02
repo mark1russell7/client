@@ -56,7 +56,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "equal": {
           "type": "object",
-          "description": "This function tells if two records of one key are equal. With it, equal records of two or more fragments are one record.",
+          "description": "This function tells if two records of one key are equal. With it, equal records of two or more fragments are one record. One call of a pure procedure, as data, for the function (first: Item, other: Item) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: first, other.",
           "required": [
             "$proc"
           ],
@@ -89,7 +89,7 @@ export const manifest: ExportsManifest = {
         },
         "text": {
           "type": "object",
-          "description": "This function gives the text of a record for a message, for example its canonical JSON.",
+          "description": "This function gives the text of a record for a message, for example its canonical JSON. One call of a pure procedure, as data, for the function (item: Item) => string. It reads each parameter as {\"$ref\": \"<name>\"}: item.",
           "required": [
             "$proc"
           ],
@@ -239,7 +239,7 @@ export const manifest: ExportsManifest = {
           },
           "list": {
             "type": "object",
-            "description": "This function gives the records of a layer. `undefined` tells that the layer has none.",
+            "description": "This function gives the records of a layer. `undefined` tells that the layer has none. One call of a pure procedure, as data, for the function (layer: Layer) => readonly Item[] | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: layer.",
             "required": [
               "$proc"
             ],
@@ -272,7 +272,7 @@ export const manifest: ExportsManifest = {
           },
           "key": {
             "type": "object",
-            "description": "This function gives the key of a record, for example its `id`.",
+            "description": "This function gives the key of a record, for example its `id`. One call of a pure procedure, as data, for the function (item: Item) => string. It reads each parameter as {\"$ref\": \"<name>\"}: item.",
             "required": [
               "$proc"
             ],
@@ -355,7 +355,7 @@ export const manifest: ExportsManifest = {
           },
           "setting": {
             "type": "object",
-            "description": "This function gives the setting of a layer.",
+            "description": "This function gives the setting of a layer. One call of a pure procedure, as data, for the function (layer: Layer) => Value | undefined. It reads each parameter as {\"$ref\": \"<name>\"}: layer.",
             "required": [
               "$proc"
             ],

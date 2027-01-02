@@ -8,11 +8,12 @@
  * procedure (in process, HTTP, MCP, the CLI) reads the same JSON form.
  */
 
-import * as z from "zod";
+import { InvocationError } from "@procedures/client/browser";
 import { ERROR_FIELDS } from "./json.js";
-import { reachesNode, resolvedSchema, withDefinitions } from "./definitions.js";
+import { reachesCodec, resolvedSchema } from "./definitions.js";
 import { typedArrayOf } from "./typed-arrays.js";
-import { CODEC_KEYWORD, PROGRAM_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsCodec, type ExportsJsonSchema, type ExportsManifest } from "./types.js";
+import { CODEC_KEYWORD, TYPED_ARRAY_KEYWORD, type ExportsCodec, type ExportsJsonSchema, type ExportsManifest } from "./types.js";
+import { itemSchema, propertySchema, unionChoice } from "./unions.js";
 
 type Definitions = ExportsManifest["$defs"];
 
@@ -69,45 +70,32 @@ function errorOf(form: Record<string, unknown>): Error {
   return Object.assign(made, Object.fromEntries(ERROR_FIELDS.filter((field) => form[field] !== undefined).map((field) => [field, form[field]])));
 }
 
-/** The results of `reachesCodec()`, by schema: a schema object belongs to one manifest. */
-const REACHES = new WeakMap<object, boolean>();
-
 /**
- * True when a schema has a codec, also through its definitions. The search does not go into a
- * sub-program: the loader gives a function at its position, and the program decodes its own result.
+ * A function that gives the decoded form of a value that agrees with a schema. `json` is the JSON form
+ * of the value, when the value already has a function or an object of a handle at some positions. The
+ * default is the value itself.
  */
-export function reachesCodec(schema: unknown, defs: Definitions): boolean {
-  return reachesNode(schema, defs, (node) => CODEC_KEYWORD in node, REACHES, (node) => PROGRAM_KEYWORD in node);
-}
-
-/** A function that gives the decoded form of a value that agrees with a schema. */
-export type CodecDecoder = (value: unknown) => unknown;
+export type CodecDecoder = (value: unknown, json?: unknown) => unknown;
 
 /**
  * This function gives the decoder of a schema: it gives the value with the decoded form at each
  * codec. The result is undefined when the schema has no codec, so a call with only JSON values
  * does no work. The decoder copies only the arrays and the objects that change.
  *
- * The decoder takes a value that agrees with the schema. In a union, the value goes to the first
- * member whose schema accepts it, as the order of the members in the type.
+ * The decoder takes a value that agrees with the schema. In a union, the value goes to the member that
+ * accepts its JSON form and knows the most of its properties (`./unions.ts`). A value that no member
+ * accepts stays as it is. The decoder throws `VALIDATION_ERROR` when a member with a codec refuses the
+ * value only for a property that the chosen member does not know. `path` is the path of the procedure.
  */
-export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): CodecDecoder | undefined {
+export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions, path: readonly string[] = []): CodecDecoder | undefined {
   if (!reachesCodec(schema, defs)) return undefined;
-  // The schema of each member of a union, made at the first value that needs it
-  const members = new Map<object, z.ZodType>();
-  const accepts = (member: object, value: unknown): boolean => {
-    let compiled = members.get(member);
-    if (compiled === undefined) {
-      compiled = z.fromJSONSchema(withDefinitions(member as ExportsJsonSchema, defs) as never) as z.ZodType;
-      members.set(member, compiled);
-    }
-    return compiled.safeParse(value).success;
-  };
 
-  const decode = (value: unknown, at: unknown): unknown => {
+  const decode = (value: unknown, json: unknown, at: unknown): unknown => {
     const node = resolvedSchema(at, defs);
-    if (node === undefined || !reachesCodec(node, defs)) return value;
+    // A function is the value of a sub-program, which has no codec
+    if (node === undefined || typeof value === "function" || !reachesCodec(node, defs)) return value;
     const codec = node[CODEC_KEYWORD] as ExportsCodec | undefined;
+    if (codec === "undefined") return value === null ? undefined : value;
     if (codec === "bigint") return typeof value === "string" ? BigInt(value) : value;
     if (codec === "non-finite") return typeof value === "string" ? Number(value) : value;
     // The check of the schema made the text a valid `date-time`, so the Date is valid
@@ -116,11 +104,14 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
     if (typeof value === "number") return value;
     const anyOf = node["anyOf"];
     if (Array.isArray(anyOf)) {
-      const member = (anyOf as unknown[]).find((item) => item !== null && typeof item === "object" && accepts(item, value));
-      return member === undefined ? value : decode(value, member);
+      const { members, fault } = unionChoice(anyOf, json, defs);
+      if (fault !== undefined) throw new InvocationError("VALIDATION_ERROR", `The value of ${fault} does not agree with the member of its union that has this property`, [...path]);
+      const [member] = members;
+      // A value that no member accepts stays as it is: the check of the input refuses it before
+      return member === undefined ? value : decode(value, json, member);
     }
     if (Array.isArray(value)) {
-      const items = decodeItems(value, node);
+      const items = decodeItems(value, Array.isArray(json) ? json : value, node);
       // An `iterable` stays a list: a list is an iterable
       if (codec === "map") return new Map(items as Array<[unknown, unknown]>);
       if (codec === "set") return new Set(items);
@@ -129,26 +120,24 @@ export function codecDecoder(schema: ExportsJsonSchema, defs: Definitions): Code
     }
     if (value === null || typeof value !== "object") return value;
     if (codec === "error") return errorOf(value as Record<string, unknown>);
-    const properties = (node["properties"] ?? {}) as Record<string, unknown>;
-    const additional = node["additionalProperties"];
+    const form = (json !== null && typeof json === "object" ? json : value) as Record<string, unknown>;
     let copy: Record<string, unknown> | undefined;
     for (const [key, item] of Object.entries(value)) {
-      const decoded = decode(item, Object.hasOwn(properties, key) ? properties[key] : additional);
+      const decoded = decode(item, form[key], propertySchema(node, key));
       if (decoded !== item) (copy ??= { ...(value as Record<string, unknown>) })[key] = decoded;
     }
     return copy ?? value;
   };
 
   // The items of a list, each with the schema of its position: a member of `prefixItems`, or `items`
-  const decodeItems = (value: readonly unknown[], node: Record<string, unknown>): unknown[] => {
-    const prefix = Array.isArray(node["prefixItems"]) ? (node["prefixItems"] as unknown[]) : [];
+  const decodeItems = (value: readonly unknown[], json: readonly unknown[], node: Record<string, unknown>): unknown[] => {
     let copy: unknown[] | undefined;
     for (const [index, item] of value.entries()) {
-      const decoded = decode(item, index < prefix.length ? prefix[index] : node["items"]);
+      const decoded = decode(item, json[index], itemSchema(node, index));
       if (decoded !== item) (copy ??= [...value])[index] = decoded;
     }
     return copy ?? (value as unknown[]);
   };
 
-  return (value) => decode(value, schema);
+  return (value, json = value) => decode(value, json, schema);
 }

@@ -41,7 +41,7 @@ export const manifest: ExportsManifest = {
         },
         "keep": {
           "type": "object",
-          "description": "The test of a word after the stop words. A word goes in only when the test gives true.",
+          "description": "The test of a word after the stop words. A word goes in only when the test gives true. One call of a pure procedure, as data, for the function (word: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: word.",
           "required": [
             "$proc"
           ],
@@ -74,7 +74,7 @@ export const manifest: ExportsManifest = {
         },
         "stem": {
           "type": "object",
-          "description": "The change of a word that goes in, for example a cut of a plural ending.",
+          "description": "The change of a word that goes in, for example a cut of a plural ending. One call of a pure procedure, as data, for the function (word: string) => string. It reads each parameter as {\"$ref\": \"<name>\"}: word.",
           "required": [
             "$proc"
           ],

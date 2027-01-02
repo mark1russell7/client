@@ -23,8 +23,9 @@ import {
 } from "@procedures/client/browser";
 import { reachesNode, resolvedSchema, withDefinitions } from "./definitions.js";
 import { codecDecoder } from "./codecs.js";
-import { jsonValue } from "./json.js";
+import { encoded } from "./encode.js";
 import { PROGRAM_KEYWORD, type ExportsJsonSchema, type ExportsManifest, type ExportsProgram } from "./types.js";
+import { itemSchema, propertySchema, unionChoice } from "./unions.js";
 
 type Definitions = ExportsManifest["$defs"];
 
@@ -83,45 +84,47 @@ export async function withSubPrograms(
   };
   const compile = (call: Record<string, unknown>, program: ExportsProgram, at: string): Promise<unknown> =>
     compileSubProgram(call, program, { defs, lookup, path, at });
-  return bind(value, schema, defs, [], compile);
+  return bind(value, schema, defs, [], compile, path);
 }
 
 type Compile = (call: Record<string, unknown>, program: ExportsProgram, at: string) => Promise<unknown>;
 
 /** The value with a function in place of each call at a sub-program position of the schema. */
-async function bind(value: unknown, schema: unknown, defs: Definitions, at: readonly string[], compile: Compile): Promise<unknown> {
+async function bind(value: unknown, schema: unknown, defs: Definitions, at: readonly string[], compile: Compile, path: readonly string[]): Promise<unknown> {
   const node = resolvedSchema(schema, defs);
   if (node === undefined) return value;
   const program = node[PROGRAM_KEYWORD] as ExportsProgram | undefined;
   if (program !== undefined) return isCall(value) ? compile(value, program, where(at)) : value;
   const anyOf = node["anyOf"];
   if (Array.isArray(anyOf)) {
-    // A call goes to a branch that is a sub-program. Another value goes to the one branch that has one
+    // A call goes to a branch that is a sub-program. Another value goes to the branch that it is for
     const branches = anyOf.map((branch) => resolvedSchema(branch, defs));
     const direct = branches.find((branch) => branch?.[PROGRAM_KEYWORD] !== undefined);
     if (direct !== undefined && isCall(value)) return compile(value, direct[PROGRAM_KEYWORD] as ExportsProgram, where(at));
     const reaching = anyOf.filter((branch) => reachesProgram(branch, defs));
-    return reaching.length === 1 ? bind(value, reaching[0], defs, at, compile) : value;
+    if (reaching.length < 2) return reaching.length === 1 ? bind(value, reaching[0], defs, at, compile, path) : value;
+    const { members } = unionChoice(anyOf, value, defs);
+    if (members.length > 1 && members.some((member) => reachesProgram(member, defs)) && holdsCall(value)) {
+      throw refusal(path, where(at), "is in a value that agrees with two or more members of a union. Give a property that only one member has");
+    }
+    return members[0] === undefined ? value : bind(value, members[0], defs, at, compile, path);
   }
   if (Array.isArray(value)) {
-    const prefix = Array.isArray(node["prefixItems"]) ? (node["prefixItems"] as unknown[]) : [];
     let copy: unknown[] | undefined;
     for (const [index, item] of value.entries()) {
-      const itemSchema = index < prefix.length ? prefix[index] : node["items"];
-      if (!reachesProgram(itemSchema, defs)) continue;
-      const bound = await bind(item, itemSchema, defs, [...at, String(index)], compile);
+      const schemaOfItem = itemSchema(node, index);
+      if (!reachesProgram(schemaOfItem, defs)) continue;
+      const bound = await bind(item, schemaOfItem, defs, [...at, String(index)], compile, path);
       if (bound !== item) (copy ??= [...value])[index] = bound;
     }
     return copy ?? value;
   }
   if (value === null || typeof value !== "object") return value;
-  const properties = (node["properties"] ?? {}) as Record<string, unknown>;
-  const additional = node["additionalProperties"];
   let copy: Record<string, unknown> | undefined;
   for (const [key, item] of Object.entries(value)) {
-    const propertySchema = Object.hasOwn(properties, key) ? properties[key] : additional;
-    if (!reachesProgram(propertySchema, defs)) continue;
-    const bound = await bind(item, propertySchema, defs, [...at, key], compile);
+    const schemaOfProperty = propertySchema(node, key);
+    if (!reachesProgram(schemaOfProperty, defs)) continue;
+    const bound = await bind(item, schemaOfProperty, defs, [...at, key], compile, path);
     if (bound !== item) (copy ??= { ...(value as Record<string, unknown>) })[key] = bound;
   }
   return copy ?? value;
@@ -151,10 +154,10 @@ async function compileSubProgram(call: Record<string, unknown>, program: Exports
   const body = await expression(rest, program, context);
   const result = z.fromJSONSchema(withDefinitions(program.output, context.defs) as never);
   // The package gets the decoded result, for example a bigint for its decimal string
-  const decode = codecDecoder(program.output, context.defs);
+  const decode = codecDecoder(program.output, context.defs, context.path);
   return (...args: unknown[]): unknown => {
     // A package can give more arguments than the parameters, as Array.prototype.map does
-    const value = body(args.slice(0, program.params.length).map(jsonValue));
+    const value = body(args.slice(0, program.params.length).map((arg, index) => encoded(arg, program.inputs[index] ?? {}, context.defs)));
     if (value === null && program.undefinedForNull === true) return undefined;
     const checked = result.safeParse(value);
     if (!checked.success) {
@@ -222,6 +225,11 @@ function isCall(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const proc = (value as Record<string, unknown>)["$proc"];
   return Array.isArray(proc) && proc.length > 0 && proc.every((segment) => typeof segment === "string");
+}
+
+/** True when a JSON value holds a call, also inside its lists and records. */
+function holdsCall(value: unknown): boolean {
+  return value !== null && typeof value === "object" && (isCall(value) || Object.values(value).some(holdsCall));
 }
 
 function where(at: readonly string[]): string {

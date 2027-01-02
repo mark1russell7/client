@@ -88,7 +88,11 @@ const DiagnosticSchema = z.object({
   pointer: z.string().describe("The JSON pointer of the part of the program"),
 });
 
-const ProgramField = z.unknown().describe("The program: a call ({ $proc, input }). The procedure reads it as data: nothing in it starts.");
+const ProgramField = z
+  .unknown()
+  .describe(
+    'The program: a call ({ $proc, input }). The procedure reads it as data: nothing in it starts. Give { "$literal": program } from a client whose registry does not have this procedure, because such a client starts each call of an input.',
+  );
 const ModeField = z
   .enum(["exec", "body"])
   .optional()

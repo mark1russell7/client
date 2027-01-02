@@ -10,6 +10,12 @@ export const manifest: ExportsManifest = {
     "vex"
   ],
   "$defs": {
+    "Addr": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Move"
+      }
+    },
     "Axis": {
       "anyOf": [
         {
@@ -240,10 +246,7 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "at": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Move"
-          },
+          "$ref": "#/$defs/Addr",
           "description": "The address of the read. The empty address is the focus."
         },
         "path": {
@@ -280,10 +283,7 @@ export const manifest: ExportsManifest = {
         "axisAt": {
           "type": "array",
           "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           },
           "description": "The address of each axis in `axes`, in the same order. The empty address is the focus."
         }
@@ -509,10 +509,7 @@ export const manifest: ExportsManifest = {
               "$ref": "#/$defs/Expr"
             },
             "at": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Move"
-              }
+              "$ref": "#/$defs/Addr"
             },
             "as": {
               "anyOf": [
@@ -640,10 +637,7 @@ export const manifest: ExportsManifest = {
               "$ref": "#/$defs/Expr"
             },
             "at": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Move"
-              }
+              "$ref": "#/$defs/Addr"
             },
             "as": {
               "anyOf": [
@@ -808,10 +802,7 @@ export const manifest: ExportsManifest = {
               }
             },
             "at": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Move"
-              }
+              "$ref": "#/$defs/Addr"
             }
           },
           "required": [
@@ -1615,10 +1606,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           }
         },
         "required": [
@@ -1870,10 +1858,7 @@ export const manifest: ExportsManifest = {
             "type": "string"
           },
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           }
         },
         "required": [
@@ -2213,10 +2198,7 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Expr"
           },
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           },
           "as": {
             "anyOf": [
@@ -2265,10 +2247,7 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Expr"
           },
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           },
           "as": {
             "anyOf": [
@@ -2520,10 +2499,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "addr": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           },
           "values": {
             "type": "array",
@@ -2719,10 +2695,7 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Expr"
           },
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           },
           "as": {
             "anyOf": [
@@ -2787,10 +2760,7 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Expr"
           },
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           },
           "as": {
             "anyOf": [
@@ -3180,10 +3150,7 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           }
         },
         "required": [
@@ -4579,10 +4546,7 @@ export const manifest: ExportsManifest = {
             ]
           },
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           }
         },
         "required": [
@@ -4603,10 +4567,7 @@ export const manifest: ExportsManifest = {
             }
           },
           "at": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/Move"
-            }
+            "$ref": "#/$defs/Addr"
           }
         },
         "required": [
@@ -4885,10 +4846,7 @@ export const manifest: ExportsManifest = {
                     "$ref": "#/$defs/Expr"
                   },
                   "at": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/$defs/Move"
-                    }
+                    "$ref": "#/$defs/Addr"
                   },
                   "as": {
                     "anyOf": [

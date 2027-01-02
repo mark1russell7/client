@@ -217,14 +217,6 @@ export const manifest: ExportsManifest = {
           "type": "number",
           "description": "The time of the step, in milliseconds. For the step `router`, it is the larger time of two routes."
         },
-        "values": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": {
-            "type": "number"
-          },
-          "description": "The measures, by the keys of `runSuite`, and `ms`. The step `router` adds `ink`, and the step `curve` adds `C5.peak`. A router with zoom levels also gets `Z3.through` and `Z3.length`, the measures of its level links."
-        },
         "tree": {
           "$ref": "#/$defs/Section",
           "description": "The tree of the grouping rule, for the step `group`."
@@ -243,6 +235,14 @@ export const manifest: ExportsManifest = {
             "type": "number"
           },
           "description": "The time of each timed route, in milliseconds, in the order of the routes. A step with one timed run has no such list."
+        },
+        "values": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "The measures, by the keys of `runSuite`, and `ms`. The step `router` adds `ink`, and the step `curve` adds `C5.peak`. A router with zoom levels also gets `Z3.through` and `Z3.length`, the measures of its level links."
         },
         "skipped": {
           "type": "string",
@@ -273,9 +273,9 @@ export const manifest: ExportsManifest = {
       "required": [
         "step",
         "ms",
-        "values",
         "strategy",
-        "violations"
+        "violations",
+        "values"
       ]
     },
     "AnyStepComparison": {
@@ -2867,7 +2867,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "rule": {
           "type": "object",
-          "description": "The rule that gives the group key of each edge. The default is `byCollection`, which reads the string `data.collection`.",
+          "description": "The rule that gives the group key of each edge. The default is `byCollection`, which reads the string `data.collection`. One call of a pure procedure, as data, for the function GroupRule. It reads each parameter as {\"$ref\": \"<name>\"}: edge.",
           "required": [
             "$proc"
           ],
@@ -4569,7 +4569,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "key": {
           "type": "object",
-          "description": "This function gives the key of the group of each node. The default is `byDataGroup`.",
+          "description": "This function gives the key of the group of each node. The default is `byDataGroup`. One call of a pure procedure, as data, for the function NodeKey. It reads each parameter as {\"$ref\": \"<name>\"}: node, index.",
           "required": [
             "$proc"
           ],
@@ -8090,7 +8090,7 @@ export const manifest: ExportsManifest = {
         },
         "over": {
           "type": "object",
-          "description": "The count of the edges with a stretch above each cap, by the cap. The largest stretch of a record gives 1 or 0.",
+          "description": "The count of the edges with a stretch above each cap, by the cap. The largest stretch of a record gives 1 or 0. One call of a pure procedure, as data, for the function (cap: number) => number. It reads each parameter as {\"$ref\": \"<name>\"}: cap.",
           "required": [
             "$proc"
           ],
@@ -8217,7 +8217,7 @@ export const manifest: ExportsManifest = {
         },
         "now": {
           "type": "object",
-          "description": "The clock in milliseconds. The default is `performance.now`.",
+          "description": "The clock in milliseconds. The default is `performance.now`. One call of a pure procedure, as data, for the function () => number.",
           "required": [
             "$proc"
           ],
@@ -8875,7 +8875,7 @@ export const manifest: ExportsManifest = {
         },
         "key": {
           "type": "object",
-          "description": "The rule of the edges that share their ways. When one edge of a key needs a new route, each edge of that key gets one. Give it for a router with shared ways, so that a trunk stays whole. Without it, each edge is alone.",
+          "description": "The rule of the edges that share their ways. When one edge of a key needs a new route, each edge of that key gets one. Give it for a router with shared ways, so that a trunk stays whole. Without it, each edge is alone. One call of a pure procedure, as data, for the function GroupRule. It reads each parameter as {\"$ref\": \"<name>\"}: edge.",
           "required": [
             "$proc"
           ],
@@ -9765,7 +9765,7 @@ export const manifest: ExportsManifest = {
         },
         "make": {
           "type": "object",
-          "description": "This function makes the member `k`. The same `k` always gives the same graph.",
+          "description": "This function makes the member `k`. The same `k` always gives the same graph. One call of a pure procedure, as data, for the function (k: number) => Graph. It reads each parameter as {\"$ref\": \"<name>\"}: k.",
           "required": [
             "$proc"
           ],
@@ -9798,7 +9798,7 @@ export const manifest: ExportsManifest = {
         },
         "generator": {
           "type": "object",
-          "description": "This function gives the generator of the member `k`: its name, version, parameters and seed.",
+          "description": "This function gives the generator of the member `k`: its name, version, parameters and seed. One call of a pure procedure, as data, for the function (k: number) => LayoutGenerator. It reads each parameter as {\"$ref\": \"<name>\"}: k.",
           "required": [
             "$proc"
           ],
@@ -9835,7 +9835,7 @@ export const manifest: ExportsManifest = {
         },
         "variant": {
           "type": "object",
-          "description": "This function gives the base, the change and the step of the member `k` of a change sequence. Without it, no member is a variant.",
+          "description": "This function gives the base, the change and the step of the member `k` of a change sequence. Without it, no member is a variant. One call of a pure procedure, as data, for the function (k: number) => Pick<LayoutInputHead, \"step\" | \"base\" | \"change\">. It reads each parameter as {\"$ref\": \"<name>\"}: k.",
           "required": [
             "$proc"
           ],
@@ -9888,7 +9888,7 @@ export const manifest: ExportsManifest = {
         },
         "obstacles": {
           "type": "object",
-          "description": "This function gives the ids of the nodes of the member `k` that the input file writes as `obstacles`. Without it, the input has no obstacles.",
+          "description": "This function gives the ids of the nodes of the member `k` that the input file writes as `obstacles`. Without it, the input has no obstacles. One call of a pure procedure, as data, for the function (k: number) => readonly string[]. It reads each parameter as {\"$ref\": \"<name>\"}: k.",
           "required": [
             "$proc"
           ],
@@ -46685,7 +46685,7 @@ export const manifest: ExportsManifest = {
               },
               "moves": {
                 "type": "object",
-                "description": "This function gives the own move counts of a strategy on an input (ACTIVATION), for example `{ \"move.powerEdge\": 3 }`. Each record of a strategy with counts gets them as the trace measures of its step. The default is no counts.",
+                "description": "This function gives the own move counts of a strategy on an input (ACTIVATION), for example `{ \"move.powerEdge\": 3 }`. Each record of a strategy with counts gets them as the trace measures of its step. The default is no counts. One call of a pure procedure, as data, for the function MoveCounter. It reads each parameter as {\"$ref\": \"<name>\"}: strategy, graph.",
                 "required": [
                   "$proc"
                 ],
@@ -48064,7 +48064,7 @@ export const manifest: ExportsManifest = {
               },
               "link": {
                 "type": "object",
-                "description": "This function tells if a link can be part of a highway. Without it, each link can.",
+                "description": "This function tells if a link can be part of a highway. Without it, each link can. One call of a pure procedure, as data, for the function (a: Point, b: Point) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
                 "required": [
                   "$proc"
                 ],
@@ -48101,7 +48101,7 @@ export const manifest: ExportsManifest = {
               },
               "pull": {
                 "type": "object",
-                "description": "This function removes the needless corners of a spine. Without it, the spine keeps each point of the stretch.",
+                "description": "This function removes the needless corners of a spine. Without it, the spine keeps each point of the stretch. One call of a pure procedure, as data, for the function (points: readonly Point[]) => Point[]. It reads each parameter as {\"$ref\": \"<name>\"}: points.",
                 "required": [
                   "$proc"
                 ],
@@ -55037,32 +55037,32 @@ export const manifest: ExportsManifest = {
     {
       "name": "benchBendRoom",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "benchCurveStrategies",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "benchCurves",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "benchHighways",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "benchOne",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "benchRun",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "boardPortfolio",
@@ -55502,7 +55502,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "routerSession",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "routersOf",
@@ -55657,17 +55657,17 @@ export const manifest: ExportsManifest = {
     {
       "name": "withBoardGrid",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "withBoxMargins",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "withFrames",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "withLaneRoom",
@@ -55677,12 +55677,12 @@ export const manifest: ExportsManifest = {
     {
       "name": "withRepair",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "withStableOrder",
       "reason": "input-not-json",
-      "detail": "router: an object with the method route. The functions adamRouter, angleCrossRouter, annealingRouter, aroundRouter, attractionRouter, borderWalkRouter, canalRouter, imageRouter, nudgeRouter, portfolioRouter, repelRouter, rerouteRouter, ripUpRouter, routerOfConfig, seamsRouter, sharedRouter, springsRouter, tightRouter, trunksRouter give Router: overlay.constructors names one"
+      "detail": "router: an object with the method route"
     },
     {
       "name": "zoomPlan",

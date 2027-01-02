@@ -1653,7 +1653,7 @@ export const manifest: ExportsManifest = {
         },
         "now": {
           "type": "object",
-          "description": "The clock in milliseconds. The default gives 0, so a view with no clock does not drop its grid.",
+          "description": "The clock in milliseconds. The default gives 0, so a view with no clock does not drop its grid. One call of a pure procedure, as data, for the function () => number.",
           "required": [
             "$proc"
           ],

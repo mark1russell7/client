@@ -35,12 +35,13 @@ function kindsOf(value: unknown): readonly string[] | undefined {
 
 /**
  * This function gives the effects of a procedure with handles. A procedure that takes a handle
- * reads the scope `handles`, and a procedure that gives a handle writes it. Unknown effects stay unknown.
+ * reads the scope `handles`, and a procedure that gives a handle writes it. Unknown effects stay unknown,
+ * and so does one absent list.
  */
 export function withHandleEffects(effects: Effects | undefined, takes: boolean, gives: boolean): Effects | undefined {
   if (effects === undefined || (!takes && !gives)) return effects;
   const add = (names: readonly string[] | undefined, more: boolean): readonly string[] | undefined =>
-    more ? [...new Set([...(names ?? []), "handles"])] : names;
+    more && names !== undefined ? [...new Set([...names, "handles"])] : names;
   const reads = add(effects.reads, takes);
   const writes = add(effects.writes, gives);
   return { ...effects, ...(reads !== undefined ? { reads } : {}), ...(writes !== undefined ? { writes } : {}) };

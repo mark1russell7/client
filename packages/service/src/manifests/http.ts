@@ -386,7 +386,7 @@ export const manifest: ExportsManifest = {
               },
               "done": {
                 "type": "object",
-                "description": "This function gives the response of the value of a unary request. Without it, the mapping gives 200 and the value as JSON, or 204 for no value.",
+                "description": "This function gives the response of the value of a unary request. Without it, the mapping gives 200 and the value as JSON, or 204 for no value. One call of a pure procedure, as data, for the function (value: T) => ResponsePart. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
                 "required": [
                   "$proc"
                 ],
@@ -417,7 +417,7 @@ export const manifest: ExportsManifest = {
               },
               "failed": {
                 "type": "object",
-                "description": "This function gives the response of a failure of the route before the first byte. Without it, the mapping gives 500 with no detail, because an error can hold private data.",
+                "description": "This function gives the response of a failure of the route before the first byte. Without it, the mapping gives 500 with no detail, because an error can hold private data. One call of a pure procedure, as data, for the function (error: unknown) => ResponsePart. It reads each parameter as {\"$ref\": \"<name>\"}: error.",
                 "required": [
                   "$proc"
                 ],

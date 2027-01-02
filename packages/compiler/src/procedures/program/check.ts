@@ -8,6 +8,7 @@
 import { PROCEDURE_REGISTRY, type ProcedureContext } from "@procedures/client/browser";
 import { checkProgram } from "../../program.js";
 import { toCapability, type ProgramCheckInput, type ProgramCheckOutput } from "../../types.js";
+import { programOf } from "./program-input.js";
 import { effectsOutput } from "./effects-output.js";
 
 /**
@@ -15,7 +16,7 @@ import { effectsOutput } from "./effects-output.js";
  * capability is the capability of the input, or the capability of the caller.
  */
 export async function programCheck(input: ProgramCheckInput, ctx?: ProcedureContext): Promise<ProgramCheckOutput> {
-  const result = checkProgram(input.program, {
+  const result = checkProgram(programOf(input.program), {
     registry: ctx?.registry ?? PROCEDURE_REGISTRY,
     expose: ctx?.expose,
     capability: input.capability ? toCapability(input.capability) : ctx?.capability,

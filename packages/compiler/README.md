@@ -237,7 +237,12 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - The input is an object with one property for each parameter. The handler gives the properties to the function in the order of the parameters. A rest parameter is an array.
 - The schemas come from the types. A named interface or type alias goes into `$defs` one time, so a recursive type is a reference to itself. A named union also goes into `$defs`. Its definition has no `undefined` member, as an input of a union with no name. For an output with an `undefined` member, the schema is the definition or `null`.
 - A parameter of a union type with some members that are not JSON takes the members that are JSON. An example is the number of `number | Date`. The procedure then takes a part of the inputs of the function, so each input is correct. The description of the parameter names the other members. A definition and an output do not get this rule, because there the value can be a member that is not JSON. A union with no JSON member stays exempt.
-- A schema has at most 64 levels. A deeper type, for example a type that grows at each level, fails closed: its function gets an exemption.
+- A list or a tuple that holds itself through its own name is recursive too, for example `type Nest = (number | Nest)[]`. It goes into `$defs`.
+- A schema has at most 64 levels. A deeper type, for example a type that grows at each level, fails closed. Its function gets an exemption that names the type.
+- A tuple with a rest is `prefixItems` and `items`, for example `[string, ...number[]]`. An item after the rest, as in `[...number[], string]`, fails closed.
+- An item of a list or of a `Map` can be `undefined`. Its JSON form is `null`, with the codec `undefined`, in an input and in an output.
+- An index signature with the key `number` or a template text gives a pattern for the keys of the record. A symbol key fails closed.
+- In a union of records, a value goes to the member that accepts it and knows the most of its properties. The order of the members has no effect.
 - The description comes from the first paragraph of the doc comment. The description of a parameter or a property comes from its own doc comment.
 - An output of `undefined` or `void` is `null`, as in JSON. For a function that gives a promise, the output is the value of the promise.
 - A call in process gives the output that a call over HTTP gives. An `undefined` item of an array becomes `null`, and a property with an `undefined` value is absent.
@@ -249,9 +254,10 @@ await client.exec(["statistics", "median"], { values: [3, 1, 2, 10] }); // 2.5
 - A function that gives a function has one procedure for the two calls. The input has the parameters of the two functions, and the output is the result of the second call. The field `secondCall` of the procedure names the parameters of the second function. The second function must have no rest parameter and no parameter with the name of a parameter of the first function. Its result must not be a function. Else the function gets the reason `output-not-json`.
 - An optional option whose type is not JSON does not stop the procedure. The input leaves the option out, and a call does not give it. An example is an optional callback with no result. The field `omitted` of the procedure names each such option, for example `options.onExpire`. An option that is necessary still stops it.
 - The type `{}` is each JSON value but `null`, as in TypeScript. So `NonNullable<T>`, which is `T & {}`, is the schema of `T` without `null`.
-- The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`.
+- The description of a parameter has no hyphen of TSDoc: `@param name - text` gives `text`. For a sub-program, a handle or a constructed input, the generated instruction comes after that text.
 - The overlay is the data that the types cannot tell. It has the effects of the package and of single functions. It also names the functions with no procedure, each with its reason.
-- The field `constructors` of the overlay names the factory of a type, when more than one function gives the type.
+- The field `constructors` of the overlay names the factory of a type, when more than one function gives the type. A function that the overlay exempts is a factory only when this field names it.
+- Each name in the fields `functions` and `constructors` must be a name of the package. Another name is an error of the generator, with the nearest correct name.
 - The field `signature` of the overlay names one signature of a function with more than one, by its index from 0. The procedure takes the inputs of that signature. An index that the function does not have is an error of the generator.
 - The field `errors` of the overlay names the parameters of the type `unknown` that take an error. The procedure then takes the error as data, with the codec `error`.
 - The field `nonFinite` of the overlay gives each number of the manifest the codec `non-finite`.
@@ -504,6 +510,8 @@ const sdk = await client.exec(["sdk", "typescript"], {});
 ```
 
 - The four `program.*` procedures take the program as data (the `raw-input` tag): nothing of it starts.
+- The client reads that tag in its own registry. A client of a remote host has no such entry, so it starts the calls of the input before it sends the input.
+- From such a client, write the program in `{ "$literal": program }`. Each host accepts this form.
 - `program.check`, `program.compile` and `program.explain` take a `capability` in the input. Without it, they use the capability of the caller, as `program.diagram` does.
 - `program.compile` gives the source text, not the closure code.
 - `sdk.openrpc` and `sdk.typescript` describe the registry of the caller, as `procedure.manifest` does. The input `namespace` selects one namespace.

@@ -1,6 +1,6 @@
 /** The definitions of the schemas of an exports manifest: `{ "$ref": "#/$defs/<name>" }`. */
 
-import type { ExportsJsonSchema, ExportsManifest } from "./types.js";
+import { CODEC_KEYWORD, PROGRAM_KEYWORD, type ExportsJsonSchema, type ExportsManifest } from "./types.js";
 
 /** The schema with a `$defs` of each definition that it reaches, so the schema stands alone. */
 export function withDefinitions(schema: ExportsJsonSchema, defs: ExportsManifest["$defs"]): ExportsJsonSchema {
@@ -82,4 +82,40 @@ export function reachesNode(
   const result = visit(schema);
   memo.set(schema, result);
   return result;
+}
+
+/** The results of `reachesCodec()`, by schema: a schema object belongs to one manifest. */
+const CODED = new WeakMap<object, boolean>();
+
+/**
+ * True when a schema has a codec, also through its definitions. The search does not go into a
+ * sub-program: the loader gives a function at its position, and the program decodes its own result.
+ */
+export function reachesCodec(schema: unknown, defs: ExportsManifest["$defs"]): boolean {
+  return reachesNode(schema, defs, (node) => CODEC_KEYWORD in node, CODED, (node) => PROGRAM_KEYWORD in node);
+}
+
+/** The JSON Schema dialect of the schemas of a manifest. */
+const DIALECT = "https://json-schema.org/draft/2020-12/schema";
+
+/** The results of the search for a tuple, by schema. */
+const TUPLES = new WeakMap<object, boolean>();
+
+/**
+ * This function puts the definitions of each sub-program into its record. A registry converts a schema
+ * to its own dialect, but it copies the record as it is. So a `$ref` in the record starts at the
+ * `$defs` of the record, and `$schema` of the record tells its dialect. A record with no definition
+ * and no tuple stays as it is.
+ */
+export function withProgramDefinitions(schema: ExportsJsonSchema, defs: ExportsManifest["$defs"]): ExportsJsonSchema {
+  const alone = (program: ExportsJsonSchema): ExportsJsonSchema => {
+    const whole = withDefinitions(program, defs);
+    return whole !== program || reachesNode(program, defs, (node) => "prefixItems" in node, TUPLES) ? { $schema: DIALECT, ...whole } : program;
+  };
+  const visit = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(visit);
+    if (node === null || typeof node !== "object") return node;
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, key === PROGRAM_KEYWORD ? alone(value as ExportsJsonSchema) : visit(value)]));
+  };
+  return visit(schema) as ExportsJsonSchema;
 }

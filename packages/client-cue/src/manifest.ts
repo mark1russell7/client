@@ -207,7 +207,7 @@ export const manifest: ExportsManifest = {
           },
           "has": {
             "type": "object",
-            "description": "The function that tells if the folder of the target has a file.",
+            "description": "The function that tells if the folder of the target has a file. One call of a pure procedure, as data, for the function (file: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: file.",
             "required": [
               "$proc"
             ],

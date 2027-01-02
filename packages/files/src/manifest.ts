@@ -131,7 +131,7 @@ export const manifest: ExportsManifest = {
               },
               "skipFolder": {
                 "type": "object",
-                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`.",
+                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`. One call of a pure procedure, as data, for the function (path: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
                 "required": [
                   "$proc"
                 ],
@@ -245,7 +245,7 @@ export const manifest: ExportsManifest = {
               },
               "skipFolder": {
                 "type": "object",
-                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`.",
+                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`. One call of a pure procedure, as data, for the function (path: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
                 "required": [
                   "$proc"
                 ],
@@ -360,7 +360,7 @@ export const manifest: ExportsManifest = {
               },
               "skipFolder": {
                 "type": "object",
-                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`.",
+                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`. One call of a pure procedure, as data, for the function (path: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
                 "required": [
                   "$proc"
                 ],
@@ -474,7 +474,7 @@ export const manifest: ExportsManifest = {
               },
               "skipFolder": {
                 "type": "object",
-                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`.",
+                "description": "This function gets the absolute path of each other folder that the walk finds and is about to enter or to give. With `true`, the walk does not enter the folder and does not give it. Use it when a name is not sufficient, for example for a folder that has its own `.git`. One call of a pure procedure, as data, for the function (path: string) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: path.",
                 "required": [
                   "$proc"
                 ],

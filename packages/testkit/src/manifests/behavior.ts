@@ -615,7 +615,7 @@ export const manifest: ExportsManifest = {
               },
               "equal": {
                 "type": "object",
-                "description": "This function tells if two outputs are equal. The default compares the text of `behaviorForm` of each output. Use it for a tolerance, or for an output that has no stable form.",
+                "description": "This function tells if two outputs are equal. The default compares the text of `behaviorForm` of each output. Use it for a tolerance, or for an output that has no stable form. One call of a pure procedure, as data, for the function (a: unknown, b: unknown) => boolean. It reads each parameter as {\"$ref\": \"<name>\"}: a, b.",
                 "required": [
                   "$proc"
                 ],
@@ -648,7 +648,7 @@ export const manifest: ExportsManifest = {
               },
               "copy": {
                 "type": "object",
-                "description": "This function gives a copy of an input. Each function gets its own copy, so a change to an input does not go to the other function. The default is `structuredClone`. Give `(input) => input` for no copy.",
+                "description": "This function gives a copy of an input. Each function gets its own copy, so a change to an input does not go to the other function. The default is `structuredClone`. Give `(input) => input` for no copy. One call of a pure procedure, as data, for the function (input: Readonly<Record<string, number>>) => Readonly<Record<string, number>>. It reads each parameter as {\"$ref\": \"<name>\"}: input.",
                 "required": [
                   "$proc"
                 ],
@@ -791,7 +791,7 @@ export const manifest: ExportsManifest = {
               },
               "copy": {
                 "type": "object",
-                "description": "This function gives a copy of an input for the function. The default is `structuredClone`.",
+                "description": "This function gives a copy of an input for the function. The default is `structuredClone`. One call of a pure procedure, as data, for the function (input: Readonly<Record<string, number>>) => Readonly<Record<string, number>>. It reads each parameter as {\"$ref\": \"<name>\"}: input.",
                 "required": [
                   "$proc"
                 ],

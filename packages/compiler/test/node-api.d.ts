@@ -17,6 +17,7 @@ declare module "node:fs" {
   export function mkdtempSync(prefix: string): string;
   export function readFileSync(path: string, encoding: "utf8"): string;
   export function rmSync(path: string, options?: { readonly recursive?: boolean; readonly force?: boolean }): void;
+  export function symlinkSync(target: string, path: string, type?: "dir"): void;
   export function writeFileSync(path: string, data: string): void;
 }
 
@@ -42,6 +43,14 @@ interface ImportMeta {
 }
 
 declare const process: { readonly execPath: string };
+
+/** The globals of Node.js for the tests of time and of an abort. */
+declare function setTimeout(run: () => void, ms: number): unknown;
+
+declare class AbortController {
+  readonly signal: AbortSignal;
+  abort(reason?: unknown): void;
+}
 
 /** The globals of Node.js that the tests of `src/api.ts` use. */
 declare function btoa(data: string): string;

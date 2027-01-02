@@ -18,10 +18,18 @@ export const manifest: ExportsManifest = {
           "items": {
             "type": "array",
             "items": {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                {
+                  "type": "null",
+                  "x-procedures-codec": "undefined"
+                }
+              ]
             }
           },
           "description": "No row of the array breaks one of these rules. The array covers only the combinations that an permitted row can hold."

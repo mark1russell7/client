@@ -86,7 +86,7 @@ export const manifest: ExportsManifest = {
         },
         "fallback": {
           "type": "object",
-          "description": "The shaper of the host. Under the shaping `canvas`, it measures each word that `shapingRisks` flags. The shaping `dom` does not use it.",
+          "description": "The shaper of the host. Under the shaping `canvas`, it measures each word that `shapingRisks` flags. The shaping `dom` does not use it. One call of a pure procedure, as data, for the function AdvanceFn. It reads each parameter as {\"$ref\": \"<name>\"}: text, font.",
           "required": [
             "$proc"
           ],
@@ -175,7 +175,7 @@ export const manifest: ExportsManifest = {
         },
         "decompress": {
           "type": "object",
-          "description": "The Brotli decompressor of a WOFF2 file.",
+          "description": "The Brotli decompressor of a WOFF2 file. One call of a pure procedure, as data, for the function Decompress. It reads each parameter as {\"$ref\": \"<name>\"}: data.",
           "required": [
             "$proc"
           ],

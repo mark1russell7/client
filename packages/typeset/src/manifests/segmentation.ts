@@ -33,7 +33,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "complex": {
           "type": "object",
-          "description": "The hook gives the break places inside a run of class SA (Thai, Lao, Khmer, Myanmar and others). It gets the text of the run and gives offsets in the run. `complexBreaks` is a hook. With no hook, the rule LB1 reads the run as AL, so no break is inside it, as in `LineBreakTest`.",
+          "description": "The hook gives the break places inside a run of class SA (Thai, Lao, Khmer, Myanmar and others). It gets the text of the run and gives offsets in the run. `complexBreaks` is a hook. With no hook, the rule LB1 reads the run as AL, so no break is inside it, as in `LineBreakTest`. One call of a pure procedure, as data, for the function (run: string) => readonly number[]. It reads each parameter as {\"$ref\": \"<name>\"}: run.",
           "required": [
             "$proc"
           ],
