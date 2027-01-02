@@ -18,12 +18,13 @@
  * registers no procedures. The procedure of the check is `git.join.check`.
  */
 
+import { devNull } from "node:os";
 import { metrics } from "@opentelemetry/api";
 import { isLost, keptWithNewName, mergedIds, missingParts, modeIsLost, movePaths, movesByMerge, pathHolds, pathsAfter, rawChanges, rawHistory, RAW_LOG_FORMAT, treeStates, type JoinLostPath, type JoinPaths, type LostPart, type PathChange, type PathFacts, type PathHistory, type PathState } from "./join-paths.js";
 import { objectNames, parseObjects } from "./objects.js";
 import { EACH_PARENT, FIND_RENAMES, STABLE_CONFIG, STABLE_DIFF, STABLE_ENV, STABLE_GREP, STABLE_LOG } from "./stable-options.js";
 import { tracedStep } from "./traced-step.js";
-import { CANNOT_MERGE, isConflict, tryMergeFile } from "./procedures/git/mergeFile.js";
+import { isConflict, tryMergeFile } from "./procedures/git/mergeFile.js";
 import { parseNameStatus } from "./procedures/git/nameStatus.js";
 import { commitOf } from "./procedures/git/refs.js";
 import { git, gitAnswerCode, GitError, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
@@ -435,12 +436,15 @@ async function changeReader(changes: readonly PathChange[], others: readonly str
     if (own === undefined || content === undefined) return false;
     if (hasChange(before ?? "", own, content, share)) return true;
     if (before === undefined) return false;
-    const merged = await tryMergeFile({ ours: content, base: before, theirs: own }, run);
+    // git does not merge a binary file
+    if ([before, own, content].some((text) => text.includes("\0"))) return false;
+    // With no repository, git reads no configuration, so a style of conflicts that it does not know stops no merge
+    const merged = await tryMergeFile({ ours: content, base: before, theirs: own }, { ...run, env: { ...run.env, GIT_DIR: devNull } });
     if (merged.success) return merged.stdout === content;
-    // A conflict, a binary file and an output over the limit are no proof. Each other end is a fault
+    // A conflict and an output over the limit are no proof. Each other end is a fault
     const code = gitAnswerCode(merged);
     const isCut = merged.truncated && !merged.aborted && !merged.timedOut;
-    if (isCut || (code !== undefined && (isConflict(code) || code === CANNOT_MERGE))) return false;
+    if (isCut || (code !== undefined && isConflict(code))) return false;
     throw gitFailure(["merge-file"], { ...merged, stdout: "" }, run.timeout);
   };
 }
@@ -509,7 +513,13 @@ async function lostPaths(range: { readonly base: string; readonly head: string }
   // A file that is not at its path can be there with a new name
   const gone = joined ? changes.filter(({ path }) => !facts.target.has(path)) : [];
   const renames = gone.length === 0 ? new Map<string, string>() : await trees.renamesOf(range.base);
-  const after = new Map(gone.map((change) => [change.path, change.to !== undefined || renames.has(change.path) ? pathsAfter(change.path, renames, facts) : []]));
+  // The target gave a file, that the join still has, its new name after the join
+  const later = gone.some(({ path }) => facts.join.has(path)) ? await trees.renamesOf(trees.join) : renames;
+  const namesOf = ({ path, to }: PathChange): string[] => {
+    const own = facts.join.has(path) ? later : renames;
+    return to !== undefined || own.has(path) ? pathsAfter(path, own, facts) : [];
+  };
+  const after = new Map(gone.map((change) => [change.path, namesOf(change)]));
   const missing: Suspect[] = changes.flatMap((change) => missingParts(change, facts, after.get(change.path)).map((part) => ({ change, part })));
   // A patch has no lines of a binary file. The check does not read such a file
   const isText = ({ path }: PathChange): boolean => texts.has(path);
@@ -542,11 +552,7 @@ async function lostPaths(range: { readonly base: string; readonly head: string }
   }
   const lost = suspects.filter(({ change, part }) => {
     const to = after.get(change.path) ?? [];
-    if (part === "deletion" && to.length > 0) {
-      if (!facts.join.has(change.path)) return keptWithNewName(change.path, to, others, history);
-      // The join still has the file, so the target gave it the new name later. A path that the join has too is a similar file
-      if (to.every((path) => facts.join.has(path))) return false;
-    }
+    if (part === "deletion" && to.length > 0 && !facts.join.has(change.path)) return keptWithNewName(change.path, to, others, history);
     return isLost(change, part, facts, history, carried.get(change.path)) && (part !== "mode" || to.length === 0 || to.some((path) => modeIsLost(change, path, facts, history)));
   });
   const files = lost.filter(({ part }) => part === "file" || part === "content").map(({ change }) => change);

@@ -538,17 +538,23 @@ describe("git.join.check", () => {
     member("last", { "code.ts": `return result;\n${text("line")}return result;\n` });
     joinOf("last", "first");
     squash();
-    // This git ends on a signal at the merge of a change
-    const bin = join(repos.repo, "..", "stopped-bin");
+    const bin = join(repos.repo, "..", "other-bin");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in *"merge-file "*) kill -KILL $$;; esac\nPATH='${process.env["PATH"] ?? ""}' exec git "$@"\n`);
-    chmodSync(join(bin, "git"), 0o755);
     const input = { target: "main", join: "joined", members: [{ head: "first" }] };
-    await expect(checkJoin(input, { cwd: repos.repo, env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}` } })).rejects.toThrow("SIGKILL");
+    /** The check with a git that does `step` at the merge of a change. */
+    const checkWith = (step: string): Promise<JoinCheckResult> => {
+      writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in "merge-file "*) ${step};; esac\nPATH='${process.env["PATH"] ?? ""}' exec git "$@"\n`);
+      chmodSync(join(bin, "git"), 0o755);
+      return checkJoin(input, { cwd: repos.repo, env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}` } });
+    };
+    await expect(checkWith("kill -KILL $$")).rejects.toThrow("SIGKILL");
+    await expect(checkWith("echo no file >&2; exit 255")).rejects.toThrow("no file");
+    // An output over the limit of git is no proof
+    expect((await checkWith("head -c 70000000 /dev/zero; exit 1")).members[0]?.lost).toEqual([{ path: "code.ts", lost: "content" }]);
     expect((await checkJoin(input, { cwd: repos.repo })).members[0]?.lost).toEqual([]);
-    // A fatal error of git is no answer: git does not start with a style that it does not know
+    // The merge does not read a style of the user that git does not know
     git(repos.repo, "config", "merge.conflictStyle", "other");
-    await expect(checkJoin(input, { cwd: repos.repo })).rejects.toThrow("unknown style 'other'");
+    expect((await checkJoin(input, { cwd: repos.repo })).members[0]?.lost).toEqual([]);
   });
 
   it("reads more objects than one group has, and a group that passes the output limit of git", async () => {
@@ -740,15 +746,16 @@ describe("git.join.check", () => {
   });
 
   it("holds a line of a text file that became a binary file, and a dropped deletion of a file that the target renamed after the join", async () => {
-    start({ "notes.txt": text("note"), "old.ts": text("old"), "twin.ts": text("twin") });
-    member("first", { "notes.txt": text("note").replace("compute(1)", "first(1)"), "old.ts": null, "twin.ts": null });
-    member("last", { "notes.txt": `${text("note")}\0`, "old.ts": text("old").replace("compute(1)", "last(1)"), "twin.ts": `${text("twin")}last\n`, "like.ts": text("twin") });
+    start({ "notes.txt": text("note"), "old.ts": text("old"), "twin.ts": text("twin"), "pair.ts": text("pair") });
+    member("first", { "notes.txt": text("note").replace("compute(1)", "first(1)"), "old.ts": null, "twin.ts": null, "pair.ts": null });
+    member("last", { "notes.txt": `${text("note")}\0`, "old.ts": text("old").replace("compute(1)", "last(1)"), "twin.ts": `${text("twin")}last\n`, "like.ts": text("twin"), "pair.ts": `${text("pair")}last\n`, "same.ts": text("pair") });
     joinOf("last");
     expect(() => git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first")).toThrow();
-    git(repos.repo, "checkout", "-q", "last", "--", "notes.txt", "old.ts", "twin.ts");
+    git(repos.repo, "checkout", "-q", "last", "--", "notes.txt", "old.ts", "pair.ts", "twin.ts");
     git(repos.repo, "commit", "-q", "-m", "join first");
     squash();
     git(repos.repo, "mv", "old.ts", "new.ts");
+    git(repos.repo, "mv", "pair.ts", "last.ts");
     git(repos.repo, "commit", "-q", "-m", "rename");
     // The target takes this deletion later, and the similar file is no new name of it
     commit("delete", { "twin.ts": null });
@@ -756,6 +763,7 @@ describe("git.join.check", () => {
     expect(result.members[0]?.lost).toEqual([
       { path: "notes.txt", lost: "content" },
       { path: "old.ts", lost: "deletion" },
+      { path: "pair.ts", lost: "deletion" },
     ]);
   });
 
