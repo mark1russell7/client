@@ -726,7 +726,7 @@ A snapshot for a new tab (roadmap CLI-66):
 
 The next MINOR of this package removes the synced registry, its factories, `ProcedureStorageAdapter`, the serialization and the handler loader. Do not use them in new code.
 
-- The reason: a search of 60 repositories on 2027-01-02 found no user. The program store does the same work, and its records hold the full program.
+- The reason: a search of 60 repositories on 2027-01-02 found no user. The [decisions log](../documentation/DECISIONS-2026-10.md) has the names and the method of the search. The program store does the same work, and its records hold the full program.
 - The registry has known faults that no release repairs. A write during a flush can go away, and a deleted record can come back.
 - To keep a procedure after a restart, make it with `procedure.define`. Then save it with `procedure.store`.
 - A procedure with a handler in code lives in a package. Its `register` entry registers it at each start.

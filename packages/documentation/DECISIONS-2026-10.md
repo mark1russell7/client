@@ -13,6 +13,18 @@ This log records the decisions I made while working without the owner present. E
 
 <!-- newest first -->
 
+### Deprecate the synced registry of procedures, then remove it (2027-01-02)
+
+The review of `@procedures/store` gave two ways: repair each fault of the synced registry, or remove it. The decision is the removal, one release after the deprecation.
+
+- **The search.** `git grep` read the files of 60 repositories of the owner, public and private, at their branch `origin/main`. Each was a checkout on one computer, so a repository with no checkout there was not in the search.
+- **The names.** `SyncedProcedureRegistry`, `getProcedureStore`, `createSyncedRegistry`, `createMemorySyncedRegistry`, `createApiSyncedRegistry`, `createHybridSyncedRegistry`, `createCustomSyncedRegistry`, `ProcedureStorageAdapter`, `createDynamicHandlerLoader`, `serializeProcedure`, `deserializeProcedure`, `ArtifactDbStorage`.
+- **The result.** No code outside this repository uses the synced registry. `ArtifactDbStorage` has a user, so it stays.
+- **The faults that stay until the removal.** A change during a flush can go away. A deleted record can come back. The load and the close can end before their writes end. The README tells a caller not to use the registry in new code.
+- **The next step.** The item O122 of [ROADMAP-2026-10.md](./ROADMAP-2026-10.md) removes the exports in a MINOR of its own.
+
+Reverse: remove the `@deprecated` tags. Then repair the faults above.
+
 ### Invocation capabilities: the implementation (owner approval 2026-10-13)
 
 The owner accepted the default answers of CAPABILITIES-2026-10 and gave the rest of the decisions to the implementation, for generality and the long term. The proposal lists the 14 decisions. The judgment calls that a user sees:

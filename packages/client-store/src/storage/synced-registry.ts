@@ -7,7 +7,7 @@
 
 import { StorageListeners, type CollectionStorage } from "@procedures/collections";
 import { ProcedureRegistry } from "@procedures/client";
-import type { AnyProcedure, ProcedurePath, RegistrationOptions } from "@procedures/client";
+import type { AnyProcedure, ProcedureMetadata, ProcedurePath, RegistrationOptions } from "@procedures/client";
 import { pathToKey } from "@procedures/client";
 import type {
   SerializedProcedure,
@@ -80,6 +80,11 @@ export function getProcedureStore(registry: ProcedureRegistry): SyncedProcedureR
 // =============================================================================
 // Synced Procedure Registry
 // =============================================================================
+
+/** The description and the tags of a stored record: the only metadata that a record gives to a procedure with a handler. */
+function recordTexts({ metadata: { description, tags } = {} }: AnyProcedure): Pick<ProcedureMetadata, "description" | "tags"> {
+  return { ...(description !== undefined && { description }), ...(tags !== undefined && { tags }) };
+}
 
 /**
  * Procedure registry with storage synchronization.
@@ -686,7 +691,8 @@ export class SyncedProcedureRegistry {
         // Merge metadata, keep local handler
         const merged: AnyProcedure = {
           ...local,
-          metadata: { ...remote.metadata, ...local.metadata },
+          // A procedure with a handler takes only texts from the record, as keepHandler() tells
+          metadata: { ...(local.handler ? recordTexts(remote) : remote.metadata), ...local.metadata },
         };
         this.baseRegistry.register(merged, { override: true });
         return {
@@ -704,22 +710,13 @@ export class SyncedProcedureRegistry {
 
   /**
    * The remote version of a procedure. When the remote record gives no handler (a stub), the
-   * local handler, schemas and metadata stay. Only the description and the tags of the record
-   * apply: the guards of a host read the effects, the calls and the root rules of the code.
+   * local handler and schemas stay. Each remote version of a procedure with a handler keeps the local metadata, and only
+   * the description and the tags of the record apply. The guards of a host read the effects, the calls and the root
+   * rules, and each writer of the storage can write a record.
    */
   private keepHandler(local: AnyProcedure, remote: AnyProcedure): AnyProcedure {
-    if (remote.handler || !local.handler) {
-      return remote;
-    }
-    const { description, tags } = remote.metadata ?? {};
-    return {
-      ...local,
-      metadata: {
-        ...local.metadata,
-        ...(description !== undefined && { description }),
-        ...(tags !== undefined && { tags }),
-      },
-    };
+    if (!local.handler) return remote;
+    return { ...(remote.handler ? remote : local), metadata: { ...local.metadata, ...recordTexts(remote) } };
   }
 
   // ===========================================================================

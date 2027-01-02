@@ -6,6 +6,7 @@
  * module moves each definition to `components.schemas`, and it writes each reference again.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import { PROGRAM_KEYWORD } from "./exports/types.js";
 
 type JsonRecord = Record<string, unknown>;
@@ -17,7 +18,6 @@ const NAMED: ReadonlySet<string> = new Set(["properties", "patternProperties", "
 /** The keywords of the definitions: `definitions` up to draft 7, and `$defs` from draft 2019-09. */
 const DEFINITIONS = ["definitions", "$defs"] as const;
 
-const isRecord = (value: unknown): value is JsonRecord => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** The name of a segment of a JSON Pointer in a URI fragment. */
 function segmentName(segment: string): string {

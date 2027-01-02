@@ -19,6 +19,7 @@ import { pathToKey } from "@procedures/client";
 import type { HandlerReference, SerializedProcedure } from "./types.js";
 import { deserializeProcedure, deserializeProcedureSync } from "./serialization.js";
 import { getProcedureStore, type SyncedProcedureRegistry } from "./synced-registry.js";
+import { PendingWriteError } from "./hybrid.js";
 import { ProcedureStoreError } from "../errors.js";
 
 // =============================================================================
@@ -129,6 +130,10 @@ export const procedureRegisterProcedure: AnyProcedure = defineProcedure({
       try {
         await store.storeProcedure(path, { handlerRef });
       } catch (error) {
+        // The local copy and the queue of the store keep the record, and a later sync sends it
+        if (error instanceof PendingWriteError) {
+          return { success: true, message: `Registered ${key}. The store sends the record when its remote is available`, path, hasHandler: true };
+        }
         // The caller gets the failure, and a second try of the same path can work
         callerRegistry(ctx).unregister(path);
         throw error;

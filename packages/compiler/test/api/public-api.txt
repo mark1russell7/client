@@ -1473,7 +1473,7 @@ export declare function message(error: unknown): string;
 export declare function object(entries: ReadonlyArray<readonly [string, unknown]>): Record<string, unknown>;
 
 ### ./runtime#parallel
-export declare function parallel(tasks: ReadonlyArray<() => Promise<unknown>>, concurrency: number | undefined, failFast: boolean): Promise<ParallelResult>;
+export declare function parallel(tasks: ReadonlyArray<(ctx?: ProgramContext) => Promise<unknown>>, concurrency: number | undefined, failFast: boolean, ctx?: ProgramContext): Promise<ParallelResult>;
 
 ### ./runtime#scope
 export declare function scope(frames: readonly RuntimeFrame[]): RefScope | undefined;

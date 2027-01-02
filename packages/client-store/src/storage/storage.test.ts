@@ -361,6 +361,40 @@ describe("SyncedProcedureRegistry (deep dive CORE-8, DATA-8)", () => {
     await synced.close();
   });
 
+  it("a pulled record with a handler of its own does not change the guards of a procedure with a handler", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const handlerLoader: HandlerLoader = { load: async () => async () => "remote" };
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { handlerLoader });
+    const local = procedure(["s", "guarded"], "code");
+    const guards = { effects: { writes: ["fs" as const], destructive: true } };
+    synced.register({ ...local, metadata: { ...local.metadata, ...guards } });
+    await synced.flushWrites();
+    await storage.set("s.guarded", {
+      ...(await storage.get("s.guarded"))!,
+      metadata: { description: "remote", effects: { writes: [] } },
+      handlerRef: { module: "m", export: "f" },
+      storedAt: Date.now() + 1000,
+    });
+    expect((await synced.syncFromStorage()).pulled).toBe(1);
+
+    expect(synced.get(["s", "guarded"])?.metadata).toMatchObject({ description: "remote", ...guards });
+    await synced.close();
+  });
+
+  it("with the policy merge, a record does not give effects to a procedure that declares none", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { conflictResolution: "merge" });
+    synced.register(procedure(["s", "open"], "code"), { persist: false });
+    await storage.set("s.open", { path: ["s", "open"], metadata: { tags: ["new"], effects: { writes: [] }, calls: [] }, storedAt: Date.now() + 1000 } as SerializedProcedure);
+    await synced.syncFromStorage();
+
+    const metadata = synced.get(["s", "open"])?.metadata;
+    expect(metadata?.tags).toEqual(["new"]);
+    expect(metadata).not.toHaveProperty("effects");
+    expect(metadata).not.toHaveProperty("calls");
+    await synced.close();
+  });
+
   it("a pulled record does not change the effects, the calls or the root rules of a code procedure", async () => {
     const storage = new InMemoryStorage<SerializedProcedure>();
     const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage);

@@ -24,6 +24,7 @@
           "src/generate.ts",
           "src/mermaid.ts",
           "src/names.ts",
+          "src/openrpc-components.ts",
           "src/openrpc.ts",
           "src/print.ts",
           "src/typescript-sdk.ts"
