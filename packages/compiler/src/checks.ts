@@ -15,7 +15,7 @@ import { capabilityRefusal, type AnyProcedure, type Capability, type Effects, ty
 import { isCallLike, type IRNode, walk } from "./ir.js";
 import { isStringPath, type ProcedureFacts } from "./facts.js";
 import { isUnknown, toEffects, type EffectsAnalysis } from "./effects.js";
-import { checkShape, shapeOf, withExtra } from "./schema.js";
+import { checkShape, knownValue, shapeOf, withExtra } from "./schema.js";
 import type { Diagnostic } from "./diagnostics.js";
 
 /** The options of the pass. */
@@ -115,9 +115,14 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
         }
       }
       if (!(node.kind === "dynamic" && (node.reason === "invalid-control-flow" || node.reason === "cyclic"))) {
-        for (const issue of checkShape(withExtra(shapeOf(node.input), node.extra), entry.input)) {
+        const shape = withExtra(shapeOf(node.input), node.extra);
+        const issues = checkShape(shape, entry.input);
+        // The JSON Schema can refuse more than the schema that wrote it: the schema of the registry decides, when it can
+        const known = issues.length > 0 ? knownValue(shape) : undefined;
+        const accepted = known && facts.accepts?.(path, known.value);
+        for (const issue of accepted === true ? [] : issues) {
           diagnostics.push({
-            severity: "error",
+            severity: issue.inexact && accepted !== false ? "warning" : "error",
             code: "input-schema",
             message: `The input of ${node.key} does not agree with its schema: ${issue.path ? `${issue.path}: ` : ""}${issue.message}.`,
             pointer: issue.pointer,

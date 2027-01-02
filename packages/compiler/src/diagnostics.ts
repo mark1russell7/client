@@ -20,6 +20,8 @@ export type DiagnosticCode =
   | "not-exposed"
   /** The capability refuses the call: its effects, or a destructive procedure. */
   | "capability-refused"
+  /** `procedure.define` names the path of a code procedure, so it fails at each run. */
+  | "code-procedure"
   /** The compiler cannot see what a call runs, so it does not know its effects. */
   | "effects-unknown"
   /** A `$ref` reads a name that no scope has. */
