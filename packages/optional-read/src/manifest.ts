@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/optional 1.10.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/optional 1.12.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/optional",
-  "version": "1.10.1",
+  "version": "1.12.0",
   "entry": "./read",
   "namespace": [
     "optional",
@@ -97,6 +97,19 @@ export const manifest: ExportsManifest = {
         }
       }
     },
+    "IntegerRange": {
+      "type": "object",
+      "properties": {
+        "least": {
+          "type": "number",
+          "description": "The smallest number of the range."
+        },
+        "most": {
+          "type": "number",
+          "description": "The largest number of the range."
+        }
+      }
+    },
     "JsonOptions": {
       "type": "object",
       "properties": {
@@ -135,6 +148,27 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "NumberRange": {
+      "type": "object",
+      "properties": {
+        "above": {
+          "type": "number",
+          "description": "The limit below the range: each number of the range is more than `above`."
+        },
+        "below": {
+          "type": "number",
+          "description": "The limit above the range: each number of the range is less than `below`."
+        },
+        "least": {
+          "type": "number",
+          "description": "The smallest number of the range."
+        },
+        "most": {
+          "type": "number",
+          "description": "The largest number of the range."
+        }
+      }
+    },
     "Ok_DecodedFields_S": {
       "type": "object",
       "properties": {
@@ -161,6 +195,23 @@ export const manifest: ExportsManifest = {
         },
         "value": {
           "$ref": "#/$defs/JsonValue",
+          "description": "The value."
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_Present_DecodedFields_S": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok",
+          "description": "The mark of a result with a value."
+        },
+        "value": {
+          "$ref": "#/$defs/Present_DecodedFields_S",
           "description": "The value."
         }
       },
@@ -203,7 +254,7 @@ export const manifest: ExportsManifest = {
         "tag"
       ]
     },
-    "Ok_T_3": {
+    "Ok_T_4": {
       "type": "object",
       "properties": {
         "tag": {
@@ -212,6 +263,22 @@ export const manifest: ExportsManifest = {
         },
         "value": {
           "type": "string",
+          "description": "The value."
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Ok_T_null": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "ok",
+          "description": "The mark of a result with a value."
+        },
+        "value": {
           "description": "The value."
         }
       },
@@ -272,6 +339,10 @@ export const manifest: ExportsManifest = {
         "value"
       ]
     },
+    "Present_DecodedFields_S": {
+      "type": "object",
+      "properties": {}
+    },
     "Result_DecodedFields_S_DecodeError": {
       "anyOf": [
         {
@@ -302,6 +373,16 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "Result_Present_DecodedFields_S_DecodeError": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_Present_DecodedFields_S"
+        }
+      ]
+    },
     "Result_Readonly_Record_string_unknown_DecodeError": {
       "anyOf": [
         {
@@ -322,13 +403,23 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
-    "Result_T_DecodeError_3": {
+    "Result_T_DecodeError_4": {
       "anyOf": [
         {
           "$ref": "#/$defs/Err_DecodeError"
         },
         {
-          "$ref": "#/$defs/Ok_T_3"
+          "$ref": "#/$defs/Ok_T_4"
+        }
+      ]
+    },
+    "Result_T_null_DecodeError": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_DecodeError"
+        },
+        {
+          "$ref": "#/$defs/Ok_T_null"
         }
       ]
     },
@@ -888,6 +979,41 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "decodeInteger",
+      "path": [
+        "optional",
+        "read",
+        "decodeInteger"
+      ],
+      "description": "This function makes a decoder of an integer in a range, for example `decodeInteger({ least: 0 })` for a count. An integer outside the range of `Number.isSafeInteger` gives an error, because such a number is not exact. The expected name gives the range, for example `an integer from 1 to 9`. A range with no integer, and a limit that is not a safe integer, throw a `RangeError` when the decoder is made. The limits `above` and `below` of `NumberRange` do too. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "range"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/$defs/IntegerRange"
+          },
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_number_DecodeError"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "decodeJson",
       "path": [
         "optional",
@@ -917,6 +1043,73 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "decodeNullable",
+      "path": [
+        "optional",
+        "read",
+        "decodeNullable"
+      ],
+      "description": "This function makes a decoder that also gives `null` for `null`. Each other value goes to `decoder`, also `undefined`. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "decoder"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "decoder": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function Decoder<T>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {
+                "$ref": "#/$defs/Result_T_DecodeError"
+              }
+            }
+          },
+          "value": {}
+        },
+        "required": [
+          "decoder",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_T_null_DecodeError"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "decodeNumber",
       "path": [
         "optional",
@@ -933,6 +1126,42 @@ export const manifest: ExportsManifest = {
           "value": {}
         },
         "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_number_DecodeError"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decodeNumberIn",
+      "path": [
+        "optional",
+        "read",
+        "decodeNumberIn"
+      ],
+      "description": "This function makes a decoder of a finite number in a range, for example `decodeNumberIn({ above: 0 })` for a price. The expected name gives the range, for example `a number of 0 or more and less than 1`. A range with no number throws a `RangeError` when the decoder is made. A limit that is not a finite number does too, and so do two limits for one side. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "range"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/$defs/NumberRange"
+          },
+          "value": {}
+        },
+        "required": [
+          "range",
           "value"
         ],
         "additionalProperties": false
@@ -982,7 +1211,7 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_T_DecodeError_3"
+        "$ref": "#/$defs/Result_T_DecodeError_4"
       },
       "generics": [
         "T"
@@ -1093,8 +1322,83 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_T_DecodeError_3"
+        "$ref": "#/$defs/Result_T_DecodeError_4"
       },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decodePresentFields",
+      "path": [
+        "optional",
+        "read",
+        "decodePresentFields"
+      ],
+      "description": "This function makes a decoder of a record, as `decodeFields` does, and leaves out each field that its decoder gives as `undefined`. With `decodeAbsentOr` or `decodeOptional`, an absent field thus has no key in the record, and an optional key in the type. The record of a JSON value is then a JSON value too. The procedure calls the function that it gives with the inputs value, and gives the result.",
+      "params": [
+        "shape",
+        "options"
+      ],
+      "secondCall": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "object",
+              "description": "One call of a pure procedure, as data, for the function Decoder<unknown>. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+              "required": [
+                "$proc"
+              ],
+              "properties": {
+                "$proc": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "input": {},
+                "$when": {
+                  "const": "$never"
+                }
+              },
+              "x-procedures-program": {
+                "params": [
+                  "value"
+                ],
+                "inputs": [
+                  {}
+                ],
+                "output": {
+                  "$ref": "#/$defs/Result_T_DecodeError"
+                }
+              }
+            }
+          },
+          "options": {
+            "$ref": "#/$defs/FieldsOptions"
+          },
+          "value": {}
+        },
+        "required": [
+          "shape",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_Present_DecodedFields_S_DecodeError"
+      },
+      "generics": [
+        "S"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -1130,13 +1434,13 @@ export const manifest: ExportsManifest = {
       }
     },
     {
-      "name": "decodeText",
+      "name": "decodeString",
       "path": [
         "optional",
         "read",
-        "decodeText"
+        "decodeString"
       ],
-      "description": "This decoder gives a text with no space at its two ends (`readText`).",
+      "description": "This decoder gives a string with no change (`readString`), also an empty string and the spaces at its two ends.",
       "params": [
         "value"
       ],
@@ -1151,7 +1455,36 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "$ref": "#/$defs/Result_T_DecodeError_3"
+        "$ref": "#/$defs/Result_T_DecodeError_4"
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "decodeText",
+      "path": [
+        "optional",
+        "read",
+        "decodeText"
+      ],
+      "description": "This decoder gives a text with no space at its two ends (`readText`). It refuses a blank text.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_T_DecodeError_4"
       },
       "effects": {
         "reads": [],
@@ -1757,6 +2090,40 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "present",
+      "path": [
+        "optional",
+        "read",
+        "present"
+      ],
+      "description": "This function gives a copy of a record with no field that has the value `undefined`. Each other field stays, also a field with the value `null`. It reads the own fields with a text as their key.",
+      "params": [
+        "fields"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Present_DecodedFields_S"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "readArray",
       "path": [
         "optional",
@@ -2037,13 +2404,49 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "readString",
+      "path": [
+        "optional",
+        "read",
+        "readString"
+      ],
+      "description": "This function gives a string with no change, also an empty string. A value that is not a string gives `undefined`.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "readText",
       "path": [
         "optional",
         "read",
         "readText"
       ],
-      "description": "This function gives a text with no space at its two ends. A value that is not a string gives `undefined`. A string of only spaces also gives `undefined`, because an empty text is an absent text in most records.",
+      "description": "This function gives a text with no space at its two ends. A value that is not a string gives `undefined`. A string of only spaces also gives `undefined`, because an empty text is an absent text in most records. `readString` gives a text with no change, for example a password or an edited text.",
       "params": [
         "value"
       ],
@@ -2152,6 +2555,47 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "stringOf",
+      "path": [
+        "optional",
+        "read",
+        "stringOf"
+      ],
+      "description": "This function gives the string of an own field of a record with no change (`readString`), or `undefined`.",
+      "params": [
+        "value",
+        "key"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {},
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "textOf",
       "path": [
         "optional",
@@ -2238,6 +2682,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 2,
-    "types": 12
+    "types": 15
   }
 };

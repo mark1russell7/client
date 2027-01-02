@@ -1,10 +1,10 @@
-// The manifest of @mark1russell7/optional 1.10.1, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of @mark1russell7/optional 1.12.0, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "@mark1russell7/optional",
-  "version": "1.10.1",
+  "version": "1.12.0",
   "entry": ".",
   "namespace": [
     "optional"
@@ -39,6 +39,50 @@ export const manifest: ExportsManifest = {
       "required": [
         "tag",
         "error"
+      ]
+    },
+    "Err_readonly_E_E": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "err",
+          "description": "The mark of a result with an error."
+        },
+        "error": {
+          "type": "array",
+          "prefixItems": [
+            {},
+            {}
+          ],
+          "minItems": 1,
+          "description": "The error."
+        }
+      },
+      "required": [
+        "tag",
+        "error"
+      ]
+    },
+    "Invalid_E": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "invalid",
+          "description": "The mark of a validation with errors."
+        },
+        "errors": {
+          "type": "array",
+          "prefixItems": [
+            {},
+            {}
+          ],
+          "minItems": 1,
+          "description": "The errors, in the order of the checks."
+        }
+      },
+      "required": [
+        "tag",
+        "errors"
       ]
     },
     "None": {
@@ -97,6 +141,16 @@ export const manifest: ExportsManifest = {
         }
       ]
     },
+    "Result_T_readonly_E_E": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Err_readonly_E_E"
+        },
+        {
+          "$ref": "#/$defs/Ok_T"
+        }
+      ]
+    },
     "Result_U_E_F": {
       "anyOf": [
         {
@@ -144,9 +198,100 @@ export const manifest: ExportsManifest = {
       "required": [
         "tag"
       ]
+    },
+    "Valid_A": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "valid",
+          "description": "The mark of a validation with a value."
+        },
+        "value": {
+          "description": "The value."
+        }
+      },
+      "required": [
+        "tag"
+      ]
+    },
+    "Valid_readonly_T": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "valid",
+          "description": "The mark of a validation with a value."
+        },
+        "value": {
+          "type": "array",
+          "items": {},
+          "description": "The value."
+        }
+      },
+      "required": [
+        "tag",
+        "value"
+      ]
+    },
+    "Validation_A_E": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Invalid_E"
+        },
+        {
+          "$ref": "#/$defs/Valid_A"
+        }
+      ]
+    },
+    "Validation_readonly_T_E": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Invalid_E"
+        },
+        {
+          "$ref": "#/$defs/Valid_readonly_T"
+        }
+      ]
     }
   },
   "procedures": [
+    {
+      "name": "collectResults",
+      "path": [
+        "optional",
+        "collectResults"
+      ],
+      "description": "This function gives the values of a list of results. When one result or more is an error, it gives all errors in the order of the list.",
+      "params": [
+        "results"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Result_T_E"
+            },
+            "x-procedures-codec": "iterable"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Validation_readonly_T_E"
+      },
+      "generics": [
+        "T",
+        "E"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
     {
       "name": "err",
       "path": [
@@ -449,6 +594,40 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "fromResult",
+      "path": [
+        "optional",
+        "fromResult"
+      ],
+      "description": "This function changes a result into a validation: a value becomes `valid`, and an error becomes `invalid`.",
+      "params": [
+        "r"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "r": {
+            "$ref": "#/$defs/Result_T_E"
+          }
+        },
+        "required": [
+          "r"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Validation_A_E"
+      },
+      "generics": [
+        "T",
+        "E"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "fromSentinel",
       "path": [
         "optional",
@@ -548,6 +727,40 @@ export const manifest: ExportsManifest = {
       "generics": [
         "T",
         "U"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "invalid",
+      "path": [
+        "optional",
+        "invalid"
+      ],
+      "description": "This function wraps the errors of a check. There is one error or more.",
+      "params": [],
+      "rest": "errors",
+      "input": {
+        "type": "object",
+        "properties": {
+          "errors": {
+            "type": "array",
+            "prefixItems": [
+              {},
+              {}
+            ],
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Invalid_E"
+      },
+      "generics": [
+        "E"
       ],
       "effects": {
         "reads": [],
@@ -682,6 +895,186 @@ export const manifest: ExportsManifest = {
       },
       "generics": [
         "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "isValid",
+      "path": [
+        "optional",
+        "isValid"
+      ],
+      "description": "This function tells if a validation is a value.",
+      "params": [
+        "v"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "$ref": "#/$defs/Validation_A_E"
+          }
+        },
+        "required": [
+          "v"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "boolean"
+      },
+      "generics": [
+        "T",
+        "E"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "joinOptionals",
+      "path": [
+        "optional",
+        "joinOptionals"
+      ],
+      "description": "This function joins two optionals. Two present values become the present value of `join`. With one present value, the result is that optional. With no present value, the result is `none`.",
+      "params": [
+        "a",
+        "b",
+        "join"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Optional_T"
+          },
+          "b": {
+            "$ref": "#/$defs/Optional_T"
+          },
+          "join": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (x: T, y: T) => T. It reads each parameter as {\"$ref\": \"<name>\"}: x, y.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "x",
+                "y"
+              ],
+              "inputs": [
+                {},
+                {}
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "join"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Optional_T"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "joinValidations",
+      "path": [
+        "optional",
+        "joinValidations"
+      ],
+      "description": "This function joins two validations. Two values become the value of `join`. Otherwise, the result has the errors of `a` and then the errors of `b`.",
+      "params": [
+        "a",
+        "b",
+        "join"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/$defs/Validation_A_E"
+          },
+          "b": {
+            "$ref": "#/$defs/Validation_A_E"
+          },
+          "join": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (x: A, y: B) => C. It reads each parameter as {\"$ref\": \"<name>\"}: x, y.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "x",
+                "y"
+              ],
+              "inputs": [
+                {},
+                {}
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "join"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Validation_A_E"
+      },
+      "generics": [
+        "A",
+        "B",
+        "C",
+        "E",
+        "F"
       ],
       "effects": {
         "reads": [],
@@ -886,6 +1279,72 @@ export const manifest: ExportsManifest = {
       }
     },
     {
+      "name": "mapValidation",
+      "path": [
+        "optional",
+        "mapValidation"
+      ],
+      "description": "This function applies `f` to a value. The errors stay the same.",
+      "params": [
+        "v",
+        "f"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "$ref": "#/$defs/Validation_A_E"
+          },
+          "f": {
+            "type": "object",
+            "description": "One call of a pure procedure, as data, for the function (value: T) => U. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "required": [
+              "$proc"
+            ],
+            "properties": {
+              "$proc": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              },
+              "input": {},
+              "$when": {
+                "const": "$never"
+              }
+            },
+            "x-procedures-program": {
+              "params": [
+                "value"
+              ],
+              "inputs": [
+                {}
+              ],
+              "output": {}
+            }
+          }
+        },
+        "required": [
+          "v",
+          "f"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Validation_A_E"
+      },
+      "generics": [
+        "T",
+        "U",
+        "E"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
       "name": "ok",
       "path": [
         "optional",
@@ -971,6 +1430,40 @@ export const manifest: ExportsManifest = {
       },
       "output": {
         "$ref": "#/$defs/Optional_T"
+      },
+      "generics": [
+        "T",
+        "E"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
+    },
+    {
+      "name": "toResult",
+      "path": [
+        "optional",
+        "toResult"
+      ],
+      "description": "This function changes a validation into a result, and keeps all errors.",
+      "params": [
+        "v"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "v": {
+            "$ref": "#/$defs/Validation_A_E"
+          }
+        },
+        "required": [
+          "v"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Result_T_readonly_E_E"
       },
       "generics": [
         "T",
@@ -1101,6 +1594,37 @@ export const manifest: ExportsManifest = {
         "reads": [],
         "writes": []
       }
+    },
+    {
+      "name": "valid",
+      "path": [
+        "optional",
+        "valid"
+      ],
+      "description": "This function wraps the value of a check that found no error.",
+      "params": [
+        "value"
+      ],
+      "input": {
+        "type": "object",
+        "properties": {
+          "value": {}
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "$ref": "#/$defs/Valid_A"
+      },
+      "generics": [
+        "T"
+      ],
+      "effects": {
+        "reads": [],
+        "writes": []
+      }
     }
   ],
   "exempt": [
@@ -1113,6 +1637,6 @@ export const manifest: ExportsManifest = {
   "others": {
     "classes": [],
     "values": 1,
-    "types": 6
+    "types": 9
   }
 };
