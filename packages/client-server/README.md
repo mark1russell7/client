@@ -230,6 +230,7 @@ const host = createProcedureHost({
 - Each path stays in `root`. A path that leaves it, also through a symbolic link, gets 404.
 - A path with a segment that starts with `.` gets 404, so the `.env` or `.git` of a root stay hidden. Only `.well-known` is served.
 - A missing root gives 404. The next request reads the root again, so the files of a later build are served.
+- The option `types` adds content types by the extension of a file, for example `{ ".wgsl": "text/wgsl" }`.
 - A `GET` request with one byte range gets 206 with that part. A range after the end of the file gets 416.
 - A folder gives its `index.html`. A path of a folder with no `/` at its end gets 301 to the path with the `/`, so the relative links of the page work. A path with no file and no extension is a route of the page. A request that accepts `text/html` gets the `fallback` file (default `index.html`). Another request, for example a probe, gets 404. With `fallback: false`, each route gets 404.
 - A route with a dot in its last segment, for example `/u/john.doe`, has an extension. It gets 404, not the fallback.
