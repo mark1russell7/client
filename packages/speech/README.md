@@ -113,10 +113,12 @@ await runTalk({
 
 - The voice says the first sentence of an answer before the answer is complete. The next sound is ready while one plays.
 - The voice pauses when a person starts to speak. It goes on when the sound had no words, for example a cough.
+- Each `speech` event gets one `text` or `failed` event later. The voice stays quiet until the last one of them has its result.
 - A new sentence stops the answer and its voice, and starts the next turn. The signal of the old turn aborts.
 - `onTurn` gets the text of each turn, and `said` has the sentences that the person heard to their end.
 - A failed turn does not end the talk. Its `error` has the cause.
 - The histogram `procedures.speech.talk.delay` has the wait from the end of a sentence to the first sound of its answer.
+- The histogram `procedures.speech.talk.duration` has each turn with its end, so it gives the rate of the failed turns.
 - Each turn is one span with the name `speech.talk.turn`. No text of the talk goes into the telemetry.
 
 The entry starts no process, so a browser can use it. In a browser, get the microphone with `echoCancellation: true`. Without it, the voice hears its own sound and stops.

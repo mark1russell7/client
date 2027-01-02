@@ -14,12 +14,12 @@
 import { createSpokenCutter } from "./spoken.js";
 import { inTurnSpan, type TurnFacts } from "./talk-telemetry.js";
 
-export { TALK_DELAY, TALK_END, TALK_FAILED, TALK_TURN } from "./talk-telemetry.js";
+export { TALK_DELAY, TALK_DURATION, TALK_END, TALK_FAILED, TALK_TURN } from "./talk-telemetry.js";
 export { createSpokenCutter, sentencesOf, type SpokenCutter } from "./spoken.js";
 
 /** What the talk hears. Each event can have more fields. */
 export type TalkEvent =
-  /** A person started to speak. */
+  /** A person started to speak. Each such event gets one `text` or `failed` later, in the same order. */
   | { readonly type: "speech" }
   /** The text of a sentence. It is empty when the sound had no words. `end` is in seconds from the start of the sound. */
   | { readonly type: "text"; readonly text: string; readonly end: number }
@@ -115,6 +115,9 @@ export async function runTalk<Sound>(options: TalkOptions<Sound>): Promise<void>
   const gate = createGate();
   let current: { readonly stop: AbortController; readonly ended: Promise<void> } | undefined;
 
+  /** The sounds of the person that have no text yet. */
+  let open = 0;
+
   const hold = (): void => {
     gate.close();
     player.pause();
@@ -199,6 +202,7 @@ export async function runTalk<Sound>(options: TalkOptions<Sound>): Promise<void>
       const { done, value } = await (over === undefined ? next : Promise.race([next, over]));
       if (done === true || value.type === "end") break;
       if (value.type === "speech") {
+        open += 1;
         hold();
         continue;
       }
@@ -210,7 +214,9 @@ export async function runTalk<Sound>(options: TalkOptions<Sound>): Promise<void>
         ended.catch(ignore);
         current = { stop, ended };
       }
-      goOn();
+      // The person can speak again before the text of the last sound arrives
+      open = Math.max(0, open - 1);
+      if (open === 0) goOn();
     }
     complete = options.signal?.aborted !== true;
   } finally {

@@ -24,6 +24,21 @@ function cutLong(line: string): string[] {
   return parts.map((part) => part.trim());
 }
 
+/** A short number or one letter with a point. It can be the start of a list item or of a name, so it ends no sentence. */
+const NO_END = /(?:^|\s)(?:\p{N}{1,2}|\p{L})\.\s+$/u;
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
+
+/** This function cuts a text after each sentence. A number of a list and an initial stay with the text after them. */
+function segmentsOf(text: string): string[] {
+  const parts: string[] = [];
+  for (const { segment } of segmenter.segment(text)) {
+    if (parts.length > 0 && NO_END.test(parts.at(-1)!)) parts[parts.length - 1] += segment;
+    else parts.push(segment);
+  }
+  return parts;
+}
+
 /**
  * This function gives the sentences of a text, each on one line. A part with no letter and no digit goes away, because the
  * engine makes no sound of it. A text in the format `[[x]]` is a list of phonemes for the engine, so a space goes between
@@ -31,9 +46,9 @@ function cutLong(line: string): string[] {
  */
 export function sentencesOf(text: string): string[] {
   const paragraphs = text.split(/\n\s*\n/);
-  const sentences = paragraphs.flatMap((paragraph) => [...new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(paragraph.replace(/[\p{Cc}\s]+/gu, " "))]);
+  const sentences = paragraphs.flatMap((paragraph) => segmentsOf(paragraph.replace(/[\p{Cc}\s]+/gu, " ")));
   return sentences
-    .flatMap(({ segment }) => splitPassages(segment, { maxWords: MAX_WORDS }))
+    .flatMap((sentence) => splitPassages(sentence, { maxWords: MAX_WORDS }))
     .flatMap((part) => cutLong(part.text))
     .map((part) => part.replace(/\[(?=\[)/g, "[ "))
     .filter((line) => /[\p{L}\p{N}]/u.test(line));
@@ -44,9 +59,6 @@ const MAX_WAITING = 2_000;
 
 /** The end of a sentence with a space after it, or the end of a paragraph. */
 const AT_END = /[.!?…。！？]["'”’)\]]*\s+$|\n\s*\n\s*$/u;
-
-/** A number or one letter with a point. It can be the start of a list item or of a name, so it ends no sentence. */
-const NO_END = /(?:^|\s)(?:\p{N}+|\p{L})\.\s+$/u;
 
 /** The cut of a text that arrives in parts. */
 export interface SpokenCutter {
@@ -62,7 +74,6 @@ export interface SpokenCutter {
  * one while the model works.
  */
 export function createSpokenCutter(): SpokenCutter {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
   let waiting = "";
   const take = (length: number): string[] => {
     const text = waiting.slice(0, length);
@@ -73,7 +84,7 @@ export function createSpokenCutter(): SpokenCutter {
     push(part) {
       waiting += part;
       if (AT_END.test(waiting) && !NO_END.test(waiting)) return take(waiting.length);
-      const last = [...segmenter.segment(waiting)].at(-1)?.index ?? 0;
+      const last = waiting.length - (segmentsOf(waiting).at(-1)?.length ?? 0);
       if (waiting.length - last <= MAX_WAITING) return last === 0 ? [] : take(last);
       // The cut goes after a space. A text with no space stays whole up to this place
       const space = waiting.search(/\s\S*$/);

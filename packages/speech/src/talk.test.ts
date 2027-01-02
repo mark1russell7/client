@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { createSpokenCutter, runTalk, sentencesOf, TALK_DELAY, TALK_END, TALK_FAILED, TALK_TURN, type TalkEvent, type TalkOptions, type TalkTurn } from "./talk.js";
+import { createSpokenCutter, runTalk, sentencesOf, TALK_DELAY, TALK_DURATION, TALK_END, TALK_FAILED, TALK_TURN, type TalkEvent, type TalkOptions, type TalkTurn } from "./talk.js";
 
 /** This function lets each waiting promise run. */
 const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -139,6 +139,25 @@ describe("runTalk", () => {
     await ended;
     expect(answers).toHaveLength(1);
     expect(turns).toMatchObject([{ end: "done", said: ["Good day."] }]);
+  });
+
+  it("stays quiet when the person speaks again before the result of the last sound", async () => {
+    const { heard, answers, log, ended, finish } = talk();
+    heard.push(asks("Tell me all."));
+    await settle();
+    answers[0]!.parts.push("One. ");
+    await settle();
+    // A cough, then a sentence that starts before the cough has its empty text
+    heard.push({ type: "speech" }, { type: "speech" }, asks(""));
+    await settle();
+    expect(log.at(-1)).toBe("pause");
+    heard.push(asks("Stop."));
+    await settle();
+    expect(log.slice(-2)).toEqual(["cut One.", "resume"]);
+    answers[1]!.parts.end();
+    heard.end();
+    await finish();
+    await ended;
   });
 
   it("starts the next turn when the ports do not obey the signal", async () => {
@@ -306,6 +325,13 @@ describe("createSpokenCutter", () => {
     expect(createSpokenCutter().push("Ask J. ")).toEqual([]);
   });
 
+  it("keeps the number of a list and an initial with the text after them, for each cut of the parts", () => {
+    const text = "Do this. 1. Open the file. 2. Ask J. Smith. Good.";
+    const sentences = ["Do this.", "1. Open the file.", "2. Ask J. Smith.", "Good."];
+    expect(sentencesOf(text)).toEqual(sentences);
+    for (let size = 1; size <= text.length; size++) expect(cut(text.match(new RegExp(`.{1,${size}}`, "gu"))!)).toEqual(sentences);
+  });
+
   it("keeps a number whole", () => {
     expect(cut(["It is 3.", "14 now. ", "Good."])).toEqual(["It is 3.14 now.", "Good."]);
   });
@@ -357,8 +383,12 @@ describe("the telemetry of a turn", () => {
     expect(records).toHaveLength(1);
     expect(records[0]!.attributes).toEqual({ "exception.type": "TypeError", "exception.message": "the answer stopped" });
     expect(records[0]!.spanContext?.spanId).toBe(spans[1]!.spanContext().spanId);
-    const delay = (await capture.metricPoints()).filter((point) => point.name === TALK_DELAY);
+    const points = await capture.metricPoints();
+    const delay = points.filter((point) => point.name === TALK_DELAY);
     expect(delay).toMatchObject([{ attributes: { [TALK_END]: "done" }, value: { count: 1, sum: 0.75 } }]);
+    // The turn that failed before its first sound is in the duration
+    const turns = points.filter((point) => point.name === TALK_DURATION);
+    expect(turns).toMatchObject([{ attributes: { [TALK_END]: "done" }, value: { count: 1 } }, { attributes: { [TALK_END]: "failed" }, value: { count: 1 } }]);
     expect(JSON.stringify([spans.map((span) => [span.attributes, span.events]), records[0]!.body])).not.toContain("zq-private");
   });
 });

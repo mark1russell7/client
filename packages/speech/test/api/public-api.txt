@@ -95,6 +95,7 @@ transcriptText: .#transcriptText
 
 type SpokenCutter: ./talk#SpokenCutter
 TALK_DELAY: ./talk#TALK_DELAY
+TALK_DURATION: ./talk#TALK_DURATION
 TALK_END: ./talk#TALK_END
 TALK_FAILED: ./talk#TALK_FAILED
 TALK_TURN: ./talk#TALK_TURN
@@ -393,6 +394,9 @@ export interface SpokenCutter {
 
 ### ./talk#TALK_DELAY
 export declare const TALK_DELAY = "procedures.speech.talk.delay";
+
+### ./talk#TALK_DURATION
+export declare const TALK_DURATION = "procedures.speech.talk.duration";
 
 ### ./talk#TALK_END
 export declare const TALK_END = "procedures.speech.talk.end";
