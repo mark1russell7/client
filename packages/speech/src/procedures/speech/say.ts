@@ -1,7 +1,7 @@
 /**
  * speech.say procedure
  *
- * This procedure says a text with the voice engine of the host (Piper). It streams the sound of each sentence.
+ * This procedure says a text with the voice engine of the host (Piper, Kokoro or Kitten). It streams the sound of each sentence.
  */
 
 import { resolve } from "node:path";
@@ -19,12 +19,12 @@ export function speechSayProcedure(host: VoiceHostOptions = {}, voice: SpeechVoi
     .input(SpeechSayInputSchema)
     .output(SpeechSayItemSchema)
     .meta({
-      description: "Say a text with a local voice engine (Piper): stream the sound of each sentence as a WAV file",
+      description: "Say a text with a local voice engine (Piper, Kokoro or Kitten): stream the sound of each sentence as a WAV file",
       args: ["text"],
       shorts: { voice: "v", timeout: "t" },
       output: "json",
       streaming: true,
-      calls: ["shell.stream"],
+      calls: ["shell.stream", "shell.run"],
       effects: SAY_EFFECTS,
       fsRoot: { paths: ["voiceFile"] },
     })

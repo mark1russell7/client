@@ -13,7 +13,7 @@ import { CLI_TOOL_SCOPE } from "@procedures/shell/cli";
 import { fakeShell } from "@procedures/shell/testing";
 import { silence } from "../test/fake-piper.js";
 import { createSpeechModule } from "./module.js";
-import { SAY_DELAY } from "./say-telemetry.js";
+import { SAY_DELAY, SAY_ENGINE } from "./say-telemetry.js";
 
 /** A text of the caller that no telemetry can hold */
 const SECRET = "zq-private";
@@ -72,13 +72,13 @@ describe("the wait for the first sound", () => {
     await waits.shutdown();
   });
 
-  it("is one point of a histogram for each text that got a sound, with no attribute", async () => {
+  it("is one point of a histogram for each text that got a sound, with only the engine", async () => {
     const registry = createRegistry(shell.module, createSpeechModule({ say: { executable: join(folder, "piper"), tempFolder: folder, env: {} } }));
     const output = await invokePath(["speech", "say"], { text: SECRET, voiceFile }, { registry });
     if (output.kind !== "stream") throw new Error("speech.say gave no stream");
     for await (const item of output.items) expect(item).toMatchObject({ index: 0 });
     const points = (await waits.metricPoints()).filter((point) => point.name === SAY_DELAY);
     expect(points).toHaveLength(1);
-    expect(points[0]!.attributes).toEqual({});
+    expect(points[0]!.attributes).toEqual({ [SAY_ENGINE]: "piper" });
   });
 });

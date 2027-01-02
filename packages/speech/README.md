@@ -8,7 +8,8 @@ The package uses the speech engines of the host. It does not download a program,
 
 - `whisper-cli` of [whisper.cpp](https://github.com/ggml-org/whisper.cpp), the first engine.
 - A model file of whisper.cpp, for example `ggml-base.en.bin`.
-- `piper` of [Piper](https://github.com/OHF-Voice/piper1-gpl), the first voice engine, with a voice file. Only `speech.say` uses it.
+- `piper` of [Piper](https://github.com/OHF-Voice/piper1-gpl), the default voice engine, with a voice file. Only `speech.say` uses it.
+- `sherpa-onnx-offline-tts` of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), for the voices Kokoro and Kitten.
 
 Each engine starts as argv through the procedures `shell.run` and `shell.stream` of `@procedures/shell`. No shell starts.
 
@@ -112,7 +113,7 @@ Each track must start at the same time. The entry `@procedures/speech/parse` sta
 Install Piper with `pip install piper-tts`. Put the two files of a voice in the folder of `PIPER_VOICE_DIR`: `<name>.onnx` and `<name>.onnx.json`.
 
 ```ts
-const registry = createRegistry(createSpeechModule({ say: { voice: "en_US-lessac-medium" } }));
+const registry = createRegistry(createSpeechModule({ say: { voice: "en_US-joe-medium" } }));
 const answer = await invokePath(["speech", "say"], { text: "The build is green. Two checks are open." }, { registry });
 
 if (answer.kind === "stream") {
@@ -122,9 +123,30 @@ if (answer.kind === "stream") {
 
 - One run of the engine says the full text. The sound of the first sentence comes while the engine makes the next one.
 - The engine stops when the reader stops or the call aborts. Use this to mute the voice.
-- The text goes to the standard input of the engine, so no list of processes shows it.
+- The text goes to the standard input of Piper, so no list of processes shows it. `sherpa-onnx-offline-tts` takes the text only as an argument.
 - The histogram `procedures.speech.say.delay` has the wait from the call to the first sound.
 - `findVoiceEngine` tells if the host has the engine and a voice. It starts no program.
+
+### Three voice engines
+
+The host option `say.engine` chooses the engine: `piper` (the default), `kokoro` or `kitten`. A call cannot change it.
+
+```ts
+createSpeechModule({ say: { engine: "kokoro", voiceFolders: ["/opt/voices"], voice: "kokoro-int8-en-v0_19" } });
+```
+
+| Engine | License of the program | License of the voice | Download of the voice | Runs for a text | First sound | Real-time factor |
+|---|---|---|---|---|---|---|
+| Piper, `en_US-joe-medium` | GPL-3.0, out of process | CC0 for the model of late 2026 | 67 MB | 1 | not measured | not measured |
+| Kokoro, `kokoro-int8-en-v0_19` | Apache-2.0, with a GPL part before 2.0.0 | Apache-2.0 | 103 MB | 1 for each sentence | not measured | not measured |
+| Kitten, `kitten-nano-en-v0_8-int8` | Apache-2.0, with a GPL part before 2.0.0 | Apache-2.0 | 31 MB | 1 for each sentence | not measured | not measured |
+
+- **The choice until the run: Piper.** It loads its voice one time for a text. The program of the other two loads the voice again for each sentence.
+- **The first candidate for a better sound: Kokoro.** A person must compare the voices by ear, because no number tells how real a voice is.
+- `bench/voices.ts` measures the last two columns. `notes/speech-voices-workflow.patch` has the workflow that runs it with the three engines and keeps the sounds.
+- Use a voice only for the purpose that its license permits. The voices `lessac` of Piper are for research only.
+- The older copies of `en_US-joe-medium` come from a `lessac` voice. Read the model card of your copy.
+- Versions of `sherpa-onnx` before 2.0.0 hold espeak-ng, which has the GPL. Version 2.0.0 and later need the file `lexicon.txt` in the folder of the voice.
 
 ## The search
 
@@ -134,6 +156,8 @@ if (answer.kind === "stream") {
 | The model | The input `modelFile`, else the name of `model` (default `base`) in the folder of `WHISPER_MODEL_DIR`, the host option `modelFolders`, then `models` next to the engine and one folder up |
 | The voice engine | The host option `say.executable`, `PIPER_EXE`, the folder of `PIPER_DIR`, the install paths, the `PATH` |
 | The voice | The input `voiceFile`, else the name of `voice` (default: the host option `say.voice`) in the folder of `PIPER_VOICE_DIR`, then the host option `say.voiceFolders` |
+| The program of Kokoro and Kitten | The host option `say.executable`, `SHERPA_TTS_EXE`, the folder of `SHERPA_ONNX_DIR`, the install paths, the `PATH` |
+| A voice of Kokoro or Kitten | As the voice of Piper, with the folder of `SHERPA_VOICE_DIR`. The voice is a folder with its name |
 
 A program of Linux for the settings of a mouse is also named `piper`. Set `PIPER_EXE` on a host that has it.
 
