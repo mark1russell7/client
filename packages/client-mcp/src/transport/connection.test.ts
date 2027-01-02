@@ -126,8 +126,8 @@ describe("the connection of a request of MCP over Streamable HTTP (CLI-71)", () 
     const seen: Array<{ id: string; connection: RequestConnection | undefined }> = [];
     const principalOf: PrincipalOf = (credentials, req) => {
       seen.push({ id: req.id, connection: credentials.connection });
-      const remotePort = credentials.connection?.remotePort;
-      return remotePort === undefined ? undefined : { principal: { id: `peer:${String(remotePort)}`, via: "peer" } };
+      // One id for each request of the client: a session of MCP belongs to its principal, and each request has a new port
+      return { principal: { id: "program", via: "peer", claims: { port: credentials.connection?.remotePort } } };
     };
     const registry = registryOf();
     const server = new ProcedureServer({ registry, autoRegister: true, principalOf });
@@ -150,7 +150,7 @@ describe("the connection of a request of MCP over Streamable HTTP (CLI-71)", () 
     // One admission for each HTTP request, each with the connection of its socket. The tool call adds none.
     expect(seen).toHaveLength(3);
     expect(seen[2]).toEqual({ id: "admission", connection: loopback(called.clientPort, port) });
-    expect(toolValue(called.message)).toEqual({ principal: { id: `peer:${String(called.clientPort)}`, via: "peer" } });
+    expect(toolValue(called.message)).toEqual({ principal: { id: "program", via: "peer", claims: { port: called.clientPort } } });
   });
 
   it("gives each tool call the credentials of its HTTP request with the connection, for a handler without admission()", async () => {

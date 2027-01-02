@@ -77,10 +77,12 @@ importBundles: .#importBundles
 isModuleFile: .#isModuleFile
 loadBundleModule: .#loadBundleModule
 loadModuleFile: .#loadModuleFile
+mcpExclude: .#mcpExclude
 mcpExposeRule: .#mcpExposeRule
 mcpFace: .#mcpFace
 mcpListToolsProcedure: .#mcpListToolsProcedure
 mcpModule: .#mcpModule
+mcpNamespaces: .#mcpNamespaces
 mcpServeProcedure: .#mcpServeProcedure
 mcpTaskShareKey: .#mcpTaskShareKey
 mergeContent: .#mergeContent
@@ -89,6 +91,7 @@ mergeSurfaces: .#mergeSurfaces
 moduleFileUrl: .#moduleFileUrl
 namespacesOf: .#namespacesOf
 parseListing: .#parseListing
+parseSwitch: .#parseSwitch
 parseTimeout: .#parseTimeout
 prepareServe: .#prepareServe
 procedureToMcpTool: @procedures/mcp#procedureToMcpTool (external)
@@ -102,12 +105,16 @@ toolSearchDocuments: .#toolSearchDocuments
 ## ./module (dist/module.d.ts): names
 
 default: .#mcpModule
+mcpExclude: .#mcpExclude
 mcpModule: .#mcpModule
+mcpNamespaces: .#mcpNamespaces
 registerMcpProcedures: .#registerMcpProcedures
 
 ## ./register (dist/register.d.ts): names
 
+mcpExclude: .#mcpExclude
 mcpModule: .#mcpModule
+mcpNamespaces: .#mcpNamespaces
 registerMcpProcedures: .#registerMcpProcedures
 
 ## bin: 1 commands
@@ -497,6 +504,10 @@ export interface ServeOptions {
     listing?: "each" | "search" | undefined;
     debug?: boolean | undefined;
     faces?: McpHostFaces | undefined;
+    within?: {
+        readonly expose?: ((path: ProcedurePath) => boolean) | undefined;
+        readonly capability?: Capability | undefined;
+    } | undefined;
 }
 
 ### .#ServeSetup
@@ -579,6 +590,9 @@ export declare function loadBundleModule(bundle: string, cwd?: string): Promise<
 ### .#loadModuleFile
 export declare function loadModuleFile(bundle: string, cwd?: string): Promise<LoadedModuleExports>;
 
+### .#mcpExclude
+export declare const mcpExclude: readonly string[];
+
 ### .#mcpExposeRule
 export declare function mcpExposeRule(registry: ProcedureRegistry, options: Pick<McpHostOptions, "surface" | "exclude" | "readOnly">): ((path: ProcedurePath) => boolean) | undefined;
 
@@ -590,6 +604,9 @@ export declare const mcpListToolsProcedure: AnyProcedure;
 
 ### .#mcpModule
 export declare const mcpModule: ProcedureModule;
+
+### .#mcpNamespaces
+export declare const mcpNamespaces: readonly string[];
 
 ### .#mcpServeProcedure
 export declare const mcpServeProcedure: AnyProcedure;
@@ -614,6 +631,9 @@ export declare function namespacesOf(module: ProcedureModule): string[];
 
 ### .#parseListing
 export declare function parseListing(value: string | undefined): McpToolListing | undefined;
+
+### .#parseSwitch
+export declare function parseSwitch(name: string, value: string | undefined, fallback?: boolean): boolean;
 
 ### .#parseTimeout
 export declare function parseTimeout(value: string | undefined): number;

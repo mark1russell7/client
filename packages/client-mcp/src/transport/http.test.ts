@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, afterEach } from "vitest";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
@@ -85,6 +85,22 @@ describe("MCP over Streamable HTTP (R26)", () => {
     server.addTransport(mcp);
     await expect(server.start()).rejects.toThrow(/checks no token of its own/);
     await server.stop().catch(() => undefined);
+  });
+
+  it("gives a request for another path to its listener, also for a path that is not a URL", async () => {
+    const { port } = new URL(await start());
+    const get = (path: string): Promise<{ status: number | undefined; body: string }> =>
+      new Promise((resolve, reject) => {
+        const sent = request({ host: "127.0.0.1", port, path, agent: false }, (res) => {
+          let body = "";
+          res.setEncoding("utf8").on("data", (text: string) => (body += text)).on("end", () => resolve({ status: res.statusCode, body }));
+        });
+        sent.on("error", reject).end();
+      });
+    // Before, the parser of the URL threw in the listener: one request without a token ended the process
+    for (const path of ["//", "//x/mcp", "///", "http://", "http://[/mcp", "/mcp/", "/mcp//"]) expect(await get(path), path).toEqual({ status: 404, body: "" });
+    // The endpoint answers its own path, also with a query and in the absolute form of a proxy
+    for (const path of ["/mcp", "/mcp?x=//", "http://127.0.0.1/mcp"]) expect((await get(path)).body, path).toContain("SESSION_NOT_FOUND");
   });
 
   it("refuses a web page of another origin", async () => {

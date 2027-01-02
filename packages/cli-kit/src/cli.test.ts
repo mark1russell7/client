@@ -245,6 +245,30 @@ describe("createProcedureCli", () => {
     expect(calls[0]!.port).toBe("4730");
   });
 
+  it("reads the input with the schema one time: a transform gives the handler its value", async () => {
+    const seen: unknown[] = [];
+    const schema = z.object({ size: z.string().transform((text) => text.length), name: z.string().transform((text) => `${text}!`), loud: z.boolean().default(false) });
+    const shape = procedure(["shape"], schema, { args: ["name"] }, (input: unknown) => (seen.push(input), input));
+    const { program, err } = cli({ procedures: [shape] });
+    expect(await program.run(["shape", "abc", "--size", "four"])).toBe(0);
+    expect(err).toEqual([]);
+    expect(seen).toEqual([{ size: 4, name: "abc!", loud: false }]);
+  });
+
+  it("gives the text of the command line to the client, and the parsed input to the hook of the output", async () => {
+    const sent: unknown[] = [];
+    const hooked: unknown[] = [];
+    const size = procedure(["size"], z.object({ size: z.string().transform((text) => text.length) }), {}, () => "");
+    const { program } = cli({
+      procedures: [size],
+      client: { call: async (_method: unknown, payload: unknown) => (sent.push(payload), "done") },
+      format: { size: (_item, { input }) => (hooked.push(input), "text") },
+    });
+    expect(await program.run(["size", "--size", "four"])).toBe(0);
+    expect(sent).toEqual([{ size: "four" }]);
+    expect(hooked).toEqual([{ size: 4 }]);
+  });
+
   it("reports an error of the client as one line with exit code 1", async () => {
     const { program, err } = cli({
       client: {

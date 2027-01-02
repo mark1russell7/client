@@ -146,6 +146,41 @@ describe("pdfPageCount", () => {
     expect(pdfPageCount(file)).toBe(6);
   });
 
+  describe("with an attached PDF file", () => {
+    // The attached file has 7 pages, a stream with the same kind of length, and a number object with the same number
+    const inner = (length: string): Buffer =>
+      Buffer.from(pdf(`4 0 obj\n<< /Length ${length} >>\nstream\nabc\nendstream\nendobj`, catalog, pages(7), "10 0 obj\n3\nendobj", trailer(11)));
+    const attached = (length: string, data: Buffer): Buffer =>
+      Buffer.concat([Buffer.from(`3 0 obj\n<< /Type /EmbeddedFile /Length ${length} >>\nstream\n`, "latin1"), data, Buffer.from("\nendstream\nendobj\n", "latin1")]);
+    const data = inner("10 0 R");
+    const number = `10 0 obj\n${data.length}\nendobj`;
+
+    it("counts the pages of the outer file, for a direct length and for a reference to a later or an earlier object", () => {
+      expect(pdfPageCount(pdf(catalog, pages(1), attached(String(data.length), data), trailer(4)))).toBe(1);
+      expect(pdfPageCount(pdf(catalog, pages(1), attached("10 0 R", data), number, trailer(11)))).toBe(1);
+      expect(pdfPageCount(pdf(catalog, pages(1), number, attached("10 0 R", data), trailer(11)))).toBe(1);
+    });
+
+    it.each([
+      ["a direct length", (body: Buffer) => [stream(12, "/Type /ObjStm /N 2 /First 10 /Filter /FlateDecode", body)]],
+      ["a length in a number object", (body: Buffer) => [`12 0 obj\n<< /Type /ObjStm /N 2 /First 10 /Filter /FlateDecode /Length 13 0 R >>\nstream`, body, "\nendstream\nendobj", `13 0 obj\n${body.length}\nendobj`]],
+    ])("finds the number in an object stream with %s", (_case, objects) => {
+      const body = deflateSync(Buffer.from(`11 0 10 4 <<>>${data.length}`, "latin1"));
+      expect(pdfPageCount(pdf(catalog, pages(1), attached("10 0 R", data), ...objects(body), trailer(14)))).toBe(1);
+    });
+
+    it.each([
+      ["a reference to an object that is not in the file", "99 0 R", [] as string[]],
+      ["a reference to an object stream that the function cannot read", "99 0 R", ["12 0 obj\n<< /Type /ObjStm >>\nendobj", "13 0 obj\n<< /Type /ObjStm /N 1 /First 5 >>\nstream\n99 0 1\nendstream\nendobj"]],
+      ["a reference to a number that is not the length", "10 0 R", ["10 0 obj\n5\nendobj"]],
+      ["a wrong direct length", "5", []],
+    ])("gives an error and no wrong count for %s", (_case, length, more) => {
+      expect(() => pdfPageCount(pdf(catalog, pages(1), attached(length, data), ...more, trailer(4)))).toThrow(
+        "pdfPageCount: the length of the stream of object 3 is not known, and its data has an object with a stream",
+      );
+    });
+  });
+
   it.each([
     ["a string", "9 0 obj\n<< /A (no end"],
     ["a hex string", "9 0 obj\n<< /A <00"],

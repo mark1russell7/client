@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,6 +110,21 @@ describe("renderPdf", () => {
     const result = await renderPdf({ html: "x", output, executable: "/opt/browser", runner });
     expect(result.path).toBe(output);
     expect(readFileSync(output, "utf8")).toBe(FAKE_PDF);
+  });
+
+  it("replaces the old output file in one step, so a reader of the old file keeps its bytes", async () => {
+    const dir = scratch();
+    const output = join(dir, "old.pdf");
+    writeFileSync(output, "%PDF-old");
+    // A hard link has the old file: a write into the old file changes the link too, and a rename does not
+    linkSync(output, join(dir, "reader.pdf"));
+    mkdirSync(join(dir, "folder.pdf"));
+    await renderPdf({ html: "x", output, executable: "/opt/browser", runner: fakeBrowser().runner });
+    expect(readFileSync(output, "utf8")).toBe(FAKE_PDF);
+    expect(readFileSync(join(dir, "reader.pdf"), "utf8")).toBe("%PDF-old");
+    await expect(renderPdf({ html: "x", output: join(dir, "folder.pdf"), executable: "/opt/browser", runner: fakeBrowser().runner })).rejects.toThrow(/folder\.pdf/);
+    // No part of a file stays, also after a copy that fails
+    expect(readdirSync(dir).sort()).toEqual(["folder.pdf", "old.pdf", "reader.pdf"]);
   });
 
   it("refuses a file that is not a PDF file", async () => {

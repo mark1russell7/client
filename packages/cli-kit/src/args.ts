@@ -30,6 +30,7 @@ import {
   convertList,
   convertValue,
   fieldsOf,
+  hasFieldList,
   listedProblem,
   mergeValue,
   toCamel,
@@ -191,7 +192,7 @@ interface ProcedureFlags {
   short: Map<string, FlagSpec>;
   /** The field types by field name */
   fields: Map<string, FieldType>;
-  /** True when the schema has readable fields: then an unknown flag is an error */
+  /** True when the fields of the input are known, also when there is none: then an unknown flag is an error */
   typed: boolean;
   meta: CLIMeta;
 }
@@ -233,7 +234,7 @@ export function procedureFlags(procedure: CommandLike | undefined): ProcedureFla
     }
   }
 
-  return { long, short, fields, typed: schemaFields.length > 0, meta };
+  return { long, short, fields, typed: procedure !== undefined && hasFieldList(procedure), meta };
 }
 
 /** The state of one pass over the tokens */
@@ -509,7 +510,7 @@ export function parseCommandLine<T extends CommandLike>(
   /** A flag that neither the procedure nor the globals have */
   const readOther = (name: string, label: string, inline: string | undefined, reader: TokenReader): void => {
     if (procedure && !flags.typed) {
-      // The schema has no readable fields: pass the flag through, as JSON or text
+      // The fields of the input are not known: pass the flag through, as JSON or text
       const value = reader.takeValue(inline);
       setField({ field: toCamel(name), type: ANY }, value ?? "true", label);
       return;
@@ -559,20 +560,23 @@ export function parseCommandLine<T extends CommandLike>(
       continue;
     }
 
-    // Short flags: "-x", "-x=value", "-xvalue" (a flag with a value), or "-abc" (boolean flags)
-    const { name: body, inline } = splitInline(token.slice(1));
+    // Short flags: "-x", "-x=value", "-xvalue" (a flag with a value), or "-abc" (boolean flags). The
+    // letters come first: the text after a letter that takes a value is the value, also with a "=" in it
+    const body = token.slice(1);
     for (let k = 0; k < body.length; k++) {
       const letter = body[k]!;
       const label = `-${letter}`;
-      const last = k === body.length - 1;
-      const attached = last ? inline : body.slice(k + 1);
+      const rest = body.slice(k + 1);
+      const last = rest === "" || rest.startsWith("=");
+      // One "=" between the letter and the value is not part of the value. An empty text after it is a value, as in "--name="
+      const attached = rest.startsWith("=") ? rest.slice(1) : rest === "" ? undefined : rest;
       const spec = flags.short.get(letter);
       const global = spec ? undefined : findGlobalFlag(globalFlags, letter, true);
       const takesValue = spec ? spec.type.kind !== "boolean" : global?.takesValue === true;
 
       if (!spec && !global) {
-        if (body.length === 1) {
-          readOther(letter, label, inline, reader);
+        if (k === 0 && last) {
+          readOther(letter, label, attached, reader);
         } else {
           problems.push(problemOf("UNKNOWN_FLAG", `Unknown option ${label} in ${token}`, label));
         }
@@ -581,9 +585,9 @@ export function parseCommandLine<T extends CommandLike>(
       if (takesValue || last) {
         // The rest of the token (or the next token) is the value of this flag
         if (spec) {
-          readProcedureFlag(spec, label, attached === "" ? undefined : attached, reader);
+          readProcedureFlag(spec, label, attached, reader);
         } else {
-          const problem = readGlobal(global!, label, attached === "" ? undefined : attached, reader, globals);
+          const problem = readGlobal(global!, label, attached, reader, globals);
           if (problem) problems.push(problem);
         }
         break;

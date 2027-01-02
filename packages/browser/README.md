@@ -30,6 +30,10 @@ const { path, bytes, format } = await renderScreenshot({
 - The default size of the page is 1280 by 800 CSS pixels. Each side is an integer from 1 to 16384.
 - The page has the width of `size`, also a narrow page: the width comes from the Chrome DevTools Protocol. A flag for the window size gives a page of 390 px the layout of approximately 500 px.
 - The option `budget` gives the scripts and the timers of the page more virtual time before the picture, in milliseconds. Without it, the picture follows the load event.
+- The section [The end of a load](#the-end-of-a-load) tells when a page with a redirect, a dialog or an open stream is ready.
+- A page that does not load gives a picture of an error page, and the field `loadError` of the result tells the cause. An example is `net::ERR_CONNECTION_REFUSED`. A page that loads has no such field.
+- With `errorPage: false`, such a page gives an error, and an old output file stays.
+- `loadError` also tells an address that the `hostPolicy` refused. A page with the status 404 or 500 of its server is a page that loads.
 - The page can load each address that it names. Give an address that you trust, or a page of your own.
 
 ### A screenshot as bytes
@@ -91,7 +95,7 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 - The print has the settings of `renderPdf`: no header and no footer, the page size of the CSS, and the backgrounds.
 - The PDF file comes as a stream in parts of 1 MB, so a large file does not make one large message.
 - A file that does not start with `%PDF` gives an error. An existing output file changes only after the check of the new file.
-- `session.screenshot(source, output, options)` takes a picture of the window. The options `format`, `size` and `budget` are as for `renderScreenshot`. A page that does not load gives an error. With `errorPage: true`, it gives a picture of the error page of the browser.
+- `session.screenshot(source, output, options)` takes a picture of the window. The options `format`, `size` and `budget` are as for `renderScreenshot`. A page that does not load gives an error. With `errorPage: true`, it gives a picture of the error page of the browser, and `loadError` in the result.
 - The `timeout` of the session is the time limit of each page. A page can give its own `timeout` and `signal`. At the limit, the tab closes, and the next page can start.
 - When the `signal` of the session aborts, the session closes. A crash of the browser gives its error to each pending page and each next page.
 - `session.launches` is the number of browsers that the session started. It is 1.
@@ -99,6 +103,17 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 - The browser starts with the flag `--remote-debugging-pipe`, so the session uses no network port. `sessionArgs(profile, extra)` gives the argv.
 - `new CdpConnection(pipeLauncher(program, sessionArgs(profile)))` gives the calls and the events of the protocol. It is for a test that clicks, types or drops a file.
 - The session has no option `hostPolicy`. For a page that you do not trust, use `renderScreenshot` or `renderPdf` with `hostPolicy`.
+
+## The end of a load
+
+A screenshot and a page of a session use one rule for the end of a load. Thus one page does not hold the browser until the time limit.
+
+- The load ends with the load event of the newest document. A redirect of a script, or a refresh with no delay, gives a new document, and the load of that document counts.
+- A page that goes to an address with no document stays as it is. Examples are a download and an answer with the status 204.
+- When the address of the page itself has no document, the function gives an error, also with `errorPage: true`.
+- A dialog gets an answer at once: `alert` closes, `confirm` gives `false` and `prompt` gives `null`.
+- The virtual time of `budget` stands still while a request is open, but not for a stream of server-sent events. Half of the time limit is the longest wait.
+- A page that goes to another document inside its `budget` gets the full budget again. A page with more than 20 documents gives an error.
 
 ## The options of each render
 
@@ -113,6 +128,7 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 | `launcher` | For a screenshot: the function that starts the browser. The default is `pipeLauncher`. The tests give their own. |
 | `hostPolicy` | The host policy of each request of the browser, from `@procedures/http`. The section [The host policy](#the-host-policy) tells more. |
 | `onHostRefusal` | This function gets each request that the host policy refused. It needs `hostPolicy`. |
+| `localFiles` | With `true`, a page with `hostPolicy` can be a local file and can show local files. It needs `hostPolicy`. |
 
 - The browser starts through `runCommand` of `@procedures/shell`, not through a shell. At the time limit, or when the signal aborts, the process tree of the browser stops.
 - With an SDK of OpenTelemetry, each start of a browser is one command span of `@procedures/shell`. The span has no argument.
@@ -143,13 +159,16 @@ const { data } = await renderScreenshotBytes({
 - The option applies to each render: the screenshot and the PDF file.
 - A Chrome or Edge policy of the computer (`ProxySettings` or `ProxyMode`) replaces the flag `--proxy-server`, and the browser gives no error. Thus the run counts the requests of the proxy.
 - When the page is an `http:` or `https:` URL and the proxy gets no request, the render fails. The page of an `html` or `file` source can have no request, so this check does not apply to it.
+- The policy reads only the requests of the network, and not the reads of local files. Thus the page cannot be a local file: `file` and a `file:` address give an error.
+- The page of an `html` source comes from a server on `127.0.0.1` for the time of the run. Its address has a random path. Such a page cannot show a local file in a frame.
+- For a page that you trust, `localFiles: true` permits the two. Then the page of an `html` source is a local file too.
 
 `policyProxyArgs(proxyUrl)` gives the flags of the browser. They come before the flags of `args`:
 
 | Flag | What it does |
 |---|---|
 | `--proxy-server=<url of the proxy>` | The browser sends each `http:`, `https:`, `ws:` and `wss:` request to the proxy. The proxy resolves the names, not the browser. |
-| `--proxy-bypass-list=<-loopback>` | The browser also sends the requests for `localhost`, the loopback addresses and the link-local addresses to the proxy. |
+| `--proxy-bypass-list=<-loopback>` | The browser also sends the requests for `localhost`, the loopback addresses and the link-local addresses to the proxy. For an `html` source, the list also has the server of that page. |
 | `--disable-quic` | The browser does not use QUIC, so no request goes over UDP around the proxy. |
 | `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` | WebRTC does not use UDP, and does not show a local address. |
 | `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1` | The browser does no DNS look-up. The only exception is the address of the proxy. |
@@ -205,9 +224,9 @@ const plan = [
 const { taken, failures, away } = await takeShots(plan, { site: "http://127.0.0.1:8080", launch: () => launchChromium(chromium) });
 ```
 
-- The function writes each file in one step. A shot that fails keeps its old file, and the next shot starts.
+- The function writes each file in one step. A shot that fails keeps its old file, and the next shot starts. When the browser stops in the middle of the plan, the result has each file and each failure.
 - With `answer: "ok"`, a page with a bad status gives no file. With no value, the shot shows the error page.
-- `away` is true when the site does not answer the first shot. Then the function does not try the other shots.
+- `away` is true when the site does not answer the first shot. Examples are a refused connection, a name that does not exist, and no answer before the time limit. Then the function does not try the other shots.
 - `failures` has the shot, the kind (`status`, `away` or `failed`) and one line for a person. `onFailure` gets each one when it occurs.
 - With an SDK of OpenTelemetry, the plan is one span, `browser shots`, with one child `browser shot` for each shot. No span has an address.
 - After its load, a page gets `idleMs` (6 seconds) to read its data. The wait ends early when the page has no open request for 500 milliseconds.

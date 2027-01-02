@@ -7,14 +7,15 @@
  * and no footer, the page size of the CSS, and the backgrounds. The session can also take a screenshot.
  */
 
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import type { FindBrowserOptions } from "./browser.js";
 import { CdpConnection, pipeLauncher, type BrowserLauncher } from "./cdp.js";
+import { PageWatch } from "./page-load.js";
 import { isPdfFile } from "./pdf.js";
-import { checkPageUrl, DEFAULT_TIMEOUT_MS, pageAddress, removeFolder, requireBrowser, type PageSource, type RenderResult } from "./run.js";
+import { checkPageUrl, DEFAULT_TIMEOUT_MS, pageAddress, placeFile, removeFolder, requireBrowser, type PageSource, type RenderResult } from "./run.js";
 import type { RenderScreenshotResult } from "./screenshot.js";
 import { checkScreenshotBudget, isImageFile, screenshotFormatOf, screenshotSizeOf, type ScreenshotFormat, type ScreenshotSize } from "./screenshot-format.js";
 
@@ -26,12 +27,6 @@ const KILL_GRACE_MS = 1_000;
 
 /** The size of each read of the stream of a PDF file, in bytes. */
 const READ_BYTES = 1024 * 1024;
-
-/**
- * The number of tasks that can run with no step of the virtual time. Then the time goes on, so a page
- * that always has a task also gets to the end of its budget. The headless mode of Chromium has the same value.
- */
-const STARVATION_COUNT = 9_999;
 
 /** The options of `openBrowserSession`. */
 export interface BrowserSessionOptions extends FindBrowserOptions {
@@ -68,9 +63,15 @@ export interface SessionScreenshotOptions extends SessionPageOptions {
   readonly budget?: number | undefined;
   /**
    * When true, a page that does not load gives a picture of the error page of the browser. The
-   * default is false: such a page gives an error.
+   * field `loadError` of the result tells the cause. The default is false: such a page gives an error.
    */
   readonly errorPage?: boolean | undefined;
+}
+
+/** The options of a screenshot inside this package. `renderScreenshot` reads the address of the last document. */
+export interface DocumentScreenshotOptions extends SessionScreenshotOptions {
+  /** This function gets the address of each document of the page, after each redirect of the server. */
+  readonly onDocument?: ((url: string) => void) | undefined;
 }
 
 /** One headless browser that prints many pages. */
@@ -254,66 +255,18 @@ class Session implements BrowserSession {
   }
 
   /**
-   * This function loads the page at `url` in the target of `sessionId`, and waits for its load event. A
-   * page that does not load gives an error. With `errorPage`, it waits for the load of the error page.
+   * This function opens a new target for `work`, as `#page` does, and watches it. The watch follows the page to
+   * another address and answers each dialog, also a dialog that a print opens.
    */
-  async #load(sessionId: string, url: string, errorPage = false): Promise<void> {
-    const loaded = new Set<string>();
-    let wanted: string | undefined;
-    const { promise: fired, resolve: done, reject: fail } = Promise.withResolvers<void>();
-    // The await below reads the error. This handler only keeps an early error from being unhandled
-    fired.catch(() => {});
-    // The load event can come before the answer of Page.navigate, so the listener records each load
-    const offLoad = this.#connection.on("Page.lifecycleEvent", (params, from) => {
-      if (from !== sessionId || params["name"] !== "load") return;
-      loaded.add(String(params["loaderId"]));
-      if (wanted !== undefined && loaded.has(wanted)) done();
+  async #watched<T>(options: SessionPageOptions, onDocument: DocumentScreenshotOptions["onDocument"], work: (sessionId: string, watch: PageWatch) => Promise<T>): Promise<T> {
+    return await this.#page(options, async (sessionId) => {
+      const watch = new PageWatch({ connection: this.#connection, sessionId, onDocument });
+      try {
+        return await work(sessionId, watch);
+      } finally {
+        watch.close();
+      }
     });
-    // A crash of the browser, or a closed target, ends the wait at once
-    const offClosed = this.#connection.onClosed(fail);
-    const offDetached = this.#connection.on("Target.detachedFromTarget", (params) => {
-      if (params["sessionId"] === sessionId) fail(new Error(`The page ${url} closed before its load event`));
-    });
-    const off = (): void => {
-      offLoad();
-      offClosed();
-      offDetached();
-    };
-    try {
-      await this.#send("Page.enable", {}, sessionId);
-      await this.#send("Page.setLifecycleEventsEnabled", { enabled: true }, sessionId);
-      const navigated = await this.#send("Page.navigate", { url }, sessionId);
-      const failure = navigated["errorText"];
-      if (typeof failure === "string" && failure.length > 0 && !(errorPage && typeof navigated["loaderId"] === "string")) throw new Error(`The page ${url} did not load: ${failure}`);
-      wanted = String(navigated["loaderId"]);
-      if (loaded.has(wanted)) done();
-      await fired;
-    } finally {
-      off();
-    }
-  }
-
-  /** This function gives the page `budget` milliseconds of virtual time, and waits for the end of that time. */
-  async #spend(sessionId: string, budget: number): Promise<void> {
-    const { promise: spent, resolve: done, reject: fail } = Promise.withResolvers<void>();
-    // The await below reads the error. This handler only keeps an early error from being unhandled
-    spent.catch(() => {});
-    // The end of a short budget can come before the answer of the call, so the listener comes first
-    const offSpent = this.#connection.on("Emulation.virtualTimeBudgetExpired", (_params, from) => {
-      if (from === sessionId) done();
-    });
-    const offClosed = this.#connection.onClosed(fail);
-    const offDetached = this.#connection.on("Target.detachedFromTarget", (params) => {
-      if (params["sessionId"] === sessionId) fail(new Error("The page closed before the end of its time budget"));
-    });
-    try {
-      await this.#send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget, maxVirtualTimeTaskStarvationCount: STARVATION_COUNT }, sessionId);
-      await spent;
-    } finally {
-      offSpent();
-      offClosed();
-      offDetached();
-    }
   }
 
   /** This function gives the paths of the temporary page and file of the next page. */
@@ -323,13 +276,12 @@ class Session implements BrowserSession {
   }
 
   /** This function checks the temporary file, copies it to `output`, and removes the temporary files. */
-  #finish(files: { html: string; written: string }, output: string, noun: string, isValid: (path: string) => boolean): RenderResult {
+  async #finish(files: { html: string; written: string }, output: string, noun: string, isValid: (path: string) => boolean): Promise<RenderResult> {
     // The work of each page writes the file, also an empty file
     const bytes = statSync(files.written).size;
     if (bytes === 0) throw new Error(`The browser made no ${noun}`);
     if (!isValid(files.written)) throw new Error(`The file ${output} is not a ${noun}`);
-    mkdirSync(dirname(output), { recursive: true });
-    copyFileSync(files.written, output);
+    await placeFile(files.written, output);
     return { path: output, bytes, browser: this.browser };
   }
 
@@ -340,8 +292,8 @@ class Session implements BrowserSession {
     const files = this.#nextFiles(".pdf");
     try {
       const url = pageAddress(source, files.html);
-      await this.#page(options, async (sessionId) => {
-        await this.#load(sessionId, url);
+      await this.#watched(options, undefined, async (sessionId, watch) => {
+        await watch.load(url, false);
         const printed = await this.#send(
           "Page.printToPDF",
           { displayHeaderFooter: false, preferCSSPageSize: true, printBackground: true, transferMode: "ReturnAsStream" },
@@ -349,7 +301,7 @@ class Session implements BrowserSession {
         );
         await this.#readStream(sessionId, String(printed["stream"]), files.written);
       });
-      return this.#finish(files, target, "PDF file", isPdfFile);
+      return await this.#finish(files, target, "PDF file", isPdfFile);
     } finally {
       removeFile(files.html);
       removeFile(files.written);
@@ -372,21 +324,27 @@ class Session implements BrowserSession {
     }
   }
 
-  async screenshot(source: PageSource, output: string, options: SessionScreenshotOptions = {}): Promise<RenderScreenshotResult> {
+  async screenshot(source: PageSource, output: string, options: DocumentScreenshotOptions = {}): Promise<RenderScreenshotResult> {
     checkSource(source, "screenshot");
     const format = screenshotFormatOf(output, options.format);
     const size = screenshotSizeOf(options.size);
-    const { budget, errorPage } = options;
+    const { budget, errorPage = false, onDocument } = options;
     checkScreenshotBudget(budget);
     this.#checkOpen();
     const target = resolve(output);
     const files = this.#nextFiles(`.${format}`);
     try {
       const url = pageAddress(source, files.html);
-      await this.#page(options, async (sessionId) => {
+      const loadError = await this.#watched(options, onDocument, async (sessionId, watch) => {
         await this.#send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: this.#scale, mobile: false }, sessionId);
-        await this.#load(sessionId, url, errorPage);
-        if (budget !== undefined) await this.#spend(sessionId, budget);
+        if (budget !== undefined) await watch.countRequests();
+        let failure = await watch.load(url, errorPage);
+        if (budget !== undefined) {
+          // A request that does not end holds the time of the page for half of its time limit at most
+          const later = await watch.spend(budget, (options.timeout ?? this.#timeout) / 2);
+          if (later !== undefined && !errorPage) throw new Error(`The page ${url} went to an address that did not load: ${later}`);
+          failure ??= later;
+        }
         const shot = await this.#send("Page.captureScreenshot", { format }, sessionId);
         const file = await open(files.written, "w");
         try {
@@ -394,8 +352,10 @@ class Session implements BrowserSession {
         } finally {
           await file.close();
         }
+        return failure;
       });
-      return { ...this.#finish(files, target, `${format.toUpperCase()} file`, (path) => isImageFile(path, format)), format };
+      const result = { ...(await this.#finish(files, target, `${format.toUpperCase()} file`, (path) => isImageFile(path, format))), format };
+      return loadError === undefined ? result : { ...result, loadError };
     } finally {
       removeFile(files.html);
       removeFile(files.written);

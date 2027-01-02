@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { faceRules, meetExpose } from "./face-rules.js";
+import { faceRules, meetExpose, narrowedHandler } from "./face-rules.js";
 import { ProcedureServer } from "./procedure-server.js";
 import { ProcedureRegistry } from "../procedures/registry.js";
 import { defineProcedure } from "../procedures/define.js";
@@ -19,13 +19,52 @@ import { outputSchema } from "../procedures/core/schemas.js";
 import { coreProcedures } from "../procedures/core/index.js";
 import { NARROWING_METADATA_KEY } from "../procedures/narrowing.js";
 import type { ProcedurePath } from "../procedures/types.js";
-import type { ServerRequest } from "./types.js";
+import type { RequestHandler, ServerRequest } from "./types.js";
 
 const POLICY = { capabilityOf: undefined, clearanceOrder: undefined };
 
 function request(service: string, operation: string, payload: unknown = {}, extra: Partial<ServerRequest> = {}): ServerRequest {
   return { id: "1", method: { service, operation }, payload, metadata: {}, ...extra };
 }
+
+describe("narrowedHandler", () => {
+  it("keeps each member of a handler, also the methods of a class, and gives the rules only to handle()", async () => {
+    const seen: unknown[] = [];
+    /** A handler of a class: a spread loses its methods, and a method without its object loses `this`. */
+    class Handler implements Required<RequestHandler> {
+      readonly ambientCredentials = "always" as const;
+      readonly logger = { log: () => undefined } as unknown as Required<RequestHandler>["logger"];
+      handle(request: ServerRequest) {
+        seen.push(request.metadata[NARROWING_METADATA_KEY], this instanceof Handler);
+        return Promise.resolve({ id: request.id, status: { type: "success" as const, code: 200 }, metadata: {} });
+      }
+      exposeError(_error: unknown, _request: ServerRequest | undefined, raw: Parameters<Required<RequestHandler>["exposeError"]>[2]) {
+        return { ...raw, message: this.logger === undefined ? "lost" : "hidden" };
+      }
+      identify() {
+        return Promise.resolve({ id: this.ambientCredentials, via: "test" });
+      }
+      admission() {
+        return Promise.resolve({ ok: false as const, code: "UNAUTHORIZED" as const, message: this.ambientCredentials });
+      }
+      isRepeatableCall() {
+        return this.logger !== undefined;
+      }
+    }
+    const inner = new Handler();
+    const narrowed = narrowedHandler(inner, faceRules({ narrowing: { effects: { writes: [] } } }, POLICY));
+    const members = [...Object.keys(inner), ...Object.getOwnPropertyNames(Handler.prototype)].filter((name) => name !== "constructor");
+    expect(Object.keys(narrowed).sort()).toEqual(members.sort());
+    await narrowed.handle(request("notes", "read"));
+    expect(seen).toEqual([[{ effects: { writes: [] } }], true]);
+    expect(narrowed.exposeError?.(new Error("secret"), undefined, { code: "X", message: "raw", retryable: false } as never)).toMatchObject({ message: "hidden" });
+    expect(await narrowed.identify?.({})).toEqual({ id: "always", via: "test" });
+    expect(await narrowed.admission?.({})).toMatchObject({ message: "always" });
+    expect([narrowed.isRepeatableCall?.({ service: "a", operation: "b" }), narrowed.logger]).toEqual([true, inner.logger]);
+    // A handler with no more members gets none
+    expect(Object.keys(narrowedHandler({ handle: (given) => inner.handle(given) }, faceRules({}, POLICY)))).toEqual(["handle"]);
+  });
+});
 
 describe("faceRules", () => {
   it("gives the same request without rules", () => {

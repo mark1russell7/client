@@ -25,6 +25,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   capabilityRefusal,
   faceRules,
+  meetExpose,
+  narrowedHandler,
   type BrowserGuardOptions,
   type CapabilityRequest,
   type HostPolicy,
@@ -112,14 +114,8 @@ function faceNarrowing(narrowing: NonNullable<McpFaceOptions["narrowing"]>, cont
   const { capability } = rules;
   const { handler: inner, registry } = context;
   return {
-    handler: {
-      handle: (request) => inner.handle(rules.apply(request)),
-      ...(inner.ambientCredentials ? { ambientCredentials: inner.ambientCredentials } : {}),
-      // The principal before a call (CLI-69): the narrowing does not change it
-      ...(inner.identify ? { identify: inner.identify.bind(inner) } : {}),
-      // The one admission of each request (CLI-2b): the narrowing does not change it
-      ...(inner.admission ? { admission: inner.admission.bind(inner) } : {}),
-    },
+    // The narrowing changes only the calls: the admission, the principal, the error policy and the logger stay
+    handler: narrowedHandler(inner, rules),
     permits: (path) => {
       const procedure = registry.get(path);
       return procedure !== undefined && capabilityRefusal(procedure, capability) === undefined;
@@ -154,11 +150,9 @@ export function mcpFace(options: McpFaceOptions = {}): (context: McpFaceContext)
     const allowedOrigins = givenOrigins ?? context.policy.browser.allowedOrigins;
     const allowedHosts = givenHosts ?? context.policy.browser.allowedHosts;
     const narrowed = givenNarrowing !== undefined ? faceNarrowing(givenNarrowing, context) : undefined;
-    const toolFilter: McpToolFilter = { ...common.toolFilter, ...(context.policy.expose ? { include: context.policy.expose } : {}) };
-    if (narrowed) {
-      const included = toolFilter.include;
-      toolFilter.include = included ? (tool) => included(tool) && narrowed.permits(tool) : narrowed.permits;
-    }
+    // A tool passes the filter of the options, the expose rule of the policy and the narrowing
+    const include = [common.toolFilter?.include, context.policy.expose, narrowed?.permits].reduce(meetExpose);
+    const toolFilter: McpToolFilter = { ...common.toolFilter, ...(include ? { include } : {}) };
     const handler = narrowed?.handler ?? context.handler;
     const transport = new McpServerTransport(handler, {
       ...common,

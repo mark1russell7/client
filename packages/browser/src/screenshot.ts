@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { BrowserLauncher } from "./cdp.js";
 import { checkPageUrl, headlessRender, withTemporaryFolder, type CommandRunner, type HeadlessOptions, type HeadlessRender, type PageSource, type RenderResult } from "./run.js";
 import { checkScreenshotBudget, isImageFile, SCREENSHOT_EXTENSIONS, screenshotFormatOf, screenshotSizeOf, type ScreenshotFormat, type ScreenshotSize } from "./screenshot-format.js";
-import { withBrowserSession } from "./session.js";
+import { withBrowserSession, type DocumentScreenshotOptions } from "./session.js";
 
 export {
   DEFAULT_SCREENSHOT_SIZE,
@@ -41,6 +41,12 @@ export interface RenderScreenshotOptions extends HeadlessOptions {
    * milliseconds. Without it, the picture follows the load event.
    */
   readonly budget?: number | undefined;
+  /**
+   * When true, a page that does not load gives a picture of the error page of the browser. The
+   * field `loadError` of the result tells the cause. This is the default. When false, such a page gives an
+   * error, and an old output file stays. A call with `runner` cannot have the value false.
+   */
+  readonly errorPage?: boolean | undefined;
   /** The function that starts the browser (default: `pipeLauncher`). The tests give their own. */
   readonly launcher?: BrowserLauncher | undefined;
   /**
@@ -55,6 +61,11 @@ export interface RenderScreenshotOptions extends HeadlessOptions {
 /** The result of `renderScreenshot`: the path and the size of the picture, the browser program and the format. */
 export interface RenderScreenshotResult extends RenderResult {
   readonly format: ScreenshotFormat;
+  /**
+   * The error of the load, for example `net::ERR_CONNECTION_REFUSED`. When it is present, the picture
+   * shows an error page and not the page. A call with `runner` does not give it.
+   */
+  readonly loadError?: string | undefined;
 }
 
 /**
@@ -96,6 +107,9 @@ function pageOf({ url, html, file }: RenderScreenshotOptions): PageSource {
  * the path and the size of the file and its format. It throws when it finds no browser, at the time
  * limit, and when the file is not a picture of the format.
  *
+ * A page that does not load gives a picture of an error page, and `loadError` tells the cause. With
+ * `errorPage: false`, the function throws for such a page.
+ *
  * The page can load each address that it names. Give an address that you trust, or a page of your
  * own.
  */
@@ -103,8 +117,12 @@ export async function renderScreenshot(options: RenderScreenshotOptions): Promis
   const source = pageOf(options);
   const format = screenshotFormatOf(options.output, options.format);
   const size = screenshotSizeOf(options.size);
-  const { budget } = options;
+  const { budget, errorPage = true, onHostRefusal } = options;
   checkScreenshotBudget(budget);
+  if (!errorPage && options.runner !== undefined) throw new Error("The option errorPage: false does not work with the option runner. Give launcher");
+  let loadError: string | undefined;
+  // The policy proxy answers 403 for an http: address that the policy refuses. For the browser, that answer is a page
+  const refused = new Map<string, string>();
   const render: HeadlessRender = {
     prefix: "procedures-screenshot-",
     file: `page${SCREENSHOT_EXTENSIONS[format]}`,
@@ -113,11 +131,27 @@ export async function renderScreenshot(options: RenderScreenshotOptions): Promis
     isValid: (path) => isImageFile(path, format),
     drive: ({ browser, page, output, folder, args, timeout, signal }) =>
       withBrowserSession({ executable: browser, args, timeout, signal, folder, launcher: options.launcher }, async (session) => {
-        // A page that does not load gives a picture of the error page of the browser, as the flag --screenshot does
-        await session.screenshot({ url: page }, output, { format, size, budget, errorPage: true });
+        // By default, a page that does not load gives a picture of the error page of the browser, as the flag --screenshot does
+        let address = page;
+        const shot: DocumentScreenshotOptions = { format, size, budget, errorPage, onDocument: (url) => (address = url.replace(/#.*$/s, "")) };
+        const taken = await session.screenshot({ url: page }, output, shot);
+        const reason = refused.get(address);
+        loadError = reason === undefined ? taken.loadError : `The host policy refused ${address}: ${reason}`;
+        if (!errorPage && loadError !== undefined) throw new Error(`The page ${page} did not load: ${loadError}`);
       }),
   };
-  return { ...(await headlessRender(render, source, options)), format };
+  const run: RenderScreenshotOptions =
+    options.hostPolicy === undefined
+      ? options
+      : {
+          ...options,
+          onHostRefusal: (refusal) => {
+            refused.set(refusal.target, refusal.reason);
+            onHostRefusal?.(refusal);
+          },
+        };
+  const result = { ...(await headlessRender(render, source, run)), format };
+  return loadError === undefined ? result : { ...result, loadError };
 }
 
 /** The options of `renderScreenshotBytes`: the options of `renderScreenshot`, with no `output`. */
@@ -133,6 +167,8 @@ export interface RenderScreenshotBytesResult {
   readonly format: ScreenshotFormat;
   /** The browser program that made the picture. */
   readonly browser: string;
+  /** The error of the load, as in the result of `renderScreenshot`. When it is present, the picture shows an error page. */
+  readonly loadError?: string | undefined;
 }
 
 /**
@@ -146,7 +182,7 @@ export async function renderScreenshotBytes(options: RenderScreenshotBytesOption
   const { folder, ...rest } = options;
   const format = rest.format ?? "png";
   return withTemporaryFolder("procedures-screenshot-bytes-", folder, async (work) => {
-    const { path, browser } = await renderScreenshot({ ...rest, format, output: join(work, `picture${SCREENSHOT_EXTENSIONS[format]}`) });
-    return { data: readFileSync(path), format, browser };
+    const { path, browser, loadError } = await renderScreenshot({ ...rest, format, output: join(work, `picture${SCREENSHOT_EXTENSIONS[format]}`) });
+    return { data: readFileSync(path), format, browser, ...(loadError === undefined ? {} : { loadError }) };
   });
 }

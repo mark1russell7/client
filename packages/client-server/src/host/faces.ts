@@ -25,6 +25,7 @@ import type { Scope } from "@mark1russell7/service/scope";
 import {
   Client,
   faceRules,
+  narrowedHandler,
   realClock,
   requestCredentials,
   type BrowserGuardOptions,
@@ -148,7 +149,7 @@ function ruledHandler(context: HostFaceContext, rules: FaceCallRules, face: stri
   const inner = context.handler;
   const ruled = faceRules(rules, context.policy, face);
   // The other members of the handler of the host stay: the admission, the principal, the error policy and the logger
-  return { ...inner, handle: (request) => inner.handle(ruled.apply(request)) };
+  return { ...inner, ...narrowedHandler(inner, ruled) };
 }
 
 /** The longest delay of a Node timer. A wait with this delay ends at its event, or at the close of its face. */

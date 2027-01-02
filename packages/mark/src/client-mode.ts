@@ -20,8 +20,8 @@ interface ClientModeResult {
 /** A connection to the CLI server for one command. */
 export interface CliServerConnection {
   /**
-   * This method runs the command on the server. The input is the procedure input that the CLI
-   * parsed and validated already. The signal stops the call: the server gets the abort (CLI-26).
+   * This method runs the command on the server. The input is the input of the command line, and the
+   * server reads it with the schema of the procedure. The signal stops the call: the server gets the abort (CLI-26).
    */
   call(input: unknown, onItem?: (item: unknown) => void, signal?: AbortSignal): Promise<ClientModeResult>;
 }
@@ -116,8 +116,8 @@ export async function cliServerConnection(
 }
 
 /**
- * Try to execute command via running server. The input is the procedure input that the CLI
- * parsed and validated already. The signal stops the call on the server.
+ * Try to execute command via running server. The input is the input of the command line, and the
+ * server reads it with the schema of the procedure. The signal stops the call on the server.
  * This function gives null when no server runs. Then the command runs in this process.
  */
 export async function tryClientMode(

@@ -6,9 +6,8 @@
 
 import { createServer, request as httpRequest, type Server } from "node:http";
 import { connect, type AddressInfo } from "node:net";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createHostPolicy, type HostPolicy, type ProxyRefusal, type ResolvedAddress } from "@procedures/http";
@@ -188,17 +187,11 @@ describe("the option hostPolicy of a render", () => {
     }
     expect(ports).toHaveLength(2);
     for (const port of ports) expect(await refusesConnections(port)).toBe(true);
-    // A page of HTML or of a file: URL can have no request, so the gate does not apply to it
-    const folder = mkdtempSync(join(tmpdir(), "host-policy-"));
-    try {
-      const file = join(folder, "page.html");
-      writeFileSync(file, "<p>a</p>");
-      for (const source of [{ html: "<p>a</p>" }, { url: pathToFileURL(file).href }]) {
-        const { data } = await renderScreenshotBytes({ ...source, ...BROWSER, runner: bypassing, hostPolicy: testPolicy() });
-        expect(Buffer.from(data).equals(PNG)).toBe(true);
-      }
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
+    // A page of HTML or of a local file can have no request, so the gate does not apply to it
+    const file = resolve("page.html");
+    for (const source of [{ html: "<p>a</p>" }, { url: pathToFileURL(file).href, localFiles: true }, { file, localFiles: true }]) {
+      const { data } = await renderScreenshotBytes({ ...source, ...BROWSER, runner: bypassing, hostPolicy: testPolicy() });
+      expect(Buffer.from(data).equals(PNG)).toBe(true);
     }
     // Without hostPolicy there is no proxy, and no gate
     const plain: CommandRunner = async (_command, options) => {
@@ -207,6 +200,52 @@ describe("the option hostPolicy of a render", () => {
     };
     const { data } = await renderScreenshotBytes({ url: "https://site.example/", ...BROWSER, runner: plain });
     expect(Buffer.from(data).equals(PNG)).toBe(true);
+  });
+
+  it("refuses a local file as the page, before the browser starts, unless localFiles is true", async () => {
+    const { runner, runs } = proxiedBrowser();
+    const file = resolve("page.html");
+    const options = { ...BROWSER, runner, hostPolicy: testPolicy() };
+    for (const source of [{ file }, { url: pathToFileURL(file).href }, { url: "FILE:///etc/hosts" }]) {
+      for (const localFiles of [undefined, false]) {
+        await expect(renderScreenshotBytes({ ...source, ...options, localFiles }), JSON.stringify(source)).rejects.toThrow("the page cannot be a local file");
+      }
+    }
+    await expect(renderPdf({ file, ...options })).rejects.toThrow("the page cannot be a local file");
+    expect(runs).toHaveLength(0);
+    await expect(renderScreenshotBytes({ html: "", ...BROWSER, runner, localFiles: true })).rejects.toThrow("The option localFiles needs the option hostPolicy");
+    await renderScreenshotBytes({ file, ...options, localFiles: true });
+    expect(runs[0]!.args.at(-1)).toBe(pathToFileURL(file).href);
+  });
+
+  it("gives an html page from a server with one address, and stops the server", async () => {
+    let page = "";
+    let bypass: string | undefined;
+    const answers: unknown[] = [];
+    const runner: CommandRunner = async (_command, options) => {
+      const args = options.args ?? [];
+      page = args.at(-1)!;
+      bypass = flag(args, "--proxy-bypass-list");
+      for (const address of [page, new URL("/", page).href, `${page}/..`]) {
+        const answer = await fetch(address);
+        answers.push([answer.status, await answer.text(), answer.headers.get("content-type"), answer.headers.get("referrer-policy")]);
+      }
+      writeFileSync(flag(args, "--screenshot")!, PNG);
+      return OK;
+    };
+    await renderScreenshotBytes({ html: "<p>é</p>", ...BROWSER, runner, hostPolicy: testPolicy() });
+    const { host, port, pathname } = new URL(page);
+    expect(page).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
+    expect(bypass).toBe(`<-loopback>;${host}`);
+    expect(pathname).toHaveLength(33);
+    expect(answers).toEqual([[200, "<p>é</p>", "text/html; charset=utf-8", "no-referrer"], [404, "", null, null], [404, "", null, null]]);
+    expect(await refusesConnections(Number(port))).toBe(true);
+    // With localFiles, the page is a file, so it can show the files beside it
+    await renderScreenshotBytes({ html: "<p>a</p>", ...BROWSER, runner: proxiedBrowser().runner, hostPolicy: testPolicy(), localFiles: true });
+    const local = proxiedBrowser();
+    await renderScreenshotBytes({ html: "<p>a</p>", ...BROWSER, runner: local.runner, hostPolicy: testPolicy(), localFiles: true });
+    expect(local.runs[0]!.args.at(-1)).toMatch(/^file:\/\/\//);
+    expect(flag(local.runs[0]!.args, "--proxy-bypass-list")).toBe("<-loopback>");
   });
 
   it("refuses each flag of args that can undo the proxy flags, before the browser starts", async () => {

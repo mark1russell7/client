@@ -104,7 +104,7 @@ export { PRINCIPAL } from "./call-scope.js";
 export { handleInCallScope } from "./server/call-handles.js";
 export type { CallScopeOptions } from "./server/call-handles.js";
 // The credentials of a network request (roadmap R18), and the parts that a request hook reads (CLI-2a)
-export { credentialsOf, bearerOf, withoutSecretHeaders, cookiesOf, requestCredentials, LOCAL_CREDENTIALS, isLocalCredentials } from "./server/request-auth.js";
+export { credentialsOf, bearerOf, withoutSecretHeaders, cookiesOf, requestCredentials, urlParts, LOCAL_CREDENTIALS, isLocalCredentials } from "./server/request-auth.js";
 export type { RequestCredentialsOptions } from "./server/request-auth.js";
 // The procedures of a host: host.health, host.info, host.metrics (roadmap R19)
 export { hostProcedures } from "./server/host-procedures.js";
@@ -609,7 +609,7 @@ export { watchFailure } from "./procedures/watch-failure.js";
 export { hostPolicy, procedureServerOptions, exposePatterns, surfaceRule } from "./server/host-policy.js";
 export type { HostPolicy, HostPolicyOptions, ToolSurface } from "./server/host-policy.js";
 // The rules of one face (CLI-43): a narrowing and an expose rule for each call of the face
-export { faceRules } from "./server/face-rules.js";
+export { faceRules, meetExpose, narrowedHandler } from "./server/face-rules.js";
 export type { FaceRules, FaceRulesOptions } from "./server/face-rules.js";
 
 // ============================================================================

@@ -9,7 +9,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import { renameWithRetry } from "@mark1russell7/files/atomic";
-import { SpanKind, SpanStatusCode, context, trace, type Context } from "@opentelemetry/api";
+import { SpanKind, SpanStatusCode, context, trace, type Context, type Span } from "@opentelemetry/api";
 import { BROWSER_TRACER_NAME } from "./launch.js";
 import { watchNetwork, type QuietPage, type StreamRule } from "./network.js";
 
@@ -24,6 +24,9 @@ export const SHOT_SPAN_ATTRIBUTES = {
   /** The cause of a failed shot: `status`, `away` or `failed`. */
   errorType: "error.type",
 } as const;
+
+/** The name of the event of a span when a context or the browser did not close. */
+export const SHOT_CLOSE_EVENT = "browser.close.failed";
 
 /** The default time limit for the load of a page, in milliseconds. */
 export const SHOT_LOAD_MS = 30_000;
@@ -50,6 +53,8 @@ export interface ShotPage {
   waitForLoadState(state: "networkidle", options: { timeout: number }): Promise<void>;
   /** The listener of the requests. Only a plan with `isStream` calls it. */
   readonly on?: QuietPage["on"];
+  /** The address of the page: `about:blank` until the site answers. Thus a page that loads for too long is not a site with no answer. */
+  readonly url?: (() => string) | undefined;
   screenshot(options: { path: string; animations: "disabled" }): Promise<unknown>;
 }
 
@@ -106,23 +111,40 @@ export interface ShotsResult {
   readonly away: boolean;
 }
 
+/** The text of an error of the connection: the site gave no answer, or its address is wrong. */
+const AWAY =
+  /\bERR_(?:CONNECTION_\w+|TIMED_OUT|NAME_NOT_RESOLVED|NAME_RESOLUTION_FAILED|ADDRESS_\w+|INTERNET_DISCONNECTED|NETWORK_\w+|EMPTY_RESPONSE|PROXY_CONNECTION_FAILED|TUNNEL_CONNECTION_FAILED|SOCKS_CONNECTION_\w+)\b|\bECONNREFUSED\b/;
+
+/** This function adds an event to the span when a context or the browser does not close. The files and the counts of the plan stay. */
+async function closeQuietly(target: { close(): Promise<void> }, span: Span): Promise<void> {
+  try {
+    await target.close();
+  } catch {
+    span.addEvent(SHOT_CLOSE_EVENT);
+  }
+}
+
 /** This function gives the first line of an error. */
 const firstLine = (error: unknown): string => (error instanceof Error ? error.message.split("\n")[0] || error.name : String(error));
 
 /** This function takes one shot. It gives the failure, or `undefined` for a shot with a file. The file stays as it is until the new picture is complete. */
-async function takeShot(browser: ShotBrowser, shot: PageShot, options: TakeShotsOptions): Promise<ShotFailure | undefined> {
+async function takeShot(browser: ShotBrowser, shot: PageShot, options: TakeShotsOptions, span: Span): Promise<ShotFailure | undefined> {
   const part = `${shot.file}.part.png`;
-  const context = await browser.newContext({
-    viewport: { width: shot.width, height: shot.height },
-    deviceScaleFactor: shot.scale ?? 1,
-    colorScheme: options.colorScheme ?? "light",
-    serviceWorkers: "block",
-  });
+  let opened: Awaited<ReturnType<ShotBrowser["newContext"]>> | undefined;
+  let page: ShotPage | undefined;
+  let loaded = false;
   try {
-    const page = await context.newPage();
+    opened = await browser.newContext({
+      viewport: { width: shot.width, height: shot.height },
+      deviceScaleFactor: shot.scale ?? 1,
+      colorScheme: options.colorScheme ?? "light",
+      serviceWorkers: "block",
+    });
+    page = await opened.newPage();
     // The watch starts before the load, so that it sees each request.
     const network = options.isStream !== undefined && page.on !== undefined ? watchNetwork(page as QuietPage, { isStream: options.isStream }) : undefined;
     const answer = await page.goto(new URL(shot.page, options.site).href, { waitUntil: "load", timeout: options.loadMs ?? SHOT_LOAD_MS });
+    loaded = true;
     if (shot.answer === "ok" && answer?.ok() !== true) return { shot, kind: "status", reason: `the site gave the status ${answer?.status() ?? "none"}` };
     const idleMs = options.idleMs ?? SHOT_IDLE_MS;
     if (network === undefined) await page.waitForLoadState("networkidle", { timeout: idleMs }).catch(() => undefined);
@@ -134,9 +156,11 @@ async function takeShot(browser: ShotBrowser, shot: PageShot, options: TakeShots
   } catch (error) {
     rmSync(part, { force: true });
     const reason = firstLine(error);
-    return { shot, kind: /ERR_CONNECTION_REFUSED|ECONNREFUSED/.test(reason) ? "away" : "failed", reason };
+    // A time-out of the load is no answer, unless the page already has the address of the site
+    const late = page !== undefined && error instanceof Error && error.name === "TimeoutError" && (page.url?.() ?? "about:blank") === "about:blank";
+    return { shot, kind: !loaded && (late || AWAY.test(reason)) ? "away" : "failed", reason };
   } finally {
-    await context.close();
+    if (opened !== undefined) await closeQuietly(opened, span);
   }
 }
 
@@ -144,7 +168,7 @@ async function takeShot(browser: ShotBrowser, shot: PageShot, options: TakeShots
 async function tracedShot(parent: Context, browser: ShotBrowser, shot: PageShot, options: TakeShotsOptions): Promise<ShotFailure | undefined> {
   const span = trace.getTracer(BROWSER_TRACER_NAME).startSpan("browser shot", { kind: SpanKind.INTERNAL }, parent);
   try {
-    const failure = await context.with(trace.setSpan(parent, span), () => takeShot(browser, shot, options));
+    const failure = await context.with(trace.setSpan(parent, span), () => takeShot(browser, shot, options, span));
     if (failure !== undefined) span.setAttribute(SHOT_SPAN_ATTRIBUTES.errorType, failure.kind).setStatus({ code: SpanStatusCode.ERROR });
     return failure;
   } finally {
@@ -154,8 +178,8 @@ async function tracedShot(parent: Context, browser: ShotBrowser, shot: PageShot,
 
 /**
  * This function takes each shot of a plan, in order, in one browser, and closes the browser. A shot that
- * fails keeps its old file, and the function goes on. When the site does not answer the first shot, the
- * function stops, because each other shot fails too. With an SDK of OpenTelemetry, the plan is one span
+ * fails keeps its old file, and the function goes on, also when the browser stopped. When the site does not
+ * answer the first shot, the function stops, because each other shot fails too. With an SDK of OpenTelemetry, the plan is one span
  * with one child for each shot.
  *
  * @example
@@ -190,7 +214,7 @@ export async function takeShots(plan: readonly PageShot[], options: TakeShotsOpt
           if (away) break;
         }
       } finally {
-        await browser.close();
+        await closeQuietly(browser, span);
       }
     });
     if (failures.length > 0) span.setStatus({ code: SpanStatusCode.ERROR });

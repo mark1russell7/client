@@ -129,6 +129,8 @@ The bin `procedures-mcp` serves the procedures of your bundles over stdio. It ha
 | `MCP_TOOL_TIMEOUT_MS` | the default of the full server | The time limit of each call. `0` is no limit. |
 | `MCP_DEBUG` | `false` | With `true`, debug lines go to stderr. |
 
+- A switch is on with `true`, `1`, `yes` or `on`, and off with `false`, `0`, `no` or `off`. The case does not count. Each other value stops the start.
+- A list of tools with a wrong type stops the start too. Without a list, no procedure is a tool.
 - A bundle that imports `@procedures/client` declares it as a dependency or as a peer dependency, so npx installs it next to the server. Then the server uses the same copy.
 - Without that package in the install, the server uses the copy in its own file. The first start is then the fastest: a module file with no import, or a bundle with all its code in its files.
 - A bundle with its own copy of the client in its files gives the names of its untrusted fields in `metadata.untrusted`. A mark of `markUntrusted()` stays in one copy, so it does not reach the server.
@@ -161,6 +163,9 @@ The Streamable HTTP face checks each request before the request reaches the MCP 
 - The token of a host is the token of its policy. A `token` of the HTTP face of `createMcpHost` becomes the token of the policy, and two different tokens stop the host with an error. `McpServerTransport` refuses a token in its HTTP options: give the token to the server. Refer to [Deprecated token options](#deprecated-token-options).
 - `guardMcpRequest` refuses a `token` option. The first call with it throws a `TypeError` that names the migration. Each later call with it gives a refusal with the status 500, without an error. Thus each request stays refused, and the log gets one error.
 - Only an `initialize` request starts a session. Thus a stray POST makes no MCP server. The body of each request has a limit of 4 MiB (`maxBodyBytes`).
+- A session belongs to the principal that started it. A request of another principal with the id of that session gets 404, the same answer as for an unknown session. A request hook must give the same `id` and `via` for each request of one client. Each refusal is a line of the log at the level `warn`.
+- A handler with no `admission()` gives the principal of a session with `identify()`. With none of the two, the id of the session is its only protection.
+- A request with an address that does not parse gets an answer as an unknown path. The listener does not fail.
 - The face keeps at most 256 sessions by default (`maxSessions`, CLI-51). A new session above the limit closes the session that was idle longest: no task in progress and no open response (a call or a GET stream). When each session is busy, the new session gets 503 with a `Retry-After` header. A client that sends to a closed session gets 404, and a client of the MCP specification then sends a new `initialize`.
 - Each live client of the MCP SDK keeps its GET stream open. Thus the limit does not close the session of a live client, and 256 is much more than the clients of one host. To serve more clients, give a larger `maxSessions`. `maxSessions: Infinity` turns the limit off.
 - `assertLoopbackBind(host, allowRemote)` refuses a listener on an address that is not loopback, unless `allowRemote` is true.
@@ -464,7 +469,7 @@ Each other path of the listener gets 503 with `Retry-After`, and a new connectio
 
 | Procedure | Function |
 |---|---|
-| `mcp.serve` | This procedure starts an MCP host over stdio with `createMcpHost()`. Without `namespaces`, the tools come from `mcpNamespaces` and `mcpExclude` of the bundles (default `@procedures/bundle-mcp`). Without a list, no procedure is a tool. |
+| `mcp.serve` | This procedure starts an MCP host over stdio with `createMcpHost()`. Without `namespaces`, the tools come from `mcpNamespaces` and `mcpExclude` of the bundles (default `@procedures/bundle-mcp`). Without a list, no procedure is a tool. It refuses a call from MCP and a process whose stdio has a server. The new host opens no procedure outside the expose rule and the capability of its caller. |
 | `mcp.list-tools` | This procedure lists the procedures of the registry of the caller as MCP tools. |
 
 `exposeRule()`, `mergeSurfaces()` and `importBundles()` give the tool surface of some bundles.

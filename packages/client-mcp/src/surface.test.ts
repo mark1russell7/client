@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { mergeContent, mergeInstructions } from "./surface.js";
+import { mergeContent, mergeInstructions, mergeSurfaces } from "./surface.js";
 import type { McpToolContentInput } from "./types.js";
 
 /** The input of a content hook for a tool of the path, with the value and the default text block. */
@@ -38,6 +38,15 @@ describe("mergeContent", () => {
   it("gives no hook when no bundle has a hook", () => {
     expect(mergeContent([{ mcpNamespaces: ["docker"] }, {}])).toBeUndefined();
     expect(mergeContent([])).toBeUndefined();
+  });
+});
+
+describe("mergeSurfaces", () => {
+  it("joins the lists, and refuses a list with a wrong type", () => {
+    expect(mergeSurfaces([{ mcpNamespaces: ["b"] }, {}, { mcpNamespaces: ["a"], mcpExclude: ["a.x"] }])).toEqual({ namespaces: ["a", "b"], exclude: ["a.x"] });
+    expect(mergeSurfaces([{}])).toBeUndefined();
+    expect(() => mergeSurfaces([{ mcpNamespaces: "app" as never }])).toThrow("mcpNamespaces of a bundle must be a list of texts");
+    expect(() => mergeSurfaces([{ mcpNamespaces: ["app"], mcpExclude: [1] as never }])).toThrow("mcpExclude of a bundle must be a list of texts");
   });
 });
 

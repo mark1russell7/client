@@ -11,6 +11,12 @@ const mcpPackage: PackageDefinition = definePackage("@procedures/mcp-server", [
   mcpListToolsProcedure as AnyProcedure,
 ]);
 
+/** The namespaces of the tools of this package as a bundle. */
+export const mcpNamespaces: readonly string[] = ["mcp"];
+
+/** `mcp.serve` is no tool: a server of MCP must not start a second server on the stdio of its process. */
+export const mcpExclude: readonly string[] = ["mcp.serve"];
+
 /**
  * The module of this package, for `createRegistry()`: its procedures as data. Importing this
  * file registers nothing. (`register.ts` registers the same procedures in the global registry.)

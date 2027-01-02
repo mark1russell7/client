@@ -80,6 +80,17 @@ function peerHook(seen: Seen[], known?: ReadonlySet<number>): PrincipalOf {
   };
 }
 
+/**
+ * A request hook that gives one principal for the program of each peer, with the port in its claims. A session of MCP belongs
+ * to its principal. Each HTTP request of these tests has a new port, so the id must not have the port.
+ */
+function programHook(seen: Seen[]): PrincipalOf {
+  return (credentials, req) => {
+    seen.push({ id: req.id, connection: credentials.connection });
+    return { principal: { id: "program", via: "peer", claims: { port: credentials.connection?.remotePort } } };
+  };
+}
+
 /** The local credentials that the authenticate function of the host saw: true for a local request. */
 interface Authenticated {
   readonly local: boolean;
@@ -271,7 +282,7 @@ describe("the connection of a network request on each face of the host (CLI-71)"
 
   it("the MCP face: the one admission of each HTTP request reads the connection, and a tool call gets the principal of the peer", async () => {
     const seen: Seen[] = [];
-    const { address, port } = await runHost(peerHook(seen));
+    const { address, port } = await runHost(programHook(seen));
     const mcp = address("mcp");
     const opened = await postMcp(mcp, INITIALIZE, {});
     expect(opened.status).toBe(200);
@@ -285,7 +296,7 @@ describe("the connection of a network request on each face of the host (CLI-71)"
     expect(called.status).toBe(200);
     expect(seen).toHaveLength(3);
     expect(seen[2]).toEqual({ id: "admission", connection: loopback(called.clientPort, port) });
-    expect(principalOfTool(called.message)).toEqual({ id: `peer:${String(called.clientPort)}`, via: "peer" });
+    expect(principalOfTool(called.message)).toEqual({ id: "program", via: "peer", claims: { port: called.clientPort } });
   });
 
   it("the local face: a call in this process has no connection, and the request hook does not run", async () => {

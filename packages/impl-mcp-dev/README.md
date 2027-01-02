@@ -44,7 +44,7 @@ When the client closes the input of stdio, the server stops: the calls in flight
 | `MCP_SERVER_VERSION` | `1.0.0` | The server version in the MCP handshake |
 | `MCP_DEBUG` | `false` | With `true`, the server writes debug lines to stderr |
 | `MCP_TOOL_TIMEOUT_MS` | `600000` | The time limit of a tool call, in milliseconds. `0` turns the limit off. |
-| `MCP_READ_ONLY` | `false` | With `true`, the tools are only the procedures that change nothing |
+| `MCP_READ_ONLY` | `false` | With `true`, the tools are only the procedures that change nothing. A switch takes `true`, `1`, `yes`, `on`, `false`, `0`, `no` or `off`. Each other value stops the start. |
 | `MCP_HTTP_PORT`, `MCP_HTTP_HOST`, `MCP_HTTP_TOKEN` | not set | The server uses Streamable HTTP on this port, not stdio. The host is `127.0.0.1` by default. A set and empty `MCP_HTTP_TOKEN` is an error at the start. |
 | `MCP_HTTP_MAX_SESSIONS` | `256` | The most sessions of the Streamable HTTP face at one time (CLI-51). `Infinity` turns the limit off. |
 | `MCP_PROGRAM_CHECK` | `true` | With `false`, a program starts without the check before the run |

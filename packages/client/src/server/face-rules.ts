@@ -19,7 +19,7 @@
 import { NARROWING_METADATA_KEY, addNarrowing, narrowWithin, narrowingOf } from "../procedures/narrowing.js";
 import type { Capability, CapabilityRequest, ProcedurePath } from "../procedures/types.js";
 import { exposePatterns, surfaceRule, type HostPolicy, type ToolSurface } from "./host-policy.js";
-import type { ServerRequest } from "./types.js";
+import type { RequestHandler, ServerRequest } from "./types.js";
 
 /** The rules of one face, as options of the face. */
 export interface FaceRulesOptions {
@@ -74,7 +74,7 @@ function exposeRule(expose: NonNullable<FaceRulesOptions["expose"]>): (path: Pro
  * @example
  * ```typescript
  * const rules = faceRules({ narrowing: { effects: { writes: [] } }, expose: ["api.*"] }, policy, "read");
- * const handler = { ...inner, handle: (request) => inner.handle(rules.apply(request)) };
+ * const handler = narrowedHandler(inner, rules);
  * ```
  */
 export function faceRules(
@@ -112,4 +112,28 @@ export function faceRules(
       };
     },
   };
+}
+
+/** Each member of a handler other than `handle`. The type makes a new member of `RequestHandler` a compile error here. */
+const KEPT_MEMBERS: Readonly<Record<Exclude<keyof RequestHandler, "handle">, true>> = {
+  exposeError: true,
+  ambientCredentials: true,
+  identify: true,
+  admission: true,
+  isRepeatableCall: true,
+  logger: true,
+};
+
+/**
+ * This function gives the handler of a face with the rules of `faceRules()`. Each call gets the rules. Each other member
+ * stays the member of the given handler, for example the admission, the error policy and the logger. A copy by hand can
+ * lose one of them: a face without `exposeError` sends the raw text of an error.
+ */
+export function narrowedHandler(inner: RequestHandler, rules: Pick<FaceRules, "apply">): RequestHandler {
+  const kept: Record<string, unknown> = {};
+  for (const name of Object.keys(KEPT_MEMBERS) as (keyof typeof KEPT_MEMBERS)[]) {
+    const member: unknown = inner[name];
+    if (member !== undefined) kept[name] = typeof member === "function" ? (member as (...args: unknown[]) => unknown).bind(inner) : member;
+  }
+  return { ...(kept as Omit<RequestHandler, "handle">), handle: (request) => inner.handle(rules.apply(request)) };
 }

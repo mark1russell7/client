@@ -16,17 +16,22 @@
 
 import * as z from "zod";
 import {
+  capabilityRefusal,
   defineProcedure,
+  meetExpose,
   ProcedureServer,
   PROCEDURE_REGISTRY,
   ProcedureRegistry,
+  ServerError,
   type AnyProcedure,
+  type Capability,
   type ProcedureContext,
   type ProcedurePath,
   type ToolSurface,
 } from "@procedures/client";
 import { exposeRule, importBundles, mergeSurfaces } from "../../surface.js";
 import { createMcpHost, type McpHost, type McpHostFaces } from "../../host.js";
+import { processStdioInUse } from "../../transport/stdio.js";
 import { ms } from "@procedures/client";
 import { diagnostics } from "@mark1russell7/otel-ts/log";
 
@@ -108,6 +113,11 @@ export interface ServeOptions {
   debug?: boolean | undefined;
   /** The faces of the host. The default is stdio. */
   faces?: McpHostFaces | undefined;
+  /**
+   * The limits of the call that starts the server: the expose rule and the capability of its host. The new server opens no
+   * procedure outside them, and each of its calls has the capability. With an expose rule, `strictCalls` stays on.
+   */
+  within?: { readonly expose?: ((path: ProcedurePath) => boolean) | undefined; readonly capability?: Capability | undefined } | undefined;
 }
 
 /** The server of `mcp.serve`, before its transport starts. */
@@ -118,6 +128,15 @@ export interface ServeSetup {
   host: McpHost;
   /** Why the server has no tools, when it has none. */
   warning?: string;
+}
+
+/** The part of a capability that stays after its call: the clearance and the effects, not the deadline. */
+function lastingCapability(capability: Capability | undefined): Capability | undefined {
+  if (capability?.clearance === undefined && capability?.effects === undefined) return undefined;
+  return {
+    ...(capability.clearance !== undefined ? { clearance: capability.clearance } : {}),
+    ...(capability.effects !== undefined ? { effects: capability.effects } : {}),
+  };
 }
 
 /**
@@ -153,11 +172,26 @@ export async function prepareServe(
     }
   }
 
+  const { within } = input;
+  const capability = lastingCapability(within?.capability);
+  if (within?.expose || capability) {
+    const given = typeof surface === "function" ? surface : exposeRule(surface);
+    const permits = (path: ProcedurePath): boolean => {
+      const procedure = registry.get(path);
+      return procedure !== undefined && capabilityRefusal(procedure, capability) === undefined;
+    };
+    surface = meetExpose(meetExpose(given, within?.expose), capability ? permits : undefined) ?? given;
+  }
+
   const host = createMcpHost({
     registry,
     surface,
     readOnly: input.readOnly === true,
-    policy: { strictCalls: input.strictCalls ?? true, timeout: ms(input.toolTimeoutMs ?? 600_000) },
+    policy: {
+      strictCalls: (input.strictCalls ?? true) || within?.expose !== undefined,
+      timeout: ms(input.toolTimeoutMs ?? 600_000),
+      ...(capability ? { capability } : {}),
+    },
     serverOptions: { autoRegister: input.autoRegister ?? true },
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.version !== undefined ? { version: input.version } : {}),
@@ -184,12 +218,15 @@ export const mcpServeProcedure: AnyProcedure = defineProcedure({
     effects: { reads: ["fs", "registry"], writes: ["process", "registry", "server"] },
   },
   handler: async (input: McpServeInput, ctx?: ProcedureContext): Promise<McpServeOutput> => {
+    // A model must not open more tools, and a second server on the same stdio gives each request two answers
+    if (ctx?.metadata["transport"] === "mcp") throw new ServerError("mcp.serve does not start from a tool call of MCP: start the server from a terminal", "FORBIDDEN");
+    if (processStdioInUse()) throw new ServerError("An MCP server uses the stdio of this process already, so mcp.serve does not start a second one", "FORBIDDEN");
     const serverName = input.name ?? "procedure-server";
     const serverVersion = input.version ?? "1.0.0";
     // The registry of the caller: a host with its own registry serves its own procedures
     const registry = ctx?.registry instanceof ProcedureRegistry ? ctx.registry : PROCEDURE_REGISTRY;
     const { host, warning } = await prepareServe(
-      { ...input, name: serverName, version: serverVersion, faces: { stdio: true } },
+      { ...input, name: serverName, version: serverVersion, faces: { stdio: true }, within: { expose: ctx?.expose, capability: ctx?.capability } },
       process.cwd(),
       registry,
     );

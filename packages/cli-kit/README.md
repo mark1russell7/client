@@ -22,11 +22,14 @@ The program gives these functions for each procedure:
 
 - `tool job status j1` starts the procedure `job.status`. The fields of `meta.args` take the arguments in order.
 - Each field of the input schema is a flag: `--holder me`, or the kebab-case name of a camelCase field. A boolean field also takes `--no-<flag>`.
-- `meta.shorts` gives the short flags: `{ all: "a" }` makes `-a`.
+- `meta.shorts` gives the short flags: `{ all: "a" }` makes `-a`. The value of a short flag is in the next argument, after a `=`, or directly after the letter: `-o a=b`, `-o=a=b` and `-oa=b` give `a=b`.
 - `meta.aliases` gives more names to a flag: `{ allowFields: ["allow-field"] }` makes `--allow-field`. The name of a field always stays the flag of that field.
 - `meta.separators` reads a list in one flag: `{ only: "," }` makes `--only=a,b`. A repeated flag adds up, and a JSON array holds an item with a comma. An argument is always one item.
+- A field that takes one text or a list gets the text for one flag, and a list for a repeated flag.
+- A flag that the command does not have is an error, also for a command with no field. Only a schema with no list of fields, for example `z.any()`, gets each flag.
 - `tool --help`, `tool job --help` and `tool job status --help` show the help of the program, of a group and of a command.
 - `--json` writes the result as JSON. `--format table` writes a table.
+- The program examines the input with the schema, and then gives the client the input of the command line. The procedure reads it with the schema one time, so a transform of the schema has effect one time.
 - `--data '{"id":"j1"}'` gives the input as one JSON object. The flags and the arguments go over its fields.
 - A value `@<file>` is the text of the file, for example `--body @notes.md` or `--data @input.json`. A value `@@<text>` is the text `@<text>`.
 - In a terminal, the program asks for each necessary argument that is missing. It does not ask with `--no-input` or when the environment variable `CI` is set. It also does not ask when `meta.interactive` is `false`.

@@ -148,6 +148,10 @@ export class FakeBrowser implements CdpTransport {
         if (error !== undefined && this.settings.errorPage !== true) return this.#reply(id, { frameId: "frame", errorText: error }, sessionId);
         this.#urlOf.set(sessionId!, url);
         const loaderId = `loader-${n}`;
+        // A frame of the page and another target also navigate. The document of the page is only the one of the main frame
+        this.#emit("Page.frameNavigated", { frame: { id: "frame", loaderId, url: error === undefined ? url : "chrome-error://chromewebdata/" } }, sessionId);
+        this.#emit("Page.frameNavigated", { frame: { id: "child", parentId: "frame", loaderId: "loader-child", url: "https://child.example/" } }, sessionId);
+        this.#emit("Page.frameNavigated", { frame: { id: "frame", loaderId, url: "https://other.example/" } }, "session-other");
         // The initial page of the target also loads: a load with another loader is not the load of this page
         this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId: "loader-blank", name: "load" }, sessionId);
         // An event of another kind, and the load of another target, are not the load of this page
@@ -155,7 +159,9 @@ export class FakeBrowser implements CdpTransport {
         this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, "session-other");
         this.#emit("Target.detachedFromTarget", { sessionId: "session-other", targetId: "target-other" });
         const load = (): void => {
-          if (this.settings.noLoad !== true) this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
+          if (this.settings.noLoad === true) return;
+          this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
+          this.#emit("Page.frameStoppedLoading", { frameId: "frame" }, sessionId);
         };
         if (this.settings.loadFirst === true) load();
         this.#reply(id, { frameId: "frame", loaderId, ...(error === undefined ? {} : { errorText: error }) }, sessionId);

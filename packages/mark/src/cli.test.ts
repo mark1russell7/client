@@ -4,7 +4,8 @@
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { Client, LocalTransport, ProcedureRegistry } from "@procedures/client";
+import * as z from "zod";
+import { Client, createProcedure, LocalTransport, outputSchema, ProcedureRegistry, type AnyProcedure } from "@procedures/client";
 import { executeArgs, type CliContext } from "./cli.js";
 import { failureOf } from "./failure.js";
 import { lineReader, runLines, tokenize } from "./repl.js";
@@ -106,6 +107,28 @@ describe("exit codes (CLI-8)", () => {
     expect(Number(process.exitCode ?? 0)).toBe(0);
     await executeArgs(["--fs-root", "other", "result", "ok", "--local"], { ...context(), fsRoot: resolve("data") });
     expect(Number(process.exitCode ?? 0)).toBe(1);
+  });
+});
+
+describe("the input of a command", () => {
+  it("goes through its schema one time: a transform gives the handler its value", async () => {
+    const seen: unknown[] = [];
+    const shape = createProcedure()
+      .path(["shape"])
+      .input(z.object({ size: z.string().transform((text) => text.length), name: z.string().transform((text) => `${text}!`) }))
+      .output(outputSchema<unknown>())
+      .meta({ args: ["name"] })
+      .handler(async (input) => void seen.push(input))
+      .build() as unknown as AnyProcedure;
+    const registry = new ProcedureRegistry();
+    registry.register(shape);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    process.exitCode = 0;
+    await executeArgs(["shape", "abc", "--size", "four", "--local"], { client: new Client({ transport: new LocalTransport({ registry }) }), procedures: [shape], verbose: false });
+    expect(error.mock.calls).toEqual([]);
+    expect(process.exitCode).toBe(0);
+    expect(seen).toEqual([{ size: 4, name: "abc!" }]);
   });
 });
 

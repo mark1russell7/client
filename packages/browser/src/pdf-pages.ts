@@ -7,6 +7,9 @@
  *   with no filter, or with the filter `/FlateDecode`).
  * - For each object number, the last definition in the file counts. Thus the count of a file with
  *   incremental updates is the count of its last version.
+ * - The length of a stream can be a reference to a number object. The reader finds that number in
+ *   the plain objects or in an object stream, also when it comes after the stream. Thus an attached
+ *   PDF file in a stream gives no object.
  * - The reader does not decrypt. An encrypted file with its page tree in an object stream gives an
  *   error.
  * - The reader scans the bytes. Only the top level of each dictionary becomes a string. Thus a file
@@ -131,6 +134,102 @@ function nextTrailer(bytes: Buffer, from: number): number {
   return -1;
 }
 
+/** This function tells if the data of a stream that starts at `dataStart` can have the length `length`: the keyword `endstream` comes after the data. */
+function endsAt(bytes: Buffer, dataStart: number, length: number, budget: Budget): boolean {
+  return startsWith(bytes, "endstream", skipSpace(bytes, dataStart + length, budget));
+}
+
+/** This function gives the unsigned whole number at `at`, when the number is the full object, or `undefined`. The number has 15 digits at most. */
+function numberObject(bytes: Buffer, at: number): number | undefined {
+  const value = /^(\d{1,15})(?![\d.])/.exec(bytes.toString("latin1", at, at + 16))?.[1];
+  return value === undefined ? undefined : Number(value);
+}
+
+/** The lengths of the streams of one file whose `/Length` is a reference. The first such stream starts the search for the number objects. */
+class StreamLengths {
+  readonly #bytes: Buffer;
+  readonly #budget: Budget;
+  /** The values of the number objects by their number, in the sequence of the file. */
+  readonly #plain = new Map<number, number[]>();
+  readonly #packed = new Map<number, number[]>();
+  #plainRead = false;
+  #packedRead = false;
+
+  constructor(bytes: Buffer, budget: Budget) {
+    this.#bytes = bytes;
+    this.#budget = budget;
+  }
+
+  /**
+   * This function gives the length of the data that starts at `dataStart`, from the top level of the dictionary of the
+   * stream. It gives `undefined` when no value of the `/Length` has the keyword `endstream` after the data.
+   */
+  of(dict: string, dataStart: number): number | undefined {
+    const direct = integer(dict, "Length");
+    if (direct !== undefined) return endsAt(this.#bytes, dataStart, direct, this.#budget) ? direct : undefined;
+    const ref = reference(dict, "Length");
+    if (ref === undefined) return undefined;
+    return this.#fit(this.#plainNumbers().get(ref), dataStart) ?? this.#fit(this.#packedNumbers().get(ref), dataStart);
+  }
+
+  /** This function gives the last value that fits the data. An attached file can have a number object with the same number, and its value does not fit. */
+  #fit(values: readonly number[] | undefined, dataStart: number): number | undefined {
+    return values?.findLast((length) => endsAt(this.#bytes, dataStart, length, this.#budget));
+  }
+
+  #plainNumbers(): Map<number, number[]> {
+    if (this.#plainRead) return this.#plain;
+    this.#plainRead = true;
+    for (let match = nextObject(this.#bytes, 0); match !== undefined; match = nextObject(this.#bytes, match.end)) {
+      const value = numberObject(this.#bytes, skipSpace(this.#bytes, match.end, this.#budget));
+      if (value !== undefined) note(this.#plain, match.num, value);
+    }
+    return this.#plain;
+  }
+
+  #packedNumbers(): Map<number, number[]> {
+    if (this.#packedRead) return this.#packed;
+    this.#packedRead = true;
+    // An object stream of an attached file also counts here. Its numbers do not fit the data of the outer file
+    for (let match = nextObject(this.#bytes, 0); match !== undefined; match = nextObject(this.#bytes, match.end)) {
+      const start = skipSpace(this.#bytes, match.end, this.#budget);
+      const dict = startsWith(this.#bytes, "<<", start) ? readDict(this.#bytes, start, this.#budget) : undefined;
+      if (dict === undefined || name(dict.top, "Type") !== "ObjStm") continue;
+      const dataStart = streamStart(this.#bytes, dict.end, this.#budget);
+      if (dataStart === undefined) continue;
+      const length = integer(dict.top, "Length") ?? this.#fit(this.#plain.get(reference(dict.top, "Length") ?? -1), dataStart);
+      if (length === undefined) continue;
+      for (const { num, data, at } of packedObjects(this.#bytes.subarray(dataStart, dataStart + length), dict.top, this.#budget)) {
+        const value = numberObject(data, at);
+        if (value !== undefined) note(this.#packed, num, value);
+      }
+    }
+    return this.#packed;
+  }
+}
+
+/** This function adds a value to the values of a number. */
+function note(values: Map<number, number[]>, num: number, value: number): void {
+  const known = values.get(num);
+  if (known === undefined) values.set(num, [value]);
+  else known.push(value);
+}
+
+/** This function gives the start of the data of a stream from the end of its dictionary. It gives `undefined` for an object with no stream. */
+function streamStart(bytes: Buffer, dictEnd: number, budget: Budget): number | undefined {
+  const after = skipSpace(bytes, dictEnd, budget);
+  if (!startsWith(bytes, "stream", after)) return undefined;
+  // The data starts after the end of line of the keyword: CR LF, or LF.
+  const keywordEnd = after + "stream".length;
+  return keywordEnd + (startsWith(bytes, "\r\n", keywordEnd) ? 2 : 1);
+}
+
+/** This function tells if the bytes have an object with a stream, as an attached PDF file has. */
+function hasStreamObject(data: Buffer): boolean {
+  const object = nextObject(data, 0);
+  return object !== undefined && data.indexOf("stream", object.end, "latin1") >= 0;
+}
+
 /**
  * This function reads the top level of the dictionary of each object, and the `/Root` of each
  * trailer, in the sequence of the file.
@@ -147,6 +246,7 @@ function readObjects(bytes: Buffer, budget: Budget): { objects: Map<number, stri
     if (ref !== undefined) roots.push({ ref, at });
   };
 
+  const lengths = new StreamLengths(bytes, budget);
   // Each scan only goes forward, so the scans read each byte about one time.
   let from = 0;
   for (let match = nextObject(bytes, from); match !== undefined; match = nextObject(bytes, from)) {
@@ -160,19 +260,17 @@ function readObjects(bytes: Buffer, budget: Budget): { objects: Map<number, stri
     define(match.num, dict.top);
     // A cross-reference stream (PDF 1.5) holds the keys of the trailer, and /Root with them.
     if (name(dict.top, "Type") === "XRef") noteRoot(dict.top, at);
-    const after = skipSpace(bytes, dict.end, budget);
-    if (!startsWith(bytes, "stream", after)) {
+    const dataStart = streamStart(bytes, dict.end, budget);
+    if (dataStart === undefined) {
       from = dict.end;
       continue;
     }
-    // The data starts after the end of line of the keyword: CR LF, or LF.
-    const keywordEnd = after + "stream".length;
-    const dataStart = keywordEnd + (startsWith(bytes, "\r\n", keywordEnd) ? 2 : 1);
-    const length = integer(dict.top, "Length");
-    const dataEnd =
-      length !== undefined && startsWith(bytes, "endstream", skipSpace(bytes, dataStart + length, budget))
-        ? dataStart + length
-        : bytes.indexOf("endstream", dataStart, "latin1");
+    const length = lengths.of(dict.top, dataStart);
+    const dataEnd = length === undefined ? bytes.indexOf("endstream", dataStart, "latin1") : dataStart + length;
+    // The first keyword can then be the end of a stream in the data, so the next objects are not objects of this file
+    if (length === undefined && dataEnd >= 0 && hasStreamObject(bytes.subarray(dataStart, dataEnd))) {
+      throw new Error(`pdfPageCount: the length of the stream of object ${match.num} is not known, and its data has an object with a stream`);
+    }
     if (dataEnd < 0) {
       // A stream with no end holds the rest of the file.
       streams.push([dataStart, bytes.length]);
@@ -198,8 +296,16 @@ function readObjects(bytes: Buffer, budget: Budget): { objects: Map<number, stri
   return { objects, roots };
 }
 
-/** This function reads the dictionaries of an object stream. It reads nothing from a stream that it cannot decode. */
+/** This function reads the dictionaries of an object stream. */
 function readObjectStream(raw: Buffer, dict: string, define: (num: number, top: string) => void, budget: Budget): void {
+  for (const { num, data, at } of packedObjects(raw, dict, budget)) {
+    const object = startsWith(data, "<<", at) ? readDict(data, at, budget) : undefined;
+    if (object !== undefined) define(num, object.top);
+  }
+}
+
+/** This function gives each object of an object stream: its number, the data of the stream and its position in the data. It gives nothing for a stream that it cannot decode. */
+function* packedObjects(raw: Buffer, dict: string, budget: Budget): Generator<{ num: number; data: Buffer; at: number }> {
   const data = decode(raw, dict, budget);
   const count = integer(dict, "N");
   const first = integer(dict, "First");
@@ -210,9 +316,7 @@ function readObjectStream(raw: Buffer, dict: string, define: (num: number, top: 
   if (!header.every((value) => Number.isInteger(value))) return;
   const objects = Math.min(count, Math.floor(header.length / 2));
   for (let index = 0; index < objects; index += 1) {
-    const start = skipSpace(data, first + header[2 * index + 1]!, budget);
-    const object = startsWith(data, "<<", start) ? readDict(data, start, budget) : undefined;
-    if (object !== undefined) define(header[2 * index]!, object.top);
+    yield { num: header[2 * index]!, data, at: skipSpace(data, first + header[2 * index + 1]!, budget) };
   }
 }
 

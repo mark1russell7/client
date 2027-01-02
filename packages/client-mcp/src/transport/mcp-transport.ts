@@ -41,7 +41,7 @@ import {
 } from "@procedures/mcp";
 import { errorMessage } from "@mark1russell7/text";
 import type { McpServerTransportOptions, McpServerTransportState, McpTextBlock, McpToolContent } from "../types.js";
-import { createStdioTransport } from "./stdio.js";
+import { claimStdio, createStdioTransport } from "./stdio.js";
 import { createSseTransport } from "./sse.js";
 import { createHttpTransport, requestCredentialsOf, type McpHttpTransport } from "./http.js";
 import { optionalMs } from "@procedures/client";
@@ -262,6 +262,8 @@ export class McpServerTransport implements ServerTransport {
   private readonly streamLimits: { items: number; timeMs: number };
   /** This function removes the listener of the end of the stdio input */
   private stdinEnd: (() => void) | undefined;
+  /** This function frees the streams of the running stdio face */
+  private releaseStdio: (() => void) | undefined;
   /** The store of the tasks (CLI-35), and true when this transport made it (then its stop closes it) */
   private readonly taskStore: McpTaskStore | undefined;
   private readonly ownsTaskStore: boolean;
@@ -443,6 +445,20 @@ export class McpServerTransport implements ServerTransport {
         this.http?.endIdleStreams();
       });
     return { task };
+  }
+
+  /**
+   * This method gives the principal of an HTTP request to the sessions, for a handler with no `admission()`. An error goes to the
+   * logger, and the client gets only a fixed text.
+   */
+  private async sessionPrincipal(credentials: Credentials): Promise<Principal | undefined> {
+    try {
+      return await this.server.identify?.(credentials);
+    } catch (error) {
+      const message = "The check of the credentials of a request failed";
+      writeLog(this.logger, "error", message, { transport: this.name, error }, `[mcp] ${message}: ${errorMessage(error)}`);
+      throw new Error(message);
+    }
   }
 
   /**
@@ -871,7 +887,9 @@ export class McpServerTransport implements ServerTransport {
       } else if (this.options.transport === "stdio") {
         const stdio = this.options.stdio;
         const stdin = stdio?.stdin ?? process.stdin;
-        transport = createStdioTransport(stdin, stdio?.stdout);
+        const stdout = stdio?.stdout ?? process.stdout;
+        this.releaseStdio = claimStdio(stdin, stdout);
+        transport = createStdioTransport(stdin, stdout);
         // The client closed the input: the host stops (CLI-10). The SDK does not watch the end.
         if (stdio?.onEnd) {
           const onEnd = stdio.onEnd;
@@ -911,6 +929,12 @@ export class McpServerTransport implements ServerTransport {
             // The session limit keeps each session with a task in progress open
             ...(taskStore ? { busySessions: () => taskStore.busySessions() } : {}),
             ...(admission ? { admission } : {}),
+            ...(handler.identify ? { identify: (credentials: Credentials) => this.sessionPrincipal(credentials) } : {}),
+            // The id of the session is a secret of its client, so the line does not have it
+            onForeignSession: () => {
+              const message = "A request has the id of a session of another principal. The request hook must give the same id and via for each request of one client";
+              writeLog(this.logger, "warn", message, { transport: this.name, code: "SESSION_NOT_FOUND" }, `[mcp] ${message}`);
+            },
           },
         );
         transport = undefined;
@@ -933,6 +957,8 @@ export class McpServerTransport implements ServerTransport {
       this.removeRegistryListeners();
       this.stdinEnd?.();
       this.stdinEnd = undefined;
+      this.releaseStdio?.();
+      this.releaseStdio = undefined;
       httpEndpoints.delete(this);
       await this.http?.close().catch(() => undefined);
       this.http = undefined;
@@ -961,6 +987,8 @@ export class McpServerTransport implements ServerTransport {
     }
 
     await this.mcpServer.close();
+    this.releaseStdio?.();
+    this.releaseStdio = undefined;
     httpEndpoints.delete(this);
     await this.http?.close();
     for (const sessionServer of this.sessionServers) await sessionServer.close().catch(() => undefined);
