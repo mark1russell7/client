@@ -23,13 +23,15 @@ import {
   type ProcedureContext,
 } from "@procedures/client";
 import { createMcpHost, type McpHost, type McpHostOptions } from "../host.js";
-import { cleanupAfterEach, serve } from "../../test/support.js";
+import { cleanupAfterEach, serve, until } from "../../test/support.js";
 
 const NONE = { reads: [], writes: [] };
 
 /** What the procedures of the tests saw: an abort, and the last answer of a release. */
 interface Seen {
   aborted: boolean;
+  /** True when work.wait runs. */
+  waits?: boolean;
   release?: ConfirmationResult;
 }
 
@@ -66,6 +68,7 @@ function testModule(seen: Seen) {
       return { done: 3, reported: ctx.progress !== undefined };
     }),
     procedure(["work", "wait"], z.object({ aborted: z.boolean() }), async (_input, ctx) => {
+      seen.waits = true;
       await new Promise<void>((resolve) => {
         if (ctx.signal?.aborted) resolve();
         ctx.signal?.addEventListener("abort", () => resolve(), { once: true });
@@ -203,8 +206,7 @@ describe("elicitation (CLI-12)", () => {
     });
     await expect(call(client, "ask.release")).rejects.toThrow();
     await closing;
-    const until = Date.now() + 2000;
-    while (!seen.release && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
+    await until(() => seen.release !== undefined);
     expect(seen.release).toMatchObject({ confirmed: false });
     expect(seen.release?.by).toBeUndefined();
     expect(["unavailable", "cancel"]).toContain(seen.release?.action);
@@ -304,12 +306,10 @@ describe("progress and cancel", () => {
     const { client, seen } = await start();
     const controller = new AbortController();
     const pending = call(client, "work.wait", { signal: controller.signal });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await until(() => seen.waits === true);
     controller.abort();
     await expect(pending).rejects.toThrow();
-    const until = Date.now() + 2000;
-    while (!seen.aborted && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(seen.aborted).toBe(true);
+    await until(() => seen.aborted);
   });
 });
 

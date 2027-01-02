@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { once } from "node:events";
 import { PassThrough } from "node:stream";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -317,8 +318,10 @@ describe("McpHost.declare", () => {
     expect(JSON.parse(lines[0]!)).toMatchObject({ id: 1, result: { serverInfo: { name: "procedure-server" } } });
 
     // The end of the stream alone does not stop a host of a service: the runner owns the stop
+    const ended = once(stdin, "end");
     stdin.end();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await ended;
+    await new Promise((resolve) => setImmediate(resolve));
     expect(host.state().running).toBe(true);
 
     proc.trigger("stdin-close");

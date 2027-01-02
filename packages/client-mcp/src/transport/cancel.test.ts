@@ -159,7 +159,9 @@ describe("the stream of a cancelled call (CLI-74)", () => {
     await cancelled.text();
     await seen.aborted.done;
     // The other call of the batch still waits for its answer on the same stream
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // A request that starts after the cancel gets its answer first: an early end of the stream comes before it
+    const ping = await post(endpoint, session, { jsonrpc: "2.0", id: 4, method: "ping" });
+    expect(idsOf(await ping.text())).toContain(4);
     expect(batch.ended()).toBe(false);
 
     seen.gate.fire();

@@ -103,8 +103,12 @@ describe("the sessions of the Streamable HTTP endpoint", () => {
       }
     );
     cleanups.push(() => http.close());
-    const url = await listenFor((req, res) => http.handle(req, res));
-    return { http, url, servers };
+    let requests = 0;
+    const url = await listenFor((req, res) => {
+      requests++;
+      return http.handle(req, res);
+    });
+    return { http, url, servers, requests: () => requests };
   }
 
   /** This function starts a session with a bare initialize request. */
@@ -295,14 +299,11 @@ describe("the sessions of the Streamable HTTP endpoint", () => {
     return { status, finish: () => void sent.end(body.slice(10)) };
   }
 
-  /** The endpoint got the start of a slow POST: its session is busy. */
-  const arrived = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 50));
-
   it("keeps a session whose request still sends its body", async () => {
-    const { http, url } = await endpoint({ maxSessions: 1 });
+    const { http, url, requests } = await endpoint({ maxSessions: 1 });
     const id = (await initialize(url)).headers.get("mcp-session-id")!;
     const slow = slowPost(url, id);
-    await arrived();
+    await until(() => requests() === 2);
     // The session is busy, so the new session gets a 503 and the request in progress completes
     expect((await initialize(url)).status).toBe(503);
     slow.finish();
@@ -311,10 +312,10 @@ describe("the sessions of the Streamable HTTP endpoint", () => {
   });
 
   it("answers 404 when the session ends while the body of a request comes in", async () => {
-    const { http, url } = await endpoint();
+    const { http, url, requests } = await endpoint();
     const id = (await initialize(url)).headers.get("mcp-session-id")!;
     const slow = slowPost(url, id);
-    await arrived();
+    await until(() => requests() === 2);
     const deleted = await fetch(url, { method: "DELETE", headers: { "mcp-session-id": id, "mcp-protocol-version": "2025-06-18" } });
     expect(deleted.status).toBe(200);
     slow.finish();

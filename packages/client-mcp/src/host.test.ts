@@ -5,6 +5,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
+import { once } from "node:events";
 import { PassThrough } from "node:stream";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
@@ -214,8 +215,11 @@ describe("createMcpHost", () => {
     const host = createMcpHost({ modules: [appModule], faces: { stdio: { stdin, stdout: new PassThrough(), stopOnEnd: false, redirectConsole: false } } });
     cleanups.push(() => host.stop());
     await host.start();
+    const ended = once(stdin, "end");
     stdin.end();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await ended;
+    // A stop at the end closes an idle host in the same turn of the event loop
+    await new Promise((resolve) => setImmediate(resolve));
     expect(host.state().running).toBe(true);
   });
 
