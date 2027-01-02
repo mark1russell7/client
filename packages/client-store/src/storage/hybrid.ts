@@ -2224,13 +2224,13 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   }
 
   /** This method deletes several items. The storage takes a copy of the list, and a repeated id counts one time. */
-  async deleteBatch(listed: string[], options?: StorageWriteOptions): Promise<number> {
-    const ids = [...new Set(listed)];
+  async deleteBatch(ids: string[], options?: StorageWriteOptions): Promise<number> {
+    const each = [...new Set(ids)];
     const origin = options?.origin;
-    return this.write("deleteBatch", { ids }, ids, origin, async () => {
-      for (const id of ids) this.bump(id);
-      return this.localDeleteBatch(ids, origin);
-    }, () => this.remote.deleteBatch(ids, this.own));
+    return this.write("deleteBatch", { ids: each }, each, origin, async () => {
+      for (const id of each) this.bump(id);
+      return this.localDeleteBatch(each, origin);
+    }, () => this.remote.deleteBatch(each, this.own));
   }
 
   /**
