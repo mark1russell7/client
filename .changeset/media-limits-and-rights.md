@@ -16,5 +16,7 @@ New, with no change of the default:
 - A lost chunk and a damaged record give a `MediaStoreError` with the new code `DAMAGED`. Before, they gave an `Error` whose message told the folder of the store to the caller.
 - The message of each error of a procedure is private: the spans and the log records have only the code.
 - The text of a file has the value of each cell, the comments of a sheet and of a slide, and no deleted text of OpenDocument. A text that starts with `PK` is a text.
+- `copyMedia()` and `verifyMedia()` examine the records of the documents. A damaged record does not replace the good record of the second copy.
+- An error of one file does not stop the copy. It is a problem with the new state `unreadable` and its code in `error`. Before, `copyMedia()` rejected. A problem has `file` or `document`, so `file` is now optional.
 
-MINOR: two refusals that a caller can see, before 1.0.0.
+MINOR: breaking changes before 1.0.0.

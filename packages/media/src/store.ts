@@ -59,7 +59,7 @@ import {
   type MediaSweepResult,
 } from "./media-store.js";
 import { isByteRange, normalizeRanges, rangeBytes, type ByteRange } from "./ranges.js";
-import { docRef, fileRef, jsonBytes, lockOf, parseJson, readStoredBytes, storedBytesOf, writeStoredBytes } from "./records.js";
+import { docRef, fileRef, jsonBytes, lockOf, OWNED_FORMAT, parseJson, readStoredBytes, storedBytesOf, storedDocumentOf, writeStoredBytes, type StoredDocument } from "./records.js";
 import { MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
 import { isStored, mediaIds, withReceived } from "./transfer.js";
 
@@ -89,9 +89,6 @@ interface UploadRecord {
 /** The format of the JSON of an upload record. */
 const UPLOAD_FORMAT = "media-upload/1";
 
-/** The format of the JSON of a document with an owner. */
-const OWNED_FORMAT = "media-owned/1";
-
 /** The refs of the upload of one file: the ref of its record, and the prefix of the refs of its parts. */
 interface Pool {
   readonly upload: string;
@@ -115,8 +112,6 @@ const ownedPool = (id: string, owner: string): Pool => ({ upload: `${ownedPrefix
 const poolOf = (id: string, owner: string | undefined): Pool => (owner === undefined ? legacyPool(id) : ownedPool(id, owner));
 const partRef = (pool: Pool, start: number): string => `${pool.parts}${start}`;
 
-const OWNER = /^[0-9a-f]{64}$/;
-
 /** This function gives the SHA-256 of an owner token in hex: the owner of a document in the store. */
 const ownerOf = (token: string): string => sha256Hex(token);
 
@@ -135,14 +130,6 @@ function sameOwner(a: string, b: string): boolean {
 
 /** The ref of the proof that an owner sent all the bytes of a file. */
 const provedRef = (id: string, owner: string): string => `media/proved/${id}/${owner}`;
-
-/** A document of the store, with the SHA-256 of its owner token. A document of an earlier version has no owner. */
-interface StoredDocument {
-  readonly owner: string | undefined;
-  /** The ids of the files whose bytes the owner did not send before the put. Only a store with `proof: "bytes"` writes them. */
-  readonly owes: readonly string[];
-  readonly value: unknown;
-}
 
 /** The id of the file of 0 bytes. */
 const EMPTY_ID = sha256Hex(new Uint8Array(0));
@@ -216,15 +203,9 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
     const what = `The record of the document ${name}`;
     const value = await readJson(docRef(name), what);
     if (value === undefined) return undefined;
-    if (isRecord(value) && value["format"] === OWNED_FORMAT) {
-      const owner = value["owner"];
-      if (typeof owner !== "string" || !OWNER.test(owner) || !("document" in value)) {
-        throw damaged(what, `The record ${docRef(name)} is not a record of a document with an owner`);
-      }
-      const owes = value["owes"];
-      return { owner, owes: Array.isArray(owes) ? owes.filter(isMediaId) : [], value: value["document"] };
-    }
-    return { owner: undefined, owes: [], value };
+    const stored = storedDocumentOf(value);
+    if (stored === undefined) throw damaged(what, `The record ${docRef(name)} is not a record of a document with an owner`);
+    return stored;
   };
 
   /** This function tells if an owner gave the proof of the bytes of a file. The file of 0 bytes needs no proof. */

@@ -317,7 +317,9 @@ loop.start();
 | `media.repair` | `repairMedia` | writes the lost and bad files of one copy (`first` or `second`) from the other copy |
 
 - The copy writes the chunks of a file first, then its record. After a stop, the next round goes on.
-- The check gives each problem with its copy, its file, its chunk and its state: `missing` or `bad`.
+- The check gives each problem with its copy, its file or document, its chunk and its state: `missing`, `bad` or `unreadable`.
+- An error of the store for one file, for example `EIO`, gives the state `unreadable`. The round goes on with the other files and documents.
+- A damaged record of a document in the first store does not go to the second copy. The good record stays there, and the round has a problem.
 - A copy does not repair a file that the second store has a record of. Thus each round fails until a person starts `media.repair`.
 - `mediaCopyLoop` starts one round each 24 hours (`interval`), with a time limit of 6 hours (`timeout`). A round with a problem fails with a `MediaCopyError` with the code `COPY_BROKEN`.
 - With `strict: true`, `media.copy` and `media.verify` give the same error. A scheduled program uses it. Without it, the answer has `ok: false` and the first 100 problems.

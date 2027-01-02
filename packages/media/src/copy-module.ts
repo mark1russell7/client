@@ -14,9 +14,11 @@ export const MAX_COPY_PROBLEMS = 100;
 /** One problem in the answer of a procedure. */
 export interface MediaCopyProblemOutput {
   copy: MediaCopyName;
-  file: string;
+  file?: string | undefined;
+  document?: string | undefined;
   chunk?: string | undefined;
-  state: "missing" | "bad";
+  state: "missing" | "bad" | "unreadable";
+  error?: string | undefined;
 }
 
 const copySchema = z.enum(["first", "second"]);
@@ -25,9 +27,11 @@ const problemsSchema = z
   .array(
     z.object({
       copy: copySchema.describe("The copy with the problem: first is the store of the app, second is its copy"),
-      file: z.string().describe("The id of the file"),
+      file: z.string().optional().describe("The id of the file with the problem"),
+      document: z.string().optional().describe("The name of the document with the problem"),
       chunk: z.string().optional().describe("The id of the chunk. Without it, the problem is in the record or in all the bytes of the file"),
-      state: z.enum(["missing", "bad"]).describe("missing: the copy does not have it. bad: the bytes do not have the SHA-256 of the id"),
+      state: z.enum(["missing", "bad", "unreadable"]).describe("missing: the copy does not have it. bad: the bytes or the record are not correct. unreadable: the store gave an error"),
+      error: z.string().optional().describe("The code of the error of an unreadable problem, for example EIO"),
     }),
   )
   .describe(`The first ${MAX_COPY_PROBLEMS} problems`);
@@ -142,9 +146,9 @@ export function mediaCopyProcedures({ first, second, before }: MediaCopyModuleOp
     })
     .handler(async (input: MediaCopyInput, ctx: ProcedureContext): Promise<MediaCopyOutput> => {
       await before?.(ctx, { procedure: "copy", input });
-      const { copied, verified } = await runMediaCopy(first, second, { signal: ctx.signal, strict: input.strict });
+      const { copied, verified, problems } = await runMediaCopy(first, second, { signal: ctx.signal, strict: input.strict });
       const { files, chunks, bytes, documents } = copied;
-      return { ok: verified.ok, files: verified.files, chunks: verified.chunks, ...problemsOf(verified.problems), copied: { files, chunks, bytes, documents } };
+      return { ok: problems.length === 0, files: verified.files, chunks: verified.chunks, ...problemsOf(problems), copied: { files, chunks, bytes, documents } };
     })
     .build();
 

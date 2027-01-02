@@ -6,7 +6,7 @@
 import type { BlobStore, ChunkRef, StoredBytes } from "@mark1russell7/backup";
 import { isRecord } from "@mark1russell7/optional/read";
 import { KeyedLock } from "@procedures/fs/files";
-import { isMediaId } from "./document.js";
+import { checkMediaDocument, isMediaId } from "./document.js";
 import { utf8Bytes, utf8Text } from "./web.js";
 
 /** The prefix of the refs of the documents. */
@@ -48,6 +48,44 @@ export function storedBytesOf(value: unknown, id: string): StoredBytes | undefin
   if (!Array.isArray(chunks) || !chunks.every(isChunk)) return undefined;
   const size = chunks.reduce((sum, chunk) => sum + chunk.size, 0);
   return size === value["size"] ? { id, size, chunks } : undefined;
+}
+
+/** The format of the JSON of a document with an owner. */
+export const OWNED_FORMAT = "media-owned/1";
+
+/** The SHA-256 of an owner token. */
+const OWNER = /^[0-9a-f]{64}$/;
+
+/** A document of the store, with the SHA-256 of its owner token. A document of an earlier version has no owner. */
+export interface StoredDocument {
+  readonly owner: string | undefined;
+  /** The ids of the files whose bytes the owner did not send before the put. Only a store with `proof: "bytes"` writes them. */
+  readonly owes: readonly string[];
+  readonly value: unknown;
+}
+
+/** This function gives a document from its record, or `undefined` for a broken record. A plain document is from an earlier version: it has no owner. */
+export function storedDocumentOf(value: unknown): StoredDocument | undefined {
+  if (!isRecord(value) || value["format"] !== OWNED_FORMAT) return { owner: undefined, owes: [], value };
+  const { owner, owes } = value;
+  if (typeof owner !== "string" || !OWNER.test(owner) || !("document" in value)) return undefined;
+  return { owner, owes: Array.isArray(owes) ? owes.filter(isMediaId) : [], value: value["document"] };
+}
+
+/**
+ * This function tells if the bytes are a correct record of a document. A document over the limit of the levels of
+ * `$data` is from an earlier version, so it is correct.
+ */
+export function isDocumentRecord(bytes: Uint8Array): boolean {
+  try {
+    const stored = storedDocumentOf(parseJson(bytes));
+    if (stored === undefined) return false;
+    const checked = checkMediaDocument(stored.value);
+    return checked.tag === "ok" || checked.error.every(({ code }) => code === "TOO_DEEP");
+  } catch {
+    // The bytes are not UTF-8 or not JSON.
+    return false;
+  }
 }
 
 /** This function gives the record of a file, or the state of a record that is not there or not correct. */
