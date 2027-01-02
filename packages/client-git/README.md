@@ -538,7 +538,7 @@ Pull changes from remote repository.
 
 ```typescript
 interface GitPullInput {
-  /** Remote name (default: the remote of the upstream, or origin) */
+  /** Remote name (default: the remote of the current branch, or origin) */
   remote?: string;
   /** Branch of the remote (default: the upstream, or the branch with the same name) */
   branch?: string;

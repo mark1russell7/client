@@ -15,7 +15,7 @@ import * as path from "node:path";
 import { createProcedure, type Effects, type FsRootRules, type Procedure } from "@procedures/client";
 import { HOST_PROBE_PREFIX } from "@procedures/peer";
 import { spawnProgram } from "@procedures/shell/command";
-import { checkServer, getMarkDir, getServersDir, readAllLockfiles, readLockfileForPort, type LockfileData } from "@procedures/peer/lockfile";
+import { checkServer, getMarkDir, getServersDir, readAllLockfiles, readLockfileForPort, removeStaleLockfile, type LockfileData } from "@procedures/peer/lockfile";
 import { ServerStartOutputSchema, serverStartInputSchema } from "../schemas.js";
 import type { ServerStartInput, ServerStartOutput } from "../types.js";
 
@@ -359,6 +359,13 @@ export const serverStartProcedure: Procedure<
         success: false,
         message: `Server already running on port ${port} (PID ${existing.pid})${state === "silent" ? ". It does not answer now, it can be busy" : ""}`,
       };
+    }
+
+    // The process of the lockfile lives, and its port does not answer yet: that server starts at this moment. A second server
+    // writes its lockfile over the one of the first, and only one of them gets the port
+    const starting = existing && state === "dead" && !removeStaleLockfile(existing) ? readLockfileForPort(port) : null;
+    if (starting) {
+      return { success: false, message: `A server starts now on port ${port} (PID ${starting.pid}). Run 'mark server status' later.` };
     }
 
     // The detached process of the server, with its log (CLI-27 shares this start with the auto-warm of mark)

@@ -537,7 +537,7 @@ Create a new peer instance.
 
 #### `connect(options: ConnectOptions): Promise<Connection>`
 
-Connect to a remote peer. It throws a `ClientError` when the peer does not answer, or when it refuses the token. The failed connection does not stay open.
+Connect to a remote peer. It throws a `ClientError` when the peer does not answer, or when it refuses the token. A server that is no peer gives the code `INVALID_RESPONSE`. An address that no transport takes gives `BAD_REQUEST`. The failed connection does not stay open.
 
 **Options:**
 - `address: string` - Remote server URL
@@ -899,6 +899,8 @@ try {
     console.error("Connection timed out");
   } else if (error.code === "UNAUTHORIZED") {
     console.error("The server needs its token");
+  } else if (error.code === "INVALID_RESPONSE") {
+    console.error("A server answers there, and it is no peer");
   } else {
     console.error("Connection failed:", error);
   }

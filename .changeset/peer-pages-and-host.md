@@ -9,7 +9,7 @@ The pages and the host of a peer survive a slow client, a deploy and a broken st
 - **Break:** `staticFace()` refuses `ETag` and `Content-Length` in `headers`, because it makes them from each file.
 - The close of a host waits at most `flushLimit` (500 ms) for a client that does not read. Before, the stop ended with the exit code 1. One log record tells the number of the answers that did not go out.
 - The endpoints and the probes of an IPv6 listener are valid URLs. `urlHost` is new.
-- The `ETag` of a file comes from its content, so a build with fixed times gives a new tag.
+- The `ETag` of a file comes from its content, so a build with fixed times gives a new tag. Its form is the SHA-256 in hexadecimal digits.
 - A header of `headers` replaces `Cache-Control` and `Content-Type` of a file, in any case, and it goes out one time.
 - `staticFace()` takes `cacheControl`, a rule for each path. `IMMUTABLE_CACHE_CONTROL` is the rule for the files with a hash in their names.
 - `staticFace()` serves the new folder after a deploy moves the symbolic link of the root.

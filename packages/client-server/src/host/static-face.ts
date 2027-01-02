@@ -21,12 +21,12 @@
  * - Each request goes through the request tracking of the host (`track`, CLI-54), so the drain waits for it.
  */
 
-import { createHash } from "node:crypto";
 import { createReadStream, type Stats } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { isInside } from "@mark1russell7/files";
+import { createSha256 } from "@mark1russell7/rigor-generators";
 import type { HostFaceFactory } from "./faces.js";
 
 /** The options of `staticFace()`. */
@@ -179,9 +179,9 @@ function contentTags(): (path: string, info: Stats) => Promise<string> {
     const known = tags.get(path);
     if (known?.state === state) return known.tag;
     const tag = (async () => {
-      const hash = createHash("sha256");
+      const hash = createSha256();
       for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-      return `"${hash.digest("base64url")}"`;
+      return `"${hash.digest()}"`;
     })();
     tags.delete(path);
     tags.set(path, { state, tag });

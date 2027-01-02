@@ -134,6 +134,18 @@ describe("git.pull", () => {
     await expect(call(["git", "pull"], { cwd: repo, remote: "origin" })).rejects.toThrow(/origin/);
   });
 
+  it("pulls a branch that the caller names from the remote of the current branch, and not from origin", async () => {
+    git(repo, "remote", "rename", "origin", "up");
+    remoteCommit("b.txt", "b\n");
+    expect(await call<GitPullOutput>(["git", "pull"], { cwd: repo, branch: "main" })).toMatchObject({ remote: "up", branch: "main", commits: 1 });
+  });
+
+  it("pulls a branch that the caller names from origin when the upstream is a local branch", async () => {
+    git(repo, "checkout", "-q", "-b", "local", "--track", "main");
+    remoteCommit("b.txt", "b\n");
+    expect(await call<GitPullOutput>(["git", "pull"], { cwd: repo, branch: "main" })).toMatchObject({ remote: "origin", branch: "main", commits: 1 });
+  });
+
   it("refuses a detached HEAD with no branch, and pulls the branch that the caller names", async () => {
     git(repo, "checkout", "-q", "--detach");
     remoteCommit("b.txt", "b\n");

@@ -91,6 +91,8 @@ export const serverStopProcedure: Procedure<
       }
       if (state !== "alive") {
         const removed = removeStaleLockfile(lockfile);
+        // A lockfile that stays is the one of a server that starts at this moment: it is not stopped
+        if (state === "dead" && !removed && readLockfileForPort(port) !== null) allSuccess = false;
         results.push(
           state === "dead"
             ? `Port ${port}: ${removed ? "cleaned up stale lockfile" : "no server answers yet; nothing stopped"}`

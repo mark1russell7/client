@@ -86,6 +86,15 @@ function deadPort(): Promise<number> {
   return listening(server);
 }
 
+/** A port that refuses each connection: a server had it, and it closed. */
+async function refusedPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  const { port } = server.address() as { port: number };
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
+
 /** A server that takes each connection and does not answer, as a busy server. */
 function silentPort(): Promise<number> {
   const server = createServer(() => undefined);
@@ -210,6 +219,16 @@ describe("a busy server that does not answer in time", () => {
     lock(other, "peer-2", ago(10_000));
     expect((await run(status, {}))["message"]).toMatch(/^2 server\(s\) running:/);
     expect(lockfiles.readLockfileForPort(busy)?.peerId).toBe("peer-busy");
+  });
+});
+
+describe("a server that starts at this moment: its process lives, and its port is closed", () => {
+  it("keeps its lockfile, and server.start and server.stop tell that they did nothing", async () => {
+    const port = await refusedPort();
+    lock(port, "peer-starting", new Date().toISOString(), process.pid);
+    expect(await run(start, { port, timeout: 300 })).toEqual({ success: false, message: expect.stringContaining(`A server starts now on port ${port} (PID ${process.pid})`) });
+    expect(await run(stop, { port })).toEqual({ success: false, message: `Port ${port}: no server answers yet; nothing stopped` });
+    expect(lockfiles.readLockfileForPort(port)?.peerId).toBe("peer-starting");
   });
 });
 

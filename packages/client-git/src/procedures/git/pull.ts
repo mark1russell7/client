@@ -43,6 +43,14 @@ async function commitOrNone(ref: string, run: GitRunOptions): Promise<string | u
   throw gitFailure(args, result);
 }
 
+/** This function gives the remote of a pull with a branch and no remote: the one of the current branch, or `origin`. */
+async function remoteOfHead(run: GitRunOptions): Promise<string> {
+  const head = await currentRef(run);
+  const remote = head === undefined ? undefined : await configValue(`branch.${branchOf(head)}.remote`, run);
+  // The remote "." is this repository: the upstream of the branch is a local branch
+  return remote === undefined || remote === "." ? "origin" : remote;
+}
+
 /**
  * Pull from remote
  */
@@ -51,7 +59,7 @@ export async function gitPull(input: GitPullInput, ctx: GitContext = {}): Promis
   const run = { cwd, signal: ctx.signal };
   if (input.remote !== undefined) gitArg("remote", input.remote);
 
-  const source = branch ? { remote: input.remote ?? "origin", ref: branch } : await pullSource(input.remote, run);
+  const source = branch ? { remote: input.remote ?? (await remoteOfHead(run)), ref: branch } : await pullSource(input.remote, run);
   const before = await commitOrNone("HEAD", run);
 
   const args: string[] = ["pull"];

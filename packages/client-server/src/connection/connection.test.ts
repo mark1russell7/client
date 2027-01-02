@@ -3,6 +3,7 @@
  * failure of the discovery gave a good connection with no procedures, and the caller found the fault at its next call.
  */
 
+import { createServer as createWebServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer, type Server, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
@@ -12,7 +13,7 @@ import { discoveryAnnounceProcedure } from "../discovery/index.js";
 import { createPeer, type Peer } from "../peer/index.js";
 import { serverCallProcedure } from "../procedures/server.call.js";
 import { serverConnectProcedure } from "../procedures/server.connect.js";
-import { connect, disconnect, getConnectionIds } from "./index.js";
+import { connect, disconnect, getConnectionIds, openConnection } from "./index.js";
 
 const peers: Peer[] = [];
 const servers: Server[] = [];
@@ -59,6 +60,20 @@ async function silentPort(): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
+/** A plain web server: no peer. It gives its address. */
+async function webServer(answer: (request: IncomingMessage, response: ServerResponse) => void): Promise<string> {
+  const server = createWebServer(answer);
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+/** Each text that an error can show: its own fields, its stack and its causes. */
+function shown(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return [error.message, error.stack, JSON.stringify(error), JSON.stringify(Object.values(error)), error.cause === undefined ? "" : shown(error.cause)].join("\n");
+}
+
 const handler = (procedure: unknown) => (procedure as AnyProcedure).handler as (input: unknown, ctx?: ProcedureContext) => Promise<Record<string, unknown>>;
 const serverCall = handler(serverCallProcedure);
 const serverConnect = handler(serverConnectProcedure);
@@ -77,9 +92,26 @@ describe("a connection to a peer that is not there", () => {
     expect(String(failed)).not.toContain("hush");
   });
 
+  it.each(["http", "ws", "file"])("shows no secret of the address and no token in the error and its causes, over %s", async (scheme) => {
+    // fetch refuses a user name in a URL, and its error has the full URL
+    for (const address of [`${scheme}://user:hu%2Fsh@127.0.0.1:1/x?key=hush`, `${scheme}://user:hu%2Fsh@[bad/x?key=hush`]) {
+      const failed = await connect({ address, token: "hush", timeout: ms(300) }).catch((error: unknown) => error);
+      expect(failed).toMatchObject({ name: "ClientError", message: expect.stringContaining(`No connection to the peer ${scheme}://`) });
+      expect(shown(failed)).not.toMatch(/hush|hu%2Fsh|hu\/sh/);
+    }
+  });
+
+  it("is a ClientError with the code BAD_REQUEST for an address that no transport takes", async () => {
+    for (const address of ["ws://[bad", "local://x"]) {
+      await expect(connect({ address, token: "t" }), address).rejects.toMatchObject({ name: "ClientError", code: "BAD_REQUEST", retryable: false });
+      expect(() => openConnection({ address, token: "t" }), address).toThrow(expect.objectContaining({ name: "ClientError", code: "BAD_REQUEST" }));
+      await expect(serverCall({ address, token: "t", path: "test.echo" }), address).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+  });
+
   it.each(["http", "ws"])("is a TIMEOUT after the time limit when the peer does not answer, over %s", async (scheme) => {
     const address = `${scheme}://127.0.0.1:${await silentPort()}/x`;
-    await expect(serverConnect({ address, timeout: 100 })).rejects.toMatchObject({ code: expect.stringMatching(/TIMEOUT|NETWORK_ERROR/) });
+    await expect(serverConnect({ address, timeout: 100 })).rejects.toMatchObject({ code: "TIMEOUT" });
     expect(getConnectionIds()).toEqual([]);
   });
 
@@ -89,6 +121,42 @@ describe("a connection to a peer that is not there", () => {
     setTimeout(() => controller.abort(), 50);
     await expect(serverConnect({ address }, { signal: controller.signal } as ProcedureContext)).rejects.toThrow("No connection to the peer");
     await expect(serverConnect({ address }, { capability: { deadline: Date.now() + 50 } } as unknown as ProcedureContext)).rejects.toThrow("No connection to the peer");
+  });
+});
+
+describe("a server that is no peer", () => {
+  it.each<[string, number, string, string]>([
+    ["a 404 page", 404, "text/html", "<h1>Not Found</h1>"],
+    ["a 404 in JSON", 404, "application/json", '{"error":"no such page","code":"NOT_FOUND"}'],
+    ["a page for each path", 200, "text/html", "<h1>Hello</h1>"],
+    ["an empty answer", 200, "text/plain", ""],
+    ["another JSON", 200, "application/json", '{"ok":true}'],
+    ["a list that is no list", 200, "application/json", '{"peerId":"x","procedures":"none"}'],
+  ])("gives no connection for %s", async (_name, status, type, body) => {
+    const address = await webServer((_request, response) => response.writeHead(status, { "content-type": type }).end(body));
+    await expect(connect({ address })).rejects.toMatchObject({ code: "INVALID_RESPONSE", message: expect.stringContaining("it is no peer") });
+    expect(getConnectionIds()).toEqual([]);
+  });
+});
+
+describe("the limit of a connection", () => {
+  it.each(["http", "websocket"] as const)("takes a part of a millisecond, a very long time and no end, over %s", async (type) => {
+    const address = await peerAt(type);
+    for (const limit of [1_500.5, 2 ** 40, Number.POSITIVE_INFINITY]) {
+      const { id, remote } = await connect({ address, timeout: ms(limit) });
+      expect(remote.remoteProcedures.map((one) => one.path.join(".")), String(limit)).toEqual(["test.echo"]);
+      await disconnect(id);
+    }
+  });
+});
+
+describe("a peer with no discovery procedure", () => {
+  it.each(["http", "websocket"] as const)("gives a connection with an empty list, over %s", async (type) => {
+    const peer = await createPeer({ id: "bare", registry: new ProcedureRegistry(), transports: [{ type, port: 0, host: "127.0.0.1" }] });
+    peers.push(peer);
+    await peer.start();
+    const { remote } = await connect({ address: peer.getEndpoints()[0]!.address });
+    expect(remote).toMatchObject({ remotePeerId: "unknown", remoteProcedures: [] });
   });
 });
 

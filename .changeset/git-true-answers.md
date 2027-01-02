@@ -7,7 +7,7 @@ The git procedures give a true answer, or an error.
 - **Break:** `git.pull` gives a conflict as an answer (`conflict`, `conflicts`), as `git.merge` does. Before, it was an error.
 - **Break:** `git.stash.list` and the predicates, for example `git.hasChanges`, give the error of git when git fails. Before, they gave an empty list or `false`. Outside a repository, the predicates still give `false`.
 - **Break:** `git.status` marks a file with a conflict as `unmerged`. Before, it was `modified`.
-- **Break:** the input `remote` of `git.pull` has no default value. The default is the remote of the upstream, or `origin`.
+- **Break:** the input `remote` of `git.pull` has no default value. The default is the remote of the current branch, or `origin`, also with a `branch`.
 - `git.pull` pulls the upstream of the branch. It gives `fastForward: true` only for a fast-forward, and it counts only the commits of the remote.
 - `git.push` counts the commits of the pushed branch that the remote did not have. Before, it counted the commits of `HEAD`.
 - `git.commit` concludes a merge that keeps all of our files. Before, it gave `skipped: true`, and the merge stayed open.

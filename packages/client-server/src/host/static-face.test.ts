@@ -174,7 +174,7 @@ describe("staticFace", () => {
     expect(got.headers["content-security-policy"]).toBe(CSP);
     expect(got.headers["cache-control"]).toBe("no-cache");
     expect(got.headers["content-length"]).toBe("15");
-    expect(got.headers["etag"]).toMatch(/^"[\w-]{43}"$/);
+    expect(got.headers["etag"]).toMatch(/^"[0-9a-f]{64}"$/);
   });
 
   it("gives application/octet-stream for an extension that it does not know", async () => {
