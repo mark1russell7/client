@@ -78,6 +78,8 @@ const registry = createRegistry(createHttpModule({ allow: ["localhost:11434", "1
 | `loopbackNames` | `false`: a public name of `allow` does not keep a loopback address, and it gets the new lookups. The default is `true`. |
 | `maxRequestBytes` | The largest body of a request. The default is 10 MiB. |
 | `maxResponseBytes` | The largest body of a response, and the maximum of each input. The default is 10 MiB. |
+| `maxItemBytes` | The maximum of `maxLineBytes` and `maxEventBytes` of each input. The default is 10 MiB. |
+| `requestSpans` | `false`: no client span, no duration metric and no trace header. Use it only when the caller makes the client span itself. The default is `true`. |
 | `resolve` | The resolver of host names. The default is `dns.lookup`. A test gives its own resolver. |
 | `loopbackWaitMs` | The longest time of the new lookups after a loopback answer. The default and the maximum is 30,000 ms. With 0, the check looks up one time, and writes no telemetry of the lookups. |
 | `clock`, `random` | The clock and the random part of the waits between these lookups. A test gives a fake clock. |
@@ -207,7 +209,9 @@ Use the proxy only for one run, and close it at the end of the run:
 - The deadline of the call (`ctx.capability.deadline`) and the abort of the caller (`ctx.signal`) also stop the call. The earliest event wins.
 - A stop gives `TIMEOUT`, or `ABORTED` for an abort of the caller.
 - `maxResponseBytes` limits the body of the response after its content encoding. The limit of the input can only be smaller than the limit of the module.
-- `maxLineBytes` limits one NDJSON line, and `maxEventBytes` limits one event. The default of each is 1 MiB.
+- `maxLineBytes` limits one NDJSON line, and `maxEventBytes` limits one event. The default of each is 1 MiB. The limit of the input can only be smaller than `maxItemBytes` of the module.
+- A response to `HEAD`, a 204 and a 304 have no body, so their `content-length` is not examined.
+- The text of a body is UTF-8. The procedures remove a byte order mark at its start, as `fetch` does.
 - The procedures decode `gzip`, `deflate` and `br`. The size limit counts the decoded bytes, so a small compressed body cannot fill the memory.
 
 ## Redirects
@@ -216,6 +220,23 @@ Use the proxy only for one run, and close it at the end of the run:
 - `redirect: "manual"` gives the redirect response. `redirect: "error"` fails with `REDIRECT`.
 - A 303 continues with a GET without the body. A 301 or a 302 after a POST also continues with a GET. A 307 and a 308 keep the method and the body.
 - A redirect to another origin removes the headers `authorization`, `cookie` and `proxy-authorization`.
+- The procedures read a location with raw characters as UTF-8, as `fetch` does.
+
+## Telemetry
+
+Each request on the network has one client span and one point of a histogram. A redirect is a request of its own. With no SDK of OpenTelemetry, the two signals go nowhere.
+
+| Signal | Name | Attributes |
+|---|---|---|
+| Span | The method, for example `GET` | `http.request.method`, `server.address`, `server.port`, `url.scheme`, `http.response.status_code`, `error.type`. A redirect also has `http.request.resend_count`. |
+| Histogram | `http.client.request.duration`, in seconds | The attributes of the span, without `http.request.resend_count`. |
+
+- The scope of the two signals is `@procedures/http`.
+- A status of 400 or more, and each failure, set `error.type` and the status of the span. A failure has its code, for example `ECONNREFUSED`, `TIMEOUT` or `RESPONSE_TOO_LARGE`.
+- No signal has the path or the query, because each can hold a token.
+- The span of `http.request` and `http.json` ends after the body. The span of a stream ends after the head of the response.
+- Each request carries the trace context of its span in `traceparent` and `tracestate`. A `traceparent` of the caller stays.
+- The baggage goes only with an internal call, and only to the first origin. `withInternalCall()` of `@mark1russell7/otel-ts/context` marks an internal call.
 
 ## Errors
 

@@ -11,7 +11,7 @@
  */
 
 import { HttpError } from "../../errors.js";
-import { DEFAULT_ITEM_BYTES, DEFAULT_SETTINGS, excerpt, exchange, isOk, prepareStream, statusError, touching, type Exchange, type HttpSettings } from "../../exchange.js";
+import { DEFAULT_SETTINGS, excerpt, exchange, isOk, itemLimit, prepareStream, statusError, touching, type Exchange, type HttpSettings } from "../../exchange.js";
 import { ndjsonLines } from "../../parsers.js";
 import { CallScope, type ScopeContext } from "../../scope.js";
 import type { HttpNdjsonInput, HttpNdjsonOutput } from "../../types.js";
@@ -61,5 +61,5 @@ export async function httpNdjson(input: HttpNdjsonInput, ctx: ScopeContext = {},
   }
   // The idle time starts again when the reader asks for the first item
   scope.pause();
-  return items(opened, scope, input.maxLineBytes ?? DEFAULT_ITEM_BYTES);
+  return items(opened, scope, itemLimit(input.maxLineBytes, settings));
 }

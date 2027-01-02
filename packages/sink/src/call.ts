@@ -45,7 +45,8 @@ export const SINK_HOSTS: readonly string[] = ["127.0.0.1:4328", "localhost:4328"
  * `SINK_HOSTS`, and no public host. Thus the input `baseUrl` cannot send a request to another server.
  */
 export function defaultSinkFetch(): SinkFetch {
-  return createHostFetch({ allow: SINK_HOSTS, publicHosts: false });
+  // `sendToSink()` makes the client span with the template of the route: a second span would count each request two times
+  return createHostFetch({ allow: SINK_HOSTS, publicHosts: false, requestSpans: false });
 }
 
 /**
@@ -54,7 +55,7 @@ export function defaultSinkFetch(): SinkFetch {
  * and a body, and it does not follow a redirect.
  */
 export function defaultSinkWriteFetch(hosts: readonly string[] = SINK_HOSTS): SinkWriteFetch {
-  const settings = httpSettings({ allow: [...hosts], publicHosts: false });
+  const settings = httpSettings({ allow: [...hosts], publicHosts: false, requestSpans: false });
   return async (url, init) => {
     const output = await httpRequest(
       { url, method: init.method, headers: { ...init.headers }, ...(init.body === undefined ? {} : { body: init.body }), responseType: "text", redirect: "manual" },
