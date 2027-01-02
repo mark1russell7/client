@@ -9,6 +9,8 @@ const PATHS = [
   ["files", "findEntriesReport"],
   ["files", "archive", "findEscapes"],
   ["files", "path", "readPath"],
+  ["files", "path", "formatPath"],
+  ["files", "path", "parsePath"],
 ];
 
 describe("registration", () => {

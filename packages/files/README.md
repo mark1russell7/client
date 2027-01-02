@@ -4,7 +4,7 @@
 
 The functions of [`@mark1russell7/files`](https://www.npmjs.com/package/@mark1russell7/files) as procedures: paths, glob matching, file walks, archives and URL paths. Each procedure is a typed call, an MCP tool and a CLI command.
 
-The generator of `@procedures/compiler` reads the types of the library and writes `src/manifest.ts`. Thus a procedure cannot drift from its function. One procedure, `files.findEntriesReport`, is written by hand.
+The generator of `@procedures/compiler` reads the types of the library and writes `src/manifest.ts`. Thus a procedure cannot drift from its function. Three procedures are written by hand: `files.findEntriesReport`, `files.path.formatPath` and `files.path.parsePath`.
 
 ## Install
 
@@ -16,7 +16,7 @@ A host registers the procedures with `createRegistry(filesModule)`, or with `imp
 
 ## Procedures
 
-The package has 25 procedures in the namespace `files`, 6 procedures in `files.archive` and 4 procedures in `files.path`.
+The package has 25 procedures in the namespace `files`, 6 procedures in `files.archive` and 6 procedures in `files.path`.
 
 - The input is an object with one property for each parameter of the function, by its name.
 - The JSON Schemas of the input and the output come from the types. The descriptions come from the doc comments.
@@ -82,6 +82,18 @@ The entry `/archive` reads and writes ZIP archives in memory, and it reads the h
 A read gives a typed error for an archive that is not valid or too large. For ZIP files on disk, use `archive.list`, `archive.extract` and `archive.create` of `@procedures/archive`.
 
 The entry `/path` has paths as lists of steps. `files.path.joinPaths`, `files.path.parentPath` and `files.path.isPrefixPath` operate on the lists. `files.path.readPath` reads the value of a document at a path.
+
+`files.path.formatPath` gives the text of a path, and `files.path.parsePath` reads it. The field `form` names the text form:
+
+| Form | The text of `["a b", "0"]` |
+| --- | --- |
+| `json-pointer` | `/a b/0` |
+| `dot` | `a b.0` |
+| `url` | `/a%20b/0` |
+| `posix` | `a b/0` |
+| `absolute-posix` | `/a b/0` |
+
+A text that is not in the form gives `{ "tag": "err", "error": "…" }`. A step that the form cannot hold gives the error `PATH_NOT_HELD`. The message has the index of the step, and not its text.
 
 The entries `/atomic`, `/structure` and `/text-cache` have no procedure. The file `wraps.entries.json` gives the reasons. To write a JSON file in one step, use `fs.write.json` of `@procedures/fs`.
 

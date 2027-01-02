@@ -4,7 +4,8 @@
  * - The root exports each function of `/glob`, `/ignore`, `/mode` and `/url-path`, so the root wrap covers them.
  * - The generated procedures `files.archive.*` give the values of the functions of `/archive`, through JSON. The bytes
  *   are lists of integers. A function that reads a source or gives a stream has a decision in `wraps.unwrapped.json`.
- * - The generated procedures `files.path.*` give the values of the functions of `/path`.
+ * - The generated procedures `files.path.*` give the values of the functions of `/path`. The procedures
+ *   `files.path.formatPath` and `files.path.parsePath` give the text of a path in each form of the entry, and read it.
  */
 
 import { createRequire } from "node:module";
@@ -234,6 +235,49 @@ describeCallTelemetry(
   },
 );
 
+/** Each text form of the entry `/path` by its name in an input, with a path, its text, and a text that is not in the form. */
+const FORM_CASES = [
+  { form: "json-pointer", home: path.JSON_POINTER, steps: ["a/b", ""], text: "/a~1b/", wrong: "a" },
+  { form: "dot", home: path.DOT_PATH, steps: ["a.b", "0"], text: "a\\.b.0", wrong: "a..b" },
+  { form: "url", home: path.URL_PATH, steps: ["docs", "a b"], text: "/docs/a%20b", wrong: "/docs/" },
+  { form: "posix", home: path.POSIX_PATH, steps: ["src", "index.ts"], text: "src/index.ts", wrong: "/src" },
+  { form: "absolute-posix", home: path.ABSOLUTE_POSIX_PATH, steps: ["etc", "hosts"], text: "/etc/hosts", wrong: "etc" },
+] as const;
+
+/** One call for the case of a form, with an empty step that only a JSON Pointer holds. */
+const EMPTY_STEP = ["a", "", "b"];
+
+describe("files.path.formatPath and files.path.parsePath", () => {
+  it("have each text form of the entry", () => {
+    const forms = Object.values(path).filter((value) => typeof value === "object" && "parse" in value);
+    expect(new Set(FORM_CASES.map(({ home }) => home))).toEqual(new Set(forms));
+  });
+
+  it.each(FORM_CASES)("give and read the text of the form $form", async ({ form, steps, text, wrong, home }) => {
+    expect(await callIn("path", "formatPath", { form, path: steps })).toBe(text);
+    expect(await callIn("path", "parsePath", { form, text })).toEqual({ tag: "ok", value: steps });
+    expect(home.parse(wrong).tag).toBe("err");
+    expect(await callIn("path", "parsePath", { form, text: wrong })).toEqual(home.parse(wrong));
+  });
+
+  it.each(FORM_CASES)("give the values of the form $form for generated inputs", async ({ form, home }) => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.string({ maxLength: 6 }), { maxLength: 4 }), fc.string(), async (steps, text) => {
+        expect(await callIn("path", "parsePath", { form, text })).toEqual(home.parse(text));
+        if (!steps.every((step) => home.holds(step))) return;
+        const written = await callIn<string>("path", "formatPath", { form, path: steps });
+        expect(written).toBe(home.format(steps));
+        expect(await callIn("path", "parsePath", { form, text: written })).toEqual({ tag: "ok", value: steps });
+      }),
+      { seed: seedOf(`files: the form ${form}`), numRuns: 100 },
+    );
+  });
+
+  it.each(FORM_CASES.filter(({ form }) => form !== "json-pointer"))("refuse a step that the form $form does not hold, with its index", async ({ form }) => {
+    await expect(callIn("path", "formatPath", { form, path: EMPTY_STEP })).rejects.toMatchObject({ code: "PATH_NOT_HELD", message: expect.stringContaining("at index 1") as string });
+  });
+});
+
 describeCallTelemetry(
   { describe, it, beforeAll, afterAll, expect },
   {
@@ -246,6 +290,12 @@ describeCallTelemetry(
       { path: ["files", "path", "isPrefixPath"], input: { prefix: ["secret-name"], path: [] }, secret: "secret-name" },
       { path: ["files", "path", "readPath"], input: { document: { a: "secret-name" }, path: ["a"] }, secret: "secret-name" },
       { path: ["files", "path", "readPath"], input: { document: {}, path: "secret-name" }, error: "VALIDATION_ERROR", secret: "secret-name" },
+      ...FORM_CASES.flatMap(({ form, home }) => [
+        { path: ["files", "path", "formatPath"], input: { form, path: ["secret-name"] }, secret: "secret-name" },
+        { path: ["files", "path", "parsePath"], input: { form, text: home.format(["secret-name"]) }, secret: "secret-name" },
+      ]),
+      { path: ["files", "path", "formatPath"], input: { form: "posix", path: ["../secret-name"] }, error: "PATH_NOT_HELD", secret: "secret-name" },
+      { path: ["files", "path", "parsePath"], input: { form: "posix", text: "/secret-name/.." }, secret: "secret-name" },
     ],
   },
 );
