@@ -770,7 +770,7 @@ When the process itself stops at once, an entry with such a name can stay. **Exa
 
 #### `fs.glob`
 
-Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22). With a root, the procedure uses its own walk with the same matches, because the walk of Node.js enters symlinks.
+Find files matching a glob pattern using the Node.js `fs.glob` API (`node:fs/promises`, requires Node >= 22). With a root, the procedure uses its own walk with the same matches, because the walk of Node.js enters symlinks. The glob of Node.js 22.0 to 22.13 takes no list of patterns to ignore, so on these versions the search also uses the walk of `@mark1russell7/files`.
 
 With `dot: true`, the walk uses the glob matcher of `@mark1russell7/files`. Each wildcard matches a name that starts with `.`, and a brace group can hold a dot name, for example `{.github,docs}/**`. The matcher knows `*`, `**`, `?`, sets and brace groups.
 

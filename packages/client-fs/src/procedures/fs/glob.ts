@@ -17,37 +17,38 @@
 
 import type { ProcedurePath } from "@procedures/client";
 import { glob as nodeGlob } from "node:fs/promises";
-import { posix, relative as relativePath, resolve } from "node:path";
+import { relative as relativePath, resolve } from "node:path";
 import { findEntriesAsync, matchesGlob, toPosix } from "@mark1russell7/files";
 import type * as z from "zod";
 import { GLOB_DEFAULTS, withDefaults } from "../../defaults.js";
 import type { GlobInput, GlobInputSchema, GlobOutput } from "../../types.js";
 import { endAtStop, throwIfStopped, type StopContext } from "../../stop.js";
 import { checkEntries } from "./entries.js";
+import { matchesNodeGlob, takesIgnoreList } from "./node-glob.js";
 
 /** The path of the procedure, for its errors. */
 export const GLOB: ProcedurePath = ["fs", "glob"];
 
 /** This function tells if an ignore pattern matches `path`, with the rules of `node:fs` glob. */
 function ignored(path: string, ignore: readonly string[]): boolean {
-  return ignore.some((pattern) => posix.matchesGlob(path, pattern));
+  return ignore.some((pattern) => matchesNodeGlob(path, pattern));
 }
 
 /**
- * This function gives all the matches of `pattern` under `root`, dot entries included. The walk is
- * `findEntriesAsync` of `@mark1russell7/files` with `dot: true`, and it does not block the event loop.
+ * This function gives all the matches of `pattern` under `root`. With `dot`, a wildcard also matches a dot entry. The walk
+ * is `findEntriesAsync` of `@mark1russell7/files`, and it does not block the event loop.
  * It enters `node_modules` and `.git`, and it does not enter an ignored folder. Thus `a/**` also
  * matches the folder `a`, as the `node:fs` glob does.
  * `findEntriesAsync` does not apply the ignore patterns to a pattern with no glob character, so this
  * function applies them to each match again.
  */
-async function walkWithDots(root: string, pattern: string, ignore: readonly string[]): Promise<string[]> {
-  const isIgnored = (path: string): boolean => ignore.some((glob) => matchesGlob(path, glob, { dot: true }));
+async function walk(root: string, pattern: string, ignore: readonly string[], dot: boolean): Promise<string[]> {
+  const isIgnored = (path: string): boolean => ignore.some((glob) => matchesGlob(path, glob, { dot }));
   // A folder is ignored when each path inside it is ignored: "a/" matches "a/**" and "a/*".
   const folderIgnored = (path: string): boolean => isIgnored(path) || isIgnored(`${path}/`);
   const insideIgnored = (names: readonly string[]): boolean =>
     names.slice(0, -1).some((_, index) => folderIgnored(names.slice(0, index + 1).join("/")));
-  const entries = await findEntriesAsync({ root, include: [pattern], ignore, skip: [], dot: true });
+  const entries = await findEntriesAsync({ root, include: [pattern], ignore, skip: [], dot });
   return entries.flatMap((entry) => {
     const path = toPosix(relativePath(root, entry.path));
     const ownIgnored = entry.kind === "directory" ? folderIgnored(path) : isIgnored(path);
@@ -62,8 +63,9 @@ async function findMatches(input: GlobInput, signal?: AbortSignal): Promise<Glob
   const root = resolve(input.cwd ?? process.cwd());
 
   let relative: string[];
-  if (dot) {
-    relative = await walkWithDots(root, toPosix(pattern), ignore);
+  // The glob of an early Node.js 22 takes no list of patterns to exclude, so the walk also does its search
+  if (dot || !takesIgnoreList()) {
+    relative = await walk(root, toPosix(pattern), ignore, dot);
     checkEntries(relative.length, input.maxEntries, GLOB);
   } else {
     relative = [];
