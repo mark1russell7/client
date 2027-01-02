@@ -21,7 +21,6 @@ import { once } from "node:events";
 import { request, type IncomingHttpHeaders } from "node:http";
 import { connect, type Socket } from "node:net";
 import * as z from "zod";
-import { service, type ServiceBuilder } from "@mark1russell7/service";
 import { fakeClock, fakeProcess, seeded } from "@mark1russell7/service/testing";
 import {
   Client,
@@ -30,36 +29,18 @@ import {
   createRegistry,
   hostPolicy,
   isLocalCredentials,
-  ms,
   pathToMethod,
-  seconds,
   type PrincipalOf,
   type RequestConnection,
 } from "@procedures/client";
 import { mcpFace } from "@procedures/mcp-server";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS, localFace } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 let cleanups: Array<() => Promise<unknown> | unknown> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
-
-/** A service with short stages. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
-}
 
 /** One run of the request hook: the id of its request and the connection of its credentials. */
 interface Seen {

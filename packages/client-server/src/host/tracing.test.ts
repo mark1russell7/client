@@ -15,11 +15,12 @@ import { context, SpanKind } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { Client, createProcedure, createRegistry, hostPolicy, ms, seconds, tracingInterceptor, type ProcedureRegistry } from "@procedures/client";
+import { Client, createProcedure, createRegistry, hostPolicy, tracingInterceptor, type ProcedureRegistry } from "@procedures/client";
 import { COMMAND_SPAN_ATTRIBUTES, runCommand } from "@procedures/shell/command";
 import { createProcedureHost, localFace, type ProcedureHostOptions } from "./index.js";
+import { abortingServiceOf } from "../../test/service.js";
 
 const READS = { reads: [], writes: [] };
 
@@ -54,21 +55,6 @@ function registryOf(): ProcedureRegistry {
   });
 }
 
-/** A service with short stages, as in the test of the local face */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("stop intake", ms(200))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(200))
-    .phase("stop the poller", ms(100))
-    .cooperativeWindow(ms(1000))
-    .cooperativeFloor("none")
-    .onRepeatSignal("ignore");
-}
-
 const capture = captureTelemetry();
 let unregister: () => void = () => undefined;
 const lives: Lifecycle[] = [];
@@ -96,7 +82,7 @@ afterAll(async () => {
 async function runLocalHost(name: string, options: Partial<ProcedureHostOptions> = {}): Promise<Client> {
   const local = localFace();
   const host = createProcedureHost({ name, registry: registryOf(), faces: { local: local.face }, ...options });
-  const life = await host.declare(serviceOf(name)).run({ process: fakeProcess() });
+  const life = await host.declare(abortingServiceOf(name)).run({ process: fakeProcess() });
   lives.push(life);
   return new Client({ transport: local.transport, throwOnError: true });
 }

@@ -15,11 +15,12 @@ import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeClock, fakeProcess } from "@mark1russell7/service/testing";
-import { Client, WebSocketTransport, createProcedure, createRegistry, ms, pathToMethod, seconds, type ProcedureRegistry, type ServerResponse } from "@procedures/client";
+import { Client, WebSocketTransport, createProcedure, createRegistry, pathToMethod, type ProcedureRegistry, type ServerResponse } from "@procedures/client";
 import { mcpFace } from "@procedures/mcp-server";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS, type HostFaceContext } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const READS = { reads: [], writes: [] };
 const WRITES = { reads: [], writes: ["notes"] };
@@ -124,23 +125,6 @@ function registryOf(): ProcedureRegistry {
         .build(),
     ],
   });
-}
-
-/** A service with short stages: the cooperative abort comes 500 ms after the start of the drain, and the deadline 500 ms later. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
 }
 
 let cleanups: Array<() => Promise<unknown> | unknown> = [];

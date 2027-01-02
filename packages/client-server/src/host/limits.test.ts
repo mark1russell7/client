@@ -16,11 +16,12 @@ import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { service, type ServiceBuilder } from "@mark1russell7/service";
+import type { ServiceBuilder } from "@mark1russell7/service";
 import { fakeClock, fakeProcess, seeded } from "@mark1russell7/service/testing";
-import { WebSocketTransport, createProcedure, createRegistry, hostPolicy, ms, pathToMethod, seconds, type CallLimit, type PrincipalOf, type ProcedureRegistry } from "@procedures/client";
+import { WebSocketTransport, createProcedure, createRegistry, hostPolicy, pathToMethod, seconds, type CallLimit, type PrincipalOf, type ProcedureRegistry } from "@procedures/client";
 import { mcpFace } from "@procedures/mcp-server";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS, type ProcedureHost } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const WRITES = { reads: ["notes"], writes: ["notes"] };
 const READS = { reads: ["notes"], writes: [] };
@@ -54,23 +55,6 @@ const WRITES_PER_TENANT: CallLimit = {
   store: { kind: "local" },
   evict: { maxKeys: { value: 1000, unit: "count" } },
 };
-
-/** A service with short stages. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
-}
 
 /** The end of a call on a face, as data: the faces give the same shape. The HTTP face also gives its status and `Retry-After`. */
 interface CallEnd {

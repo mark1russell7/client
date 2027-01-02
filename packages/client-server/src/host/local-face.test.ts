@@ -12,7 +12,7 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
 import {
   Client,
@@ -20,13 +20,12 @@ import {
   createRegistry,
   handleScopeOf,
   hostPolicy,
-  ms,
-  seconds,
   type AnyProcedure,
   type ProcedureContext,
   type ProcedureRegistry,
 } from "@procedures/client";
 import { createProcedureHost, localFace, type LocalFace } from "./index.js";
+import { abortingServiceOf } from "../../test/service.js";
 
 const READS = { reads: [], writes: [] };
 
@@ -97,21 +96,6 @@ function registryOf(): ProcedureRegistry {
   });
 }
 
-/** A service with short stages and the abort at the start of the drain, as the profile `ephemeral` has. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("stop intake", ms(200))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(200))
-    .phase("stop the poller", ms(100))
-    .cooperativeWindow(ms(1000))
-    .cooperativeFloor("none")
-    .onRepeatSignal("ignore");
-}
-
 const lives: Lifecycle[] = [];
 afterEach(async () => {
   for (const life of lives.splice(0)) {
@@ -126,7 +110,7 @@ afterEach(async () => {
 async function runLocalHost(name: string): Promise<{ local: LocalFace; life: Lifecycle; client: Client }> {
   const local = localFace();
   const host = createProcedureHost({ name, registry: registryOf(), policy: hostPolicy({ token: "secret" }), faces: { local: local.face } });
-  const life = await host.declare(serviceOf(name)).run({ process: fakeProcess() });
+  const life = await host.declare(abortingServiceOf(name)).run({ process: fakeProcess() });
   lives.push(life);
   return { local, life, client: new Client({ transport: local.transport, throwOnError: true }) };
 }

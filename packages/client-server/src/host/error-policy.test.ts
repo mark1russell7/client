@@ -11,10 +11,10 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 import * as z from "zod";
-import { service, type ServiceBuilder } from "@mark1russell7/service";
 import { fakeClock, fakeProcess, seeded } from "@mark1russell7/service/testing";
-import { createProcedure, createRegistry, hostPolicy, ms, seconds, type ErrorCall, type PrincipalOf, type ServerErrorPolicy } from "@procedures/client";
+import { createProcedure, createRegistry, hostPolicy, type ErrorCall, type PrincipalOf, type ServerErrorPolicy } from "@procedures/client";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const READS = { reads: ["notes"], writes: [] };
 
@@ -33,23 +33,6 @@ class StoreError extends Error {
 
 /** The request hook of the test: the bearer token `tok-a` names the principal. */
 const principalOf: PrincipalOf = (credentials) => (credentials.bearer === "tok-a" ? { principal: { id: "user:a", via: "test", claims: {} } } : undefined);
-
-/** A service with short stages. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(10))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
-}
 
 let cleanups: Array<() => Promise<unknown> | unknown> = [];
 afterEach(async () => {

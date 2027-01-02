@@ -22,11 +22,12 @@ import { describe, it, expect, afterEach } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import * as z from "zod";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { fakeClock, fakeProcess, seeded } from "@mark1russell7/service/testing";
-import { createProcedure, createRegistry, elicitInput, ms, seconds, type AnyProcedure, type ProcedureRegistry } from "@procedures/client";
+import { createProcedure, createRegistry, elicitInput, ms, type AnyProcedure, type ProcedureRegistry } from "@procedures/client";
 import { mcpFace } from "@procedures/mcp-server";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS, type HostFaceFactory, type ProcedureHost } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 type FakeClock = ReturnType<typeof fakeClock>;
 
@@ -38,23 +39,6 @@ const DRAIN_CAP_MS = 1000;
 const STEP_MS = 1;
 const PROTOCOL = "2025-06-18";
 const HEADERS = { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": PROTOCOL };
-
-/** A service with short stages: the cooperative abort comes 500 ms after the start of the drain, and the cap 500 ms later. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", ms(FAIL_READINESS_MS))
-    .phase("stop intake", ms(500))
-    .phase("drain", ms(DRAIN_CAP_MS))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .phase("tear down dependencies", ms(500))
-    .phase("close the health server", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
-}
 
 /** A gate that the test opens: the procedure `test.wait` waits for it. */
 interface Gate {
@@ -236,7 +220,7 @@ async function runHost(
     );
     endpoint = `http://127.0.0.1:${(app.address() as AddressInfo).port}/mcp`;
   }
-  const life = await host.declare(serviceOf(name)).run({ clock, process: fakeProcess({ clock }), random: seeded(7) });
+  const life = await host.declare(serviceOf(name, { failReadiness: ms(FAIL_READINESS_MS), drain: ms(DRAIN_CAP_MS) })).run({ clock, process: fakeProcess({ clock }), random: seeded(7) });
   await clock.advance(0);
   if (options.onListener) endpoint = host.info.endpoints().find((each) => each.type === "mcp")!.address;
   cleanups.push(async () => {

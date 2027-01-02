@@ -5,10 +5,11 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { service, type Lifecycle, type TransportImpl } from "@mark1russell7/service";
+import type { Lifecycle, TransportImpl } from "@mark1russell7/service";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { createRegistry, ms, seconds } from "@procedures/client";
+import { createRegistry } from "@procedures/client";
 import { createProcedureHost } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const lives: Lifecycle[] = [];
 
@@ -30,18 +31,7 @@ describe("the parts of a face", () => {
       close: async () => undefined,
     };
     const host = createProcedureHost({ name: "part", registry: createRegistry({ name: "part", procedures: [] }), faces: { own: () => ({ parts: impl }) } });
-    const svc = service("part")
-      .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-      .liveness({ type: "window", failAfter: seconds(45) })
-      .startup(seconds(10))
-      .phase("stop intake", ms(200))
-      .phase("drain", ms(200))
-      .phase("close transports", ms(200))
-      .phase("stop the poller", ms(100))
-      .cooperativeWindow(ms(1000))
-      .cooperativeFloor("none")
-      .onRepeatSignal("ignore");
-    lives.push(await host.declare(svc).run({ process: fakeProcess() }));
+    lives.push(await host.declare(serviceOf("part")).run({ process: fakeProcess() }));
     expect(parts).toEqual([expect.objectContaining({ name: "part.own", kind: "server" })]);
     expect(parts[0]).toHaveProperty("callContext");
   });

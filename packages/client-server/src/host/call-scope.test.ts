@@ -11,12 +11,13 @@ import * as z from "zod";
 import { context, isSpanContextValid, trace, type Context } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { service, type Lifecycle, type ServiceBuilder } from "@mark1russell7/service";
+import type { Lifecycle } from "@mark1russell7/service";
 import { currentScope } from "@mark1russell7/service/otel";
 import type { Scope } from "@mark1russell7/service/scope";
 import { fakeProcess } from "@mark1russell7/service/testing";
-import { PRINCIPAL, createProcedure, createRegistry, ms, seconds, type ProcedureContext, type ProcedureRegistry } from "@procedures/client";
+import { PRINCIPAL, createProcedure, createRegistry, type ProcedureContext, type ProcedureRegistry } from "@procedures/client";
 import { createProcedureHost, LOCAL_LISTENER_KNOBS } from "./index.js";
+import { serviceOf } from "../../test/service.js";
 
 const READS = { reads: [], writes: [] };
 const FACES = ["http", "ws"] as const;
@@ -88,20 +89,6 @@ function registryOf(): ProcedureRegistry {
       }),
     ],
   });
-}
-
-/** A service with short stages, and a cooperative abort before the end of the drain. */
-function serviceOf(name: string): ServiceBuilder {
-  return service(name)
-    .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
-    .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("stop intake", ms(200))
-    .phase("drain", ms(1000))
-    .phase("close transports", ms(500))
-    .phase("stop the poller", ms(100))
-    .cooperativeWindow(ms(500))
-    .onRepeatSignal("ignore");
 }
 
 const capture = captureTelemetry();
