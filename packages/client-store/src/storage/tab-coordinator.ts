@@ -1159,9 +1159,9 @@ class CollectionSync<T> implements TabCollection<T> {
   private capturing = false;
   /** The number of the last batch of this tab */
   private seq = 0;
-  /** The batches of this tab that no leader acknowledged, by number, the oldest first. They hold one write of an id, the last one. */
-  private readonly outbox = new Map<number, SentBatch<T>>();
-  /** The number of the batch of the outbox that holds each id */
+  /** The batches of this tab that no leader acknowledged, the oldest first. They hold one write of an id, the last one. */
+  private outbox: SentBatch<T>[] = [];
+  /** The number of the last batch that went in the outbox with each id. The batch can be gone already. */
   private readonly outboxOf = new Map<string, number>();
   /** The number of the last batch of each other tab that this tab copied */
   private readonly seen = new Map<string, number>();
@@ -1509,9 +1509,7 @@ class CollectionSync<T> implements TabCollection<T> {
     const stopFollower = this.stopTap;
     this.stopTap = stop;
     stopFollower?.();
-    const waiting = [...this.outbox.values()];
-    this.leaveOutbox(this.seq);
-    for (const batch of waiting) this.capture(this.lastOf(this.group.id, batch));
+    for (const batch of this.outbox.splice(0)) this.capture(this.lastOf(this.group.id, batch));
     // The copy of this tab is now the copy that the other tabs get: a snapshot that waits ends without entries
     this.endSnapshot();
     this.setRole(role);
@@ -1662,7 +1660,8 @@ class CollectionSync<T> implements TabCollection<T> {
 
   /** This method keeps a batch for the next leader. An older write of an id leaves the outbox when a newer one comes. */
   private enterOutbox(batch: SentBatch<T>): void {
-    if (batch.changes.some((change) => change.type === "clear")) this.leaveOutbox(batch.seq);
+    if (batch.changes.some((change) => change.type === "clear")) this.outbox = [];
+    if (this.outbox.length === 0) this.outboxOf.clear();
     const again = new Map<number, Set<string>>();
     for (const change of batch.changes) {
       if (change.type === "clear") continue;
@@ -1670,22 +1669,15 @@ class CollectionSync<T> implements TabCollection<T> {
       if (older !== undefined && older !== batch.seq) again.set(older, (again.get(older) ?? new Set()).add(change.id));
       this.outboxOf.set(change.id, batch.seq);
     }
-    for (const [seq, ids] of again) {
-      const older = this.outbox.get(seq)!;
-      const changes = older.changes.filter((change) => change.type === "clear" || !ids.has(change.id));
-      if (changes.length > 0) this.outbox.set(seq, { ...older, changes });
-      else this.outbox.delete(seq);
+    if (again.size > 0) {
+      this.outbox = this.outbox.flatMap((older) => {
+        const ids = again.get(older.seq);
+        if (!ids) return [older];
+        const changes = older.changes.filter((change) => change.type === "clear" || !ids.has(change.id));
+        return changes.length > 0 ? [{ ...older, changes }] : [];
+      });
     }
-    this.outbox.set(batch.seq, batch);
-  }
-
-  /** This method removes the batches up to `seq` from the outbox. */
-  private leaveOutbox(seq: number): void {
-    for (const [number, batch] of this.outbox) {
-      if (number > seq) break;
-      this.outbox.delete(number);
-      for (const change of batch.changes) if (change.type !== "clear" && this.outboxOf.get(change.id) === number) this.outboxOf.delete(change.id);
-    }
+    this.outbox.push(batch);
   }
 
   /** An own batch for the other tabs, with its time and the numbers of the batches that this tab had. */
@@ -1699,7 +1691,7 @@ class CollectionSync<T> implements TabCollection<T> {
 
   /** This method tells the leader the batches of this tab that no leader acknowledged. */
   private hello(): void {
-    this.post({ v: PROTOCOL, type: "hello", from: this.group.id, seq: this.seq, pending: [...this.outbox.values()] });
+    this.post({ v: PROTOCOL, type: "hello", from: this.group.id, seq: this.seq, pending: this.outbox });
   }
 
   /** @returns False when the message did not go out */
@@ -1726,7 +1718,7 @@ class CollectionSync<T> implements TabCollection<T> {
         this.onLeader(message.from, true);
         break;
       case "ack":
-        if (message.to === this.group.id) this.leaveOutbox(message.seq);
+        if (message.to === this.group.id) this.outbox = this.outbox.filter((batch) => batch.seq > message.seq);
         break;
       case "status":
         this.onLeaderStatus(message.from, message.seq, message.status);
