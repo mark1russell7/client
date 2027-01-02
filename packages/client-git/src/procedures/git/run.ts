@@ -100,6 +100,9 @@ export function gitFailure(args: readonly string[], result: GitTryResult, timeou
  * exit code, a signal that aborts, an output past the limit and a start error are fields of the result. The caller reads
  * `success` and `exitCode`. For example, `git merge-base --is-ancestor a b` gives 1 for "no", and that is no fault.
  *
+ * git takes no optional lock (`GIT_OPTIONAL_LOCKS=0`): `git status` and `git diff` do not refresh the index file, so a read
+ * writes nothing.
+ *
  * The rules of a root and of a capability apply as for `git()`: a refused command still throws, because it is a rule and no
  * result of git. A command of a call runs in a span of `runCommand` (name `git <subcommand>`, attribute `process.exit.code`).
  *
@@ -120,7 +123,8 @@ export async function gitTry(args: string[], options: GitRunOptions = {}): Promi
     signal: options.signal,
     input: options.input,
     encoding: options.encoding,
-    env: command.env,
+    // git status and git diff write the index as a side work. Then a read procedure writes, and it takes the lock of the index
+    env: { ...command.env, GIT_OPTIONAL_LOCKS: "0" },
     timeout: options.timeout,
     maxOutputBytes: GIT_MAX_BUFFER,
     isAnswer: options.isAnswer,

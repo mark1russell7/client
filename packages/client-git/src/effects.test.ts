@@ -5,6 +5,7 @@
  */
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Effects } from "@procedures/client";
@@ -113,6 +114,24 @@ function snapshot(): Record<string, string> {
   result["#head"] = readFileSync(join(repo, ".git", "HEAD"), "utf8");
   result["#config"] = readFileSync(join(repo, ".git", "config"), "utf8");
   result["#origin"] = git(origin, "for-each-ref", "--format=%(refname) %(objectname)");
+  return result;
+}
+
+/**
+ * The hash of each file in the git folders: the index, the refs, the logs and the objects. A procedure that reads changes
+ * none of them. The snapshot does not have them, because a second call of a write can change the bytes and not the state.
+ */
+function gitFiles(): Record<string, string> {
+  const result: Record<string, string> = {};
+  const visit = (dir: string, inside: boolean): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      const isGit = inside || entry.name === ".git" || entry.name.endsWith(".git");
+      if (entry.isDirectory()) visit(path, isGit);
+      else if (isGit && entry.isFile()) result[relative(base, path).split("\\").join("/")] = createHash("sha256").update(readFileSync(path)).digest("hex");
+    }
+  };
+  visit(base, false);
   return result;
 }
 
@@ -278,10 +297,15 @@ describe("the effects of the git procedures", () => {
       setUp(key);
       const path = key.split(".");
       const before = snapshot();
-      await call(path, effectsInput(key));
+      const input = effectsInput(key);
+      const filesBefore = gitFiles();
+      await call(path, input);
+      const filesAfter = gitFiles();
       const after = snapshot();
-      if (reader) expect(after).toEqual(before);
-      else expect(after).not.toEqual(before);
+      if (reader) {
+        expect(after).toEqual(before);
+        expect(filesAfter).toEqual(filesBefore);
+      } else expect(after).not.toEqual(before);
       if (effects.idempotent) {
         // A second call can fail (the clone folder exists now), but it changes nothing
         await call(path, effectsInput(key)).catch(() => undefined);

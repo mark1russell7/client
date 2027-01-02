@@ -1206,16 +1206,15 @@ await client.exec(["git", "push"], {
 
 ```typescript
 const { value: hasChanges } = await client.exec(["git", "hasChanges"], {});
-if (hasChanges) {
-  await client.exec(["git", "stash", "push"], {
-    message: "Auto-stash before pull",
-  });
-}
+// With only untracked files, `git.stash.push` stashes nothing, and `stashed` is false
+const { stashed } = hasChanges
+  ? await client.exec(["git", "stash", "push"], { message: "Auto-stash before pull" })
+  : { stashed: false };
 
 await client.exec(["git", "pull"], { rebase: true });
 
-const { value: hasStashes } = await client.exec(["git", "stash", "list"], {});
-if (hasStashes.count > 0) {
+// Pop only the stash of this example, not an older one
+if (stashed) {
   await client.exec(["git", "stash", "pop"], {});
 }
 ```
@@ -1251,14 +1250,16 @@ const clone = await client.exec(["git", "clone"], {
   dest: "./my-repo",
 });
 
-// Set remote
+// Set remote: `cwd` is the folder of the clone. Without it, the call changes the repository of the process
 await client.exec(["git", "remote", "set"], {
+  cwd: clone.path,
   name: "upstream",
   url: "https://github.com/original/repo.git",
 });
 
 // Fetch from upstream
 await client.exec(["git", "fetch"], {
+  cwd: clone.path,
   remote: "upstream",
   prune: true,
 });
