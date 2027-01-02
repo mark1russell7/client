@@ -283,6 +283,7 @@ export interface SdkOpenrpcOutput {
   openrpc: string;
   info: { title: string; version: string; description?: string | undefined };
   methods: Array<Record<string, unknown>>;
+  components?: { schemas: Record<string, Record<string, unknown>> } | undefined;
 }
 
 export const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput> = z.object({
@@ -297,6 +298,10 @@ export const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput> = z.object({
   methods: z
     .array(z.record(z.string(), z.unknown()))
     .describe("One method for each procedure, in the order of the names: params, result, x-path and x-effects"),
+  components: z
+    .object({ schemas: z.record(z.string(), z.record(z.string(), z.unknown())).describe("The definitions of the schemas, by name") })
+    .optional()
+    .describe("The definitions that the references of the methods point to"),
 }) as z.ZodType<SdkOpenrpcOutput>;
 
 // =============================================================================

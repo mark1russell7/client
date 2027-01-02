@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { Client, ProcedureRegistry, describeRegistry, registerModules } from "@procedures/client/browser";
+import { dangling } from "../../test/references.js";
+import { toOpenRpc } from "../openrpc.js";
 import { generateExportsManifest, type ExportsOverlay } from "../generate.js";
 import { exportsModule } from "./load.js";
 import { stubTransport } from "../../test/harness.js";
@@ -33,24 +35,6 @@ function inputOf(name: string, property: string): Record<string, unknown> {
 }
 function exemptionOf(name: string): string | undefined {
   return manifest.exempt.find((exemption) => exemption.name === name)?.detail;
-}
-
-/** The references of a JSON document that point to nothing. A reference starts at the nearest record with `$defs`, or at the document. */
-function dangling(document: unknown): string[] {
-  const missing: string[] = [];
-  const visit = (node: unknown, root: unknown): void => {
-    if (node === null || typeof node !== "object") return;
-    const base = !Array.isArray(node) && "$defs" in node ? node : root;
-    const ref = (node as Record<string, unknown>)["$ref"];
-    if (typeof ref === "string" && ref.startsWith("#")) {
-      // path-check: the steps of a JSON Pointer, not a procedure path
-      const target = ref.split("/").slice(1).reduce<unknown>((at, step) => (at as Record<string, unknown> | undefined)?.[step], ref.startsWith("#/components/") ? document : base);
-      if (target === undefined) missing.push(ref);
-    }
-    for (const value of Object.values(node)) visit(value, base);
-  };
-  visit(document, document);
-  return missing;
 }
 
 describe("a definition that fails", () => {
@@ -189,6 +173,9 @@ describe("the text of a function input", () => {
     const described = await describeRegistry(registry);
     expect(JSON.stringify(described)).toContain("#/$defs/Gamma");
     for (const entry of described.procedures) expect([entry.key, dangling(entry.input), dangling(entry.output)]).toEqual([entry.key, [], []]);
+    const document = toOpenRpc(described);
+    expect(JSON.stringify(document)).toContain("#/components/schemas/");
+    expect(dangling({ document })).toEqual([]);
   });
 });
 

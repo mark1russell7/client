@@ -19,7 +19,7 @@ import { isCallLike, walk, type IRNode, type Pointer } from "./ir.js";
 import { isStringPath, withDefinitions, type ProcedureFacts } from "./facts.js";
 import { findDefinitions } from "./normalize.js";
 import { baseFacts, checkProgram, type CheckOptions, type MustEffects } from "./program.js";
-import type { Diagnostic } from "./diagnostics.js";
+import { refusalReasonOf, type Diagnostic, type DiagnosticCode } from "./diagnostics.js";
 
 /** The kind of a call: a call of a procedure, a control-flow call or a dynamic call. */
 export type CallKind = "call" | "control" | "dynamic";
@@ -38,11 +38,14 @@ export interface CallExplanation {
   readonly known: boolean;
   /** True when the host has the procedure and its expose rule lets a program call it. */
   readonly exposed: boolean;
-  /** True when the capability permits the call (`explainInvocation()` of the client). */
+  /**
+   * True when the host and the capability permit the call, and the calls that it runs. `explainInvocation()` of the
+   * client and the check give the answer.
+   */
   readonly permitted: boolean;
   /** The reason of a refusal, or `not-found` for a path without a procedure. */
   readonly reason?: CapabilityRefusalReason | "not-found" | undefined;
-  /** The answer of `explainInvocation()` in words. */
+  /** The answer of `explainInvocation()` in words, or the message of the check for a refusal that only the check finds. */
   readonly message: string;
 }
 
@@ -85,6 +88,18 @@ function kindOf(node: IRNode): CallKind {
   return node.kind === "call" ? "call" : node.kind === "dynamic" ? "dynamic" : "control";
 }
 
+/** The codes of the errors that refuse a call and not its input. */
+const REFUSALS: ReadonlySet<DiagnosticCode> = new Set<DiagnosticCode>(["capability-refused", "effects-unknown", "not-exposed"]);
+
+/** The first refusal of the check at each place of the program. */
+function refusalsOf(diagnostics: readonly Diagnostic[]): Map<Pointer, Diagnostic> {
+  const refusals = new Map<Pointer, Diagnostic>();
+  for (const diagnostic of diagnostics) {
+    if (diagnostic.severity === "error" && REFUSALS.has(diagnostic.code) && !refusals.has(diagnostic.pointer)) refusals.set(diagnostic.pointer, diagnostic);
+  }
+  return refusals;
+}
+
 /** A list in words: "a", "a and b", "a, b and c". */
 function listText(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
@@ -95,9 +110,13 @@ function count(value: number, noun: string): string {
   return `${value} ${noun}${value === 1 ? "" : "s"}`;
 }
 
+function placeText(pointer: Pointer): string {
+  return pointer === "" ? "the root" : pointer;
+}
+
 /** Each call of a list with its place, at most three, and the number of the others. */
 function callsText(calls: readonly CallExplanation[]): string {
-  const shown = calls.slice(0, 3).map((call) => `${call.key} at ${call.pointer === "" ? "the root" : call.pointer}`);
+  const shown = calls.slice(0, 3).map((call) => `${call.key} at ${placeText(call.pointer)}`);
   return calls.length > 3 ? `${shown.join(", ")} and ${calls.length - 3} more` : listText(shown);
 }
 
@@ -135,8 +154,9 @@ function summaryOf(explanation: Omit<ProgramExplanation, "summary">): string {
   if (unknown.length > 0) sentences.push(`The host has no procedure for ${count(unknown.length, "call")}: ${callsText(unknown)}.`);
   const hidden = calls.filter((call) => call.known && !call.exposed);
   if (hidden.length > 0) sentences.push(`The host does not expose ${count(hidden.length, "call")}: ${callsText(hidden)}.`);
-  const refused = calls.filter((call) => call.known && !call.permitted);
+  const refused = calls.filter((call) => call.known && call.exposed && !call.permitted);
   if (refused.length > 0) sentences.push(`The capability refuses ${count(refused.length, "call")}: ${callsText(refused)}.`);
+  const first = diagnostics.find((diagnostic) => diagnostic.severity === "error");
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length;
   sentences.push(
@@ -144,6 +164,7 @@ function summaryOf(explanation: Omit<ProgramExplanation, "summary">): string {
       ? "The check found no error, so the host can start the program."
       : `The check found ${count(errors, "error")}, so the host does not start the program.`,
   );
+  if (first !== undefined) sentences.push(`The first error is ${first.code} at ${placeText(first.pointer)}: ${first.message}`);
   if (warnings > 0) sentences.push(`The check also found ${count(warnings, "warning")}.`);
   return sentences.join(" ");
 }
@@ -159,12 +180,16 @@ export function explainProgram(program: unknown, options: CheckOptions): Program
   const capability = withoutDeadline(options.capability);
   const registry = registryOf(facts);
   const calls: CallExplanation[] = [];
+  const refusals = refusalsOf(result.diagnostics);
   const visit = (node: IRNode): void => {
     if (!isCallLike(node)) return;
     const path = node.path;
     if (isStringPath(path) && path.length > 0 && path.every((segment) => segment.length > 0)) {
       const entry = facts.entry(path);
       const answer = explainInvocation(path, capability, registry);
+      // The check also refuses a call for what its program runs, and for the expose rule
+      const refusal = answer.permitted ? refusals.get(node.pointer) : undefined;
+      const reason = refusal === undefined ? answer.reason : refusalReasonOf(refusal);
       calls.push({
         key: node.key,
         path: [...path],
@@ -173,9 +198,9 @@ export function explainProgram(program: unknown, options: CheckOptions): Program
         ...(entry?.effects ? { effects: entry.effects } : {}),
         known: entry !== undefined,
         exposed: entry !== undefined && facts.exposed(path),
-        permitted: answer.permitted,
-        ...(answer.reason !== undefined ? { reason: answer.reason } : {}),
-        message: answer.message,
+        permitted: answer.permitted && refusal === undefined,
+        ...(reason !== undefined ? { reason } : {}),
+        message: refusal?.message ?? answer.message,
       });
     }
     // The program that a dynamic call runs, when the compiler can see it (client.eval of a literal path)

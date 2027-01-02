@@ -65,6 +65,17 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
     if (node.kind === "dynamic" && node.model) walk(node.model, visit);
     const path = node.path;
     if (!isStringPath(path) || path.length === 0 || path.some((segment) => segment.length === 0)) return;
+    // The expose rule comes first, as in the interpreter: a hidden path and a path that does not exist give the same
+    // answer. The effects and the input of a hidden procedure stay unknown to the caller.
+    if (!facts.exposed(path)) {
+      diagnostics.push({
+        severity: "error",
+        code: "not-exposed",
+        message: `The host does not expose ${node.key}. A program runs its calls through data-driven procedures, and they can call only exposed procedures.`,
+        pointer: node.pointer,
+      });
+      return;
+    }
     const entry = facts.entry(path);
     if (!entry) {
       diagnostics.push({
@@ -74,14 +85,6 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
         pointer: node.pointer,
       });
       return;
-    }
-    if (!facts.exposed(path)) {
-      diagnostics.push({
-        severity: "error",
-        code: "not-exposed",
-        message: `The host does not expose ${node.key}. A program runs its calls through data-driven procedures, and they can call only exposed procedures.`,
-        pointer: node.pointer,
-      });
     }
     if (capability) {
       const refusal = capabilityRefusal(asProcedure(path, entry.effects), capability);

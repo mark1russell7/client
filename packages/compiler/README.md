@@ -30,7 +30,7 @@ The interpreter of `@procedures/client` finds a problem only when it arrives at 
 | `unknown-name` | error | A `$ref` reads a name that no scope has. |
 | `use-before-definition` | error | A `$ref` reads the `$name` of a later step of the chain. |
 | `unknown-procedure` | error | No procedure has the path, or the host does not expose it in its manifest. |
-| `not-exposed` | error | The registry has the procedure, but the expose rule of the host refuses it. |
+| `not-exposed` | error | The expose rule of the host refuses the path. The check does not tell if the registry has it. |
 | `capability-refused` | error | The capability refuses the call: its effects, or a destructive procedure. |
 | `effects-unknown` | error with a capability that limits effects, else info | The compiler cannot see what a call runs (`dag.traverse`, a defined body that the manifest does not show). The check fails closed. |
 | `input-schema` | error | A literal part of an input does not agree with the JSON Schema of the procedure. |
@@ -164,7 +164,7 @@ console.log(explanation.summary);
 
 - `effects` and `mustEffects`: the effects of the check.
 - `calls`: each call in the order of the tree, with its key, path, pointer and kind (`call`, `control` or `dynamic`).
-- For each call: the declared `effects`, `known`, `exposed`, and `permitted`, `reason` and `message` under the capability.
+- For each call: the declared `effects`, `known`, `exposed`, and `permitted`, `reason` and `message` under the capability. A call is not permitted when the check refuses what it runs.
 - `diagnostics`: the problems of the check.
 - `summary`: the same information in short sentences. An application can show it to a user before the program starts.
 
@@ -183,6 +183,7 @@ const source = toTypeScriptSdk(manifest);
 - The name of the method is the key of the procedure. `x-path` is the path.
 - The one parameter `input` has the input schema. The result `output` has the output schema.
 - `x-effects` has the declared effects. `x-data-driven` marks a procedure that operates its input as a program.
+- `components.schemas` has the definitions of the schemas. Its names come from the method, `input` or `output`, and the definition. Each `$ref` starts at the document.
 - The keys have a fixed order, and the methods are in the order of their names. Thus one manifest always gives the same text.
 
 `toTypeScriptSdk()` gives the source of a TypeScript module without imports:
@@ -480,6 +481,7 @@ const getItem: ApiOperation = {
 
 const built = buildApiRequest(getItem, { id: "a-1" }, { example: { token } });
 if (built.ok) {
+  // The request has `redirect: "manual"`, so the credential goes to the origin of the document only.
   const response = await fetch(built.request.url, built.request);
   const read = extractApiResponse(getItem, { status: response.status, text: await response.text(), headers: response.headers });
 }
@@ -489,10 +491,13 @@ if (built.ok) {
 - The validator of `@cfworker/json-schema` checks each schema. The `$schema` of a schema sets the draft: 4, 7, 2019-09 or 2020-12 (the default). Each error gives the JSON Pointer of its place and its cause. For `anyOf` and `oneOf`, the error tells how many branches fit.
 - The authentication names a credential binding. Its record is the name `credential`. The errors of a credential that does not fit its schema give only the paths, not the values.
 - A term that gives `#N/A`, for example a reference to an absent optional input, leaves out its field. A form, a query and a header take a text, a finite number or a truth value.
-- The path is a slash and segments of RFC 3986, with no dot segment. A header value has no control character. The builder refuses each other value.
+- The builder reads the input and the credential as JSON. A property with the value `undefined` is absent.
+- The path is a slash and segments of RFC 3986, with no dot segment. The text `%2e` is also a dot. A header value has no control character. The builder refuses each other value.
+- The request has the field `redirect: "manual"`. With `fetch`, a redirect is then an answer outside the success range, and no credential goes to another origin.
 - `extractApiResponse(operation, response)` does not throw. A status outside the success range gives the kind of the first status rule that holds it. The kinds are `server`, `rate-limited`, `auth` and `refused`, and the fetch adds `network` and `timeout`.
-- The message and the code of an error answer come from terms of the error envelope. The retry rule gives the wait from the header `Retry-After`.
+- The message and the code of an error answer come from terms of the error envelope. This is also true for a response with the body `none`. The retry rule gives the wait from the header `Retry-After`.
 - A success body that is not JSON, or does not fit the response schema, gives a failure of the kind `server`. Each field has a decoder: `text`, `integer`, `count`, `number`, `bool`, `date` or `any`.
+- The decoder `date` reads the forms of RFC 3339 and RFC 2822, and a day with no time. A time with no offset from UTC makes the field absent, because its value depends on the host.
 - `apiOperationIssues(operation)` gives the problems of the structure of a document. Both functions throw for a document with a problem.
 - `apiOperationEffects(operation)`, from the root entry, gives the effects of a procedure that sends the request. The origin is a literal of the document, so the effect names it: `network:api.example.com`. A host can then permit one API and refuse each other origin.
 
@@ -516,6 +521,7 @@ const sdk = await client.exec(["sdk", "typescript"], {});
 - `program.compile` gives the source text, not the closure code.
 - `sdk.openrpc` and `sdk.typescript` describe the registry of the caller, as `procedure.manifest` does. The input `namespace` selects one namespace.
 - The six procedures read the registry and obey the expose rule of the host. They change nothing.
+- A hidden procedure and a path that does not exist get the same answer, without the effects and the input of the hidden procedure.
 - The MCP server of `@procedures/mcp-dev-tools` gives the `program.*` procedures as tools. The namespace `sdk` is not a tool namespace.
 - `createRegistry(compilerModule)` gives them without the global registry.
 

@@ -771,6 +771,9 @@ export interface OpenRpcDocument {
         readonly description?: string | undefined;
     };
     readonly methods: OpenRpcMethod[];
+    readonly components?: {
+        readonly schemas: Record<string, Record<string, unknown>>;
+    } | undefined;
 }
 
 ### .#OpenRpcMethod
@@ -1016,6 +1019,9 @@ export interface SdkOpenrpcOutput {
         description?: string | undefined;
     };
     methods: Array<Record<string, unknown>>;
+    components?: {
+        schemas: Record<string, Record<string, unknown>>;
+    } | undefined;
 }
 
 ### .#SdkOpenrpcOutputSchema
@@ -1329,6 +1335,7 @@ export interface ApiRequest {
     readonly method: ApiMethod;
     readonly headers: Readonly<Record<string, string>>;
     readonly body?: string;
+    readonly redirect?: "manual";
 }
 
 ### ./api#ApiRequestSpec

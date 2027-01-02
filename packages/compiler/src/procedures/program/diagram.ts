@@ -5,9 +5,10 @@
  * flow and the names. No call of the program starts.
  */
 
-import { PROCEDURE_REGISTRY, type ProcedureContext } from "@procedures/client/browser";
+import type { ProcedureContext } from "@procedures/client/browser";
 import { diagramProgram } from "../../mermaid.js";
 import type { ProgramDiagramInput, ProgramDiagramOutput } from "../../types.js";
+import { hostOf } from "./host.js";
 import { programOf } from "./program-input.js";
 
 /**
@@ -16,9 +17,7 @@ import { programOf } from "./program-input.js";
  */
 export async function programDiagram(input: ProgramDiagramInput, ctx?: ProcedureContext): Promise<ProgramDiagramOutput> {
   const result = diagramProgram(programOf(input.program), {
-    registry: ctx?.registry ?? PROCEDURE_REGISTRY,
-    expose: ctx?.expose,
-    capability: ctx?.capability,
+    ...hostOf(ctx),
     mode: input.mode,
     direction: input.direction,
   });

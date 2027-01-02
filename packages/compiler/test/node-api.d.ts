@@ -55,6 +55,11 @@ declare class AbortController {
 /** The globals of Node.js that the tests of `src/api.ts` use. */
 declare function btoa(data: string): string;
 
+declare class URL {
+  constructor(url: string);
+  readonly pathname: string;
+}
+
 declare class URLSearchParams {
   constructor(init?: string);
   get(name: string): string | null;

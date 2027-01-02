@@ -5,11 +5,12 @@
  * effects. No call of the program starts.
  */
 
-import { PROCEDURE_REGISTRY, type ProcedureContext } from "@procedures/client/browser";
+import type { ProcedureContext } from "@procedures/client/browser";
 import { checkProgram } from "../../program.js";
 import { toCapability, type ProgramCheckInput, type ProgramCheckOutput } from "../../types.js";
 import { programOf } from "./program-input.js";
 import { effectsOutput } from "./effects-output.js";
+import { hostOf } from "./host.js";
 
 /**
  * This function checks a program against the registry and the expose rule of the host. The
@@ -17,9 +18,8 @@ import { effectsOutput } from "./effects-output.js";
  */
 export async function programCheck(input: ProgramCheckInput, ctx?: ProcedureContext): Promise<ProgramCheckOutput> {
   const result = checkProgram(programOf(input.program), {
-    registry: ctx?.registry ?? PROCEDURE_REGISTRY,
-    expose: ctx?.expose,
-    capability: input.capability ? toCapability(input.capability) : ctx?.capability,
+    ...hostOf(ctx),
+    ...(input.capability ? { capability: toCapability(input.capability) } : {}),
     mode: input.mode,
   });
   return {

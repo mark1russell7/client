@@ -123,6 +123,7 @@ describe("buildApiRequest", () => {
           "content-type": "application/x-www-form-urlencoded",
         },
         body: "To=%2B999000006&Body=Hello&From=%2B999000001&ValidityPeriod=61",
+        redirect: "manual",
       },
     });
     if (built.ok) expect(Object.keys(built.request.headers)).toEqual(["authorization", "accept", "content-type"]);
@@ -201,7 +202,7 @@ describe("buildApiRequest", () => {
     };
     expect(buildApiRequest(list, {}, { main: { token: "tok" } })).toEqual({
       ok: true,
-      request: { url: "https://api.texts.example:8443/v1/texts?to=%2B1&to=%2B2&all=true", method: "GET", headers: { authorization: "Bearer tok" } },
+      request: { url: "https://api.texts.example:8443/v1/texts?to=%2B1&to=%2B2&all=true", method: "GET", headers: { authorization: "Bearer tok" }, redirect: "manual" },
     });
     const keyed: ApiOperation = { ...list, service: { ...list.service, auth: { scheme: "header", secret: "main", header: "x-api-key", value: ref("credential", "token") } } };
     expect(buildApiRequest(keyed, { page: 2 }, { main: { token: "tok" } })).toMatchObject({ ok: true, request: { url: "https://api.texts.example:8443/v1/texts?to=%2B1&to=%2B2&page=2&all=true", headers: { "x-api-key": "tok" } } });
@@ -222,6 +223,49 @@ describe("buildApiRequest", () => {
     const built = buildApiRequest(create, { title: "T", tag: "b" });
     expect(built.ok && built.request.headers["content-type"]).toBe("application/json");
     expect(built.ok && built.request.body).toBe('{"title":"T","tags":["a","b"],"parent":null,"__proto__":1}');
+  });
+
+  it("refuses a dot segment in each form that a URL reads as one", () => {
+    const item: ApiOperation = {
+      format: "api-operation/1",
+      service: { origin: "https://api.texts.example" },
+      input: true,
+      request: { method: "GET", path: op("concat", "/v1/items/", ref("input", "id")) },
+      response: { fields: [] },
+    };
+    for (const id of ["..", ".", "%2e%2e", "%2E%2e", ".%2e", "%2E.", "%2e", "%2e%2e/%2E%2E/admin", "a/../b"]) {
+      expect(buildApiRequest(item, { id }), id).toMatchObject({ ok: false, kind: "operation", errors: [expect.stringContaining("dot segment")] });
+    }
+    for (const id of ["a.b", "...", "%2e%2e%2e", "a%2eb", "%252e%252e"]) {
+      const built = buildApiRequest(item, { id });
+      expect(built.ok && new URL(built.request.url).pathname, id).toBe(`/v1/items/${id}`);
+    }
+  });
+
+  it("gives no request whose URL has another path (property)", () => {
+    const item: ApiOperation = { format: "api-operation/1", service: { origin: "https://api.texts.example" }, input: true, request: { method: "GET", path: op("concat", "/v1/", ref("input", "id")) }, response: { fields: [] } };
+    const part = fc.constantFrom(".", "%2e", "%2E", "/", "a", "%2f", "%5c", ";", "%");
+    fc.assert(
+      fc.property(fc.array(part, { maxLength: 8 }), (parts) => {
+        const built = buildApiRequest(item, { id: parts.join("") });
+        return !built.ok || new URL(built.request.url).pathname === `/v1/${parts.join("")}`;
+      }),
+      { seed: 40_402, numRuns: 500 },
+    );
+  });
+
+  it("reads the input and the credential as JSON: an undefined property is absent, and no value is a failure", () => {
+    expect(buildApiRequest(SEND, { ...TEXT, validityMs: undefined }, { texts: { ...CREDENTIALS.texts, keySid: undefined } })).toEqual(buildApiRequest(SEND, TEXT, CREDENTIALS));
+    const loop: Record<string, unknown> = {};
+    loop["loop"] = loop;
+    for (const input of [undefined, () => 1, { big: 1n }, loop]) {
+      expect(buildApiRequest(SEND, input, CREDENTIALS)).toEqual({ ok: false, kind: "input", errors: ["The input is not JSON."] });
+    }
+    expect(buildApiRequest(SEND, TEXT, { texts: loop })).toEqual({ ok: false, kind: "credential", errors: ["The credential texts is not JSON."] });
+  });
+
+  it("refuses a response schema for a response with no body", () => {
+    expect(apiOperationIssues({ ...SEND, response: { body: "none", schema: { type: "object" }, fields: [] } })).toEqual(["A response with the body none has no schema."]);
   });
 
   it("throws for a document with a problem of its structure, and apiOperationIssues lists the problems", () => {
@@ -297,5 +341,35 @@ describe("extractApiResponse", () => {
     const bare: ApiOperation = { format: "api-operation/1", service: { origin: "https://api.texts.example" }, input: true, request: { method: "DELETE", path: "/v1/x" }, response: { ok: [204, 204], body: "none", fields: [["done", true]] } };
     expect(extractApiResponse(bare, answer(204, ""))).toEqual({ ok: true, done: true });
     expect(extractApiResponse(bare, answer(200, "{}"))).toEqual({ ok: false, kind: "server", status: 200, errors: ["The service gave HTTP 200."] });
+  });
+
+  it("reads the message and the code of an error answer when a success has no body", () => {
+    const remove: ApiOperation = { ...SEND, response: { ok: [204, 204], body: "none", fields: [] } };
+    expect(extractApiResponse(remove, answer(409, { message: "The item is locked.", code: 7 }))).toEqual({ ok: false, kind: "refused", status: 409, errors: ["The item is locked."], code: 7 });
+    expect(extractApiResponse(remove, answer(409, "<html>"))).toEqual({ ok: false, kind: "refused", status: 409, errors: ["The service refused the request with HTTP 409."] });
+  });
+
+  it("reads a date of RFC 3339 or RFC 2822 only, the same on each host", () => {
+    const dated: ApiOperation = { ...SEND, response: { fields: [["at", ref("body", "at"), "date"]] } };
+    const at = (text: unknown): unknown => {
+      const read = extractApiResponse(dated, answer(200, { at: text }));
+      return read.ok ? read["at"] : read;
+    };
+    for (const [text, iso] of [
+      ["2026-11-18T05:00:00Z", "2026-11-18T05:00:00.000Z"],
+      ["2026-11-18T05:00:00.25+01:30", "2026-11-18T03:30:00.250Z"],
+      ["2026-11-18 05:00:00-0800", "2026-11-18T13:00:00.000Z"],
+      ["2026-11-18T05:00Z", "2026-11-18T05:00:00.000Z"],
+      ["2026-11-18", "2026-11-18T00:00:00.000Z"],
+      ["2028-02-29", "2028-02-29T00:00:00.000Z"],
+      ["Wed, 18 Nov 2026 05:00:00 +0000", "2026-11-18T05:00:00.000Z"],
+      ["18 Nov 2026 05:00 GMT", "2026-11-18T05:00:00.000Z"],
+      ["Wed, 1 Jul 2026 05:00:00 EDT", "2026-07-01T09:00:00.000Z"],
+    ] as const) {
+      expect(at(text), text).toBe(Date.parse(iso));
+    }
+    for (const text of ["Item 5", "1", "foo 12", "2026-02-31", "2027-02-29", "2026-13-01", "12/11/2026", "2026-01-01T00:00:00", "18 Nov 2026 05:00:00", "31 Jun 2026 05:00:00 GMT", "2026-01-01T25:00:00Z", "abc", "", 5]) {
+      expect(at(text), String(text)).toBeUndefined();
+    }
   });
 });

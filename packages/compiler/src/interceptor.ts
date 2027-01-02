@@ -31,15 +31,15 @@ import {
   isDataDriven,
   pathToKey,
   type AnyProcedure,
-  type CapabilityRefusalReason,
   type Interceptor,
   type Invocation,
   type InvocationErrorCode,
   type ProcedurePath,
 } from "@procedures/client/browser";
-import { registryFacts, type ProcedureFacts, type RegistryLike } from "./facts.js";
+import { registryFacts, withDefinitions, type ProcedureFacts, type RegistryLike } from "./facts.js";
+import { findDefinitions } from "./normalize.js";
 import { checkProgram, type CheckResult } from "./program.js";
-import type { Diagnostic } from "./diagnostics.js";
+import { refusalReasonOf, type Diagnostic } from "./diagnostics.js";
 
 /** A registry that tells when its procedures change, so the interceptor can make its facts again. */
 export interface ObservableRegistry extends RegistryLike {
@@ -71,15 +71,6 @@ function codeOf(diagnostic: Diagnostic): InvocationErrorCode {
     default:
       return "VALIDATION_ERROR";
   }
-}
-
-const REASONS: readonly CapabilityRefusalReason[] = ["effects-undeclared", "effects-exceeded", "clearance", "deadline"];
-
-/** The reason of a `FORBIDDEN` refusal: the diagnostic names it in its message. */
-function reasonOf(diagnostic: Diagnostic): CapabilityRefusalReason | undefined {
-  if (diagnostic.code === "effects-unknown") return "effects-undeclared";
-  if (diagnostic.code !== "capability-refused") return undefined;
-  return REASONS.find((reason) => diagnostic.message.includes(`(${reason})`));
 }
 
 /**
@@ -121,13 +112,15 @@ export function programCheckInterceptor(options: ProgramCheckOptions): Intercept
       const aggregation = (invocation.input as { aggregation?: unknown } | null | undefined)?.aggregation;
       if (aggregation === undefined) return next();
       facts ??= registryFacts(options.registry, { expose: options.expose });
-      const body = checkProgram(aggregation, { facts, expose: options.expose, mode: "body" });
+      // The body can call the procedure that the call defines, so its path is known in the body
+      const defined = withDefinitions(facts, findDefinitions({ $proc: invocation.path, input: invocation.input }));
+      const body = checkProgram(aggregation, { facts: defined, expose: options.expose, mode: "body" });
       options.onCheck?.(invocation, body);
       // A nested definition is a part of a program that the check examined already
       const refused = invocation.depth === 0 ? body.diagnostics.filter(refuses) : [];
       if (refused.length > 0) {
         const placed = refused.map((diagnostic) => ({ ...diagnostic, pointer: `/input/aggregation${diagnostic.pointer}` }));
-        throw new InvocationError(codeOf(placed[0]!), messageOf(placed), invocation.path, reasonOf(placed[0]!));
+        throw new InvocationError(codeOf(placed[0]!), messageOf(placed), invocation.path, refusalReasonOf(placed[0]!));
       }
       const effects = effectsValue(body.effects);
       return effects ? next({ metadata: { ...invocation.metadata, [INFERRED_EFFECTS_METADATA_KEY]: effects } }) : next();
@@ -142,7 +135,7 @@ export function programCheckInterceptor(options: ProgramCheckOptions): Intercept
     const refused = result.diagnostics.filter(refuses);
     if (refused.length > 0) {
       const first = refused[0]!;
-      throw new InvocationError(codeOf(first), messageOf(refused), invocation.path, reasonOf(first));
+      throw new InvocationError(codeOf(first), messageOf(refused), invocation.path, refusalReasonOf(first));
     }
     return next();
   };

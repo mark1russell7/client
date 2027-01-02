@@ -17,7 +17,8 @@ const IDEMPOTENT: ReadonlySet<ApiMethod> = new Set<ApiMethod>(["PUT", "DELETE"])
  * reads the origin and changes nothing. Each other method also changes the origin. It says nothing
  * about `destructive`, so the default of a write applies: the call can delete or overwrite data.
  *
- * The caller must refuse a redirect to a different origin. The declaration does not include it.
+ * The request of `buildApiRequest` tells `fetch` to follow no redirect. A caller that sends the request in another way must
+ * refuse a redirect to a different origin, because the declaration does not include it.
  */
 export function apiOperationEffects(operation: Pick<ApiOperation, "service" | "request">): Effects {
   const origin = networkResource(operation.service.origin);
