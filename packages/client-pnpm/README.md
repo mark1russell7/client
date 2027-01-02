@@ -389,6 +389,9 @@ console.log(`Platform: ${store.platform}`);
 - Each pnpm procedure has the same effects, also a procedure that only reads. Before each command, pnpm installs the config dependencies of the project and loads its `.pnpmfile.cjs`. It can also start the pnpm that `packageManager` names. A host without `process` refuses each pnpm procedure.
 - The result of pnpm has `exitCode`, `stdout`, `stderr`, `success` and `duration`. A failed command does not throw.
 - A stopped command has `success: false` and the cause, for example `timedOut`, `aborted` or `signal`.
+- `pnpm.run` gives each word of `args` to the script, with no `--` before them.
+- A package, a script, a program and a path must have text. Without this rule, `pnpm add` with an empty name has no end.
+- The commands have no time limit of their own. Give `timeout` for a command that must end.
 - `pnpm.exec` puts `--` before the program. pnpm reads no option after it, and no shell reads the arguments.
 - `pnpm.outdated` gives `success: true` for exit code 1 when the output is JSON and nothing stopped pnpm. pnpm exits with 1 when a package is outdated.
 - `pnpm.pack` runs the `prepack`, `prepare` and `postpack` scripts of the package. With `dryRun`, pnpm writes no tarball.
@@ -844,9 +847,9 @@ Pass arguments to pnpm scripts:
 ```typescript
 await client.exec(["pnpm", "run"], {
   script: "test",
-  args: ["--", "--coverage", "--watch"],
+  args: ["--coverage", "--watch"],
 });
-// Runs: pnpm run test -- --coverage --watch
+// Runs: pnpm run test --coverage --watch
 ```
 
 ### Version Specifiers

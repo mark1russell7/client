@@ -65,7 +65,27 @@ describe("--filter and --recursive", () => {
 
     shell = fakeShell();
     await pnpmRun({ ...selection, script: "build", args: ["--watch"] }, shell.ctx);
-    expect(shell.args()).toEqual([...before, "run", "build", "--", "--watch"]);
+    expect(shell.args()).toEqual([...before, "run", "build", "--watch"]);
+  });
+
+  it("refuse a name with no text before pnpm starts: pnpm add with an empty name does not end", async () => {
+    for (const packages of [[""], ["zod", " "]]) {
+      const shell = fakeShell();
+      await expect(pnpmAdd({ packages }, shell.ctx)).rejects.toThrow("no text");
+      expect(shell.calls).toEqual([]);
+    }
+    const registry = createRegistry(pnpmModule);
+    const inputs: [string, object][] = [
+      ["install", { packages: [""] }],
+      ["add", { packages: [""] }],
+      ["remove", { packages: [" "] }],
+      ["update", { packages: [""] }],
+      ["why", { packages: [""] }],
+      ["link", { path: "" }],
+      ["run", { script: "" }],
+      ["exec", { command: "" }],
+    ];
+    for (const [name, input] of inputs) await expect(invokePath(["pnpm", name], input, { registry }), name).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("keep a selector that starts with - or ! as the value of --filter", async () => {
@@ -203,6 +223,21 @@ describe("the module", () => {
     await expect(invokePath(["pnpm", "list"], { depth: -1 }, { registry })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     await expect(invokePath(["pnpm", "run"], { script: "x", filter: "app" }, { registry })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
+
+  it("gives each argument to the script with the real pnpm, and no word of its own", async () => {
+    const project = mkdtempSync(join(tmpdir(), "pnpm-run-"));
+    try {
+      writeFileSync(join(project, "package.json"), JSON.stringify({ name: "fixture", version: "1.0.0", scripts: { show: "node show.cjs" } }));
+      writeFileSync(join(project, "show.cjs"), "console.log(JSON.stringify(process.argv.slice(2)));\n");
+      const registry = createRegistry(pnpmModule);
+      const input = { cwd: project, timeout: 60_000, script: "show", args: ["--coverage", "a b"] };
+      const result = await outputValue(await invokePath<PnpmJsonOutput>(["pnpm", "run"], input, { registry }), ["pnpm", "run"]);
+      expect(result.success, result.stderr).toBe(true);
+      expect(result.stdout.trim().split("\n").at(-1)).toBe('["--coverage","a b"]');
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 90_000);
 
   it("runs the real pnpm list in an empty project", async () => {
     const project = mkdtempSync(join(tmpdir(), "pnpm-list-"));

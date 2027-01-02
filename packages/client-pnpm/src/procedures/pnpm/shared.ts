@@ -24,8 +24,12 @@ import { jobLeaseOf, type ProcedureContext } from "@procedures/client";
 import { defineCliTool, execPathProgram, findInPath, nodeScript, parseJsonDocument, type CliProgram, type CliTool } from "@procedures/shell/cli";
 import type { PnpmCommandOutput, PnpmJsonOutput } from "../../types.js";
 
-/** A value that pnpm reads as an argument (a package, a script, a path): it must not start with "-". */
+/**
+ * A value that pnpm reads as an argument (a package, a script, a path). It must not start with "-",
+ * and it must have text: `pnpm add ""` of pnpm 12 runs with no output and no end.
+ */
 export function pnpmArg(name: string, value: string): string {
+  if (value.trim() === "") throw new Error(`Invalid ${name}: it has no text`);
   return pnpm.arg(name, value);
 }
 

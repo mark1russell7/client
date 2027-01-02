@@ -24,6 +24,9 @@ export interface PnpmJsonOutput extends PnpmCommandOutput {
 // The selection of the workspace packages (roadmap R41)
 // =============================================================================
 
+/** A package, a script, a program or a path: a text that is not empty and not only spaces. */
+const NAME = z.string().regex(/\S/, "Give a text that is not empty");
+
 /** `--filter=<selector>` for each selector: pnpm runs the command in the packages that match. */
 const FILTER = z
   .array(z.string())
@@ -52,7 +55,7 @@ export const PnpmInstallInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Packages to install. If not provided, installs from package.json */
-  packages: z.array(z.string()).optional().describe("Packages to install. If not provided, installs from package.json"),
+  packages: z.array(NAME).optional().describe("Packages to install. If not provided, installs from package.json"),
   /** Save as dev dependency */
   dev: z.boolean().optional().describe("Save as dev dependency"),
   /** Use frozen lockfile (--frozen-lockfile) */
@@ -91,7 +94,7 @@ export const PnpmAddInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Packages to add */
-  packages: z.array(z.string()).describe("Packages to add"),
+  packages: z.array(NAME).describe("Packages to add"),
   /** Save as dev dependency */
   dev: z.boolean().optional().describe("Save as dev dependency"),
   /** Install globally */
@@ -119,7 +122,7 @@ export const PnpmRemoveInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Packages to remove */
-  packages: z.array(z.string()).describe("Packages to remove"),
+  packages: z.array(NAME).describe("Packages to remove"),
   /** Remove from global */
   global: z.boolean().optional().describe("Remove from global"),
   filter: FILTER,
@@ -143,7 +146,7 @@ export const PnpmLinkInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Path to package to link. If not provided, links current directory globally */
-  path: z.string().optional().describe("Path to package to link. If not provided, links current directory globally"),
+  path: NAME.optional().describe("Path to package to link. If not provided, links current directory globally"),
   /** Link globally */
   global: z.boolean().optional().describe("Link globally"),
   /** Working directory */
@@ -167,7 +170,7 @@ export const PnpmRunInputSchema: z.ZodObject<{
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   /** Script name to run */
-  script: z.string().describe("Script name to run"),
+  script: NAME.describe("Script name to run"),
   /** Additional arguments to pass to the script */
   args: z.array(z.string()).optional().describe("Additional arguments to pass to the script"),
   filter: FILTER,
@@ -229,7 +232,7 @@ export const PnpmExecInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  command: z.string().describe("The program, for example tsc or eslint. pnpm finds it in node_modules/.bin"),
+  command: NAME.describe("The program, for example tsc or eslint. pnpm finds it in node_modules/.bin"),
   args: z.array(z.string()).optional().describe("The arguments of the program. No shell reads them"),
   filter: FILTER,
   recursive: RECURSIVE,
@@ -257,7 +260,7 @@ export const PnpmListInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  packages: z.array(z.string()).optional().describe("List only these packages (names or patterns)"),
+  packages: z.array(NAME).optional().describe("List only these packages (names or patterns)"),
   depth: z.number().int().min(0).optional().describe("The depth of the dependency tree (default: 0, the direct dependencies)"),
   prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
   dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
@@ -287,7 +290,7 @@ export const PnpmWhyInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  packages: z.array(z.string()).min(1).describe("The packages (names or patterns)"),
+  packages: z.array(NAME).min(1).describe("The packages (names or patterns)"),
   depth: z.number().int().min(0).optional().describe("The depth of the dependency tree"),
   prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
   dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
@@ -316,7 +319,7 @@ export const PnpmOutdatedInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  packages: z.array(z.string()).optional().describe("Examine only these packages (names or patterns)"),
+  packages: z.array(NAME).optional().describe("Examine only these packages (names or patterns)"),
   prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
   dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
   filter: FILTER,
@@ -345,7 +348,7 @@ export const PnpmUpdateInputSchema: z.ZodObject<{
   cwd: z.ZodOptional<z.ZodString>;
   timeout: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
-  packages: z.array(z.string()).optional().describe("Update only these packages (names or patterns). Default: all"),
+  packages: z.array(NAME).optional().describe("Update only these packages (names or patterns). Default: all"),
   latest: z.boolean().optional().describe("Update to the latest versions, also out of the ranges of package.json (--latest)"),
   prod: z.boolean().optional().describe("Only the dependencies, not the dev dependencies (--prod)"),
   dev: z.boolean().optional().describe("Only the dev dependencies (--dev)"),
