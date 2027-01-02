@@ -99,7 +99,7 @@ export function imageSamplesExchange(points: readonly ImagePoint[], userAgent: s
  *
  * @throws Error when the field has a different value, for example the list of an image with many bands.
  */
-function numberOf(field: unknown, name: string): number | null {
+function sampleNumber(field: unknown, name: string): number | null {
   const value = numberIn(field);
   if (value !== undefined) return value;
   const empty = field === undefined || field === null || (typeof field === "string" && /^\s*(?:nodata|nan)?\s*$/i.test(field)) || Number.isNaN(field);
@@ -122,7 +122,7 @@ export function imageSamples(answer: unknown, points: readonly ImagePoint[]): Im
     if (!isRecord(sample)) throw new Error("The answer of the image service has a sample that is not an object");
     const id = sample["locationId"];
     // With returnFirstValueOnly, the service gives one sample for each point. Keep the first.
-    if (typeof id === "number" && Number.isInteger(id) && !byLocation.has(id)) byLocation.set(id, { value: numberOf(sample["value"], "value"), resolution: numberOf(sample["resolution"], "resolution") });
+    if (typeof id === "number" && Number.isInteger(id) && !byLocation.has(id)) byLocation.set(id, { value: sampleNumber(sample["value"], "value"), resolution: sampleNumber(sample["resolution"], "resolution") });
   }
   return points.map(({ lon, lat }, index) => ({ lon, lat, value: byLocation.get(index)?.value ?? null, resolution: byLocation.get(index)?.resolution ?? null }));
 }

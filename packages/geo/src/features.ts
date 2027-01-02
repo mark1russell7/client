@@ -288,7 +288,7 @@ export function joinRings(lines: readonly (readonly Position[])[]): { rings: Pos
 }
 
 /** This function gives a point in a closed ring: the middle of the first part of a line of latitude that is in the ring. */
-function pointInRing(ring: readonly Position[]): Position {
+function innerPointOf(ring: readonly Position[]): Position {
   const lats = [...new Set(ring.map((position) => position[1]!))].sort((a, b) => a - b);
   const lat = lats.length < 2 ? lats[0]! : (lats[0]! + lats[1]!) / 2;
   const crossings: number[] = [];
@@ -311,7 +311,7 @@ function isRingInside(inner: readonly Position[], outer: readonly Position[]): b
     const location = locatePoint({ lat: lat!, lon: lon! }, polygon);
     if (location !== "boundary") return location === "inside";
   }
-  const [lon, lat] = pointInRing(inner);
+  const [lon, lat] = innerPointOf(inner);
   return locatePoint({ lat: lat!, lon: lon! }, polygon) !== "outside";
 }
 
