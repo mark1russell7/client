@@ -88,6 +88,7 @@ import { optionalMs, realClock, type Cancel, type Clock, type Duration } from "@
 import { backoffDelay, type Backoff } from "@mark1russell7/service/backoff";
 import { HybridStorage, type HybridStorageOptions, type LocalCopyStorage } from "./hybrid.js";
 import type { SyncError, SyncStatus } from "./types.js";
+import { outboxDepth, tabDroppedOlder, tabElected, tabError, tabLeaderless, tabSetupFailed } from "../signals.js";
 
 /** The signal that stops a lock request that waits. The `AbortSignal` of a browser fits it. */
 export interface TabAbortSignalLike {
@@ -776,6 +777,8 @@ class GroupEngine {
   private abortRequest: (() => void) | undefined;
   /** The release of the lock */
   private releaseLock: (() => void) | undefined;
+  /** The time since which this tab knows no leader, or undefined while it knows one */
+  private leaderlessSince: number | undefined;
 
   constructor(options: EngineOptions) {
     this.id = randomId();
@@ -785,7 +788,10 @@ class GroupEngine {
     this.backoff = options.backoff;
     this.clock = options.clock;
     this.random = options.random;
-    this.onError = options.onError;
+    this.onError = (error) => {
+      tabError(error);
+      options.onError(error);
+    };
     this.roleListeners = new StorageListeners<TabRole>(this.onError);
   }
 
@@ -806,6 +812,7 @@ class GroupEngine {
   /** This method opens the channel and asks for the lock, or starts the single mode. */
   start(locksOption: TabLockManagerLike | null | undefined, channelOption: TabChannelFactory | null | undefined): void {
     this.started = true;
+    this.leaderlessSince = this.clock.now();
     const locks = locksOption === undefined ? globalLocks() : (locksOption ?? undefined);
     const openChannel = channelOption === undefined ? globalChannelFactory() : (channelOption ?? undefined);
     if (!locks || !openChannel) {
@@ -912,6 +919,8 @@ class GroupEngine {
         // A lock after close(): the tab releases it at once
         if (this.closed) return;
         this.abortRequest = undefined;
+        // The old leader is gone: no tab leads until this tab ends its setup
+        this.leaderlessSince ??= this.clock.now();
         if (await this.lead()) {
           // close() ends the hold. A group whose collections all failed after the start ends it too.
           await held;
@@ -992,6 +1001,7 @@ class GroupEngine {
   /** This method ends the lease of the lock. A collection that waits for its next try stops its wait: the next lease tries it. */
   private stepDown(): void {
     this.lease = undefined;
+    this.leaderlessSince ??= this.clock.now();
     for (const member of this.members.values()) member.stopRetry();
   }
 
@@ -1020,7 +1030,18 @@ class GroupEngine {
   private setRole(role: TabRole): void {
     if (this.currentRole === role) return;
     this.currentRole = role;
+    if (role === "leader" || role === "single") {
+      tabElected(role);
+      this.foundLeader(role);
+    }
     this.roleListeners.emit(role);
+  }
+
+  /** This method ends the time without a leader: this tab leads, or another tab told that it leads. */
+  private foundLeader(role: "leader" | "single" | "follower"): void {
+    if (this.leaderlessSince === undefined) return;
+    tabLeaderless(this.clock.now() - this.leaderlessSince, role);
+    this.leaderlessSince = undefined;
   }
 
   private stopChannel(): void {
@@ -1041,6 +1062,7 @@ class GroupEngine {
 
   private receive(data: unknown): void {
     if (this.closed || !isTabMessage<unknown>(data) || data.from === this.id) return;
+    if (!this.lease && isSignOfLeader(data)) this.foundLeader("follower");
     if (this.legacy) {
       for (const member of this.members.values()) member.receive(data);
       return;
@@ -1116,6 +1138,8 @@ class CollectionSync<T> implements TabCollection<T> {
   private seq = 0;
   /** The batches of this tab that no leader acknowledged, the oldest first */
   private outbox: SentBatch<T>[] = [];
+  /** The part of this collection in the gauge of the outboxes */
+  private readonly noteOutbox = outboxDepth.share();
   /** The number of the last batch of each other tab that this tab copied */
   private readonly seen = new Map<string, number>();
   /** The number of the last batch of each other tab that the local copy of this tab holds (roadmap CLI-66) */
@@ -1228,6 +1252,7 @@ class CollectionSync<T> implements TabCollection<T> {
     this.stopStatus?.();
     this.stopStatus = undefined;
     this.setRole("closed");
+    this.noteOutbox(0);
     const candidate = this.candidate;
     this.candidate = undefined;
     candidate?.stop();
@@ -1389,6 +1414,7 @@ class CollectionSync<T> implements TabCollection<T> {
   /** This method gives the error of a failed setup to `onError`, and keeps it for the status of the failure. */
   private setupFailed(error: unknown): void {
     this.setupError = error;
+    tabSetupFailed(error);
     this.group.onError(error);
   }
 
@@ -1434,6 +1460,7 @@ class CollectionSync<T> implements TabCollection<T> {
     this.stopTap = stop;
     stopFollower?.();
     for (const batch of this.outbox.splice(0)) this.capture(this.lastOf(this.group.id, batch));
+    this.noteOutbox(0);
     // The copy of this tab is now the copy that the other tabs get: a snapshot that waits ends without entries
     this.endSnapshot();
     this.setRole(role);
@@ -1562,6 +1589,7 @@ class CollectionSync<T> implements TabCollection<T> {
     this.observers.emit(changes);
     const sent = this.post({ v: PROTOCOL, type: "changes", from: this.group.id, ...batch });
     if (keep && (sent || !this.group.hasChannel)) this.outbox.push(batch);
+    this.noteOutbox(this.outbox.length);
   }
 
   /** An own batch for the other tabs, with its time and the numbers of the batches that this tab had. */
@@ -1603,6 +1631,7 @@ class CollectionSync<T> implements TabCollection<T> {
         break;
       case "ack":
         if (message.to === this.group.id) this.outbox = this.outbox.filter((batch) => batch.seq > message.seq);
+        this.noteOutbox(this.outbox.length);
         break;
       case "status":
         this.onLeaderStatus(message.from, message.seq, message.status);
@@ -1684,6 +1713,11 @@ class CollectionSync<T> implements TabCollection<T> {
       .then(async () => {
         if (this.closed) return;
         const changes = batch.settles ? await this.missingOf(batch.changes) : this.withoutOlder(from, batch);
+        // The observers already have a newer write of these ids
+        if (!batch.settles) {
+          const kept = new Set(changes);
+          tabDroppedOlder(batch.changes.filter((change) => !kept.has(change)).length);
+        }
         if (!this.shared) await this.write(changes);
         this.applied.set(from, Math.max(this.applied.get(from) ?? 0, batch.seq));
         if (!this.shared) this.noteWriter(from, batch);
@@ -2178,6 +2212,12 @@ function globalChannelFactory(): TabChannelFactory | undefined {
 function globalAbortController(): (new () => { readonly signal: TabAbortSignalLike; abort(): void }) | undefined {
   const Controller = (globalThis as { AbortController?: new () => { readonly signal: TabAbortSignalLike; abort(): void } }).AbortController;
   return typeof Controller === "function" ? Controller : undefined;
+}
+
+/** True for a message that only the leader of a collection sends. The status of a failed setup is not one. */
+function isSignOfLeader(message: TabMessage<unknown>): boolean {
+  if (message.type === "status") return message.status.error?.operation !== "load";
+  return message.type === "leader" || message.type === "ack" || message.type === "snapshot";
 }
 
 function isSeq(value: unknown): value is number {

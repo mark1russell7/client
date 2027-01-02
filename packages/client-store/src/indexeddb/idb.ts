@@ -6,6 +6,8 @@
  * this module reads a global value when it loads: Node can import it.
  */
 
+import { databaseClosed, databaseFailed, observeTransaction } from "../signals.js";
+
 // The event handlers take `any`: the DOM handlers take their own event types, and a parameter of
 // the type `unknown` does not accept them.
 
@@ -34,6 +36,8 @@ export interface IdbDatabaseLike {
   transaction(names: string | string[], mode?: "readonly" | "readwrite"): IdbTransactionLike;
   close(): void;
   onversionchange: ((event: any) => void) | null;
+  /** The browser closed the connection itself, for example after a person removed the data of the site. */
+  onclose?: ((event: any) => void) | null;
 }
 
 /** A transaction. */
@@ -170,11 +174,22 @@ export class IdbConnection {
    * after the transaction commits, so a write is durable when the promise resolves. An error of a
    * request, a throw of the work and a call of `fail` abort the transaction: each request is undone.
    */
-  async transaction<R>(mode: "readonly" | "readwrite", names: readonly string[], work: IdbWork<R>): Promise<R> {
-    const db = await this.open();
-    return new Promise<R>((resolve, reject) => {
+  transaction<R>(mode: "readonly" | "readwrite", names: readonly string[], work: IdbWork<R>): Promise<R> {
+    return observeTransaction(mode, async () => this.run(await this.open(), mode, names, work));
+  }
+
+  /** This method runs the work of `transaction()` on an open database. */
+  private run<R>(db: IdbDatabaseLike, mode: "readonly" | "readwrite", names: readonly string[], work: IdbWork<R>): Promise<R> {
+    return new Promise<R>((resolve, rejectWith) => {
       let transaction: IdbTransactionLike | undefined;
       let failure: { readonly error: unknown } | undefined;
+      let failed = false;
+      // A call of `fail` is a check of the work that refuses, for example a precondition. Each other error is a failure of the database.
+      const reject = (error: unknown): void => {
+        if (!failed && failure === undefined) databaseFailed("transaction", error);
+        failed = true;
+        rejectWith(error);
+      };
       const abort = (): void => {
         try {
           transaction?.abort();
@@ -193,6 +208,7 @@ export class IdbConnection {
         transaction = db.transaction(names.length === 1 ? names[0]! : [...names], mode);
         read = work(transaction, fail);
       } catch (error) {
+        databaseFailed("transaction", error);
         // A request that the work made before the throw does not commit
         fail(error);
         return;
@@ -229,7 +245,8 @@ export class IdbConnection {
     if (!this.connection) {
       const connection = this.connect();
       this.connection = connection;
-      connection.catch(() => {
+      connection.catch((error: unknown) => {
+        databaseFailed("open", error);
         if (this.connection === connection) this.connection = undefined;
       });
     }
@@ -276,6 +293,12 @@ export class IdbConnection {
         db.onversionchange = () => {
           db.close();
           this.connection = undefined;
+          databaseClosed("version-change");
+        };
+        // The closed connection refuses each transaction: the next operation opens the database again
+        db.onclose = () => {
+          this.connection = undefined;
+          databaseClosed("browser");
         };
         resolve(db);
       };

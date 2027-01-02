@@ -208,6 +208,7 @@ Notes:
 - `observe()` tells each write of this storage before the write resolves. It does not tell the writes of another tab.
 - With the option `versionOf`, a write can expect the version of the current item. The test and the write are one transaction.
 - The storage checks each record that it reads. A record of another application or of another version is an error.
+- The browser can close a connection, for example when the user removes the data of the site. The next operation opens the database again.
 - The contract suite of `@procedures/collections/testing` tests the storage, and a `HybridStorage` with the storage as its local copy.
 - `InMemoryStorage` of `@procedures/collections` is the fallback for a browser without IndexedDB.
 
@@ -385,6 +386,7 @@ With `versionOf`, the push of a queued write sends its base version as the expec
 - When each id of the queued write is such an echo, the write leaves the queue with no further send. Thus a subscriber of the remote gets no second change event (roadmap O69).
 - When only some ids of a batch are echoes, the batch does not leave the queue. The policy decides for the other ids, as before.
 - An id without a known base version gets no expected version. Its queued write wins, as before.
+- The storage keeps the newest 1000 deletes that the remote confirmed. After that, a deleted id is an id without a known base version.
 - The remote must test the precondition: an `ApiStorage` of the collection procedures over a storage with the same `versionOf`. A remote that cannot test it refuses each push.
 
 ### The base value of a three-way merge
@@ -470,6 +472,8 @@ const stop = users.onStatus((status) => {
 - A delta whose `since` is the cursor of the storage applies without a read of the remote.
 - A gap, a lost event, a new subscription or another delta makes the storage pull the changes since its cursor.
 - A delta that comes during a pull applies after the pull. Thus a pull does not erase a change that came during it.
+- A pull reads and writes the local copy in batches of 1000 items at most. Thus an observer gets one batch for many changed items.
+- An item with a queued write goes alone, because the conflict policy decides for it.
 - In `write-through` mode, a pull or a delta does not write over an own write that waits for the remote. After the write, the storage reads the id again, and the rules of a pull decide.
 - With `versionOf`, the storage keeps the versions of its own writes until their echoes come. The echo of an older own write does not write over a newer local write.
 - An older own write can reach the remote after a newer one. When the echo of the newer write does not come, the storage reads the id again.
@@ -728,6 +732,28 @@ A snapshot for a new tab (roadmap CLI-66):
 
 `ProcedureServer.stop()` closes each storage one time and removes the storages from the server. A closed storage rejects each operation. Before the server starts again, give it new storages with `useStorage()`.
 
+### The telemetry
+
+The sync engine, the coordinator of the tabs and the IndexedDB stores use the API of OpenTelemetry. With no SDK in the program, the calls do nothing. The scope is `@procedures/store`.
+
+| Signal | Name | Content |
+| --- | --- | --- |
+| Span | `store.sync.push`, `store.sync.pull`, `store.sync.apply` | One sync, with the counts `procedure.store.sync.sent`, `.changed`, `.deleted` and `.conflicts`. |
+| Span | `indexeddb readonly`, `indexeddb readwrite` | One transaction of an IndexedDB store. |
+| Histogram | `procedure.store.sync.duration` | The seconds of each push, pull and apply. |
+| Histogram | `db.client.operation.duration` | The seconds of each transaction of an IndexedDB store. |
+| Histogram | `procedure.store.tab.leaderless.duration` | The seconds in which a tab knew no leader, with the role that it then has. |
+| Up-down counter | `procedure.store.queue.depth` | The local writes that wait for the remote, over all open storages. |
+| Up-down counter | `procedure.store.tab.outbox.depth` | The batches of a tab that no leader acknowledged. |
+| Counter | `procedure.store.sync.conflicts`, `.dropped`, `.overlaps` | The conflicts, the dropped local writes with their reason, and the overlaps of the merges. |
+| Counter | `procedure.store.tab.elections`, `.failed_setups` | The tabs that started to run the sync, and the setups that failed. |
+| Counter | `procedure.store.tab.older_changes` | The late changes of another tab that a newer write replaced. |
+
+- In the sync, a failure, a dropped write, a new leader and an error of the coordinator give a log record.
+- In IndexedDB, a failed transaction and a closed connection give a log record.
+- A sync that fails again and again gives one log record for each type of error, until a sync succeeds.
+- An error gives only its `error.type`. No signal holds its message, an id, a value or the name of a collection.
+
 ### The mode of a synced registry
 
 `createSyncedRegistry({ type: "hybrid", client, mode })` takes the first mode. `setMode()` of the registry changes the mode of its storage.
@@ -744,7 +770,7 @@ The entry `@procedures/store/browser` has the parts of the store that run in a b
 - `TabGroup`: one leader tab does the sync of many collections, with one lock and one channel.
 - All of `@procedures/store/indexeddb`: `IndexedDbStorage`, the IndexedDB stores and their fallbacks in memory.
 
-No module of the entry imports a module of Node. The modules import `@procedures/client/browser` and not the root of the client, because the root imports `http` and `ws`. The test `src/browser.test.ts` examines the imports of each module of the entry. The entry is in `client.browser` of `package.json`, so the CI check of the browser entries (`scripts/check-browser-entries.ts`) bundles it for a browser too.
+No module of the entry imports a module of Node. The modules import `@procedures/client/browser` and not the root of the client, because the root imports `http` and `ws`. The telemetry uses `@opentelemetry/api` and `@mark1russell7/otel-ts/log`, which a browser can load. The test `src/browser.test.ts` examines the imports of each module of the entry. The entry is in `client.browser` of `package.json`, so the CI check of the browser entries (`scripts/check-browser-entries.ts`) bundles it for a browser too.
 
 The entry does not have these parts:
 
