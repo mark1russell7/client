@@ -6,6 +6,7 @@
  * - `isPolite()` gives the role of each side from the two peer ids. The two sides always agree, and exactly one side is polite.
  * - A connection that loses its path does not find a new one: it needs an ICE restart. `onConnectionState()`, `restartDue()` and
  *   `onRemoteOffer()` tell when. The impolite side starts first, so a restart has no collision in most cases.
+ * - A lost offer or a lost answer leaves a connection in the state `new`, with no event. `onNewWait()` tells when a side makes a new offer.
  * - The functions here only decide. The entry `/browser` does each step on an `RTCPeerConnection`.
  * This module has no browser and no Node import.
  */
@@ -49,7 +50,7 @@ export function offerEnded(state: NegotiationState): NegotiationState {
 
 /**
  * The decision for a description from the other side.
- * - `ignore`: the impolite side ignores an offer in a collision.
+ * - `ignore`: the impolite side ignores an offer in a collision. Each side ignores an answer when it has no open offer.
  * - `accept`: set the remote description. When `answer` is true, then make an answer and send it.
  */
 export type DescriptionDecision = { readonly action: "ignore" } | { readonly action: "accept"; readonly answer: boolean };
@@ -64,6 +65,8 @@ export function onDescription(
   signaling: SignalingState,
   description: Pick<SessionDescription, "type">,
 ): { readonly state: NegotiationState; readonly decision: DescriptionDecision } {
+  // After a second offer, two answers can come. The first one ends the offer, and the browser refuses the second one.
+  if (description.type === "answer" && signaling === "stable") return { state, decision: { action: "ignore" } };
   const readyForOffer = !state.makingOffer && (signaling === "stable" || state.settingRemoteAnswer);
   const collision = description.type === "offer" && !readyForOffer;
   const ignoreOffer = !polite && collision;
@@ -87,11 +90,42 @@ export function onCandidateError(state: NegotiationState): "swallow" | "raise" {
   return state.ignoreOffer ? "swallow" : "raise";
 }
 
+/** The time in the state `new` after which the impolite side makes a new offer, in milliseconds. The wait repeats while the state is `new`. */
+export const NEW_WAIT = 5_000;
+
+/** What one side knows of its connection at the end of a wait in the state `new`. */
+export interface NewConnection {
+  readonly connection: string;
+  readonly signaling: SignalingState;
+  /** True when the connection has a local description. */
+  readonly described: boolean;
+  /** True while the relay does not have each signal of this side. */
+  readonly sending: boolean;
+}
+
+/**
+ * This function decides what to do for a connection at the end of `newWait()`.
+ * - `stop`: the connection left the state `new`.
+ * - `wait`: wait again. A signal of this side is on its way, or this side makes an answer.
+ * - `offer`: the offer or its answer is lost. Make an offer again. It has the same ICE names, so a late answer to the first offer is good too.
+ * - `restart`: the offer and the answer are set, and no check of a path started. Restart ICE, so new candidates go to the member.
+ */
+export function onNewWait({ connection, signaling, described, sending }: NewConnection): "stop" | "wait" | "offer" | "restart" {
+  if (connection !== "new" || signaling === "closed") return "stop";
+  if (sending || signaling === "have-remote-offer") return "wait";
+  return signaling === "stable" && described ? "restart" : "offer";
+}
+
 /** The wait after the state `disconnected`, in milliseconds. A connection can leave this state alone, for example after a short loss of packets. */
 export const DISCONNECTED_WAIT = 1_000;
 
-/** The polite side waits this time more than the impolite side before each restart, in milliseconds. */
+/** The polite side waits this time more than the impolite side before each restart and each new offer, in milliseconds. */
 export const POLITE_RESTART_WAIT = 2_000;
+
+/** This function gives the wait of one side in the state `new`, in milliseconds. The polite side waits longer, so the two new offers have no collision. */
+export function newWait(polite: boolean): number {
+  return NEW_WAIT + (polite ? POLITE_RESTART_WAIT : 0);
+}
 
 /** The waits after a restart before the next restart, in milliseconds. The last wait repeats while the member is in the call. */
 export const RESTART_WAITS: readonly number[] = [5_000, 8_000];

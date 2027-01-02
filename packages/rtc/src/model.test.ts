@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NEW_NEGOTIATION, isPolite, offerEnded, offerStarted, onCandidateError, onDescription, remoteAnswerSet } from "./negotiation.js";
+import { NEW_NEGOTIATION, NEW_WAIT, POLITE_RESTART_WAIT, isPolite, newWait, offerEnded, offerStarted, onCandidateError, onDescription, onNewWait, remoteAnswerSet } from "./negotiation.js";
 import { applyEvent, applyEvents, joinView } from "./room.js";
 import { MAX_SDP_CHARS, decodeBody, decodeCandidate, decodeDescription, decodeEvent, decodeMember, isPeerId, type RoomMember } from "./signal.js";
 
@@ -75,6 +75,23 @@ describe("perfect negotiation", () => {
     const polite = onDescription(offerEnded(making), true, "have-local-offer", { type: "offer" });
     expect(polite.decision).toEqual({ action: "accept", answer: true });
     expect(onCandidateError(polite.state)).toBe("raise");
+  });
+
+  it("ignores an answer with no open offer, and keeps the state", () => {
+    for (const polite of [true, false]) expect(onDescription(NEW_NEGOTIATION, polite, "stable", { type: "answer" })).toEqual({ state: NEW_NEGOTIATION, decision: { action: "ignore" } });
+  });
+
+  it("decides what a connection does at the end of a wait in the state `new`", () => {
+    const lost = { connection: "new", signaling: "have-local-offer", described: true, sending: false } as const;
+    expect(onNewWait(lost)).toBe("offer");
+    expect(onNewWait({ ...lost, signaling: "stable", described: false })).toBe("offer");
+    expect(onNewWait({ ...lost, signaling: "stable" })).toBe("restart");
+    expect(onNewWait({ ...lost, signaling: "have-remote-offer" })).toBe("wait");
+    expect(onNewWait({ ...lost, sending: true })).toBe("wait");
+    expect(onNewWait({ ...lost, signaling: "closed" })).toBe("stop");
+    for (const connection of ["connecting", "connected", "disconnected", "failed", "closed"]) expect(onNewWait({ ...lost, connection })).toBe("stop");
+    expect(newWait(false)).toBe(NEW_WAIT);
+    expect(newWait(true)).toBe(NEW_WAIT + POLITE_RESTART_WAIT);
   });
 
   it("accepts an answer with no answer back, and marks the set of the remote answer", () => {

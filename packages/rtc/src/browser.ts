@@ -7,6 +7,8 @@
  *   the first connection of a page, Chromium can lose its gathering in a rollback: the connection then stays `new`, with no error.
  * - Each step of a connection runs after the step before it, in the sequence of the signals.
  * - A signal whose relay call fails goes to the relay again after a short wait (`SIGNAL_WAITS`), before the signals after it.
+ * - A signal can get lost with no error. A connection that stays in the state `new` makes a new offer (`NEW_WAIT`). A candidate that
+ *   comes before its offer waits for the next description.
  * - A connection that loses its path, for example at a change of the network, gets an ICE restart (`negotiation.ts`). The tracks and
  *   the streams stay, so the page changes nothing.
  * - The local tracks go to each connection. The remote tracks of each member go to the state, so the page can play them.
@@ -21,11 +23,13 @@ import {
   NEW_NEGOTIATION,
   NO_RESTART,
   isPolite,
+  newWait,
   offerEnded,
   offerStarted,
   onCandidateError,
   onConnectionState,
   onDescription,
+  onNewWait,
   onRemoteOffer,
   remoteAnswerSet,
   restartDue,
@@ -158,6 +162,12 @@ interface Link {
   restart: RestartState;
   /** The end of the wait before a restart. */
   restartWait: Cancel | undefined;
+  /** The end of the wait in the state `new`. */
+  newWait: Cancel | undefined;
+  /** The count of the signals that the relay does not have. */
+  unsent: number;
+  /** The candidates that came before the first description of the member. It is `undefined` after that description is set. */
+  early: IceCandidate[] | undefined;
   /** The last description from the member. A sender whose reply was lost sends the same description again. */
   heard: SessionDescription | undefined;
 }
@@ -217,6 +227,7 @@ export function startCall(options: CallOptions): Call {
     const link = links.get(to);
     if (me === undefined || link === undefined) return;
     const isCurrent = (): boolean => view?.me === me && links.get(to) === link;
+    link.unsent += 1;
     link.sends = link.sends.then(async () => {
       let words: string | undefined;
       for (let failures = 0; isCurrent(); failures += 1) {
@@ -235,6 +246,8 @@ export function startCall(options: CallOptions): Call {
           await pause(SIGNAL_WAITS[Math.min(failures, SIGNAL_WAITS.length - 1)]!);
         }
       }
+    }).finally(() => {
+      link.unsent -= 1;
     });
   };
   const step = (link: Link, run: () => Promise<void>): void => {
@@ -261,28 +274,47 @@ export function startCall(options: CallOptions): Call {
     if (decision.action === "restart") link.pc.restartIce?.();
   };
 
+  /** This function makes an offer and sends it. In the state `have-local-offer`, it takes the place of the open offer. */
+  const offer = (link: Link): void =>
+    step(link, async () => {
+      link.negotiation = offerStarted(link.negotiation);
+      try {
+        await link.pc.setLocalDescription();
+        sendLocal(link);
+      } finally {
+        link.negotiation = offerEnded(link.negotiation);
+      }
+    });
+
+  /** This function starts the wait of a connection in the state `new`. At its end, a lost offer or a lost answer gets a new offer. */
+  const watchNew = (link: Link): void => {
+    const { pc } = link;
+    if (link.newWait !== undefined || pc.connectionState !== "new") return;
+    link.newWait = clock.after(newWait(link.polite), () => {
+      link.newWait = undefined;
+      const decision = onNewWait({ connection: pc.connectionState, signaling: pc.signalingState as SignalingState, described: pc.localDescription !== null, sending: link.unsent > 0 });
+      if (decision === "stop") return;
+      // After a restart, the browser gives the event `negotiationneeded`, and the offer goes to the member.
+      if (decision === "restart" && pc.restartIce !== undefined) pc.restartIce();
+      else if (decision !== "wait") offer(link);
+      watchNew(link);
+    });
+  };
+
   const open = (member: RoomMember): void => {
     const me = view?.me;
     if (me === undefined || links.has(member.peer)) return;
     const pc = connect({ iceServers });
-    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, restart: NO_RESTART, restartWait: undefined, heard: undefined };
+    const link: Link = { member, pc, polite: isPolite(me, member.peer), negotiation: NEW_NEGOTIATION, streams: [], tail: Promise.resolve(), sends: Promise.resolve(), offerWait: undefined, restart: NO_RESTART, restartWait: undefined, newWait: undefined, unsent: 0, early: [], heard: undefined };
     links.set(member.peer, link);
-    const offer = (): void =>
-      step(link, async () => {
-        link.negotiation = offerStarted(link.negotiation);
-        try {
-          await pc.setLocalDescription();
-          sendLocal(link);
-        } finally {
-          link.negotiation = offerEnded(link.negotiation);
-        }
-      });
     // The answer to the first offer has the local tracks too. The browser gives the event again when it needs one more offer.
     pc.onnegotiationneeded = () => {
-      if (!link.polite || link.heard !== undefined) return offer();
+      if (links.get(member.peer) !== link) return;
+      watchNew(link);
+      if (!link.polite || link.heard !== undefined) return offer(link);
       link.offerWait ??= clock.after(OFFER_WAIT, () => {
         link.offerWait = undefined;
-        offer();
+        offer(link);
       });
     };
     pc.onicecandidate = (event) => {
@@ -297,6 +329,10 @@ export function startCall(options: CallOptions): Call {
     pc.onconnectionstatechange = () => {
       // The browser can give an event of a link that is closed. Such an event starts no wait.
       if (links.get(member.peer) === link) restart(link, onConnectionState(link.restart, link.polite, pc.connectionState));
+      if (pc.connectionState !== "new") {
+        link.newWait?.();
+        link.newWait = undefined;
+      }
       tell();
     };
     for (const track of options.local.getTracks()) pc.addTrack(track, options.local);
@@ -310,6 +346,7 @@ export function startCall(options: CallOptions): Call {
     links.delete(peer);
     link.offerWait?.();
     link.restartWait?.();
+    link.newWait?.();
     link.pc.close();
     tell();
   };
@@ -323,10 +360,15 @@ export function startCall(options: CallOptions): Call {
       case "bye":
         return close(from);
       case "description":
-        // A second answer fails in the state `stable`, and a second offer gives a second answer. So a copy does nothing.
-        if (link.heard?.type === body.description.type && link.heard.sdp === body.description.sdp) return;
+        // A copy of an answer does nothing. A copy of an offer gets the same answer again, because the first answer can be lost.
+        if (link.heard?.type === body.description.type && link.heard.sdp === body.description.sdp) {
+          return step(link, async () => {
+            if (body.description.type === "offer" && link.pc.signalingState === "stable" && link.pc.localDescription?.type === "answer") sendLocal(link);
+          });
+        }
         link.heard = body.description;
         link.offerWait?.();
+        watchNew(link);
         return step(link, async () => {
           const decided = onDescription(link.negotiation, link.polite, link.pc.signalingState as SignalingState, body.description);
           link.negotiation = decided.state;
@@ -337,6 +379,10 @@ export function startCall(options: CallOptions): Call {
           } finally {
             link.negotiation = remoteAnswerSet(link.negotiation);
           }
+          const early = link.early ?? [];
+          link.early = undefined;
+          // A candidate of a description that is lost or dropped has an unknown ICE name, and the browser refuses it.
+          for (const candidate of early) await link.pc.addIceCandidate(candidate).catch(() => undefined);
           if (decided.decision.answer) {
             await link.pc.setLocalDescription();
             sendLocal(link);
@@ -344,6 +390,10 @@ export function startCall(options: CallOptions): Call {
         });
       case "candidate":
         return step(link, async () => {
+          if (link.early !== undefined && !link.negotiation.ignoreOffer) {
+            if (body.candidate !== null) link.early.push(body.candidate);
+            return;
+          }
           try {
             await link.pc.addIceCandidate(body.candidate);
           } catch (cause) {
