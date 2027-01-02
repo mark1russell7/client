@@ -11,23 +11,12 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import * as z from "zod";
 import { seedOf } from "@mark1russell7/rigor-generators";
-import { createProcedure, invokePath, outputSchema, outputValue, createRegistry, type AnyProcedure } from "@procedures/client";
+import { invokePath, outputValue, createRegistry } from "@procedures/client";
+import { fakeCli, procedure } from "../test/fakes.js";
 import { PARSE_PROBLEM_CODES, parseCommandLine, parseLeadingGlobals, type ParseProblem } from "./args.js";
 import { createProcedureCli, STANDARD_GLOBAL_FLAGS } from "./cli.js";
-import type { CLIMeta } from "./fields.js";
-import type { Print } from "./format.js";
 import { cliKitModule } from "./module.js";
 import type { CliParseOutput, CommandDescription } from "./types.js";
-
-function procedure(path: string[], schema: z.ZodTypeAny, meta: CLIMeta): AnyProcedure {
-  return createProcedure()
-    .path(path)
-    .input(schema)
-    .output(outputSchema<unknown>())
-    .meta(meta as Record<string, unknown>)
-    .handler(async (input: unknown) => input)
-    .build() as unknown as AnyProcedure;
-}
 
 const greet = procedure(
   ["greet"],
@@ -66,7 +55,7 @@ describe("the problems of a parse", () => {
     expect(recordsOf(["greet", "ada", "bob"])).toEqual([{ code: "EXTRA_ARGUMENTS", flag: undefined, field: undefined }]);
   });
 
-  it("covers each code of the list", () => {
+  it("covers each code of the list that the parse gives", () => {
     const seen = new Set<string>();
     const lines = [
       ["--bogus"],
@@ -81,7 +70,9 @@ describe("the problems of a parse", () => {
     for (const argv of lines) {
       for (const problem of parseCommandLine(argv, commands, options).problems) seen.add(problem.code);
     }
-    expect([...seen].sort()).toEqual([...PARSE_PROBLEM_CODES].sort());
+    // A program gives these codes after the parse: src/run.test.ts has one case for each
+    const later = ["UNKNOWN_COMMAND", "BAD_FORMAT", "BAD_DATA", "INVALID_INPUT"];
+    expect([...seen, ...later].sort()).toEqual([...PARSE_PROBLEM_CODES].sort());
   });
 
   it("keeps the texts of errors: errors is the list of the texts of the records", () => {
@@ -126,21 +117,9 @@ describe("cli.parse gives the records", () => {
 
 describe("a program gets the records", () => {
   it("calls onProblems with the records and the path, then prints the texts", async () => {
-    const err: string[] = [];
-    const print: Print = {
-      info: () => {},
-      success: () => {},
-      warning: (m) => err.push(m),
-      error: (m) => err.push(m),
-      table: () => {},
-      spin: (m) => ({ stop: () => {}, succeed: () => {}, fail: () => {}, text: m }),
-    };
     const got: { problems: readonly ParseProblem[]; path: readonly string[] }[] = [];
-    const program = createProcedureCli({
-      name: "tool",
+    const { program, err } = fakeCli({
       procedures: commands,
-      print,
-      terminal: { stdinIsTTY: false, stdoutIsTTY: false, env: {} },
       onProblems: (problems, path) => got.push({ problems, path }),
     });
     expect(await program.run(["greet", "ada", "--count=many"])).toBe(1);
@@ -149,7 +128,7 @@ describe("a program gets the records", () => {
     expect(got[0]!.problems.map(({ code, flag, field }) => ({ code, flag, field }))).toEqual([
       { code: "BAD_VALUE", flag: "--count", field: "count" },
     ]);
-    expect(err).toEqual([got[0]!.problems[0]!.message]);
+    expect(err).toEqual([got[0]!.problems[0]!.message, "Run 'tool greet --help' for the options."]);
   });
 
   it("does not call onProblems for a good command line", async () => {

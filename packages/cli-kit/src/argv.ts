@@ -7,6 +7,7 @@
  * - The argv starts with the command path. The flags come next, then `--` and the arguments.
  * - Each field is one flag, `--<name>=<text>`. Thus a text that starts with "-" stays a value.
  *   The name is the kebab-case name of the field, when no other field has that name.
+ * - A field of numbers, lists or records that takes null gives the word `null` for null.
  * - A boolean field with the value `true` is `--<name>`. The value `false` is `--<name>=false`.
  * - The text of a value is the first text that the parse converts back to the same value: a
  *   string as it is, a number as its digits, then JSON.
@@ -22,13 +23,13 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { procedureFlags } from "./args.js";
-import { convertValue, toKebab, type CLIMeta, type CommandLike, type FieldType } from "./fields.js";
+import { convertValue, isBooleanType, itemTypeAt, toKebab, type CLIMeta, type CommandLike, type FieldType } from "./fields.js";
 
 /** The kinds of the errors of `commandLineOf()`. */
 export type CommandLineErrorCode =
   /** The input has a field that the command does not declare. */
   | "UNKNOWN_FIELD"
-  /** The name of the field cannot be a flag, because it contains "=". */
+  /** The name of the field cannot be a flag: it contains "=", or it is `__proto__`. */
   | "BAD_NAME"
   /** No text of the value converts back to the same value, by the type of the field. */
   | "NOT_EXACT"
@@ -55,7 +56,7 @@ export interface CommandLineOptions {
   /**
    * True when the program reads a value `@<file>` as the text of the file, as a program of
    * `createProcedureCli()` does. Then a text that starts with "@" goes as "@@<text>", and the
-   * program gets the text. The default is true. `mark` reads no files: give false for it.
+   * program gets the text. The default is true. Give false for a program that reads no files.
    */
   readsFiles?: boolean | undefined;
   /**
@@ -86,6 +87,16 @@ function jsonText(value: unknown): string | undefined {
   }
 }
 
+/** This function gives true when a value holds a number that JSON writes as null: NaN or an infinite number. */
+function losesNumber(value: unknown): boolean {
+  let lost = false;
+  JSON.stringify(value, (_key, one: unknown) => {
+    if (typeof one === "number" && !Number.isFinite(one)) lost = true;
+    return one;
+  });
+  return lost;
+}
+
 /**
  * True when the parse gives the value back: the same value, or a value with the same JSON text.
  * The input of a procedure is JSON, so a field that JSON drops (an `undefined`) is no change.
@@ -93,7 +104,7 @@ function jsonText(value: unknown): string | undefined {
 function sameValue(parsed: unknown, value: unknown): boolean {
   if (isDeepStrictEqual(parsed, value)) return true;
   const text = jsonText(value);
-  return text !== undefined && text === jsonText(parsed);
+  return text !== undefined && text === jsonText(parsed) && !losesNumber(value);
 }
 
 /** The texts to try for a value, in order: the plain text first, then JSON. */
@@ -133,10 +144,24 @@ function exactText(value: unknown, type: FieldType, field: string): string | und
 }
 
 /** The text of a value for a command without fields: a string as it is, any other value as JSON. */
-function looseText(value: unknown): string {
+function looseText(value: unknown, field: string): string {
   if (typeof value === "string") return value;
   if (typeof value === "bigint") return String(value);
-  return jsonText(value) ?? String(value);
+  const text = jsonText(value);
+  if (text === undefined || losesNumber(value)) {
+    throw new CommandLineError("NOT_EXACT", field, `The value of the field "${field}" has no JSON text that gives the same value`);
+  }
+  return text;
+}
+
+/** This function fails for a field whose name cannot be a flag. */
+function checkName(field: string): void {
+  if (field.includes("=")) {
+    throw new CommandLineError("BAD_NAME", field, `The field "${field}" cannot be a flag, because its name contains "="`);
+  }
+  if (field === "__proto__") {
+    throw new CommandLineError("BAD_NAME", field, `The field "${field}" cannot be a flag, because its name is the prototype of an object`);
+  }
 }
 
 /**
@@ -176,7 +201,7 @@ export function commandLineOf(
       if (k === args.length - 1 && type.kind === "array") {
         // The last array field takes the rest: one argument for each item. No item gives no field.
         if (!Array.isArray(value) || value.length === 0) break;
-        texts = value.map((item: unknown) => exactText(item, type.item ?? ANY, field));
+        texts = value.map((item: unknown, place) => exactText(item, itemTypeAt(type, place), field));
       } else {
         texts = [exactText(value, type, field)];
       }
@@ -192,24 +217,20 @@ export function commandLineOf(
     if (!flags.typed) {
       // No types: the name as it is, and the program converts the text
       if (value === null) continue;
-      if (field.includes("=")) {
-        throw new CommandLineError("BAD_NAME", field, `The field "${field}" cannot be a flag, because its name contains "="`);
-      }
-      argv.push(`--${field}=${escape(looseText(value))}`);
+      checkName(field);
+      argv.push(`--${field}=${escape(looseText(value, field))}`);
       continue;
     }
     const spec = flags.long.get(field);
     if (!spec || spec.field !== field) {
       throw new CommandLineError("UNKNOWN_FIELD", field, `The command ${command.path.join(" ")} has no flag for the field "${field}"`);
     }
-    if (field.includes("=")) {
-      throw new CommandLineError("BAD_NAME", field, `The field "${field}" cannot be a flag, because its name contains "="`);
-    }
+    checkName(field);
     // The kebab-case name, when it names this field and no other one
     const kebab = toKebab(field);
     const name = flags.long.get(kebab)?.field === field ? kebab : field;
     const type = spec.type;
-    if (type.kind === "boolean" && value === true) {
+    if (isBooleanType(type) && value === true) {
       argv.push(`--${name}`);
       continue;
     }

@@ -6,6 +6,7 @@
  */
 
 import { jsonSchemaOf, type ProcedureSchema } from "@procedures/client";
+import type { OutputFormat } from "./format.js";
 
 /**
  * CLI metadata that can be attached to procedures via .meta()
@@ -22,7 +23,7 @@ export interface CLIMeta {
   /** The text between the items of an array field in one flag value: { only: "," } reads --only=a,b */
   separators?: Record<string, string>;
   /** Output format hint */
-  output?: "text" | "json" | "table" | "streaming";
+  output?: OutputFormat;
   /** Whether to prompt for missing required fields */
   interactive?: boolean;
 }
@@ -52,6 +53,8 @@ export interface FieldType {
   kind: FieldKind;
   /** The item type of an array */
   item?: FieldType;
+  /** The types of the first items of an array, by their place. `item` is the type of each item after them. */
+  places?: readonly FieldType[];
   /** The value type of a record */
   value?: FieldType;
   /** The member types of a union */
@@ -60,6 +63,28 @@ export interface FieldType {
   values?: readonly string[];
   /** The value of a literal */
   literal?: unknown;
+  /** True when the field also takes null. The word `null` then gives null, except in a field that takes text. */
+  nullable?: boolean;
+  /** True for a date that the schema takes as a `Date`, not as text. */
+  instance?: boolean;
+}
+
+/**
+ * This function gives the value of a key that the record itself has. A name such as `constructor`
+ * is on each object of JavaScript, so a plain read gives a value that nobody put there.
+ */
+export function ownValue<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
+  return record && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/** This function tells whether the value of a type is only true or false. A flag of such a field needs no value. */
+export function isBooleanType(type: FieldType): boolean {
+  return type.kind === "boolean" || (type.kind === "literal" && typeof type.literal === "boolean");
+}
+
+/** This function gives the type of the item at a place of an array. The first place is 0. */
+export function itemTypeAt(type: FieldType, place: number): FieldType {
+  return type.places?.[place] ?? type.item ?? { kind: "any" };
 }
 
 /**
@@ -81,6 +106,7 @@ export interface SchemaFieldInfo {
  * A JSON Schema node, as `jsonSchemaOf()` of the core gives it (draft-07).
  */
 interface JsonNode {
+  $ref?: string;
   type?: string | string[];
   description?: string;
   default?: unknown;
@@ -88,6 +114,8 @@ interface JsonNode {
   const?: unknown;
   format?: string;
   items?: JsonNode | JsonNode[];
+  additionalItems?: boolean | JsonNode;
+  prefixItems?: JsonNode[];
   properties?: Record<string, JsonNode>;
   required?: string[];
   additionalProperties?: boolean | JsonNode;
@@ -107,24 +135,101 @@ function unionMembers(node: JsonNode): JsonNode[] | undefined {
   return members?.filter((member) => !isNull(member));
 }
 
+/** The most nodes that one walk of a schema reads. The type of each node after them is `any`. */
+const WALK_LIMIT = 10_000;
+
+/** The most levels of one type. The type of each node below them is `any`. */
+const DEPTH_LIMIT = 100;
+
 /**
- * The CLI type of a JSON Schema node.
+ * One walk of a schema: its root, for the references, and the nodes that the walk can still read.
+ * `open` has the references around the node, and `depth` is the count of the levels above it.
  */
-function fieldTypeOfJson(node: JsonNode | undefined): FieldType {
-  if (!node || typeof node !== "object") {
+interface SchemaWalk {
+  readonly root: JsonNode;
+  readonly open: Set<string>;
+  left: number;
+  depth: number;
+}
+
+/** This function starts a walk of a schema. */
+function walkOf(root: JsonNode): SchemaWalk {
+  return { root, open: new Set(), left: WALK_LIMIT, depth: 0 };
+}
+
+/**
+ * This function gives the node that a reference names, for example `#/definitions/Color`. The
+ * words next to the reference, for example the description, go over the words of that node. A
+ * reference to no node, to another document or in a circle gives undefined.
+ */
+function resolveRef(node: JsonNode, walk: SchemaWalk): JsonNode | undefined {
+  let current: JsonNode = node;
+  while (current.$ref !== undefined) {
+    if (walk.left-- <= 0 || !current.$ref.startsWith("#")) return undefined;
+    let target: unknown = walk.root;
+    for (const part of current.$ref.slice(1).split("/").slice(1)) {
+      const name = refPart(part);
+      if (!target || typeof target !== "object" || !Object.hasOwn(target, name)) return undefined;
+      target = (target as Record<string, unknown>)[name];
+    }
+    if (!target || typeof target !== "object") return undefined;
+    const { $ref: _, ...words } = current;
+    current = { ...(target as JsonNode), ...words };
+  }
+  return current;
+}
+
+/** This function gives the name in one part of a reference: a JSON Pointer in a URL. */
+function refPart(part: string): string {
+  let text = part;
+  try {
+    text = decodeURIComponent(part);
+  } catch {
+    // A wrong escape names no node in most schemas: the text stays as it is
+  }
+  return text.replaceAll("~1", "/").replaceAll("~0", "~");
+}
+
+/**
+ * The CLI type of a JSON Schema node. A reference gets the type of its node. A schema that holds
+ * itself has no end, so a reference inside its own node gets the type `any`.
+ */
+function fieldTypeOfJson(source: JsonNode | undefined, walk: SchemaWalk): FieldType {
+  if (!source || typeof source !== "object" || walk.left-- <= 0 || walk.depth >= DEPTH_LIMIT) {
     return { kind: "any" };
   }
+  const reference = source.$ref;
+  if (reference !== undefined && walk.open.has(reference)) return { kind: "any" };
+  const node = resolveRef(source, walk);
+  if (!node) return { kind: "any" };
+  if (reference !== undefined) walk.open.add(reference);
+  walk.depth += 1;
+  const type = typeOfNode(node, walk);
+  walk.depth -= 1;
+  if (reference !== undefined) walk.open.delete(reference);
+  const takesNull = (node.anyOf ?? node.oneOf)?.some(isNull) === true || (Array.isArray(node.type) && node.type.includes("null"));
+  // In a field that takes text, the word null is text
+  return takesNull && !takesText(type) && type.kind !== "any" ? { ...type, nullable: true } : type;
+}
+
+/** This function tells whether a type takes each text as it is. */
+function takesText(type: FieldType): boolean {
+  return type.kind === "string" || type.kind === "date" || (type.kind === "union" && (type.options ?? []).some(takesText));
+}
+
+/** The CLI type of a node that is no reference, without the mark of null. */
+function typeOfNode(node: JsonNode, walk: SchemaWalk): FieldType {
   const members = unionMembers(node);
   if (members) {
-    if (members.length === 1) return fieldTypeOfJson(members[0]);
+    if (members.length === 1) return fieldTypeOfJson(members[0], walk);
     // A union of string constants is an enum on the CLI
     if (members.length > 1 && members.every((member) => typeof member.const === "string")) {
       return { kind: "enum", values: members.map((member) => member.const as string) };
     }
-    return { kind: "union", options: members.map((member) => fieldTypeOfJson(member)) };
+    return { kind: "union", options: members.map((member) => fieldTypeOfJson(member, walk)) };
   }
   if (node.allOf?.length === 1) {
-    return fieldTypeOfJson(node.allOf[0]);
+    return fieldTypeOfJson(node.allOf[0], walk);
   }
   if (Array.isArray(node.enum)) {
     return node.enum.every((value) => typeof value === "string")
@@ -134,9 +239,10 @@ function fieldTypeOfJson(node: JsonNode | undefined): FieldType {
   if ("const" in node && node.const !== undefined) {
     return { kind: "literal", literal: node.const };
   }
-  const types = Array.isArray(node.type) ? node.type.filter((type) => type !== "null") : node.type ? [node.type] : [];
+  // A name that is in the list two times is one type: each name walks the nodes below it
+  const types = Array.isArray(node.type) ? [...new Set(node.type)].filter((type) => type !== "null") : node.type ? [node.type] : [];
   if (types.length > 1) {
-    return { kind: "union", options: types.map((type) => fieldTypeOfJson({ ...node, type })) };
+    return { kind: "union", options: types.map((type) => fieldTypeOfJson({ ...node, type }, walk)) };
   }
   switch (types[0]) {
     case "string":
@@ -146,13 +252,18 @@ function fieldTypeOfJson(node: JsonNode | undefined): FieldType {
       return { kind: "number" };
     case "boolean":
       return { kind: "boolean" };
-    case "array":
-      return { kind: "array", item: fieldTypeOfJson(Array.isArray(node.items) ? undefined : node.items) };
+    case "array": {
+      // A tuple: draft 7 has a list in `items`, and draft 2020-12 has `prefixItems`
+      const places = node.prefixItems ?? (Array.isArray(node.items) ? node.items : undefined);
+      const rest = Array.isArray(node.items) ? node.additionalItems : node.items;
+      const item = fieldTypeOfJson(typeof rest === "object" ? rest : undefined, walk);
+      return places ? { kind: "array", item, places: places.map((place) => fieldTypeOfJson(place, walk)) } : { kind: "array", item };
+    }
     case "object": {
       const extra = node.additionalProperties;
       const hasFields = node.properties && Object.keys(node.properties).length > 0;
       if (!hasFields && extra && typeof extra === "object") {
-        return { kind: "record", value: fieldTypeOfJson(extra) };
+        return { kind: "record", value: fieldTypeOfJson(extra, walk) };
       }
       return { kind: "object" };
     }
@@ -183,7 +294,36 @@ function asJsonSchema(schema: unknown, io: "input" | "output" = "input"): JsonNo
  * parser read the private fields of zod 3.)
  */
 export function fieldTypeOf(schema: unknown): FieldType {
-  return fieldTypeOfJson(asJsonSchema(schema));
+  const json = asJsonSchema(schema);
+  return json ? (nativeTypeOf(schema) ?? fieldTypeOfJson(json, walkOf(json))) : { kind: "any" };
+}
+
+/** The part of a Zod schema that tells its kind and the schema that it wraps. */
+interface ZodLike {
+  _zod?: { def?: { type?: unknown; innerType?: unknown; in?: unknown; shape?: unknown } };
+}
+
+/** This function gives the definition of a Zod schema below its wrappers, for example below `optional()`. */
+function zodDefinition(schema: unknown): { type?: unknown; shape?: unknown } | undefined {
+  let current = schema as ZodLike | undefined;
+  for (let depth = 0; depth < 32; depth++) {
+    const def = current?._zod?.def;
+    if (!def) return undefined;
+    const inner = def.innerType ?? (def.type === "pipe" ? def.in : undefined);
+    if (!inner) return def;
+    current = inner as ZodLike;
+  }
+  return undefined;
+}
+
+/**
+ * This function gives the type of a schema that JSON Schema cannot tell: a `bigint` and a `Date`.
+ * JSON has neither, so the JSON Schema of such a field is empty. Each other schema gives undefined.
+ */
+function nativeTypeOf(schema: unknown): FieldType | undefined {
+  const type = zodDefinition(schema)?.type;
+  if (type === "bigint") return { kind: "bigint" };
+  return type === "date" ? { kind: "date", instance: true } : undefined;
 }
 
 /**
@@ -192,7 +332,7 @@ export function fieldTypeOf(schema: unknown): FieldType {
 export function typeName(type: FieldType): string {
   switch (type.kind) {
     case "array":
-      return `${typeName(type.item ?? { kind: "any" })}[]`;
+      return type.places ? `[${type.places.map(typeName).join(", ")}]` : `${typeName(type.item ?? { kind: "any" })}[]`;
     case "record":
       return "key=value";
     case "object":
@@ -210,33 +350,78 @@ export function typeName(type: FieldType): string {
 /**
  * Extract field information from a schema: a procedure schema or its JSON Schema. A schema that
  * is not an object (or that has no JSON Schema) gives no fields: the CLI then passes its flags
- * through.
+ * through. A union of objects gives the fields of all its members. A field of a union is required
+ * only when each member requires it.
  */
 export function extractSchemaFields(schema: unknown): SchemaFieldInfo[] {
   const json = asJsonSchema(schema);
-  const object = json && !json.properties ? unionMembers(json)?.find((member) => member.properties) : json;
-  if (!object?.properties) {
-    return [];
-  }
-  const required = new Set(object.required ?? []);
+  if (!json) return [];
+  const walk = walkOf(json);
+  const objects = objectNodes(json, walk);
+  const shape = zodDefinition(schema)?.shape as Record<string, unknown> | undefined;
   const fields: SchemaFieldInfo[] = [];
-  for (const [name, field] of Object.entries(object.properties)) {
-    if (!field || typeof field !== "object") {
-      continue;
-    }
-    const fieldType = fieldTypeOfJson(field);
+  for (const name of new Set(objects.flatMap((object) => Object.keys(object.properties ?? {})))) {
+    const nodes = objects
+      .map((object) => (object.properties && Object.hasOwn(object.properties, name) ? object.properties[name] : undefined))
+      // The schema `true` takes each value
+      .map((node) => ((node as unknown) === true ? {} : node))
+      .filter((node) => node !== undefined && node !== null && typeof node === "object")
+      .map((node) => resolveRef(node, walk) ?? {});
+    if (nodes.length === 0) continue;
+    const field = mergedNode(nodes, nodes.length === objects.length);
+    const fieldType = (shape && Object.hasOwn(shape, name) ? nativeTypeOf(shape[name]) : undefined) ?? fieldTypeOfJson(field, walk);
     const description = field.description ?? unionMembers(field)?.find((member) => member.description)?.description;
     fields.push({
       name,
       type: fieldType.kind === "enum" ? "enum" : typeName(fieldType),
       fieldType,
-      required: required.has(name) && field.default === undefined,
+      required: field.default === undefined && objects.every((object) => object.required?.includes(name) === true),
       description,
       defaultValue: field.default,
       enumValues: fieldType.kind === "enum" ? fieldType.values : undefined,
     });
   }
   return fields;
+}
+
+/** This function gives the objects with fields of an input schema: the schema, or the members of a union. */
+function objectNodes(source: JsonNode, walk: SchemaWalk): JsonNode[] {
+  if (!source || typeof source !== "object" || walk.left-- <= 0) return [];
+  const node = resolveRef(source, walk);
+  if (!node) return [];
+  if (node.properties) return [node];
+  return (unionMembers(node) ?? []).flatMap((member) => objectNodes(member, walk));
+}
+
+/**
+ * This function gives one node for a field that more than one member of a union has. The node is a
+ * union of the different types. It keeps a default only when `all` members have the same one.
+ */
+function mergedNode(nodes: readonly JsonNode[], all: boolean): JsonNode {
+  const first = nodes[0]!;
+  const sameDefault = all && nodes.every((node) => JSON.stringify(node.default) === JSON.stringify(first.default));
+  const description = nodes.find((node) => node.description !== undefined)?.description;
+  const types = new Map<string, JsonNode>();
+  for (const node of nodes) {
+    const { description: _, default: __, ...type } = node;
+    types.set(JSON.stringify(type), type);
+  }
+  const type: JsonNode = types.size === 1 ? [...types.values()][0]! : { anyOf: [...types.values()] };
+  return {
+    ...type,
+    ...(description !== undefined ? { description } : {}),
+    ...(sameDefault && first.default !== undefined ? { default: first.default } : {}),
+  };
+}
+
+/**
+ * This function tells whether an input schema takes a field that it does not name, as a loose
+ * object or a record does. A schema that gives no fields is open.
+ */
+export function takesOtherFields(schema: unknown): boolean {
+  const json = asJsonSchema(schema);
+  const objects = json ? objectNodes(json, walkOf(json)) : [];
+  return objects.length === 0 || objects.some((object) => object.additionalProperties !== undefined && object.additionalProperties !== false);
 }
 
 // =============================================================================
@@ -270,12 +455,31 @@ function jsonOrText(text: string): unknown {
 }
 
 /**
- * Convert the CLI text of one value to a field type
+ * This function gives the number of a text, or undefined when a JavaScript number cannot hold it: a
+ * number with no end, or a whole number that loses digits.
  */
-export function convertValue(text: string, type: FieldType, label: string): Converted {
+function exactNumber(text: string): number | undefined {
+  const value = Number(text);
+  if (!Number.isFinite(value)) return undefined;
+  if (Number.isSafeInteger(value) || !/^[-+]?\d+$|^0[xX]/.test(text)) return value;
+  const whole = BigInt(text.replace(/^\+/, ""));
+  // The second form is the text that JavaScript itself writes for the number
+  return whole === BigInt(value) || whole.toString() === String(value) ? value : undefined;
+}
+
+/**
+ * Convert the CLI text of one value to a field type. `place` is the place of the value in an
+ * array field: a tuple has a type for each place.
+ */
+export function convertValue(text: string, type: FieldType, label: string, place = 0): Converted {
+  if (type.nullable && text.trim() === "null" && !type.values?.includes(text)) return { ok: true, value: null };
   switch (type.kind) {
+    case "date": {
+      if (!type.instance) return { ok: true, value: text };
+      const date = new Date(text);
+      return Number.isNaN(date.getTime()) ? { ok: false, error: `${label} needs a date, not "${text}"` } : { ok: true, value: date };
+    }
     case "string":
-    case "date":
       return { ok: true, value: text };
     case "enum":
       return { ok: true, value: text };
@@ -283,14 +487,22 @@ export function convertValue(text: string, type: FieldType, label: string): Conv
       if (!NUMBER_TEXT.test(text.trim())) {
         return { ok: false, error: `${label} needs a number, not "${text}"` };
       }
-      return { ok: true, value: Number(text) };
+      const number = exactNumber(text.trim());
+      if (number === undefined) {
+        return { ok: false, error: `${label} needs a number that JavaScript can hold exactly, not "${text}"` };
+      }
+      return { ok: true, value: number };
     }
     case "bigint":
-      try {
-        return { ok: true, value: BigInt(text) };
-      } catch {
-        return { ok: false, error: `${label} needs a whole number, not "${text}"` };
+      // BigInt("") is 0, so an empty text needs its own check
+      if (text.trim() !== "") {
+        try {
+          return { ok: true, value: BigInt(text) };
+        } catch {
+          // The text is no whole number
+        }
       }
+      return { ok: false, error: `${label} needs a whole number, not "${text}"` };
     case "boolean":
       if (text === "true") return { ok: true, value: true };
       if (text === "false") return { ok: true, value: false };
@@ -302,7 +514,7 @@ export function convertValue(text: string, type: FieldType, label: string): Conv
       return { ok: true, value: text };
     }
     case "array": {
-      const item = type.item ?? { kind: "any" };
+      const item = itemTypeAt(type, place);
       if (text.trimStart().startsWith("[")) {
         const parsed = jsonOrText(text);
         if (Array.isArray(parsed)) {
@@ -360,9 +572,9 @@ export function convertValue(text: string, type: FieldType, label: string): Conv
 /**
  * This function converts one flag value to the items of an array field. The separator is between
  * the items. The function removes the spaces around an item, and an empty item is no item. A JSON
- * array stays as it is, so an item can hold the separator.
+ * array stays as it is, so an item can hold the separator. `place` is the place of the first item.
  */
-export function convertList(text: string, type: FieldType, separator: string, label: string): Converted {
+export function convertList(text: string, type: FieldType, separator: string, label: string, place = 0): Converted {
   if (text.trimStart().startsWith("[")) {
     const parsed = jsonOrText(text);
     if (Array.isArray(parsed)) return { ok: true, value: parsed };
@@ -371,7 +583,7 @@ export function convertList(text: string, type: FieldType, separator: string, la
   if (parts.length === 0) return { ok: false, error: `${label} needs one value or more` };
   const items: unknown[] = [];
   for (const part of parts) {
-    const converted = convertValue(part, type.item ?? { kind: "any" }, label);
+    const converted = convertValue(part, itemTypeAt(type, place + items.length), label);
     if (!converted.ok) return converted;
     items.push(converted.value);
   }
@@ -381,16 +593,18 @@ export function convertList(text: string, type: FieldType, separator: string, la
 /**
  * This function gives the text of the problem of a converted value. A problem is a value that is
  * not in the list of its enum, or that is not its literal. The function also reads the items of an array and the values of a
- * record. It gives undefined when there is no problem.
+ * record. A value of a union is a problem when no member takes it. `place` is the place of the first item
+ * of an array in its field. The function gives undefined when there is no problem.
  */
-export function listedProblem(value: unknown, type: FieldType, label: string): string | undefined {
-  const first = (values: readonly unknown[], item: FieldType | undefined): string | undefined => {
-    for (const one of item ? values : []) {
-      const problem = listedProblem(one, item!, label);
+export function listedProblem(value: unknown, type: FieldType, label: string, place = 0): string | undefined {
+  const first = (values: readonly unknown[], typeAt: (index: number) => FieldType): string | undefined => {
+    for (const [index, one] of values.entries()) {
+      const problem = listedProblem(one, typeAt(index), label);
       if (problem !== undefined) return problem;
     }
     return undefined;
   };
+  if (value === null && type.nullable) return undefined;
   switch (type.kind) {
     case "enum":
       return !type.values || type.values.includes(value as string)
@@ -399,11 +613,52 @@ export function listedProblem(value: unknown, type: FieldType, label: string): s
     case "literal":
       return value === type.literal ? undefined : `${label} needs ${JSON.stringify(type.literal)}, not ${JSON.stringify(value)}`;
     case "array":
-      return first(value as readonly unknown[], type.item);
+      return Array.isArray(value) ? first(value, (index) => itemTypeAt(type, place + index)) : undefined;
     case "record":
-      return first(Object.values(value as Record<string, unknown>), type.value);
+      return value && typeof value === "object" ? first(Object.values(value), () => type.value ?? { kind: "any" }) : undefined;
+    case "union": {
+      const options = type.options ?? [];
+      if (value === null || options.length === 0 || options.some((option) => hasKind(value, option) && listedProblem(value, option, label) === undefined)) return undefined;
+      return `${label} needs ${options.map(acceptedText).join(" or ")}, not ${JSON.stringify(value)}`;
+    }
     default:
       return undefined;
+  }
+}
+
+/** This function tells whether a converted value has the kind of a type. It does not read a list of values. */
+function hasKind(value: unknown, type: FieldType): boolean {
+  switch (type.kind) {
+    case "string":
+    case "enum":
+      return typeof value === "string";
+    case "date":
+      return typeof value === "string" || value instanceof Date;
+    case "number":
+    case "boolean":
+    case "bigint":
+      return typeof value === type.kind;
+    case "array":
+      return Array.isArray(value);
+    case "record":
+    case "object":
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    default:
+      return true;
+  }
+}
+
+/** This function gives the text of the values that a type takes: the list of an enum, or the name of the type. */
+export function acceptedText(type: FieldType): string {
+  switch (type.kind) {
+    case "enum":
+      return type.values?.join("|") ?? "enum";
+    case "array":
+      return type.places ? `[${type.places.map(acceptedText).join(", ")}]` : `${acceptedText(type.item ?? { kind: "any" })}[]`;
+    case "union":
+      return (type.options ?? []).map(acceptedText).join("|");
+    default:
+      return typeName(type);
   }
 }
 
@@ -444,7 +699,7 @@ export function toCamel(str: string): string {
 
 /**
  * A command as the command line sees it: a procedure of a registry (with its input schema), or a
- * description of a procedure (with the fields of its input), for example the manifest of `mark`.
+ * description of a procedure (with the fields of its input), for example a manifest of a program.
  */
 export interface CommandLike {
   path: readonly string[];
@@ -453,6 +708,8 @@ export interface CommandLike {
   input?: unknown;
   /** The output schema of a procedure of the registry */
   output?: unknown;
+  /** True when the procedure gives a stream of items. `--json` then writes one line for each item. */
+  streaming?: boolean | undefined;
   /** The fields of the input of a description */
   fields?: readonly SchemaFieldInfo[];
   /** The fields of the result of a description */
@@ -472,10 +729,11 @@ export function resultFieldsOfSchema(output: unknown): SchemaFieldInfo[] {
   // A procedure schema gives its output form. A JSON Schema (of a description) is used as it is.
   const json = asJsonSchema(output, "output");
   if (!json) return [];
+  const walk = walkOf(json);
   if (json.type === "object") return extractSchemaFields(json);
   // A number, a string, a boolean or an array: the help shows the one value
   if (typeof json.type === "string" && ["number", "integer", "string", "boolean", "array"].includes(json.type)) {
-    const fieldType = fieldTypeOfJson(json);
+    const fieldType = fieldTypeOfJson(json, walk);
     return [
       {
         name: "value",

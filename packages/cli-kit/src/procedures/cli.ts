@@ -7,7 +7,7 @@ import { findChildren, findProcedure, parseCommandLine, type GlobalFlag } from "
 import { CommandLineError, commandLineOf } from "../argv.js";
 import { mergeGlobals } from "../cli.js";
 import { fieldsOf, resultFieldsOf, type CLIMeta, type CommandLike } from "../fields.js";
-import { generateHelp, groupHelp, programHelp } from "../help.js";
+import { generateHelp, groupHelp, programHelp, programTitle } from "../help.js";
 import type {
   CliArgvInput,
   CliArgvOutput,
@@ -79,8 +79,7 @@ export function cliHelp(input: CliHelpInput): CliHelpOutput {
   const globals = globalsOf(input.globals);
   checkDefault(commands, name, input.defaultCommand);
   if (path.length === 0) {
-    const title = `${name}${input.version !== undefined ? ` v${input.version}` : ""}${input.description ? ` - ${input.description}` : ""}`;
-    return { kind: "program", text: programHelp(commands, { name, title, footer: input.footer, globals, defaultCommand: input.defaultCommand }).join("\n") };
+    return { kind: "program", text: programHelp(commands, { name, title: programTitle(input), footer: input.footer, globals, defaultCommand: input.defaultCommand }).join("\n") };
   }
   const command = findProcedure(commands, path);
   if (command) {

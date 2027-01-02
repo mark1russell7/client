@@ -19,24 +19,13 @@ import fc from "fast-check";
 import * as z from "zod";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { Client, createProcedure, createRegistry, invokePath, LocalTransport, outputSchema, outputValue, pathToMethod, type AnyProcedure } from "@procedures/client";
+import { Client, createRegistry, invokePath, LocalTransport, outputValue, pathToMethod } from "@procedures/client";
+import { fakeCli, procedure } from "../test/fakes.js";
 import { parseCommandLine, type ParseOptions } from "./args.js";
 import { commandLineOf } from "./argv.js";
-import { createProcedureCli, STANDARD_GLOBAL_FLAGS, type ProcedureCliOptions } from "./cli.js";
-import type { CLIMeta } from "./fields.js";
-import type { Print } from "./format.js";
+import { STANDARD_GLOBAL_FLAGS, type ProcedureCliOptions } from "./cli.js";
 import { cliKitModule } from "./module.js";
 import type { CliArgvOutput, CliHelpOutput, CliParseOutput, CommandDescription } from "./types.js";
-
-function procedure(path: string[], schema: z.ZodTypeAny, meta: CLIMeta, handler: (input: unknown) => unknown = (input) => input): AnyProcedure {
-  return createProcedure()
-    .path(path)
-    .input(schema)
-    .output(outputSchema<unknown>())
-    .meta(meta as Record<string, unknown>)
-    .handler(async (input: unknown) => handler(input))
-    .build() as unknown as AnyProcedure;
-}
 
 /** The command of a linter: it has no command word, and its field `format` has the name of a global flag. */
 const lint = procedure(
@@ -233,21 +222,7 @@ describe("the parse of the command line of an input", () => {
   });
 });
 
-/** A program with a print that records each message, and with no terminal. */
-function cli(options: Partial<ProcedureCliOptions>) {
-  const out: string[] = [];
-  const err: string[] = [];
-  const print: Print = {
-    info: (m) => out.push(m),
-    success: (m) => out.push(m),
-    warning: (m) => err.push(m),
-    error: (m) => err.push(m),
-    table: () => undefined,
-    spin: (m) => ({ stop: () => {}, succeed: () => {}, fail: () => {}, text: m }),
-  };
-  const program = createProcedureCli({ name: "tool", version: "1.2.3", procedures: [lint], print, terminal: { stdinIsTTY: false, stdoutIsTTY: false, env: {} }, ...options });
-  return { program, out, err };
-}
+const cli = (options: Partial<ProcedureCliOptions>) => fakeCli({ procedures: [lint], ...options });
 
 describe("createProcedureCli() with a default command", () => {
   const footer = ["Exit codes:", "  2  A wrong command line"];
@@ -264,7 +239,7 @@ describe("createProcedureCli() with a default command", () => {
     expect(await program.run(["--help"])).toBe(0);
     const text = out.join("\n");
     expect(text).toContain("tool v1.2.3 - A linter");
-    expect(text).toContain("Usage: tool <patterns...> [options]");
+    expect(text).toContain("Usage: tool [patterns...] [options]");
     expect(text).toContain("--max-warnings <number>");
     expect(text).toContain("Exit codes:\n  2  A wrong command line");
     expect(text).not.toContain("prose lint");
@@ -283,10 +258,11 @@ describe("createProcedureCli() with a default command", () => {
     const more = cli({ procedures: [plan, publish], defaultCommand: ["plan"] });
     await more.program.run(["--bogus"]);
     await more.program.run(["--level=major"]);
-    expect(more.out).toEqual(["Run 'tool plan --help' for the options.", "Run 'tool plan --help' for the options."]);
+    expect(more.err.filter((line) => line.startsWith("Run "))).toEqual(["Run 'tool plan --help' for the options.", "Run 'tool plan --help' for the options."]);
     const only = cli({ defaultCommand: ["prose", "lint"] });
     await only.program.run(["--bogus"]);
-    expect(only.out).toEqual(["Run 'tool --help' for the options."]);
+    expect(only.err).toContain("Run 'tool --help' for the options.");
+    expect([...more.out, ...only.out]).toEqual([]);
   });
 
   it("shows the version", async () => {

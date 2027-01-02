@@ -9,6 +9,8 @@
 
 import * as z from "zod";
 import { PARSE_PROBLEM_CODES, type ParseProblemCode } from "./args.js";
+import { OUTPUT_FORMATS, type OutputFormat } from "./format.js";
+import { jsonSchemaProblem } from "./json-schema.js";
 
 // =============================================================================
 // Shared shapes
@@ -27,7 +29,7 @@ export interface CommandMetaInput {
   /** The text between the items of an array field in one flag value, for example `{ only: "," }`. */
   separators?: Record<string, string> | undefined;
   /** The output format of the command. */
-  output?: "text" | "json" | "table" | "streaming" | undefined;
+  output?: OutputFormat | undefined;
 }
 
 export const CommandMetaInputSchema: z.ZodType<CommandMetaInput> = z.object({
@@ -36,7 +38,7 @@ export const CommandMetaInputSchema: z.ZodType<CommandMetaInput> = z.object({
   shorts: z.record(z.string(), z.string().length(1)).optional().describe("The short letter of a field, for example { all: \"a\" } for -a"),
   aliases: z.record(z.string(), z.array(z.string().min(1))).optional().describe("More long names of the flag of a field, for example { allowFields: [\"allow-field\"] }"),
   separators: z.record(z.string(), z.string().min(1)).optional().describe("The text between the items of an array field in one flag value, for example { only: \",\" } for --only=a,b"),
-  output: z.enum(["text", "json", "table", "streaming"]).optional().describe("The output format of the command"),
+  output: z.enum(OUTPUT_FORMATS).optional().describe("The output format of the command"),
 });
 
 /** A command as data: its path, the JSON Schemas of its input and of its result, and its metadata. */
@@ -51,10 +53,21 @@ export interface CommandDescription {
   metadata?: CommandMetaInput | undefined;
 }
 
+/** A JSON Schema as data. A wrong word is an issue with its place, and not an error of the parse. */
+function jsonSchemaInput(): z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>> {
+  return z
+    .record(z.string(), z.unknown())
+    .superRefine((schema, context) => {
+      const problem = jsonSchemaProblem(schema);
+      if (problem !== undefined) context.addIssue({ code: "custom", message: problem });
+    })
+    .optional();
+}
+
 export const CommandDescriptionSchema: z.ZodType<CommandDescription> = z.object({
   path: z.array(z.string().min(1)).min(1).describe("The path of the command, for example [\"job\", \"status\"]"),
-  input: z.record(z.string(), z.unknown()).optional().describe("The JSON Schema of the input. The flags come from its properties."),
-  output: z.record(z.string(), z.unknown()).optional().describe("The JSON Schema of the result. The help lists its fields."),
+  input: jsonSchemaInput().describe("The JSON Schema of the input. The flags come from its properties."),
+  output: jsonSchemaInput().describe("The JSON Schema of the result. The help lists its fields."),
   metadata: CommandMetaInputSchema.optional().describe("The CLI metadata of the command"),
 });
 
