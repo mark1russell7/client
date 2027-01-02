@@ -125,7 +125,8 @@ describe("the bundles of the lean server", () => {
   it("gives an error with the name of a bundle whose load does not end", async () => {
     const slow = join(folder, "slow.mjs");
     writeFileSync(slow, "await new Promise(() => {});\n");
-    await expect(createLeanHost({ ...config, bundles: [probe, slow] }, {}, 20)).rejects.toThrow(`MCP_BUNDLES: the bundle ${slow} did not finish its load in 0.02 s`);
+    // The slow bundle is the first one, so the limit of 20 ms does not depend on the load time of the other bundle.
+    await expect(createLeanHost({ ...config, bundles: [slow, probe] }, {}, 20)).rejects.toThrow(`MCP_BUNDLES: the bundle ${slow} did not finish its load in 0.02 s`);
   });
 
   it("writes a warning for an excluded key that hides nothing", async () => {
