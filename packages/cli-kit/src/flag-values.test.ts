@@ -31,6 +31,8 @@ describe("the value of a short flag", () => {
     [["-m", "fix: set a=b"], { message: "fix: set a=b" }],
     [["-mname=web"], { message: "name=web" }],
     [["-m==x"], { message: "=x" }],
+    [["-m="], { message: "" }],
+    [["-m=", "-q"], { message: "", quiet: true }],
     [["-eA=1", "-e=B=2"], { env: { A: "1", B: "2" } }],
     [["-aqmfix=1"], { all: true, quiet: true, message: "fix=1" }],
     [["-n5"], { count: 5 }],
@@ -48,9 +50,9 @@ describe("the value of a short flag", () => {
 
   it("keeps each text for each form of the flag", () => {
     fc.assert(
-      fc.property(fc.string({ minLength: 1, maxLength: 12 }), (text) => {
+      fc.property(fc.string({ maxLength: 12 }), (text) => {
         expect(parse([`-m=${text}`], commit).input).toEqual({ message: text });
-        if (!text.startsWith("=")) expect(parse([`-m${text}`], commit).input).toEqual({ message: text });
+        if (text !== "" && !text.startsWith("=")) expect(parse([`-m${text}`], commit).input).toEqual({ message: text });
       }),
       { seed: seedOf("cli-kit short flag values"), numRuns: 300 },
     );

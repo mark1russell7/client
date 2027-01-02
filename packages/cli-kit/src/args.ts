@@ -568,15 +568,15 @@ export function parseCommandLine<T extends CommandLike>(
       const label = `-${letter}`;
       const rest = body.slice(k + 1);
       const last = rest === "" || rest.startsWith("=");
-      // One "=" between the letter and the value is not part of the value
-      const attached = rest.startsWith("=") ? rest.slice(1) : rest;
+      // One "=" between the letter and the value is not part of the value. An empty text after it is a value, as in "--name="
+      const attached = rest.startsWith("=") ? rest.slice(1) : rest === "" ? undefined : rest;
       const spec = flags.short.get(letter);
       const global = spec ? undefined : findGlobalFlag(globalFlags, letter, true);
       const takesValue = spec ? spec.type.kind !== "boolean" : global?.takesValue === true;
 
       if (!spec && !global) {
         if (k === 0 && last) {
-          readOther(letter, label, rest === "" ? undefined : attached, reader);
+          readOther(letter, label, attached, reader);
         } else {
           problems.push(problemOf("UNKNOWN_FLAG", `Unknown option ${label} in ${token}`, label));
         }
@@ -585,9 +585,9 @@ export function parseCommandLine<T extends CommandLike>(
       if (takesValue || last) {
         // The rest of the token (or the next token) is the value of this flag
         if (spec) {
-          readProcedureFlag(spec, label, attached === "" ? undefined : attached, reader);
+          readProcedureFlag(spec, label, attached, reader);
         } else {
-          const problem = readGlobal(global!, label, attached === "" ? undefined : attached, reader, globals);
+          const problem = readGlobal(global!, label, attached, reader, globals);
           if (problem) problems.push(problem);
         }
         break;
