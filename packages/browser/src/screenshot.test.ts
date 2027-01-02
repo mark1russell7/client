@@ -216,6 +216,28 @@ describe("renderScreenshot over the protocol of the browser", () => {
     await expect(renderScreenshotBytes({ url: "https://example.com/", executable: BROWSER, launcher })).resolves.toMatchObject({ format: "png" });
   });
 
+  it("tells the error of the load in the result, and gives no such field for a page that loads", async () => {
+    const output = join(scratch(), "a.png");
+    const { launcher } = fakeLauncher({ navigationError: (url) => (url.includes("down") ? "net::ERR_CONNECTION_REFUSED" : undefined), errorPage: true });
+    const down = { url: "https://down.example/", executable: BROWSER, launcher };
+    expect((await renderScreenshot({ ...down, output })).loadError).toBe("net::ERR_CONNECTION_REFUSED");
+    expect((await renderScreenshotBytes(down)).loadError).toBe("net::ERR_CONNECTION_REFUSED");
+    expect(await renderScreenshot({ ...down, url: "https://up.example/", output })).not.toHaveProperty("loadError");
+    expect(await renderScreenshotBytes({ ...down, url: "https://up.example/" })).not.toHaveProperty("loadError");
+  });
+
+  it("gives an error for a page that does not load with errorPage false, and keeps the old output file", async () => {
+    const output = join(scratch(), "old.png");
+    writeFileSync(output, "old");
+    const { launcher } = fakeLauncher({ navigationError: () => "net::ERR_NAME_NOT_RESOLVED", errorPage: true });
+    await expect(renderScreenshot({ url: "https://down.example/", output, errorPage: false, executable: BROWSER, launcher })).rejects.toThrow(
+      "The page https://down.example/ did not load: net::ERR_NAME_NOT_RESOLVED",
+    );
+    expect(readFileSync(output, "utf8")).toBe("old");
+    // The flags of a run give no error of the load, so the two options do not work together
+    await expect(renderScreenshot({ html: "x", output, errorPage: false, executable: BROWSER, runner: async () => OK })).rejects.toThrow(/errorPage: false does not work with the option runner/);
+  });
+
   it("keeps an old output file, and stops the browser, at the time limit, after a cancel and after an empty picture", async () => {
     const output = join(scratch(), "old.png");
     writeFileSync(output, SIGNATURES.png);

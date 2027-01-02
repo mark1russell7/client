@@ -68,9 +68,15 @@ export interface SessionScreenshotOptions extends SessionPageOptions {
   readonly budget?: number | undefined;
   /**
    * When true, a page that does not load gives a picture of the error page of the browser. The
-   * default is false: such a page gives an error.
+   * field `loadError` of the result tells the cause. The default is false: such a page gives an error.
    */
   readonly errorPage?: boolean | undefined;
+}
+
+/** The options of a screenshot inside this package. `renderScreenshot` reads the address of the last document. */
+export interface DocumentScreenshotOptions extends SessionScreenshotOptions {
+  /** This function gets the address of each document of the page, after each redirect of the server. */
+  readonly onDocument?: ((url: string) => void) | undefined;
 }
 
 /** One headless browser that prints many pages. */
@@ -255,9 +261,10 @@ class Session implements BrowserSession {
 
   /**
    * This function loads the page at `url` in the target of `sessionId`, and waits for its load event. A
-   * page that does not load gives an error. With `errorPage`, it waits for the load of the error page.
+   * page that does not load gives an error. With `errorPage`, it waits for the load of the error page,
+   * and gives the error text of the load.
    */
-  async #load(sessionId: string, url: string, errorPage = false): Promise<void> {
+  async #load(sessionId: string, url: string, errorPage = false): Promise<string | undefined> {
     const loaded = new Set<string>();
     let wanted: string | undefined;
     const { promise: fired, resolve: done, reject: fail } = Promise.withResolvers<void>();
@@ -283,11 +290,12 @@ class Session implements BrowserSession {
       await this.#send("Page.enable", {}, sessionId);
       await this.#send("Page.setLifecycleEventsEnabled", { enabled: true }, sessionId);
       const navigated = await this.#send("Page.navigate", { url }, sessionId);
-      const failure = navigated["errorText"];
-      if (typeof failure === "string" && failure.length > 0 && !(errorPage && typeof navigated["loaderId"] === "string")) throw new Error(`The page ${url} did not load: ${failure}`);
+      const failure = typeof navigated["errorText"] === "string" && navigated["errorText"].length > 0 ? navigated["errorText"] : undefined;
+      if (failure !== undefined && !(errorPage && typeof navigated["loaderId"] === "string")) throw new Error(`The page ${url} did not load: ${failure}`);
       wanted = String(navigated["loaderId"]);
       if (loaded.has(wanted)) done();
       await fired;
+      return failure;
     } finally {
       off();
     }
@@ -372,30 +380,40 @@ class Session implements BrowserSession {
     }
   }
 
-  async screenshot(source: PageSource, output: string, options: SessionScreenshotOptions = {}): Promise<RenderScreenshotResult> {
+  async screenshot(source: PageSource, output: string, options: DocumentScreenshotOptions = {}): Promise<RenderScreenshotResult> {
     checkSource(source, "screenshot");
     const format = screenshotFormatOf(output, options.format);
     const size = screenshotSizeOf(options.size);
-    const { budget, errorPage } = options;
+    const { budget, errorPage, onDocument } = options;
     checkScreenshotBudget(budget);
     this.#checkOpen();
     const target = resolve(output);
     const files = this.#nextFiles(`.${format}`);
     try {
       const url = pageAddress(source, files.html);
-      await this.#page(options, async (sessionId) => {
-        await this.#send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: this.#scale, mobile: false }, sessionId);
-        await this.#load(sessionId, url, errorPage);
-        if (budget !== undefined) await this.#spend(sessionId, budget);
-        const shot = await this.#send("Page.captureScreenshot", { format }, sessionId);
-        const file = await open(files.written, "w");
+      const loadError = await this.#page(options, async (sessionId) => {
+        const offDocument = this.#connection.on("Page.frameNavigated", (params, from) => {
+          const frame = params["frame"] as { parentId?: unknown; url?: unknown };
+          if (from === sessionId && frame.parentId === undefined) onDocument?.(String(frame.url));
+        });
         try {
-          await file.write(Buffer.from(typeof shot["data"] === "string" ? shot["data"] : "", "base64"));
+          await this.#send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: this.#scale, mobile: false }, sessionId);
+          const failure = await this.#load(sessionId, url, errorPage);
+          if (budget !== undefined) await this.#spend(sessionId, budget);
+          const shot = await this.#send("Page.captureScreenshot", { format }, sessionId);
+          const file = await open(files.written, "w");
+          try {
+            await file.write(Buffer.from(typeof shot["data"] === "string" ? shot["data"] : "", "base64"));
+          } finally {
+            await file.close();
+          }
+          return failure;
         } finally {
-          await file.close();
+          offDocument();
         }
       });
-      return { ...this.#finish(files, target, `${format.toUpperCase()} file`, (path) => isImageFile(path, format)), format };
+      const result = { ...this.#finish(files, target, `${format.toUpperCase()} file`, (path) => isImageFile(path, format)), format };
+      return loadError === undefined ? result : { ...result, loadError };
     } finally {
       removeFile(files.html);
       removeFile(files.written);

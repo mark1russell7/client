@@ -425,6 +425,7 @@ export interface RenderScreenshotBytesResult {
     readonly data: Uint8Array;
     readonly format: ScreenshotFormat;
     readonly browser: string;
+    readonly loadError?: string | undefined;
 }
 
 ### .#RenderScreenshotOptions
@@ -435,6 +436,7 @@ export interface RenderScreenshotOptions extends HeadlessOptions {
     readonly format?: ScreenshotFormat | undefined;
     readonly size?: ScreenshotSize | undefined;
     readonly budget?: number | undefined;
+    readonly errorPage?: boolean | undefined;
     readonly launcher?: BrowserLauncher | undefined;
     readonly runner?: CommandRunner | undefined;
 }
@@ -442,6 +444,7 @@ export interface RenderScreenshotOptions extends HeadlessOptions {
 ### .#RenderScreenshotResult
 export interface RenderScreenshotResult extends RenderResult {
     readonly format: ScreenshotFormat;
+    readonly loadError?: string | undefined;
 }
 
 ### .#SCREENSHOT_EXTENSIONS

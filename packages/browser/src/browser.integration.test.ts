@@ -11,6 +11,8 @@ import { describe, expect, it } from "vitest";
 import { findBrowser } from "./browser.js";
 import { renderPdf } from "./pdf.js";
 import { pdfPageCount } from "./pdf-pages.js";
+import { createHostPolicy } from "@procedures/http";
+import { withSite } from "../test/site.js";
 import { renderScreenshot, renderScreenshotBytes } from "./screenshot.js";
 import { withBrowserSession } from "./session.js";
 
@@ -73,8 +75,20 @@ describe.skipIf(browser === undefined)("renderScreenshot with a real browser", (
   }, 120_000);
 
   it("gives a picture of the error page of a page that does not load", async () => {
-    const { data } = await renderScreenshotBytes({ file: join(tmpdir(), "no-such-folder", "no-such-page.html"), size: { width: 390, height: 300 }, args: extra, timeout: 90_000 });
+    const { data, loadError } = await renderScreenshotBytes({ file: join(tmpdir(), "no-such-folder", "no-such-page.html"), size: { width: 390, height: 300 }, args: extra, timeout: 90_000 });
     expect(readPng(Buffer.from(data))).toMatchObject({ width: 390, height: 300 });
+    expect(loadError).toBe("net::ERR_FILE_NOT_FOUND");
+  }, 120_000);
+
+  it("tells that the host policy refused the address of the page, also after a redirect", async () => {
+    await withSite({ "/away": (_request, response) => void response.writeHead(302, { location: "http://127.0.0.2:18999/" }).end(), "/page": "<h1>ok</h1>" }, async (site) => {
+      const hostPolicy = createHostPolicy({ allow: [new URL(site).host], publicHosts: false });
+      const shot = { hostPolicy, args: extra, timeout: 90_000 };
+      await expect(renderScreenshotBytes({ url: `${site}/page`, ...shot })).resolves.not.toHaveProperty("loadError");
+      const refused = await renderScreenshotBytes({ url: `${site}/away#part`, ...shot });
+      expect(refused.loadError).toMatch(/^The host policy refused http:\/\/127\.0\.0\.2:18999\/: /);
+      await expect(renderScreenshotBytes({ url: `${site}/away`, ...shot, errorPage: false })).rejects.toThrow(/did not load: The host policy refused/);
+    });
   }, 120_000);
 
   const html = "<!doctype html><html><body style='background:#2a6'><h1>Test page</h1></body></html>";

@@ -30,6 +30,9 @@ const { path, bytes, format } = await renderScreenshot({
 - The default size of the page is 1280 by 800 CSS pixels. Each side is an integer from 1 to 16384.
 - The page has the width of `size`, also a narrow page: the width comes from the Chrome DevTools Protocol. A flag for the window size gives a page of 390 px the layout of approximately 500 px.
 - The option `budget` gives the scripts and the timers of the page more virtual time before the picture, in milliseconds. Without it, the picture follows the load event.
+- A page that does not load gives a picture of an error page, and the field `loadError` of the result tells the cause. An example is `net::ERR_CONNECTION_REFUSED`. A page that loads has no such field.
+- With `errorPage: false`, such a page gives an error, and an old output file stays.
+- `loadError` also tells an address that the `hostPolicy` refused. A page with the status 404 or 500 of its server is a page that loads.
 - The page can load each address that it names. Give an address that you trust, or a page of your own.
 
 ### A screenshot as bytes
@@ -91,7 +94,7 @@ await withBrowserSession({ timeout: 60_000 }, async (session) => {
 - The print has the settings of `renderPdf`: no header and no footer, the page size of the CSS, and the backgrounds.
 - The PDF file comes as a stream in parts of 1 MB, so a large file does not make one large message.
 - A file that does not start with `%PDF` gives an error. An existing output file changes only after the check of the new file.
-- `session.screenshot(source, output, options)` takes a picture of the window. The options `format`, `size` and `budget` are as for `renderScreenshot`. A page that does not load gives an error. With `errorPage: true`, it gives a picture of the error page of the browser.
+- `session.screenshot(source, output, options)` takes a picture of the window. The options `format`, `size` and `budget` are as for `renderScreenshot`. A page that does not load gives an error. With `errorPage: true`, it gives a picture of the error page of the browser, and `loadError` in the result.
 - The `timeout` of the session is the time limit of each page. A page can give its own `timeout` and `signal`. At the limit, the tab closes, and the next page can start.
 - When the `signal` of the session aborts, the session closes. A crash of the browser gives its error to each pending page and each next page.
 - `session.launches` is the number of browsers that the session started. It is 1.
