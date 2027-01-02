@@ -5,7 +5,7 @@
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { fakeShell } from "@procedures/shell/testing";
 import { describe, expect, it } from "vitest";
-import { GH_ESCAPES, ghLogAnswer, ghLogReader, ghLogText } from "./log-read.js";
+import { GH_ESCAPES, ghLogAnswer, ghLogAnswers, ghLogReader, ghLogText } from "./log-read.js";
 import { ghModule } from "./module.js";
 
 const REFUSED = `the response contains terminal escape sequences; pass ${GH_ESCAPES} to output it anyway`;
@@ -45,6 +45,16 @@ describe("ghLogText and ghLogReader", () => {
 });
 
 describe("ghLogAnswer", () => {
+  it("asks one time with no option, and reads each next log with it, for a reader with a memory", async () => {
+    const starts: (readonly string[])[] = [];
+    const read = ghLogAnswers(async (args) => {
+      starts.push(args);
+      return args.includes(GH_ESCAPES) ? { code: 0, stdout: "the log", stderr: "" } : { code: 1, stdout: "", stderr: REFUSED };
+    });
+    expect([(await read(LOG)).stdout, (await read(LOG)).stdout]).toEqual(["the log", "the log"]);
+    expect(starts).toEqual([LOG, [...LOG, GH_ESCAPES], [...LOG, GH_ESCAPES]]);
+  });
+
   it("reads a log again with the option when gh asks for it", async () => {
     const calls: string[][] = [];
     const start = async (args: readonly string[]) => {

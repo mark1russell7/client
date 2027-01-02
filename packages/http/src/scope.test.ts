@@ -5,6 +5,7 @@
  * the function coverage of the package changed from one CI run to the next (tracker O33).
  */
 
+import { fakeClock } from "@mark1russell7/algebra/clock";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CallScope } from "./scope.js";
 
@@ -100,5 +101,32 @@ describe("CallScope", () => {
     expect(scope.translate(failure)).toBe(failure);
     vi.advanceTimersByTime(10);
     expect(scope.translate(failure)).toMatchObject({ code: "TIMEOUT" });
+  });
+
+  it("keeps the reason of the signal of the caller as the cause of ABORTED", () => {
+    const parent = new AbortController();
+    const scope = new CallScope(PATH, { signal: parent.signal });
+    const reason = new DOMException("the page closed", "AbortError");
+    parent.abort(reason);
+    expect(scope.error()).toMatchObject({ code: "ABORTED" });
+    expect(scope.error().cause).toBe(reason);
+    expect(scope.signal.reason).toMatchObject({ code: "ABORTED", cause: reason });
+  });
+
+  it("takes its time limits from the clock of its input", async () => {
+    const clock = fakeClock(0);
+    const timed = new CallScope(PATH, {}, { timeoutMs: 1_000, idleTimeoutMs: 400 }, clock);
+    expect(timed.remainingMs).toBe(400);
+    // The timers of the platform do not stop a scope with its own clock
+    vi.advanceTimersByTime(60_000);
+    expect(timed.reason).toBeUndefined();
+    await clock.advance(300);
+    timed.touch();
+    await clock.advance(300);
+    expect([timed.reason, timed.remainingMs]).toEqual([undefined, 100]);
+    await clock.advance(100);
+    expect(timed.reason).toBe("idle");
+    timed.dispose();
+    expect(clock.pending).toBe(0);
   });
 });

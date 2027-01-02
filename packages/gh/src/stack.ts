@@ -1,11 +1,13 @@
 /**
- * The stacks of pull requests: the pure part. This module has no I/O, and it imports no other module.
+ * The stacks of pull requests: the pure part. This module has no I/O, and it imports only the record check.
  *
  * A stack is a chain of open pull requests. The base of each child is the head branch of its parent. This module reads the list of
  * the open pull requests of a repository and builds the chains. It also plans the steps after the parent merges. First each child
  * moves to the base of the parent. Then the child gets a rebase onto that base. The rebase starts at the old head of the parent,
  * because a squash merge leaves the commits of the parent in the child.
  */
+
+import { isRecord } from "@mark1russell7/optional/read";
 
 /** One open PR, as `gh pr list --json` gives it. */
 export interface StackRow {
@@ -35,7 +37,10 @@ export function openPrListArgs(repo: string | undefined): string[] {
   return ["pr", "list", ...(repo === undefined ? [] : ["-R", repo]), "--state", "open", "--limit", String(STACK_READ_LIMIT), "--json", STACK_FIELDS];
 }
 
-/** This function reads the JSON of `gh pr list`. It gives the rows, or a line that tells why the list is no read. */
+/**
+ * This function reads the JSON of `gh pr list`. It gives the rows, or a line that tells why the list is no read. A row with no number or no
+ * branches is no read: without it, the children of that PR look like stacks of their own.
+ */
 export function parseOpenPrs(stdout: string): { readonly rows: readonly StackRow[] } | { readonly problem: string } {
   let json: unknown;
   try {
@@ -46,12 +51,14 @@ export function parseOpenPrs(stdout: string): { readonly rows: readonly StackRow
   if (!Array.isArray(json)) return { problem: "gh pr list gave no list" };
   if (json.length >= STACK_READ_LIMIT) return { problem: `gh pr list gave ${json.length} open PRs, its cap: the list can be cut` };
   const rows: StackRow[] = [];
-  for (const r of json as readonly Record<string, unknown>[]) {
-    if (typeof r?.["number"] !== "number" || typeof r["headRefName"] !== "string" || typeof r["baseRefName"] !== "string") continue;
+  for (const [at, value] of json.entries()) {
+    const r: Record<string, unknown> = isRecord(value) ? value : {};
+    const { number, headRefName, baseRefName } = r;
+    if (typeof number !== "number" || typeof headRefName !== "string" || typeof baseRefName !== "string") return { problem: `gh pr list gave a row with no number or no branches (row ${at + 1})` };
     rows.push({
-      number: r["number"],
-      headRefName: r["headRefName"],
-      baseRefName: r["baseRefName"],
+      number,
+      headRefName,
+      baseRefName,
       title: typeof r["title"] === "string" ? r["title"] : "",
       isDraft: r["isDraft"] === true,
       isCrossRepository: r["isCrossRepository"] === true,
@@ -73,17 +80,21 @@ export function parentOf(rows: readonly StackRow[], branch: string): StackRow | 
 
 /**
  * This function builds the stacks: one tree for each open PR that is not a child of another open PR. A PR on main with no child is a stack of one.
- * A cycle of bases (two PRs that name each other) cannot happen on GitHub, and the walk stops at a PR that it already met.
+ * Each open PR is in the trees one time. GitHub permits a cycle of bases (two PRs that name the branch of each other). No PR of a cycle is a
+ * root, so the PR of the cycle with the lowest number starts its tree.
  */
 export function stackTrees(rows: readonly StackRow[]): StackNode[] {
   const heads = new Set(rows.filter((r) => !r.isCrossRepository).map((r) => r.headRefName));
   const seen = new Set<number>();
   const build = (row: StackRow): StackNode => {
     seen.add(row.number);
-    return { row, children: childrenOf(rows, row).filter((c) => !seen.has(c.number)).map(build) };
+    return { row, children: buildNew(childrenOf(rows, row)) };
   };
-  const roots = rows.filter((r) => !heads.has(r.baseRefName) || r.baseRefName === r.headRefName).sort((a, b) => a.number - b.number);
-  return roots.map(build);
+  // A branch can have two PRs, so a PR can be the child of two rows. The check is at the time of each step, and not before the walk.
+  const buildNew = (list: readonly StackRow[]): StackNode[] => list.flatMap((r) => (seen.has(r.number) ? [] : [build(r)]));
+  const sorted = [...rows].sort((a, b) => a.number - b.number);
+  const roots = buildNew(sorted.filter((r) => !heads.has(r.baseRefName) || r.baseRefName === r.headRefName));
+  return [...roots, ...buildNew(sorted)];
 }
 
 /** This function gives the depth of a branch in its stack. A branch with no open PR has 0. A PR on main has 1, and its child has 2. */
@@ -171,10 +182,12 @@ export interface ChildStep {
   readonly branch: string;
   /** The `gh pr edit` arguments that move the child to the base of the parent. */
   readonly move: readonly string[];
-  /** The git arguments of the rebase, or null while the parent is open: a rebase waits for the merge. */
+  /** The git arguments of the rebase, or null while the parent is open: a rebase waits for the merge. A child from a fork has null also. */
   readonly rebase: readonly string[] | null;
   /** The git arguments of the push after the rebase, or null with the rebase. */
   readonly push: readonly string[] | null;
+  /** The reason why a child gets no rebase and no push after the merge. Absent for each other child. */
+  readonly reason?: string;
 }
 
 /**
@@ -183,17 +196,21 @@ export interface ChildStep {
  * child needs a rebase: `git rebase --onto origin/<base> <old head of the parent> <child>`, then a push with the lease.
  * The lease alone passes after a fetch of the shared clone. `--force-if-includes` refuses the push while the child lacks a commit of origin.
  * A parent that is closed with no merge gives no rebase: its commits are not on the base.
+ * A child from a fork gets no rebase and no push, with the reason: its branch is not on origin, and a push makes a new branch there.
  */
 export function retargetPlan(rows: readonly StackRow[], parent: ParentPr, repo?: string): ChildStep[] {
   const self: StackRow = { number: parent.number, headRefName: parent.headRefName, baseRefName: parent.baseRefName, title: "", isDraft: false, isCrossRepository: false };
   const merged = parent.state === "MERGED";
-  return childrenOf(rows, self).map((c) => ({
-    number: c.number,
-    branch: c.headRefName,
-    move: moveBaseArgs(repo, c.number, parent.baseRefName),
-    rebase: merged ? ["rebase", "--onto", `origin/${parent.baseRefName}`, parent.headRefOid, c.headRefName] : null,
-    push: merged ? ["push", "--force-with-lease", "--force-if-includes", "origin", `${c.headRefName}:refs/heads/${c.headRefName}`] : null,
-  }));
+  return childrenOf(rows, self).map((c) => {
+    const step = { number: c.number, branch: c.headRefName, move: moveBaseArgs(repo, c.number, parent.baseRefName) };
+    if (!merged) return { ...step, rebase: null, push: null };
+    if (c.isCrossRepository) return { ...step, rebase: null, push: null, reason: "the branch is in a fork: its owner does the rebase" };
+    return {
+      ...step,
+      rebase: ["rebase", "--onto", `origin/${parent.baseRefName}`, parent.headRefOid, c.headRefName],
+      push: ["push", "--force-with-lease", "--force-if-includes", "origin", `${c.headRefName}:refs/heads/${c.headRefName}`],
+    };
+  });
 }
 
 /** The text of a git command for a person to run: the words joined. */

@@ -28,15 +28,16 @@ The interpreter of `@procedures/client` finds a problem only when it arrives at 
 | Code | Severity | The problem |
 |---|---|---|
 | `unknown-name` | error | A `$ref` reads a name that no scope has. |
-| `use-before-definition` | error | A `$ref` reads the `$name` of a later step of the chain. |
+| `use-before-definition` | error | A `$ref` reads the `$name` of a later step of the chain, or a call starts before the step that defines its procedure. |
 | `unknown-procedure` | error | No procedure has the path, or the host does not expose it in its manifest. |
+| `no-handler` | error | The registry has the procedure, but the procedure has no handler. |
 | `not-exposed` | error | The registry has the procedure, but the expose rule of the host refuses it. |
 | `capability-refused` | error | The capability refuses the call: its effects, or a destructive procedure. |
 | `effects-unknown` | error with a capability that limits effects, else info | The compiler cannot see what a call runs (`dag.traverse`, a defined body that the manifest does not show). The check fails closed. |
 | `input-schema` | error | A literal part of an input does not agree with the JSON Schema of the procedure. |
 | `invalid-control-flow` | error | The input of `client.chain`, `client.map` or another control-flow procedure does not agree with its schema. |
 | `fn-not-call` | error | The `fn` of `client.map` or `client.reduce` is not one call. |
-| `depth-limit`, `data-depth`, `cyclic-input` | error | The input goes past a limit of the hydration. |
+| `depth-limit`, `data-depth`, `cyclic-input` | error | The program goes past a limit: see the list below. |
 | `invalid-path`, `root-not-call` | error | A `$proc` path is not valid, or the program is not a call. |
 | `never-trap` | warning | A `$never` call is data in a place where a call usually starts: a chain step, a condition, a `fn`, a list that is not a chain. |
 | `unscoped-ref` | warning | A `$ref` is outside each scope, so it is data. |
@@ -44,7 +45,15 @@ The interpreter of `@procedures/client` finds a problem only when it arrives at 
 | `input-replaced` | warning | Control flow adds `cwd` to an input that is not an object, so the input is lost. |
 | `implicit-chain`, `deferred-call` | info | An array of calls operates as one chain, or a call waits for its runner. |
 
-Each diagnostic has a JSON pointer (RFC 6901) to its part of the program.
+Each diagnostic has a JSON pointer (RFC 6901) to its part of the program. A refusal also has its `reason`.
+
+The check has the limits of the interpreter:
+
+- The calls of one input nest 10 levels deep at most.
+- Control flow nests 64 calls deep at most. Give `maxDepth` when the host has another limit.
+- Plain data nests 1000 levels deep at most, and the whole program 1200 levels.
+
+A message about a name shows the nearest 10 names and the count of the others.
 
 The static kit of the kernel [coeval](https://github.com/mark1russell7/coeval) finds the problems of the names (`unknown-name`, `use-before-definition`). The client changes the program into a run document (`desugarProgram()`), and `check()` of `@mark1russell7/coeval` examines it. The kinds of the control-flow procedures tell the names that they bind. Thus the check and the run of a program read the names with the same rules. `nameDiagnostics()` gives these diagnostics alone.
 
@@ -60,6 +69,7 @@ The check gives the effects of the whole program, from the bottom up:
 ## Use the check
 
 ```typescript
+import type { ProcedureManifest } from "@procedures/client";
 import { checkProgram } from "@procedures/compiler";
 
 // A host: the registry gives the procedures and the bodies of the defined procedures
@@ -73,9 +83,11 @@ if (!result.ok) {
 }
 
 // A browser: only the manifest of the host
-const manifest = await client.exec(["procedure", "manifest"], {});
+const manifest = await client.exec<ProcedureManifest>(["procedure", "manifest"], {});
 const checked = checkProgram(program, { manifest });
 ```
+
+The `expose` rule applies to a registry, to a manifest and to facts.
 
 Give `mode: "body"` for the body of a procedure that `procedure.define` makes. Then the scope has the name `input`.
 
@@ -93,9 +105,10 @@ const server = new ProcedureServer({
 });
 ```
 
-- The error has the code of the interpreter for the same problem: `NOT_EXPOSED`, `NOT_FOUND`, `FORBIDDEN` with its reason, or `VALIDATION_ERROR`.
+- The error has the code of the interpreter for the same problem: `NOT_EXPOSED`, `NOT_FOUND`, `NO_HANDLER`, `FORBIDDEN` with its reason, or `VALIDATION_ERROR`.
 - The check is conservative. It refuses a call in a branch that does not run, and a refused call inside `client.tryCatch`.
-- The interceptor keeps the facts of the registry until the registry changes.
+- The interceptor keeps the facts of the registry until a procedure of the registry changes. It compares the procedures before each check, and it adds no listener.
+- `maxDepth` is the limit of nested calls of the host. The default is 64, as in the client.
 - `refuses` selects the diagnostics that refuse a program. The default refuses each error.
 
 ## Use the compiler
@@ -115,6 +128,15 @@ await writeFile("program.ts", compiled.code);
 The compiled function makes each call through `ctx.client.call`, in the order of the interpreter. Each call keeps its validation, admission, deadline and interceptors. The function does the work of the control-flow procedures in line: it does not start `client.chain` or `client.map`.
 
 A call whose procedure takes its input raw (`client.eval`, `dag.traverse`, `procedure.define`) is a dynamic node. The function gives such a procedure the raw input and the scope, and the interpreter of the client operates it.
+
+A handler must not change its input. The interpreter gives a handler the object of the program itself, so a change stays for the next run. The compiled function gives each call a new copy of a literal.
+
+The compiled function differs from the interpreter in its signals:
+
+- It opens no span for a step. The span of each call is there, because the client makes it.
+- It gives no `onRef` event for the parts that it does in line.
+
+After an abort of the run, the compiled function has the outcome of the interpreter: `client.tryCatch` and `client.parallel` can resolve.
 
 `client.exec(program, input)` puts the fields of `input` over the input of the root call. That changes the program, so the compiled function gives such an input to the interpreter.
 
@@ -145,7 +167,7 @@ The flowchart comes from the IR, so it shows the order of the interpreter. A sol
 | A dynamic call | A box with double sides and the reason. A `runs` subgraph shows its program, when the compiler can see it. |
 | A deferred call, a `$never` call | A box with a dashed border: the call is data |
 
-- A node with an error of the check has the class `error`. A `$ref` to an unknown name gets its own node.
+- The class `error` marks the nearest node or subgraph at or above an error of the check. A `$ref` to an unknown name gets its own node.
 - `mermaidText()` keeps letters, digits, spaces and some punctuation. It writes each other character as an entity code, for example `#34;` for a quote.
 - Thus no text of a program can break the syntax of the flowchart. Quotes, brackets, `<`, line breaks and Unicode line separators are safe.
 - `toMermaid(ir)` draws an IR that you have already. The golden flowcharts are in `test/golden/*.mmd`.
@@ -171,9 +193,10 @@ console.log(explanation.summary);
 ## OpenRPC and a typed SDK
 
 ```typescript
+import type { ProcedureManifest } from "@procedures/client";
 import { toOpenRpc, toTypeScriptSdk } from "@procedures/compiler";
 
-const manifest = await client.exec(["procedure", "manifest"], {});
+const manifest = await client.exec<ProcedureManifest>(["procedure", "manifest"], {});
 const document = toOpenRpc(manifest);
 const source = toTypeScriptSdk(manifest);
 ```
@@ -183,13 +206,20 @@ const source = toTypeScriptSdk(manifest);
 - The name of the method is the key of the procedure. `x-path` is the path.
 - The one parameter `input` has the input schema. The result `output` has the output schema.
 - `x-effects` has the declared effects. `x-data-driven` marks a procedure that operates its input as a program.
+- `x-unbounded-stream` marks a procedure whose stream can run without an end.
 - The keys have a fixed order, and the methods are in the order of their names. Thus one manifest always gives the same text.
 
 `toTypeScriptSdk()` gives the source of a TypeScript module without imports:
 
 - An input type and an output type for each procedure, from the JSON Schemas.
+- One named type for each definition of a schema, for example `FilesReadInput_Range`.
+- Two paths with one type name get a hash of their own path as the suffix.
+- A deprecated procedure has the tag `@deprecated`.
 - The interface `Sdk`, with a method for each procedure at `sdk.<namespace>.<name>`.
 - The function `createSdk(client)`. Each method sends its path and its input to `client.call(path, input)`.
+- With `streams: true`, the method of a stream with no end gives an `AsyncIterable`. It calls the optional `client.stream(path, input)`. Without the option, the method gives the promise of `client.call()`, and its comment has a warning.
+
+`sdk.openrpc` and `sdk.typescript` give `NOT_FOUND` for a namespace with no procedure.
 
 ```typescript
 import { createSdk } from "./sdk.js";
@@ -206,8 +236,10 @@ The converter of the schemas knows a part of JSON Schema:
 
 - An object with its `required` list. A property name that is not an identifier gets quotes.
 - An array, a string, a number, an integer, a boolean and `null`.
-- `enum`, `const`, `anyOf` and `oneOf` as unions.
-- `additionalProperties` as an index signature.
+- `enum`, `const`, `anyOf` and `oneOf` as unions, and `allOf` as an intersection.
+- A tuple with its rest. An item after the first `minItems` items can be absent.
+- `additionalProperties` and `patternProperties` as an index signature.
+- A `$ref` to a definition of the same schema.
 - Each other schema gives `unknown`.
 
 A test writes the SDK of the core procedures to a temporary folder. It type-checks the SDK with the TypeScript and the strict options of this package.
@@ -444,11 +476,13 @@ The entry `./wraps/module` gives the same gate as procedures, for a program, HTT
 
 ```typescript
 import { Client, createRegistry, LocalTransport } from "@procedures/client";
-import { wrapsModule } from "@procedures/compiler/wraps/module";
+import { wrapsModule, type WrapsCheckOutput } from "@procedures/compiler/wraps/module";
 
 const client = new Client({ transport: new LocalTransport({ registry: createRegistry(wrapsModule) }) });
-const { ok, problems } = await client.exec(["compiler", "wraps", "check"], { package: "packages/stats" });
+const { ok, problems } = await client.exec<WrapsCheckOutput>(["compiler", "wraps", "check"], { dir: "packages/stats" });
 ```
+
+The field `dir` is the package folder. The old name `package` is deprecated.
 
 Each run is one span and one point of the metric `rpc.client.call.duration`. It is also one log record, with the event name `compiler.wraps.run` and the number of problems. No signal has the folder or the text of a problem. The bin uses the API of OpenTelemetry only, so it exports nothing alone. To get the signals of a CI run, register an SDK before the bin with `node --import`. A host with a root of the files refuses the two procedures, because `wrap.json` names the file that the gate writes.
 
@@ -459,10 +493,10 @@ The entry `./wraps` gives the same gate as functions: `checkWrap(dir)` gives the
 The entry `@procedures/compiler/api` reads the format `api-operation/1`. One document gives one operation of an HTTP API: the service, the input schema, the request and the response. Each value is a term of the formula kit of `@mark1russell7/coeval`, with its standard operations (`STD_OPS`).
 
 ```typescript
-import { buildApiRequest, extractApiResponse, type ApiOperation } from "@procedures/compiler/api";
+import { buildApiRequest, extractApiResponse, type ApiOperation, type ApiTerm } from "@procedures/compiler/api";
 
-const ref = (...path: string[]) => ({ type: "ref", value: ["names", ...path] });
-const op = (name: string, ...args: unknown[]) => ({ type: ["ops", name], value: args });
+const ref = (...path: string[]): ApiTerm => ({ type: "ref", value: ["names", ...path] });
+const op = (name: string, ...args: ApiTerm[]): ApiTerm => ({ type: ["ops", name], value: args });
 
 const getItem: ApiOperation = {
   format: "api-operation/1",
@@ -485,10 +519,20 @@ if (built.ok) {
 - A term that gives `#N/A`, for example a reference to an absent optional input, leaves out its field. A form, a query and a header take a text, a finite number or a truth value.
 - The path is a slash and segments of RFC 3986, with no dot segment. A header value has no control character. The builder refuses each other value.
 - `extractApiResponse(operation, response)` does not throw. A status outside the success range gives the kind of the first status rule that holds it. The kinds are `server`, `rate-limited`, `auth` and `refused`, and the fetch adds `network` and `timeout`.
-- The message and the code of an error answer come from terms of the error envelope. The retry rule gives the wait from the header `Retry-After`.
+- The message and the code of an error answer come from terms of the error envelope. The retry rule gives the wait from the header `Retry-After`, as seconds or as a date. A date needs the header `Date` of the answer.
 - A success body that is not JSON, or does not fit the response schema, gives a failure of the kind `server`. Each field has a decoder: `text`, `integer`, `count`, `number`, `bool`, `date` or `any`.
 - `apiOperationIssues(operation)` gives the problems of the structure of a document. Both functions throw for a document with a problem.
 - `apiOperationEffects(operation)`, from the root entry, gives the effects of a procedure that sends the request. The origin is a literal of the document, so the effect names it: `network:api.example.com`. A host can then permit one API and refuse each other origin.
+
+The entry `./api/module` gives the same functions as procedures. Each one is pure: no network call starts.
+
+| Procedure | Result |
+|---|---|
+| `api.issues` | `ok`, the `issues` of a document, and its `unknownKeys` |
+| `api.build` | The request of an operation, or the part of the input that is not valid |
+| `api.read` | The fields of an answer, or a failure with its kind and its wait |
+
+The credential is a field of the input of `api.build`, and the headers of its output hold it. No span, metric or log record has it.
 
 ## The procedures
 
@@ -504,7 +548,8 @@ const sdk = await client.exec(["sdk", "typescript"], {});
 ```
 
 - The four `program.*` procedures take the program as data (the `raw-input` tag): nothing of it starts.
-- `program.check`, `program.compile` and `program.explain` take a `capability` in the input. Without it, they use the capability of the caller, as `program.diagram` does.
+- The four `program.*` procedures take a `capability` in the input. Without it, they use the capability of the caller.
+- `program.diagram` gives `ok` too: true when no diagnostic is an error.
 - `program.compile` gives the source text, not the closure code.
 - `sdk.openrpc` and `sdk.typescript` describe the registry of the caller, as `procedure.manifest` does. The input `namespace` selects one namespace.
 - The six procedures read the registry and obey the expose rule of the host. They change nothing.
@@ -526,7 +571,7 @@ The normalize pass makes the IR. Each node has the pointer of its source.
 | `dynamic` | A call of a procedure that takes its input raw, and a control-flow call with an input that is not valid |
 | `fail` | A step of the interpreter that throws: a hydration limit, a `fn` that is not a call |
 
-`printIR()` gives the IR as text. The passes are also exports: `normalize()`, `resolveScopes()`, `inferEffects()`, `checkCalls()`, `foldProgram()`, `compileClosure()` and `emitText()`.
+`printIR()` gives the IR as text. The entry `./passes` has each pass and its helpers: `normalize()`, `resolveScopes()`, `inferEffects()`, `checkCalls()`, `foldProgram()`, `compileClosure()` and `emitText()`. It also has the walk of the IR (`walk()`, `childrenOf()`) and the facts (`registryFacts()`, `manifestFacts()`, `withDefinitions()`). The root entry still exports the helpers, with a deprecation mark.
 
 The order of the diagnostics of `resolveScopes()`: first the warnings for the raw input, and then the diagnostics of the names. Before 0.26.0, the diagnostics came in the order of the program tree. Sort the diagnostics by `pointer` when the order matters.
 

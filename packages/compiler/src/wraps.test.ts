@@ -24,10 +24,14 @@ import {
   typesOf,
   unwrappedProblems,
   wrapEntriesOf,
+  wrapEntryState,
+  readWrapPackage,
   writeWrap,
+  writeWrapEntry,
   type HomeExempt,
   type UnwrappedList,
 } from "./wraps.js";
+import { checkWrapInTurns, writeWrapInTurns } from "./exports/wrap-files.js";
 import { WRAPS_USAGE, runWrapsCli, type WrapsCliIo } from "./wraps-cli.js";
 import { NO_TYPESCRIPT, isMissingTypeScript } from "./wraps-module.js";
 
@@ -49,6 +53,12 @@ describe("typesOf", () => {
     expect(typesOf({ import: { types: "./b.d.mts", default: "./b.mjs" } })).toBe("./b.d.mts");
     expect(typesOf({ default: { types: "./c.d.ts" } })).toBe("./c.d.ts");
     expect(typesOf("./d.d.ts")).toBe("./d.d.ts");
+  });
+
+  it("knows the three endings of a declaration file, and the node condition as importOf does", () => {
+    expect(typesOf({ require: "./a.cjs", types: "./a.d.cts" })).toBe("./a.d.cts");
+    expect(typesOf({ node: { types: "./b.d.ts", import: "./b.js" } })).toBe("./b.d.ts");
+    expect(importOf("./c.d.cts")).toBe(undefined);
   });
 
   it("gives nothing for a target with no declaration file", () => {
@@ -183,6 +193,20 @@ describe("the list of the functions with no procedure", () => {
     ]);
   });
 
+  it("fails for a function, a home and a kind with the name of a member of Object.prototype", () => {
+    for (const name of ["toString", "constructor", "hasOwnProperty"]) {
+      expect(unwrappedProblems(list({}), [home([name])], true), name).toEqual(
+        expect.arrayContaining([expect.stringContaining(`@scope/home exports ${name} with no procedure`)]),
+      );
+    }
+    expect(unwrappedProblems(list({}), [home(["a"], "constructor")], true)).toEqual(
+      expect.arrayContaining([expect.stringContaining("constructor exports a with no procedure")]),
+    );
+    expect(unwrappedProblems(list({ a: { kind: "toString", reason: "It." } }), [home(["a"])], true)).toEqual(
+      expect.arrayContaining([expect.stringContaining("has the kind toString, which is not in kinds")]),
+    );
+  });
+
   it("takes the item of an entry, or the item of its kind", () => {
     const value = list({});
     expect(itemOf(value, { item: "wrap-a", reason: "It." })).toBe("wrap-a");
@@ -256,6 +280,8 @@ describe("typesFileOf", () => {
     expect(typesFileOf({ types: "./build/index.d.ts", main: "./build/index.js" }, ".")).toBe("./build/index.d.ts");
     expect(typesFileOf({ main: "./src/index.ts" }, ".")).toBe("./src/index.ts");
     expect(typesFileOf({ exports: { ".": "./src/index.ts", "./extra": "./src/extra.mts" } }, "./extra")).toBe("./src/extra.mts");
+    // The condition types can name the source file
+    expect(typesFileOf({ exports: { ".": { types: "./src/index.ts", default: "./build/index.js" } } }, ".")).toBe("./src/index.ts");
     expect(typesFileOf({ main: "./index.js" }, ".")).toBe(undefined);
     expect(typesFileOf({}, ".")).toBe(undefined);
   });
@@ -265,6 +291,13 @@ describe("parseUnwrapped", () => {
   it("gives the empty list for no file, and fills a missing field", () => {
     expect(parseUnwrapped(undefined)).toEqual({ kinds: {}, homes: {} });
     expect(parseUnwrapped(`{ "homes": { "a": {} } }`)).toEqual({ kinds: {}, homes: { a: {} } });
+  });
+
+  it("names the file for a text that is not JSON, and for a part that is not an object", () => {
+    expect(() => parseUnwrapped("{ kinds")).toThrow(/^The file wraps\.unwrapped\.json is not JSON: /);
+    expect(() => parseUnwrapped("[]")).toThrow("The file wraps.unwrapped.json does not have a JSON object");
+    expect(() => parseUnwrapped(`{ "kinds": [] }`)).toThrow("The file wraps.unwrapped.json needs an object at kinds");
+    expect(() => parseUnwrapped(`{ "homes": { "a": 1 } }`)).toThrow("The file wraps.unwrapped.json needs an object at a");
   });
 });
 
@@ -294,6 +327,10 @@ describe("wrapEntriesOf", () => {
     expect(() => wrapEntriesOf({ ...wrap, entries: [{ ...words, manifest: "src/manifest.ts" }] })).toThrow(
       "@demo/home: wrap.json has the manifest file src/manifest.ts two times",
     );
+    // Two paths of one file
+    for (const manifest of ["./src/manifest.ts", "src//manifest.ts", "src/lib/../manifest.ts"]) {
+      expect(() => wrapEntriesOf({ ...wrap, entries: [{ ...words, manifest }] }), manifest).toThrow(`@demo/home: wrap.json has the manifest file ${manifest} two times`);
+    }
   });
 });
 
@@ -425,6 +462,91 @@ describe("the gate of one package", () => {
     );
     expect(checkWrap(dir, { label })).toEqual([]);
   }, GENERATE_TIMEOUT);
+
+  it("finds a home that the workspace installs at its root", () => {
+    const home = join(dir, "node_modules", "@demo", "home");
+    const wrap = join(dir, "packages", "wrap");
+    mkdirSync(home, { recursive: true });
+    mkdirSync(join(wrap, "src"), { recursive: true });
+    writeFileSync(join(home, "package.json"), JSON.stringify({ name: "@demo/home", version: "2.0.0", types: "./index.d.ts" }));
+    writeFileSync(join(home, "index.d.ts"), "/** The double. */\nexport declare function double(value: number): number;\n");
+    writeFileSync(join(wrap, "package.json"), JSON.stringify({ name: "@demo/wrap" }));
+    writeFileSync(join(wrap, "wrap.json"), JSON.stringify({ home: "@demo/home", namespace: ["home"], manifest: "src/manifest.ts" }));
+    expect(writeWrap(wrap, { label })).toEqual({ problems: [], removed: [], coverage: { procedures: 1, functions: 1 } });
+    // The home in the package itself comes first, and a home that is in no folder has its place in the message
+    writeFileSync(join(wrap, "wrap.json"), JSON.stringify({ home: "@demo/absent", namespace: ["home"], manifest: "src/manifest.ts" }));
+    expect(() => checkWrap(wrap)).toThrow("packages/wrap/node_modules/@demo/absent/package.json is not readable");
+  }, GENERATE_TIMEOUT);
+
+  it("takes a manifest file with CRLF line ends as the same manifest", () => {
+    writeWrap(dir, { label });
+    const source = readFileSync(join(dir, "src/manifest.ts"), "utf8");
+    write("src/manifest.ts", source.replace(/\n/g, "\r\n"));
+    expect(checkWrap(dir, { label })).toEqual([]);
+  }, GENERATE_TIMEOUT);
+
+  it("names the file of a wrap.json, a package.json or a list that is not JSON or has no object", () => {
+    write("wraps.unwrapped.json", "{ kinds");
+    expect(() => checkWrap(dir)).toThrow(`The file ${dir}/wraps.unwrapped.json is not JSON: `);
+    write("package.json", "[]");
+    expect(() => checkWrap(dir)).toThrow(`The file ${dir}/package.json does not have a JSON object`);
+    write("wrap.json", "{ home: 1 }");
+    expect(() => checkWrap(dir)).toThrow(`The file ${dir}/wrap.json is not JSON: `);
+  }, GENERATE_TIMEOUT);
+
+  /** This function gives the package a second entry. With `types` false, the second entry has no types. */
+  const twoEntries = (types: boolean): void => {
+    write("package.json", JSON.stringify({ name: "@demo/lib", exports: { ".": "./src/index.ts", "./days": types ? "./src/days.ts" : "./src/days.js" } }));
+    write("src/days.ts", "/** The next day. */\nexport function next(day: number): number {\n  return (day + 1) % 7;\n}\n");
+    const days = { entry: "./days", namespace: ["lib", "days"], manifest: "src/days.manifest.ts" };
+    write("wrap.json", JSON.stringify({ home: "@demo/lib", namespace: ["lib"], manifest: "src/manifest.ts", entries: [days] }));
+  };
+  const isWritten = (file: string): boolean => {
+    try {
+      return readFileSync(join(dir, file), "utf8") !== "";
+    } catch {
+      return false;
+    }
+  };
+
+  it("writes no manifest when a later entry or the list gives an error", () => {
+    twoEntries(false);
+    expect(() => writeWrap(dir, { label })).toThrow(/has no file of types for the entry \.\/days/);
+    expect(isWritten("src/manifest.ts")).toBe(false);
+    twoEntries(true);
+    write("wraps.unwrapped.json", "{ kinds");
+    expect(() => writeWrap(dir, { label })).toThrow(/wraps\.unwrapped\.json is not JSON/);
+    expect([isWritten("src/manifest.ts"), isWritten("src/days.manifest.ts")]).toEqual([false, false]);
+  }, GENERATE_TIMEOUT * 2);
+
+  it("gives the state of one entry, and writes its manifest into a new folder", () => {
+    write("wrap.json", JSON.stringify({ home: "@demo/lib", namespace: ["lib"], manifest: "src/made/by/manifest.ts" }));
+    const options = { label, command: "node tool.ts" };
+    const state = wrapEntryState(readWrapPackage(dir), options);
+    expect(state).toMatchObject({
+      key: "@demo/lib",
+      coverage: { procedures: 1, functions: 1 },
+      problem: `${label}: src/made/by/manifest.ts is not the manifest of @demo/lib now. Start node tool.ts`,
+    });
+    writeWrapEntry(state);
+    expect(readFileSync(join(dir, "src/made/by/manifest.ts"), "utf8")).toBe(state.source);
+    expect(wrapEntryState(readWrapPackage(dir), options).problem).toBe(undefined);
+  }, GENERATE_TIMEOUT);
+
+  it("gives the loop a turn between two entries, and a signal that aborts there stops the run with no write", async () => {
+    twoEntries(true);
+    const written = await writeWrapInTurns(dir, { label });
+    expect(written).toEqual({ problems: [], removed: [], coverage: { procedures: 2, functions: 2 } });
+    expect(await checkWrapInTurns(dir, { label })).toEqual([]);
+    rmSync(join(dir, "src/manifest.ts"));
+    const reason = new Error("The caller stopped");
+    const signal = { aborted: false, reason };
+    // The package has no types of Node.js. The timer can run only when the gate gives the loop a turn
+    const setTimer = Reflect.get(globalThis, "setTimeout") as (run: () => void, ms: number) => unknown;
+    setTimer(() => void (signal.aborted = true), 0);
+    await expect(writeWrapInTurns(dir, { label, signal })).rejects.toBe(reason);
+    expect(isWritten("src/manifest.ts")).toBe(false);
+  }, GENERATE_TIMEOUT * 2);
 
   it("holds many entries of one home: a manifest, a key and list entries for each", () => {
     write("package.json", JSON.stringify({ name: "@demo/lib", exports: { ".": "./src/index.ts", "./days": "./src/days.ts" } }));

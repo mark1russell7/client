@@ -55,6 +55,77 @@ describe("sharesGroup", () => {
   });
 });
 
+// The runs API gives `head_branch` and `head_sha`. A run of a pull request has other values of `github.ref` and `github.sha`.
+describe("sharesGroup with the values of each side", () => {
+  const main = { ref: "main", sha: SHA };
+  const pull = (over: Partial<GroupRun> = {}): GroupRun => run(1, "in_progress", { event: "pull_request", branch: "feature", ...over });
+
+  it("joins a pull request run and a dispatch whose texts are equal: the head branch and the branch name", () => {
+    const group = "ci-${{ github.head_ref || github.ref_name }}";
+    expect(sharesGroup(group, { ref: "feature", sha: SHA }, pull())).toBe(true);
+    expect(sharesGroup(group, main, pull())).toBe(false);
+    expect(sharesGroup(group, main, run(1, "queued", { event: "push" }))).toBe(true);
+  });
+
+  it("does not tell for a base branch that the caller does not give, and compares the one that it gives", () => {
+    const group = "deploy-${{ github.base_ref || github.ref_name }}";
+    expect(sharesGroup(group, main, pull())).toBeUndefined();
+    expect(sharesGroup(group, main, pull({ base: "main" }))).toBe(true);
+    expect(sharesGroup(group, main, pull({ base: "next" }))).toBe(false);
+  });
+
+  it("gives the number of a pull request to no dispatch", () => {
+    const group = "pr-${{ github.event.pull_request.number || github.ref }}";
+    expect(sharesGroup(group, main, pull())).toBe(false);
+    expect(sharesGroup(group, main, run(1, "queued"))).toBe(true);
+    expect(groupNeedsCommit({ group: "${{ github.event.pull_request.number || github.sha }}", cancelInProgress: false })).toBe(true);
+  });
+
+  it("gives a pull_request_target run the ref of its base branch, and a review the ref of its pull request", () => {
+    expect(sharesGroup(BY_REF, main, pull({ event: "pull_request_target", base: "main" }))).toBe(true);
+    expect(sharesGroup(BY_REF, main, pull({ event: "pull_request_target" }))).toBeUndefined();
+    for (const event of ["pull_request", "pull_request_review", "pull_request_review_comment"]) expect(sharesGroup(BY_REF, main, pull({ event, base: "main" })), event).toBe(false);
+  });
+
+  it("does not tell for a group of the commit with a pull request run: its commit is not the head commit", () => {
+    expect(sharesGroup("ci-${{ github.sha }}", main, pull({ sha: SHA }))).toBeUndefined();
+    expect(dispatchVerdict({ group: "ci-${{ github.sha }}", cancelInProgress: true }, main, [pull({ sha: SHA })]).kind).toBe("unknown");
+    expect(sharesGroup("ci-${{ github.event.pull_request.head.sha || github.sha }}", main, pull({ sha: SHA }))).toBe(true);
+  });
+
+  it("keeps a tag and a branch of one name apart, and reads a full ref of a tag", () => {
+    const tag = { ref: "refs/tags/v1", sha: null };
+    expect(sharesGroup(BY_REF, tag, run(1, "queued", { event: "push", branch: "v1" }))).toBe(true);
+    expect(sharesGroup(BY_REF, tag, run(1, "queued", { event: "release", branch: "v1" }))).toBe(true);
+    expect(sharesGroup(BY_REF, tag, run(1, "queued", { event: "schedule", branch: "v1" }))).toBe(false);
+    expect(sharesGroup(BY_REF, { ref: "refs/heads/v1", sha: null }, run(1, "queued", { event: "release", branch: "v1" }))).toBe(false);
+  });
+
+  it("compares the group with no case, as GitHub does", () => {
+    expect(sharesGroup("${{ github.ref_name }}", { ref: "Feature", sha: null }, run(1, "pending", { branch: "feature" }))).toBe(true);
+  });
+
+  it("does not tell with a reader that takes no values, when the expression names another branch of the pull request", () => {
+    const plain = dispatchGroups((body, event) => evaluateExpression(body, event));
+    expect(plain.sharesGroup("${{ github.head_ref || github.ref_name }}", { ref: "feature", sha: null }, pull())).toBeUndefined();
+    expect(plain.sharesGroup(BY_REF, main, pull())).toBe(false);
+    expect(plain.sharesGroup(BY_REF, main, run(1, "queued"))).toBe(true);
+    expect(plain.sharesGroup("${{ github.sha }}", main, run(1, "queued", { sha: OTHER }))).toBe(false);
+    expect(plain.sharesGroup("${{ github.sha }}", main, pull({ sha: SHA }))).toBeUndefined();
+    expect(plain.sharesGroup("${{ format('{0}', github.ref) }}", main, run(1, "queued", { branch: "other" }))).toBe(false);
+  });
+
+  it("reads a call of format by its parts, because the reader gives no text for it", () => {
+    const group = "${{ format('ci-{0}', github.ref) }}";
+    expect(sharesGroup(group, main, run(1, "queued"))).toBe(true);
+    expect(sharesGroup(group, main, run(1, "queued", { branch: "other" }))).toBe(false);
+  });
+
+  it("does not tell for a run with no branch", () => {
+    expect(sharesGroup(BY_REF, main, run(1, "queued", { branch: "" }))).toBeUndefined();
+  });
+});
+
 describe("cancelsInProgress", () => {
   it("reads a boolean, a plain text and an expression", () => {
     expect(cancelsInProgress({ group: "g", cancelInProgress: true })).toBe(true);
@@ -109,6 +180,20 @@ describe("dispatchVerdict", () => {
   it("cancels the run that holds the group with cancel-in-progress", () => {
     const v = dispatchVerdict({ group: BY_COMMIT, cancelInProgress: true }, side, [run(1, "in_progress")]);
     expect(v).toMatchObject({ kind: "cancels", reason: "the group has cancel-in-progress on a dispatch" });
+  });
+
+  it("names the runs that a cancel of an expression can stop, and the runs that it cannot place, next to the pending run", () => {
+    const group = { group: BY_REF, cancelInProgress: "${{ inputs.replace }}" };
+    const lost = run(3, "queued", { event: "pull_request_target" });
+    const v = dispatchVerdict(group, side, [run(1, "in_progress"), run(2, "pending"), lost]);
+    if (v.kind !== "cancels") throw new Error(v.kind);
+    expect([v.runs, v.behind, v.mayCancel, v.unsure].map((list) => list?.map((r) => r.id))).toEqual([[2], [], [1], [3]]);
+    // Each run of the group goes before a dispatch that replaces the group. A run that the reader cannot place stays.
+    expect(replacedRuns(v).map((r) => r.id)).toEqual([2, 1]);
+    const sure = dispatchVerdict({ ...group, cancelInProgress: false }, side, [run(1, "in_progress"), run(2, "pending")]);
+    expect(sure).toMatchObject({ kind: "cancels", behind: [{ id: 1 }] });
+    expect(sure).not.toHaveProperty("mayCancel");
+    expect(sure).not.toHaveProperty("unsure");
   });
 
   it("cannot tell for a group of an input, or a cancel of an input", () => {
@@ -188,6 +273,7 @@ describe("droppedRuns", () => {
 
   it("keeps the runs of each branch of `keep`, and drops on main when the list does not have it", () => {
     expect(droppedRuns([old(1)], { ...side, keep: ["train"] })).toEqual([]);
+    expect(droppedRuns([old(1)], { ...side, keep: ["refs/heads/train"] })).toEqual([]);
     expect(droppedRuns([old(1, { branch: "main" })], { ...side, ref: "main", keep: [] }).map((r) => r.id)).toEqual([1]);
   });
 

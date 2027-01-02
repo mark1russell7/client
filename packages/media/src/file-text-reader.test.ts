@@ -28,6 +28,14 @@ describe("the worker of the texts", () => {
   });
 });
 
+it.each([
+  ["limitMs", [-1, Number.NaN, Infinity, 2 ** 31]],
+  ["idleMs", [-1, Number.NaN, Infinity, 2 ** 31]],
+  ["memoryMb", [0, -1, Number.NaN, Infinity]],
+] as const)("refuses a wrong %s before it starts a worker", (name, values) => {
+  for (const value of values) expect(() => fileTextReader({ [name]: value })).toThrow(new RegExp(`${name} is a number`));
+});
+
 describe("a worker that stops", () => {
   afterEach(() => {
     vi.doUnmock("node:worker_threads");

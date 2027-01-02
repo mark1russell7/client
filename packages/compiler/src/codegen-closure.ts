@@ -8,6 +8,7 @@
  * calls its procedure with the raw input, and the interpreter of the client runs it.
  */
 
+import { isPlainObject } from "@procedures/client/browser";
 import type { IRNode, ItemsSpec, ProgramIR, ScopeSnapshot } from "./ir.js";
 import {
   call,
@@ -77,11 +78,41 @@ function compileItems(spec: ItemsSpec): (state: State) => Promise<unknown[]> {
   return async (state) => itemsOf(await run(state));
 }
 
+/**
+ * A copy of the data of a literal: its arrays and its plain objects. Each other object (a class
+ * instance) stays shared. The copy keeps a shared part and a cycle, and it uses no recursion.
+ */
+function copyOf(value: unknown): unknown {
+  const copies = new Map<object, object>();
+  const open: object[] = [];
+  const copied = (item: unknown): unknown => {
+    if (item === null || typeof item !== "object") return item;
+    if (!Array.isArray(item) && (!isPlainObject(item) || Object.getOwnPropertySymbols(item).length > 0)) return item;
+    let copy = copies.get(item);
+    if (!copy) {
+      copy = Array.isArray(item) ? [] : {};
+      copies.set(item, copy);
+      open.push(item);
+    }
+    return copy;
+  };
+  const root = copied(value);
+  for (let source = open.pop(); source; source = open.pop()) {
+    const target = copies.get(source)!;
+    if (Array.isArray(source)) for (const item of source) (target as unknown[]).push(copied(item));
+    // An own property, also for the key __proto__
+    else for (const [key, item] of Object.entries(source)) Object.defineProperty(target, key, { value: copied(item), writable: true, enumerable: true, configurable: true });
+  }
+  return root;
+}
+
 function compile(node: IRNode): Run {
   switch (node.kind) {
     case "literal": {
       const value = node.value;
-      return async () => value;
+      if (value === null || typeof value !== "object") return async () => value;
+      // Each read gives a new copy, as the source text does: a procedure that changes its input does not change the next run
+      return async () => copyOf(value);
     }
     case "object": {
       const parts = node.entries.map((entry) => [entry.key, compile(entry.value)] as const);

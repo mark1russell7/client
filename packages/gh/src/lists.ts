@@ -5,7 +5,7 @@
  * - A read gives `undefined` for a list that it cannot read to its end. It does not give a part of a list.
  */
 
-import { isRecord } from "@mark1russell7/optional/read";
+import { isRecord, numberOf } from "@mark1russell7/optional/read";
 import { checkLogin } from "./login.js";
 import { readPages, type ListPage } from "./pages.js";
 import { urlTemplate } from "./calls.js";
@@ -35,7 +35,10 @@ export interface RestList extends RestListQuery {
 
 /** The options of the read of a list. */
 export interface RestPagesOptions extends RestListQuery {
-  /** This count is the most pages of the list. The default is `REST_MOST_PAGES`. */
+  /**
+   * This count is the most pages of the list. The default is `REST_MOST_PAGES`. A list with no `total_count` in its body needs one page
+   * more when its last page is full, because only an empty page then shows the end.
+   */
   readonly mostPages?: number | undefined;
 }
 
@@ -55,25 +58,34 @@ export function restPageRequest(list: RestList, page: number): RestRequest {
 }
 
 /**
- * This function gives the items of one page and the number of the next page. A page with fewer items than `REST_PAGE_SIZE` is the last
- * one. The function gives `undefined` for a status that is not 200 and for a body with no list.
+ * This function gives the items of one page and the number of the next page. The body of a list under a key can have the count of all its
+ * items (`total_count`), and the page that completes the count is then the last one. Thus a list with a small limit of its pages is read to
+ * its end. With no count, a page with fewer items than `REST_PAGE_SIZE` is the last one.
+ *
+ * The function gives `undefined` for a status that is not 200 and for a body with no list. It also gives `undefined` for an empty page
+ * before the end of the count, because GitHub then does not list all the items.
  *
  * @param answer - The answer to `restPageRequest`
  * @param list - The list
  * @param page - The number of the page
+ * @param before - The count of the items of the pages before this one. The default is that each of them is full
  */
-export function extractRestPage(answer: RestAnswer, list: RestList, page: number): ListPage<unknown, number> | undefined {
+export function extractRestPage(answer: RestAnswer, list: RestList, page: number, before: number = (page - 1) * REST_PAGE_SIZE): ListPage<unknown, number> | undefined {
   if (answer.status !== 200) return undefined;
   const { key } = list;
   const items = key === undefined ? answer.body : isRecord(answer.body) ? answer.body[key] : undefined;
   if (!Array.isArray(items)) return undefined;
-  return { items: items as unknown[], next: items.length < REST_PAGE_SIZE ? undefined : page + 1 };
+  const total = key === undefined ? undefined : numberOf(answer.body, "total_count");
+  if (total === undefined) return { items: items as unknown[], next: items.length < REST_PAGE_SIZE ? undefined : page + 1 };
+  const missing = before + items.length < total;
+  if (missing && items.length === 0) return undefined;
+  return { items: items as unknown[], next: missing ? page + 1 : undefined };
 }
 
 /**
  * This function gives the items of each page of a list, or `undefined` when it cannot read the whole list.
  * A page with a status that is not 200 and a page with no list cannot be read. A list with more pages than `mostPages` also cannot be read.
- * The last page is the first page with fewer items than `REST_PAGE_SIZE`.
+ * `extractRestPage` tells which page is the last one.
  *
  * @param client - The REST client, with a token that can read the list
  * @param path - The path of the list, for example `/repos/octo/app/actions/secrets`
@@ -85,7 +97,12 @@ export function extractRestPage(answer: RestAnswer, list: RestList, page: number
 export async function readRestPages(client: RestRequester, path: string, options: RestPagesOptions, signal: AbortSignal): Promise<readonly unknown[] | undefined> {
   const { query = {}, key, mostPages = REST_MOST_PAGES } = options;
   const list: RestList = { path, query, key };
-  return readPages(urlTemplate(path), 1, mostPages, async (page: number) => extractRestPage(await client.request(restPageRequest(list, page), signal), list, page));
+  let before = 0;
+  return readPages(urlTemplate(path), 1, mostPages, async (page: number) => {
+    const read = extractRestPage(await client.request(restPageRequest(list, page), signal), list, page, before);
+    before += read?.items.length ?? 0;
+    return read;
+  });
 }
 
 /** This function gives the request of the user of a token. The token of an installation of a GitHub App has no user. */

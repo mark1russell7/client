@@ -16,6 +16,7 @@ import { planChunks } from "./ranges.js";
 import { mediaStore } from "./store.js";
 import { addMedia, embedMedia } from "./transfer.js";
 import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput, MediaWantOutput } from "./types.js";
+import { bytesOf, codeOf } from "../test/fixtures/media.js";
 
 const folders: string[] = [];
 
@@ -29,13 +30,6 @@ async function folderStore(): Promise<BlobStore> {
   const folder = await mkdtemp(join(tmpdir(), "media-store-"));
   folders.push(folder);
   return blobStore(folderBytes(folder));
-}
-
-/** Bytes of a seeded pattern, so each test has its own file. */
-function bytesOf(size: number, seed: number): Uint8Array {
-  const bytes = new Uint8Array(size);
-  for (let at = 0; at < size; at += 1) bytes[at] = (at * 31 + seed * 17 + (at >> 8)) & 0xff;
-  return bytes;
 }
 
 function documentWith(files: readonly { readonly path: string; readonly bytes: Uint8Array }[]): MediaDocument {
@@ -93,15 +87,6 @@ async function uploadNames(blobs: BlobStore, id: string): Promise<string[]> {
   for await (const name of blobs.refs.names(`media/owned/${id}/`)) names.push(name);
   if ((await blobs.refs.get(`media/uploads/${id}`)) !== undefined) names.push(`media/uploads/${id}`);
   return names;
-}
-
-async function codeOf(promise: Promise<unknown>): Promise<string> {
-  try {
-    await promise;
-  } catch (error) {
-    return error instanceof MediaStoreError ? error.code : `not a MediaStoreError: ${String(error)}`;
-  }
-  return "no error";
 }
 
 describe("the module", () => {
@@ -327,9 +312,10 @@ describe("the documents", () => {
   });
 
   it("refuses a second size for the bytes of one id", async () => {
-    const { call } = setup(blobStore(memoryBytes()));
+    const { call, chunk } = setup(blobStore(memoryBytes()));
     const photo = bytesOf(70, 15);
     await call("media.put", { name: "one", document: documentWith([{ path: "/photos/-", bytes: photo }]) });
+    await chunk(photo, 0, 30);
     const other = addMedia({ $media: {}, $data: { photos: [] } }, { path: "/photos/-", type: "image/jpeg", size: 71, sha256: sha256Hex(photo) });
     expect(await codeOf(call("media.put", { name: "two", document: other }))).toBe("SIZE_CONFLICT");
   });

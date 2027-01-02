@@ -52,11 +52,12 @@ const value = await outputValue(output);
 
 ## The functions with no procedure
 
-4 functions of the library have no procedure:
+4 functions and one namespace of the library have no procedure:
 
 | Function | The cause |
 | --- | --- |
 | `unitSystem` | The result holds `lookupAtom`, a function. |
+| `rationals` | It is a namespace of the functions of `@mark1russell7/rational`. Each one has its procedure under `rational`. |
 | `multiply`, `divide` | The library does not describe the fields `value` and `unit` of the result. The two functions wait for that text. |
 | `isQuantitySchema` of `/schema` | The input is a Zod schema, an object with methods. |
 

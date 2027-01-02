@@ -14,8 +14,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { checkRelationsAsync, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
-import type * as WrapFiles from "./exports/wrap-files.js";
 import { WRAPS_USAGE, runWrapsCli, wrapsArgsOf } from "./wraps-cli.js";
+import type { WrapsGate } from "./wraps-module.js";
 
 /** The runs of each property. A run starts no process and reads no file, so 200 runs take less than a second. */
 const RUNS = 200;
@@ -37,7 +37,7 @@ interface Run {
 async function run(args: readonly string[]): Promise<Run> {
   const seen: string[] = [];
   const lines: string[] = [];
-  const gate = {
+  const gate: WrapsGate = {
     checkWrap: (dir: string): string[] => {
       seen.push(dir);
       return [];
@@ -49,7 +49,7 @@ async function run(args: readonly string[]): Promise<Run> {
   };
   const code = await runWrapsCli(args, {
     cwd: CWD,
-    load: () => Promise.resolve(gate as unknown as typeof WrapFiles),
+    load: () => Promise.resolve(gate),
     out: (text) => void lines.push(`out ${text}`),
     err: (text) => void lines.push(`err ${text}`),
   });

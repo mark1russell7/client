@@ -162,6 +162,22 @@ describe("media.ref.read", () => {
     await expect(call(registry, "media.ref.read", { kind: "page", holder: "p1", path: "/image" })).rejects.toThrow();
   });
 
+  it.each([
+    ["NO_FILE", { ok: false, code: "NOT_FOUND" }],
+    ["NOT_COMPLETE", { ok: false, code: "NOT_COMPLETE" }],
+    ["BAD_RANGE", { ok: false, code: "BAD_RANGE" }],
+  ])("gives the answer of %s from a store of a second copy of the package", async (code, answer) => {
+    /** The class of the second copy. Its errors are not an instance of the class of this copy. */
+    const SecondCopy = class MediaStoreError extends Error {
+      override readonly name = "MediaStoreError";
+      readonly code = code;
+    };
+    const store = mediaStore(blobStore(memoryBytes()));
+    store.read = () => Promise.reject(new SecondCopy("a refusal"));
+    const registry = createRegistry(createMediaModule({ store, holders: { page: () => ({ image: mediaRefValue(MAP_ID) }) } }));
+    expect(await call(registry, "media.ref.read", { kind: "page", holder: "p1", path: "/image" })).toEqual(answer);
+  });
+
   it("runs the hook before with the call, and a throw refuses it", async () => {
     const calls: string[] = [];
     const store = mediaStore(blobStore(memoryBytes()));

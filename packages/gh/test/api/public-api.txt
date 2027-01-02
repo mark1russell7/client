@@ -10,6 +10,7 @@ AccountRepositoriesList: .#AccountRepositoriesList
 AccountRepositoriesOptions: .#AccountRepositoriesOptions
 AccountRepository: .#AccountRepository
 AppPermissionAccess: .#AppPermissionAccess
+BEHIND_MERGE_CODES: .#BEHIND_MERGE_CODES
 BEHIND_MERGE_DEFAULTS: .#BEHIND_MERGE_DEFAULTS
 BILLING_PERMISSIONS: .#BILLING_PERMISSIONS
 BackstopAction: .#BackstopAction
@@ -23,6 +24,7 @@ BehindMergeVerdict: .#BehindMergeVerdict
 BillingAccount: .#BillingAccount
 BillingAmounts: .#BillingAmounts
 BillingBudget: .#BillingBudget
+BillingBudgetsPage: .#BillingBudgetsPage
 BillingEndpoint: .#BillingEndpoint
 BillingPermission: .#BillingPermission
 BillingUsageItem: .#BillingUsageItem
@@ -39,6 +41,7 @@ FindPullRefsOptions: .#FindPullRefsOptions
 GH_ESCAPES: .#GH_ESCAPES
 GITHUB_API_URL: .#GITHUB_API_URL
 GITHUB_API_VERSION: .#GITHUB_API_VERSION
+GITHUB_CACHE_CHARS: .#GITHUB_CACHE_CHARS
 GITHUB_POINTS: .#GITHUB_POINTS
 GITHUB_POINTS_PER_MINUTE: .#GITHUB_POINTS_PER_MINUTE
 GhAccountLoginInput: .#GhAccountLoginInput
@@ -62,6 +65,7 @@ GhCommitRunInput: .#GhCommitRunInput
 GhCommitRunOutput: .#GhCommitRunOutput
 GhCommonInput: .#GhCommonInput
 GhCreatedOutput: .#GhCreatedOutput
+GhCutListOutput: .#GhCutListOutput
 GhFaultKindInput: .#GhFaultKindInput
 GhFaultKindOutput: .#GhFaultKindOutput
 GhGroupRun: .#GhGroupRun
@@ -79,6 +83,8 @@ GhLateReadInput: .#GhLateReadInput
 GhLateReadOutput: .#GhLateReadOutput
 GhListOutput: .#GhListOutput
 GhLogAnswer: .#GhLogAnswer
+GhPrBehindInput: .#GhPrBehindInput
+GhPrBehindOutput: .#GhPrBehindOutput
 GhPrChecksInput: .#GhPrChecksInput
 GhPrChecksOutput: .#GhPrChecksOutput
 GhPrCommitsInput: .#GhPrCommitsInput
@@ -112,6 +118,7 @@ GhRunDownloadInput: .#GhRunDownloadInput
 GhRunDownloadOutput: .#GhRunDownloadOutput
 GhRunHeadMinutesInput: .#GhRunHeadMinutesInput
 GhRunHeadMinutesOutput: .#GhRunHeadMinutesOutput
+GhRunItem: .#GhRunItem
 GhRunListInput: .#GhRunListInput
 GhRunListOutput: .#GhRunListOutput
 GhRunLogError: .#GhRunLogError
@@ -156,7 +163,10 @@ IncidentSource: .#IncidentSource
 IncidentsOptions: .#IncidentsOptions
 IncidentsRequest: .#IncidentsRequest
 IncidentsSend: .#IncidentsSend
+InstallationGrant: .#InstallationGrant
+InstallationGrantOptions: .#InstallationGrantOptions
 InstallationToken: .#InstallationToken
+InstallationTokenError: .#InstallationTokenError
 InstallationTokenInput: .#InstallationTokenInput
 JOB_LOG_ERROR_RULE: .#JOB_LOG_ERROR_RULE
 JobLogError: .#JobLogError
@@ -168,6 +178,7 @@ JobLogRead: .#JobLogRead
 JobLogStep: .#JobLogStep
 LATE_FACT_INCIDENT_RULE: .#LATE_FACT_INCIDENT_RULE
 LATE_READ_DEFAULTS: .#LATE_READ_DEFAULTS
+LATE_READ_LIMIT_MS: .#LATE_READ_LIMIT_MS
 LATE_READ_METRIC: .#LATE_READ_METRIC
 LATE_READ_SCOPE: .#LATE_READ_SCOPE
 LONGEST_RATE_WAIT_MS: .#LONGEST_RATE_WAIT_MS
@@ -243,6 +254,7 @@ extractIncidents: .#extractIncidents
 extractInstallationId: .#extractInstallationId
 extractInstallationToken: .#extractInstallationToken
 extractOrganizationBudgets: .#extractOrganizationBudgets
+extractOrganizationBudgetsPage: .#extractOrganizationBudgetsPage
 extractRestPage: .#extractRestPage
 extractViewerLogin: .#extractViewerLogin
 faultOfError: .#faultOfError
@@ -254,6 +266,7 @@ firstOutput: .#firstOutput
 formatPullRef: .#formatPullRef
 ghChildEnv: .#ghChildEnv
 ghLogAnswer: .#ghLogAnswer
+ghLogAnswers: .#ghLogAnswers
 ghLogReader: .#ghLogReader
 ghLogText: .#ghLogText
 ghModule: .#ghModule
@@ -265,6 +278,7 @@ incidentAt: .#incidentAt
 incidentLookup: .#incidentLookup
 incidentsRequest: .#incidentsRequest
 installationTokenGood: .#installationTokenGood
+installationTokenGrant: .#installationTokenGrant
 installationTokenRequest: .#installationTokenRequest
 isPullRef: .#isPullRef
 isRateRefusal: .#isRateRefusal
@@ -294,18 +308,22 @@ readAccountRepositories: .#readAccountRepositories
 readBehindMerge: .#readBehindMerge
 readBillingUsage: .#readBillingUsage
 readCommitPulls: .#readCommitPulls
+readFileStates: .#readFileStates
 readHeadChecks: .#readHeadChecks
 readIncidents: .#readIncidents
 readJobLog: .#readJobLog
+readLogLines: .#readLogLines
 readMergeable: .#readMergeable
 readOrganizationBudgets: .#readOrganizationBudgets
 readPages: .#readPages
 readPullCommits: .#readPullCommits
+readPullStates: .#readPullStates
 readPushRun: .#readPushRun
 readRestPages: .#readRestPages
 readViewerLogin: .#readViewerLogin
 registerGhProcedures: .#registerGhProcedures
 repositoryInstallationRequest: .#repositoryInstallationRequest
+requestInstallationToken: .#requestInstallationToken
 restBehindMergeGet: .#restBehindMergeGet
 restPageRequest: .#restPageRequest
 retryRead: .#retryRead
@@ -350,7 +368,9 @@ pullFieldsQuery: .#pullFieldsQuery
 pullKey: .#pullKey
 pullStatesOf: .#pullStatesOf
 pullStatesQuery: .#pullStatesQuery
+readFileStates: .#readFileStates
 readPullCommits: .#readPullCommits
+readPullStates: .#readPullStates
 
 ## ./job-log (dist/job-log.d.ts): names
 
@@ -371,6 +391,7 @@ jobLogSteps: .#jobLogSteps
 logLineText: .#logLineText
 outputLines: .#outputLines
 readJobLog: .#readJobLog
+readLogLines: .#readLogLines
 stampOf: .#stampOf
 
 ## ./log-read (dist/log-read.d.ts): names
@@ -378,6 +399,7 @@ stampOf: .#stampOf
 GH_ESCAPES: .#GH_ESCAPES
 GhLogAnswer: .#GhLogAnswer
 ghLogAnswer: .#ghLogAnswer
+ghLogAnswers: .#ghLogAnswers
 ghLogReader: .#ghLogReader
 ghLogText: .#ghLogText
 
@@ -451,6 +473,7 @@ waitingReleases: ./release-runs#waitingReleases
 
 ## ./conditional-get (dist/conditional-get.d.ts): names
 
+BodyStream: ./conditional-get#BodyStream
 COUNT_EVERY_MS: ./conditional-get#COUNT_EVERY_MS
 CallCountRecord: ./conditional-get#CallCountRecord
 CallCountSink: ./conditional-get#CallCountSink
@@ -480,6 +503,7 @@ conditionalGetRequest: ./conditional-get#conditionalGetRequest
 createConditionalGet: ./conditional-get#createConditionalGet
 floorHolds: ./conditional-get#floorHolds
 floorText: ./conditional-get#floorText
+laterBudget: ./conditional-get#laterBudget
 memoryEtagStore: ./conditional-get#memoryEtagStore
 parseCallCounts: ./conditional-get#parseCallCounts
 rateBudgetOf: ./conditional-get#rateBudgetOf
@@ -498,6 +522,7 @@ readCallCountFile: ./conditional-get/node#readCallCountFile
 
 ## ./graphql-meter (dist/graphql-meter.d.ts): names
 
+BUDGET_READ_TIMEOUT_MS: ./graphql-meter#BUDGET_READ_TIMEOUT_MS
 GRAPHQL_FLOOR: ./graphql-meter#GRAPHQL_FLOOR
 GraphqlFloorError: ./graphql-meter#GraphqlFloorError
 GraphqlMeter: ./graphql-meter#GraphqlMeter
@@ -542,6 +567,7 @@ CommitPullsRead: .#CommitPullsRead
 HeadCheck: .#HeadCheck
 HeadChecksRead: .#HeadChecksRead
 LATE_READ_DEFAULTS: .#LATE_READ_DEFAULTS
+LATE_READ_LIMIT_MS: .#LATE_READ_LIMIT_MS
 LATE_READ_METRIC: .#LATE_READ_METRIC
 LATE_READ_SCOPE: .#LATE_READ_SCOPE
 LateEnd: .#LateEnd
@@ -681,9 +707,12 @@ workflowGroups: ./dispatch-group#workflowGroups
 
 ## ./workflow-rules (dist/workflow-rules.d.ts): names
 
+ConditionOptions: ./workflow-rules#ConditionOptions
 LOCK_FILE: ./workflow-rules#LOCK_FILE
 PaidRunOptions: ./workflow-rules#PaidRunOptions
-WorkflowYaml: ./workflow-rules#WorkflowYaml
+WORKFLOW_RULE_NAMES: ./workflow-rules#WORKFLOW_RULE_NAMES
+WorkflowRuleNames: ./workflow-rules#WorkflowRuleNames
+type WorkflowYaml: ./workflow-rules#WorkflowYaml
 filterMatches: ./workflow-rules#filterMatches
 lockFilterFaults: ./workflow-rules#lockFilterFaults
 paidRunFaults: ./workflow-rules#paidRunFaults
@@ -695,14 +724,18 @@ startsOnNoPullRequest: ./workflow-rules#startsOnNoPullRequest
 BodyRead: ./run-change#BodyRead
 GithubGetOptions: ./run-change#GithubGetOptions
 LiveBodyReads: ./run-change#LiveBodyReads
+NoChangeReason: ./run-change#NoChangeReason
 RUN_CHANGE_TELEMETRY: ./run-change#RUN_CHANGE_TELEMETRY
+RUN_CHANGE_VARIABLES: ./run-change#RUN_CHANGE_VARIABLES
 RunChange: ./run-change#RunChange
 RunChangeReads: ./run-change#RunChangeReads
+RunChangeVariables: ./run-change#RunChangeVariables
 RunPullRequest: ./run-change#RunPullRequest
 StepEnv: ./run-change#StepEnv
 changeOfRun: ./run-change#changeOfRun
 githubGet: ./run-change#githubGet
 liveBodyOf: ./run-change#liveBodyOf
+noChangeReason: ./run-change#noChangeReason
 readEvent: ./run-change#readEvent
 runChangeReads: ./run-change#runChangeReads
 runPullOf: ./run-change#runPullOf
@@ -725,6 +758,8 @@ readHeads: ./head-minutes#readHeads
 
 ## ./scheduled-runs (dist/scheduled-runs.d.ts): names
 
+CronLinesOptions: ./scheduled-runs#CronLinesOptions
+CronSchedule: ./scheduled-runs#CronSchedule
 DropRecord: ./scheduled-runs#DropRecord
 GreenRun: ./scheduled-runs#GreenRun
 MISSING_PERIODS: ./scheduled-runs#MISSING_PERIODS
@@ -733,11 +768,17 @@ Period: ./scheduled-runs#Period
 RECONCILE_WINDOW_MS: ./scheduled-runs#RECONCILE_WINDOW_MS
 RED_CONCLUSIONS: ./scheduled-runs#RED_CONCLUSIONS
 RED_STREAK_MIN: ./scheduled-runs#RED_STREAK_MIN
+ReadCron: ./scheduled-runs#ReadCron
 SCHEDULE_GRACE_MS: ./scheduled-runs#SCHEDULE_GRACE_MS
+SCHEDULE_LIMITS: ./scheduled-runs#SCHEDULE_LIMITS
+ScheduleLimits: ./scheduled-runs#ScheduleLimits
 ScheduleProblem: ./scheduled-runs#ScheduleProblem
 ScheduledRun: ./scheduled-runs#ScheduledRun
+WorkflowTextOptions: ./scheduled-runs#WorkflowTextOptions
+cronLineOf: ./scheduled-runs#cronLineOf
 cronLines: ./scheduled-runs#cronLines
 cronPeriodMs: ./scheduled-runs#cronPeriodMs
+cronSchedules: ./scheduled-runs#cronSchedules
 cronTimes: ./scheduled-runs#cronTimes
 dropRecord: ./scheduled-runs#dropRecord
 fillOf: ./scheduled-runs#fillOf
@@ -746,6 +787,7 @@ hasDispatchTrigger: ./scheduled-runs#hasDispatchTrigger
 nextCronTime: ./scheduled-runs#nextCronTime
 nightlyTickTimes: ./scheduled-runs#nightlyTickTimes
 periodGrace: ./scheduled-runs#periodGrace
+readCronLine: ./scheduled-runs#readCronLine
 reconcileDue: ./scheduled-runs#reconcileDue
 redStreak: ./scheduled-runs#redStreak
 schedulePeriods: ./scheduled-runs#schedulePeriods
@@ -766,6 +808,72 @@ cronVersions: ./cron-history#cronVersions
 versionsFromAnswer: ./cron-history#versionsFromAnswer
 versionsOf: ./cron-history#versionsOf
 versionsQuery: ./cron-history#versionsQuery
+
+## ./rest (dist/rest.d.ts): names
+
+GITHUB_API_URL: .#GITHUB_API_URL
+GITHUB_API_VERSION: .#GITHUB_API_VERSION
+GITHUB_CACHE_CHARS: .#GITHUB_CACHE_CHARS
+GITHUB_POINTS: .#GITHUB_POINTS
+GITHUB_POINTS_PER_MINUTE: .#GITHUB_POINTS_PER_MINUTE
+LONGEST_RATE_WAIT_MS: .#LONGEST_RATE_WAIT_MS
+RATE_WAIT_MS: .#RATE_WAIT_MS
+RestAnswer: .#RestAnswer
+RestClient: .#RestClient
+RestClientOptions: .#RestClientOptions
+RestClientState: .#RestClientState
+RestExchange: .#RestExchange
+RestMethod: .#RestMethod
+RestRateError: .#RestRateError
+RestReply: .#RestReply
+RestRequest: .#RestRequest
+RestTransport: .#RestTransport
+createRestClient: .#createRestClient
+httpTransport: .#httpTransport
+isRateRefusal: .#isRateRefusal
+rateWaitMs: .#rateWaitMs
+
+## ./behind-merge (dist/behind-merge.d.ts): names
+
+BEHIND_MERGE_CODES: .#BEHIND_MERGE_CODES
+BEHIND_MERGE_DEFAULTS: .#BEHIND_MERGE_DEFAULTS
+BackstopAction: .#BackstopAction
+BehindMergeCode: .#BehindMergeCode
+BehindMergeFacts: .#BehindMergeFacts
+BehindMergeGet: .#BehindMergeGet
+BehindMergeIo: .#BehindMergeIo
+BehindMergePolicy: .#BehindMergePolicy
+BehindMergeTarget: .#BehindMergeTarget
+BehindMergeVerdict: .#BehindMergeVerdict
+COMPARE_FILES_MAX: .#COMPARE_FILES_MAX
+CommitCi: .#CommitCi
+backstopAction: .#backstopAction
+baseAgeHours: .#baseAgeHours
+behindMerge: .#behindMerge
+behindMergeNoRead: .#behindMergeNoRead
+behindMergeTargetOf: .#behindMergeTargetOf
+blockedFiles: .#blockedFiles
+comparePath: .#comparePath
+readBehindMerge: .#readBehindMerge
+restBehindMergeGet: .#restBehindMergeGet
+
+## ./app-token (dist/app-token.d.ts): names
+
+AppPermissionAccess: .#AppPermissionAccess
+INSTALLATION_TOKEN_MAX_REPOSITORIES: .#INSTALLATION_TOKEN_MAX_REPOSITORIES
+InstallationGrant: .#InstallationGrant
+InstallationGrantOptions: .#InstallationGrantOptions
+InstallationToken: .#InstallationToken
+InstallationTokenError: .#InstallationTokenError
+InstallationTokenInput: .#InstallationTokenInput
+createInstallationToken: .#createInstallationToken
+extractInstallationId: .#extractInstallationId
+extractInstallationToken: .#extractInstallationToken
+installationTokenGood: .#installationTokenGood
+installationTokenGrant: .#installationTokenGrant
+installationTokenRequest: .#installationTokenRequest
+repositoryInstallationRequest: .#repositoryInstallationRequest
+requestInstallationToken: .#requestInstallationToken
 
 ## ./app-token/node (dist/app-token-node.d.ts): names
 
@@ -810,7 +918,10 @@ export interface AccountRepository {
 }
 
 ### .#AppPermissionAccess
-export type AppPermissionAccess = "read" | "write";
+export type AppPermissionAccess = "read" | "write" | "admin";
+
+### .#BEHIND_MERGE_CODES
+export declare const BEHIND_MERGE_CODES: readonly ["behind-merge", "base-age-no-read", "too-old", "main-files-no-read", "main-files-cut", "blocked-file", "mergeable-unknown", "not-mergeable", "test-merge-no-read", "test-merge-stale"];
 
 ### .#BEHIND_MERGE_DEFAULTS
 export declare const BEHIND_MERGE_DEFAULTS: BehindMergePolicy;
@@ -822,7 +933,7 @@ export declare const BILLING_PERMISSIONS: Readonly<Record<BillingEndpoint, Billi
 export type BackstopAction = "revert" | "clear-green" | "clear-main-red" | "clear-window" | "wait";
 
 ### .#BehindMergeCode
-export type BehindMergeCode = "behind-merge" | "base-age-no-read" | "too-old" | "main-files-no-read" | "main-files-cut" | "blocked-file" | "mergeable-unknown" | "not-mergeable" | "test-merge-no-read" | "test-merge-stale";
+export type BehindMergeCode = (typeof BEHIND_MERGE_CODES)[number];
 
 ### .#BehindMergeFacts
 export interface BehindMergeFacts {
@@ -896,6 +1007,13 @@ export interface BillingBudget {
     readonly product: string;
     readonly amount: number;
     readonly stops: boolean;
+}
+
+### .#BillingBudgetsPage
+export interface BillingBudgetsPage {
+    readonly budgets: readonly BillingBudget[];
+    readonly hasNextPage: boolean;
+    readonly total: number;
 }
 
 ### .#BillingEndpoint
@@ -983,6 +1101,9 @@ export declare const GITHUB_API_URL: string;
 
 ### .#GITHUB_API_VERSION
 export declare const GITHUB_API_VERSION: string;
+
+### .#GITHUB_CACHE_CHARS
+export declare const GITHUB_CACHE_CHARS: number;
 
 ### .#GITHUB_POINTS
 export declare const GITHUB_POINTS: {
@@ -1128,6 +1249,12 @@ export interface GhCreatedOutput {
     url: string;
 }
 
+### .#GhCutListOutput
+export interface GhCutListOutput<T extends Record<string, unknown> = Record<string, unknown>> {
+    items: T[];
+    cut: boolean;
+}
+
 ### .#GhFaultKindInput
 export interface GhFaultKindInput {
     code: number | null;
@@ -1183,7 +1310,7 @@ export interface GhIssueListInput extends GhCommonInput {
 }
 
 ### .#GhIssueListOutput
-export type GhIssueListOutput = GhListOutput;
+export type GhIssueListOutput = GhCutListOutput;
 
 ### .#GhIssueViewInput
 export interface GhIssueViewInput extends GhCommonInput {
@@ -1231,6 +1358,30 @@ export interface GhLogAnswer {
     readonly code: number | null;
     readonly stdout: string;
     readonly stderr?: string | undefined;
+}
+
+### .#GhPrBehindInput
+export interface GhPrBehindInput extends GhCommonInput {
+    pr: number;
+    maxBaseAgeHours?: number | undefined;
+    reads?: number | undefined;
+    waitMs?: number | undefined;
+}
+
+### .#GhPrBehindOutput
+export interface GhPrBehindOutput {
+    pr: number;
+    head: string;
+    base: string;
+    ahead: number | null;
+    behind: number;
+    baseAgeHours: number | null;
+    verdict?: {
+        merge: boolean;
+        code: BehindMergeCode;
+        reason: string;
+        files: string[];
+    } | undefined;
 }
 
 ### .#GhPrChecksInput
@@ -1297,7 +1448,7 @@ export interface GhPrListInput extends GhCommonInput {
 }
 
 ### .#GhPrListOutput
-export type GhPrListOutput = GhListOutput;
+export type GhPrListOutput = GhCutListOutput;
 
 ### .#GhPrMergeableInput
 export interface GhPrMergeableInput extends GhLateReadInput {
@@ -1397,7 +1548,7 @@ export interface GhReleaseListInput extends GhCommonInput {
 }
 
 ### .#GhReleaseListOutput
-export type GhReleaseListOutput = GhListOutput;
+export type GhReleaseListOutput = GhCutListOutput;
 
 ### .#GhReleaseViewInput
 export interface GhReleaseViewInput extends GhCommonInput {
@@ -1411,6 +1562,10 @@ export type GhReleaseViewOutput = GhItemOutput;
 export interface GhRunChangeInput {
     cwd?: string | undefined;
     live?: boolean | undefined;
+    variables?: {
+        pullRequest: string;
+        base: string;
+    } | undefined;
 }
 
 ### .#GhRunChangeOutput
@@ -1421,6 +1576,7 @@ export interface GhRunChangeOutput {
         from: string;
         dispatched: boolean;
     } | undefined;
+    reason?: "no-run" | "base-checkout" | "merge-queue" | "other-event" | undefined;
     source?: "live" | "event" | undefined;
     note?: string | undefined;
 }
@@ -1456,6 +1612,23 @@ export interface GhRunHeadMinutesOutput {
     lostHeads: number;
 }
 
+### .#GhRunItem
+export interface GhRunItem {
+    databaseId?: number | undefined;
+    workflowName?: string | undefined;
+    displayTitle?: string | undefined;
+    headBranch?: string | undefined;
+    headSha?: string | undefined;
+    event?: string | undefined;
+    status?: string | undefined;
+    conclusion?: string | null | undefined;
+    url?: string | undefined;
+    createdAt?: string | undefined;
+    updatedAt?: string | undefined;
+    jobs?: Array<Record<string, unknown>> | undefined;
+    [field: string]: unknown;
+}
+
 ### .#GhRunListInput
 export interface GhRunListInput extends GhCommonInput {
     workflow?: string | undefined;
@@ -1465,7 +1638,7 @@ export interface GhRunListInput extends GhCommonInput {
 }
 
 ### .#GhRunListOutput
-export type GhRunListOutput = GhListOutput;
+export type GhRunListOutput = GhCutListOutput<GhRunItem>;
 
 ### .#GhRunLogError
 export interface GhRunLogError extends GhRunLogLine {
@@ -1586,7 +1759,9 @@ export interface GhRunViewInput extends GhCommonInput {
 }
 
 ### .#GhRunViewOutput
-export type GhRunViewOutput = GhItemOutput;
+export interface GhRunViewOutput {
+    item: GhRunItem;
+}
 
 ### .#GhRunWaitingInput
 export interface GhRunWaitingInput extends GhCommonInput {
@@ -1652,6 +1827,7 @@ export interface GhWorkflowGroupOutput {
     behind: GhGroupRun[];
     unsure: GhGroupRun[];
     waitFirst?: GhGroupRun | undefined;
+    sharedWith: string[];
     complete: boolean;
 }
 
@@ -1698,6 +1874,7 @@ export interface GhWorkflowScheduleOutput {
         rate?: number | undefined;
         newestDrop?: string | undefined;
     } | undefined;
+    greensCut?: boolean | undefined;
     problem?: {
         kind: ScheduleProblem["kind"];
         text: string;
@@ -1770,12 +1947,31 @@ export type IncidentsSend = (request: IncidentsRequest, signal?: AbortSignal) =>
     readonly body: unknown;
 }>;
 
+### .#InstallationGrant
+export interface InstallationGrant {
+    readonly token: string;
+    readonly until: number;
+}
+
+### .#InstallationGrantOptions
+export interface InstallationGrantOptions {
+    readonly marginMs?: number | undefined;
+    readonly timeoutMs?: number | undefined;
+}
+
 ### .#InstallationToken
 export interface InstallationToken {
     readonly token: string;
     readonly expiresAt: number;
     readonly permissions: Readonly<Record<string, AppPermissionAccess>>;
     readonly repositories: readonly string[];
+}
+
+### .#InstallationTokenError
+export declare class InstallationTokenError extends Error {
+    readonly status: number;
+    readonly reason: string | undefined;
+    constructor(status: number, reason: string | undefined);
 }
 
 ### .#InstallationTokenInput
@@ -1846,6 +2042,9 @@ export declare const LATE_FACT_INCIDENT_RULE: IncidentRule;
 ### .#LATE_READ_DEFAULTS
 export declare const LATE_READ_DEFAULTS: LateReadPolicy;
 
+### .#LATE_READ_LIMIT_MS
+export declare const LATE_READ_LIMIT_MS = 30000;
+
 ### .#LATE_READ_METRIC
 export declare const LATE_READ_METRIC = "gh.late.duration";
 
@@ -1864,7 +2063,7 @@ export type LateEnd = {
 };
 
 ### .#LateGet
-export type LateGet = (path: string) => Promise<{
+export type LateGet = (path: string, signal?: AbortSignal) => Promise<{
     readonly ok: boolean;
     readonly data: unknown;
 }>;
@@ -1892,6 +2091,7 @@ export interface LateReadPolicy {
     readonly reads: number;
     readonly backoff: Backoff;
     readonly limitMs?: number | undefined;
+    readonly readLimitMs?: number | undefined;
 }
 
 ### .#LateReads
@@ -2068,6 +2268,7 @@ export interface RestClientOptions {
     readonly userAgent?: string | undefined;
     readonly pointsPerMinute?: number | undefined;
     readonly cacheEntries?: number | undefined;
+    readonly cacheChars?: number | undefined;
     readonly maxWaitMs?: number | undefined;
     readonly transport?: RestTransport | undefined;
     readonly clock?: Clock | undefined;
@@ -2231,8 +2432,11 @@ export declare function extractInstallationToken(answer: RestAnswer): Installati
 ### .#extractOrganizationBudgets
 export declare function extractOrganizationBudgets(answer: RestAnswer): readonly BillingBudget[] | undefined;
 
+### .#extractOrganizationBudgetsPage
+export declare function extractOrganizationBudgetsPage(answer: RestAnswer): BillingBudgetsPage | undefined;
+
 ### .#extractRestPage
-export declare function extractRestPage(answer: RestAnswer, list: RestList, page: number): ListPage<unknown, number> | undefined;
+export declare function extractRestPage(answer: RestAnswer, list: RestList, page: number, before?: number): ListPage<unknown, number> | undefined;
 
 ### .#extractViewerLogin
 export declare function extractViewerLogin(answer: RestAnswer): string | undefined;
@@ -2267,6 +2471,9 @@ export declare function ghChildEnv(env?: Readonly<ChildEnv>, platform?: string):
 ### .#ghLogAnswer
 export declare function ghLogAnswer<A extends GhLogAnswer>(start: (args: readonly string[]) => Promise<A>, args: readonly string[]): Promise<A>;
 
+### .#ghLogAnswers
+export declare function ghLogAnswers<A extends GhLogAnswer>(start: (args: readonly string[]) => Promise<A>): (args: readonly string[]) => Promise<A>;
+
 ### .#ghLogReader
 export declare function ghLogReader(start: (args: readonly string[]) => Promise<string>): (args: readonly string[]) => Promise<string>;
 
@@ -2299,6 +2506,9 @@ export declare function incidentsRequest(): IncidentsRequest;
 
 ### .#installationTokenGood
 export declare function installationTokenGood(token: Pick<InstallationToken, "expiresAt">, nowMs: number, marginMs?: number): boolean;
+
+### .#installationTokenGrant
+export declare function installationTokenGrant(client: Pick<RestClient, "request">, input: InstallationTokenInput, options?: InstallationGrantOptions): (signal?: AbortSignal | undefined) => Promise<InstallationGrant>;
 
 ### .#installationTokenRequest
 export declare function installationTokenRequest(input: InstallationTokenInput): RestRequest;
@@ -2348,10 +2558,10 @@ export declare function newestCommit(commits: readonly PullCommit[], options?: {
 export declare function openIncident(send: IncidentsSend, options?: IncidentsOptions): Promise<Incident | undefined>;
 
 ### .#organizationBudgetsRequest
-export declare function organizationBudgetsRequest(organization: string): RestRequest;
+export declare function organizationBudgetsRequest(organization: string, page?: number): RestRequest;
 
 ### .#outputLines
-export declare function outputLines(lines: readonly JobLogLine[]): JobLogLine[];
+export declare function outputLines(lines: readonly JobLogLine[], groups?: readonly JobLogGroup[]): JobLogLine[];
 
 ### .#parsePullRef
 export declare function parsePullRef(text: string): PullTextRef | undefined;
@@ -2389,6 +2599,9 @@ export declare function readBillingUsage(client: RestClient, account: BillingAcc
 ### .#readCommitPulls
 export declare function readCommitPulls(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<CommitPullsRead>;
 
+### .#readFileStates
+export declare function readFileStates(files: readonly FileRef[], send: (query: string) => Promise<unknown>): Promise<Map<string, boolean | null>>;
+
 ### .#readHeadChecks
 export declare function readHeadChecks(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress): Promise<HeadChecksRead>;
 
@@ -2397,6 +2610,9 @@ export declare function readIncidents(send: IncidentsSend, options?: IncidentsOp
 
 ### .#readJobLog
 export declare function readJobLog(chunks: Iterable<string | Uint8Array> | AsyncIterable<string | Uint8Array>, rule?: Partial<JobLogErrorRule>): Promise<JobLogRead>;
+
+### .#readLogLines
+export declare function readLogLines(lines: readonly JobLogLine[], rule?: Partial<JobLogErrorRule>): JobLogRead;
 
 ### .#readMergeable
 export declare function readMergeable(policy: LateReadPolicy, io: LateReadIo, pull: PullAddress): Promise<MergeableRead>;
@@ -2409,6 +2625,9 @@ export declare function readPages<T, C>(list: string, first: C, mostPages: numbe
 
 ### .#readPullCommits
 export declare function readPullCommits(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>, last?: number): Promise<Map<string, PullCommits | "missing" | null>>;
+
+### .#readPullStates
+export declare function readPullStates(pulls: readonly PullRef[], send: (query: string) => Promise<unknown>): Promise<Map<string, PullState>>;
 
 ### .#readPushRun
 export declare function readPushRun(policy: LateReadPolicy, io: LateReadIo, commit: CommitAddress, filter?: PushRunFilter): Promise<PushRunRead>;
@@ -2424,6 +2643,9 @@ export declare const registerGhProcedures: PackageDefinition["register"];
 
 ### .#repositoryInstallationRequest
 export declare function repositoryInstallationRequest(owner: string, repository: string): RestRequest;
+
+### .#requestInstallationToken
+export declare function requestInstallationToken(client: Pick<RestClient, "request">, input: InstallationTokenInput, signal: AbortSignal): Promise<InstallationToken>;
 
 ### .#restBehindMergeGet
 export declare function restBehindMergeGet(client: RestClient, signal: AbortSignal): BehindMergeGet;
@@ -2628,7 +2850,7 @@ export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]
 export declare function newestResults<C extends RollupCheck>(checks: readonly C[]): C[];
 
 ### ./checks#newestState
-export declare function newestState(contexts: readonly RollupContext[]): {
+export declare function newestState(contexts: readonly (RollupContext | null)[]): {
     state: string;
     failed: string[];
 };
@@ -2638,6 +2860,17 @@ export declare function rollupState(roll: StateRollup | null | undefined): {
     state: string;
     failed: string[];
 };
+
+### ./conditional-get#BodyStream
+export interface BodyStream {
+    getReader(): {
+        read(): Promise<{
+            readonly done: boolean;
+            readonly value?: Uint8Array | undefined;
+        }>;
+        cancel(reason?: unknown): Promise<void>;
+    };
+}
 
 ### ./conditional-get#COUNT_EVERY_MS
 export declare const COUNT_EVERY_MS: number;
@@ -2669,7 +2902,7 @@ export interface ConditionalGetClient {
 ### ./conditional-get#ConditionalGetInput
 export interface ConditionalGetInput {
     readonly path: string;
-    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly query?: Readonly<Record<string, string | undefined>> | undefined;
     readonly token: string;
     readonly etag?: string | undefined;
     readonly baseUrl?: string | undefined;
@@ -2689,6 +2922,7 @@ export interface ConditionalGetOptions {
     readonly sink?: CallCountSink | undefined;
     readonly countEveryMs?: number | undefined;
     readonly timeoutMs?: number | undefined;
+    readonly maxBodyChars?: number | undefined;
     readonly baseUrl?: string | undefined;
     readonly apiVersion?: string | undefined;
     readonly userAgent?: string | undefined;
@@ -2746,6 +2980,7 @@ export interface FetchGetInit {
 export interface FetchGetResponse {
     readonly status: number;
     readonly headers: HeaderReader;
+    readonly body?: BodyStream | null | undefined;
     text(): Promise<string>;
 }
 
@@ -2766,7 +3001,7 @@ export declare const GET_TIMEOUT_MS: number;
 
 ### ./conditional-get#GetOptions
 export interface GetOptions {
-    readonly query?: Readonly<Record<string, string>> | undefined;
+    readonly query?: Readonly<Record<string, string | undefined>> | undefined;
     readonly signal?: AbortSignal | undefined;
 }
 
@@ -2822,6 +3057,9 @@ export declare function floorHolds(budget: RateBudget | null, floor: number, now
 ### ./conditional-get#floorText
 export declare function floorText(hold: FloorHold): string;
 
+### ./conditional-get#laterBudget
+export declare function laterBudget(known: RateBudget | null, next: RateBudget): RateBudget;
+
 ### ./conditional-get#memoryEtagStore
 export declare function memoryEtagStore(maxEntries?: number): EtagStore;
 
@@ -2829,13 +3067,13 @@ export declare function memoryEtagStore(maxEntries?: number): EtagStore;
 export declare function parseCallCounts(text: string): CallCountRecord[];
 
 ### ./conditional-get#rateBudgetOf
-export declare function rateBudgetOf(headers: HeaderReader): RateBudget | null;
+export declare function rateBudgetOf(headers: HeaderReader, nowMs?: number): RateBudget | null;
 
 ### ./conditional-get#rateLimitResources
-export declare function rateLimitResources(body: unknown): RateLimitResources;
+export declare function rateLimitResources(body: unknown, nowMs?: number): RateLimitResources;
 
 ### ./conditional-get#readConditionalReply
-export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry): ConditionalReply;
+export declare function readConditionalReply(status: number, headers: HeaderReader, text: string, stored?: EtagEntry, nowMs?: number): ConditionalReply;
 
 ### ./conditional-get/node#FileCountSinkOptions
 export interface FileCountSinkOptions {
@@ -2908,6 +3146,7 @@ export interface VersionsAnswer {
     readonly errors?: readonly {
         readonly path?: readonly (string | number)[];
         readonly type?: string;
+        readonly message?: string;
     }[] | null;
 }
 
@@ -2932,10 +3171,10 @@ export declare function cronVersions(gql: (query: string) => Promise<VersionsAns
 }>;
 
 ### ./cron-history#versionsFromAnswer
-export declare function versionsFromAnswer(keys: readonly string[], answer: VersionsAnswer | null | undefined): Record<string, FileVersions>;
+export declare function versionsFromAnswer(keys: readonly string[], answer: VersionsAnswer | null | undefined, options?: WorkflowTextOptions): Record<string, FileVersions>;
 
 ### ./cron-history#versionsOf
-export declare function versionsOf(commits: readonly FileCommit[]): CronVersion[];
+export declare function versionsOf(commits: readonly FileCommit[], options?: WorkflowTextOptions): CronVersion[];
 
 ### ./cron-history#versionsQuery
 export declare function versionsQuery(keys: readonly string[], t0: number, t1: number): string;
@@ -2989,7 +3228,7 @@ export interface GroupExpression {
 }
 
 ### ./dispatch-group#GroupExpressionReader
-export type GroupExpressionReader = (body: string, event: string) => GroupExpression | undefined;
+export type GroupExpressionReader = (body: string, event: string, repository?: string, known?: (path: string) => string | undefined) => GroupExpression | undefined;
 
 ### ./dispatch-group#GroupRun
 export interface GroupRun {
@@ -2998,6 +3237,7 @@ export interface GroupRun {
     readonly status: string;
     readonly event: string;
     readonly branch: string;
+    readonly base?: string | undefined;
     readonly sha: string;
 }
 
@@ -3016,6 +3256,8 @@ export type GroupVerdict =
     readonly kind: "cancels";
     readonly runs: readonly GroupRun[];
     readonly behind: readonly GroupRun[];
+    readonly mayCancel?: readonly GroupRun[] | undefined;
+    readonly unsure?: readonly GroupRun[] | undefined;
     readonly group: string;
     readonly reason: string;
 }
@@ -3056,6 +3298,9 @@ export declare function replacedRuns(verdict: GroupVerdict | null): readonly Gro
 ### ./dispatch-group#workflowGroups
 export declare function workflowGroups(workflow: GroupWorkflow): WorkflowGroups;
 
+### ./graphql-meter#BUDGET_READ_TIMEOUT_MS
+export declare const BUDGET_READ_TIMEOUT_MS: number;
+
 ### ./graphql-meter#GRAPHQL_FLOOR
 export declare const GRAPHQL_FLOOR: number;
 
@@ -3080,6 +3325,7 @@ export interface GraphqlMeterOptions {
     readonly sink?: CallCountSink | undefined;
     readonly countEveryMs?: number | undefined;
     readonly onHold?: ((hold: FloorHold) => void) | undefined;
+    readonly readTimeoutMs?: number | undefined;
     readonly transport?: RestTransport | undefined;
     readonly now?: (() => number) | undefined;
 }
@@ -3128,6 +3374,7 @@ export interface SkipRow {
     readonly jobsRead: number;
     readonly greenSkips: number;
     readonly streak: number;
+    readonly streakKnown: boolean;
     readonly noneRan: number;
     readonly jobs: readonly string[];
     readonly firstAt: string;
@@ -3214,6 +3461,7 @@ export interface HeadMinutes {
 export interface HeadRun {
     readonly id: string;
     readonly pull: number;
+    readonly others?: readonly number[] | undefined;
     readonly head: string;
     readonly conclusion: string | null;
     readonly createdAt: string;
@@ -3237,7 +3485,7 @@ export interface PullHeads {
 }
 
 ### ./head-minutes#RunFate
-export type RunFate = "cancelled" | "replaced" | "last" | "failed";
+export type RunFate = "cancelled" | "replaced" | "last" | "failed" | "open" | "skipped" | "other";
 
 ### ./head-minutes#fateOf
 export declare function fateOf(run: HeadRun, lastHead: string): RunFate;
@@ -3273,6 +3521,8 @@ export interface HotSpotRow {
     readonly conflicts: number;
     readonly conflictPrs: readonly number[];
     readonly over: boolean;
+    readonly limit?: number | undefined;
+    readonly days?: number | undefined;
     readonly known?: string;
 }
 
@@ -3296,6 +3546,7 @@ export interface PrConflict {
 export interface RankOptions {
     readonly top?: number | undefined;
     readonly limit?: number | undefined;
+    readonly days?: number | undefined;
     readonly known?: Readonly<Record<string, string>> | undefined;
     readonly skip?: ((file: string) => boolean) | undefined;
 }
@@ -3318,13 +3569,15 @@ export declare const HOLD_BUDGET_MS: number;
 ### ./rate-hold#RateHoldOptions
 export interface RateHoldOptions {
     readonly budgetMs?: number;
+    readonly clock?: Clock | undefined;
+    readonly signal?: AbortSignal | undefined;
     readonly now?: () => number;
     readonly pause?: (ms: number) => Promise<unknown>;
     readonly say?: (line: string) => void;
 }
 
 ### ./rate-hold#rateHold
-export declare function rateHold({ budgetMs, now, pause, say }?: RateHoldOptions): (read: () => Promise<RestReply>) => Promise<RestReply>;
+export declare function rateHold(options?: RateHoldOptions): (read: () => Promise<RestReply>) => Promise<RestReply>;
 
 ### ./rate-hold#refusedForRate
 export declare function refusedForRate(reply: RestReply): boolean;
@@ -3462,6 +3715,9 @@ export interface LiveBodyReads {
     readonly get: (path: string) => Promise<unknown>;
 }
 
+### ./run-change#NoChangeReason
+export type NoChangeReason = "no-run" | "base-checkout" | "merge-queue" | "other-event";
+
 ### ./run-change#RUN_CHANGE_TELEMETRY
 export declare const RUN_CHANGE_TELEMETRY: {
     readonly counter: "gh.run.change.decisions";
@@ -3469,6 +3725,9 @@ export declare const RUN_CHANGE_TELEMETRY: {
     readonly outcome: "gh.run.change.outcome";
     readonly pull: "gh.pull_request.number";
 };
+
+### ./run-change#RUN_CHANGE_VARIABLES
+export declare const RUN_CHANGE_VARIABLES: RunChangeVariables;
 
 ### ./run-change#RunChange
 export interface RunChange extends RunPullRequest {
@@ -3479,8 +3738,15 @@ export interface RunChange extends RunPullRequest {
 ### ./run-change#RunChangeReads
 export interface RunChangeReads {
     readonly env: StepEnv;
+    readonly variables?: RunChangeVariables | undefined;
     readonly readFile: (path: string) => string;
     readonly git: (args: readonly string[]) => string;
+}
+
+### ./run-change#RunChangeVariables
+export interface RunChangeVariables {
+    readonly pullRequest: string;
+    readonly base: string;
 }
 
 ### ./run-change#RunPullRequest
@@ -3501,11 +3767,14 @@ export declare function githubGet(env?: StepEnv, options?: GithubGetOptions): Li
 ### ./run-change#liveBodyOf
 export declare function liveBodyOf(change: RunPullRequest, reads?: LiveBodyReads): Promise<BodyRead>;
 
+### ./run-change#noChangeReason
+export declare function noChangeReason(env: StepEnv): NoChangeReason;
+
 ### ./run-change#readEvent
 export declare function readEvent(text: string): RunPullRequest | null;
 
 ### ./run-change#runChangeReads
-export declare function runChangeReads(cwd?: string): RunChangeReads;
+export declare function runChangeReads(cwd?: string, variables?: RunChangeVariables): RunChangeReads;
 
 ### ./run-change#runPullOf
 export declare function runPullOf(value: unknown): RunPullRequest | null;
@@ -3526,6 +3795,17 @@ export declare function readRuns(read: RunRead, get: RunGet): Promise<unknown>;
 
 ### ./run-reads#runRead
 export declare function runRead(args: readonly string[]): RunRead | null;
+
+### ./scheduled-runs#CronLinesOptions
+export interface CronLinesOptions extends WorkflowTextOptions {
+    readonly nightTimes?: ((yaml: string, options: WorkflowTextOptions) => readonly string[]) | undefined;
+}
+
+### ./scheduled-runs#CronSchedule
+export interface CronSchedule {
+    readonly cron: string;
+    readonly timezone?: string;
+}
 
 ### ./scheduled-runs#DropRecord
 export interface DropRecord {
@@ -3570,12 +3850,28 @@ export declare const RED_CONCLUSIONS: readonly string[];
 ### ./scheduled-runs#RED_STREAK_MIN
 export declare const RED_STREAK_MIN: number;
 
+### ./scheduled-runs#ReadCron
+export interface ReadCron {
+    readonly cron: Cron;
+    readonly zone?: string;
+}
+
 ### ./scheduled-runs#SCHEDULE_GRACE_MS
 export declare const SCHEDULE_GRACE_MS: number;
 
+### ./scheduled-runs#SCHEDULE_LIMITS
+export declare const SCHEDULE_LIMITS: ScheduleLimits;
+
+### ./scheduled-runs#ScheduleLimits
+export interface ScheduleLimits {
+    readonly graceMs: number;
+    readonly pushFreshMs: number;
+    readonly missingPeriods: number;
+}
+
 ### ./scheduled-runs#ScheduleProblem
 export interface ScheduleProblem {
-    readonly kind: "red" | "red-streak" | "missing" | "schedule-off";
+    readonly kind: "red" | "red-streak" | "missing" | "schedule-off" | "never";
     readonly key: string;
     readonly url: string;
     readonly text: string;
@@ -3593,11 +3889,22 @@ export interface ScheduledRun {
     readonly event?: string;
 }
 
+### ./scheduled-runs#WorkflowTextOptions
+export interface WorkflowTextOptions {
+    readonly parse?: WorkflowYaml | undefined;
+}
+
+### ./scheduled-runs#cronLineOf
+export declare function cronLineOf(schedule: CronSchedule): string;
+
 ### ./scheduled-runs#cronLines
-export declare function cronLines(yaml: string): string[];
+export declare function cronLines(yaml: string, options?: CronLinesOptions): string[];
 
 ### ./scheduled-runs#cronPeriodMs
 export declare function cronPeriodMs(lines: readonly string[], from?: number): number | null;
+
+### ./scheduled-runs#cronSchedules
+export declare function cronSchedules(yaml: string, options?: CronLinesOptions): CronSchedule[];
 
 ### ./scheduled-runs#cronTimes
 export declare function cronTimes(lines: readonly string[], from: number, to: number): number[];
@@ -3609,22 +3916,25 @@ export declare function dropRecord(periods: readonly Period[]): DropRecord;
 export declare function fillOf(p: {
     readonly slot: number;
     readonly next: number;
-}, greens: readonly GreenRun[], now: number): GreenRun | null;
+}, greens: readonly GreenRun[], now: number, pushFreshMs?: number): GreenRun | null;
 
 ### ./scheduled-runs#gitHubCron
 export declare function gitHubCron(line: string): Cron | null;
 
 ### ./scheduled-runs#hasDispatchTrigger
-export declare function hasDispatchTrigger(yaml: string): boolean;
+export declare function hasDispatchTrigger(yaml: string, options?: WorkflowTextOptions): boolean;
 
 ### ./scheduled-runs#nextCronTime
 export declare function nextCronTime(lines: readonly string[], after: number): number | null;
 
 ### ./scheduled-runs#nightlyTickTimes
-export declare function nightlyTickTimes(yaml: string): string[];
+export declare function nightlyTickTimes(yaml: string, options?: WorkflowTextOptions): string[];
 
 ### ./scheduled-runs#periodGrace
-export declare function periodGrace(slot: number, next: number): number;
+export declare function periodGrace(slot: number, next: number, graceMs?: number): number;
+
+### ./scheduled-runs#readCronLine
+export declare function readCronLine(line: string): ReadCron | null;
 
 ### ./scheduled-runs#reconcileDue
 export declare function reconcileDue(periods: readonly Period[], now: number, tried?: ReadonlySet<number>): number | null;
@@ -3640,6 +3950,7 @@ export declare function schedulePeriods(w: {
     readonly filled?: ReadonlyMap<number, string>;
     readonly from: number;
     readonly now: number;
+    readonly limits?: Partial<ScheduleLimits> | undefined;
 }): Period[];
 
 ### ./scheduled-runs#scheduleProblem
@@ -3654,10 +3965,11 @@ export declare function scheduleProblem(w: {
     readonly file?: string | undefined;
     readonly green?: GreenRun | null | undefined;
     readonly state?: string | undefined;
+    readonly limits?: Partial<ScheduleLimits> | undefined;
 }): ScheduleProblem | null;
 
 ### ./scheduled-runs#workflowName
-export declare function workflowName(yaml: string, file: string): string;
+export declare function workflowName(yaml: string, file: string, options?: WorkflowTextOptions): string;
 
 ### ./stack#ChildStep
 export interface ChildStep {
@@ -3666,6 +3978,7 @@ export interface ChildStep {
     readonly move: readonly string[];
     readonly rebase: readonly string[] | null;
     readonly push: readonly string[] | null;
+    readonly reason?: string;
 }
 
 ### ./stack#PARENT_FIELDS
@@ -3761,6 +4074,12 @@ export declare function stackLines(trees: readonly StackNode[], repo?: string): 
 ### ./stack#stackTrees
 export declare function stackTrees(rows: readonly StackRow[]): StackNode[];
 
+### ./workflow-rules#ConditionOptions
+export interface ConditionOptions {
+    readonly evaluate?: GroupExpressionReader | undefined;
+    readonly events?: readonly string[] | undefined;
+}
+
 ### ./workflow-rules#LOCK_FILE
 export declare const LOCK_FILE = "pnpm-lock.yaml";
 
@@ -3768,6 +4087,19 @@ export declare const LOCK_FILE = "pnpm-lock.yaml";
 export interface PaidRunOptions {
     readonly offInputs?: readonly string[] | undefined;
     readonly mutationRunners?: string | undefined;
+    readonly names?: Partial<WorkflowRuleNames> | undefined;
+    readonly evaluate?: GroupExpressionReader | undefined;
+}
+
+### ./workflow-rules#WORKFLOW_RULE_NAMES
+export declare const WORKFLOW_RULE_NAMES: WorkflowRuleNames;
+
+### ./workflow-rules#WorkflowRuleNames
+export interface WorkflowRuleNames {
+    readonly changesAction: string;
+    readonly pathActions: readonly string[];
+    readonly ciWorkflow: string;
+    readonly mutationWorkflow: string;
 }
 
 ### ./workflow-rules#WorkflowYaml
@@ -3777,13 +4109,13 @@ export type WorkflowYaml = (text: string) => unknown;
 export declare function filterMatches(patterns: readonly string[], file: string): boolean;
 
 ### ./workflow-rules#lockFilterFaults
-export declare function lockFilterFaults(text: string, parse: WorkflowYaml, lock?: string): string[];
+export declare function lockFilterFaults(text: string, parse: WorkflowYaml, lock?: string, names?: Partial<WorkflowRuleNames>): string[];
 
 ### ./workflow-rules#paidRunFaults
 export declare function paidRunFaults(text: string, parse: WorkflowYaml, options?: PaidRunOptions): string[];
 
 ### ./workflow-rules#pathFilterFaults
-export declare function pathFilterFaults(text: string, paths: readonly string[], parse: WorkflowYaml): string[];
+export declare function pathFilterFaults(text: string, paths: readonly string[], parse: WorkflowYaml, names?: Partial<WorkflowRuleNames>): string[];
 
 ### ./workflow-rules#startsOnNoPullRequest
-export declare function startsOnNoPullRequest(condition: string): boolean;
+export declare function startsOnNoPullRequest(condition: string, options?: ConditionOptions): boolean;

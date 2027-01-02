@@ -6,11 +6,11 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { Client, ProcedureRegistry, registerModules } from "@procedures/client/browser";
-import { exportsModule, type ExportsFunctions } from "./load.js";
+import type { Client } from "@procedures/client/browser";
+import type { ExportsFunctions } from "./load.js";
 import { generateExportsManifest } from "./generate.js";
 import { CONSTRUCT_KEYWORD, type ExportsManifest } from "./types.js";
-import { stubTransport } from "../../test/harness.js";
+import { clientOf } from "../../test/exports/package.js";
 
 const declarations = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "test", "exports", "checked.d.ts");
 const manifest: ExportsManifest = generateExportsManifest({ declarations, package: "checked", namespace: ["checked"], overlay: { effects: { reads: [], writes: [] } } });
@@ -33,11 +33,7 @@ const functions: ExportsFunctions = {
   shines: () => true,
 };
 
-function client(): Client {
-  const registry = new ProcedureRegistry();
-  registerModules(registry, [exportsModule(manifest, functions)]);
-  return new Client({ transport: stubTransport }).useRegistry(registry);
-}
+const client = (): Client => clientOf(manifest, functions);
 
 const constructOf = (name: string, input: string): unknown =>
   (manifest.procedures.find((procedure) => procedure.name === name)?.input["properties"] as Record<string, Record<string, unknown>> | undefined)?.[input]?.[CONSTRUCT_KEYWORD];

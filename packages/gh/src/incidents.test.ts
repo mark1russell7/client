@@ -150,3 +150,15 @@ describe("readIncidents", () => {
     expect(await openIncident(async () => ({ status: 500, body: null }), { now: () => NOW })).toBeUndefined();
   });
 });
+
+describe("the source of a lookup", () => {
+  it("that throws at once is a failed read, as a source that rejects", async () => {
+    let reads = 0;
+    const lookup = incidentLookup(() => {
+      reads += 1;
+      throw new TypeError("no page");
+    });
+    expect([await lookup(NOW), await lookup(NOW)]).toEqual([undefined, undefined]);
+    expect(reads).toBe(1);
+  });
+});

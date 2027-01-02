@@ -1,6 +1,7 @@
 // All repository names in these tests are made up.
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
+import { realClock } from "@mark1russell7/service/clock";
 import { fakeClock } from "@mark1russell7/service/testing";
 import type { Incident } from "./incidents.js";
 import { LATE_READ_DEFAULTS, lateRead, readCommitPulls, readHeadChecks, readMergeable, readPushRun, type LateReadIo, type LateReadPolicy } from "./late-reads.js";
@@ -59,6 +60,11 @@ describe("readMergeable", () => {
     expect(await f.run((io) => readMergeable(LATE_READ_DEFAULTS, io, pull))).toEqual({ state: "closed", head: "sha7", testMerge: "m1", reads: 1, at: [0] });
   });
 
+  it.each([true, false])("is closed for a closed pull request with the merge value %s", async (mergeable) => {
+    const f = fake([ok({ state: "closed", mergeable, merge_commit_sha: "m1", head: { sha: "sha7" } })]);
+    expect(await f.run((io) => readMergeable(LATE_READ_DEFAULTS, io, pull))).toEqual({ state: "closed", head: "sha7", testMerge: "m1", reads: 1, at: [0] });
+  });
+
   it("makes no read for a count of 0", async () => {
     const f = fake([ok({ mergeable: true })]);
     expect(await f.run((io) => readMergeable({ ...LATE_READ_DEFAULTS, reads: 0 }, io, pull))).toMatchObject({ state: "unknown", reads: 0 });
@@ -67,15 +73,15 @@ describe("readMergeable", () => {
 });
 
 describe("readCommitPulls", () => {
-  it("reads an empty list again, and gives the pull requests with a number", async () => {
-    const f = fake([ok([]), ok({ message: "no list" }), ok([{ title: "no number" }, { number: 9, state: "open", merged_at: null, html_url: "https://x/9", base: { ref: "main" } }])]);
+  it("reads again after an empty list, a body with no list and an entry with no number", async () => {
+    const f = fake([ok([]), ok({ message: "no list" }), ok([{ title: "no number" }, { number: 8 }]), ok([{ number: 9, state: "open", merged_at: null, html_url: "https://x/9", base: { ref: "main" } }])]);
     expect(await f.run((io) => readCommitPulls(LATE_READ_DEFAULTS, io, commit))).toEqual({
       state: "found",
       pulls: [{ number: 9, state: "open", mergedAt: null, base: "main", url: "https://x/9" }],
-      reads: 3,
-      at: [0, 10_000, 20_000],
+      reads: 4,
+      at: [0, 10_000, 20_000, 30_000],
     });
-    expect(f.paths[0]).toBe("/repos/example-owner/busy-repo/commits/abc1234/pulls");
+    expect(f.paths[0]).toBe("/repos/example-owner/busy-repo/commits/abc1234/pulls?per_page=100&page=1");
   });
 
   it("gives unknown and an empty list after the last read", async () => {
@@ -221,10 +227,41 @@ describe("readPushRun", () => {
     expect(f.paths[0]).toBe("/repos/example-owner/busy-repo/actions/workflows/ci.yml/runs?event=push&head_sha=abc1234&per_page=100&page=1");
   });
 
+  it("reads again after a list with an entry that it cannot read, because that entry can be the newest run", async () => {
+    const f = fake([ok({ workflow_runs: [{ id: 9 }, run(7, "2026-12-01T10:00:00Z")] }), ok({ workflow_runs: [run(9, "2026-12-01T10:05:00Z"), run(7, "2026-12-01T10:00:00Z")] })]);
+    expect(await f.run((io) => readPushRun(LATE_READ_DEFAULTS, io, commit))).toMatchObject({ state: "found", run: { id: 9 }, reads: 2 });
+  });
+
   it("reads the runs of all the workflows and of another event", async () => {
     const f = fake([ok({ workflow_runs: [] })]);
     expect(await f.run((io) => readPushRun({ ...LATE_READ_DEFAULTS, reads: 1 }, io, commit, { event: "release" }))).toEqual({ state: "unknown", run: null, reads: 1, at: [0] });
     expect(f.paths).toEqual(["/repos/example-owner/busy-repo/actions/runs?event=release&head_sha=abc1234&per_page=100&page=1"]);
+  });
+});
+
+describe("the time limit of one read", () => {
+  const policy = { reads: 2, backoff: { base: 1, factor: 1 }, readLimitMs: 15 };
+
+  it("ends a read that gives no answer, with the signal of the read, and reads again", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const io: LateReadIo = { clock: realClock, get: (_, signal) => (signals.push(signal), new Promise(() => {})) };
+    expect(await readMergeable(policy, io, pull)).toMatchObject({ state: "unknown", reads: 2 });
+    expect(await readHeadChecks(policy, io, commit)).toMatchObject({ state: "unknown", reads: 2 });
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true, true, true]);
+  });
+
+  it("takes the error of a read that the limit stopped as no answer, and throws each other error", async () => {
+    const stopped: LateReadIo = { clock: realClock, get: (_, signal) => new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(new Error("the program ended")))) };
+    expect(await readPushRun(policy, stopped, commit)).toMatchObject({ state: "unknown", reads: 2 });
+    await expect(readPushRun(policy, { clock: realClock, get: async () => Promise.reject(new Error("no login")) }, commit)).rejects.toThrow("no login");
+  });
+
+  it("throws the reason of the signal of the caller, also in a read", async () => {
+    const stop = new AbortController();
+    const io: LateReadIo = { clock: realClock, signal: stop.signal, get: () => new Promise(() => {}) };
+    const read = readCommitPulls({ ...policy, readLimitMs: 60_000 }, io, commit);
+    stop.abort(new Error("the caller stops"));
+    await expect(read).rejects.toThrow("the caller stops");
   });
 });
 

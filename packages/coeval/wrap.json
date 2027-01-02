@@ -9,6 +9,14 @@
     "effects": {
       "reads": [],
       "writes": []
+    },
+    "functions": {
+      "compilePath": {
+        "exempt": "The result holds `nav.derefs: DerefCode`. JSON cannot carry it."
+      },
+      "syntaxFormat": {
+        "exempt": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
+      }
     }
   },
   "entries": [

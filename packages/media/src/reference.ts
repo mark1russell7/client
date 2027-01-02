@@ -57,9 +57,12 @@ export interface MediaRefIssue {
 
 const REF_FIELDS: ReadonlySet<string> = new Set([MEDIA_REF_KEY, "type", "name"]);
 
-/** This function makes a reference value for a file. */
+/** This function makes a reference value for a file. An id, a type or a name that `isMediaRefValue()` refuses throws a `RangeError`. */
 export function mediaRefValue(id: string, options: { readonly type?: string; readonly name?: string } = {}): MediaRefValue {
-  return { $file: id, ...(options.type === undefined ? {} : { type: options.type }), ...(options.name === undefined ? {} : { name: options.name }) };
+  const value = { $file: id, ...(options.type === undefined ? {} : { type: options.type }), ...(options.name === undefined ? {} : { name: options.name }) };
+  const [issue] = refIssues(value, []);
+  if (issue !== undefined) throw new RangeError(`mediaRefValue: ${issue.message}`);
+  return value;
 }
 
 /** This function tells if a value is a record with the key `$file`. Such a record is a reference value, good or bad. */
@@ -127,11 +130,19 @@ export function referencedIds(refs: readonly MediaRef[]): string[] {
 
 /**
  * This function gives the reference at a JSON Pointer of a document, or `undefined` when the document has no good
- * reference value there. A bad pointer gives `undefined`.
+ * reference value there. A bad pointer gives `undefined`. The rules are the rules of `findMediaRefs()`: a pointer has at
+ * most `MAX_REF_DEPTH` steps, and it does not go through another reference value.
  */
 export function mediaRefAt(document: unknown, path: string): MediaRef | undefined {
   if (!isJsonPointer(path)) return undefined;
-  const found = lookup(document as Parameters<typeof lookup>[0], parsePointer(path, "path"));
+  const tokens = parsePointer(path, "path");
+  if (tokens.length > MAX_REF_DEPTH) return undefined;
+  const at = (count: number): ReturnType<typeof lookup> => lookup(document as Parameters<typeof lookup>[0], tokens.slice(0, count));
+  for (let count = 0; count < tokens.length; count += 1) {
+    const step = at(count);
+    if (!step.found || looksLikeRef(step.value)) return undefined;
+  }
+  const found = at(tokens.length);
   return found.found && isMediaRefValue(found.value) ? refOf(found.value, path) : undefined;
 }
 

@@ -175,7 +175,10 @@ export const manifest: ExportsManifest = {
           "description": "The name of the strategy in a message."
         },
         "defaults": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         },
         "schema": {
           "type": [
@@ -200,10 +203,16 @@ export const manifest: ExportsManifest = {
           "description": "The name of the strategy in a message."
         },
         "defaults": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         },
         "schema": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         }
       },
       "required": [

@@ -59,13 +59,12 @@
  * Run: node scripts/wraps.ts generate|check [--package <folder>]
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import {
   coverageKey,
-  coverageOf,
   countFell,
   entryFileOf,
   homeDirOf as homeDirOfWrap,
@@ -73,11 +72,13 @@ import {
   manifestSource as wrapsManifestSource,
   prunedUnwrapped,
   raisedRatchet,
+  readWrapPackage,
   undescribedOutputFields,
   undescribedRose,
   unwrappedProblems,
   wrapEntriesOf,
-  wrapManifest,
+  wrapEntryState,
+  writeWrapEntry,
   type Coverage,
   type ExemptFunction,
   type HomeExempt,
@@ -433,7 +434,7 @@ function wrapPackages(only: string | undefined): WrapPackage[] {
   return workspacePackages()
     .filter(({ dir, path }) => existsSync(join(path, "wrap.json")) && (only === undefined || dir === only))
     .flatMap(({ dir, path, manifest }) =>
-      wrapEntriesOf(JSON.parse(readFileSync(join(path, "wrap.json"), "utf8")) as WrapFile).map((wrap) => ({
+      wrapEntriesOf(readWrapPackage(path).wrap).map((wrap) => ({
         dir,
         path,
         packageJson: manifest as Record<string, unknown>,
@@ -449,11 +450,6 @@ function compilerWrapOf(pkg: WrapPackage): { readonly dir: string; readonly wrap
 
 function homeDirOf(pkg: WrapPackage): string {
   return homeDirOfWrap(compilerWrapOf(pkg));
-}
-
-/** The manifest of a wrap now: the fields that the script reads, and the schemas of the outputs. */
-function manifestOf(pkg: WrapPackage): Manifest & Parameters<typeof undescribedOutputFields>[0] & { readonly procedures: readonly { readonly path: readonly string[] }[] } {
-  return wrapManifest(compilerWrapOf(pkg)) as Manifest & ReturnType<typeof wrapManifest>;
 }
 
 /** The wraps of one package, for its records. */
@@ -550,30 +546,23 @@ async function main(argv: readonly string[]): Promise<number> {
   const homes: HomeExempt[] = [];
   const paths = new Set<string>();
   for (const pkg of packages) {
-    const manifest = manifestOf(pkg);
+    const state = wrapEntryState(compilerWrapOf(pkg), { label: `packages/${pkg.dir}`, command: GENERATE_COMMAND });
+    const { key, manifest } = state;
     for (const { path } of manifest.procedures) paths.add(path.join("."));
     if (pkg.wrap.pure === true) pure.push({ pkg, manifest });
-    const file = join(pkg.path, pkg.wrap.manifest);
-    const source = manifestSource(manifest);
     const undescribed = undescribedOutputFields(manifest);
-    const now = { ...coverageOf(manifest), undescribed: undescribed.length };
-    const key = coverageKey(pkg.wrap);
+    const now = { ...state.coverage, undescribed: undescribed.length };
     const ratchet = ratchets.get(pkg.dir)!;
     const before = ratchet[key];
     const share = `${now.procedures} of ${now.functions} functions have a procedure, ${now.undescribed} output fields have no description`;
     homes.push({ dir: `packages/${pkg.dir}`, key, exempt: manifest.exempt });
     if (command === "generate") {
-      // The first entry of a package makes its folder of manifests
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, source);
+      writeWrapEntry(state);
       ratchet[key] = raisedRatchet(before, now);
       console.log(`packages/${pkg.dir}: ${key}, ${share}`);
       continue;
     }
-    const current = existsSync(file) ? readFileSync(file, "utf8").replace(/\r\n/g, "\n") : "";
-    if (current !== source) {
-      problems.push(`packages/${pkg.dir}: ${pkg.wrap.manifest} is not the manifest of ${key} now. Start node scripts/wraps.ts generate`);
-    }
+    if (state.problem !== undefined) problems.push(state.problem);
     if (before === undefined) problems.push(`packages/${pkg.dir}: ${COVERAGE_FILE} has no ratchet for ${key}. Start node scripts/wraps.ts generate`);
     else if (countFell(now, before)) {
       problems.push(`packages/${pkg.dir}: ${key} has ${now.procedures} functions with a procedure, below the ratchet of ${before.procedures}`);

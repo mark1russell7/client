@@ -10,6 +10,7 @@
 
 import { isRecord } from "@mark1russell7/optional/read";
 import { checkLogin } from "./login.js";
+import { readPages } from "./pages.js";
 import type { RestAnswer, RestClient, RestRequest } from "./rest.js";
 
 /** The account of a billing read: the personal account of a user, or an organization. */
@@ -122,7 +123,8 @@ export function billingUsageRequest(account: BillingAccount, period: BillingUsag
   if (period.month !== undefined) query["month"] = checkWhole("month", period.month, 1, 12);
   if (period.day !== undefined) {
     if (period.month === undefined) throw new RangeError("A day of a usage report needs a month.");
-    query["day"] = checkWhole("day", period.day, 1, 31);
+    // The day 0 of the next month is the last day of this month.
+    query["day"] = checkWhole("day", period.day, 1, new Date(Date.UTC(period.year, period.month, 0)).getUTCDate());
   }
   const path = account.kind === "user" ? `/users/${login}/settings/billing/usage` : `/organizations/${login}/settings/billing/usage`;
   return { method: "GET", path, query };
@@ -247,26 +249,37 @@ export async function readBillingUsage(client: RestClient, account: BillingAccou
 }
 
 /**
- * This function gives the request of the budgets of an organization.
+ * This function gives the request of one page of the budgets of an organization.
  *
  * @param organization - The login of the organization
- * @throws RangeError when the login is not a login of GitHub
+ * @param page - The number of the page, from 1. The default is 1
+ * @throws RangeError when the login is not a login of GitHub, or when the page is not a whole number of 1 or more
  */
-export function organizationBudgetsRequest(organization: string): RestRequest {
-  return { method: "GET", path: `/organizations/${checkLogin(organization)}/settings/billing/budgets` };
+export function organizationBudgetsRequest(organization: string, page = 1): RestRequest {
+  const number = checkWhole("page", page, 1, Number.MAX_SAFE_INTEGER);
+  return { method: "GET", path: `/organizations/${checkLogin(organization)}/settings/billing/budgets`, ...(page === 1 ? {} : { query: { page: number } }) };
+}
+
+/** One page of the budgets of an organization. */
+export interface BillingBudgetsPage {
+  readonly budgets: readonly BillingBudget[];
+  /** This value is `true` when GitHub has a page after this one. */
+  readonly hasNextPage: boolean;
+  /** This count is the budgets of all the pages. */
+  readonly total: number;
 }
 
 /**
- * This function gives the budgets of an organization, or `undefined` when it cannot read the answer.
- * An answer that is not 200 or that has a next page cannot be read. A budget with a field that is absent or of a
- * different type also cannot be read.
+ * This function gives one page of the budgets of an organization, or `undefined` when it cannot read the answer.
+ * An answer that is not 200 or that does not tell its next page and its total cannot be read. A budget with a field that is
+ * absent or of a different type also cannot be read.
  *
  * @param answer - The answer to `organizationBudgetsRequest`
  */
-export function extractOrganizationBudgets(answer: RestAnswer): readonly BillingBudget[] | undefined {
+export function extractOrganizationBudgetsPage(answer: RestAnswer): BillingBudgetsPage | undefined {
   if (answer.status !== 200 || !isRecord(answer.body)) return undefined;
-  const list = answer.body["budgets"];
-  if (!Array.isArray(list) || answer.body["has_next_page"] !== false || answer.body["total_count"] !== list.length) return undefined;
+  const { budgets: list, has_next_page: hasNextPage, total_count: total } = answer.body;
+  if (!Array.isArray(list) || typeof hasNextPage !== "boolean" || typeof total !== "number") return undefined;
   const budgets: BillingBudget[] = [];
   for (const item of list as unknown[]) {
     if (!isRecord(item)) return undefined;
@@ -275,16 +288,38 @@ export function extractOrganizationBudgets(answer: RestAnswer): readonly Billing
     if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0 || typeof stops !== "boolean") return undefined;
     budgets.push({ scope, entity, product, amount, stops });
   }
-  return budgets;
+  return { budgets, hasNextPage, total };
 }
 
 /**
- * This function reads the budgets of an organization. It gives `undefined` when it cannot read the answer.
+ * This function gives the budgets of an organization with one page, or `undefined` when it cannot read the answer.
+ * An answer with a next page cannot be read: `readOrganizationBudgets` reads all the pages.
+ *
+ * @param answer - The answer to `organizationBudgetsRequest`
+ */
+export function extractOrganizationBudgets(answer: RestAnswer): readonly BillingBudget[] | undefined {
+  const page = extractOrganizationBudgetsPage(answer);
+  return page === undefined || page.hasNextPage || page.total !== page.budgets.length ? undefined : page.budgets;
+}
+
+/** The most pages of the budgets that `readOrganizationBudgets` reads. */
+const BUDGETS_MOST_PAGES = 30;
+
+/**
+ * This function reads the budgets of an organization, with all the pages. It gives `undefined` when it cannot read a page, and
+ * when the count of the budgets is not the total of GitHub.
  *
  * @param client - The REST client, with a token that has the permission of `BILLING_PERMISSIONS`
  * @param organization - The login of the organization
  * @param signal - The signal that stops the read
  */
 export async function readOrganizationBudgets(client: RestClient, organization: string, signal: AbortSignal): Promise<readonly BillingBudget[] | undefined> {
-  return extractOrganizationBudgets(await client.request(organizationBudgetsRequest(organization), signal));
+  let total = 0;
+  const budgets = await readPages("/organizations/{org}/settings/billing/budgets", 1, BUDGETS_MOST_PAGES, async (page: number) => {
+    const read = extractOrganizationBudgetsPage(await client.request(organizationBudgetsRequest(organization, page), signal));
+    if (read === undefined) return undefined;
+    total = read.total;
+    return { items: read.budgets, next: read.hasNextPage ? page + 1 : undefined };
+  });
+  return budgets?.length === total ? budgets : undefined;
 }

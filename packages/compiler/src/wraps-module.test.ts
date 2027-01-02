@@ -11,17 +11,18 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { context, SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { Client, createRegistry, LocalTransport, pathToMethod } from "@procedures/client/browser";
-import type * as WrapFiles from "./exports/wrap-files.js";
+import { Client, createRegistry, LocalTransport, pathToMethod, type ProcedureContext } from "@procedures/client/browser";
 import { runWrapsCli } from "./wraps-cli.js";
 import {
   createWrapsModule,
   NO_TYPESCRIPT,
   NO_TYPESCRIPT_CODE,
   registerWrapsProcedures,
+  WRAPS_FAILED_CODE,
   WRAPS_RUN_EVENT,
   WRAPS_SCOPE,
   type WrapsCheckOutput,
+  type WrapsGateLoad,
   type WrapsGenerateOutput,
   type WrapsInput,
 } from "./wraps-module.js";
@@ -31,19 +32,19 @@ const FOLDER = "/srv/s3cr3t-folder";
 const PROBLEM = "s3cr3t-problem of the package";
 
 /** This function makes a load of a fake gate that gives `problems` for each run. */
-function gateOf(problems: readonly string[], seen: unknown[] = []): () => Promise<typeof WrapFiles> {
-  const gate = {
-    checkWrap: (...args: unknown[]) => {
-      seen.push(args);
-      return [...problems];
-    },
-    writeWrap: () => ({ problems, removed: ["@demo/lib old"], coverage: { procedures: 3, functions: 4 } }),
-  };
-  return () => Promise.resolve(gate as unknown as typeof WrapFiles);
+function gateOf(problems: readonly string[], seen: unknown[] = []): WrapsGateLoad {
+  return () =>
+    Promise.resolve({
+      checkWrap: (dir, options) => {
+        seen.push([dir, options]);
+        return problems;
+      },
+      writeWrap: () => ({ problems, removed: ["@demo/lib old"], coverage: { procedures: 3, functions: 4 } }),
+    });
 }
 
 /** This function calls one procedure of the gate through a client in the process. */
-function call<T>(name: "check" | "generate", load: () => Promise<typeof WrapFiles>, input: WrapsInput = { package: FOLDER }): Promise<T> {
+function call<T>(name: "check" | "generate", load: WrapsGateLoad, input: WrapsInput = { dir: FOLDER }): Promise<T> {
   const client = new Client({ transport: new LocalTransport({ registry: createRegistry(createWrapsModule({ load })) }) });
   return client.call<WrapsInput, T>(pathToMethod(["compiler", "wraps", name]), input);
 }
@@ -54,12 +55,22 @@ const missingPeer = (): Promise<never> =>
 describe("the procedures of the wraps gate", () => {
   it("gives the problems of a check, and ok for a check with none", async () => {
     const seen: unknown[] = [];
-    expect(await call<WrapsCheckOutput>("check", gateOf([], seen), { package: FOLDER, label: "packages/lib" })).toEqual({ ok: true, problems: [] });
+    expect(await call<WrapsCheckOutput>("check", gateOf([], seen), { dir: FOLDER, label: "packages/lib" })).toEqual({ ok: true, problems: [] });
     expect(await call<WrapsCheckOutput>("check", gateOf([PROBLEM], seen))).toEqual({ ok: false, problems: [PROBLEM] });
     expect(seen).toEqual([
       [FOLDER, { label: "packages/lib" }],
       [FOLDER, {}],
     ]);
+  });
+
+  it("takes the folder from the old field package too, and refuses an input with no folder or with two", async () => {
+    const seen: unknown[] = [];
+    await call("check", gateOf([], seen), { package: FOLDER });
+    await call("check", gateOf([], seen), { dir: FOLDER, package: FOLDER });
+    expect(seen).toEqual([[FOLDER, {}], [FOLDER, {}]]);
+    await expect(call("check", gateOf([], seen), {})).rejects.toThrow("Give the package folder in the field dir.");
+    await expect(call("check", gateOf([], seen), { dir: "/a", package: "/b" })).rejects.toThrow("two different folders");
+    expect(seen).toHaveLength(2);
   });
 
   it("gives the removed entries and the coverage of a write", async () => {
@@ -69,13 +80,38 @@ describe("the procedures of the wraps gate", () => {
   });
 
   it("refuses an empty folder, and declares its effects and its rule under a root", async () => {
-    await expect(call("check", gateOf([]), { package: "" })).rejects.toThrow();
+    await expect(call("check", gateOf([]), { dir: "" })).rejects.toThrow();
     const registry = createRegistry();
     registerWrapsProcedures(registry);
     const metadata = (name: string) => registry.get(["compiler", "wraps", name])?.metadata as { effects?: unknown; fsRoot?: { refuse?: string } };
     expect(metadata("check").effects).toEqual({ reads: ["fs"], writes: [] });
     expect(metadata("generate").effects).toEqual({ reads: ["fs"], writes: ["fs"], idempotent: true });
     for (const name of ["check", "generate"]) expect(metadata(name).fsRoot?.refuse, name).toContain("wrap.json");
+  });
+
+  it("gives the caller the message of an error of the gate, and one code", async () => {
+    const load = (error: unknown): WrapsGateLoad => () => Promise.reject(error);
+    await expect(call("check", load(new Error(`The file ${FOLDER}/wrap.json is not readable`)))).rejects.toMatchObject({
+      code: WRAPS_FAILED_CODE,
+      message: `The file ${FOLDER}/wrap.json is not readable`,
+    });
+    await expect(call("generate", load(Object.assign(new Error("No space"), { code: "ENOSPC" })))).rejects.toMatchObject({ code: "ENOSPC", message: "No space" });
+  });
+
+  it("gives the signal of the call to the gate, and the reason of an abort as it is", async () => {
+    const reason = new Error("The caller stopped");
+    const load: WrapsGateLoad = async () => ({
+      checkWrap: async (_dir, { signal }) => {
+        throw signal?.reason;
+      },
+      writeWrap: async (_dir, { signal }) => {
+        throw signal?.reason;
+      },
+    });
+    for (const procedure of createWrapsModule({ load }).procedures) {
+      const context = { metadata: {}, path: procedure.path, signal: { aborted: true, reason } } as unknown as ProcedureContext;
+      await expect(procedure.handler!({ dir: FOLDER }, context), procedure.path.join(".")).rejects.toBe(reason);
+    }
   });
 
   it("gives an error with its code when typescript-api is not installed", async () => {
@@ -101,7 +137,7 @@ describe("the telemetry of a run", () => {
   });
 
   /** This function gives the signals of one command line, and holds that no signal has a folder or a problem. */
-  async function signalsOf(command: "check" | "generate", load: () => Promise<typeof WrapFiles>) {
+  async function signalsOf(command: "check" | "generate", load: WrapsGateLoad | undefined) {
     const code = await runWrapsCli([command, `--package=${FOLDER}`], { cwd: "/", load, out: () => undefined, err: () => undefined });
     const spans = (await capture.spans()).filter((span) => span.kind === SpanKind.CLIENT);
     const logs = (await capture.logRecords()).filter((record) => record.eventName === WRAPS_RUN_EVENT);
@@ -136,6 +172,14 @@ describe("the telemetry of a run", () => {
     expect(code).toBe(1);
     expect(log).toMatchObject({ severityText: "WARN", attributes: { "compiler.wraps.problems": 2, "compiler.wraps.removed": 1 } });
   });
+
+  it("gives one code and no folder in the signals of a folder with no wrap.json", async () => {
+    // The real gate: its message names the folder
+    const { code, span, log, point } = await signalsOf("check", undefined);
+    expect(code).toBe(2);
+    expect(span.status).toEqual({ code: SpanStatusCode.ERROR, message: WRAPS_FAILED_CODE });
+    expect([span.attributes["error.type"], point["error.type"], log.attributes["error.type"]]).toEqual([WRAPS_FAILED_CODE, WRAPS_FAILED_CODE, WRAPS_FAILED_CODE]);
+  }, 30_000);
 
   it("gives an error span, a point with error.type and an ERROR record for a gate that does not run", async () => {
     const { code, span, log, point } = await signalsOf("check", missingPeer);

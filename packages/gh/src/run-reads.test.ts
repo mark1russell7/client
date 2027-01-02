@@ -42,6 +42,8 @@ describe("runRead", () => {
       ["run", "view", ...REPO, "--json", "status"],
       ["run", "cancel", "7", ...REPO],
       ["run", "list", "-R", "octo/app/../x", "--json", "status"],
+      ["run", "list", "-R", "octo/..", "--json", "status"],
+      ["run", "list", "-R", "../app", "--json", "status"],
     ]) expect(runRead(args), args.join(" ")).toBeNull();
   });
 });

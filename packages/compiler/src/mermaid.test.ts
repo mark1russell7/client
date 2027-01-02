@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { makeHarness } from "../test/harness.js";
 import { GOLDEN_PROGRAMS, call, ref } from "../test/golden-programs.js";
 import { programArbitrary } from "../test/programs.js";
@@ -84,7 +85,7 @@ describe("mermaidText", () => {
         expect(label).not.toContain("<br/>");
         expect(decode(label)).toBe(text);
       }),
-      { numRuns: 500 },
+      { seed: seedOf("compiler: the text of a label"), numRuns: 500 },
     );
   });
 });
@@ -166,6 +167,22 @@ describe("toMermaid", () => {
     expect(result.mermaid).toMatch(/class n\d+(,n\d+)* error/);
   });
 
+  it("gives the class error to the nearest node above an error of an input, and to the subgraph of a chain", () => {
+    const harness = makeHarness();
+    const marked = (text: string): string[] => (/^  class (\S+) error$/m.exec(text)?.[1] ?? "").split(",");
+    const chain = call("client.chain", { steps: [call("client.add", { a: "text", b: 1 })] });
+    const input = diagramProgram(chain, { facts: harness.facts() });
+    expect(input.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.pointer])).toEqual([["input-schema", "/input/steps/0/input/a"]]);
+    const node = /^\s*(n\d+)\["client\.add"\]$/m.exec(input.mermaid)?.[1];
+    expect(marked(input.mermaid)).toEqual([node]);
+
+    const hidden = diagramProgram(chain, { registry: harness.registry, expose: (path) => path[0] !== "client" });
+    expect(hidden.diagnostics.map((diagnostic) => diagnostic.code)).toContain("not-exposed");
+    const group = /^\s*subgraph (s\d+)\["client\.chain"\]$/m.exec(hidden.mermaid)?.[1];
+    expect(marked(hidden.mermaid)).toContain(group);
+    expect(grammarProblems(hidden.mermaid)).toEqual([]);
+  });
+
   it("draws from left to right on request", () => {
     const harness = makeHarness();
     const { ir } = checkProgram(GOLDEN_PROGRAMS[0]!.program, { facts: harness.facts() });
@@ -180,7 +197,7 @@ describe("toMermaid", () => {
         const { ir, diagnostics } = checkProgram(program, { facts });
         expect(grammarProblems(toMermaid(ir, { diagnostics }))).toEqual([]);
       }),
-      { numRuns: 300 },
+      { seed: seedOf("compiler: the grammar of a flowchart"), numRuns: 300 },
     );
   });
 });

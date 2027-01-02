@@ -25,7 +25,7 @@ export interface MayEffects {
 }
 
 /** The lower bound of the effects. */
-export interface MustEffects {
+export interface MustEffectSets {
   readonly reads: ReadonlySet<string>;
   readonly writes: ReadonlySet<string>;
 }
@@ -33,7 +33,7 @@ export interface MustEffects {
 /** The effects of a node. */
 export interface EffectSummary {
   readonly may: MayEffects;
-  readonly must: MustEffects;
+  readonly must: MustEffectSets;
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
@@ -63,6 +63,11 @@ function unionMust(a: ReadonlySet<string>, b: ReadonlySet<string>): ReadonlySet<
 
 /** The effects of two parts that both start, one after the other. */
 export function sequence(...parts: EffectSummary[]): EffectSummary {
+  return inOrder(parts);
+}
+
+/** The effects of the parts of a list, which can be longer than the arguments of a call. */
+function inOrder(parts: readonly EffectSummary[]): EffectSummary {
   return parts.reduce(
     (a, b) => ({
       may: {
@@ -176,10 +181,10 @@ export function inferEffects(root: IRNode, facts: ProcedureFacts, bodyEffects: B
         summary = NO_EFFECTS;
         break;
       case "object":
-        summary = sequence(...node.entries.map((entry) => infer(entry.value)));
+        summary = inOrder(node.entries.map((entry) => infer(entry.value)));
         break;
       case "array":
-        summary = sequence(...node.items.map(infer));
+        summary = inOrder(node.items.map(infer));
         break;
       case "deferred":
         summary = infer(node.input);
@@ -194,10 +199,10 @@ export function inferEffects(root: IRNode, facts: ProcedureFacts, bodyEffects: B
         break;
       }
       case "chain":
-        summary = sequence(declaredEffects(facts.entry(node.path)), ...(node.initialInput ? [infer(node.initialInput)] : []), ...node.steps.map((step) => infer(step.node)));
+        summary = inOrder([declaredEffects(facts.entry(node.path)), ...(node.initialInput ? [infer(node.initialInput)] : []), ...node.steps.map((step) => infer(step.node))]);
         break;
       case "parallel":
-        summary = sequence(declaredEffects(facts.entry(node.path)), ...node.tasks.map(infer));
+        summary = inOrder([declaredEffects(facts.entry(node.path)), ...node.tasks.map(infer)]);
         break;
       case "conditional": {
         const thenEffects = node.then ? infer(node.then) : NO_EFFECTS;
@@ -211,7 +216,7 @@ export function inferEffects(root: IRNode, facts: ProcedureFacts, bodyEffects: B
       case "and":
       case "or": {
         const [first, ...rest] = node.values.map(infer);
-        summary = sequence(declaredEffects(facts.entry(node.path)), ...(first ? [first] : []), ...rest.map(optional));
+        summary = inOrder([declaredEffects(facts.entry(node.path)), ...(first ? [first] : []), ...rest.map(optional)]);
         break;
       }
       case "map": {

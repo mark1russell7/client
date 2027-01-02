@@ -6,6 +6,7 @@
 import type { BlobStore } from "@mark1russell7/backup";
 import { createProcedure, defineModule, type AnyProcedure, type ProcedureContext, type ProcedureModule } from "@procedures/client";
 import * as z from "zod";
+import type { MediaCopyChecks } from "./copy-checks.js";
 import { MediaCopyError, repairMedia, runMediaCopy, verifyMedia, type MediaCopyName, type MediaCopyProblem } from "./store-copy.js";
 
 /** The most problems in one answer. The field `problemCount` has the count of all problems. */
@@ -117,8 +118,15 @@ export interface MediaCopyModuleOptions {
   readonly first: BlobStore;
   /** The blob store of the second copy, for example on a different disk or at a provider. */
   readonly second: BlobStore;
-  /** This function runs before each call. A throw refuses the call. A host checks here that the caller is an operator. */
+  /**
+   * This function runs before each call. A throw refuses the call. A host checks here that the caller is an operator.
+   *
+   * Without it, each caller that reaches the host can start the three procedures, and `media.repair` writes in the store of
+   * the app. Leave it out only on a host that no other person reaches.
+   */
   readonly before?: ((ctx: ProcedureContext, call: MediaCopyCall) => void | Promise<void>) | undefined;
+  /** The budget of the check of one `media.copy`, as in `runMediaCopy()`. The default is a check of each file in each call. */
+  readonly checks?: MediaCopyChecks | undefined;
 }
 
 const problemsOf = (problems: readonly MediaCopyProblem[]): { problemCount: number; problems: MediaCopyProblemOutput[] } => ({
@@ -127,7 +135,7 @@ const problemsOf = (problems: readonly MediaCopyProblem[]): { problemCount: numb
 });
 
 /** This function gives the procedures of the copy over the two blob stores. */
-export function mediaCopyProcedures({ first, second, before }: MediaCopyModuleOptions): AnyProcedure[] {
+export function mediaCopyProcedures({ first, second, before, checks }: MediaCopyModuleOptions): AnyProcedure[] {
   const copy = createProcedure()
     .path(["media", "copy"])
     .input(MediaCopyInputSchema)
@@ -142,7 +150,7 @@ export function mediaCopyProcedures({ first, second, before }: MediaCopyModuleOp
     })
     .handler(async (input: MediaCopyInput, ctx: ProcedureContext): Promise<MediaCopyOutput> => {
       await before?.(ctx, { procedure: "copy", input });
-      const { copied, verified } = await runMediaCopy(first, second, { signal: ctx.signal, strict: input.strict });
+      const { copied, verified } = await runMediaCopy(first, second, { signal: ctx.signal, strict: input.strict, checks });
       const { files, chunks, bytes, documents } = copied;
       return { ok: verified.ok, files: verified.files, chunks: verified.chunks, ...problemsOf(verified.problems), copied: { files, chunks, bytes, documents } };
     })

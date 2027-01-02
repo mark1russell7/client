@@ -1,5 +1,5 @@
 /**
- * The green runs of a workflow whose jobs were skipped. This module has pure functions only, and it imports no other module.
+ * The green runs of a workflow whose jobs were skipped. This module has pure functions only.
  *
  * A person reads a green run as "the work ran". A run whose main job was skipped is green too, so a condition that is always false
  * stays hidden. A gate that decides by a time window has this fault: it compares the time of a release with the start of its own run,
@@ -8,6 +8,8 @@
  * The functions tell what a green skip is, what the text of a workflow file says about skips, and the count over many workflows.
  * The procedure `gh.run.skips` reads the runs of one workflow and counts them with these functions.
  */
+
+import { escapeMarkdown } from "@mark1russell7/text";
 
 /** One run of a workflow, as the REST list of runs gives it. */
 export interface SkipRun {
@@ -67,7 +69,7 @@ export function isGateJob(name: string): boolean {
   return GATE_JOB.test(name.trim());
 }
 
-/** The skip of a green run. `noneRan` is true when no job except a gate summary job ended with success: the run did no work. */
+/** The skip of a green run. `noneRan` is true when each job except the gate summary jobs was skipped: the run did no work. */
 export interface GreenSkip {
   readonly skipped: readonly string[];
   readonly noneRan: boolean;
@@ -82,7 +84,7 @@ export function greenSkipOf(run: Pick<SkipRun, "conclusion">, jobs: readonly Ski
   const work = jobs.filter((job) => !isGateJob(job.name));
   const skipped = work.filter((job) => job.conclusion === "skipped").map((job) => job.name);
   if (skipped.length === 0) return null;
-  return { skipped, noneRan: !work.some((job) => job.conclusion === "success") };
+  return { skipped, noneRan: skipped.length === work.length };
 }
 
 /** One workflow of one repository, with the runs that the caller read. */
@@ -106,8 +108,10 @@ export interface SkipRow {
   readonly greenRuns: number;
   readonly jobsRead: number;
   readonly greenSkips: number;
-  /** The most green skips in a row among the runs that were read. */
+  /** The most green skips in a row among the runs that were read. With `streakKnown: false` it is 1, the least value of a row. */
   readonly streak: number;
+  /** False when the case gave no streak. Then `streak` is not a measured value. */
+  readonly streakKnown: boolean;
   /** The green skips in which no job ran. */
   readonly noneRan: number;
   readonly jobs: readonly string[];
@@ -160,6 +164,7 @@ export function countGreenSkips(cases: readonly WorkflowCase[]): SkipCount {
       jobsRead: c.jobsRead,
       greenSkips: c.skips.length,
       streak: c.streak ?? 1,
+      streakKnown: c.streak !== undefined,
       noneRan: c.skips.filter((s) => s.skip.noneRan).length,
       jobs: [...new Set(c.skips.flatMap((s) => s.skip.skipped))].sort(),
       firstAt: times[0] ?? "",
@@ -196,12 +201,17 @@ export function longestSkipStreak(flags: readonly { readonly createdAt: string; 
   return best;
 }
 
+/** This function gives a name as code on one line. Code cannot hold a backtick, so a name with one is plain text. */
+function codeOf(name: string): string {
+  return name.includes("`") ? escapeMarkdown(name) : `\`${name.replace(/\s+/g, " ").trim()}\``;
+}
+
 /**
  * This function writes the summary text of a green run with a skipped job: the name of each skipped job and its reason. The reason is
- * the `if` condition or the text of the cause that the workflow knows. With no reason, the text says so, so a gap is visible.
+ * the `if` condition or the text of the cause that the workflow knows. With no reason, the text says so, so a gap is visible. Each job has one line, and no name and no reason can write Markdown.
  */
 export function skipSummaryText(skipped: readonly { readonly job: string; readonly reason?: string | undefined }[]): string {
   if (skipped.length === 0) return "No job was skipped.\n";
-  const lines = skipped.map(({ job, reason }) => `- \`${job}\` was skipped. ${reason !== undefined && reason.trim() !== "" ? `Reason: ${reason.trim()}` : "Reason: the workflow gave none."}`);
+  const lines = skipped.map(({ job, reason }) => `- ${codeOf(job)} was skipped. ${reason !== undefined && reason.trim() !== "" ? `Reason: ${escapeMarkdown(reason.trim())}` : "Reason: the workflow gave none."}`);
   return `### Skipped jobs\n\nThis run is green, and these jobs did not run:\n\n${lines.join("\n")}\n`;
 }

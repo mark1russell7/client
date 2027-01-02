@@ -6,10 +6,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { Client, ProcedureRegistry, registerModules } from "@procedures/client/browser";
-import { exportsModule, type ExportsFunctions } from "./load.js";
+import type { Client } from "@procedures/client/browser";
+import type { ExportsFunctions } from "./load.js";
 import { CONSTRUCT_KEYWORD, EXPORTS_MANIFEST_FORMAT, type ExportProcedure, type ExportsManifest } from "./types.js";
-import { stubTransport } from "../../test/harness.js";
+import { clientOf } from "../../test/exports/package.js";
 
 const NUMBER = { type: "number" };
 /** The input of a box: the procedure makes the box with box(size) before the call. */
@@ -55,11 +55,7 @@ const functions: ExportsFunctions = {
   lostLater: async () => 7,
 };
 
-function client(): Client {
-  const registry = new ProcedureRegistry();
-  registerModules(registry, [exportsModule(manifest, functions)]);
-  return new Client({ transport: stubTransport }).useRegistry(registry);
-}
+const client = (): Client => clientOf(manifest, functions);
 
 describe("the second call of a procedure", () => {
   it("makes the constructed input of a parameter of the second call with its own maker", async () => {

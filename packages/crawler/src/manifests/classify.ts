@@ -165,9 +165,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -208,7 +205,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "value",
           "now"
         ],
         "additionalProperties": false

@@ -33,5 +33,5 @@ export type {
   WrapFile,
   WrapsMessageOptions,
 } from "./exports/wraps.js";
-export { checkWrap, homeDirOf, readWrapPackage, wrapManifest, wrapsItself, writeWrap } from "./exports/wrap-files.js";
-export type { WrapFilesOptions, WrapPackage, WrapWrite } from "./exports/wrap-files.js";
+export { checkWrap, homeDirOf, readWrapPackage, wrapEntryState, wrapManifest, wrapsItself, writeWrap, writeWrapEntry } from "./exports/wrap-files.js";
+export type { WrapEntryState, WrapFilesOptions, WrapPackage, WrapWrite } from "./exports/wrap-files.js";

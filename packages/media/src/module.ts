@@ -90,7 +90,7 @@ import {
 const READS_STORE: Effects = { reads: ["media"], writes: [], idempotent: true, destructive: false };
 
 /** A call of a procedure of this package: the last part of its path, and its input. The hook `before` gets it. */
-export type MediaCall =
+export type MediaHookCall =
   | { readonly procedure: "put"; readonly input: MediaPutInput }
   | { readonly procedure: "want"; readonly input: MediaWantInput }
   | { readonly procedure: "chunk"; readonly input: MediaChunkInput }
@@ -100,13 +100,20 @@ export type MediaCall =
   | { readonly procedure: "text"; readonly input: MediaTextInput }
   | { readonly procedure: "ref.text"; readonly input: MediaRefTextInput };
 
+/**
+ * The old name of `MediaHookCall`. The entry `./upload` has another type with the name `MediaCall`.
+ *
+ * @deprecated Use `MediaHookCall`.
+ */
+export type MediaCall = MediaHookCall;
+
 /** The options of `mediaProcedures()`. */
 export interface MediaProceduresOptions {
   /**
    * This function runs before each call, with the context of the call and the call. A throw refuses the call, and the
    * store changes nothing. A host checks its own rules here, for example the caller of `media.put`.
    */
-  readonly before?: ((ctx: ProcedureContext, call: MediaCall) => void | Promise<void>) | undefined;
+  readonly before?: ((ctx: ProcedureContext, call: MediaHookCall) => void | Promise<void>) | undefined;
   /**
    * The holder of each kind of document that can reference a file, for example `page`. With holders and a store with
    * `read`, the module has `media.ref.read` in place of `media.read`. Thus each read goes through a holding document.
@@ -196,7 +203,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     .build();
 
   const procedures = [mediaPutProcedure, mediaWantProcedure, mediaChunkProcedure, mediaStatusProcedure];
-  // A store with no read keeps the procedures of step 3 only.
+  // A store with no read has only put, want, chunk and status.
   const read = store.read?.bind(store);
   if (read === undefined) return procedures;
 

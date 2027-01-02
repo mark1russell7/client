@@ -890,7 +890,13 @@ export const manifest: ExportsManifest = {
       }
     }
   ],
-  "exempt": [],
+  "exempt": [
+    {
+      "name": "dyadic",
+      "reason": "namespace",
+      "detail": "the functions add, compare, compareBound, fromFloat, mul, neg, sign, sub"
+    }
+  ],
   "others": {
     "classes": [],
     "values": 6,

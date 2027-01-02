@@ -1400,7 +1400,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "description": "A text of the form `#${string}`."
         },
         "reason": {
           "type": "string"
@@ -2479,7 +2480,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "description": "A text of the form `#${string}`."
         },
         "reason": {
           "type": "string"
@@ -2773,7 +2775,8 @@ export const manifest: ExportsManifest = {
               "const": false
             },
             "code": {
-              "type": "string"
+              "type": "string",
+              "description": "A text of the form `#${string}`."
             },
             "reason": {
               "type": "string"
@@ -5446,8 +5449,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "data",
-          "domains"
+          "data"
         ],
         "additionalProperties": false
       },
@@ -6255,7 +6257,7 @@ export const manifest: ExportsManifest = {
         "properties": {
           "code": {
             "type": "string",
-            "description": "The code of the error."
+            "description": "The code of the error. A text of the form `#${string}`."
           },
           "reason": {
             "type": "string",
@@ -7847,9 +7849,6 @@ export const manifest: ExportsManifest = {
             "description": "The entry."
           }
         },
-        "required": [
-          "entry"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -8119,9 +8118,6 @@ export const manifest: ExportsManifest = {
             "description": "The entry."
           }
         },
-        "required": [
-          "entry"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -8160,9 +8156,6 @@ export const manifest: ExportsManifest = {
             "description": "The entry."
           }
         },
-        "required": [
-          "entry"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -9600,7 +9593,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "rules",
           "path",
           "caps"
         ],
@@ -9651,7 +9643,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "rules",
           "path",
           "value"
         ],
@@ -11225,8 +11216,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "compilePath",
-      "reason": "output-not-json",
-      "detail": "nav.derefs: DerefCode"
+      "reason": "overlay",
+      "detail": "The result holds `nav.derefs: DerefCode`. JSON cannot carry it."
     },
     {
       "name": "compose",
@@ -11395,8 +11386,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "syntaxFormat",
-      "reason": "output-not-json",
-      "detail": "evaluators.compile: (input: CompileInput) => Code"
+      "reason": "overlay",
+      "detail": "The result holds `evaluators.compile: (input: CompileInput) => Code`. JSON cannot carry it."
     },
     {
       "name": "treeNodeEvaluator",

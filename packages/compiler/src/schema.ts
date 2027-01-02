@@ -21,7 +21,8 @@ export type Shape =
 export function shapeOf(node: IRNode): Shape {
   switch (node.kind) {
     case "literal":
-      return { kind: "known", value: node.value, pointer: node.pointer };
+      // The value of a $literal is under its key in the program
+      return { kind: "known", value: node.value, pointer: node.origin === "literal" ? childPointer(node.pointer, "$literal") : node.pointer };
     case "object":
       return { kind: "object", entries: new Map(node.entries.map((entry) => [entry.key, shapeOf(entry.value)])), pointer: node.pointer };
     case "array":
@@ -31,21 +32,24 @@ export function shapeOf(node: IRNode): Shape {
   }
 }
 
-/** The shape of an input with the parent context of control flow (`callOperand()`). */
+/** The shape of an input with the parent context of control flow (`operandContext()` of the client). */
 export function withExtra(shape: Shape, extra: Readonly<Record<string, unknown>>): Shape {
   const keys = Object.keys(extra);
   if (keys.length === 0) return shape;
+  // The program has no place for a field of the context under this call, so the input is its place
   const extraEntries = keys.map((key): [string, Shape] => [key, { kind: "known", value: extra[key], pointer: shape.pointer }]);
-  switch (shape.kind) {
+  const expanded = expand(shape);
+  switch (expanded.kind) {
     case "object":
-      return { kind: "object", entries: new Map([...shape.entries, ...extraEntries]), pointer: shape.pointer };
+      return { kind: "object", entries: new Map([...expanded.entries, ...extraEntries]), pointer: shape.pointer };
     case "known": {
-      const value = shape.value;
-      const base = typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
-      return { kind: "known", value: { ...base, ...extra }, pointer: shape.pointer };
+      // An object that is not plain data gives its own fields, and each other value is lost
+      const own = typeof expanded.value === "object" && expanded.value !== null ? Object.entries(expanded.value) : [];
+      const entries = own.map(([key, value]): [string, Shape] => [key, { kind: "known", value, pointer: shape.pointer }]);
+      return { kind: "object", entries: new Map([...entries, ...extraEntries]), pointer: shape.pointer };
     }
     case "array":
-      return { kind: "known", value: { ...extra }, pointer: shape.pointer };
+      return { kind: "object", entries: new Map(extraEntries), pointer: shape.pointer };
     case "unknown":
       return shape;
   }
@@ -62,7 +66,7 @@ export interface SchemaIssue {
 
 type Schema = boolean | Record<string, unknown>;
 
-/** The JSON type of a known value, or undefined for a value that JSON does not have. */
+/** The JSON type of a known value, or undefined for a value that JSON does not have. `NaN` and `Infinity` are their own types, so no `type` has them. */
 function jsonType(value: unknown): string | undefined {
   if (value === null) return "null";
   if (Array.isArray(value)) return "array";
@@ -70,7 +74,7 @@ function jsonType(value: unknown): string | undefined {
     case "string":
       return "string";
     case "number":
-      return Number.isFinite(value) ? "number" : undefined;
+      return Number.isFinite(value) ? "number" : String(value);
     case "boolean":
       return "boolean";
     case "object":
@@ -83,7 +87,8 @@ function jsonType(value: unknown): string | undefined {
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
+  // JSON has one zero, so -0 is equal to 0
+  if (a === b || Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, index) => deepEqual(item, b[index]));
@@ -134,14 +139,20 @@ function typeMatches(actual: string, expected: unknown, value: unknown): boolean
   return types.some((type) => type === actual || (type === "integer" && actual === "number" && Number.isInteger(value)) || (type === "number" && actual === "integer"));
 }
 
+/** The schemas that a validation examines at this time, for each value. A probe of `anyOf` gets the set of its parent. */
+type Active = Map<unknown, Set<Schema>>;
+
 class Validator {
   private readonly root: Schema;
 
   readonly issues: SchemaIssue[] = [];
-  private depth = 0;
+  private depth: number;
+  private readonly active: Active;
 
-  constructor(root: Schema) {
+  constructor(root: Schema, depth = 0, active: Active = new Map()) {
     this.root = root;
+    this.depth = depth;
+    this.active = active;
   }
 
   private issue(shape: Shape, path: readonly (string | number)[], message: string): void {
@@ -169,18 +180,24 @@ class Validator {
     }
     if (shape.kind === "unknown") return true;
     if (this.depth > 50) return true;
+    // A recursive schema that comes back to the same value gives no new fact: the answer is not known
+    const subject = shape.kind === "known" ? shape.value : shape;
+    const schemas = this.active.get(subject) ?? new Set<Schema>();
+    if (schemas.has(schema)) return true;
+    this.active.set(subject, schemas.add(schema));
     this.depth++;
     try {
       return this.validateObject(shape, schema, path);
     } finally {
       this.depth--;
+      schemas.delete(schema);
     }
   }
 
   private branches(shape: Shape, schemas: unknown, path: readonly (string | number)[]): boolean {
     if (!Array.isArray(schemas)) return true;
     for (const branch of schemas) {
-      const probe = new Validator(this.root);
+      const probe = new Validator(this.root, this.depth, this.active);
       if (probe.validate(shape, branch as Schema, path)) return true;
     }
     return false;
@@ -287,6 +304,8 @@ class Validator {
       }
       if (patterns.some((pattern) => safeTest(pattern, key))) continue;
       if (additional === false) this.issue(entry, [...path, key], "the schema does not allow this key");
+      // The check of the host drops the key __proto__ of an open object, and it does not examine its value
+      else if (key === "__proto__") continue;
       else if (typeof additional === "object" && additional !== null) this.validate(entry, additional as Schema, [...path, key]);
     }
   }

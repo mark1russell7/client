@@ -515,3 +515,31 @@ describe("startPolicyProxy", () => {
     await proxy.close();
   });
 });
+
+describe("the framing of a request", () => {
+  it.each(["GET", "DELETE"])("sends the chunked body of a %s with its framing", async (method) => {
+    const { proxy } = await start();
+    const answer = readAll(rawClient(proxy, `${method} http://127.0.0.1:${originPort}/upload HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\nconnection: close\r\n\r\n6\r\na body\r\n0\r\n\r\n`));
+    expect(await answer).toMatch(/^HTTP\/1\.1 200 [^]*got a body/);
+    // The origin got one request: no byte of the body became a second one
+    expect(seen.map((request) => request.method)).toEqual([method]);
+  });
+
+  // RFC 9110, section 7.6.1, and the two headers of proxy authentication (section 11.7)
+  it.each([
+    ["proxy-connection", "keep-alive"],
+    ["keep-alive", "timeout=5"],
+    ["te", "trailers"],
+    ["trailer", "x-check"],
+    ["upgrade", "h2c"],
+    ["proxy-authenticate", "Basic"],
+    ["proxy-authorization", "Basic c2VjcmV0"],
+  ])("does not send the header %s on", async (name, value) => {
+    const { proxy } = await start();
+    await readAll(rawClient(proxy, `GET http://127.0.0.1:${originPort}/page HTTP/1.1\r\nhost: x\r\n${name}: ${value}\r\nx-kept: 1\r\nconnection: close\r\n\r\n`));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.headers["x-kept"]).toBe("1");
+    expect(seen[0]!.headers[name]).toBeUndefined();
+    expect(seen[0]!.headers["transfer-encoding"]).toBeUndefined();
+  });
+});

@@ -239,7 +239,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "contentType",
           "text"
         ],
         "additionalProperties": false
@@ -460,7 +459,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "status",
-          "contentType",
           "body"
         ],
         "additionalProperties": false
@@ -496,8 +494,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "status",
-          "body"
+          "status"
         ],
         "additionalProperties": false
       },

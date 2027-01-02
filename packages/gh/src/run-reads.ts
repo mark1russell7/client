@@ -10,6 +10,7 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
+import { REPO_PATTERN } from "./ref-patterns.js";
 
 /** The field of the REST API for each field of `gh run --json`. The field `workflowName` needs a read of the workflows. */
 const RUN_FIELDS: Readonly<Record<string, string>> = {
@@ -74,7 +75,7 @@ export function runRead(args: readonly string[]): RunRead | null {
   const options = optionsOf(rest);
   const repo = options?.get("--repo") ?? "";
   const fields = (options?.get("--json") ?? "").split(",");
-  if (options === null || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !fields.every((field) => Object.hasOwn(RUN_FIELDS, field))) return null;
+  if (options === null || !REPO_PATTERN.test(repo) || !fields.every((field) => Object.hasOwn(RUN_FIELDS, field))) return null;
   if (!list) return options.size === 2 ? { path: `repos/${repo}/actions/runs/${id}?exclude_pull_requests=true`, repo, fields, list } : null;
   const limit = options.get("--limit") ?? DEFAULT_LIMIT;
   const workflow = options.get("--workflow");

@@ -1005,9 +1005,6 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/Theme"
           }
         },
-        "required": [
-          "partial"
-        ],
         "additionalProperties": false
       },
       "output": {

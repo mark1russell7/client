@@ -35,6 +35,12 @@ export interface MediaFileStatus {
   readonly ranges: readonly ByteRange[];
 }
 
+/** The options of `putDocument`. */
+export interface MediaPutOptions {
+  /** True keeps the document that the store has under the name. The default is false: the new document replaces it. */
+  readonly keep?: boolean | undefined;
+}
+
 /** The answer of `putDocument`. */
 export interface MediaPutResult {
   readonly name: string;
@@ -85,8 +91,8 @@ export interface MediaReadResult {
 const TOKEN = /^[A-Za-z0-9_-]{22,128}$/;
 
 /**
- * This function tells if a text has the form of an owner token: 22 to 128 characters of `[A-Za-z0-9_-]`. Thus a
- * token has 128 bits or more of a random source. A hex text of 32 random bytes is a token.
+ * This function tells if a text has the form of an owner token: 22 to 128 characters of `[A-Za-z0-9_-]`. The form has
+ * room for 128 random bits. The function does not examine the source of the token: `createOwnerToken()` makes a good one.
  */
 export function isOwnerToken(text: unknown): text is string {
   return typeof text === "string" && TOKEN.test(text);
@@ -114,12 +120,14 @@ export interface MediaStore {
   /**
    * This method checks and keeps a document under its name. It gives the ids of the files that the store does not
    * have, and the owner token. The document replaces a document with the same name. A document with an owner needs
-   * its token. For a name with no owner, the store takes the token of the caller or makes a new token.
+   * its token. For a name with no owner, the store takes the token of the caller or makes a new token. With `keep`, a
+   * document that the store has under the name stays, and the store waits for its files again.
    */
-  putDocument(name: string, document: unknown, token?: string): Promise<MediaPutResult>;
+  putDocument(name: string, document: unknown, token?: string, options?: MediaPutOptions): Promise<MediaPutResult>;
   /**
    * This method keeps the bytes of one file at an offset. After the last byte, it checks the SHA-256 of the file. The
-   * token is the owner token of a document that waits for the file.
+   * token is the owner token of a document that waits for the file. The store has no limit for the bytes of a chunk: the
+   * limit of 4 MiB is a rule of the procedure `media.chunk`.
    */
   putChunk(id: string, offset: number, bytes: Uint8Array, token?: string): Promise<MediaChunkResult>;
   /** This method gives the document of the name with the state of each file in the store. A document with an owner needs its token. */
@@ -152,6 +160,8 @@ export interface MediaSweepResult {
   readonly parts: number;
   /** The count of the uploads with no time, from an earlier version of the store. The sweep gave each one the current time. */
   readonly stamped: number;
+  /** The count of the upload records that the store could not read. The sweep removed them with their parts. Absent for 0. */
+  readonly damaged?: number | undefined;
 }
 
 /**
@@ -162,7 +172,7 @@ export interface MediaSweepResult {
 export interface ManagedMediaStore extends ReadableMediaStore {
   /**
    * This method removes the document of the name, and the uploads of its owner for the files that the document waits
-   * for. A document with an owner needs its token.
+   * for. An upload that another document of the owner waits for stays. A document with an owner needs its token.
    */
   dropDocument(name: string, token?: string): Promise<MediaDropResult>;
   /**
@@ -240,4 +250,12 @@ export class MediaStoreError extends Error {
     super(message, options);
     this.code = code;
   }
+}
+
+/**
+ * This function tells if an error is a `MediaStoreError`, also of a second copy of this package. A program can have two copies, and
+ * `instanceof` is false for the class of the other copy. Thus the function reads the name and the code.
+ */
+export function isMediaStoreError(error: unknown): error is MediaStoreError {
+  return error instanceof MediaStoreError || (error instanceof Error && error.name === "MediaStoreError" && typeof (error as { readonly code?: unknown }).code === "string");
 }

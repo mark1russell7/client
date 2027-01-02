@@ -8,6 +8,7 @@
 import * as z from "zod";
 import type { Capability, PermittedEffects } from "@procedures/client/browser";
 import type { Diagnostic } from "./diagnostics.js";
+import type { OpenRpcDocument } from "./openrpc.js";
 
 // =============================================================================
 // Shared parts
@@ -86,6 +87,10 @@ const DiagnosticSchema = z.object({
   code: z.string().describe("The code of the problem, for example unknown-name"),
   message: z.string().describe("The text of the problem"),
   pointer: z.string().describe("The JSON pointer of the part of the program"),
+  reason: z
+    .enum(["effects-undeclared", "effects-exceeded", "clearance", "deadline"])
+    .optional()
+    .describe("The reason of a refusal of the capability"),
 });
 
 const ProgramField = z.unknown().describe("The program: a call ({ $proc, input }). The procedure reads it as data: nothing in it starts.");
@@ -173,21 +178,25 @@ export interface ProgramDiagramInput {
   program: unknown;
   mode?: "exec" | "body" | undefined;
   direction?: "TD" | "LR" | undefined;
+  capability?: CapabilityInput | undefined;
 }
 
 export const ProgramDiagramInputSchema: z.ZodType<ProgramDiagramInput> = z.object({
   program: ProgramField,
+  capability: CapabilityInputSchema.optional(),
   mode: ModeField,
   direction: z.enum(["TD", "LR"]).optional().describe("The direction of the flowchart: TD (from the top down, the default) or LR (from left to right)"),
 }) as z.ZodType<ProgramDiagramInput>;
 
 /** The output of `program.diagram`. */
 export interface ProgramDiagramOutput {
+  ok: boolean;
   mermaid: string;
   diagnostics: Diagnostic[];
 }
 
 export const ProgramDiagramOutputSchema: z.ZodType<ProgramDiagramOutput> = z.object({
+  ok: z.boolean().describe("True when no diagnostic is an error"),
   mermaid: z.string().describe("The Mermaid flowchart of the program. A node with an error has the class error."),
   diagnostics: z.array(DiagnosticSchema).describe("The problems that the check found, in the order of the program"),
 }) as z.ZodType<ProgramDiagramOutput>;
@@ -265,9 +274,11 @@ export interface SdkInput {
   namespace?: string | undefined;
 }
 
-const SdkInputSchema: z.ZodType<SdkInput> = z.object({
-  namespace: z.string().optional().describe("Only the procedures under this first path segment"),
-}) as z.ZodType<SdkInput>;
+const sdkInputShape = {
+  namespace: z.string().min(1).optional().describe("Only the procedures under this first path segment. A namespace with no procedure is an error"),
+};
+
+const SdkInputSchema: z.ZodType<SdkInput> = z.object(sdkInputShape) as z.ZodType<SdkInput>;
 
 /** The input of `sdk.openrpc`. */
 export type SdkOpenrpcInput = SdkInput;
@@ -275,11 +286,26 @@ export type SdkOpenrpcInput = SdkInput;
 export const SdkOpenrpcInputSchema: z.ZodType<SdkOpenrpcInput> = SdkInputSchema;
 
 /** The output of `sdk.openrpc`: an OpenRPC 1.3 document. */
-export interface SdkOpenrpcOutput {
-  openrpc: string;
-  info: { title: string; version: string; description?: string | undefined };
-  methods: Array<Record<string, unknown>>;
-}
+export type SdkOpenrpcOutput = OpenRpcDocument;
+
+const DescriptorSchema = z.object({
+  name: z.string().describe("The name of the value"),
+  required: z.boolean().optional().describe("True: the value must be present"),
+  schema: z.record(z.string(), z.unknown()).describe("The JSON Schema of the value"),
+});
+
+const MethodSchema = z.object({
+  name: z.string().describe("The key of the procedure: its path with dots"),
+  description: z.string().optional().describe("The description of the procedure"),
+  tags: z.array(z.object({ name: z.string().describe("The name of the tag") })).optional().describe("The tags of the procedure"),
+  params: z.tuple([DescriptorSchema]).describe("The one parameter input"),
+  result: DescriptorSchema.describe("The result output"),
+  deprecated: z.boolean().optional().describe("True: the procedure is deprecated"),
+  "x-path": z.array(z.string()).describe("The path of the procedure"),
+  "x-effects": DeclaredEffectsSchema.optional().describe("The declared effects of the procedure"),
+  "x-data-driven": z.boolean().optional().describe("True: the procedure operates its input as a program"),
+  "x-unbounded-stream": z.boolean().optional().describe("True: the stream of the procedure can continue without an end"),
+});
 
 export const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput> = z.object({
   openrpc: z.string().describe("The version of the OpenRPC specification"),
@@ -291,7 +317,7 @@ export const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput> = z.object({
     })
     .describe("The information about the document"),
   methods: z
-    .array(z.record(z.string(), z.unknown()))
+    .array(MethodSchema)
     .describe("One method for each procedure, in the order of the names: params, result, x-path and x-effects"),
 }) as z.ZodType<SdkOpenrpcOutput>;
 
@@ -300,9 +326,14 @@ export const SdkOpenrpcOutputSchema: z.ZodType<SdkOpenrpcOutput> = z.object({
 // =============================================================================
 
 /** The input of `sdk.typescript`. */
-export type SdkTypescriptInput = SdkInput;
+export interface SdkTypescriptInput extends SdkInput {
+  streams?: boolean | undefined;
+}
 
-export const SdkTypescriptInputSchema: z.ZodType<SdkTypescriptInput> = SdkInputSchema;
+export const SdkTypescriptInputSchema: z.ZodType<SdkTypescriptInput> = z.object({
+  ...sdkInputShape,
+  streams: z.boolean().optional().describe("True: the method of a stream with no end gives an AsyncIterable through client.stream(). The default is false: it gives the promise of client.call()"),
+}) as z.ZodType<SdkTypescriptInput>;
 
 /** The output of `sdk.typescript`. */
 export interface SdkTypescriptOutput {

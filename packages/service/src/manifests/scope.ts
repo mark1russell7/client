@@ -44,9 +44,6 @@ export const manifest: ExportsManifest = {
             }
           }
         },
-        "required": [
-          "headers"
-        ],
         "additionalProperties": false
       },
       "output": {

@@ -74,7 +74,7 @@ describe("formatPullRef", () => {
 
   it("refuses a number that names no pull request, and a named form with no repository", () => {
     for (const number of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) expect(() => formatPullRef({ number }, "hash")).toThrow(RangeError);
-    for (const repo of [undefined, "", "hello", "a/b/c", "octo/hello world"]) {
+    for (const repo of [undefined, "", "hello", "a/b/c", "octo/hello world", "../hello", "octo/..", "octo/.git"]) {
       expect(() => formatPullRef({ ...(repo === undefined ? {} : { repo }), number: 1 }, "short")).toThrow(RangeError);
       expect(() => formatPullRef({ ...(repo === undefined ? {} : { repo }), number: 1 }, "url")).toThrow(RangeError);
     }
@@ -133,6 +133,30 @@ describe("findPullRefs", () => {
         expect(findPullRefs(text).map((ref) => formatPullRef(ref, "short"))).toEqual([...keys]);
       }),
       params("a sentence"),
+    );
+  });
+
+  it.each(["|{}|", "||{}||", "<{}|the pull request>", "_{}_", "**{}**", "{}-fixed", "{}—fixed", "\"{}\"", "{}…", "({})", "{}.", "{}=x"])("ends the URL of a pull request at the mark of %j", (form) => {
+    const ref = [{ repo: "octo/hello", number: 12 }];
+    expect(findPullRefs(form.replace("{}", "https://github.com/octo/hello/pull/12"))).toEqual(ref);
+    expect(findPullRefs(form.replace("{}", "https://api.github.com/repos/octo/hello/pulls/12"))).toEqual(ref);
+  });
+
+  it("reads the URL of a diff and of a tab, and no URL with a letter after the digits", () => {
+    expect(findPullRefs("https://github.com/o/a/pull/1.diff |https://github.com/o/b/pull/2/files|https://github.com/o/c/pull/3abc|")).toEqual([
+      { repo: "o/a", number: 1 },
+      { repo: "o/b", number: 2 },
+    ]);
+  });
+
+  it("finds each URL of a pull request between any two marks", () => {
+    const marks = fc.string({ unit: fc.constantFrom(..." |<>()[]_*~\"',;:!—-"), maxLength: 3 });
+    fc.assert(
+      fc.property(refs, marks, marks, ({ owner, name, number }, before, after) => {
+        const repo = `${owner}/${name}`;
+        expect(findPullRefs(`${before}${formatPullRef({ repo, number }, "url")}${after}`)).toEqual([{ repo: repo.toLowerCase(), number }]);
+      }),
+      params("marks"),
     );
   });
 

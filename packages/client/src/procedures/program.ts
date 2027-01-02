@@ -1040,7 +1040,7 @@ function* evaluateParts(
 }
 
 /** The truth of a condition of `client.conditional`: the `value` field of an object decides. */
-function conditionTruth(condition: unknown): boolean {
+export function conditionTruth(condition: unknown): boolean {
   if (condition && typeof condition === "object" && "value" in condition) return Boolean((condition as { value: unknown }).value);
   return Boolean(condition);
 }
@@ -1088,7 +1088,8 @@ function fnContext(context: Context, names: Readonly<Record<string, unknown>>): 
   return { ...context, names, self: { position: "operand", extra: NO_EXTRA } satisfies CallFrame };
 }
 
-function items(value: unknown): unknown[] {
+/** The items of `client.map` and `client.reduce`: an array, or the error of the interpreter. */
+export function listItems(value: unknown): unknown[] {
   if (!Array.isArray(value)) throw new Error(`items must be an array, got ${value === null ? "null" : typeof value}`);
   return value;
 }
@@ -1282,7 +1283,7 @@ export function programMachine(host: ProgramHost): Machine {
   function* itemsOf(input: RunInput, operands: Operands): Generator<Promise<unknown>, Result<unknown[]>, unknown> {
     const result = yield* operands.run(operands.at("items"), partContext(input.context));
     if (!result.ok) return result as Result<unknown[]>;
-    return ok(Array.isArray(sourceOf(input)["items"]) && Array.isArray(result.value) ? [...(result.value as unknown[])] : items(result.value));
+    return ok(Array.isArray(sourceOf(input)["items"]) && Array.isArray(result.value) ? [...(result.value as unknown[])] : listItems(result.value));
   }
 
   function* map(input: RunInput): Steps {
@@ -1362,6 +1363,11 @@ function unknownName(source: unknown, path: readonly unknown[]): Error {
         .map((key, index) => (index === 0 ? (key === LAST ? "$last" : nameOfKey(String(key))) : String(key)))
         // path-check: the `$ref` text of a program: a name and its fields (PROGRAM-FORMAT.md).
         .join(".");
+  return unknownNameError(text);
+}
+
+/** This function gives the error of the interpreter for the text of a `$ref` whose name no scope has. */
+export function unknownNameError(text: string): Error {
   // path-check: the `$ref` text of a program: a name and its fields (PROGRAM-FORMAT.md).
   const name = text.split(".")[0];
   return new Error(

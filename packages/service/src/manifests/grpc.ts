@@ -614,7 +614,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "nodeGrpc",
       "reason": "output-not-json",
-      "detail": "Promise"
+      "detail": "an object with the method state"
     },
     {
       "name": "readyWait",

@@ -5,7 +5,8 @@
  * `GET /repos/{owner}/{repo}/actions/jobs/{job}/logs`, or the procedure `gh.run.log`.
  *
  * GitHub prints the script of each run step, its shell and its environment in a group. The group opens at `##[group]Run ` and
- * closes at the next `##[endgroup]`. Those lines are the source of the step, not its output. A search that reads them as output
+ * closes at the next `##[endgroup]`. Those lines are the source of the step, not its output. A script can also print a group with such a
+ * title. Its lines do not have the form of the runner, so they are output. A search that reads them as output
  * finds the text of each `echo` command, also when the branch of the command did not run. `outputLines`, `firstOutput` and
  * `jobLogErrors` skip them.
  *
@@ -19,7 +20,7 @@ export interface JobLogLine {
   readonly index: number;
   /** This text is the time stamp of GitHub, or `null` for a line without one. */
   readonly at: string | null;
-  /** This text is the line with no time stamp and no color code. Its spaces stay. */
+  /** This text is the line with no time stamp and no control sequence of a terminal. Its spaces stay. */
   readonly text: string;
 }
 
@@ -31,7 +32,7 @@ export interface JobLogGroup {
   readonly from: number;
   /** This number is the index of the line `##[endgroup]`, or `null` for a group with no end. */
   readonly to: number | null;
-  /** This field is `true` when the group is the echo of a step: its title starts with `Run `. */
+  /** This field is `true` when the group is the echo of a step: its title starts with `Run `, and its lines have the form of the runner. */
   readonly echo: boolean;
 }
 
@@ -95,13 +96,19 @@ export const JOB_LOG_ERROR_RULE: JobLogErrorRule = {
   most: 100,
 };
 
-// The byte order mark is on the first line of a log only. GitHub writes 7 digits of a second.
+// The byte order mark is at the start of a log only. GitHub writes 7 digits of a second.
+const BYTE_ORDER_MARK = /^\uFEFF/;
 const STAMP = /^\uFEFF?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)\s?/;
-// The color and style codes of a terminal (SGR). They start with the escape character.
+// The control sequences of a terminal (ECMA-48). Each one starts with the escape character. They are a CSI (a color, a move of the cursor),
+// an OSC with its end (a link, a title), a character set, and a sequence of one sign.
 // oxlint-disable-next-line no-control-regex
-const COLOR = /\u001b\[[0-9;]*m/g;
+const CONTROL = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b\n]*(?:\u0007|\u001b\\)|[ #%()*+][0-9A-Za-z@]|[78=>@-Z\\^_a-z])/g;
 const GROUP = /^##\[group\](.*)$/;
 const RUN_TITLE = "Run ";
+/** The line of the shell, which the runner writes after each script. */
+const SHELL_LINE = /^shell: /;
+/** The first line of the echo of an action: its inputs, or its environment when it has no input. */
+const ACTION_LINE = /^(?:with|env):$/;
 const END_GROUP = "##[endgroup]";
 const ERROR_MARK = "##[error]";
 /** The title of the lines before the first step. */
@@ -114,9 +121,9 @@ export function stampOf(line: string): string | null {
   return STAMP.exec(line)?.[1] ?? null;
 }
 
-/** This function gives the text of one line of a log, with no time stamp and no color code. */
+/** This function gives the text of one line of a log, with no byte order mark, no time stamp, no color code and no other control sequence. */
 export function logLineText(line: string): string {
-  return line.replace(STAMP, "").replace(COLOR, "");
+  return line.replace(STAMP, "").replace(BYTE_ORDER_MARK, "").replace(CONTROL, "");
 }
 
 /**
@@ -124,7 +131,7 @@ export function logLineText(line: string): string {
  * time stamp or in the bytes of one character. The reader keeps only the line that has no end.
  */
 export function jobLogLineReader(): JobLogLineReader {
-  // The byte order mark stays in the text, as in a log that is one string. The pattern of the time stamp takes it away.
+  // The byte order mark stays in the text, as in a log that is one string. `logLineText` takes it away.
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   // The parts of the line with no end. They become one text at its line break, so a long line in many chunks costs no more.
   let rest: string[] = [];
@@ -164,10 +171,21 @@ type OpenError = Omit<JobLogError, "step"> & { readonly place: number };
 interface OpenGroup {
   readonly title: string;
   readonly from: number;
-  readonly echo: boolean;
+  /** The text after `Run ` in the title, or `undefined` for another title. */
+  readonly script: string | undefined;
   /** The count of the spans at the start of the group. A closed echo takes back each span and each error line after it. */
   readonly spans: number;
   readonly errors: number;
+  /** This field is `true` when the lines have the form of the echo of the runner. A group with no line has it too. */
+  form: boolean;
+}
+
+/**
+ * This function tells if a line shows that its group is an echo. The runner writes the script, whose first line is the title, and then the
+ * shell. For an action it writes the inputs and the environment.
+ */
+function showsEcho(text: string, script: string, first: boolean): boolean {
+  return SHELL_LINE.test(text) || (first && (ACTION_LINE.test(text) || text.trim() === script.trim()));
 }
 
 /** This function tells if a pattern finds a place in a text. A `g` or `y` pattern starts at 0. */
@@ -189,7 +207,7 @@ function extend(span: OpenSpan, to: number, startedAt: string | null, endedAt: s
  * end of the group takes it back.
  */
 function jobLogPass(rule: Partial<JobLogErrorRule>) {
-  const { error, noise, most } = { ...JOB_LOG_ERROR_RULE, ...rule };
+  const { error = JOB_LOG_ERROR_RULE.error, noise = JOB_LOG_ERROR_RULE.noise, most = JOB_LOG_ERROR_RULE.most } = rule;
   const groups: JobLogGroup[] = [];
   const spans: OpenSpan[] = [];
   const errors: OpenError[] = [];
@@ -198,12 +216,24 @@ function jobLogPass(rule: Partial<JobLogErrorRule>) {
   let count = 0;
 
   const start = (title: string, from: number): void => void spans.push({ title, from, to: from, startedAt: null, endedAt: null });
-  const close = ({ title, from, echo, spans: kept, errors: found }: OpenGroup, to: number): void => {
+  /** This function joins the spans from a place to the span before them. */
+  const join = (kept: number): void => {
+    for (const later of spans.splice(kept)) spans.push(extend(spans.pop() as OpenSpan, later.to, later.startedAt, later.endedAt));
+  };
+  /** This function ends the open group, at the line of its end or with no end. */
+  const close = ({ title, from, script, form, spans: kept, errors: found }: OpenGroup, to: number | null): void => {
+    const echo = script !== undefined && form;
     groups.push({ title, from, to, echo });
     open = undefined;
-    if (!echo) return;
-    for (const later of spans.splice(kept)) spans.push(extend(spans.pop() as OpenSpan, later.to, later.startedAt, later.endedAt));
-    for (const { text } of errors.splice(found)) seen.delete(text);
+    if (echo && to !== null) {
+      join(kept);
+      for (const { text } of errors.splice(found)) seen.delete(text);
+    }
+    if (echo || script === undefined) return;
+    // The group of a script starts no step, so its first span goes to the step before it.
+    const own = spans[kept - 1] as OpenSpan;
+    if (kept === 1) spans[0] = { ...own, title: SET_UP };
+    else spans.splice(kept - 2, 2, extend(spans[kept - 2] as OpenSpan, own.to, own.startedAt, own.endedAt));
   };
   const findError = (line: JobLogLine, place: number): void => {
     if (errors.length >= most) return;
@@ -221,19 +251,22 @@ function jobLogPass(rule: Partial<JobLogErrorRule>) {
     add(line: JobLogLine): void {
       const place = count++;
       const title = GROUP.exec(line.text)?.[1];
-      const echo = title?.startsWith(RUN_TITLE) === true;
-      const opens = title !== undefined && open === undefined;
-      if (opens && echo) start(title.slice(RUN_TITLE.length), place);
+      const script = title?.startsWith(RUN_TITLE) === true ? title.slice(RUN_TITLE.length) : undefined;
+      // The runner does not nest groups, so a new group ends the open one.
+      if (open && title !== undefined) close(open, null);
+      if (script !== undefined) start(script, place);
       else if (line.text === CLEAN_UP) start(CLEAN_UP, place);
       else if (place === 0) start(SET_UP, place);
-      if (opens) open = { title, from: place, echo, spans: spans.length, errors: errors.length };
+      if (title !== undefined) open = { title, from: place, script, spans: spans.length, errors: errors.length, form: true };
       spans.push(extend(spans.pop() as OpenSpan, place + 1, line.at, line.at));
       findError(line, place);
-      if (open && title === undefined && line.text.startsWith(END_GROUP)) close(open, place);
+      if (!open || title !== undefined) return;
+      if (line.text.startsWith(END_GROUP)) close(open, place);
+      else if (open.script !== undefined) open.form = showsEcho(line.text, open.script, place === open.from + 1) || (open.form && place > open.from + 1);
     },
     /** This function ends the log and gives what it tells. */
     end(): JobLogRead {
-      if (open) groups.push({ title: open.title, from: open.from, to: null, echo: open.echo });
+      if (open) close(open, null);
       let step = 0;
       const found = errors.map(({ place, ...line }) => {
         while ((spans[step]?.to ?? Infinity) <= place) step++;
@@ -244,8 +277,8 @@ function jobLogPass(rule: Partial<JobLogErrorRule>) {
   };
 }
 
-/** This function does the pass over the lines of a log that the caller holds. */
-function passOver(lines: readonly JobLogLine[], rule: Partial<JobLogErrorRule> = {}): JobLogRead {
+/** This function reads the groups, the steps and the error lines of the lines that the caller holds, in one pass. */
+export function readLogLines(lines: readonly JobLogLine[], rule: Partial<JobLogErrorRule> = {}): JobLogRead {
   const pass = jobLogPass(rule);
   for (const line of lines) pass.add(line);
   return pass.end();
@@ -267,10 +300,10 @@ export async function readJobLog(chunks: Iterable<string | Uint8Array> | AsyncIt
 
 /**
  * This function gives the groups of a log, in the order of the log. GitHub does not nest groups: the next `##[endgroup]` closes a
- * group, and a `##[group]` between the two is a line of the group. A group with no end has `to` null.
+ * group, and a new `##[group]` ends a group that is open. Such a group, and a group that is open at the end of the log, has `to` null.
  */
 export function jobLogGroups(lines: readonly JobLogLine[]): JobLogGroup[] {
-  return passOver(lines, { most: 0 }).groups;
+  return readLogLines(lines, { most: 0 }).groups;
 }
 
 /**
@@ -278,13 +311,13 @@ export function jobLogGroups(lines: readonly JobLogLine[]): JobLogGroup[] {
  * source of its script, so it holds no error line. An echo with no end keeps its lines, because they can hold the cause.
  */
 export function jobLogErrors(lines: readonly JobLogLine[], rule: Partial<JobLogErrorRule> = {}): JobLogError[] {
-  return passOver(lines, rule).errors;
+  return readLogLines(lines, rule).errors;
 }
 
-/** This function gives the places in `lines` of the closed echoes of the scripts, with the two lines of each group. */
-function echoPlaces(lines: readonly JobLogLine[]): Set<number> {
+/** This function gives the places of the closed echoes of the scripts, with the two lines of each group. */
+function echoPlaces(groups: readonly JobLogGroup[]): Set<number> {
   const places = new Set<number>();
-  for (const group of jobLogGroups(lines)) {
+  for (const group of groups) {
     if (group.echo && group.to !== null) for (let i = group.from; i <= group.to; i++) places.add(i);
   }
   return places;
@@ -293,10 +326,10 @@ function echoPlaces(lines: readonly JobLogLine[]): Set<number> {
 /**
  * This function gives the lines that a job wrote: each line of the log but the echo of each run step. The title of the group is
  * the first line of the script, so it is a part of the echo. Only a closed group is an echo: a cut log keeps its lines, because
- * they can hold the cause of a failure.
+ * they can hold the cause of a failure. With the groups of `readLogLines`, the function makes no second pass for them.
  */
-export function outputLines(lines: readonly JobLogLine[]): JobLogLine[] {
-  const echo = echoPlaces(lines);
+export function outputLines(lines: readonly JobLogLine[], groups: readonly JobLogGroup[] = jobLogGroups(lines)): JobLogLine[] {
+  const echo = echoPlaces(groups);
   return lines.filter((_, i) => !echo.has(i));
 }
 
@@ -322,5 +355,5 @@ function secondsBetween(from: string | null, to: string | null): number | null {
  * one echo for each of its run steps, so it gives more than one span. The names of the steps are in the jobs API, not in the log.
  */
 export function jobLogSteps(lines: readonly JobLogLine[]): JobLogStep[] {
-  return passOver(lines, { most: 0 }).steps;
+  return readLogLines(lines, { most: 0 }).steps;
 }

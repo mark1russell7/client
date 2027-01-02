@@ -54,8 +54,8 @@ export const manifest: ExportsManifest = {
   "exempt": [
     {
       "name": "downloadPinned",
-      "reason": "input-not-json",
-      "detail": "client.pace.scheduler: an object with the method run"
+      "reason": "overlay",
+      "detail": "The input holds an object with the method run, in the field `client.pace.scheduler`. JSON cannot carry it."
     },
     {
       "name": "isNoRead",
@@ -64,13 +64,13 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "pinnedClient",
-      "reason": "output-not-json",
-      "detail": "pace.scheduler: an object with the method run"
+      "reason": "overlay",
+      "detail": "The result holds an object with the method run, in the field `pace.scheduler`. JSON cannot carry it."
     },
     {
       "name": "pinnedFile",
-      "reason": "input-not-json",
-      "detail": "client.pace.scheduler: an object with the method run"
+      "reason": "overlay",
+      "detail": "The input holds an object with the method run, in the field `client.pace.scheduler`. JSON cannot carry it."
     }
   ],
   "others": {

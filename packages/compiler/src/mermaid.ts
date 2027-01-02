@@ -15,16 +15,18 @@
  * Each label goes through `mermaidText()`, so no text of a program can break the syntax.
  */
 
+import { truncate } from "@mark1russell7/text/length";
 import { isAnyProcedureRef, normalizeRef } from "@procedures/client/browser";
 import type { ChainNode, ConditionalNode, DynamicReason, IRNode, ItemsSpec, LogicNode, MapNode, ParallelNode, ProgramIR, ReduceNode, ReferenceNode, TryNode } from "./ir.js";
 import type { Diagnostic } from "./diagnostics.js";
 import { checkProgram, type CheckOptions } from "./program.js";
+import { jsonText, keyText } from "./texts.js";
 
 /** The options of `toMermaid()`. */
 export interface MermaidOptions {
   /** The direction of the flowchart: `TD` (from the top down, the default) or `LR` (from left to right). */
   readonly direction?: "TD" | "LR" | undefined;
-  /** The diagnostics of the check. A node with an error at its pointer gets the class `error`. */
+  /** The diagnostics of the check. The nearest node or subgraph at or above the pointer of an error gets the class `error`. */
   readonly diagnostics?: readonly Diagnostic[] | undefined;
 }
 
@@ -41,9 +43,8 @@ const LINE_LIMIT = 60;
  * syntax. A text longer than `limit` characters ends with three dots.
  */
 export function mermaidText(text: string, limit: number = LINE_LIMIT): string {
-  const characters = Array.from(text);
-  const kept = characters.length > limit ? [...characters.slice(0, Math.max(0, limit - 3)), ".", ".", "."] : characters;
-  return kept.map((character) => (SAFE_CHARACTER.test(character) ? character : `#${character.codePointAt(0)};`)).join("");
+  const kept = Number.isFinite(limit) ? truncate(text, limit, { unit: "code-point", boundary: "code-point", mark: "..." }) : text;
+  return Array.from(kept, (character) => (SAFE_CHARACTER.test(character) ? character : `#${character.codePointAt(0)};`)).join("");
 }
 
 /** A part of the diagram: the node where the part starts and the node that gives its value. */
@@ -86,21 +87,10 @@ const REASONS: Record<DynamicReason, string> = {
   cyclic: "the call contains itself",
 };
 
-/** The text of a JSON value for a label. */
-function jsonText(value: unknown): string {
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    return "a value that is not JSON";
-  }
-}
-
 /** The key of a call object that the IR keeps as data (a `$never` call, a deferred call). */
 function callKey(value: unknown): string {
   if (!isAnyProcedureRef(value)) return "a call";
-  const path = normalizeRef(value).path as readonly unknown[];
-  // path-check: the label of a call in the diagram, not a key.
-  return path.map((segment) => String(segment)).join(".");
+  return keyText(normalizeRef(value).path);
 }
 
 /** The text of a data node in a label. */
@@ -129,6 +119,8 @@ class Drawer {
   /** Each `$ref` and the node that reads it. */
   private readonly uses: Array<{ readonly ref: ReferenceNode; readonly target: string }> = [];
   private readonly errors: ReadonlySet<string>;
+  /** The node or the subgraph that stands for each pointer: the first one of a pointer. */
+  private readonly places = new Map<string, string>();
   private nodeCount = 0;
   private groupCount = 0;
   private depth = 1;
@@ -153,13 +145,14 @@ class Drawer {
     const [open, close] = SHAPES[shape];
     this.body.push(`${this.indent()}${id}${open}"${lines.map((line) => mermaidText(line)).join("<br/>")}"${close}`);
     this.addClass(name, id);
-    if (pointer !== undefined && this.errors.has(pointer)) this.addClass("error", id);
+    if (pointer !== undefined && !this.places.has(pointer)) this.places.set(pointer, id);
     return id;
   }
 
   /** This function draws a part in a subgraph, and gives the part and the id of the subgraph. */
-  private group(title: string, draw: () => Fragment): { readonly fragment: Fragment; readonly id: string } {
+  private group(title: string, draw: () => Fragment, pointer?: string): { readonly fragment: Fragment; readonly id: string } {
     const id = `s${this.groupCount++}`;
+    if (pointer !== undefined && !this.places.has(pointer)) this.places.set(pointer, id);
     this.body.push(`${this.indent()}subgraph ${id}["${mermaidText(title)}"]`);
     this.depth++;
     const fragment = draw();
@@ -281,7 +274,7 @@ class Drawer {
       }
       if (parts.length === 0) parts.push(this.single(this.node("round", ["no steps"], "value", node.pointer)));
       return this.sequence(parts);
-    }).fragment;
+    }, node.pointer).fragment;
   }
 
   private parallel(node: ParallelNode): Fragment {
@@ -399,6 +392,22 @@ class Drawer {
     return { first: items.first, last: this.loop(loop, node.fn) };
   }
 
+  /**
+   * This function gives the class `error` to the place of each error. An error in an input has the pointer of a
+   * field, and a field has no node. So the nearest node or subgraph above the pointer gets the mark.
+   */
+  private markErrors(): void {
+    const marked = new Set<string>();
+    for (const error of this.errors) {
+      let pointer = error;
+      while (!this.places.has(pointer) && pointer !== "") pointer = pointer.slice(0, pointer.lastIndexOf("/"));
+      const id = this.places.get(pointer);
+      if (id !== undefined) marked.add(id);
+    }
+    // In the order of the diagram, so the text does not depend on the order of the diagnostics
+    for (const id of this.places.values()) if (marked.has(id)) this.addClass("error", id);
+  }
+
   /** This function draws the program and gives the text of the diagram. */
   draw(ir: ProgramIR, direction: "TD" | "LR"): string {
     const start = this.node("stadium", [ir.mode === "body" ? "input" : "start"], "boundary");
@@ -417,6 +426,7 @@ class Drawer {
         this.edge(unknown, target, ref.text, "data");
       }
     }
+    this.markErrors();
     const styles = CLASS_STYLES.filter(([name]) => this.classes.has(name));
     return [
       `flowchart ${direction}`,

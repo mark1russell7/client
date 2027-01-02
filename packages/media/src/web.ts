@@ -1,8 +1,9 @@
 /**
  * This file gives a typed view of five standard globals: `URL`, `TextEncoder`, `TextDecoder`, `AbortController` and `crypto`. Node.js 22 and each browser have them.
  *
- * The package compiles with no library of the DOM or of Node.js. Thus the compiler finds each other API of a platform,
- * and the core stays portable. The package root does not export this file.
+ * The browser entries use these globals only through this file, so a reader finds here what they need from a platform. The
+ * package compiles with the types of Node.js and with no library of the DOM. Thus the compiler does not find a global that
+ * only Node.js has. The browser check of the repository finds an import of Node.js. The package root does not export this file.
  */
 
 import type { MediaUploadSignal } from "./upload.js";

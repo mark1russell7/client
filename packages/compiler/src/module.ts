@@ -156,7 +156,11 @@ const compilerPackage: PackageDefinition = definePackage("@procedures/compiler",
  */
 export const compilerModule: ProcedureModule = compilerPackage.module;
 
-/** The same module under the name of its namespace. */
+/**
+ * The same module under the name of its namespace.
+ *
+ * @deprecated Use `compilerModule`. A later MINOR version removes this name.
+ */
 export const programModule: ProcedureModule = compilerModule;
 
 export default compilerModule;

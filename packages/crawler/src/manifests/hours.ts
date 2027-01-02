@@ -475,7 +475,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "stored",
           "reading"
         ],
         "additionalProperties": false

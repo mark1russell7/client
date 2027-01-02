@@ -6,6 +6,9 @@
 
 ## . (dist/index.d.ts): names
 
+type AddressBytes: .#AddressBytes
+type AddressRange: .#AddressRange
+type AllowEntry: .#AllowEntry
 type AllowedTarget: .#AllowedTarget
 type CspPolicy: .#CspPolicy
 DEFAULT_HOST_POLICY: .#DEFAULT_HOST_POLICY
@@ -28,6 +31,7 @@ type HostPolicyOptions: .#HostPolicyOptions
 type HostResolver: .#HostResolver
 HttpError: .#HttpError
 type HttpErrorCode: .#HttpErrorCode
+type HttpErrorOptions: .#HttpErrorOptions
 HttpJsonInput: .#HttpJsonInput
 HttpJsonOutput: .#HttpJsonOutput
 HttpMethod: .#HttpMethod
@@ -50,12 +54,14 @@ type PolicyProxy: .#PolicyProxy
 type PolicyProxyOptions: .#PolicyProxyOptions
 type ProxyRefusal: .#ProxyRefusal
 type ResolvedAddress: .#ResolvedAddress
+type ScopeContext: .#ScopeContext
 type ServerSentEvent: .#ServerSentEvent
 checkHost: .#checkHost
 createHostFetch: .#createHostFetch
 createHostPolicy: .#createHostPolicy
 createHttpModule: .#createHttpModule
 frameRefusal: .#frameRefusal
+hostOf: .#hostOf
 httpJson: .#httpJson
 httpModule: .#httpModule
 httpNdjson: .#httpNdjson
@@ -69,6 +75,7 @@ longFetch: .#longFetch
 ndjsonLines: .#ndjsonLines
 parseAddress: .#parseAddress
 parseCsp: .#parseCsp
+portOf: .#portOf
 registerHttpProcedures: .#registerHttpProcedures
 sourceAllows: .#sourceAllows
 sourceListAllows: .#sourceListAllows
@@ -76,6 +83,29 @@ specialClass: .#specialClass
 sseEvents: .#sseEvents
 startPolicyProxy: .#startPolicyProxy
 systemResolver: .#systemResolver
+
+## ./address (dist/address.d.ts): names
+
+AddressBytes: .#AddressBytes
+AddressRange: .#AddressRange
+formatAddress: ./address#formatAddress
+isLocalName: .#isLocalName
+isPublicAddress: .#isPublicAddress
+parseAddress: .#parseAddress
+parseRange: ./address#parseRange
+rangeHas: ./address#rangeHas
+specialClass: .#specialClass
+
+## ./frame (dist/frame.d.ts): names
+
+CspPolicy: .#CspPolicy
+FrameOrigins: .#FrameOrigins
+FrameRefusal: .#FrameRefusal
+HeaderSource: .#HeaderSource
+frameRefusal: .#frameRefusal
+parseCsp: .#parseCsp
+sourceAllows: .#sourceAllows
+sourceListAllows: .#sourceListAllows
 
 ## ./module (dist/module.d.ts): names
 
@@ -86,6 +116,13 @@ httpModule: .#httpModule
 httpSettings: .#httpSettings
 registerHttpProcedures: .#registerHttpProcedures
 
+## ./parsers (dist/parsers.d.ts): names
+
+NdjsonLine: .#NdjsonLine
+ServerSentEvent: .#ServerSentEvent
+ndjsonLines: .#ndjsonLines
+sseEvents: .#sseEvents
+
 ## ./register (dist/register.d.ts): names
 
 HttpModuleOptions: .#HttpModuleOptions
@@ -95,6 +132,33 @@ httpSettings: .#httpSettings
 registerHttpProcedures: .#registerHttpProcedures
 
 ## Declarations
+
+### .#AddressBytes
+export type AddressBytes = Uint8Array;
+
+### .#AddressRange
+export interface AddressRange {
+    readonly bytes: AddressBytes;
+    readonly prefix: number;
+}
+
+### .#AllowEntry
+export type AllowEntry = {
+    readonly kind: "name";
+    readonly name: string;
+    readonly port: number | undefined;
+    readonly text: string;
+} | {
+    readonly kind: "wildcard";
+    readonly suffix: string;
+    readonly port: number | undefined;
+    readonly text: string;
+} | {
+    readonly kind: "range";
+    readonly range: AddressRange;
+    readonly port: number | undefined;
+    readonly text: string;
+};
 
 ### .#AllowedTarget
 export interface AllowedTarget {
@@ -207,8 +271,9 @@ export type HostResolver = (hostname: string) => Promise<readonly ResolvedAddres
 export declare class HttpError extends Error {
     readonly code: HttpErrorCode;
     readonly status?: number | undefined;
+    readonly retryAfterMs?: number | undefined;
     readonly name = "HttpError";
-    constructor(code: HttpErrorCode, message: string, status?: number, options?: ErrorOptions);
+    constructor(code: HttpErrorCode, message: string, status?: number, options?: HttpErrorOptions);
 }
 
 ### .#HttpErrorCode
@@ -223,7 +288,13 @@ export type HttpErrorCode =
  | "HTTP_STATUS"
  | "BAD_JSON"
  | "BAD_CONTENT_TYPE"
+ | "BAD_ENCODING"
  | "CONNECTION";
+
+### .#HttpErrorOptions
+export interface HttpErrorOptions extends ErrorOptions {
+    readonly retryAfterMs?: number | undefined;
+}
 
 ### .#HttpJsonInput
 export interface HttpJsonInput extends HttpTarget {
@@ -371,6 +442,14 @@ export interface ResolvedAddress {
     readonly family: 4 | 6;
 }
 
+### .#ScopeContext
+export interface ScopeContext {
+    readonly signal?: AbortSignal | undefined;
+    readonly capability?: {
+        readonly deadline?: number | undefined;
+    } | undefined;
+}
+
 ### .#ServerSentEvent
 export interface ServerSentEvent {
     readonly event: string;
@@ -395,6 +474,9 @@ export declare function createHttpModule(options?: HttpModuleOptions): Procedure
 
 ### .#frameRefusal
 export declare function frameRefusal(headers: HeaderSource, { ancestor, page }: FrameOrigins): FrameRefusal;
+
+### .#hostOf
+export declare function hostOf(url: URL): string;
 
 ### .#httpJson
 export declare function httpJson(input: HttpJsonInput, ctx?: ScopeContext, settings?: HttpSettings): Promise<HttpJsonOutput>;
@@ -435,6 +517,9 @@ export declare function parseAddress(text: string): AddressBytes | undefined;
 ### .#parseCsp
 export declare function parseCsp(values: readonly string[]): CspPolicy[];
 
+### .#portOf
+export declare function portOf(url: URL): number;
+
 ### .#registerHttpProcedures
 export declare function registerHttpProcedures(registry?: ProcedureRegistry, options?: HttpModuleOptions): void;
 
@@ -455,3 +540,12 @@ export declare function startPolicyProxy(options?: PolicyProxyOptions): Promise<
 
 ### .#systemResolver
 export declare const systemResolver: HostResolver;
+
+### ./address#formatAddress
+export declare function formatAddress(bytes: AddressBytes): string;
+
+### ./address#parseRange
+export declare function parseRange(text: string): AddressRange | undefined;
+
+### ./address#rangeHas
+export declare function rangeHas(range: AddressRange, address: AddressBytes): boolean;

@@ -14,7 +14,7 @@
 
 import type { ProcedureContext } from "@procedures/client";
 import { encodeBase64 } from "@mark1russell7/text/base64";
-import { MediaStoreError, type ReadableMediaStore } from "./media-store.js";
+import { isMediaStoreError, type ReadableMediaStore } from "./media-store.js";
 import { storedText, type MediaTexts } from "./media-text.js";
 import { mediaRefAt, type MediaRef } from "./reference.js";
 import type { MediaRefReadInput, MediaRefReadOutput, MediaRefTextInput, MediaRefTextOutput } from "./types.js";
@@ -64,7 +64,7 @@ export async function readMediaRefText(host: MediaRefHost & { readonly texts: Me
     const { size, text } = await storedText(host.media, host.texts, ref.id, ref.name ?? "");
     return { ok: true, file: ref.id, size, text };
   } catch (error) {
-    if (error instanceof MediaStoreError) {
+    if (isMediaStoreError(error)) {
       if (error.code === "NO_FILE" || error.code === "NOT_OWNER") return NOT_FOUND;
       if (error.code === "NOT_COMPLETE") return { ok: false, code: error.code };
     }
@@ -84,7 +84,7 @@ export async function readMediaRef(host: MediaRefHost, input: MediaRefReadInput,
     const { size, offset, bytes } = await host.media.read(ref.id, input.offset, input.length);
     return { ok: true, file: ref.id, ...(ref.type === undefined ? {} : { type: ref.type }), size, offset, base64: encodeBase64(bytes) };
   } catch (error) {
-    if (error instanceof MediaStoreError) {
+    if (isMediaStoreError(error)) {
       if (error.code === "NO_FILE" || error.code === "NOT_OWNER") return NOT_FOUND;
       if (error.code === "NOT_COMPLETE" || error.code === "BAD_RANGE") return { ok: false, code: error.code };
     }

@@ -5,7 +5,7 @@
  */
 
 import type { ProcedureContext } from "@procedures/client";
-import type { GhRunViewInput, GhRunViewOutput } from "../../../types.js";
+import type { GhRunItem, GhRunViewInput, GhRunViewOutput } from "../../../types.js";
 import { ghJson, repoArgs } from "../shared.js";
 
 const FIELDS = "databaseId,workflowName,displayTitle,headBranch,headSha,event,status,conclusion,url,createdAt,updatedAt,jobs";
@@ -15,5 +15,5 @@ const FIELDS = "databaseId,workflowName,displayTitle,headBranch,headSha,event,st
  */
 export async function ghRunView(input: GhRunViewInput, ctx: ProcedureContext): Promise<GhRunViewOutput> {
   const args = ["run", "view", String(input.run), "--json", FIELDS, ...repoArgs(input)];
-  return { item: await ghJson<Record<string, unknown>>(args, input, ctx) };
+  return { item: await ghJson<GhRunItem>(args, input, ctx) };
 }

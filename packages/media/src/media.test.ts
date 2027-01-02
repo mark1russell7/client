@@ -124,7 +124,7 @@ describe("media documents", () => {
             expect(codes(document)).toEqual([]);
           }
           const entry = document.$media[file.id]!;
-          expect(entry.state).toBe(count === 0 ? "pending" : count === size ? "complete" : "partial");
+          expect(entry.state).toBe(count === size ? "complete" : count === 0 ? "pending" : "partial");
           if (entry.state === "partial") expect(entry.received).toBe(count);
         },
       ),

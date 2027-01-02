@@ -217,6 +217,27 @@
       },
       "routerOfConfig": {
         "exempt": "The hand-written procedure highways.route covers it: it finds the strategy by its key and runs it."
+      },
+      "fireflies": {
+        "exempt": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
+      },
+      "groupRun": {
+        "exempt": "It takes strategies, objects with the method run."
+      },
+      "highwayEdits": {
+        "exempt": "It takes strategies, objects with the method run."
+      },
+      "repairStrategy": {
+        "exempt": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
+      },
+      "routeProbe": {
+        "exempt": "It takes an entry of the benchmark with a router, an object with the method run. A benchmark needs a quiet host, so it is not a call of a procedure."
+      },
+      "stableOrderStrategy": {
+        "exempt": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
+      },
+      "strategyKey": {
+        "exempt": "It takes strategies, objects with the method run."
       }
     }
   },

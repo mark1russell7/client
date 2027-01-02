@@ -1,7 +1,7 @@
 /** The tests of the shelf of open uploads. IndexedDB is `fake-indexeddb`, and the locks wait as the Web Locks API does. */
 
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from "fake-indexeddb";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { uploadShelf, type ShelfEnv, type ShelfUpload, type UploadShelf } from "./shelf.js";
 import { MEDIA_ATTRIBUTES, MEDIA_JOURNAL_EVENT } from "./telemetry.js";
@@ -132,6 +132,56 @@ describe("uploadShelf", () => {
     await broken.drop("one");
     expect([items.size, await failedSteps()]).toEqual([1, ["list", "remove"]]);
     await expect(broken.get("one")).rejects.toThrow("no database");
+  });
+
+  it("logs the step of a read that fails", async () => {
+    const { env } = browserOf();
+    const open = () => {
+      const request = { error: new Error("no database"), onerror: undefined as (() => void) | undefined };
+      queueMicrotask(() => request.onerror?.());
+      return request;
+    };
+    await expect(shelfOn({ ...env, indexedDB: { open } }).get("one")).rejects.toThrow("no database");
+    expect(await failedSteps()).toEqual(["get"]);
+  });
+
+  it("reads and removes only the parts of one upload, with the key ranges of the browser and without them", async () => {
+    const { env } = browserOf();
+    const getAll = vi.spyOn(IDBObjectStore.prototype, "getAll");
+    const getAllKeys = vi.spyOn(IDBObjectStore.prototype, "getAllKeys");
+    try {
+      for (const full of [{ ...env, IDBKeyRange }, env]) {
+        const shelf = shelfOn(full);
+        // The names have the name of the first upload as their start, or sort directly before and after it.
+        const names = ["a", "a\u0000", "a b", "aa", "b"];
+        for (const name of names) {
+          await shelf.save(uploadOf(name));
+          for (const part of [0, 1]) await shelf.addPart(partOf(name, part));
+        }
+        getAll.mockClear();
+        getAllKeys.mockClear();
+        expect((await shelf.get("a"))!.parts).toEqual([partOf("a", 0), partOf("a", 1)]);
+        await shelf.drop("a");
+        // With the ranges, no call reads each part: a read has a range, and the only list of keys is the list of the uploads.
+        if (full !== env) expect([getAll.mock.calls.map(([range]: readonly unknown[]) => range instanceof IDBKeyRange), getAllKeys.mock.calls.length]).toEqual([[true], 1]);
+        for (const name of names.slice(1)) expect((await shelf.get(name))!.parts).toEqual([partOf(name, 0), partOf(name, 1)]);
+        await shelf.save(uploadOf("a"));
+        expect((await shelf.get("a"))!.parts).toEqual([]);
+      }
+    } finally {
+      getAll.mockRestore();
+      getAllKeys.mockRestore();
+    }
+  });
+
+  it("keeps the mark when one tab takes off the last upload and another tab saves one at the same time", async () => {
+    for (const end of ["drop", "names"] as const) {
+      const { env, items } = browserOf();
+      const [first, second] = [shelfOn(env), shelfOn(env)];
+      if (end === "drop") await first.save(uploadOf("one"));
+      const [, saved] = await Promise.all([end === "drop" ? first.drop("one") : first.names(), second.save(uploadOf("two"))]);
+      expect([end, saved, await second.names(), [...items.keys()]]).toEqual([end, true, ["two"], [DATABASE]]);
+    }
   });
 
   it("gives no upload for a record of another version of the app", async () => {

@@ -18,7 +18,7 @@ describe("program.check", () => {
     const harness = makeHarness(compilerModule.procedures as AnyProcedure[]);
     const result = await harness.client.exec<ProgramCheckOutput>({ $proc: ["program", "check"], input: { program, capability: { effects: { writes: [] } } } });
     expect(result.ok).toBe(false);
-    expect(result.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.pointer])).toEqual([["capability-refused", "/input/steps/0"]]);
+    expect(result.diagnostics.map(({ code, pointer, reason }) => [code, pointer, reason])).toEqual([["capability-refused", "/input/steps/0", "effects-exceeded"]]);
     expect(result.effects).toEqual({ reads: [], writes: ["store"], destructive: true, idempotent: false });
     expect(result.mustEffects).toEqual({ reads: [], writes: ["store"] });
     expect(result.registryHash).toMatch(/^[0-9a-f]{16}$/);
@@ -71,7 +71,16 @@ describe("program.diagram", () => {
     expect(result.mermaid).toContain('subgraph s0["client.chain"]');
     expect(result.mermaid).toContain('["t.write"]');
     expect(result.diagnostics).toEqual([]);
+    expect(result.ok).toBe(true);
     expect(harness.trace).toEqual([]);
+  });
+
+  it("uses the capability of the input, and tells that the check found an error", async () => {
+    const harness = makeHarness(compilerModule.procedures as AnyProcedure[]);
+    const input = { program, capability: { effects: { writes: [] } } };
+    const result = await harness.client.exec<ProgramDiagramOutput>({ $proc: ["program", "diagram"], input });
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(["capability-refused"]);
   });
 
   it("marks a call that the capability of the caller refuses", async () => {

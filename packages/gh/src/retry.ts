@@ -14,8 +14,9 @@
 
 import { retry, type Backoff } from "@mark1russell7/service";
 import type { Clock } from "@mark1russell7/service/clock";
-import { numberOf, textOf } from "@mark1russell7/optional/read";
+import { booleanOf, fieldOf, numberOf, textOf } from "@mark1russell7/optional/read";
 import { logs, metrics, SeverityNumber, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { isCount } from "./api.js";
 import { ghApiArgs, ghApiMethod } from "./api-words.js";
 import { describeGh } from "./calls.js";
 import { commandFault, ReadFaultError, type ReadFault, type ReadFaultKind } from "./read-fault.js";
@@ -57,10 +58,16 @@ export function canPass(fault: ReadFault): boolean {
 
 /**
  * This function gives the fault of an error that a read threw, or null for an error that is not of GitHub. It reads a `ReadFaultError`,
- * and an error with an `exitCode` and its `stderr`, for example the `GhError` of the procedures.
+ * and an error with an `exitCode` and its `stderr`, for example the `GhError` of the procedures. A program that a time limit stopped
+ * has the exit code 1 also, so the field `end` of the error tells the cause first.
  */
 export function faultOfError(error: unknown): ReadFault | null {
   if (error instanceof ReadFaultError) return error.fault;
+  const end = fieldOf(error, "end");
+  if (booleanOf(end, "timedOut") === true) {
+    const limit = numberOf(end, "timeLimitMs");
+    return { kind: "timeout", text: limit === undefined ? "the time limit stopped gh" : `the time limit of ${limit} ms stopped gh`, away: true };
+  }
   const code = numberOf(error, "exitCode");
   const stderr = textOf(error, "stderr");
   return code === undefined || stderr === undefined ? null : commandFault({ code, stdout: "", stderr });
@@ -103,10 +110,12 @@ export interface RetryReadOptions {
 
 /**
  * This function does the read of the arguments `args` of gh, and does it again after a fault that can pass. `read` starts the program
- * one time, and it throws for a failed command. The last error goes to the caller as it is.
+ * one time, and it throws for a failed command. The last error goes to the caller as it is. A count of tries that is not a whole number
+ * gives a `RangeError`, and 0 is one try.
  */
 export async function retryRead<T>(args: readonly string[], read: (attempt: number) => Promise<T>, options: RetryReadOptions = {}): Promise<T> {
   const { tries, backoff } = options.policy ?? RETRY_DEFAULTS;
+  if (!isCount(tries)) throw new RangeError(`The tries of a read are not a whole number: ${tries}`);
   const most = (options.repeatable ?? isReadCall(args)) ? Math.max(1, tries) : 1;
   const faultOf = options.faultOf ?? faultOfError;
   const { name, attributes } = describeGh(args);

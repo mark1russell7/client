@@ -28,7 +28,13 @@ describe("the fate of a run", () => {
     assert.equal(fateOf(run("a", "last", "SUCCESS", []), "last"), "last");
     assert.equal(fateOf(run("a", "last", "CANCELLED", []), "last"), "cancelled");
     assert.equal(fateOf(run("a", "old", "FAILURE", []), "last"), "failed");
-    assert.equal(fateOf(run("a", "old", null, []), "last"), "failed");
+  });
+
+  it("is open for a run with no end, and it is no failure for a run that did no work", () => {
+    const fate = (conclusion: string | null): string => fateOf(run("a", "last", conclusion, []), "last");
+    assert.deepEqual([null, "SKIPPED"].map(fate), ["open", "skipped"]);
+    assert.deepEqual(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"].map(fate), ["failed", "failed", "failed"]);
+    assert.deepEqual(["NEUTRAL", "STALE", "ACTION_REQUIRED", "A_NEW_WORD", ""].map(fate), ["other", "other", "other", "other", "other"]);
   });
 });
 
@@ -40,6 +46,28 @@ describe("the count of a window", () => {
     assert.deepEqual(answer.neverDraft, { runs: 1, minutes: 15, weekMinutes: 15 });
     assert.deepEqual([answer.fates.last.minutes, answer.fates.cancelled.minutes, answer.fates.failed.minutes], [4, 3, 1]);
     assert.deepEqual([answer.pulls, answer.drafted], [2, 1]);
+  });
+
+  it("gives each fate its own count, and the fates have each run of the window", () => {
+    const words = ["SUCCESS", "CANCELLED", "FAILURE", "SKIPPED", "NEUTRAL", null];
+    const { fates } = measure([pull(1)], words.map((word, at) => run(`r${String(at)}`, "last", word, [job(at + 1)])));
+    const minutes = Object.fromEntries(Object.entries(fates).map(([fate, count]) => [fate, count.minutes]));
+    assert.deepEqual(minutes, { cancelled: 2, replaced: 0, last: 1, failed: 3, open: 6, skipped: 4, other: 5 });
+  });
+
+  it("counts a run of two pull requests as replaced only when each one has a later head", () => {
+    const shared = (head: string): HeadRun => run("a", head, "SUCCESS", [job(4)], { others: [2] });
+    const stacked = [pull(1), { ...pull(2), lastHead: "top" }];
+    const runsOf = (answer: ReturnType<typeof measure>): number[] => [answer.fates.last.runs, answer.fates.replaced.runs, answer.neverDraft.runs];
+    assert.deepEqual(runsOf(measure(stacked, [shared("top")])), [1, 0, 0]);
+    assert.deepEqual(runsOf(measure(stacked, [shared("last")])), [1, 0, 0]);
+    assert.deepEqual(runsOf(measure(stacked, [shared("old")])), [0, 1, 1]);
+    assert.deepEqual(runsOf(measure([pull(1), pull(2, true)], [shared("old")])), [0, 1, 0]);
+    assert.throws(() => measure([pull(1)], [shared("old")]), /pull request 2/);
+  });
+
+  it("counts no minute for a job whose end is before its start", () => {
+    assert.equal(measure([pull(1)], [run("a", "last", "SUCCESS", [job(-3), job(2)])]).fates.last.minutes, 2);
   });
 
   it("takes a run at the start of the window and leaves out a run at its end", () => {
@@ -82,6 +110,49 @@ describe("the reader", () => {
     assert.deepEqual(pulls.map((one) => [one.number, one.drafted, one.lostHeads]), [[1, false, 0], [2, false, 0]]);
     assert.equal(queries.length, 3);
     assert.match(queries[1] ?? "", /after: "c0"/);
+  });
+
+  it("gives a run of a commit that two pull requests have to both of them, in each order of the pages", async () => {
+    const shared = { totalCount: 1, nodes: [{ commit: commit("base", suite("S1")) }] };
+    const low = node({ headRefOid: "base", commits: shared });
+    const high = node({ number: 2, headRefOid: "top", commits: shared });
+    for (const pages of [[low, high], [high, low]]) {
+      const { pulls, runs } = await read(pages);
+      assert.equal(runs.length, 1);
+      assert.deepEqual([runs[0]?.pull, ...(runs[0]?.others ?? [])].sort(), [1, 2]);
+      const { fates } = headMinutes(pulls, runs, Date.parse(FROM), Date.parse(TO));
+      assert.deepEqual([fates.last.runs, fates.replaced.runs], [1, 0]);
+    }
+  });
+
+  it("gives a run one pull request when two reads of that pull request have its commit", async () => {
+    const again = node({ timelineItems: { totalCount: 1, filteredCount: 1, nodes: [{ __typename: "HeadRefForcePushedEvent", beforeCommit: commit("last", suite("S1")) }] } });
+    const { runs } = await read([again], [node()]);
+    assert.deepEqual(runs.map((one) => [one.id, one.pull, one.others ?? []]), [["S1", 1, []]]);
+  });
+
+  it("leaves out an entry with no number and a check suite with no run of a workflow", async () => {
+    const broken = [suite("S8", { workflowRun: { event: "pull_request", workflow: null } }), suite("S9", { conclusion: 7 })];
+    const { pulls, runs } = await read([{ title: "no number" }, node({ commits: { totalCount: 1, nodes: [{ commit: commit("last", ...broken) }, { commit: null }] } })]);
+    assert.deepEqual([pulls.length, runs.map((one) => [one.id, one.conclusion])], [1, [["S9", null]]]);
+  });
+
+  it("asks for the jobs of 40 runs in one call", async () => {
+    const many = Array.from({ length: 41 }, (_, at) => suite(`S${String(at)}`));
+    const { runs, queries } = await read([node({ commits: { totalCount: 1, nodes: [{ commit: commit("last", ...many) }] } })]);
+    assert.equal(runs.length, 41);
+    assert.deepEqual(queries.slice(1).map((query) => [...query.matchAll(/"S\d+"/g)].length), [40, 1]);
+  });
+
+  it("stops after the 40 pages that the search gives, and at an answer with no search", async () => {
+    let calls = 0;
+    const endless = async () => {
+      calls += 1;
+      return { search: { pageInfo: { hasNextPage: true, endCursor: "c" }, nodes: [] } };
+    };
+    await assert.rejects(readHeads(endless, "o/r", "Arms", FROM, TO), /more pull requests than the search gives/);
+    assert.equal(calls, 40);
+    assert.deepEqual(await readHeads(async () => ({}), "o/r", "Arms", FROM, TO), { pulls: [], runs: [] });
   });
 
   it("leaves out another workflow, another event and a run outside the window", async () => {

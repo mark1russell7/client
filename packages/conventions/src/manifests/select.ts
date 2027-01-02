@@ -3112,9 +3112,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "path",
-          "base",
-          "head"
+          "path"
         ],
         "additionalProperties": false
       },
@@ -3435,10 +3433,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "base",
-          "head"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -3647,7 +3641,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "text",
           "folder",
           "files"
         ],
@@ -3854,7 +3847,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "text",
-          "own",
           "address"
         ],
         "additionalProperties": false
@@ -4294,7 +4286,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "workspaceYaml",
           "manifests"
         ],
         "additionalProperties": false
@@ -5326,9 +5317,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "ref"
-        ],
         "additionalProperties": false
       },
       "output": {

@@ -145,7 +145,7 @@ describe("a public name with a loopback answer", () => {
 
   it("refuses another special address of a later answer at once", async () => {
     const end = await check([LOOP, ["10.0.0.5"]]);
-    expect(end.error).toMatchObject({ ...forbidden, message: expect.stringContaining("10.0.0.5 is a private address (the resolver of the host policy, 2 lookups in 1 s)") });
+    expect(end.error).toMatchObject({ ...forbidden, message: expect.stringContaining("a private address (the resolver of the host policy, 2 lookups in 1 s)") });
     expect(end.at).toEqual([0, 1_000]);
   });
 

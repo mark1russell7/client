@@ -63,7 +63,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "description": "A text of the form `#${string}`."
         },
         "reason": {
           "type": "string"
@@ -115,7 +116,8 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "code": {
-          "type": "string"
+          "type": "string",
+          "description": "A text of the form `#${string}`."
         },
         "place": {
           "type": "array",

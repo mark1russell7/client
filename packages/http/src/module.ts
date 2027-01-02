@@ -19,7 +19,7 @@ import {
   type ProcedureModule,
   type ProcedureRegistry,
 } from "@procedures/client";
-import { DEFAULT_MAX_BYTES, DEFAULT_SETTINGS, type HttpSettings } from "./exchange.js";
+import { DEFAULT_ITEM_BYTES, DEFAULT_MAX_BYTES, DEFAULT_MAX_REDIRECTS, DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, MIB, type HttpSettings } from "./exchange.js";
 import { createHostPolicy, type HostPolicyOptions } from "./policy.js";
 import type { ScopeContext } from "./scope.js";
 import { httpRequest } from "./procedures/http/request.js";
@@ -50,11 +50,15 @@ const query = z
   .describe("More parameters for the query of the URL. A list gives the parameter more than one time");
 /** A time in milliseconds: at most 24 hours. */
 const milliseconds = (description: string) => z.number().int().positive().max(86_400_000).optional().describe(description);
+const callTime = milliseconds(`The time of the whole call, in milliseconds (default: ${DEFAULT_TIMEOUT_MS})`);
 const byteLimit = (description: string) => z.number().int().positive().optional().describe(description);
-const maxResponseBytes = byteLimit("The largest body of the response, in bytes. The default and the maximum is the limit of the module (10 MiB)");
+/** The text of a size, for the descriptions: "10 MiB", or "1000 bytes". */
+const sizeText = (bytes: number): string => (bytes % MIB === 0 ? `${bytes / MIB} MiB` : `${bytes} bytes`);
+const maxResponseBytes = (limit: number) => byteLimit(`The largest body of the response, in bytes. The default and the maximum is the limit of the module (${sizeText(limit)})`);
 const headerRecord = z.record(z.string(), z.union([z.string(), z.array(z.string())])).describe("The headers of the response, with names in lowercase");
 
-const HttpRequestInputSchema = z.object({
+/** The input of `http.request`, with the limit of the module for the body of a response. */
+const httpRequestInput = (responseLimit: number) => z.object({
   url,
   method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional().describe("The method (default: GET)"),
   headers,
@@ -63,10 +67,10 @@ const HttpRequestInputSchema = z.object({
   json: z.unknown().optional().describe("A body of JSON: the procedure sets content-type: application/json"),
   bodyBase64: z.base64().optional().describe("A body of bytes in base64"),
   responseType: z.enum(["text", "json", "bytes"]).optional().describe("The form of the body of the response: text (default), json, or bytes in base64"),
-  timeoutMs: milliseconds("The time of the whole call, in milliseconds (default: 30000)"),
-  maxResponseBytes,
+  timeoutMs: callTime,
+  maxResponseBytes: maxResponseBytes(responseLimit),
   redirect: z.enum(["follow", "manual", "error"]).optional().describe("What to do with a redirect: follow it (default), give it (manual), or fail (error)"),
-  maxRedirects: z.number().int().min(0).max(20).optional().describe("The most redirects that the call follows (default: 5)"),
+  maxRedirects: z.number().int().min(0).max(20).optional().describe(`The most redirects that the call follows (default: ${DEFAULT_MAX_REDIRECTS})`),
 });
 
 const HttpRequestOutputSchema = z.object({
@@ -80,14 +84,15 @@ const HttpRequestOutputSchema = z.object({
   bytes: z.number().int().describe("The size of the body in bytes, after the content encoding"),
 });
 
-const HttpJsonInputSchema = z.object({
+/** The input of `http.json`, with the limit of the module for the body of a response. */
+const httpJsonInput = (responseLimit: number) => z.object({
   url,
   method: z.enum(["GET", "POST"]).optional().describe("GET or POST (default: POST with json, GET without it)"),
   headers,
   query,
   json: z.unknown().optional().describe("The JSON body of a POST"),
-  timeoutMs: milliseconds("The time of the whole call, in milliseconds (default: 30000)"),
-  maxResponseBytes,
+  timeoutMs: callTime,
+  maxResponseBytes: maxResponseBytes(responseLimit),
   failOnStatus: z.boolean().optional().describe("True (default): a status outside 200 to 299 is an error. False: the output has the status"),
 });
 
@@ -112,7 +117,7 @@ const streamFields = {
 
 const HttpNdjsonInputSchema = z.object({
   ...streamFields,
-  maxLineBytes: byteLimit("The largest line, in bytes (default: 1 MiB)"),
+  maxLineBytes: byteLimit(`The largest line, in bytes (default: ${sizeText(DEFAULT_ITEM_BYTES)})`),
 });
 
 const HttpNdjsonOutputSchema = z.unknown().describe("The JSON value of one line");
@@ -120,7 +125,7 @@ const HttpNdjsonOutputSchema = z.unknown().describe("The JSON value of one line"
 const HttpSseInputSchema = z.object({
   ...streamFields,
   lastEventId: z.string().optional().describe("The Last-Event-ID header: the server continues after this event"),
-  maxEventBytes: byteLimit("The largest event, in bytes (default: 1 MiB)"),
+  maxEventBytes: byteLimit(`The largest event, in bytes (default: ${sizeText(DEFAULT_ITEM_BYTES)})`),
 });
 
 const HttpSseOutputSchema = z.object({
@@ -144,7 +149,7 @@ const NETWORK_WRITE: Effects = { reads: ["network"], writes: ["network"] };
 function httpProcedures(settings: HttpSettings): AnyProcedure[] {
   const httpRequestProcedure = createProcedure()
     .path(["http", "request"])
-    .input(HttpRequestInputSchema)
+    .input(httpRequestInput(settings.maxResponseBytes))
     .output(HttpRequestOutputSchema)
     .meta({
       description: "Send an HTTP request and give the status, the headers and the body",
@@ -159,7 +164,7 @@ function httpProcedures(settings: HttpSettings): AnyProcedure[] {
 
   const httpJsonProcedure = createProcedure()
     .path(["http", "json"])
-    .input(HttpJsonInputSchema)
+    .input(httpJsonInput(settings.maxResponseBytes))
     .output(HttpJsonOutputSchema)
     .meta({
       description: "Send a GET or a POST of JSON and give the parsed JSON response",
@@ -234,7 +239,7 @@ export interface HttpModuleOptions extends HostPolicyOptions {
  * This function gives the module of this package with a host policy and size limits. Without
  * options, it gives `httpModule`. A host gives it to `createRegistry()` before its bundles, so it
  * replaces the `httpModule` that a bundle requires (the first module of a name counts). A bad
- * entry of `allow` throws here.
+ * entry of `allow` and a limit that is not a positive integer throw here.
  *
  * ```ts
  * createRegistry(createHttpModule({ allow: ["localhost:11434", "10.0.0.0/8"] }));
@@ -245,13 +250,20 @@ export function createHttpModule(options: HttpModuleOptions = {}): ProcedureModu
   return defineModule("@procedures/http", httpProcedures(httpSettings(options)));
 }
 
-/** This function gives the settings of the options: the host policy and the size limits. A bad entry of `allow` throws. */
+/** This function gives a size limit of the options, or the default. A value that is not a positive integer throws, because it is not a limit. */
+function sizeLimit(name: "maxRequestBytes" | "maxResponseBytes", value: number | undefined): number {
+  if (value === undefined) return DEFAULT_MAX_BYTES;
+  if (!Number.isSafeInteger(value) || value < 1) throw new RangeError(`${name} is ${value}, not a positive integer of bytes`);
+  return value;
+}
+
+/** This function gives the settings of the options: the host policy and the size limits. A bad entry of `allow` or a bad limit throws. */
 export function httpSettings(options: HttpModuleOptions = {}): HttpSettings {
   if (Object.values(options).every((value) => value === undefined)) return DEFAULT_SETTINGS;
   return {
     policy: createHostPolicy(options),
-    maxRequestBytes: options.maxRequestBytes ?? DEFAULT_MAX_BYTES,
-    maxResponseBytes: options.maxResponseBytes ?? DEFAULT_MAX_BYTES,
+    maxRequestBytes: sizeLimit("maxRequestBytes", options.maxRequestBytes),
+    maxResponseBytes: sizeLimit("maxResponseBytes", options.maxResponseBytes),
   };
 }
 

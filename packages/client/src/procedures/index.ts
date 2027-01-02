@@ -291,6 +291,8 @@ export {
   resolveOutputRef,
   withScope,
   scopeOf,
+  getPath,
+  isOutputRef,
   // Templates
   extractTemplate,
   parseProcedureJson,
@@ -332,6 +334,9 @@ export {
   nameKey,
   nameOfKey,
   documentAt,
+  conditionTruth,
+  listItems,
+  unknownNameError,
 } from "./program.js";
 export type {
   ProgramDocument,

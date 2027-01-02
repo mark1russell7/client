@@ -3,7 +3,7 @@
  * as two processes do.
  */
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -75,6 +75,56 @@ describe("fileEtagStore", () => {
     await expect(seed.touch?.("missing")).rejects.toThrow();
   });
 
+  it("a 304 keeps the answer of a client through a prune", async () => {
+    const path = join(dir, "etags");
+    const reader = createConditionalGet({ by: "a", token: "t", fetch: etagged(), store: fileEtagStore({ dir: path }) });
+    await reader.get("read-often");
+    await reader.get("read-one-time");
+    for (const name of readdirSync(path)) utimesSync(join(path, name), old, old);
+    await reader.get("read-often");
+    const store = fileEtagStore({ dir: path, maxEntries: 2, pruneEvery: 1 });
+    await store.set("new", { etag: "new", text: "x" });
+    const sent: string[] = [];
+    const next = createConditionalGet({ by: "b", token: "t", fetch: etagged(sent), store });
+    await next.get("read-often");
+    await next.get("read-one-time");
+    expect(sent).toEqual(['W/"https://api.github.com/read-often"', "-"]);
+  });
+
+  it("a prune removes an answer that does not fit, and keeps the smaller answers after it", async () => {
+    const path = join(dir, "etags");
+    const seed = fileEtagStore({ dir: path });
+    const names = ["new", "too-big", "small", "old"];
+    for (const [i, key] of names.entries()) {
+      await seed.set(key, { etag: "e", text: "x".repeat(key === "too-big" ? 500 : 8) });
+      const at = new Date(Date.parse("2026-11-01T00:00:00Z") - i * 60_000);
+      utimesSync(join(path, etagFileName(key)), at, at);
+    }
+    const store = fileEtagStore({ dir: path, maxBytes: 30, pruneEvery: 1 });
+    await store.set("new", { etag: "e", text: "x".repeat(8) });
+    const kept: string[] = [];
+    for (const key of names) if ((await store.get(key)) !== undefined) kept.push(key);
+    expect(kept).toEqual(["new", "small", "old"]);
+  });
+
+  it("a prune removes the temporary files of stopped writes, and no other file", async () => {
+    const path = join(dir, "etags");
+    const store = fileEtagStore({ dir: path, pruneEvery: 1 });
+    await store.set("one", { etag: "one", text: "x" });
+    const temporary = (n: string): string => `.${etagFileName("two")}.${n.repeat(16)}.tmp`;
+    for (const name of [temporary("a"), temporary("b"), ".other.tmp"]) writeFileSync(join(path, name), "part");
+    utimesSync(join(path, temporary("a")), old, old);
+    utimesSync(join(path, ".other.tmp"), old, old);
+    await store.set("one", { etag: "one", text: "x" });
+    expect(readdirSync(path).sort()).toEqual([temporary("b"), ".other.tmp", etagFileName("one")].sort());
+  });
+
+  it.skipIf(process.platform === "win32")("writes files that only the user can read", async () => {
+    const path = join(dir, "etags");
+    await fileEtagStore({ dir: path }).set("one", { etag: "one", text: "private" });
+    expect(statSync(join(path, etagFileName("one"))).mode & 0o777).toBe(0o600);
+  });
+
   it("a prune of a missing folder does nothing, and the options are checked", async () => {
     await fileEtagStore({ dir: join(dir, "none") }).flush?.();
     expect(() => fileEtagStore({ dir, maxEntries: 0 })).toThrow(RangeError);
@@ -95,6 +145,10 @@ describe("fileCountSink", () => {
     await client.flush();
     const records = await readCallCountFile(file);
     expect(records.map((r) => [r.by, r.calls, r.notModified])).toEqual([["release-check", 1, 1], ["release-check", 1, 0]]);
+  });
+
+  it("gives the error of a file that it cannot read", async () => {
+    await expect(readCallCountFile(dir)).rejects.toMatchObject({ code: "EISDIR" });
   });
 
   it("keeps the newest half of the lines past its size", async () => {

@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import * as cronHome from "@mark1russell7/algebra/cron";
+import { parseYaml } from "@procedures/json";
+import { describe, expect, it, vi } from "vitest";
 import {
-  cronLines, cronPeriodMs, cronTimes, dropRecord, fillOf, gitHubCron, hasDispatchTrigger, nextCronTime, nightlyTickTimes, periodGrace, PUSH_FRESH_MS, reconcileDue, redStreak, schedulePeriods, scheduleProblem, workflowName,
+  cronLineOf, cronLines, cronSchedules, cronPeriodMs, cronTimes, dropRecord, fillOf, gitHubCron, hasDispatchTrigger, nextCronTime, nightlyTickTimes, periodGrace, PUSH_FRESH_MS, readCronLine, reconcileDue, redStreak, schedulePeriods, scheduleProblem, workflowName,
 } from "./scheduled-runs.js";
+
+// The times of the home package, so a test can count them.
+vi.mock("@mark1russell7/algebra/cron", { spy: true });
 
 const H = 3600_000;
 const D = 24 * H;
@@ -29,8 +34,10 @@ describe("cron", () => {
     expect(cronPeriodMs(["* * * * *"])).toBe(60_000);
   });
 
-  it("gives one year for a schedule with one time in two years, and null for a date that does not come", () => {
-    expect(cronPeriodMs(["0 0 29 2 *"], Date.UTC(2027, 0, 1))).toBe(366 * D);
+  it("gives the distance of the next two times for a schedule with one time in two years, and null for a date that does not come", () => {
+    // 29 February of 2028 and of 2032.
+    expect(cronPeriodMs(["0 0 29 2 *"], Date.UTC(2027, 0, 1))).toBe(1461 * D);
+    expect(cronPeriodMs(["0 0 29 2 *"], Date.UTC(2028, 2, 1))).toBe(1461 * D);
     expect(cronPeriodMs(["0 0 31 2 *"])).toBeNull();
     expect(nextCronTime(["0 0 31 2 *"], 0)).toBeNull();
   });
@@ -44,6 +51,35 @@ describe("cron", () => {
     // Two lines make one schedule.
     expect(cronPeriodMs(["0 0 * * *", "0 12 * * *"])).toBe(12 * H);
     expect(cronPeriodMs(["bad"])).toBeNull();
+  });
+
+  it("does not add Sunday to a step of the weekday", () => {
+    expect(gitHubCron("0 0 * * 1/2")?.weekdays).toEqual([1, 3, 5]);
+    expect(gitHubCron("0 0 * * 0/3")?.weekdays).toEqual([0, 3, 6]);
+  });
+
+  it("finds the period of a cron of each minute from some days of its times", () => {
+    const fires = vi.mocked(cronHome.fireTimes);
+    fires.mockClear();
+    expect(cronPeriodMs(["* * * * *"])).toBe(60_000);
+    const count = fires.mock.results.reduce((sum, { value }) => sum + (value as readonly number[]).length, 0);
+    expect(count).toBeLessThan(10 * 1440);
+    // A schedule of the work days repeats after one week.
+    fires.mockClear();
+    expect(cronPeriodMs(["* * * * 1-5"])).toBe(2 * 24 * 3600_000 + 60_000);
+    expect(fires.mock.results.reduce((sum, { value }) => sum + (value as readonly number[]).length, 0)).toBeLessThan(20 * 1440);
+  });
+
+  it("gives the times of a line in its time zone, also over a change of the clock", () => {
+    const line = cronLineOf({ cron: "0 3 * * *", timezone: "America/New_York" });
+    expect(line).toBe("CRON_TZ=America/New_York 0 3 * * *");
+    // New York changes its clock on 2026-11-01.
+    const times = cronTimes([line], Date.UTC(2026, 9, 31), Date.UTC(2026, 10, 3));
+    expect(times.map((time) => new Date(time).toISOString())).toEqual(["2026-10-31T07:00:00.000Z", "2026-11-01T08:00:00.000Z", "2026-11-02T08:00:00.000Z"]);
+    expect(nextCronTime([line], Date.UTC(2026, 9, 31, 12))).toBe(Date.UTC(2026, 10, 1, 8));
+    expect(readCronLine(line)).toMatchObject({ zone: "America/New_York" });
+    expect(cronLineOf({ cron: "0 3 * * *" })).toBe("0 3 * * *");
+    for (const bad of ["CRON_TZ=Nowhere/Town 0 3 * * *", "CRON_TZ=UTC", "CRON_TZ=UTC 0 3 * *"]) expect(readCronLine(bad), bad).toBeNull();
   });
 
   it("finds the cron lines and the name of a workflow file", () => {
@@ -104,6 +140,48 @@ describe("the lines of a workflow file", () => {
     expect(["o/r/nightly-tick@v1 # v1", '"o/r/nightly-tick"', "./nightly-tick"].map((uses) => step(uses))).toEqual([["03:30"], ["03:30"], ["03:30"]]);
     expect(["o/nightly-ticks", "nightly-tick", "o/nightly-tick/x", "o/a b/nightly-tick"].map((uses) => step(uses))).toEqual([[], [], [], []]);
     expect(["after: 24:00", "after: 3:30", "- after: '03:30'", "after: 03:30 x"].map((after) => step("./nightly-tick", after))).toEqual([[], [], [], []]);
+  });
+});
+
+describe("a workflow file read as a document", () => {
+  const options = { parse: (text: string): unknown => parseYaml(text) };
+  const both = (yaml: string) => [cronLines(yaml), cronLines(yaml, options)];
+
+  it("finds the schedules in each form of YAML, and only in the triggers", () => {
+    expect(cronLines('on: { schedule: [{ cron: "0 3 * * *" }] }\n', options)).toEqual(["0 3 * * *"]);
+    expect(cronLines('on:\n  schedule:\n    - cron: >-\n        0 3\n        * * *\n', options)).toEqual(["0 3 * * *"]);
+    // A cron of an action in a job is no schedule of the workflow.
+    const job = 'on:\n  schedule:\n    - cron: "0 3 * * *"\njobs:\n  a:\n    steps:\n      - uses: x/y@v1\n        with:\n          cron: "5 5 * * *"\n';
+    expect(cronLines(job, options)).toEqual(["0 3 * * *"]);
+    for (const text of ["on: push\n", "a: [\n", "- a\n", ""]) expect(cronLines(text, options), text).toEqual([]);
+  });
+
+  it("reads the time zone of each schedule, before or after its cron line", () => {
+    const yaml = 'on:\n  schedule:\n    - cron: "0 3 * * *"\n      timezone: "Europe/Paris" # the office\n    - timezone: Asia/Tokyo\n      cron: "0 4 * * *"\n    - cron: "0 5 * * *"\njobs:\n  a:\n    with:\n      timezone: UTC\n';
+    const lines = ["CRON_TZ=Europe/Paris 0 3 * * *", "CRON_TZ=Asia/Tokyo 0 4 * * *", "0 5 * * *"];
+    expect(both(yaml)).toEqual([lines, lines]);
+    expect(cronSchedules(yaml)[0]).toEqual({ cron: "0 3 * * *", timezone: "Europe/Paris" });
+  });
+
+  it("finds the trigger workflow_dispatch in each form", () => {
+    for (const yaml of ["on: {schedule: [{cron: '0 0 * * *'}], workflow_dispatch: }\n", "on:\n- schedule\n- workflow_dispatch\n", "on:\n  'workflow_dispatch':\n", "on:\n  [push,\n  workflow_dispatch]\n"]) expect(hasDispatchTrigger(yaml, options), yaml).toBe(true);
+    for (const yaml of ["on: push\njobs:\n  workflow_dispatch: {}\n", "on: [push] # workflow_dispatch\n"]) expect(hasDispatchTrigger(yaml, options), yaml).toBe(false);
+    // The reader of lines knows a list at the column of its key.
+    expect(hasDispatchTrigger("on:\n- schedule\n- workflow_dispatch\n")).toBe(true);
+  });
+
+  it("reads the name with no comment and with its quotes", () => {
+    const names: Array<[string, string]> = [["name: 'it''s one'\n", "it's one"], ["name: 'Nightly' # each night\n", "Nightly"], ["name: Nightly # each night\n", "Nightly"], ["name:\n", "ci.yml"]];
+    for (const [yaml, name] of names) expect([workflowName(yaml, "ci.yml"), workflowName(yaml, "ci.yml", options)], yaml).toEqual([name, name]);
+    expect(workflowName('name: "a \\u00e9"\n', "ci.yml", options)).toBe("a é");
+  });
+
+  it("finds the night times of the action, and takes the reader of the caller in its place", () => {
+    const yaml = 'on:\n  schedule:\n    - cron: "35 * * * *"\njobs:\n  tick:\n    steps:\n      - { uses: ./.github/actions/nightly-tick, with: { after: "03:30" } }\n';
+    expect(nightlyTickTimes(yaml, options)).toEqual(["03:30"]);
+    expect(cronLines(yaml, options)).toEqual(["30 3 * * *"]);
+    expect(cronLines(yaml, { ...options, nightTimes: () => [] })).toEqual(["35 * * * *"]);
+    expect(cronLines(yaml, { nightTimes: () => ["22:05"] })).toEqual(["5 22 * * *"]);
   });
 });
 
@@ -178,6 +256,29 @@ describe("scheduleProblem", () => {
     expect(stale?.text).toMatch(/^client Nightly: its last green run \(push\) was 5 days ago, with no green run of any event since/);
     // A green run older than the last scheduled run changes nothing.
     expect(scheduleProblem({ ...base, now, runs: dropped, green: { created_at: "2026-10-20T00:00:00Z", event: "push" } })?.text).toMatch(/its last scheduled run was/);
+  });
+
+  it("takes the limits of the caller", () => {
+    const now = Date.parse("2026-11-20T06:00:00Z");
+    const problem = (limits: object) => scheduleProblem({ ...base, runs: [run(1, "2026-11-18T03:20:00Z", "success")], scheduledSince: 0, now, limits });
+    expect(problem({})).toBeNull();
+    expect(problem({ missingPeriods: 1 })).toMatchObject({ kind: "missing" });
+    expect(problem({ missingPeriods: 1, graceMs: 2 * D })).toBeNull();
+  });
+
+  it("gives two workflows with one name two keys", () => {
+    const now = Date.parse("2026-11-20T06:00:00Z");
+    const keyOf = (file?: string) => scheduleProblem({ ...base, runs: [], scheduledSince: 0, now, file })?.key;
+    expect([keyOf("a.yml"), keyOf("b.yml"), keyOf()]).toEqual(["missing:client:a.yml", "missing:client:b.yml", "missing:client:Nightly"]);
+  });
+
+  it("names a cron line that never runs, after each other problem", () => {
+    const now = Date.parse("2026-11-20T06:00:00Z");
+    const problem = (crons: readonly string[], over: object = {}) => scheduleProblem({ ...base, crons, runs: [], scheduledSince: now - H, now, file: "n.yml", ...over });
+    expect(problem(["0 0 31 2 *"])).toMatchObject({ kind: "never", key: "never:client:n.yml", text: expect.stringContaining('"0 0 31 2 *"') as string });
+    expect(problem(["17 3 * * *", "bad"])).toMatchObject({ kind: "never", text: expect.stringContaining('from "bad".') as string });
+    expect(problem(["17 3 * * *", "bad"], { runs: [run(9, "2026-11-20T03:20:00Z", "failure")] })).toMatchObject({ kind: "red" });
+    expect(problem(["17 3 * * *"])).toBeNull();
   });
 
   it("names a workflow that GitHub turned off at once, and an active workflow is no problem by its state", () => {

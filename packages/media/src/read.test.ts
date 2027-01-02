@@ -6,25 +6,11 @@ import { blobStore, memoryBytes, type BlobStore, type StoredBytes } from "@mark1
 import { sha256Hex } from "@mark1russell7/rigor-generators";
 import { createRegistry, effectsOf, invokePath, outputValue } from "@procedures/client";
 import { decodeBase64, encodeBase64 } from "@mark1russell7/text/base64";
-import type { MediaDocument } from "./document.js";
-import { MAX_READ_BYTES, MediaStoreError } from "./media-store.js";
+import { MAX_READ_BYTES } from "./media-store.js";
 import { createMediaModule } from "./module.js";
 import { mediaStore } from "./store.js";
-import { addMedia } from "./transfer.js";
 import { MAX_CHUNK_BYTES, type MediaReadOutput } from "./types.js";
-
-/** Bytes of a seeded pattern, so each test has its own file. */
-function bytesOf(size: number, seed: number): Uint8Array {
-  const bytes = new Uint8Array(size);
-  for (let at = 0; at < size; at += 1) bytes[at] = (at * 29 + seed * 13 + (at >> 9)) & 0xff;
-  return bytes;
-}
-
-function documentWith(files: readonly Uint8Array[]): MediaDocument {
-  let document: MediaDocument = { $media: {}, $data: { photos: [] } };
-  for (const bytes of files) document = addMedia(document, { path: "/photos/-", type: "image/jpeg", size: bytes.length, sha256: sha256Hex(bytes) });
-  return document;
-}
+import { bytesOf, codeOf, documentWith } from "../test/fixtures/media.js";
 
 /** A store with blob chunks of `chunkBytes`, and a call of the procedures through a registry, as the peer does. */
 function setup(chunkBytes?: number) {
@@ -45,15 +31,6 @@ function setup(chunkBytes?: number) {
 }
 
 const read = (call: ReturnType<typeof setup>["call"], input: { id: string; offset?: number; length?: number }) => call<MediaReadOutput>("media.read", input);
-
-async function codeOf(promise: Promise<unknown>): Promise<string> {
-  try {
-    await promise;
-  } catch (error) {
-    return error instanceof MediaStoreError ? error.code : `not a MediaStoreError: ${String(error)}`;
-  }
-  return "no error";
-}
 
 describe("media.read", () => {
   it("has the cap of a chunk, and declares a read of the store", () => {

@@ -1829,9 +1829,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "name"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -1978,9 +1975,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "armSkuName"
-        ],
         "additionalProperties": false
       },
       "output": {

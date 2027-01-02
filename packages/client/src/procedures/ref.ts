@@ -200,7 +200,7 @@ export function createRefScope(parent?: RefScope, name?: string): RefScope {
  * Supports dot-separated paths like "foo.bar.baz".
  * Only the own properties are read, so a path such as "a.constructor" gives undefined.
  */
-export function getPath(obj: unknown, path: string[]): unknown {
+export function getPath(obj: unknown, path: readonly string[]): unknown {
   let value = obj;
   for (const key of path) {
     if (value && typeof value === "object" && Object.hasOwn(value, key)) {

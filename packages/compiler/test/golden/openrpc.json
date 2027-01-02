@@ -2,7 +2,7 @@
   "openrpc": "1.3.2",
   "info": {
     "title": "Procedures",
-    "version": "0b280dd4e933e935"
+    "version": "f8fb1df0e4567f96"
   },
   "methods": [
     {
@@ -107,6 +107,47 @@
         ],
         "writes": []
       }
+    },
+    {
+      "name": "files.watch",
+      "description": "Watch a file",
+      "params": [
+        {
+          "name": "input",
+          "required": true,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "output",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "x-path": [
+        "files",
+        "watch"
+      ],
+      "x-unbounded-stream": true
     },
     {
       "name": "files.write",
@@ -324,6 +365,26 @@
       "x-path": [
         "misc",
         "any"
+      ]
+    },
+    {
+      "name": "misc.old",
+      "description": "Use misc.any",
+      "params": [
+        {
+          "name": "input",
+          "required": true,
+          "schema": {}
+        }
+      ],
+      "result": {
+        "name": "output",
+        "schema": {}
+      },
+      "deprecated": true,
+      "x-path": [
+        "misc",
+        "old"
       ]
     }
   ]

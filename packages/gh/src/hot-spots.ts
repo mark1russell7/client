@@ -31,6 +31,10 @@ export interface HotSpotRow {
   readonly conflictPrs: readonly number[];
   /** True when `prs` is more than the limit. */
   readonly over: boolean;
+  /** The limit of the rank that gave the row. */
+  readonly limit?: number | undefined;
+  /** The days of the window of the rank that gave the row. */
+  readonly days?: number | undefined;
   /** The reason of a known hot spot, from the option `known`. */
   readonly known?: string;
 }
@@ -46,6 +50,25 @@ export const PR_LOG_FORMAT = "%x1e%cI%x1f%s";
 
 const PR_SUBJECT = /\(#(\d+)\)\s*$/;
 
+/** The signs that git writes after a backslash in a path in quotes. */
+const QUOTED_SIGNS: Readonly<Record<string, string>> = { a: "\u0007", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r" };
+
+/**
+ * This function gives the real path of a line of git. git puts a path in quotes when it has a control character, a quote, a backslash or a
+ * byte over 127, and it writes each byte as an octal number. With `core.quotePath=false`, the bytes over 127 stay.
+ */
+function pathOf(line: string): string {
+  const inner = /^"(.*)"$/.exec(line)?.[1];
+  if (inner === undefined) return line;
+  const encoder = new TextEncoder();
+  const bytes: number[] = [];
+  for (const [part, octal, sign] of inner.matchAll(/\\([0-3][0-7]{2})|\\(.)|[^\\]+/gsu)) {
+    if (octal !== undefined) bytes.push(Number.parseInt(octal, 8));
+    else bytes.push(...encoder.encode(sign === undefined ? part : (QUOTED_SIGNS[sign] ?? sign)));
+  }
+  return new TextDecoder().decode(new Uint8Array(bytes));
+}
+
 /**
  * This function reads the output of `git log --format=<PR_LOG_FORMAT> --name-only`. It gives one entry for each commit whose subject
  * ends with `(#<number>)`, the form of a squash merge, with its files. A commit with no number is not a pull request.
@@ -57,7 +80,7 @@ export function prCommitsOf(log: string, skip: (file: string) => boolean = () =>
     const [at = "", subject = ""] = head.split("\x1f");
     const match = PR_SUBJECT.exec(subject);
     if (match === null) continue;
-    const files = [...new Set(rest.map((line) => line.trim()).filter((line) => line !== "" && !skip(line)))].sort();
+    const files = [...new Set(rest.map((line) => pathOf(line.trim())).filter((file) => file !== "" && !skip(file)))].sort();
     out.push({ pr: Number(match[1]), at, files });
   }
   return out;
@@ -72,7 +95,7 @@ export function conflictFilesOf(output: string): string[] {
   const files: string[] = [];
   for (const line of lines.slice(1)) {
     if (line.trim() === "") break;
-    files.push(line.trim());
+    files.push(pathOf(line.trim()));
   }
   return [...new Set(files)].sort();
 }
@@ -83,6 +106,8 @@ export interface RankOptions {
   readonly top?: number | undefined;
   /** The count above which a file is a hot spot. The default is `HOT_SPOT_LIMIT`. */
   readonly limit?: number | undefined;
+  /** The days of the window of `commits`, for the text of the warnings. The default is `HOT_SPOT_DAYS`. The rank does not filter by it. */
+  readonly days?: number | undefined;
   /** The hot spots that the caller knows: the reason of each file. */
   readonly known?: Readonly<Record<string, string>> | undefined;
   /** This function tells if a file is no hot spot, for example a file of one record. */
@@ -94,7 +119,7 @@ export interface RankOptions {
  * counts once for each file, also when a log has its commit two times. A file in conflict with no pull request of the window has a row too.
  */
 export function rankHotSpots(commits: readonly PrCommit[], conflicts: readonly PrConflict[], options: RankOptions = {}): HotSpotRow[] {
-  const limit = options.limit ?? HOT_SPOT_LIMIT;
+  const { limit = HOT_SPOT_LIMIT, days = HOT_SPOT_DAYS } = options;
   const known = new Map(Object.entries(options.known ?? {}));
   const skip = options.skip ?? (() => false);
   const prs = new Map<string, Set<number>>();
@@ -111,15 +136,24 @@ export function rankHotSpots(commits: readonly PrCommit[], conflicts: readonly P
     const count = prs.get(file)?.size ?? 0;
     const conflictPrs = [...(conflicted.get(file) ?? [])].sort((a, b) => a - b);
     const reason = known.get(file);
-    return { file, prs: count, conflicts: conflictPrs.length, conflictPrs, over: count > limit, ...(reason === undefined ? {} : { known: reason }) };
+    return { file, prs: count, conflicts: conflictPrs.length, conflictPrs, over: count > limit, limit, days, ...(reason === undefined ? {} : { known: reason }) };
   });
   rows.sort((a, b) => b.prs - a.prs || b.conflicts - a.conflicts || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return options.top === undefined ? rows : rows.slice(0, options.top);
 }
 
-/** This function gives the warning of each file over the limit that is not a known hot spot: a new table file that grows fast. */
+/** This function gives the time of some days as words. */
+const spanOf = (days: number): string => (days === 7 ? "one week" : days === 1 ? "one day" : `${days} days`);
+
+/**
+ * This function gives the warning of each file over the limit that is not a known hot spot: a new table file that grows fast. The text has
+ * the limit and the days of the rank.
+ *
+ * @param rows - The rows of `rankHotSpots`
+ * @param limit - The limit of a row that does not name its own
+ */
 export function hotSpotWarnings(rows: readonly HotSpotRow[], limit: number = HOT_SPOT_LIMIT): string[] {
   return rows
     .filter((row) => row.over && row.known === undefined)
-    .map((row) => `${row.file}: ${row.prs} pull requests in one week, more than ${limit}. Split it so that each entry has its own place, or add it to the known hot spots with its reason.`);
+    .map((row) => `${row.file}: ${row.prs} pull requests in ${spanOf(row.days ?? HOT_SPOT_DAYS)}, more than ${row.limit ?? limit}. Split it so that each entry has its own place, or add it to the known hot spots with its reason.`);
 }

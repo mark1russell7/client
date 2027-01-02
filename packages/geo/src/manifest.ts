@@ -5705,7 +5705,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "tags",
           "mode"
         ],
         "additionalProperties": false

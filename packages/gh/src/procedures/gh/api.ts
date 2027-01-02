@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProcedureContext } from "@procedures/client";
 import type { GhApiInput, GhApiOutput } from "../../types.js";
-import { fieldArg, ghArg, GhError, runGh, runGhTries } from "./shared.js";
+import { fieldArgs, ghArg, GhError, runGh, runGhTries } from "./shared.js";
 
 /**
  * This function splits text that has JSON objects and arrays one after the other, as
@@ -60,7 +60,8 @@ export function parseGhApiOutput(output: string, paginate = false): unknown {
       if (!paginate) throw new Error("not one JSON value");
       values = jsonValues(text);
     } catch {
-      throw new GhError(`gh api gave no JSON: ${text.slice(0, 200)}`, 0, "");
+      // The text can hold a secret of the answer, so the error has its length and its first character only.
+      throw new GhError(`gh api gave no JSON: ${text.length} characters that start with ${JSON.stringify(text.charAt(0))}`, 0, "");
     }
   }
   if (!paginate) return values[0];
@@ -70,18 +71,19 @@ export function parseGhApiOutput(output: string, paginate = false): unknown {
 /**
  * This function sends a request to the GitHub API with `gh api` and gives the parsed JSON. It always sends
  * `--method`, because without it gh changes GET to POST when the call has fields. A string field
- * goes as `-f` (gh sends it as text). Another value goes as `-F`, and gh converts its type. A
+ * goes as `-f` (gh sends it as text). Another value goes as `-F`, and gh converts its type. gh does not convert a number that is not
+ * a whole number, so such a field of a request other than GET is an error: give it in `body`. A
  * `body` goes to gh as `--input` from a temporary file, which the call removes. A `repo` goes to
  * gh as `GH_REPO`: gh replaces `{owner}` and `{repo}` in the endpoint with it. With `tries`, a read
  * starts again after a fault of GitHub, and a write gets one try.
  */
 export async function ghApi(input: GhApiInput, ctx: ProcedureContext): Promise<GhApiOutput> {
-  const args = ["api", ghArg("endpoint", input.endpoint), "--method", input.method ?? "GET"];
-  for (const [key, value] of Object.entries(input.fields ?? {})) {
-    // -F reads a value that starts with "@" from a file. A number, a boolean and null cannot start with "@".
-    if (typeof value === "string") args.push("-f", fieldArg("field", key, value));
-    else args.push("-F", fieldArg("field", key, String(value)));
-  }
+  const method = input.method ?? "GET";
+  const fields = input.fields ?? {};
+  // The fields of a GET go in the query of the URL, where each value is a text.
+  const fraction = method === "GET" ? undefined : Object.keys(fields).find((key) => typeof fields[key] === "number" && !Number.isSafeInteger(fields[key]));
+  if (fraction !== undefined) throw new RangeError(`gh api sends the field ${fraction} as a text, because its number is not a whole number. Give the fields in body`);
+  const args = ["api", ghArg("endpoint", input.endpoint), "--method", method, ...fieldArgs(fields)];
   if (input.paginate) args.push("--paginate");
   const env = input.repo === undefined ? undefined : { GH_REPO: input.repo };
   const run = (): Promise<string> => (input.tries === undefined ? runGh(args, input, ctx, env) : runGhTries(args, input.tries, input, ctx, env));

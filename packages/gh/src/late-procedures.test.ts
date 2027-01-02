@@ -52,6 +52,11 @@ describe("the late reads as procedures", () => {
     expect(points.find((point) => point.name === LATE_READ_METRIC)?.attributes).toEqual({ "gh.fact": "check of a head", "gh.outcome": "found" });
   });
 
+  it("read again after a gh that the time limit stopped", async () => {
+    answers = [{ timedOut: true, timeLimitMs: 20, signal: "SIGTERM" }, json({ check_runs: [{ name: "test", status: "queued", conclusion: null }] })];
+    expect((await call(["gh", "commit", "checks"], late)).output).toMatchObject({ state: "found", reads: 2 });
+  });
+
   it("gh.commit.run gives the newest run of the workflow", async () => {
     answers = [json({ workflow_runs: [{ id: 5, status: "queued", event: "push", created_at: "2026-12-01T10:00:00Z" }] })];
     expect((await call(["gh", "commit", "run"], { ...late, workflow: "ci.yml" })).output).toMatchObject({ state: "found", run: { id: 5, attempt: 1, conclusion: null }, reads: 1 });

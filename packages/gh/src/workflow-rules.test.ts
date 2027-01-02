@@ -1,8 +1,9 @@
 // The rules of a workflow file: a start only by path, the lock file in each path filter, and the runs that cost paid minutes.
 import assert from "node:assert/strict";
+import { evaluateExpression } from "@mark1russell7/conventions";
 import { parseYaml } from "@procedures/json";
 import { test } from "vitest";
-import { filterMatches, lockFilterFaults, paidRunFaults, pathFilterFaults, startsOnNoPullRequest, type WorkflowYaml } from "./workflow-rules.js";
+import { filterMatches, LOCK_FILE, lockFilterFaults, paidRunFaults, pathFilterFaults, startsOnNoPullRequest, type WorkflowYaml } from "./workflow-rules.js";
 
 const parse: WorkflowYaml = (text) => parseYaml(text);
 const OPTIONS = { offInputs: ["changesets", "release-window"], mutationRunners: "${{ vars.CI_RUNNERS }}" };
@@ -272,4 +273,95 @@ test("a text that is no mapping and a workflow with one event have their own ans
   for (const faults of [pathFilterFaults("- a\n", [], parse), lockFilterFaults("a\n", parse), paidRunFaults("1\n", parse)]) assert.deepEqual(faults, ["the workflow is not a YAML mapping"]);
   assert.deepEqual(paidRunFaults("on: push\njobs: {}\n", parse), ["a push starts a paid run: the workflow has a push trigger"]);
   assert.equal(paidRunFaults("on: [push, pull_request]\njobs:\n  a: 1\n", parse).length, 3);
+});
+
+test("the path rule reads the patterns of the filter, and not only the names", () => {
+  const filtered = (...paths: string[]): string => `on:\n  pull_request:\n    paths:\n${paths.map((path) => `      - "${path}"\n`).join("")}jobs: {}\n`;
+  assert.deepEqual(pathFilterFaults(filtered("scripts/**"), ["scripts/a.ts", "scripts/b/c.ts"], parse), []);
+  assert.deepEqual(pathFilterFaults(filtered("scripts/**", "!scripts/a.ts"), ["scripts/a.ts"], parse), ["the path filter does not have scripts/a.ts"]);
+  assert.deepEqual(pathFilterFaults("on:\n  pull_request:\n    paths: scripts/a.ts\njobs: {}\n", ["scripts/a.ts"], parse), []);
+});
+
+test("the rules find an action with no version, and take the names of the caller", () => {
+  const using = (uses: string): string => `on:\n  pull_request:\n    paths: [a.ts]\njobs:\n  changes:\n    steps:\n      - uses: ${uses}\n        with:\n          paths: a.ts\n`;
+  const jobOfItsOwn = ["the job changes reads the changed paths in a job of its own, which bills one minute on each run"];
+  assert.deepEqual(pathFilterFaults(using("./.github/actions/changes"), ["a.ts"], parse), jobOfItsOwn);
+  assert.deepEqual(pathFilterFaults(using("./.github/actions/changes-of"), ["a.ts"], parse), []);
+  assert.deepEqual(pathFilterFaults(using("dorny/paths-filter@v3"), ["a.ts"], parse, { changesAction: "dorny/paths-filter" }), jobOfItsOwn);
+  const byStep = (text: string, names?: object): number => lockFilterFaults(text, parse, LOCK_FILE, names).filter((fault) => fault.includes("passes by skip")).length;
+  assert.equal(byStep(using("./.github/actions/changes")), 1);
+  assert.equal(byStep(using("dorny/paths-filter@v3")), 0);
+  assert.equal(byStep(using("dorny/paths-filter@v3"), { pathActions: ["/paths-filter"] }), 1);
+  const ci = "on: {}\njobs:\n  ci:\n    uses: o/r/.github/workflows/gate.yml@v1\n";
+  assert.equal(paidRunFaults(ci, parse, { offInputs: ["bench"], names: { ciWorkflow: "/gate.yml" } }).length, 1);
+  assert.equal(paidRunFaults(ci, parse, { offInputs: ["bench"] }).length, 0);
+});
+
+test("a pattern with a range that goes down is a fault, and not an error", () => {
+  assert.equal(filterMatches(["src/[z-a].ts", "src/[a-c].ts"], "src/b.ts"), true);
+  assert.equal(filterMatches(["src/[z-a].ts"], "src/b.ts"), false);
+  const faults = lockFilterFaults('on:\n  pull_request:\n    paths: ["src/[z-a].ts", pnpm-lock.yaml]\njobs: {}\n', parse);
+  assert.deepEqual(faults, ["GitHub does not accept the path pattern src/[z-a].ts: a range of a set goes down"]);
+});
+
+test("a pattern with many stars gives its answer at once", () => {
+  const pattern = "*a".repeat(30);
+  const started = performance.now();
+  assert.equal(filterMatches([pattern], "a".repeat(200) + "b"), false);
+  assert.equal(filterMatches([pattern], "a".repeat(200)), true);
+  assert.ok(performance.now() - started < 2_000, "the match does not take exponential time");
+});
+
+test("the lock rule reads paths-ignore and the trigger pull_request_target", () => {
+  const faults = (trigger: string): string[] => lockFilterFaults(`on:\n  ${trigger}\njobs: {}\n`, parse);
+  assert.equal(faults("pull_request: { paths-ignore: ['*.yaml'] }").length, 1);
+  assert.match(faults("pull_request: { paths-ignore: ['*.yaml'] }")[0]!, /pull_request trigger ignores pnpm-lock\.yaml/);
+  assert.equal(faults("pull_request: { paths-ignore: ['*.md'] }").length, 0);
+  assert.match(faults("pull_request_target: { paths: [src/**] }")[0]!, /pull_request_target trigger does not have pnpm-lock\.yaml/);
+});
+
+/** A private workflow with one job and its condition. */
+const conditional = (condition: string, cancel = "true", on = "pull_request: { types: [opened, synchronize, ready_for_review] }"): string =>
+  `on:\n  ${on}\nconcurrency:\n  group: ci-\${{ github.ref }}\n  cancel-in-progress: ${cancel}\njobs:\n  a:\n    if: "${condition}"\n    runs-on: x\n`;
+const DRAFT_FAULT = "the job a runs on a draft pull request: its condition does not skip a draft";
+
+// Each condition with its faults on a draft. The two readers, by text and by value, give the same answer.
+const CONDITIONS: ReadonlyArray<readonly [condition: string, runsOnDraft: boolean]> = [
+  ["github.event.pull_request.draft == false", false],
+  ["!github.event.pull_request.draft", false],
+  ["!github.event.pull_request.draft && github.actor != 'x'", false],
+  ["github.event.pull_request.draft == false || github.event_name == 'push'", false],
+  ["github.event.pull_request.draft == false || github.event_name == 'pull_request'", true],
+  ["github.event.pull_request.draft == false || github.actor == 'x'", true],
+  ["github.event_name != 'pull_request'", false],
+  ["github.event_name != 'push'", true],
+  ["always()", true],
+];
+
+test("a draft test counts only when the whole condition is false for a draft", () => {
+  for (const [condition, runsOnDraft] of CONDITIONS) {
+    for (const evaluate of [undefined, evaluateExpression]) {
+      assert.deepEqual(paidRunFaults(conditional(condition), parse, { evaluate }), runsOnDraft ? [DRAFT_FAULT] : [], `${condition} (${evaluate === undefined ? "text" : "value"})`);
+    }
+  }
+});
+
+test("a job starts on no pull request only when its condition is false for each event of the workflow", () => {
+  const onNone = (condition: string, events?: readonly string[]): boolean[] => [undefined, evaluateExpression].map((evaluate) => startsOnNoPullRequest(condition, { evaluate, events }));
+  assert.deepEqual(onNone("github.event_name == 'push' || github.event_name == 'schedule'"), [true, true]);
+  assert.deepEqual(onNone("github.event_name == 'push' || github.event_name == 'pull_request'"), [false, false]);
+  assert.deepEqual(onNone("github.event_name != 'pull_request'", ["pull_request", "pull_request_target"]), [false, false]);
+  assert.deepEqual(onNone("github.event_name == 'push' && (github.ref == 'x' || github.ref == 'y')"), [false, true]);
+});
+
+test("the group must cancel on a pull request, and not on each other event", () => {
+  const missing = "a newer push does not cancel the run of its pull request: the workflow has no concurrency with cancel-in-progress for a pull request";
+  const draft = "github.event.pull_request.draft == false";
+  for (const evaluate of [undefined, evaluateExpression]) {
+    const faults = (cancel: string, on?: string): string[] => paidRunFaults(conditional(draft, `"${cancel}"`, on), parse, { evaluate });
+    assert.deepEqual(faults("${{ github.event_name == 'pull_request' }}"), []);
+    assert.deepEqual(faults("${{ github.event_name != 'push' }}"), []);
+    assert.deepEqual(faults("${{ github.event_name != 'pull_request' }}"), [missing]);
+    assert.deepEqual(faults("${{ github.event_name == 'pull_request' }}", "pull_request_target: { types: [opened, synchronize, ready_for_review] }"), [missing]);
+  }
 });

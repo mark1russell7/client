@@ -158,7 +158,136 @@ describe("the conditional requests", () => {
   });
 });
 
+describe("the store of the answers", () => {
+  const slow = () => {
+    const open: ((value: RestReply) => void)[] = [];
+    const tags: (string | undefined)[] = [];
+    const client = createRestClient({ token: TOKEN, clock: fakeClock(0), transport: (exchange) => (tags.push(exchange.headers["if-none-match"]), new Promise((resolve) => void open.push(resolve))) });
+    return { client, open, tags };
+  };
+  const started = async (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+  it("keeps the answer of the newest request when an older answer comes last", async () => {
+    const { client, open, tags } = slow();
+    const older = client.request(get("/a"), signal);
+    await started();
+    const newer = client.request(get("/a"), signal);
+    await started();
+    open[1]!(reply(200, { at: "new" }, { etag: '"new"' }));
+    await newer;
+    open[0]!(reply(200, { at: "old" }, { etag: '"old"' }));
+    await older;
+    const next = client.request(get("/a"), signal);
+    await started();
+    expect(tags[2]).toBe('"new"');
+    // An answer with no ETag removes the stored answer, but an older one does not.
+    const last = client.request(get("/a"), signal);
+    await started();
+    open[3]!(reply(304, null));
+    expect(await last).toEqual({ status: 200, body: { at: "new" }, cached: true });
+    open[2]!(reply(404));
+    await next;
+    expect(client.state().cacheEntries).toBe(1);
+  });
+
+  it("keeps the most recent answers to its limit of characters, and no answer that is longer than the limit", async () => {
+    const sized = (length: number) => (exchange: RestExchange) => reply(200, "x".repeat(length - 2), { etag: `"${exchange.url}"` });
+    const at = fake([sized(40), sized(40), sized(40), sized(101), reply(304, null)], { cacheChars: 100 });
+    for (const path of ["/a", "/b", "/c", "/long", "/c", "/a", "/long"]) await at.client.request(get(path), signal);
+    expect(at.exchanges.map((exchange) => exchange.headers["if-none-match"] !== undefined)).toEqual([false, false, false, false, true, false, false]);
+    for (const cacheChars of [-1, 1.5, Number.NaN]) expect(() => createRestClient({ token: TOKEN, cacheChars })).toThrow(RangeError);
+  });
+
+  it("counts the characters of the stored answers, and a new answer of one URL replaces the old count", async () => {
+    // The JSON texts have 5, 8, 2 and 3 characters. With the count of the first answer also, "/a" would not stay in the store.
+    const at = fake([reply(200, "abc", { etag: '"1"' }), reply(200, "abcdef", { etag: '"2"' }), reply(200, "", { etag: '"3"' }), reply(200, 100, { etag: '"4"' })], { cacheChars: 10 });
+    const stored: number[] = [];
+    for (const path of ["/a", "/a", "/b", "/c"]) {
+      await at.client.request(get(path), signal);
+      stored.push(at.client.state().cacheEntries);
+    }
+    expect(stored).toEqual([1, 1, 2, 2]);
+    await at.client.request(get("/b"), signal);
+    await at.client.request(get("/a"), signal);
+    expect(at.exchanges.map((exchange) => exchange.headers["if-none-match"])).toEqual([undefined, '"1"', undefined, undefined, '"3"', undefined]);
+  });
+});
+
 describe("the limits of the rate", () => {
+  const query = (text: string) => ({ method: "POST" as const, path: "/graphql", body: { query: text } });
+
+  it("sends GraphQL queries with no wait between them, and a mutation as a write", async () => {
+    const at = fake([], { pointsPerMinute: 10 });
+    await Promise.all(Array.from({ length: 5 }, () => at.client.request(query("query { viewer { login } }"), signal)));
+    await at.client.request(query("mutation { addStar(input: {}) { clientMutationId } }"), signal);
+    expect(at.exchanges.length).toBe(6);
+    const second = at.client.request(query("# a comment\nmutation Add { x }"), signal);
+    await at.clock.advance(59_000);
+    expect(at.exchanges.length).toBe(6);
+    await at.clock.advance(1_000);
+    await second;
+    // A POST to another path, and a body with no query, are writes also.
+    const writes = [at.client.request({ method: "POST", path: "/repos/o/n/issues", body: { query: "query { x }" } }, signal), at.client.request({ method: "POST", path: "/graphql", body: {} }, signal)];
+    await at.clock.advance(0);
+    expect(at.exchanges.length).toBe(7);
+    await at.clock.advance(120_000);
+    await Promise.all(writes);
+  });
+
+  it.each([{ errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }] }, { errors: [{ message: "You have exceeded a secondary rate limit." }] }, { message: "You have exceeded a secondary rate limit." }])("holds the next request after a GraphQL refusal with the status 200: %j", async (body) => {
+    const at = fake([reply(200, body, { "x-ratelimit-resource": "graphql" })]);
+    await at.client.request(query("query { x }"), signal);
+    expect(at.client.state()).toMatchObject({ rateRefusals: 1, blockedForMs: 60_000 });
+  });
+
+  it("blocks the requests until the reset of a resource with no remaining requests", async () => {
+    const at = fake([reply(200, {}, { "x-ratelimit-resource": "core", "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(SECONDS + 9), date: DATE })]);
+    await at.client.request(get("/a"), signal);
+    expect(at.client.state()).toMatchObject({ rateRefusals: 0, remaining: 0, blockedForMs: 10_000 });
+  });
+
+  it("keeps one second between the writes that waited for the end of a block", async () => {
+    const times: number[] = [];
+    const clock = fakeClock(0);
+    let refuse: (value: RestReply) => void = () => {};
+    const transport: RestTransport = () => {
+      times.push(clock.now());
+      return times.length === 1 ? new Promise<RestReply>((resolve) => (refuse = resolve)) : Promise.resolve(reply(201));
+    };
+    const client = createRestClient({ token: TOKEN, transport, clock });
+    const all = Array.from({ length: 5 }, () => client.request({ method: "POST", path: "/w" }, signal));
+    await clock.advance(500);
+    refuse(reply(429, {}, { "retry-after": "30" }));
+    await clock.advance(60_000);
+    await Promise.all(all);
+    expect(times).toHaveLength(5);
+    expect(times[1]).toBeGreaterThanOrEqual(30_500);
+    for (let index = 2; index < 5; index += 1) expect(times[index]! - times[index - 1]!).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("keeps one second between the writes that waited for points", async () => {
+    const times: number[] = [];
+    const clock = fakeClock(0);
+    const client = createRestClient({ token: TOKEN, clock, pointsPerMinute: 20, maxWaitMs: 200_000, transport: async () => (times.push(clock.now()), reply(201)) });
+    await Promise.all(Array.from({ length: 16 }, () => client.request(get("/r"), signal)));
+    const all = Array.from({ length: 3 }, () => client.request({ method: "POST", path: "/w" }, signal));
+    await clock.advance(120_000);
+    await Promise.all(all);
+    const writes = times.slice(16);
+    expect(writes).toHaveLength(3);
+    for (let index = 1; index < 3; index += 1) expect(writes[index]! - writes[index - 1]!).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("counts one wave of refusals as one refusal in the growth of the wait", async () => {
+    const at = fake(Array.from({ length: 6 }, () => reply(429)), { maxWaitMs: 1_000_000 });
+    await Promise.all(Array.from({ length: 5 }, (_, index) => at.client.request(get(`/r${index}`), signal)));
+    expect(at.client.state()).toMatchObject({ rateRefusals: 5, blockedForMs: 60_000 });
+    const next = at.client.request(get("/next"), signal);
+    await at.clock.advance(60_000);
+    await next;
+    expect(at.client.state().blockedForMs).toBe(120_000);
+  });
+
   it("sends the points of one minute at once, and the next request after the minute", async () => {
     const at = fake([], { pointsPerMinute: 10 });
     await Promise.all(Array.from({ length: 10 }, (_, index) => at.client.request(get(`/r${index}`), signal)));

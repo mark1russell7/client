@@ -10,9 +10,9 @@ import type { MediaPutInput, MediaPutOutput } from "../../types.js";
 /**
  * This function checks the document and keeps it under its name. The answer has the ids of the files whose bytes the
  * store does not have, and the owner token. The client sends each file with `media.chunk` and the token. A document
- * with an owner needs its token, so another caller cannot replace it.
+ * with an owner needs its token, so another caller cannot replace it. With `keep`, a document of the store stays.
  */
 export async function mediaPut(input: MediaPutInput, store: MediaStore): Promise<MediaPutOutput> {
-  const result = await store.putDocument(input.name, input.document, input.token);
+  const result = await (input.keep === true ? store.putDocument(input.name, input.document, input.token, { keep: true }) : store.putDocument(input.name, input.document, input.token));
   return result.token === undefined ? { name: result.name, missing: [...result.missing] } : { name: result.name, missing: [...result.missing], token: result.token };
 }

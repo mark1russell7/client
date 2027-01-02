@@ -91,6 +91,9 @@
           "writes": [],
           "idempotent": true
         }
+      },
+      "archiveExtractor": {
+        "exempt": "The result holds `Promise`. JSON cannot carry it."
       }
     }
   },
@@ -119,6 +122,9 @@
           },
           "signSigV4": {
             "exempt": "It takes a key or gives a token. A key is not an input of a procedure, and a token is not an output."
+          },
+          "quotaGate": {
+            "exempt": "The result holds an object with the method take. JSON cannot carry it."
           }
         }
       }
@@ -191,6 +197,15 @@
         "functions": {
           "isNoRead": {
             "exempt": "It tests for an instance of a class, and a JSON value is not such an instance."
+          },
+          "downloadPinned": {
+            "exempt": "The input holds an object with the method run, in the field `client.pace.scheduler`. JSON cannot carry it."
+          },
+          "pinnedClient": {
+            "exempt": "The result holds an object with the method run, in the field `pace.scheduler`. JSON cannot carry it."
+          },
+          "pinnedFile": {
+            "exempt": "The input holds an object with the method run, in the field `client.pace.scheduler`. JSON cannot carry it."
           }
         }
       }

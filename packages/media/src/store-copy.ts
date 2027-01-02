@@ -17,6 +17,7 @@
 
 import { BackupError, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { createSha256 } from "@mark1russell7/rigor-generators";
+import { roundChecks, type MediaCopyChecks } from "./copy-checks.js";
 import { isMediaId } from "./document.js";
 import { DOC_PREFIX, FILE_PREFIX, lockOf, readStoredBytes, writeStoredBytes } from "./records.js";
 import { MEDIA_ATTRIBUTES, observedMediaCall, type MediaCallReport, type MediaObserveOptions } from "./telemetry.js";
@@ -111,6 +112,11 @@ export interface MediaCopyRun {
 export interface MediaCopyRunOptions extends MediaCopyOptions {
   /** True throws a `MediaCopyError` when the check finds a problem. A scheduled run uses it, so its round fails. */
   readonly strict?: boolean | undefined;
+  /**
+   * The budget of the check of a round. The round then checks the new files, the files with a problem, and the files with the
+   * oldest checks up to the budget. The default is a check of each file in each round, which reads all bytes of the two stores.
+   */
+  readonly checks?: MediaCopyChecks | undefined;
 }
 
 type Found = Pick<MediaCopyProblem, "chunk" | "state">;
@@ -305,12 +311,14 @@ export async function repairMedia(first: BlobStore, second: BlobStore, copy: Med
 
 /**
  * This function is one round of the copy: `copyMedia()`, then `verifyMedia()` of each file that the copy saw. Thus a file
- * that completes during the round is no problem: the next round copies it.
+ * that completes during the round is no problem: the next round copies it. With `checks`, a round checks only a part of the files.
  */
 export async function runMediaCopy(first: BlobStore, second: BlobStore, options: MediaCopyRunOptions = {}): Promise<MediaCopyRun> {
-  const { signal, strict = false } = options;
+  const { signal, strict = false, checks } = options;
   const copied = await copyMedia(first, second, { signal });
-  const verified = await verifyMedia(first, second, { signal, ids: copied.ids });
+  const round = checks === undefined ? undefined : await roundChecks(first, second, copied.ids, checks);
+  const verified = await verifyMedia(first, second, { signal, ids: round?.ids ?? copied.ids });
+  await round?.done(new Set(verified.problems.map(({ file }) => file)));
   if (strict && !verified.ok) throw new MediaCopyError(verified.problems);
   return { copied, verified };
 }

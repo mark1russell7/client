@@ -124,10 +124,16 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/TableSpec"
           },
           "a": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           },
           "b": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -204,7 +210,10 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/TableSpec"
           },
           "row": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -328,7 +337,10 @@ export const manifest: ExportsManifest = {
           "rows": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": [
+                "object",
+                "array"
+              ]
             }
           }
         },

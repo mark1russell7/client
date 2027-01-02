@@ -177,6 +177,21 @@
       "import": "./dist/cron-history.js",
       "default": "./dist/cron-history.js"
     },
+    "./rest": {
+      "types": "./dist/rest.d.ts",
+      "import": "./dist/rest.js",
+      "default": "./dist/rest.js"
+    },
+    "./behind-merge": {
+      "types": "./dist/behind-merge.d.ts",
+      "import": "./dist/behind-merge.js",
+      "default": "./dist/behind-merge.js"
+    },
+    "./app-token": {
+      "types": "./dist/app-token.d.ts",
+      "import": "./dist/app-token.js",
+      "default": "./dist/app-token.js"
+    },
     "./app-token/node": {
       "types": "./dist/app-token-node.d.ts",
       "import": "./dist/app-token-node.js",

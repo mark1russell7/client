@@ -1254,7 +1254,7 @@ export const manifest: ExportsManifest = {
               "config"
             ],
             "additionalProperties": false,
-            "description": "The input of buildLexicon: the procedure makes the Lexicon with buildLexicon(config) before the call.",
+            "description": "The input of buildLexicon: the procedure makes the Lexicon with buildLexicon(config) before the call. It does not take buildLexicon.dictionary.",
             "x-procedures-construct": {
               "function": "buildLexicon",
               "params": [
@@ -1276,6 +1276,9 @@ export const manifest: ExportsManifest = {
           "$ref": "#/$defs/Finding"
         }
       },
+      "omitted": [
+        "lexicon.dictionary"
+      ],
       "effects": {
         "reads": [],
         "writes": []

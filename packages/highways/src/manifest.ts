@@ -2019,7 +2019,10 @@ export const manifest: ExportsManifest = {
           "description": "The name of the strategy in a message."
         },
         "defaults": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         },
         "schema": {
           "type": [
@@ -2044,10 +2047,16 @@ export const manifest: ExportsManifest = {
           "description": "The name of the strategy in a message."
         },
         "defaults": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         },
         "schema": {
-          "type": "object"
+          "type": [
+            "object",
+            "array"
+          ]
         }
       },
       "required": [
@@ -5829,10 +5838,12 @@ export const manifest: ExportsManifest = {
               "const": "made-up"
             },
             {
-              "type": "string"
+              "type": "string",
+              "description": "A text of the form `known-best:${string}`."
             },
             {
-              "type": "string"
+              "type": "string",
+              "description": "A text of the form `published:${string}`."
             }
           ],
           "description": "The origin of the input. The default is `made-up`."
@@ -6122,10 +6133,12 @@ export const manifest: ExportsManifest = {
           "const": "made-up"
         },
         {
-          "type": "string"
+          "type": "string",
+          "description": "A text of the form `known-best:${string}`."
         },
         {
-          "type": "string"
+          "type": "string",
+          "description": "A text of the form `published:${string}`."
         }
       ]
     },
@@ -19081,7 +19094,10 @@ export const manifest: ExportsManifest = {
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {
-                  "type": "object"
+                  "type": [
+                    "object",
+                    "array"
+                  ]
                 },
                 "description": "The options of each strategy of the step, by its name. A strategy without an entry gets its defaults."
               },
@@ -19269,7 +19285,10 @@ export const manifest: ExportsManifest = {
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {
-                  "type": "object"
+                  "type": [
+                    "object",
+                    "array"
+                  ]
                 },
                 "description": "The options of each strategy of the step, by its name. A strategy without an entry gets its defaults."
               },
@@ -23209,7 +23228,10 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "value": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           }
         },
         "required": [
@@ -25236,7 +25258,10 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {
               "plugOptions": {
-                "type": "object",
+                "type": [
+                  "object",
+                  "array"
+                ],
                 "description": "The options of the plug rule. The rule gets its `defaults` for each option that this object does not give."
               },
               "ways": {
@@ -25350,7 +25375,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "effects": {
         "reads": [],
@@ -28446,9 +28474,6 @@ export const manifest: ExportsManifest = {
             "type": "number"
           }
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -28703,7 +28728,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "facts",
-          "base",
           "rule",
           "cap"
         ],
@@ -29694,8 +29718,7 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "sizes",
-          "scale",
-          "previous"
+          "scale"
         ],
         "additionalProperties": false
       },
@@ -36282,7 +36305,6 @@ export const manifest: ExportsManifest = {
         "required": [
           "spine",
           "member",
-          "route",
           "o"
         ],
         "additionalProperties": false
@@ -43887,7 +43909,10 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "object"
+        "type": [
+          "object",
+          "array"
+        ]
       },
       "effects": {
         "reads": [],
@@ -46631,7 +46656,10 @@ export const manifest: ExportsManifest = {
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {
-                  "type": "object"
+                  "type": [
+                    "object",
+                    "array"
+                  ]
                 },
                 "description": "The options of each strategy, by its name. A strategy without an entry gets its defaults."
               },
@@ -49430,8 +49458,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "geom",
-          "keyA",
-          "keyB",
           "lambda",
           "attributes"
         ],
@@ -55216,8 +55242,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "fireflies",
-      "reason": "input-not-json",
-      "detail": "router: an object with the method run"
+      "reason": "overlay",
+      "detail": "It takes strategies in its options, and each strategy is an object with the method run. The procedure highways.route takes the key of the whole strategy."
     },
     {
       "name": "firstLines",
@@ -55251,8 +55277,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "groupRun",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
+      "reason": "overlay",
+      "detail": "It takes strategies, objects with the method run."
     },
     {
       "name": "groupSettings",
@@ -55266,8 +55292,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "highwayEdits",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
+      "reason": "overlay",
+      "detail": "It takes strategies, objects with the method run."
     },
     {
       "name": "highwayMoves",
@@ -55446,8 +55472,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "repairStrategy",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
+      "reason": "overlay",
+      "detail": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
     },
     {
       "name": "repairVariant",
@@ -55486,8 +55512,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "routeProbe",
-      "reason": "input-not-json",
-      "detail": "router: an object with the method run"
+      "reason": "overlay",
+      "detail": "It takes an entry of the benchmark with a router, an object with the method run. A benchmark needs a quiet host, so it is not a call of a procedure."
     },
     {
       "name": "routerEntries",
@@ -55571,8 +55597,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "stableOrderStrategy",
-      "reason": "input-not-json",
-      "detail": "strategy: an object with the method run"
+      "reason": "overlay",
+      "detail": "It takes a strategy or its definition, an object with the method run, and it gives a strategy."
     },
     {
       "name": "stepRouterStrategy",
@@ -55586,8 +55612,8 @@ export const manifest: ExportsManifest = {
     },
     {
       "name": "strategyKey",
-      "reason": "input-not-json",
-      "detail": "router: an object with the method run"
+      "reason": "overlay",
+      "detail": "It takes strategies, objects with the method run."
     },
     {
       "name": "strategyOfKey",

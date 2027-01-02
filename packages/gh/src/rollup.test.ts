@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { effectiveRollupState, newestState, rollupState, type RollupContext, type StateRollup } from "./checks.js";
+import { checkVerdict, effectiveRollupState, newestState, rollupState, type RollupContext, type StateRollup } from "./checks.js";
 import { extractRollupPage, readRollup, readRollupState, rollupPageRequest, type GraphqlRequest } from "./rollup.js";
 
 const SEED = seedOf("gh rollup pages");
@@ -20,7 +20,8 @@ function github(state: string, checks: readonly RollupContext[], size = 100, ans
   const sent: GraphqlRequest[] = [];
   const send = async (request: GraphqlRequest): Promise<unknown> => {
     sent.push(request);
-    const from = Number(request.variables["after"] ?? 0);
+    // GitHub gives the first page to a query that does not use the cursor
+    const from = request.query.includes("(first: 100, after: $after)") ? Number(request.variables["after"] ?? 0) : 0;
     const nodes = checks.slice(from, from + size);
     const hasNextPage = from + size < checks.length;
     return answerOf(body({ state, contexts: { totalCount: checks.length, pageInfo: { hasNextPage, endCursor: nodes.length === 0 ? null : String(from + nodes.length) }, nodes } }), sent.length);
@@ -76,6 +77,37 @@ describe("the rollup of a commit with more than 100 checks", () => {
       }),
       { seed: SEED, numRuns: 500 },
     );
+  });
+});
+
+describe("the words of GitHub for a check", () => {
+  // These are all the values of the enumerations CheckConclusionState, CheckStatusState and StatusState of the GraphQL schema of GitHub.
+  const CONCLUSIONS = { SUCCESS: "SUCCESS", NEUTRAL: "SUCCESS", SKIPPED: "SUCCESS", FAILURE: "FAILURE", CANCELLED: "FAILURE", TIMED_OUT: "FAILURE", STARTUP_FAILURE: "FAILURE", ACTION_REQUIRED: "FAILURE", STALE: "FAILURE" } as const;
+  const STATUSES = ["QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED"] as const;
+  const STATES = { SUCCESS: "SUCCESS", FAILURE: "FAILURE", ERROR: "FAILURE", PENDING: "PENDING", EXPECTED: "PENDING" } as const;
+  const VERDICT = { SUCCESS: "passed", FAILURE: "failed", PENDING: "pending" } as const;
+  const startedAt = "2026-12-05T10:00:00Z";
+
+  it.each(Object.entries(CONCLUSIONS))("reads the conclusion %s as %s, in the two rules", (conclusion, state) => {
+    expect(newestState([{ name: "a", conclusion, startedAt }]).state).toBe(state);
+    expect(checkVerdict([{ __typename: "CheckRun", name: "a", status: "COMPLETED", conclusion, startedAt }]).verdict).toBe(VERDICT[state]);
+  });
+
+  it.each(STATUSES)("reads the status %s as open, in the two rules", (status) => {
+    expect(newestState([{ name: "a", conclusion: null, startedAt }]).state).toBe("PENDING");
+    expect(checkVerdict([{ __typename: "CheckRun", name: "a", status, conclusion: "", startedAt }]).verdict).toBe("pending");
+  });
+
+  it.each(Object.entries(STATES))("reads the commit status %s as %s, in the two rules", (word, state) => {
+    expect(newestState([{ context: "ci/a", state: word, createdAt: startedAt }]).state).toBe(state);
+    expect(checkVerdict([{ __typename: "StatusContext", context: "ci/a", state: word, startedAt }]).verdict).toBe(VERDICT[state]);
+  });
+
+  it("takes the newest of two commit statuses of one context, in each order", () => {
+    const old = { context: "ci/a", state: "FAILURE", createdAt: "2026-12-05T10:00:00Z" };
+    const late = { context: "ci/a", state: "SUCCESS", createdAt: "2026-12-05T11:00:00Z" };
+    for (const list of [[old, late], [late, old]]) expect(newestState(list)).toEqual({ state: "SUCCESS", failed: [] });
+    expect(newestState([{ ...late, state: "ERROR" }, { ...old, state: "SUCCESS" }, { ...old, context: "ci/b", state: "SUCCESS" }])).toEqual({ state: "FAILURE", failed: ["ci/a"] });
   });
 });
 

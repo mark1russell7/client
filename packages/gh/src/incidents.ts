@@ -11,7 +11,6 @@
 
 import { fieldOf, isRecord, textOf } from "@mark1russell7/optional/read";
 import { logs, metrics, SeverityNumber } from "@opentelemetry/api";
-import { httpRequest } from "@procedures/http";
 
 /** The scope name of the metric and the records of `readIncidents`. */
 export const INCIDENTS_SCOPE = "@procedures/gh";
@@ -121,7 +120,7 @@ export type IncidentSource = readonly Incident[] | (() => Promise<readonly Incid
 export function incidentLookup(source: IncidentSource, rule: IncidentRule = INCIDENT_RULE): (at: number) => Promise<Incident | undefined> {
   let known: Promise<readonly Incident[] | undefined> | undefined;
   return async (at) => {
-    known ??= typeof source !== "function" ? Promise.resolve(source) : source().catch((error: unknown) => {
+    known ??= typeof source !== "function" ? Promise.resolve(source) : (async () => source())().catch((error: unknown) => {
       record(error instanceof Error ? error.name : "unknown");
       return undefined;
     });
@@ -129,8 +128,12 @@ export function incidentLookup(source: IncidentSource, rule: IncidentRule = INCI
   };
 }
 
-/** The default send: `httpRequest` of `@procedures/http`, with its host policy, a limit of the size and a time limit of 8 seconds. */
+/**
+ * The default send: `httpRequest` of `@procedures/http`, with its host policy, a limit of the size and a time limit of 8 seconds. The first
+ * send loads that package, so the other functions of this module cost no load of it.
+ */
 export const httpIncidentsSend: IncidentsSend = async ({ method, url }, signal) => {
+  const { httpRequest } = await import("@procedures/http");
   const { status, body } = await httpRequest({ method, url, responseType: "json", timeoutMs: SEND_LIMIT_MS }, { signal });
   return { status, body };
 };

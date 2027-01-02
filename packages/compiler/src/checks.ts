@@ -1,7 +1,8 @@
 /**
  * The checks pass: the problems of each call before the first call starts.
  *
- * - An unknown path, or a path that the host does not expose.
+ * - An unknown path, a path that the host does not expose, or a procedure that has no handler.
+ * - A call that starts before the step that defines its procedure.
  * - A call that the capability refuses (`capabilityRefusal()` of the client, with the declared
  *   effects of the manifest), and a call whose program the compiler cannot see under a capability
  *   that limits the effects (fail closed).
@@ -11,9 +12,9 @@
  * nested call of a data-driven procedure. So the pass examines each call of the IR.
  */
 
-import { capabilityRefusal, type AnyProcedure, type Capability, type Effects, type ProcedurePath } from "@procedures/client/browser";
+import { capabilityRefusal, pathToKey, type AnyProcedure, type Capability, type Effects, type ProcedurePath } from "@procedures/client/browser";
 import { isCallLike, type IRNode, walk } from "./ir.js";
-import { isStringPath, type ProcedureFacts } from "./facts.js";
+import { isStringPath, type Definition, type ProcedureFacts } from "./facts.js";
 import { isUnknown, toEffects, type EffectsAnalysis } from "./effects.js";
 import { checkShape, shapeOf, withExtra } from "./schema.js";
 import type { Diagnostic } from "./diagnostics.js";
@@ -24,7 +25,7 @@ export interface CheckPassOptions {
 }
 
 /** A capability without its deadline: the static check does not know the time of the run. */
-function withoutDeadline(capability: Capability<unknown> | undefined): Capability<unknown> | undefined {
+export function withoutDeadline(capability: Capability<unknown> | undefined): Capability<unknown> | undefined {
   if (!capability || capability.deadline === undefined) return capability;
   const { deadline: _deadline, ...rest } = capability;
   return rest;
@@ -83,10 +84,24 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
         pointer: node.pointer,
       });
     }
+    if (!entry.hasHandler) {
+      diagnostics.push({
+        severity: "error",
+        code: "no-handler",
+        message: `The procedure ${node.key} has no handler on this host, so the call fails.`,
+        pointer: node.pointer,
+      });
+    }
     if (capability) {
       const refusal = capabilityRefusal(asProcedure(path, entry.effects), capability);
       if (refusal) {
-        diagnostics.push({ severity: "error", code: "capability-refused", message: `The capability refuses this call (${refusal.reason}): ${refusal.message}.`, pointer: node.pointer });
+        diagnostics.push({
+          severity: "error",
+          code: "capability-refused",
+          message: `The capability refuses this call (${refusal.reason}): ${refusal.message}.`,
+          pointer: node.pointer,
+          reason: refusal.reason,
+        });
       }
     }
     if (node.kind === "call" || node.kind === "dynamic") {
@@ -99,6 +114,7 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
             ? `${node.key} runs a program that the compiler cannot see, and the capability limits the effects. The check fails closed: run program.check on a host that can see the program.`
             : `${node.key} runs a program that the compiler cannot see, so the effects of the program are not known.`,
           pointer: node.pointer,
+          reason: "effects-undeclared",
         });
       } else if (runs && capability) {
         const refusal = capabilityRefusal(asProcedure(path, toEffects(runs.may)), capability);
@@ -108,6 +124,7 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
             code: "capability-refused",
             message: `The capability refuses a call that ${node.key} runs (${refusal.reason}): ${refusal.message.replace(node.key, () => `the program of ${node.key}`)}.`,
             pointer: node.pointer,
+            reason: refusal.reason,
           });
         }
       }
@@ -122,6 +139,48 @@ export function checkCalls(root: IRNode, facts: ProcedureFacts, effects: Effects
         }
       }
     }
+  };
+  walk(root, visit);
+  return diagnostics;
+}
+
+/** This function calls `visit` for each call of a tree, also for the call that `client.eval` starts. */
+function eachCall(root: IRNode, visit: (node: IRNode & { readonly path: ProcedurePath }) => void): void {
+  walk(root, (node) => {
+    if (!isCallLike(node)) return;
+    visit(node);
+    if (node.kind === "dynamic" && node.model) eachCall(node.model, visit);
+  });
+}
+
+/**
+ * This function finds each call of a chain step whose procedure only a later step of the same chain
+ * defines. The steps of a chain run in order, so the procedure does not exist when the call starts.
+ * `host` has the facts without the definitions of the program.
+ */
+export function checkDefinitionOrder(root: IRNode, host: ProcedureFacts, definitions: ReadonlyMap<string, Definition>): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  if (definitions.size === 0) return diagnostics;
+  const inside = (place: string, pointer: string): boolean => place.startsWith(`${pointer}/`);
+  const visit = (node: IRNode): void => {
+    if (node.kind === "dynamic" && node.model) walk(node.model, visit);
+    if (node.kind !== "chain") return;
+    node.steps.forEach((step, index) => {
+      const later = node.steps.slice(index + 1);
+      eachCall(step.node, (call) => {
+        if (!isStringPath(call.path) || host.entry(call.path)) return;
+        const definition = definitions.get(pathToKey(call.path));
+        if (!definition) return;
+        const places = definition.places ?? [definition.pointer];
+        if (!places.every((place) => later.some((other) => inside(place, other.pointer)))) return;
+        diagnostics.push({
+          severity: "error",
+          code: "use-before-definition",
+          message: `The call of ${pathToKey(call.path)} starts before the step that defines it: the definition at ${places[0]} comes later in the same chain.`,
+          pointer: call.pointer,
+        });
+      });
+    });
   };
   walk(root, visit);
   return diagnostics;

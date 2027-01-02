@@ -1,4 +1,4 @@
-// The root registers nothing: import "<package>/register", or give the module to createRegistry()
+// The root registers nothing: give createMediaModule() to createRegistry()
 export * from "./module.js";
 export * from "./types.js";
 
@@ -52,6 +52,7 @@ export {
   type MediaRefIssueCode,
   type MediaRefValue,
 } from "./reference.js";
+export { readAllMedia, readMediaFile } from "./media-bytes.js";
 export { MAX_TEXT_FILE_BYTES, storedText, type FileText, type FileTextRead, type MediaTexts } from "./media-text.js";
 export { holderOf, readMediaRef, readMediaRefText, type MediaHolder, type MediaHolders, type MediaRefHost } from "./ref-read.js";
 export {
@@ -74,6 +75,7 @@ export {
 export {
   createOwnerToken,
   isMediaName,
+  isMediaStoreError,
   isOwnerToken,
   MAX_READ_BYTES,
   MediaStoreError,
@@ -83,6 +85,7 @@ export {
   type MediaChunkResult,
   type MediaDropResult,
   type MediaFileStatus,
+  type MediaPutOptions,
   type MediaPutResult,
   type MediaReadResult,
   type MediaStatusResult,

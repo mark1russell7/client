@@ -12,7 +12,8 @@
 
 import { Readable } from "node:stream";
 import { HttpError } from "./errors.js";
-import { exchange } from "./exchange.js";
+import { exchange, type Exchange } from "./exchange.js";
+import { untilAborted } from "./faults.js";
 import { createHostPolicy } from "./policy.js";
 import { CallScope } from "./scope.js";
 
@@ -22,9 +23,6 @@ const EACH_HOST = createHostPolicy({ allow: ["0.0.0.0/0", "::/0"], loopbackWaitM
 /** The most redirects that the global `fetch` follows. */
 const MAX_REDIRECTS = 20;
 
-/** A dead host: the limit of the connection is the one of the global `fetch`, and the keep-alive finds a host that goes away. */
-const CHECKS = { connectTimeoutMs: 10_000, keepAliveMs: 30_000 };
-
 /** The statuses whose response has no body. The `Response` constructor refuses a body for them. */
 const NO_BODY: ReadonlySet<number> = new Set([204, 205, 304]);
 
@@ -33,6 +31,26 @@ function networkErrorOf(error: unknown): unknown {
   const first = error instanceof HttpError && error.cause !== undefined ? error.cause : error;
   for (let at = first; at instanceof Error; at = at.cause) if ("code" in at) return at;
   return first;
+}
+
+/** This registry closes the connection of a body that nobody can read any more, as the global `fetch` does. */
+const UNREAD = new FinalizationRegistry<Exchange>((opened) => opened.close());
+
+/** The bytes of the body of a request. The abort of the signal ends the wait for a part, and stops the source of the body. */
+async function sentBody(body: ReadableStream<Uint8Array>, signal: AbortSignal | undefined): Promise<Buffer> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  try {
+    for (;;) {
+      const { done, value } = await untilAborted(reader.read(), signal);
+      if (done) return Buffer.concat(chunks);
+      chunks.push(value);
+    }
+  } catch (error) {
+    // The source can fail to stop, or stop late: the caller does not wait for it
+    void reader.cancel(error).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** The body as a web stream. When the signal aborts in the middle of it, the read fails with the reason of the signal. */
@@ -62,17 +80,18 @@ export const longFetch: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
   // The signal of the caller, not the one of the request: a garbage collection of the request can end its link to the caller
   const signal = (init?.signal === undefined && input instanceof Request ? input.signal : init?.signal) ?? undefined;
-  const body = request.body === null ? undefined : Buffer.from(await request.arrayBuffer());
   const scope = new CallScope(["fetch"], { signal }, {});
   const headers = { "accept-encoding": "gzip, deflate, br", ...Object.fromEntries(request.headers) };
   try {
-    const opened = await exchange({ url: new URL(request.url), method: request.method, headers, body, redirect: request.redirect, maxRedirects: MAX_REDIRECTS, checks: CHECKS }, EACH_HOST, scope);
+    const body = request.body === null ? undefined : await sentBody(request.body, signal);
+    const opened = await exchange({ url: new URL(request.url), method: request.method, headers, body, redirect: request.redirect, maxRedirects: MAX_REDIRECTS }, EACH_HOST, scope);
     const { response } = opened;
     response.once("close", () => scope.dispose());
     const status = response.statusCode ?? 0;
     try {
-      const answer = NO_BODY.has(status) ? null : webBody(opened.body, signal);
+      const answer = request.method === "HEAD" || NO_BODY.has(status) ? null : webBody(opened.body, signal);
       if (answer === null) opened.close();
+      else UNREAD.register(answer, opened);
       const lists = Object.entries(response.headersDistinct).flatMap(([name, values]) => (values ?? []).map((value): [string, string] => [name, value]));
       const result = new Response(answer, { status, statusText: response.statusMessage ?? "", headers: lists });
       // The constructor cannot set these two fields

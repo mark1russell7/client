@@ -30,8 +30,14 @@ export interface TestLogOptions {
   readonly patterns?: readonly RegExp[] | undefined;
 }
 
-/** A file line of vitest: the folder of the package, the mark, the project, the file, the count of the tests and the time. */
-const VITEST_LINE = /^(?:(\S+) \S+: ?)?\s*([✓❯×])\s+(?:\S+\s+)?(\S+\.(?:test|spec)\.[cm]?[jt]sx?)\s+\((\d+) tests?[^)]*\)\s+([\d.]+)\s*(ms|s)\b/;
+/**
+ * A file line of vitest: the folder of the package, the mark, the project, the file, the count of the tests and the time.
+ *
+ * A path can have a space, so the path goes on to the count of the tests. Vitest writes the project as `|name|`, or as a badge with a space
+ * on each side. A single word with no slash before the path is a project also, and so is the name of a package with a scope.
+ */
+const VITEST_LINE =
+  /^(?:(\S+) \S+: ?)?\s*([✓❯×])(?: {2,}\S.{0,100}? {2,}|\s+\|[^|]{1,100}\|\s+|\s+(?:@\S+|[^\s/]+)\s+|\s+)(\S.*?\.(?:test|spec)\.[cm]?[jt]sx?)\s+\((\d+) tests?[^)]*\)\s+(?:(\d+)m\s*)?(\d+(?:\.\d+)?)\s*(ms|s)\b/;
 
 const rounded = (seconds: number): number => Math.round(seconds * 1000) / 1000;
 
@@ -40,8 +46,8 @@ export function testFileOfLine(line: string, { patterns = [] }: TestLogOptions =
   const text = logLineText(line);
   const vitest = VITEST_LINE.exec(text);
   if (vitest) {
-    const [, folder, mark, name = "", tests, value, unit] = vitest;
-    return { file: folder === undefined ? name : `${folder}/${name}`, seconds: rounded(Number(value) / (unit === "ms" ? 1000 : 1)), tests: Number(tests), failed: mark !== "✓" };
+    const [, folder, mark, name = "", tests, minutes = "0", value, unit] = vitest;
+    return { file: folder === undefined ? name : `${folder}/${name}`, seconds: rounded(Number(minutes) * 60 + Number(value) / (unit === "ms" ? 1000 : 1)), tests: Number(tests), failed: mark !== "✓" };
   }
   for (const pattern of patterns) {
     pattern.lastIndex = 0;

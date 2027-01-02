@@ -416,7 +416,7 @@ export const manifest: ExportsManifest = {
     {
       "name": "nodeMongo",
       "reason": "output-not-json",
-      "detail": "Promise"
+      "detail": "an object with the method connect"
     },
     {
       "name": "unwatched",

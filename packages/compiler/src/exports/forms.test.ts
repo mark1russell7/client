@@ -7,23 +7,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { Client, ProcedureRegistry, registerModules } from "@procedures/client/browser";
+import { invokeProcedure, type Client } from "@procedures/client/browser";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { generateExportsManifest } from "../generate.js";
-import { MAX_ITERATED_ITEMS } from "./codecs.js";
+import { MAX_ITERATED_ITEMS, errorSchema } from "./codecs.js";
 import { ERROR_FIELDS, jsonValue } from "./json.js";
 import { exportsModule } from "./load.js";
 import { CODEC_KEYWORD, type ExportProcedure, type ExportsManifest } from "./types.js";
 import type { ExportsOverlay } from "./generate.js";
-import { stubTransport } from "../../test/harness.js";
+import { GENERATE_TIMEOUT, PURE, clientOf as clientWith, manifestOfProcedures } from "../../test/exports/package.js";
 import * as forms from "../../test/exports/forms-implementation.js";
 
 const declarations = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "test", "exports", "forms.d.ts");
-const PURE = { reads: [], writes: [] };
-/**
- * The time limit of a test that starts a TypeScript program. With coverage on a busy CI runner, one start took more
- * than the default of vitest (5 s). A hang still fails at this limit.
- */
-const PROGRAM_TIMEOUT_MS = 30_000;
 
 function manifestWith(functions: NonNullable<ExportsOverlay["functions"]>): ExportsManifest {
   return generateExportsManifest({ declarations, package: "forms", namespace: ["forms"], overlay: { effects: PURE, functions } });
@@ -33,11 +28,7 @@ const manifest = manifestWith({ faultOf: { errors: ["error"] }, size: { signatur
 /** The manifest of an overlay that names no function. Each manifest starts a TypeScript program, so a test makes one at most. */
 const bare = manifestWith({});
 
-function clientOf(of: ExportsManifest): Client {
-  const registry = new ProcedureRegistry();
-  registerModules(registry, [exportsModule(of, forms)]);
-  return new Client({ transport: stubTransport }).useRegistry(registry);
-}
+const clientOf = (of: ExportsManifest): Client => clientWith(of, forms);
 
 const client = clientOf(manifest);
 
@@ -79,12 +70,19 @@ describe("an error", () => {
 
   it("keeps its fields over a call and back", async () => {
     const field = fc.oneof(fc.string(), fc.integer());
-    const record = fc.record({ name: fc.string(), message: fc.string(), code: field, errno: field }, { requiredKeys: ["name", "message"] });
+    const record = fc.record({ name: fc.string(), message: fc.string(), code: field, errno: field, errcode: fc.integer() }, { requiredKeys: ["name", "message"] });
+    // The loader makes an Error of the JSON form, and the output is the JSON form of that Error
+    const echo = exportsModule(manifestOfProcedures([{ name: "echo", params: ["error"], input: { type: "object", properties: { error: errorSchema() }, required: ["error"] }, output: errorSchema() }]), {
+      echo: (error: unknown) => {
+        if (!(error instanceof Error)) throw new TypeError("The function got no Error");
+        return error;
+      },
+    }).procedures[0]!;
     await fc.assert(
-      fc.property(record, ({ name, message, ...codes }) => {
-        const error = Object.assign(new Error(message), { name }, codes);
-        expect(jsonValue(error)).toEqual({ name, message, ...codes });
+      fc.asyncProperty(record, async (error) => {
+        expect(await invokeProcedure(echo, { error })).toMatchObject({ value: error });
       }),
+      { seed: seedOf("the fields of an error"), numRuns: 200 },
     );
     expect(ERROR_FIELDS).toEqual(["code", "errno", "errcode"]);
   });
@@ -99,11 +97,11 @@ describe("an error", () => {
 
   it("needs a parameter that the function has in the overlay", () => {
     expect(() => manifestWith({ faultOf: { errors: ["gone"] } })).toThrow(/gone/);
-  }, PROGRAM_TIMEOUT_MS);
+  }, GENERATE_TIMEOUT);
 
   it("needs a parameter of the type unknown in the overlay", () => {
     expect(() => manifestWith({ size: { signature: 1, errors: ["value"] } })).toThrow(/value/);
-  }, PROGRAM_TIMEOUT_MS);
+  }, GENERATE_TIMEOUT);
 });
 
 describe("a lazy sequence", () => {
@@ -164,7 +162,7 @@ describe("one signature of an overload", () => {
 
   it("is an error for an index of no signature", () => {
     expect(() => manifestWith({ size: { signature: 2 } })).toThrow(/size/);
-  }, PROGRAM_TIMEOUT_MS);
+  }, GENERATE_TIMEOUT);
 });
 
 describe("a key of an object", () => {

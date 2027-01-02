@@ -116,8 +116,10 @@ describe("media.text", () => {
 describe("the bytes for a text", () => {
   it("come in parts of at most 4 MiB, in their order", async () => {
     const bytes = Uint8Array.from({ length: MAX_READ_BYTES + 3 }, (_, i) => i % 251);
-    const lengths: (number | undefined)[] = [];
-    const store = { read: async (id: string, offset = 0, length?: number) => (lengths.push(length), { id, size: bytes.length, offset, bytes: bytes.slice(offset, offset + (length ?? 0)) }) };
+    const lengths: number[] = [];
+    const store = {
+      read: async (id: string, offset = 0, length = Math.min(bytes.length - offset, MAX_READ_BYTES)) => (lengths.push(length), { id, size: bytes.length, offset, bytes: bytes.slice(offset, offset + length) }),
+    };
     let got: Uint8Array | undefined;
     const read: FileTextRead = async (_name, all) => ((got = all), { state: "none", why: "" });
     expect((await storedText(store, { read }, "a", "")).size).toBe(bytes.length);

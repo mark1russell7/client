@@ -171,10 +171,12 @@ export type ExportExemptionReason =
    * has a type that is not JSON.
    */
   | "function-parameter"
-  /** An input is not JSON and has no codec, for example a `Date`, a `WeakMap` or a class instance. */
+  /** An input is not JSON and has no codec, for example a `RegExp`, a `WeakMap` or a class instance. */
   | "input-not-json"
   /** The output is not JSON, for example an object with methods or a record that holds an `Iterable`. */
   | "output-not-json"
+  /** The export is a namespace with functions. The overlay names only the functions of the module itself. */
+  | "namespace"
   /** The function has more than one signature, and the overlay names none of them. */
   | "overload"
   /** The overlay of the package exempts it, with a reason in `detail`. */

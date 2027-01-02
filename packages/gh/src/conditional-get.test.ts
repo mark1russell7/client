@@ -10,6 +10,7 @@ import {
   createConditionalGet,
   floorHolds,
   floorText,
+  laterBudget,
   memoryEtagStore,
   parseCallCounts,
   rateBudgetOf,
@@ -20,6 +21,7 @@ import {
   REST_FLOOR,
   type CallCountRecord,
   type ConditionalGetOptions,
+  type EtagEntry,
   type EtagStore,
   type FetchGet,
   type FetchGetInit,
@@ -93,6 +95,10 @@ describe("conditionalGetRequest", () => {
     expect(plain.headers["user-agent"]).toBe("me");
   });
 
+  it("leaves out a query field with no value", () => {
+    expect(conditionalGetRequest({ path: "search", query: { q: "a", page: undefined }, token: TOKEN }).url).toBe("https://api.github.com/search?q=a");
+  });
+
   it("refuses a base, a path, a token or a header that is not valid, with no token in the text", () => {
     const bad = (input: Partial<Parameters<typeof conditionalGetRequest>[0]>) => () =>
       conditionalGetRequest({ path: "repos/o/r", token: TOKEN, ...input });
@@ -119,6 +125,28 @@ describe("the extractors", () => {
     expect(rateBudgetOf(new Headers(limits(9, { "x-ratelimit-resource": "search", "x-ratelimit-used": "21" })))).toMatchObject({ resource: "search", used: 21 });
     expect(rateBudgetOf(new Headers({ "x-ratelimit-remaining": "12" }))).toBeNull();
     expect(rateBudgetOf(new Headers(limits(1, { "x-ratelimit-limit": "-3" })))).toBeNull();
+  });
+
+  it("refuses the end of a window that is no time, or that is more than one day after now", () => {
+    const end = (reset: number): Headers => new Headers(limits(1, { "x-ratelimit-reset": String(reset) }));
+    expect(rateBudgetOf(end(999_999_999_999_999))).toBeNull();
+    // A time in milliseconds is a valid date of a far year, so only the time of now shows the fault.
+    expect(rateBudgetOf(end(RESET * 1000), START)).toBeNull();
+    expect(rateBudgetOf(end(START / 1000 + 86_400), START)?.remaining).toBe(1);
+    expect(rateBudgetOf(end(START / 1000 + 86_401), START)).toBeNull();
+    const body = (reset: number): unknown => ({ resources: { core: { limit: 5000, remaining: 1, reset } } });
+    expect(rateLimitResources(body(Number.MAX_SAFE_INTEGER))).toEqual({});
+    expect(rateLimitResources(body(RESET * 1000), START)).toEqual({});
+    expect(rateLimitResources(body(RESET), START)).toHaveProperty("core");
+  });
+
+  it("laterBudget keeps the smaller count of one window, and takes a larger count only with a later window", () => {
+    const at = (remaining: number, reset = RESET) => ({ resource: "core", remaining, limit: 5000, used: null, reset });
+    expect(laterBudget(null, at(5)).remaining).toBe(5);
+    expect(laterBudget(at(900), at(1200)).remaining).toBe(900);
+    expect(laterBudget(at(1200), at(900)).remaining).toBe(900);
+    expect(laterBudget(at(900), at(4999, RESET + 3600)).remaining).toBe(4999);
+    expect(laterBudget(at(4999, RESET + 3600), at(900)).remaining).toBe(4999);
   });
 
   it("rateLimitResources reads each valid resource of rate_limit", () => {
@@ -166,6 +194,16 @@ describe("the count records", () => {
     expect(records).toEqual([a, b, c]);
     expect(callsByCaller(records)).toEqual({ "nightly-report": 19, "release-check": 5 });
     expect(callsByCaller(records, "2026-12-05T22:02:00Z", "2026-12-05T22:06:00Z")).toEqual({ "release-check": 5 });
+  });
+
+  it("callsByCaller compares the instants and not their texts, and counts each caller name", () => {
+    const record = (at: string, by: string): CallCountRecord => ({ from: at, at, by, calls: 1, notModified: 0 });
+    // The first instant is in the span, but its text is not. The second one is after the span, but its text is in it.
+    const records = [record("2026-12-05T22:00:00.500Z", "a"), record("2026-12-05T22:30:00-01:00", "b"), record("no time", "c")];
+    expect(callsByCaller(records, "2026-12-05T22:00:00Z", "2026-12-05T23:00:00Z")).toEqual({ a: 1 });
+    expect(() => callsByCaller(records, "no time")).toThrow(RangeError);
+    const odd = callsByCaller([record("2026-12-05T22:00:00Z", "constructor"), record("2026-12-05T22:00:00Z", "__proto__")]);
+    expect(Object.entries(odd)).toEqual([["constructor", 1], ["__proto__", 1]]);
   });
 });
 
@@ -308,6 +346,110 @@ describe("createConditionalGet", () => {
     const d = client(fakeFetch([answer(304)]).fetch, { store: touchy }).c;
     expect(await d.get("a")).toEqual([2]);
     expect(d.stats().notModified).toBe(1);
+  });
+
+  it("marks the stored answer as new after a 304, under the key that it stored", async () => {
+    const calls: string[] = [];
+    const inner = memoryEtagStore();
+    const store: EtagStore = {
+      get: (key) => inner.get(key),
+      set: (key, entry) => { calls.push(`set ${key}`); return inner.set(key, entry); },
+      touch: (key) => void calls.push(`touch ${key}`),
+    };
+    const { c } = client(fakeFetch([etagged]).fetch, { store });
+    await c.get("a");
+    await c.get("a");
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toBe(calls[0]!.replace("set", "touch"));
+  });
+
+  it("does not use the stored answer of another version of the API", async () => {
+    const store = memoryEtagStore();
+    const { fetch, sent } = fakeFetch([etagged]);
+    await client(fetch, { store, apiVersion: "2022-11-28" }).c.get("a");
+    await client(fetch, { store, apiVersion: "2026-03-10" }).c.get("a");
+    expect(sent[1]!.init.headers["if-none-match"]).toBeUndefined();
+  });
+
+  it("reads again with no ETag when the stored body is damaged, and stores the new answer", async () => {
+    const entries = new Map<string, EtagEntry>();
+    const store: EtagStore = { get: (key) => entries.get(key) ?? { etag: 'W/"x"', text: '{"cut' }, set: (key, entry) => void entries.set(key, entry) };
+    const { fetch, sent } = fakeFetch([etagged]);
+    const { c } = client(fetch, { store });
+    expect(await c.get("a")).toEqual({ url: "https://api.github.com/a" });
+    expect(sent[0]!.init.headers["if-none-match"]).toBeUndefined();
+    await c.get("a");
+    expect(c.stats()).toMatchObject({ calls: 1, notModified: 1 });
+  });
+
+  it("gives a RestGetError when the body stops before its end, and counts the call and its budget", async () => {
+    const cut: FetchGet = async () => ({ status: 200, headers: new Headers(limits(3000)), text: () => Promise.reject(new TypeError("terminated")) });
+    for (const read of ["get", "text"] as const) {
+      const { c } = client(cut);
+      const error: unknown = await c[read]("repos/o/r").catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(RestGetError);
+      expect(error).toMatchObject({ status: 0, message: "The body of the GET of repos/o/r stopped before its end: TypeError." });
+      expect(c.stats()).toMatchObject({ calls: 1, budget: { remaining: 3000 } });
+    }
+    await expect(client(cut).c.budget()).rejects.toBeInstanceOf(RestGetError);
+  });
+
+  it("keeps the smaller budget when an answer comes late, and a hold follows", async () => {
+    const { c } = client(fakeFetch([answer(200, "{}", limits(900)), answer(200, "{}", limits(1200))]).fetch, { floor: 0 });
+    await c.get("a");
+    await c.get("b");
+    expect(c.stats().budget?.remaining).toBe(900);
+    const body = JSON.stringify({ resources: { core: { limit: 5000, remaining: 4800, reset: RESET } } });
+    const { c: d } = client(fakeFetch([answer(200, "{}", limits(1100)), answer(200, body)]).fetch);
+    await d.get("a");
+    // The page of the limits gives more calls than the headers of a real answer in the same window.
+    await expect(d.guard("the batch read", 200)).rejects.toThrow(RestFloorError);
+    expect(await client(fakeFetch([answer(200, body)]).fetch).c.guard("the batch read", 200)).toMatchObject({ remaining: 4800 });
+  });
+
+  it("a wrong end of the window does not stop a read", async () => {
+    const wrong = limits(3, { "x-ratelimit-reset": "999999999999999" });
+    const { c } = client(fakeFetch([answer(200, "{}", wrong)]).fetch);
+    await c.get("a");
+    expect(await c.get("b")).toEqual({});
+    expect(c.stats().budget).toBeNull();
+  });
+
+  it("text keeps no character for 0, and refuses a count that is not a whole number", async () => {
+    const { fetch, sent } = fakeFetch([answer(200, "0123456789")]);
+    const { c } = client(fetch);
+    expect(await c.text("a", { maxChars: 0 })).toBe("");
+    for (const maxChars of [-1, 1.5, Number.NaN]) await expect(c.text("a", { maxChars }), String(maxChars)).rejects.toThrow(RangeError);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("text reads the stream of a body in parts, and get stops at its most characters", async () => {
+    const parts = ["h\u00e9", "llo ", "w\u00f6rld"].join("");
+    const bytes = new TextEncoder().encode(parts.repeat(3));
+    const streamed = (size: number): { fetch: FetchGet; state: { read: number; cancelled: boolean } } => {
+      const state = { read: 0, cancelled: false };
+      const fetch: FetchGet = async () => {
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (state.read >= bytes.length) return controller.close();
+            controller.enqueue(bytes.subarray(state.read, state.read + size));
+            state.read += size;
+          },
+          cancel() { state.cancelled = true; },
+        }, { highWaterMark: 0 });
+        return { status: 200, headers: new Headers(), body, text: () => Promise.reject(new Error("text holds the whole body")) };
+      };
+      return { fetch, state };
+    };
+    // A part of one byte cuts the characters of two bytes.
+    for (const size of [1, 2, 7]) expect(await client(streamed(size).fetch).c.text("log", { maxChars: 7 })).toBe("o w\u00f6rld".slice(-7));
+    const long = streamed(4);
+    const error: unknown = await client(long.fetch, { maxBodyChars: 10 }).c.get("big").catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: "RestGetError", message: "The answer 200 to the GET of big has more than 10 characters." });
+    expect(long.state.cancelled).toBe(true);
+    await expect(client(fakeFetch([answer(200, "[1,2,3]")]).fetch, { maxBodyChars: 6 }).c.get("a")).rejects.toThrow(/more than 6/);
+    expect(await client(fakeFetch([answer(200, "[1,2,3]")]).fetch, { maxBodyChars: 7 }).c.get("a")).toEqual([1, 2, 3]);
+    expect(() => client(long.fetch, { maxBodyChars: 0 })).toThrow(RangeError);
   });
 
   it("text gives the end of a long text and counts the call", async () => {

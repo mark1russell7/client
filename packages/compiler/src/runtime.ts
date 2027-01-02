@@ -9,14 +9,18 @@
 
 import { errorMessage } from "@mark1russell7/text";
 import {
+  conditionTruth,
   createRefScope,
+  getPath,
   isAnyProcedureRef,
   isControlFlowPath,
   isPlainObject,
+  listItems,
   normalizeRef,
   pathToKey,
   prepareRootCall,
   rawInputRule,
+  unknownNameError,
   withScope,
   type AnyProcedureRef,
   type HydrationEvent,
@@ -46,27 +50,12 @@ export interface RuntimeFrame {
   readonly last?: readonly [unknown] | undefined;
 }
 
-/** `getPath()` of the client: the own fields of a value, or undefined. */
-export function get(value: unknown, fields: readonly string[]): unknown {
-  let current = value;
-  for (const field of fields) {
-    if (current && typeof current === "object" && Object.hasOwn(current, field)) {
-      current = (current as Record<string, unknown>)[field];
-    } else {
-      return undefined;
-    }
-  }
-  return current;
-}
+/** The own fields of a value, or undefined. */
+export const get: (value: unknown, fields: readonly string[]) => unknown = getPath;
 
 /** The error of the interpreter for a `$ref` name that no scope has. */
 export function unknownName(text: string): never {
-  // path-check: the `$ref` text of a program: a name and its fields (PROGRAM-FORMAT.md).
-  const name = text.split(".")[0];
-  throw new Error(
-    `Unknown $ref name "${name}" in "${text}": no step, item or input has this name here. ` +
-      `For a literal $ref object, write { "$literal": { "$ref": ... } }.`,
-  );
+  throw unknownNameError(text);
 }
 
 /** This function throws an error with the message of the interpreter. */
@@ -74,23 +63,17 @@ export function fail(message: string): never {
   throw new Error(message);
 }
 
-/** The input of an operand call with the parent context (`cwd`, `node`): `callOperand()` of the client. */
+/** The input of an operand call with the parent context (`cwd`, `node`): `operandContext()` of the client. */
 export function merge(input: unknown, extra: Readonly<Record<string, unknown>>): unknown {
   if (Object.keys(extra).length === 0) return input;
   return { ...(typeof input === "object" && input !== null && !Array.isArray(input) ? input : {}), ...extra };
 }
 
 /** The truth of a condition of `client.conditional`: the `value` field of an object decides. */
-export function truthy(condition: unknown): boolean {
-  if (condition && typeof condition === "object" && "value" in condition) return Boolean((condition as { value: unknown }).value);
-  return Boolean(condition);
-}
+export const truthy: (condition: unknown) => boolean = conditionTruth;
 
 /** The items of `client.map` and `client.reduce`: an array, or the error of the interpreter. */
-export function items(value: unknown): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`items must be an array, got ${value === null ? "null" : typeof value}`);
-  return value;
-}
+export const items: (value: unknown) => unknown[] = listItems;
 
 /** The message of an error, as the control-flow procedures read it. */
 export function message(error: unknown): string {
@@ -102,7 +85,7 @@ export function object(entries: ReadonlyArray<readonly [string, unknown]>): Reco
   return Object.fromEntries(entries);
 }
 
-/** A call that waits for its runner: the call object with its hydrated input (`hydrateRef()`). */
+/** A call that waits for its runner: the call object with its hydrated input (`desugarRef()` of the client). */
 export function deferred(source: Record<string, unknown>, input: unknown): unknown {
   return input === source["input"] ? source : { ...source, input };
 }

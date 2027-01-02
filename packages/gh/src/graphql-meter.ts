@@ -5,16 +5,18 @@
  * `createRestClient`, so it sees the headers of each answer. Its counts stay correct for calls at the same time.
  *
  * - The meter counts each GraphQL request that it sends, for its caller name. The records have the format of the conditional GET client.
- * - Before the first GraphQL request, it reads `GET /rate_limit`. GitHub does not count that read.
+ * - Before the first GraphQL request, it reads `GET /rate_limit`. GitHub does not count that read. A failed read gives a WARN record.
  * - Under the floor, the next GraphQL request throws `GraphqlFloorError` before its call.
  * - Each other request passes through with no count.
  *
  * No record and no error text of this module has the token, the query or the body of an answer.
  */
 
+import { logs, SeverityNumber } from "@opentelemetry/api";
 import {
   COUNT_EVERY_MS,
   floorHolds,
+  laterBudget,
   rateBudgetOf,
   rateLimitResources,
   type CallCountRecord,
@@ -28,6 +30,11 @@ import { httpTransport, type RestExchange, type RestReply, type RestTransport } 
 
 /** The default floor: under 1,000 points left in the window, the meter sends no more GraphQL requests. */
 export const GRAPHQL_FLOOR: number = 1000;
+/** The default time limit of the read of the budget before the first GraphQL request: 30 seconds. */
+export const BUDGET_READ_TIMEOUT_MS: number = 30_000;
+
+/** The scope name of the records of the meter. */
+const SCOPE = "@procedures/gh";
 
 /** This error tells that the floor held back a GraphQL request. The request did not start. */
 export class GraphqlFloorError extends Error {
@@ -51,6 +58,8 @@ export interface GraphqlMeterOptions {
   readonly countEveryMs?: number | undefined;
   /** This function gets each hold of the floor before the error. A host can write it to a file. */
   readonly onHold?: ((hold: FloorHold) => void) | undefined;
+  /** This time is the limit of the read of the budget before the first request, in milliseconds. The default is `BUDGET_READ_TIMEOUT_MS`. */
+  readonly readTimeoutMs?: number | undefined;
   /** This transport sends the exchanges. The default is `httpTransport`. */
   readonly transport?: RestTransport | undefined;
   /** This clock gives the time in milliseconds. The default is `Date.now`. */
@@ -80,9 +89,33 @@ export interface GraphqlMeter {
 const GRAPHQL_PATH = /\/graphql$/;
 
 /** This function gives the budget in the headers of an answer to a GraphQL request, or `null`. */
-function graphqlBudget(reply: RestReply): RateBudget | null {
-  const budget = rateBudgetOf({ get: (name) => header(reply, name) ?? null });
+function graphqlBudget(reply: RestReply, nowMs: number): RateBudget | null {
+  const budget = rateBudgetOf({ get: (name) => header(reply, name) ?? null }, nowMs);
   return budget === null ? null : { ...budget, resource: "graphql" };
+}
+
+/**
+ * This function gives the URL of `rate_limit` for the URL of a GraphQL endpoint. An enterprise server has GraphQL at `/api/graphql`
+ * and its REST endpoints under `/api/v3`.
+ */
+function rateLimitUrl(graphqlUrl: string): string {
+  const url = new URL(graphqlUrl);
+  url.pathname = url.pathname === "/api/graphql" ? "/api/v3/rate_limit" : url.pathname.replace(GRAPHQL_PATH, "/rate_limit");
+  url.search = "";
+  return url.href;
+}
+
+/** This function waits for a promise until the signal ends the wait. Then it throws the reason of the signal. */
+async function withSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted();
+  const end = Promise.withResolvers<never>();
+  const stop = (): void => end.reject(signal.reason);
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    return await Promise.race([promise, end.promise]);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
 }
 
 /**
@@ -97,8 +130,9 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
   if (typeof by !== "string" || by.trim() === "" || /[\r\n]/.test(by)) throw new TypeError("The caller name of a GraphQL meter is not a text on one line.");
   const floor = options.floor ?? GRAPHQL_FLOOR;
   const countEveryMs = options.countEveryMs ?? COUNT_EVERY_MS;
-  for (const [name, value] of [["floor", floor], ["count span", countEveryMs]] as const) {
-    if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`The ${name} of a GraphQL meter is not a whole number of 0 or more.`);
+  const readTimeoutMs = options.readTimeoutMs ?? BUDGET_READ_TIMEOUT_MS;
+  for (const [name, value, least] of [["floor", floor, 0], ["count span", countEveryMs, 0], ["time limit", readTimeoutMs, 1]] as const) {
+    if (!Number.isSafeInteger(value) || value < least) throw new RangeError(`The ${name} of a GraphQL meter is not a whole number of ${least} or more.`);
   }
   const send = options.transport ?? httpTransport;
   const now = options.now ?? Date.now;
@@ -109,10 +143,7 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
   let span = { from: now(), calls: 0 };
 
   const note = (next: RateBudget | null | undefined): void => {
-    if (next === null || next === undefined) return;
-    // Answers of requests at the same time can come in another order. In one window, the budget only gets smaller.
-    if (budget !== null && (next.reset < budget.reset || (next.reset === budget.reset && next.remaining > budget.remaining))) return;
-    budget = next;
+    if (next !== null && next !== undefined) budget = laterBudget(budget, next);
   };
 
   const write = async (): Promise<CallCountRecord | null> => {
@@ -129,16 +160,29 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
     return record;
   };
 
-  const readBudget = async (exchange: RestExchange, signal: AbortSignal): Promise<void> => {
-    const url = new URL(exchange.url);
-    url.pathname = url.pathname.replace(GRAPHQL_PATH, "/rate_limit");
-    url.search = "";
+  /**
+   * This function reads the budget for all the requests that wait for it. Thus it has a time limit of its own, and the signal of one
+   * request does not stop it. With no read of the budget, the first answer of a GraphQL request gives it.
+   */
+  const readBudget = async (exchange: RestExchange): Promise<void> => {
+    let fault: string | undefined;
     try {
-      const reply = await send({ method: "GET", url: url.href, headers: exchange.headers, body: undefined }, signal);
-      if (reply.status === 200) note(rateLimitResources(reply.body)["graphql"]);
-    } catch {
-      // With no read of the budget, the first answer of a GraphQL request gives it.
+      const limit = AbortSignal.timeout(readTimeoutMs);
+      const reply = await withSignal(send({ method: "GET", url: rateLimitUrl(exchange.url), headers: exchange.headers, body: undefined }, limit), limit);
+      const read = rateLimitResources(reply.body, now())["graphql"];
+      if (reply.status !== 200) fault = `HTTP ${reply.status}`;
+      else if (read === undefined) fault = "no graphql resource";
+      else note(read);
+    } catch (error) {
+      fault = error instanceof Error ? error.name : "error";
     }
+    if (fault === undefined) return;
+    logs.getLogger(SCOPE).emit({
+      severityNumber: SeverityNumber.WARN,
+      severityText: "WARN",
+      body: `the first read of the GraphQL budget failed: ${fault}. The floor is off until the first answer.`,
+      attributes: { "error.type": fault },
+    });
   };
 
   const guard = (): void => {
@@ -156,13 +200,13 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
   return {
     async transport(exchange, signal) {
       if (exchange.method !== "POST" || !GRAPHQL_PATH.test(new URL(exchange.url).pathname)) return send(exchange, signal);
-      if (floor > 0) await (firstRead ??= readBudget(exchange, signal));
+      if (floor > 0) await withSignal((firstRead ??= readBudget(exchange)), signal);
       guard();
       calls += 1;
       span.calls += 1;
       try {
         const reply = await send(exchange, signal);
-        note(graphqlBudget(reply));
+        note(graphqlBudget(reply, now()));
         return reply;
       } finally {
         if (options.sink !== undefined && now() - span.from >= countEveryMs) await write();

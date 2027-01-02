@@ -68,6 +68,10 @@ describe("the output fields with no description", () => {
       procedures: [procedure("p", { type: "object", properties: { a: { $ref: "#/$defs/toString" } } })],
     });
     expect(fields).toEqual(["p.a"]);
+    // A definition of the prototype with a description, so the rule decides the result
+    const $defs = Object.create({ Shared: { type: "number", description: "The number." } }) as Record<string, Schema>;
+    const shared = procedure("p", { type: "object", properties: { a: { $ref: "#/$defs/Shared" } } });
+    expect(undescribedOutputFields({ $defs, procedures: [shared] })).toEqual(["p.a"]);
   });
 
   const fieldName = fc.stringMatching(/^[a-z][a-zA-Z0-9]{0,8}$/);

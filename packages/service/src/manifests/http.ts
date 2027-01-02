@@ -494,9 +494,6 @@ export const manifest: ExportsManifest = {
             "type": "string"
           }
         },
-        "required": [
-          "url"
-        ],
         "additionalProperties": false
       },
       "output": {

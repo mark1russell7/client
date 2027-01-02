@@ -1114,9 +1114,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "file",
-          "paths",
-          "ignore"
+          "file"
         ],
         "additionalProperties": false
       },

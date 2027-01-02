@@ -43,7 +43,7 @@ export interface WrapsCliIo {
   readonly load?: WrapsGateLoad | undefined;
 }
 
-/** The one flag of the two commands: the field `package` of their input. With no flag, the folder is the working folder. */
+/** The one flag of the two commands: `--package`, with the folder for the field `dir` of their input. With no flag, the folder is the working folder. */
 const PACKAGE_FIELDS: readonly SchemaFieldInfo[] = extractSchemaFields(WrapsInputSchema)
   .filter((field) => field.name === "package")
   .map((field) => ({ ...field, required: false }));
@@ -112,13 +112,13 @@ export async function runWrapsCli(args: readonly string[], io: WrapsCliIo): Prom
     const client = new Client({ transport: new LocalTransport({ registry }) });
     const method = pathToMethod(["compiler", "wraps", command]);
     if (command === "generate") {
-      const result = await client.call<WrapsInput, WrapsGenerateOutput>(method, { package: dir });
+      const result = await client.call<WrapsInput, WrapsGenerateOutput>(method, { dir });
       for (const entry of result.removed) io.out(`wraps.unwrapped.json: removed the stale entry ${entry}\n`);
       for (const problem of result.problems) io.err(`${problem}\n`);
       io.out(`${result.coverage.procedures} of ${result.coverage.functions} functions have a procedure\n`);
       return result.ok ? 0 : 1;
     }
-    const result = await client.call<WrapsInput, WrapsCheckOutput>(method, { package: dir });
+    const result = await client.call<WrapsInput, WrapsCheckOutput>(method, { dir });
     for (const problem of result.problems) io.err(`${problem}\n`);
     if (result.ok) io.out("The manifest is current, and each function with no procedure names an item.\n");
     return result.ok ? 0 : 1;

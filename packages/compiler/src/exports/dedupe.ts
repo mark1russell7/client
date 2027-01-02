@@ -4,9 +4,9 @@
  * tool schema carries the definitions that it reaches, so each copy costs tokens of context.
  */
 
+import { referenceTo, referredName } from "./definitions.js";
 import type { ExportsJsonSchema } from "./types.js";
 
-const PREFIX = "#/$defs/";
 /** The text that stands for a reference of a definition to itself, so two equal recursive types merge. */
 const SELF = "#self";
 
@@ -63,9 +63,10 @@ export function rewritten(value: unknown, resolve: (name: string) => string, own
   if (value === null || typeof value !== "object") return value;
   const out: Record<string, unknown> = {};
   for (const [key, member] of Object.entries(value)) {
-    if (key === "$ref" && typeof member === "string" && member.startsWith(PREFIX)) {
-      const name = resolve(member.slice(PREFIX.length));
-      out[key] = own !== undefined && name === resolve(own) ? `${PREFIX}${SELF}` : `${PREFIX}${name}`;
+    const referred = key === "$ref" ? referredName(member) : undefined;
+    if (referred !== undefined) {
+      const name = resolve(referred);
+      out[key] = referenceTo(own !== undefined && name === resolve(own) ? SELF : name);
     } else {
       out[key] = rewritten(member, resolve, own);
     }
@@ -73,7 +74,7 @@ export function rewritten(value: unknown, resolve: (name: string) => string, own
   return out;
 }
 
-/** A comparison of two names by code unit, the same on each platform. */
-function compare(a: string, b: string): number {
+/** A comparison of two names by code unit, the same on each platform. Numbers and bigints compare by value. */
+export function compare(a: number | bigint | string, b: number | bigint | string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }

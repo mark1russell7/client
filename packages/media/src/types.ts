@@ -7,12 +7,12 @@
 
 import * as z from "zod";
 import { isMediaId } from "./document.js";
-import { isMediaName, isOwnerToken } from "./media-store.js";
+import { isMediaName, isOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import type { FileText } from "./media-text.js";
 import { isJsonPointer, MAX_REF_NAME } from "./reference.js";
 
-/** The most bytes of one chunk: 4 MiB. Over HTTP, the default limit of a body is 1 MiB, so a client sends 512 KiB or fewer. */
-export const MAX_CHUNK_BYTES: number = 4 * 1024 * 1024;
+/** The most bytes of one chunk: 4 MiB, the limit `MAX_READ_BYTES` of a read. Over HTTP, the default limit of a body is 1 MiB, so a client sends 512 KiB or fewer. */
+export const MAX_CHUNK_BYTES: number = MAX_READ_BYTES;
 
 /** The most characters of the base64 text of one chunk. */
 const MAX_CHUNK_BASE64 = 4 * Math.ceil(MAX_CHUNK_BYTES / 3);
@@ -69,12 +69,15 @@ export interface MediaPutInput {
    * or makes a new token.
    */
   token?: string | undefined;
+  /** True keeps the document that the store has under the name, and makes the store wait for its files again. */
+  keep?: boolean | undefined;
 }
 
 export const MediaPutInputSchema: z.ZodType<MediaPutInput> = z.object({
   name: nameSchema,
   document: z.unknown().describe("The media document: $media, the table of its files, and $data, the record of the app"),
   token: tokenSchema,
+  keep: z.boolean().optional().describe("True keeps the document that the store has under the name, and makes the store wait for its files again. The default is false: the document replaces it"),
 });
 
 /** The output of `media.put`. */

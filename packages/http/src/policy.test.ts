@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { InvocationError } from "@procedures/client";
 import { formatAddress, isLocalName, isPublicAddress, parseAddress, parseRange, rangeHas, specialClass } from "./address.js";
-import { checkHost, createHostPolicy, DEFAULT_HOST_POLICY, HOST_NOT_ALLOWED, isHostNotAllowed, systemResolver, type HostPolicyOptions, type ResolvedAddress } from "./policy.js";
+import { checkHost, createHostPolicy, DEFAULT_HOST_POLICY, HOST_NOT_ALLOWED, hostOf, isHostNotAllowed, portOf, systemResolver, type HostPolicyOptions, type ResolvedAddress } from "./policy.js";
 
 const PATH = ["http", "request"];
 
@@ -173,7 +173,7 @@ describe("checkHost", () => {
       addresses: [{ address: "93.184.216.34", family: 4 }],
     });
     const error = await refusal(checkHost(p, new URL("http://private.test/"), PATH));
-    expect(error.message).toContain("10.0.0.5 is a private address");
+    expect(error.message).toContain("is not allowed: a private address (");
     expect((await refusal(checkHost(p, new URL("http://loop.test/"), PATH))).message).toContain("127.0.0.1 is a loopback address, ::1 is a loopback address");
   });
 
@@ -232,6 +232,8 @@ describe("checkHost", () => {
     const p = policy({}, { "empty.test": [] });
     await expect(checkHost(p, new URL("http://missing.test/"), PATH)).rejects.toThrow("the host missing.test of the URL has no address (ENOTFOUND)");
     await expect(checkHost(p, new URL("http://empty.test/"), PATH)).rejects.toThrow("has no address");
+    await expect(checkHost(p, new URL("http://missing.test/"), PATH)).rejects.toMatchObject({ name: "HttpError", code: "CONNECTION", cause: { code: "ENOTFOUND" } });
+    await expect(checkHost(p, new URL("http://empty.test/"), PATH)).rejects.toMatchObject({ name: "HttpError", code: "CONNECTION" });
   });
 });
 
@@ -242,5 +244,60 @@ describe("systemResolver", () => {
     expect(found.length).toBeGreaterThan(0);
     for (const entry of found) expect([4, 6]).toContain(entry.family);
     expect(found.some((entry) => entry.address === "127.0.0.1" || entry.address === "::1")).toBe(true);
+  });
+});
+
+describe("the forms of an entry of allow", () => {
+  it.each([
+    ["localhost:80", "http://localhost", 80],
+    ["[::1]:80", "http://[::1]", 80],
+    ["10.0.0.0/8:443", "http://10.1.2.3", 443],
+    ["[fd00::/8]:443", "http://[fd12::1]", 443],
+    ["[fd00::]/8:443", "http://[fd12::1]", 443],
+    ["Example.COM.:443", "http://example.com", 443],
+  ])("%s allows its host at its port, and no other port", async (entry, origin, port) => {
+    const p = policy({ allow: [entry], publicHosts: false }, { localhost: ["127.0.0.1"], "example.com": ["93.184.216.34"] });
+    await expect(checkHost(p, new URL(`${origin}:${port}/`), PATH)).resolves.toMatchObject({ port });
+    await refusal(checkHost(p, new URL(`${origin}:${port + 1}/`), PATH));
+  });
+
+  it.each([
+    ["127.1", "http://127.0.0.1"],
+    ["0x7f.0.0.1", "http://127.1"],
+    ["bücher.test", "http://bücher.test"],
+    ["*.bücher.test", "http://a.xn--bcher-kva.test"],
+    ["::1", "http://[::1]"],
+    ["[fd00::/8]", "http://[fd00::1]"],
+    // A bare IPv6 address has no port: the last group is a part of the address
+    ["fd00::80", "http://[fd00::80]"],
+  ])("%s allows the host that the URL parser gives, at each port", async (entry, origin) => {
+    const p = policy({ allow: [entry], publicHosts: false }, { "xn--bcher-kva.test": ["10.0.0.1"], "a.xn--bcher-kva.test": ["10.0.0.1"] });
+    for (const port of [80, 8443]) await expect(checkHost(p, new URL(`${origin}:${port}/`), PATH)).resolves.toMatchObject({ port });
+  });
+
+  it.each(["*.127.1", "*.1.2.3.4", "user@host", "host/path", "host?x", "host#x", "a%41", "[::1", "[fd00::/129]", "fd00::1]:80"])("refuses %j, which names no host", (entry) => {
+    expect(() => createHostPolicy({ allow: [entry] })).toThrow(/allow entry/);
+  });
+});
+
+describe("the refusal of a name", () => {
+  it("tells the class of an internal address, and keeps the address in the cause", async () => {
+    const p = policy({}, { "internal.test": ["10.0.0.5", "10.0.0.6", "fd00::1"] });
+    const error = await refusal(checkHost(p, new URL("http://internal.test/"), PATH));
+    expect(error.message).toContain("is not allowed: a private address, a unique local (private) address (");
+    expect(error.message).not.toMatch(/10\.0\.0|fd00/);
+    expect(String(error.cause)).toContain("10.0.0.5 is a private address, 10.0.0.6 is a private address, fd00::1 is a unique local (private) address");
+  });
+
+  it("keeps the address that the caller gave in the URL", async () => {
+    expect((await refusal(checkHost(DEFAULT_HOST_POLICY, new URL("http://10.0.0.5/"), PATH))).message).toContain("10.0.0.5 is a private address");
+  });
+});
+
+describe("the host and the port of a URL", () => {
+  it("gives the host without brackets, and the default port of the scheme", () => {
+    expect([hostOf(new URL("http://[::1]:8080/")), portOf(new URL("http://[::1]:8080/"))]).toEqual(["::1", 8080]);
+    expect([hostOf(new URL("https://Example.com/")), portOf(new URL("https://example.com/"))]).toEqual(["example.com", 443]);
+    expect(portOf(new URL("http://example.com:80/"))).toBe(80);
   });
 });

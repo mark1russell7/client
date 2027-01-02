@@ -4228,7 +4228,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "rule",
-          "state",
           "now"
         ],
         "additionalProperties": false
@@ -5025,8 +5024,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "name",
-          "spec"
+          "name"
         ],
         "additionalProperties": false
       },
@@ -5120,7 +5118,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "rule",
-          "state",
           "now"
         ],
         "additionalProperties": false
@@ -5251,7 +5248,7 @@ export const manifest: ExportsManifest = {
             "type": "object",
             "properties": {},
             "additionalProperties": false,
-            "description": "The input of consoleLogger: the procedure makes the Logger with consoleLogger() before the call.",
+            "description": "The input of consoleLogger: the procedure makes the Logger with consoleLogger() before the call. It does not take consoleLogger.options.",
             "x-procedures-construct": {
               "function": "consoleLogger",
               "params": []
@@ -5273,6 +5270,9 @@ export const manifest: ExportsManifest = {
       "output": {
         "type": "null"
       },
+      "omitted": [
+        "logger.options"
+      ],
       "effects": {
         "reads": [],
         "writes": [
@@ -5509,8 +5509,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "name",
-          "spec"
+          "name"
         ],
         "additionalProperties": false
       },
@@ -5987,7 +5986,6 @@ export const manifest: ExportsManifest = {
         },
         "required": [
           "rule",
-          "state",
           "now",
           "lease"
         ],
@@ -6130,7 +6128,6 @@ export const manifest: ExportsManifest = {
           }
         },
         "required": [
-          "header",
           "now"
         ],
         "additionalProperties": false
@@ -6333,9 +6330,6 @@ export const manifest: ExportsManifest = {
             "type": "number"
           }
         },
-        "required": [
-          "units"
-        ],
         "additionalProperties": false
       },
       "output": {

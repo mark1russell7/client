@@ -3,6 +3,7 @@
  * the count records, the floor, the budget of answers that come in another order, and the requests that pass through.
  */
 
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { describe, expect, it } from "vitest";
 import type { CallCountRecord, FloorHold } from "./conditional-get.js";
 import { createGraphqlMeter, GRAPHQL_FLOOR, GraphqlFloorError, type GraphqlMeterOptions } from "./graphql-meter.js";
@@ -122,6 +123,52 @@ describe("createGraphqlMeter", () => {
     }
   });
 
+  it("writes a WARN record for a failed read of the budget, with no token and no query", async () => {
+    const cases: [Step, string][] = [
+      [new TypeError("fetch failed"), "TypeError"],
+      [{ status: 502, headers: {}, body: null }, "HTTP 502"],
+      [{ status: 200, headers: {}, body: { resources: {} } }, "no graphql resource"],
+    ];
+    for (const [step, cause] of cases) {
+      const telemetry = captureTelemetry();
+      const unregister = telemetry.register();
+      try {
+        await meterOf(script(step).transport).transport(EXCHANGE, SIGNAL);
+        const records = await telemetry.logRecords();
+        expect(records.map((record) => [record.severityText, record.body]), cause).toEqual([["WARN", `the first read of the GraphQL budget failed: ${cause}. The floor is off until the first answer.`]]);
+        expect(JSON.stringify(records.map((record) => [record.body, record.attributes]))).not.toMatch(/SECRET|viewer/);
+      } finally {
+        unregister();
+        await telemetry.shutdown();
+      }
+    }
+  });
+
+  it("ends only the wait of the request with an aborted signal, and the other request goes on", async () => {
+    let release = (_reply: RestReply): void => undefined;
+    const slow = new Promise<RestReply>((resolve) => { release = resolve; });
+    const signals: AbortSignal[] = [];
+    const fake = script(slow);
+    const meter = meterOf((exchange, signal) => { signals.push(signal); return fake.transport(exchange, signal); });
+    const [one, two] = [new AbortController(), new AbortController()];
+    const first = meter.transport(EXCHANGE, one.signal).catch((e: unknown) => e);
+    const second = meter.transport(EXCHANGE, two.signal);
+    one.abort(new Error("the caller stopped"));
+    expect(await first).toMatchObject({ message: "the caller stopped" });
+    expect(signals[0]!.aborted).toBe(false);
+    release(limits(4000));
+    expect((await second).status).toBe(200);
+    expect(meter.stats()).toMatchObject({ calls: 1, budget: { remaining: 4000 } });
+  });
+
+  it("ends the read of the budget at its own time limit, and then sends the request", async () => {
+    const fake = script(new Promise<RestReply>(() => undefined));
+    const meter = meterOf(fake.transport, { readTimeoutMs: 5 });
+    expect((await meter.transport(EXCHANGE, SIGNAL)).status).toBe(200);
+    expect(fake.paths()).toEqual(["/rate_limit", "/graphql"]);
+    expect(() => meterOf(fake.transport, { readTimeoutMs: 0 })).toThrow(RangeError);
+  });
+
   it("counts a request that gets no answer", async () => {
     const meter = meterOf(script(limits(4000), new Error("no answer")).transport);
     await expect(meter.transport(EXCHANGE, SIGNAL)).rejects.toThrow("no answer");
@@ -152,6 +199,10 @@ describe("createGraphqlMeter", () => {
     const fake = script(limits(4000));
     await meterOf(fake.transport).transport({ ...EXCHANGE, url: "https://github.example/api/v3/graphql" }, SIGNAL);
     expect(fake.sent[0]).toEqual({ method: "GET", url: "https://github.example/api/v3/rate_limit", headers: EXCHANGE.headers, body: undefined });
+    // The GraphQL endpoint of an enterprise server is /api/graphql, and its REST endpoints are under /api/v3.
+    const own = script(limits(4000));
+    await meterOf(own.transport).transport({ ...EXCHANGE, url: "https://github.example/api/graphql" }, SIGNAL);
+    expect(own.sent[0]?.url).toBe("https://github.example/api/v3/rate_limit");
   });
 
   it("writes a record when a span is over, and a failed sink does not stop a request", async () => {

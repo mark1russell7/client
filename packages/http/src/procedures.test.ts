@@ -536,8 +536,8 @@ describe("the time limits and the abort", () => {
     expect(await pending).toMatchObject({ code: "ABORTED" });
   });
 
-  it("fails when a gzip body ends in the middle with a reset", async () => {
-    await expect(call("http.request", { url: `${base}/gzip-reset`, timeoutMs: 10_000 })).rejects.toThrow();
+  it("fails with CONNECTION when a gzip body ends in the middle with a reset", async () => {
+    expect(await failure(call("http.request", { url: `${base}/gzip-reset`, timeoutMs: 10_000 }))).toMatchObject({ name: "HttpError", code: "CONNECTION" });
   });
 
   it("stops at timeoutMs while the DNS does not answer", async () => {
@@ -569,6 +569,15 @@ describe("the time limits and the abort", () => {
     const items = await stream<unknown>("http.ndjson", { url: `${base}/ndjson`, idleTimeoutMs: 100 });
     await new Promise((done) => setTimeout(done, 250));
     expect(await collect(items)).toEqual([{ n: 1 }, { n: 2 }, [3], "four"]);
+  });
+
+  it.each(["ndjson", "sse"])("does not count the time that the reader of http.%s holds its first item as idle time", async (name) => {
+    const items = await stream<unknown>(`http.${name}`, { url: `${base}/${name}/endless`, idleTimeoutMs: 100 });
+    expect((await items.next()).done).toBe(false);
+    await new Promise((done) => setTimeout(done, 250));
+    // More items than the first parts of the body have, so the reader asks the connection again
+    for (let count = 0; count < 40; count += 1) expect((await items.next()).done).toBe(false);
+    await items.return(undefined);
   });
 });
 

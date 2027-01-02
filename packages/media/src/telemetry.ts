@@ -17,6 +17,8 @@
  *   A copy that lost a file or a chunk is a failure with the `error.type` `COPY_BROKEN`. The counts are on the span only.
  * - Each `has(id)` of the store of `./store` is one span `media.has` too, and one point of `procedures.media.duration`. A file that
  *   is not complete has the outcome `refused` and the code `NO_FILE` or `NOT_COMPLETE`. It is an answer, so it is no failure.
+ * - Each `dropDocument()` and `sweep()` of the store is one span `media.drop` or `media.sweep` too, and one point of
+ *   `procedures.media.duration`. The span has the counts of the removed uploads and parts.
  * - A call at the limit of `limitCalls()` is one point of the counter `procedures.media.upload.timeouts`, and a log record of
  *   severity WARN. The upload makes a new try, so it is no failure of the upload.
  * - A journal of open uploads that fails is a log record of severity WARN, because the upload goes on without it.
@@ -30,7 +32,7 @@ import { pathToKey } from "@procedures/client";
 /** The name of the tracer, the meter and the logger of the procedures `media.*`. */
 export const MEDIA_SCOPE = "@procedures/media";
 
-/** The name of the histogram of the durations of the procedures `media.ref.*` and `media.text`, and of the check `media.has` of a host. */
+/** The name of the histogram of the durations of the procedures `media.ref.*` and `media.text`, and of the calls `media.has`, `media.drop` and `media.sweep` of a host. */
 export const MEDIA_DURATION = "procedures.media.duration";
 
 /** The name of the histogram of the durations of the uploads of a client. */
@@ -60,7 +62,7 @@ export const MEDIA_ATTRIBUTES = {
   method: "rpc.method",
   /** The class of the failure: the code or the class of the error. */
   errorType: "error.type",
-  /** The outcome of a call: `ok`, `refused` or `error`. */
+  /** The outcome of a call: `ok`, `refused`, `stopped` or `error`. An upload that its signal stops has `stopped`. */
   outcome: "procedures.media.outcome",
   /** The kind of the holding document, for example `page`. A kind that the host does not know is `_OTHER`. */
   holder: "procedures.media.holder",
@@ -84,7 +86,13 @@ export const MEDIA_ATTRIBUTES = {
   chunks: "procedures.media.chunks",
   /** The count of the files and chunks that a copy lost or that are bad. Only the span has it. */
   problems: "procedures.media.problems",
-  /** The step of the journal or of the shelf of open uploads that failed: `put`, `stored`, `part`, `list` or `remove`. */
+  /** The count of the uploads that a drop or a sweep of the store removed. Only the span has it. */
+  uploads: "procedures.media.uploads",
+  /** The count of the parts of uploads that a drop or a sweep of the store removed. Only the span has it. */
+  parts: "procedures.media.parts",
+  /** The count of the records that a sweep or a journal could not read and removed. Only the span and the log record have it. */
+  damaged: "procedures.media.damaged",
+  /** The step of the journal or of the shelf of open uploads that failed: `put`, `stored`, `part`, `list`, `get` or `remove`. */
   journalStep: "procedures.media.upload.journal_step",
 } as const;
 
@@ -117,7 +125,7 @@ function instrumentsOf(): Instruments {
     found = {
       calls: meter.createHistogram(MEDIA_DURATION, {
         unit: "s",
-        description: "The duration of each call of a procedure media.ref.* or media.text, and of each check media.has of a host. The count gives the rate, and the points with error.type give the errors.",
+        description: "The duration of each call of a procedure media.ref.* or media.text, and of each call media.has, media.drop or media.sweep of a host. The count gives the rate, and the points with error.type give the errors.",
         advice: { explicitBucketBoundaries: [...MEDIA_DURATION_BUCKETS] },
       }),
       uploads: meter.createHistogram(MEDIA_UPLOAD_DURATION, {
@@ -174,8 +182,23 @@ export function errorTypeOf(error: unknown): string {
   return error instanceof Error && error.name !== "" ? error.name : "_OTHER";
 }
 
+/** The error codes that are their own series of a metric: the codes of this package, of the calls and of the operating system. */
+const METRIC_CODES: ReadonlySet<string> = new Set([
+  ...["NOT_OWNER", "NO_DOCUMENT", "NO_UPLOAD", "BAD_DOCUMENT", "BAD_HASH", "BAD_CHUNK", "SIZE_CONFLICT", "NO_FILE", "NOT_COMPLETE", "BAD_RANGE"],
+  ...["TOO_MANY_TRIES", "BAD_BYTES", "NO_BYTES", "BUSY", "COPY_BROKEN"],
+  ...["ABORTED", "CANCELLED", "CONNECTION", "CONNECTION_CLOSED", "FORBIDDEN", "HTTP_STATUS", "INTERNAL_ERROR", "NETWORK_ERROR", "NOT_FOUND", "NO_HANDLER"],
+  ...["BAD_REQUEST", "PAYLOAD_TOO_LARGE", "RATE_LIMITED", "TIMEOUT", "UNAUTHORIZED", "UNAVAILABLE", "VALIDATION_ERROR"],
+]);
+const SYSTEM_CODE = /^E[A-Z0-9]{2,20}$/;
+
+/** This function gives the `error.type` of a point. Another code is `_OTHER`: a caller can put any text in it, and each text makes a new series. */
+function pointErrorType(error: unknown, type: string): string {
+  const fromCode = (error as { code?: unknown } | null | undefined)?.code === type;
+  return !fromCode || METRIC_CODES.has(type) || SYSTEM_CODE.test(type) ? type : "_OTHER";
+}
+
 /** This function records a failed step of the journal of the open uploads, as a log record in the context of the active span. */
-export function noteJournalFailure(step: "put" | "stored" | "part" | "list" | "remove", error: unknown): void {
+export function noteJournalFailure(step: "put" | "stored" | "part" | "list" | "get" | "remove", error: unknown): void {
   const type = errorTypeOf(error);
   logs.getLogger(MEDIA_SCOPE).emit({
     eventName: MEDIA_JOURNAL_EVENT,
@@ -183,6 +206,31 @@ export function noteJournalFailure(step: "put" | "stored" | "part" | "list" | "r
     severityText: "WARN",
     body: `The journal of the open uploads failed at the step ${step}: ${type}`,
     attributes: { [MEDIA_ATTRIBUTES.journalStep]: step, [MEDIA_ATTRIBUTES.errorType]: type },
+    context: context.active(),
+  });
+}
+
+/** This function records an error of the function `onProgress` of a caller. The upload goes on, so the record has the level WARN. */
+export function noteProgressFailure(error: unknown): void {
+  const type = errorTypeOf(error);
+  logs.getLogger(MEDIA_SCOPE).emit({
+    eventName: MEDIA_FAILURE_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: `The function onProgress of an upload failed, and the upload goes on: ${type}`,
+    attributes: { [MEDIA_ATTRIBUTES.method]: "media.upload", [MEDIA_ATTRIBUTES.errorType]: type },
+    context: context.active(),
+  });
+}
+
+/** This function records the open uploads that a journal could not read and removed, as one log record with their count. */
+export function noteUnreadableUploads(count: number): void {
+  logs.getLogger(MEDIA_SCOPE).emit({
+    eventName: MEDIA_JOURNAL_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: `The journal of the open uploads removed ${String(count)} old records that it could not read`,
+    attributes: { [MEDIA_ATTRIBUTES.journalStep]: "list", [MEDIA_ATTRIBUTES.errorType]: "UNREADABLE", [MEDIA_ATTRIBUTES.damaged]: count },
     context: context.active(),
   });
 }
@@ -202,6 +250,8 @@ export interface MediaObserveOptions {
   readonly histogram?: "calls" | "uploads" | "copies";
   /** This function tells if an error is a stop that the caller wanted. A stop has no error status and no log record. */
   readonly stopped?: (error: unknown) => boolean;
+  /** This function gives the attributes of the span at the end of the call, also after an error or a stop. */
+  readonly spanAttributes?: () => Attributes;
 }
 
 /**
@@ -219,16 +269,17 @@ export function observedMediaCall<T>(method: string, attributes: Attributes, run
   const base: Attributes = { [MEDIA_ATTRIBUTES.method]: method, ...attributes };
   return trace.getTracer(MEDIA_SCOPE).startActiveSpan(method, { kind: SpanKind.INTERNAL, attributes: base }, async (span) => {
     let point = base;
-    const fail = (type: string): void => {
-      point = { ...point, [MEDIA_ATTRIBUTES.outcome]: "error", [MEDIA_ATTRIBUTES.errorType]: type };
-      span.setAttributes(point);
+    const fail = (type: string, pointType = type): void => {
+      const failure = { ...point, [MEDIA_ATTRIBUTES.outcome]: "error", [MEDIA_ATTRIBUTES.errorType]: type };
+      point = { ...failure, [MEDIA_ATTRIBUTES.errorType]: pointType };
+      span.setAttributes(failure);
       span.setStatus({ code: SpanStatusCode.ERROR, message: type });
       logs.getLogger(MEDIA_SCOPE).emit({
         eventName: MEDIA_FAILURE_EVENT,
         severityNumber: SeverityNumber.ERROR,
         severityText: "ERROR",
         body: `The procedure ${method} failed: ${type}`,
-        attributes: point,
+        attributes: failure,
         context: context.active(),
       });
     };
@@ -247,9 +298,10 @@ export function observedMediaCall<T>(method: string, attributes: Attributes, run
       }
       const type = errorTypeOf(error);
       span.addEvent("exception", { "exception.type": type });
-      fail(type);
+      fail(type, pointErrorType(error, type));
       throw error;
     } finally {
+      if (options.spanAttributes !== undefined) span.setAttributes(options.spanAttributes());
       span.end();
       instrumentsOf()[options.histogram ?? "calls"].record((now() - started) / 1000, point);
     }

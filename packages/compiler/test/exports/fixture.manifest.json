@@ -569,7 +569,9 @@
         "reads": [
           "handles"
         ],
-        "writes": []
+        "writes": [
+          "handles"
+        ]
       }
     },
     {
@@ -936,7 +938,7 @@
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of deck: the procedure makes the Deck with deck(seed) before the call.",
+            "description": "The input of deck: the procedure makes the Deck with deck(seed) before the call. It does not take deck.cards.",
             "x-procedures-construct": {
               "function": "deck",
               "params": [
@@ -953,6 +955,9 @@
       "output": {
         "type": "number"
       },
+      "omitted": [
+        "deck.cards"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -2014,7 +2019,7 @@
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of die: the procedure makes the Die with die(seed, faces) before the call.",
+            "description": "The input of die: the procedure makes the Die with die(seed, faces) before the call. It does not take die.clock.",
             "x-procedures-construct": {
               "function": "die",
               "params": [
@@ -2029,6 +2034,9 @@
       "output": {
         "type": "number"
       },
+      "omitted": [
+        "die.clock"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -2385,9 +2393,6 @@
             "description": "The value, or null. The generator removes the hyphen of TSDoc."
           }
         },
-        "required": [
-          "value"
-        ],
         "additionalProperties": false
       },
       "output": {
@@ -2542,7 +2547,9 @@
         "reads": [
           "handles"
         ],
-        "writes": []
+        "writes": [
+          "handles"
+        ]
       }
     },
     {
@@ -2590,7 +2597,7 @@
               "seed"
             ],
             "additionalProperties": false,
-            "description": "The input of die: the procedure makes the Die with die(seed, faces) before the call.",
+            "description": "The input of die: the procedure makes the Die with die(seed, faces) before the call. It does not take die.clock.",
             "x-procedures-construct": {
               "function": "die",
               "params": [
@@ -2612,6 +2619,9 @@
           "type": "number"
         }
       },
+      "omitted": [
+        "die.clock"
+      ],
       "effects": {
         "reads": [],
         "writes": []
@@ -2794,7 +2804,7 @@
         "properties": {
           "fn": {
             "type": "object",
-            "description": "One call of a pure procedure, as data, for the function (map: Map<string, number>) => number. It reads each parameter as {\"$ref\": \"<name>\"}: map.",
+            "description": "One call of a pure procedure, as data, for the function (map: Map<string, number>) => number. It reads each parameter as {\"$ref\": \"<name>\"}: map. In JSON, map is a list of entries [key, value].",
             "required": [
               "$proc"
             ],
@@ -3163,7 +3173,7 @@
           },
           "by": {
             "type": "object",
-            "description": "One call of a pure procedure, as data, for the function (value: bigint) => bigint. It reads each parameter as {\"$ref\": \"<name>\"}: value.",
+            "description": "One call of a pure procedure, as data, for the function (value: bigint) => bigint. It reads each parameter as {\"$ref\": \"<name>\"}: value. In JSON, value is a decimal string, and the result is a decimal string.",
             "required": [
               "$proc"
             ],
@@ -3568,7 +3578,10 @@
         "type": "object",
         "properties": {
           "record": {
-            "type": "object"
+            "type": [
+              "object",
+              "array"
+            ]
           },
           "key": {
             "type": "string"
