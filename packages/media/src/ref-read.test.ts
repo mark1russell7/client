@@ -127,11 +127,14 @@ describe("media.ref.read", () => {
     expect(await as("ada")(input)).toEqual({ ok: false, code: "NOT_FOUND" });
   });
 
-  it("gives NOT_FOUND for a file that the store does not have, and NOT_COMPLETE for a file that it waits for", async () => {
+  it("gives the same NOT_FOUND for a file that the store does not have and for a file that another person sends now", async () => {
     const { upload, as } = host();
     expect(await as("ada")(atPage)).toEqual({ ok: false, code: "NOT_FOUND" });
     await upload("later-upload", OTHER, false);
-    expect(await as("ada")({ ...atPage, path: "/blocks/later/props/image" })).toEqual({ ok: false, code: "NOT_COMPLETE" });
+    expect(await as("ada")({ ...atPage, path: "/blocks/later/props/image" })).toEqual({ ok: false, code: "NOT_FOUND" });
+    // The rule of the README: the id in a document that the caller reads is the right to the complete file
+    await upload("other-upload", OTHER);
+    expect(await as("ada")({ ...atPage, path: "/blocks/later/props/image" })).toMatchObject({ ok: true, file: OTHER_ID });
   });
 
   it("reads a range, gives the size with length 0, and refuses a range past the end", async () => {

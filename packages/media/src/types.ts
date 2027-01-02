@@ -297,7 +297,10 @@ export const MediaRefReadInputSchema: z.ZodType<MediaRefReadInput> = z.object({
     .describe("The number of bytes to read, at most 4 MiB. The default is the bytes to the end, at most 4 MiB. 0 gives only the size"),
 });
 
-/** The code of an answer with no bytes. */
+/**
+ * The code of an answer with no bytes. The package does not give `NOT_COMPLETE` any more, because it tells that another
+ * person sends the file. The code stays in the type for one release.
+ */
 export type MediaRefReadCode = "NOT_FOUND" | "NOT_COMPLETE" | "BAD_RANGE";
 
 /** The output of `media.ref.read`. */
@@ -318,7 +321,7 @@ export const MediaRefReadOutputSchema: z.ZodType<MediaRefReadOutput> = z.union([
     ok: z.literal(false),
     code: z
       .enum(["NOT_FOUND", "NOT_COMPLETE", "BAD_RANGE"])
-      .describe("NOT_FOUND: no such document or reference, or no right to the document. NOT_COMPLETE: the store waits for bytes. BAD_RANGE: the range is not in the file"),
+      .describe("NOT_FOUND: no such document or reference, no right to the document, or no complete file. NOT_COMPLETE: no call gives it any more. BAD_RANGE: the range is not in the file"),
   }),
 ]);
 
@@ -386,6 +389,6 @@ export const MediaRefTextOutputSchema: z.ZodType<MediaRefTextOutput> = z.union([
   }),
   z.object({
     ok: z.literal(false),
-    code: z.enum(["NOT_FOUND", "NOT_COMPLETE"]).describe("NOT_FOUND: no such document or reference, or no right to the document. NOT_COMPLETE: the store waits for bytes"),
+    code: z.enum(["NOT_FOUND", "NOT_COMPLETE"]).describe("NOT_FOUND: no such document or reference, no right to the document, or no complete file. NOT_COMPLETE: no call gives it any more"),
   }),
 ]);

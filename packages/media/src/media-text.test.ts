@@ -149,11 +149,11 @@ describe("media.ref.text", () => {
     expect([await ask({}, "cy"), await ask({ kind: "board" }), await ask({ path: "/nothing" }), await ask({ file: "1".repeat(64) }), await ask({ path: "/gone" })]).toEqual([none, none, none, none, none]);
   });
 
-  it("gives NOT_COMPLETE while the store waits for the bytes, and gives each other error to the caller", async () => {
+  it("gives NOT_FOUND while the store waits for the bytes, and gives each other error to the caller", async () => {
     const { call, store } = host({ holders });
     const input = { kind: "page", holder: "p1", path: "/file" };
     await store.putDocument("folder", documentOf(FOLDER));
-    expect(await call("media.ref.text", input)).toEqual({ ok: false, code: "NOT_COMPLETE" });
+    expect(await call("media.ref.text", input)).toEqual({ ok: false, code: "NOT_FOUND" });
     store.read = () => Promise.reject(new MediaStoreError("BAD_RANGE", "a range"));
     const broken = createRegistry(createMediaModule({ store, holders, texts: { read: fileTextReader() } }));
     await expect(invokePath(["media", "ref", "text"], input, { registry: broken, metadata: { person: "ada" } }).then((answer) => outputValue(answer))).rejects.toThrow("a range");

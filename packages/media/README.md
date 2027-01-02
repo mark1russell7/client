@@ -73,11 +73,24 @@ createMediaModule({
 
 - With `holders`, the module has the procedure `media.ref.read` and no `media.read`. A reader gets the bytes of a file only through a document that references the file.
 - `media.ref.read` takes the kind and the id of the document, the JSON Pointer of the reference, and an optional range. The option `file` names the file that the caller expects.
-- Each reason with no bytes gives the one answer `NOT_FOUND`. The reasons are an unknown kind, no document, no right, no reference at the path, another file there, or no file in the store.
-- Thus the answer does not tell if a file or a document exists.
-- A file that the store waits for gives `NOT_COMPLETE`. A range outside the file gives `BAD_RANGE`.
+- Each reason with no bytes gives the one answer `NOT_FOUND`. The reasons are an unknown kind, no document, no right, no reference at the path, another file there, or no complete file in the store.
+- Thus the answer does not tell if a document exists, or if another person sends the file at this time. An app shows the progress of an upload from `media.status`, with the owner token.
+- A range outside the file gives `BAD_RANGE`.
 - `media.ref.read` is a read procedure with the flag `page`, so a page can start it.
 - Each call gives a span `media.ref.read` and a point of the histogram `procedures.media.duration`, with the kind of the document and the outcome. A failure gives a log record with the trace context. No signal holds an id, a path or a byte.
+
+### The right to a file
+
+The rule is this: the id of a file is the right to read the file. The id is the SHA-256 of the bytes, so a person gets it only from a document or from the bytes.
+
+- A caller who reads a document with the id gets the bytes, also when another person sent them.
+- A new document with the id of a stored file gets the file at once, and its owner sends no byte.
+- Thus keep the ids out of logs and public links. A person who lost the right to a page can still use an id from it.
+
+A host with a stronger rule does these two steps:
+
+1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
+2. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`, or when the author can read another document with it.
 
 ## The procedures
 
@@ -150,7 +163,7 @@ The owner token binds each upload to its owner. A name of a document is not a se
 - A wrong or missing token gives `NOT_OWNER`. An unknown name gives the same error, so the answer does not tell if a name exists.
 - The store keeps only the SHA-256 of a token. The compare of two hashes takes the same time for each value.
 - Each owner has its own upload of a file. A bad chunk of one owner drops only the parts of that owner.
-- The first complete upload of a file makes the file for each document that names it.
+- The first complete upload of a file makes the file for each document that names it. With `proof: "bytes"`, each owner sends its own bytes.
 - `media.read` needs no token. The host guards `media.read`, for example with the access rules of its documents.
 - A document of an earlier version has no owner. It takes calls with no token until its next put, which gives it an owner.
 
