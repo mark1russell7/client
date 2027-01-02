@@ -127,6 +127,8 @@ const registry = createRegistry(createProgramModule({ partition, storeFor }));
 | `programs.remove` | Deletes `{ path, expectedVersion? }`. It gives `{ removed, key }`. | It writes `programs`, and it is destructive. |
 
 - Each procedure takes an optional `partition`, which only selects. The resolver gets the context and the requested partition, and it decides.
+- The requested partition is text of the caller. A resolver must check it before it joins it to the tenant, for example against the scopes of that tenant.
+- A partition with a segment `.` or `..` is refused, in the input and in the result of the resolver. Thus `../t2` does not reach the file of another tenant when `storeFor` makes a path from the partition.
 - A `null` result of the resolver refuses the call with `FORBIDDEN`, reason `partition-not-allowed`, as `createCollectionProcedures` does.
 - The function `storeFor` gives the store of a partition. Give the same store for the same partition each time, and a store of its own to each tenant. Thus one tenant does not read the programs of another tenant.
 - `programs.save` checks the record with `checkStoredProgram`, and the program with the check of `procedure.define`. It takes the program as data (the tag `raw-input`), so the save runs nothing of it.

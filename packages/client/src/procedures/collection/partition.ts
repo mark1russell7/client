@@ -22,8 +22,12 @@ import type { ProcedureContext } from "../types.js";
 import type { CollectionStorage } from "./storage.js";
 import { collectionChangeTopic } from "./topic.js";
 
-/** The characters of a partition: letters, digits and `_ . : @ ~ + | / -`, 256 at most. */
-export const PARTITION_PATTERN: RegExp = /^[A-Za-z0-9_.:@~+|/-]{1,256}$/;
+/**
+ * The text of a partition: letters, digits and `_ . : @ ~ + | / -`, 256 at most. A segment between
+ * slashes is not `.` or `..`: a resolver joins the requested partition to the tenant, and a store
+ * can use the partition as a path. There, `t1/../t2` is the partition of another tenant.
+ */
+export const PARTITION_PATTERN: RegExp = /^(?!(?:.*\/)?\.{1,2}(?:\/|$))[A-Za-z0-9_.:@~+|/-]{1,256}$/;
 
 /** The field of an input that asks for a partition. */
 export interface PartitionInput {

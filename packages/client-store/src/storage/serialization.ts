@@ -236,12 +236,25 @@ export async function deserializeProcedures(
 // =============================================================================
 
 /**
+ * This function tells if a module name stays inside the package that its first segments name. A
+ * package without an `exports` field resolves the rest of the name as a URL against its folder.
+ * Thus a `..` segment leaves the package. `%2e`, a backslash and a tab inside the segment give the
+ * same segment in a URL, so they are refused too.
+ */
+function staysInPackage(specifier: string): boolean {
+  // eslint-disable-next-line no-control-regex -- a URL parser drops a tab and a line end
+  if (/[\\%\u0000-\u001f]/.test(specifier)) return false;
+  return specifier.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+/**
  * Create a handler loader using dynamic imports of the allowed modules only.
  *
  * A stored procedure record names the module of its handler, and the storage can be remote
  * (`api`, `hybrid`). So the loader imports only the modules in `allowedModules` (exact package
  * names, or a prefix that ends with "*"), and never a URL or a path (`data:`, `file:`, `node:`,
- * `./x`, `/x`, a drive letter). Before, it imported any module that a record named: a record
+ * `./x`, `/x`, a drive letter). A name under a prefix that can leave its package is refused too
+ * (`express/../../x.mjs`). Before, it imported any module that a record named: a record
  * with `node:child_process` ran a shell command (BUGS-2026-07 M11, deep dive CORE-7, DATA-11).
  *
  * @param allowedModules - Module names the loader may import, such as "@procedures/git"
@@ -263,7 +276,7 @@ export function createDynamicHandlerLoader(allowedModules: readonly string[]): H
       return false;
     }
     return allowedModules.some((entry) =>
-      entry.endsWith("*") ? specifier.startsWith(entry.slice(0, -1)) : specifier === entry
+      entry.endsWith("*") ? staysInPackage(specifier) && specifier.startsWith(entry.slice(0, -1)) : specifier === entry
     );
   };
   return {

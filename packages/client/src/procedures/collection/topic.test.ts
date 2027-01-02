@@ -8,7 +8,7 @@ import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import { collectionChangeTopic, collectionTopicPartition, collectionTopicRule } from "./topic.js";
 import { collectionTopicReads } from "./changes.js";
-import { collectionTopicTarget } from "./partition.js";
+import { PARTITION_PATTERN, collectionTopicTarget } from "./partition.js";
 import type { RepositoryProvider } from "../types.js";
 import { topicMatcher } from "../../events/publisher.js";
 
@@ -32,7 +32,7 @@ const anyPart = fc.oneof(hardString, fc.string({ minLength: 1, maxLength: 24 }),
 /** A name without `.` and `%`, as each collection with partitions had before CLI-42. */
 const plainName = fc.stringMatching(/^[A-Za-z0-9_:@~+|/-]{1,32}$/);
 /** A partition of the characters that `PARTITION_PATTERN` permits. */
-const validPartition = fc.stringMatching(/^[A-Za-z0-9_.:@~+|/-]{1,64}$/);
+const validPartition = fc.stringMatching(/^[A-Za-z0-9_.:@~+|/-]{1,64}$/).filter((text) => PARTITION_PATTERN.test(text));
 
 describe("the topic of a partition (CLI-42)", () => {
   it("keeps the exact topic of each partition of a name without a dot or %", () => {
