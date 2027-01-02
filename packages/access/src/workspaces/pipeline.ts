@@ -330,7 +330,10 @@ export function pipelinePlan(model: WorkspaceModel, pipeline: Pipeline, options:
   return { workspaces: [...added.values()], grants };
 }
 
-/** This function gives a copy of the model with a plan: the new workspaces after the others, and each grant of the plan. */
+/**
+ * This function gives a copy of the model with a plan: the new workspaces after the others, and each grant of the plan.
+ * Each other field of the model stays. A grant that the plan widens has only the fields of the plan, because an approval of less access does not approve more.
+ */
 export function withPipelinePlan(model: WorkspaceModel, plan: PipelinePlan): WorkspaceModel {
   const ids = new Set(model.workspaces.map((workspace) => workspace.id));
   const planned = new Map(plan.grants.map((grant) => [pairKey(grant.from, grant.to), grant] as const));

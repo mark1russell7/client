@@ -155,27 +155,27 @@ applyWorkspaceChange: ./workspaces#applyWorkspaceChange
 approveRecordGrant: ./workspaces#approveRecordGrant
 archiveWorkspace: ./workspaces#archiveWorkspace
 archivedIn: ./workspaces#archivedIn
-archivedWords: ./workspaces#archivedWords
-canAccess: ./workspaces#canAccess
+archivedWords: @procedures/access/workspaces#archivedWords (external)
+canAccess: @procedures/access/workspaces#canAccess (external)
 canAccessRecord: ./workspaces#canAccessRecord
-canFlow: ./workspaces#canFlow
+canFlow: @procedures/access/workspaces#canFlow (external)
 canOnRecord: ./workspaces#canOnRecord
 canRead: @procedures/access/workspaces#canRead (external)
 canReadDoc: @procedures/access/workspaces#canReadDoc (external)
 canReadRecord: ./workspaces#canReadRecord
-canWrite: ./workspaces#canWrite
-canWriteDoc: ./workspaces#canWriteDoc
+canWrite: @procedures/access/workspaces#canWrite (external)
+canWriteDoc: @procedures/access/workspaces#canWriteDoc (external)
 canWriteRecord: ./workspaces#canWriteRecord
 canonicalJoinOf: ./workspaces#canonicalJoinOf
 decideWorkspaceChange: ./workspaces#decideWorkspaceChange
 explainPerson: ./workspaces#explainPerson
 explainRecord: ./workspaces#explainRecord
 exportLineText: ./workspaces#exportLineText
-flowPaths: ./workspaces#flowPaths
-flowTable: ./workspaces#flowTable
+flowPaths: @procedures/access/workspaces#flowPaths (external)
+flowTable: @procedures/access/workspaces#flowTable (external)
 grantApprovalGaps: ./workspaces#grantApprovalGaps
 grantGraph: ./workspaces#grantGraph
-isArchived: ./workspaces#isArchived
+isArchived: @procedures/access/workspaces#isArchived (external)
 isRoleId: ./workspaces#isRoleId
 isSharedWorkspace: ./workspaces#isSharedWorkspace
 linkView: @procedures/access/workspaces#linkView (external)
@@ -189,11 +189,11 @@ pendingJoinProblems: ./workspaces#pendingJoinProblems
 pendingOf: ./workspaces#pendingOf
 pendingProblems: ./workspaces#pendingProblems
 personalOf: ./workspaces#personalOf
-pickWorkspace: ./workspaces#pickWorkspace
+pickWorkspace: @procedures/access/workspaces#pickWorkspace (external)
 planJoinNest: ./workspaces#planJoinNest
 previewRoleChange: ./workspaces#previewRoleChange
 proposeWorkspaceChange: ./workspaces#proposeWorkspaceChange
-reach: ./workspaces#reach
+reach: @procedures/access/workspaces#reach (external)
 readExport: ./workspaces#readExport
 readRecordGrant: ./workspaces#readRecordGrant
 readable: @procedures/access/workspaces#readable (external)
@@ -215,8 +215,8 @@ withPending: ./workspaces#withPending
 withoutHiddenParent: ./workspaces#withoutHiddenParent
 workspaceChangeProblems: ./workspaces#workspaceChangeProblems
 workspaceChangeState: ./workspaces#workspaceChangeState
-writable: ./workspaces#writable
-writeChoices: ./workspaces#writeChoices
+writable: @procedures/access/workspaces#writable (external)
+writeChoices: @procedures/access/workspaces#writeChoices (external)
 
 ## ./projects (dist/projects/index.d.ts): names
 
@@ -1403,10 +1403,7 @@ export interface Workspace extends EngineWorkspace {
 }
 
 ### ./workspaces#WorkspaceArchive
-export interface WorkspaceArchive {
-    readonly by: string;
-    readonly at: string;
-}
+export type WorkspaceArchive = EngineArchive;
 
 ### ./workspaces#WorkspaceChange
 export interface WorkspaceChange extends WorkspaceChangeRequest {
@@ -1488,29 +1485,14 @@ export declare function archiveWorkspace(model: WorkspaceModel, request: Archive
 ### ./workspaces#archivedIn
 export declare function archivedIn(model: WorkspaceModel): ReadonlySet<string>;
 
-### ./workspaces#archivedWords
-export declare function archivedWords(workspace: string): string;
-
-### ./workspaces#canAccess
-export declare function canAccess(model: WorkspaceModel, from: string, access: Access, target: string): AccessDecision;
-
 ### ./workspaces#canAccessRecord
 export declare function canAccessRecord(model: RecordGrantModel, from: string, access: Access, home: string, record: RecordRef): boolean;
-
-### ./workspaces#canFlow
-export declare function canFlow(model: WorkspaceModel, via: string, source: string, target: string): FlowCheck;
 
 ### ./workspaces#canOnRecord
 export declare function canOnRecord(model: RecordGrantModel, right: Right, home: string, record: RecordRef, subject: AccessSubject): boolean;
 
 ### ./workspaces#canReadRecord
 export declare function canReadRecord(model: RecordGrantModel, person: string | undefined, home: string, record: RecordRef): boolean;
-
-### ./workspaces#canWrite
-export declare function canWrite(model: WorkspaceModel, person: string | undefined, label: string): boolean;
-
-### ./workspaces#canWriteDoc
-export declare function canWriteDoc(model: WorkspaceModel, person: string | undefined, folder: string, doc: string): boolean;
 
 ### ./workspaces#canWriteRecord
 export declare function canWriteRecord(model: RecordGrantModel, person: string | undefined, home: string, record: RecordRef): boolean;
@@ -1530,20 +1512,11 @@ export declare function explainRecord(model: WorkspaceModel, labels: readonly st
 ### ./workspaces#exportLineText
 export declare function exportLineText(line: ExportLine): string;
 
-### ./workspaces#flowPaths
-export declare function flowPaths(model: WorkspaceModel, source: string, target: string): readonly FlowCheck[];
-
-### ./workspaces#flowTable
-export declare function flowTable(model: WorkspaceModel): FlowRow[];
-
 ### ./workspaces#grantApprovalGaps
 export declare function grantApprovalGaps(model: WorkspaceModel): string[];
 
 ### ./workspaces#grantGraph
 export declare function grantGraph(model: PendingModel): GrantGraph;
-
-### ./workspaces#isArchived
-export declare function isArchived(model: WorkspaceModel, workspace: string): boolean;
 
 ### ./workspaces#isRoleId
 export declare function isRoleId(role: string): boolean;
@@ -1575,9 +1548,6 @@ export declare function pendingProblems(model: PendingModel): string[];
 ### ./workspaces#personalOf
 export declare function personalOf(model: WorkspaceModel, workspace: string): string | null;
 
-### ./workspaces#pickWorkspace
-export declare function pickWorkspace(model: WorkspaceModel, person: string | undefined, pick?: string, selected?: string): PickResult;
-
 ### ./workspaces#planJoinNest
 export declare function planJoinNest(model: PendingModel, request: JoinNestRequest): JoinNestPlan;
 
@@ -1586,9 +1556,6 @@ export declare function previewRoleChange(model: PendingModel, input: RolePrevie
 
 ### ./workspaces#proposeWorkspaceChange
 export declare function proposeWorkspaceChange(model: PendingModel, request: WorkspaceChangeRequest, reads?: ReadsWorkspace): WorkspaceChangeResult;
-
-### ./workspaces#reach
-export declare function reach(model: WorkspaceModel, from: string): ReturnType<typeof engine.reach>;
 
 ### ./workspaces#readExport
 export declare function readExport(text: string): ExportRead;
@@ -1646,9 +1613,3 @@ export declare function workspaceChangeProblems(model: PendingModel, change: Wor
 
 ### ./workspaces#workspaceChangeState
 export declare function workspaceChangeState(change: WorkspaceChange): WorkspaceChangeState;
-
-### ./workspaces#writable
-export declare function writable(model: WorkspaceModel, person: string | undefined): ReadonlySet<string>;
-
-### ./workspaces#writeChoices
-export declare function writeChoices(model: WorkspaceModel, person: string | undefined, selected?: string): WriteChoice;

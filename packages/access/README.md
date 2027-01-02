@@ -18,7 +18,12 @@ const list = {
   access: [
     { principal: "group:core", rights: ["write"] },
     { principal: "email:zoe@example.com", rights: ["read"] },
-    { principal: "signed-in", rights: ["write"], when: { $eq: ["$$doc.by", "$$principal.user"] } },
+    {
+      principal: "signed-in",
+      rights: ["write"],
+      // The new document and the stored document are both of the caller. A new record has no stored document.
+      when: { $and: [{ $eq: ["$$doc.by", "$$principal.user"] }, { $or: [{ $eq: ["$$prev", null] }, { $eq: ["$$prev.by", "$$principal.user"] }] }] },
+    },
   ],
 };
 ```
@@ -34,6 +39,8 @@ const list = {
 - The owner has each right. The owner names one user, one email or one group.
 - The default rights are `read`, `write`, `share` and `admin`. `admin` implies `share` and `write`, and each of them implies `read`. The policy can give another model.
 - An entry with `when` gives its rights only where the evaluator of the policy gives exactly `true` for that document. An error is false. The variables are `principal` (`user`, `email`, `groups`, `signedIn`), `doc`, `prev` and `op`.
+- A condition for a write must examine `prev`, the stored document. The writer chooses each field of `doc`. Thus a condition on `doc` only lets a user take the document of another user.
+- The optional `without` of a list names the rights that the scope gives to nobody, for example `write` in an archive. The owner also does not get them.
 - An agent without a user (a service account) has each right. An agent that acts for a user has the rights of that user.
 
 ## The policy of the app
@@ -191,10 +198,11 @@ roleRights(custom, "clerk", "vault"); // => []
 - The policy has no superuser. An agent with no user gets only the rights that a list gives it.
 - A scope with no list gives no right. An unknown person reads nothing.
 - In this rights model, `write` does not give `read`, and `share` gives no other right.
+- A workspace with the field `archived` is in the archive. Nobody writes it: no owner, no member, no grant and no automation. Each other right stays. `isArchived(model, id)` tells it, and `archivedWords(id)` gives the words of a refused write.
 
 ### The diff of all decisions
 
-`decisionsOf(model)` gives each decision of a model: each right of each person and each workspace, and each move of data. `decisionDiff` gives the decisions that differ. Use it as a gate for a change of a model.
+`decisionsOf(model)` gives each decision of a model: each right of each person and each workspace, and each move of data. It also gives each right that a record grant adds. `decisionDiff` gives the decisions that differ. Use it as a gate for a change of a model.
 
 ```ts
 const changes = decisionDiff(decisionsOf(before), decisionsOf(after));
@@ -204,7 +212,8 @@ const changes = decisionDiff(decisionsOf(before), decisionsOf(after));
 - An empty list means that the two models decide the same.
 - To compare two versions of this package, give the entry of the other version as the second argument of `decisionsOf`.
 - The procedure `access.model.diff` takes `before` and `after`. It gives `same`, the changes and the count of the decisions of each model.
-- The count of the moves is the cube of the count of the workspaces. `decisionCount(model)` gives the count of all decisions. The procedure refuses a model with more than 500,000 decisions.
+- A record grant that waits changes no decision. An active grant with a `view` is one decision with the words of the view.
+- The count of the moves is the cube of the count of the workspaces. `decisionCount(model)` gives the most decisions of a model. The procedure refuses a model with more than 500,000 decisions.
 
 ### Record scopes
 
@@ -214,6 +223,7 @@ A record grant shares one record (a table, a workflow, a unit or a file) with an
 - `recordLists(model)` gives the list of each workspace and one list for each record with an active grant. A record with no grant takes the list of its home.
 - A grant is active when each owner of the home approved it (`recordGrantState`). Until then it waits and gives no right.
 - A member of the grantee gets the rights of the role, cut to the access of the grant. A grant opens no other record of the home.
+- A grant with a `view` shares only a part of its record. It gives no right in `recordLists`, and the host decides the right on that part.
 - A record that no rule matches goes to the fallback. The fallback has one member, its owner, and no grant reaches it.
 - A caller that gets a problem from `modelProblems` uses no part of the model.
 
@@ -264,7 +274,7 @@ pipelineMove(next, pipeline, "research", "product", ["research"]); // => { ok: t
 | `access.pipeline.plan` | Gives the workspaces and the grants that a model needs for a pipeline. |
 | `access.pipeline.move` | Decides the move of one record into the next stage. |
 
-Each procedure is pure: the caller gives the model, and the procedure reads and writes no store. `access.model.diff` and `access.flow.check` refuse a model with a problem.
+Each procedure is pure: the caller gives the model, and the procedure reads and writes no store. The model of `access.pipeline.plan` keeps each field of the input model, also a field that this package does not know. `access.model.diff` and `access.flow.check` refuse a model with a problem.
 
 The entry `@procedures/access/register` registers these procedures. The entry `@procedures/access/module` gives them as a module and registers nothing. `access.pipeline.move` is the step of a workflow: a refused move is an error by default, so the workflow stops before it writes a record.
 

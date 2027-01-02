@@ -46,6 +46,12 @@ export interface Budget {
   readonly flex?: number | undefined;
 }
 
+/** The mark of a workspace in the archive: the owner who put it there and the ISO time. */
+export interface WorkspaceArchive {
+  readonly by: string;
+  readonly at: string;
+}
+
 /** One workspace. `priority` is the person whose work comes first in it. `responder` is the id of its responder profile. */
 export interface Workspace {
   readonly id: string;
@@ -65,6 +71,8 @@ export interface Workspace {
    * The parent gives no right: a child reaches only through its own grants, and each of them stays inside the scope of the parent.
    */
   readonly parent?: string | undefined;
+  /** The workspace is in the archive: its data stays, each reader reads it, and nobody writes it (policy.ts). */
+  readonly archived?: WorkspaceArchive | undefined;
 }
 
 /** One grant: the workspace `from` can do each access of `access` in the workspace `to`. A chain of grants gives no access. */
@@ -213,6 +221,16 @@ export function workspaceById(model: WorkspaceModel, id: string): Workspace | un
     workspaceIndex.set(model, index);
   }
   return index.get(id);
+}
+
+/** This function tells if a workspace is in the archive. A workspace that the model does not have is not. Each mark counts, also a mark with no data. */
+export function isArchived(model: WorkspaceModel, id: string): boolean {
+  return workspaceById(model, id)?.archived !== undefined;
+}
+
+/** This function gives the words of a refused write in an archived workspace. */
+export function archivedWords(id: string): string {
+  return `The workspace "${id}" is in the archive, so it takes no write. An owner opens it again.`;
 }
 
 /** This function gives the person of an identity, for example a login, or undefined. The case of the letters does not count. */

@@ -13,6 +13,7 @@ import {
   type RecordGrant as EngineRecordGrant,
   type RecordGrantApproval,
   type Workspace as EngineWorkspace,
+  type WorkspaceArchive as EngineArchive,
   type WorkspaceModel as EngineModel,
 } from "@procedures/access/workspaces";
 
@@ -23,10 +24,7 @@ export type Access = GrantAccess;
 export type GrantApproval = RecordGrantApproval;
 
 /** The mark of an archived workspace: the owner who archived it and the ISO time. */
-export interface WorkspaceArchive {
-  readonly by: string;
-  readonly at: string;
-}
+export type WorkspaceArchive = EngineArchive;
 
 /** One workspace. The access engine tells the other fields. */
 export interface Workspace extends EngineWorkspace {

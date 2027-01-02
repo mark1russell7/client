@@ -14,8 +14,8 @@
  * The add-on names no app, no person and no workspace. The data comes from the caller.
  */
 
-export { ACCESS, ID_PATTERN, modelProblems, personOf, workspaceById } from "./model.js";
-export type { Budget, Grant, GrantAccess, LabelRule, LabelRules, Member, Person, RulePattern, Workspace, WorkspaceModel } from "./model.js";
+export { ACCESS, archivedWords, ID_PATTERN, isArchived, modelProblems, personOf, workspaceById } from "./model.js";
+export type { Budget, Grant, GrantAccess, LabelRule, LabelRules, Member, Person, RulePattern, Workspace, WorkspaceArchive, WorkspaceModel } from "./model.js";
 export {
   applyChange,
   CHANGE_EVENT_PREFIX,

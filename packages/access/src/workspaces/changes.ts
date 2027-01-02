@@ -14,7 +14,7 @@
 
 import type { Right } from "../access.js";
 import { memberships, readable } from "./checks.js";
-import { modelProblems, workspaceById, type Grant, type GrantAccess, type Member, type WorkspaceModel } from "./model.js";
+import { archivedWords, isArchived, modelProblems, workspaceById, type Grant, type GrantAccess, type Member, type WorkspaceModel } from "./model.js";
 import { canIn, personSubject, workspaceAccess } from "./policy.js";
 import { DEFAULT_ROLES, MEMBER_ROLES, ROLE_RIGHTS, roleApplies, roleGives, roleRights, WORKSPACE_RIGHTS, type MemberRole, type Role } from "./roles.js";
 
@@ -310,7 +310,9 @@ export function explainRight(model: WorkspaceModel, person: string, right: Right
   const has = builtIn ? `"${person}" is ${role === "owner" ? "an" : "a"} ${role} of "${workspace}".` : `"${person}" has the role "${role}" in "${workspace}".`;
   if (named.length === 0) return { ...base, role, roleRights: named, rights, why: `${has} The role "${role}" gives no right in "${workspace}".` };
   const gives = `The role "${role}" gives ${named.join(" and ")}${rights.length > named.length ? `, which gives ${rights.filter((item) => !named.includes(item)).join(", ")}` : ""}.`;
-  return { ...base, role, roleRights: named, rights, why: `${has} ${gives} ${ok ? `Thus "${person}" has "${right}".` : `"${right}" is not one of them.`}` };
+  const closed = !ok && rights.includes(right) && isArchived(model, workspace);
+  const explained = ok ? `Thus "${person}" has "${right}".` : closed ? archivedWords(workspace) : `"${right}" is not one of them.`;
+  return { ...base, role, roleRights: named, rights, why: `${has} ${gives} ${explained}` };
 }
 
 /** The view of one workspace in a list of people: its members and the grants into and out of it. */

@@ -49,6 +49,11 @@ export interface AccessEntry {
 export interface AccessList {
   readonly owner?: string | undefined;
   readonly access?: readonly AccessEntry[] | undefined;
+  /**
+   * The rights that the scope gives to nobody, for example `write` in an archive. The owner and an entry with a right that
+   * implies one of them do not get it. A superuser of the policy and an `implicit` result come before the list, so they keep it.
+   */
+  readonly without?: readonly Right[] | undefined;
 }
 
 /** The operation and the document of a check, for the `when` conditions. */
@@ -143,8 +148,15 @@ export class Access {
     };
   }
 
-  /** The rights that an access list gives a subject. */
+  /** The rights that an access list gives a subject: the rights of its owner and its entries, and none of `without`. */
   listRights(list: AccessList, subject: AccessSubject, context?: AccessContext): Set<Right> {
+    const rights = this.#entryRights(list, subject, context);
+    for (const right of list.without ?? []) rights.delete(right);
+    return rights;
+  }
+
+  /** The rights that the owner and the entries of a list give a subject. */
+  #entryRights(list: AccessList, subject: AccessSubject, context?: AccessContext): Set<Right> {
     // The owner names one user, one email or one group: never a name of the policy, `anyone` or `signed-in`
     if (list.owner !== undefined && this.#namesOne(list.owner, subject)) {
       return new Set(this.#model.all);
@@ -208,6 +220,7 @@ export class Access {
       if (this.#policy.implicit?.(current, subject) !== undefined) return [];
       list = lists.get(current);
     }
+    if (list?.without?.includes(right) === true) return [];
     return (list?.access ?? [])
       .filter((entry) => entry?.when !== undefined && typeof entry.principal === "string" && this.names(entry.principal, subject) && this.implied(entry.rights ?? []).has(right))
       .map((entry) => entry.when);
@@ -232,5 +245,6 @@ export function asAccessList(raw: unknown): AccessList | undefined {
           ...(entry["when"] !== undefined ? { when: entry["when"] } : {}),
         }))
     : undefined;
-  return { ...(typeof record["owner"] === "string" ? { owner: record["owner"] } : {}), ...(access ? { access } : {}) };
+  const without = Array.isArray(record["without"]) ? (record["without"] as unknown[]).filter((right): right is string => typeof right === "string") : undefined;
+  return { ...(typeof record["owner"] === "string" ? { owner: record["owner"] } : {}), ...(access ? { access } : {}), ...(without ? { without } : {}) };
 }

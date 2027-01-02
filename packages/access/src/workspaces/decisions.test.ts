@@ -1,7 +1,7 @@
 // The diff of all decisions: no difference for one engine and one model, and each changed right as one line.
 import { describe, expect, it } from "vitest";
 import * as entry from "./index.js";
-import { decisionCount, decisionDiff, decisionsOf, type DecisionEngine, type WorkspaceModel } from "./index.js";
+import { decisionCount, decisionDiff, decisionsOf, type DecisionEngine, type RecordGrant, type RecordGrantModel, type WorkspaceModel } from "./index.js";
 
 const MODEL: WorkspaceModel = {
   people: [
@@ -55,5 +55,42 @@ describe("the diff of all decisions", () => {
 
   it("refuses a model with a problem", () => {
     expect(() => decisionsOf({ ...MODEL, grants: [{ from: "join", to: "nowhere", access: ["read"] }] })).toThrow(/^The model has a problem: .*nowhere/);
+  });
+
+  describe("with record grants", () => {
+    const at = "2026-12-30T00:00:00Z";
+    const grant: RecordGrant = { record: { kind: "table", id: "parts" }, home: "vault", grantee: "lab", access: ["read"], by: "ada", at, approvals: [{ person: "ada", at }] };
+    const diff = (...grants: RecordGrant[]) => decisionDiff(base, decisionsOf({ ...MODEL, recordGrants: grants } as RecordGrantModel));
+
+    it("shows each right on a record that an active grant adds, and nothing for the people of its home", () => {
+      expect(diff(grant)).toEqual([
+        { decision: 'person ben: read on table "parts" of vault', before: "absent", after: true },
+        { decision: 'workspace lab: read on table "parts" of vault', before: "absent", after: true },
+      ]);
+    });
+
+    it("shows nothing for a grant that waits, because it gives no right", () => {
+      expect(diff({ ...grant, approvals: [] })).toEqual([]);
+    });
+
+    it("shows an active grant with a view, and another view", () => {
+      const one = { ...grant, view: { columns: ["name"] } };
+      expect(diff(one)).toEqual([{ decision: 'grant to lab: read in the view {"columns":["name"]} of table "parts" of vault', before: "absent", after: true }]);
+      const two = { ...grant, view: { columns: ["name", "price"] } };
+      expect(decisionDiff(decisionsOf({ ...MODEL, recordGrants: [one] }), decisionsOf({ ...MODEL, recordGrants: [two] }))).toHaveLength(2);
+    });
+
+    it("gives a count that is not smaller than the decisions", () => {
+      const model: RecordGrantModel = { ...MODEL, recordGrants: [grant, { ...grant, view: { columns: ["name"] } }] };
+      expect(decisionCount(model)).toBeGreaterThanOrEqual(decisionsOf(model).size);
+      expect(decisionCount(model)).toBeGreaterThan(decisionCount(MODEL));
+    });
+  });
+
+  it("shows each write that the archive stops", () => {
+    const closed = { ...MODEL, workspaces: MODEL.workspaces.map((space) => (space.id === "lab" ? { ...space, archived: { by: "ada", at: "2026-12-30T00:00:00Z" } } : space)) };
+    const changes = decisionDiff(base, decisionsOf(closed));
+    expect(changes.map((change) => change.decision)).toContain("person ada: write in lab");
+    expect(changes.every((change) => change.before === true && change.after === false)).toBe(true);
   });
 });

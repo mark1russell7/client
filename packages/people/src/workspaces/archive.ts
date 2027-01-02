@@ -2,15 +2,18 @@
  * The archive and the export of a workspace.
  *
  * - An archive closes a workspace to writes and keeps its data. It is the field `archived` of the workspace, not a move and not a delete.
- * - Each reader keeps the read of an archived workspace. The checks of a write (rights.ts, record-grants.ts) refuse each person and each automation.
+ * - Each reader keeps the read of an archived workspace. The access engine refuses each write of a person and of an automation.
  * - Only an owner archives a workspace, and only an owner opens it again. No step removes a record.
  * - An export is the answer of one query over the label of a workspace. It has a header line, a line for each folder and each record, and an end line.
  *   The end line has the counts, so a reader finds a file that stopped too soon.
  * - The module is pure. It names no app, no person and no workspace.
  */
 
+import { isArchived } from "@procedures/access/workspaces";
 import { personalOf } from "./personal.js";
 import { spaceOf, type Workspace, type WorkspaceArchive, type WorkspaceModel } from "./types.js";
+
+export { archivedWords, isArchived } from "@procedures/access/workspaces";
 
 const NONE: ReadonlySet<string> = new Set();
 const archiveIndex = new WeakMap<WorkspaceModel, ReadonlySet<string>>();
@@ -24,16 +27,6 @@ export function archivedIn(model: WorkspaceModel): ReadonlySet<string> {
     archiveIndex.set(model, known);
   }
   return known;
-}
-
-/** This function tells if a workspace is in the archive. A workspace that the model does not have is not. */
-export function isArchived(model: WorkspaceModel, workspace: string): boolean {
-  return archivedIn(model).has(workspace);
-}
-
-/** This function gives the words of a refused write in an archived workspace. */
-export function archivedWords(workspace: string): string {
-  return `The workspace "${workspace}" is in the archive, so it takes no write. An owner opens it again.`;
 }
 
 /** A request to archive a workspace or to open it again. `by` is the id of the person and `at` the ISO time. */
