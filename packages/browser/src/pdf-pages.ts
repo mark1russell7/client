@@ -267,7 +267,7 @@ function readObjects(bytes: Buffer, budget: Budget): { objects: Map<number, stri
     }
     const length = lengths.of(dict.top, dataStart);
     const dataEnd = length === undefined ? bytes.indexOf("endstream", dataStart, "latin1") : dataStart + length;
-    // The first keyword is then the end of a stream in the data, and the objects after it are not objects of this file
+    // The first keyword can then be the end of a stream in the data, so the next objects are not objects of this file
     if (length === undefined && dataEnd >= 0 && hasStreamObject(bytes.subarray(dataStart, dataEnd))) {
       throw new Error(`pdfPageCount: the length of the stream of object ${match.num} is not known, and its data has an object with a stream`);
     }

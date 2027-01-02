@@ -128,6 +128,7 @@ A screenshot and a page of a session use one rule for the end of a load. Thus on
 | `launcher` | For a screenshot: the function that starts the browser. The default is `pipeLauncher`. The tests give their own. |
 | `hostPolicy` | The host policy of each request of the browser, from `@procedures/http`. The section [The host policy](#the-host-policy) tells more. |
 | `onHostRefusal` | This function gets each request that the host policy refused. It needs `hostPolicy`. |
+| `localFiles` | With `true`, a page with `hostPolicy` can be a local file and can show local files. It needs `hostPolicy`. |
 
 - The browser starts through `runCommand` of `@procedures/shell`, not through a shell. At the time limit, or when the signal aborts, the process tree of the browser stops.
 - With an SDK of OpenTelemetry, each start of a browser is one command span of `@procedures/shell`. The span has no argument.
@@ -158,13 +159,16 @@ const { data } = await renderScreenshotBytes({
 - The option applies to each render: the screenshot and the PDF file.
 - A Chrome or Edge policy of the computer (`ProxySettings` or `ProxyMode`) replaces the flag `--proxy-server`, and the browser gives no error. Thus the run counts the requests of the proxy.
 - When the page is an `http:` or `https:` URL and the proxy gets no request, the render fails. The page of an `html` or `file` source can have no request, so this check does not apply to it.
+- The policy reads only the requests of the network, and not the reads of local files. Thus the page cannot be a local file: `file` and a `file:` address give an error.
+- The page of an `html` source comes from a server on `127.0.0.1` for the time of the run. Its address has a random path. Such a page cannot show a local file in a frame.
+- For a page that you trust, `localFiles: true` permits the two. Then the page of an `html` source is a local file too.
 
 `policyProxyArgs(proxyUrl)` gives the flags of the browser. They come before the flags of `args`:
 
 | Flag | What it does |
 |---|---|
 | `--proxy-server=<url of the proxy>` | The browser sends each `http:`, `https:`, `ws:` and `wss:` request to the proxy. The proxy resolves the names, not the browser. |
-| `--proxy-bypass-list=<-loopback>` | The browser also sends the requests for `localhost`, the loopback addresses and the link-local addresses to the proxy. |
+| `--proxy-bypass-list=<-loopback>` | The browser also sends the requests for `localhost`, the loopback addresses and the link-local addresses to the proxy. For an `html` source, the list also has the server of that page. |
 | `--disable-quic` | The browser does not use QUIC, so no request goes over UDP around the proxy. |
 | `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` | WebRTC does not use UDP, and does not show a local address. |
 | `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1` | The browser does no DNS look-up. The only exception is the address of the proxy. |

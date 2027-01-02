@@ -3,10 +3,11 @@
  * browser: the ubuntu runner of CI has google-chrome. Without a browser, vitest skips them.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { findBrowser } from "./browser.js";
@@ -137,6 +138,52 @@ describe.skipIf(browser === undefined)("renderScreenshot with a real browser", (
       }
     });
   }, 240_000);
+
+  describe("with hostPolicy", () => {
+    it("sends no request to a refused host, from an address and from an html page", async () => {
+      await withSite({ "/secret": "A secret" }, async (refused, refusedSeen) => {
+        const inside = `<iframe src="${refused}/frame"></iframe><img src="/moved"><script>
+          new WebSocket("${refused.replace("http", "ws")}/socket");
+          fetch("${refused}/fetch", { mode: "no-cors" }).catch(() => {});
+        </script>`;
+        const pages = {
+          "/": `<body style="background:#2a6">${inside}</body>`,
+          "/moved": (_request: IncomingMessage, response: ServerResponse) => void response.writeHead(302, { location: `${refused}/moved` }).end(),
+        };
+        await withSite(pages, async (site, seen) => {
+          const hostPolicy = createHostPolicy({ allow: [new URL(site).host], publicHosts: false });
+          for (const source of [{ url: `${site}/` }, { html: pages["/"].replace("/moved", `${site}/moved`) }]) {
+            const reported: string[] = [];
+            const { data, loadError } = await renderScreenshotBytes({ ...source, hostPolicy, onHostRefusal: ({ target }) => reported.push(target), size: { width: 40, height: 40 }, budget: 500, args: extra, timeout: 60_000 });
+            expect([loadError, readPng(Buffer.from(data)).pixel]).toEqual([undefined, [0x22, 0xaa, 0x66]]);
+            expect(seen.filter((path) => path === "/moved").length).toBeGreaterThan(0);
+            // The policy saw each of the four requests, and the server of the refused host saw none
+            for (const path of ["/frame", "/moved", "/fetch"]) expect(reported).toContain(`${refused}${path}`);
+            expect(reported.some((target) => target.includes(new URL(refused).host) && !target.startsWith("http"))).toBe(true);
+            expect(refusedSeen).toEqual([]);
+          }
+          // The same page with no policy gets to the server, so the test sees such a request
+          await renderScreenshotBytes({ url: `${site}/`, size: { width: 40, height: 40 }, budget: 500, args: extra, timeout: 60_000 });
+          expect(refusedSeen).toContain("/frame");
+        });
+      });
+    }, 240_000);
+
+    it("shows no local file in an html page, unless localFiles is true", async () => {
+      const folder = mkdtempSync(join(tmpdir(), "browser-local-"));
+      try {
+        writeFileSync(join(folder, "secret.html"), "<body style='background:#a26'></body>");
+        const html = `<body style="background:#2a6;margin:0"><iframe src="${pathToFileURL(join(folder, "secret.html")).href}" style="border:0;width:100%;height:100%"></iframe></body>`;
+        const options = { html, hostPolicy: createHostPolicy({ publicHosts: false }), size: { width: 40, height: 40 }, budget: 300, args: extra, timeout: 60_000 };
+        expect(readPng(Buffer.from((await renderScreenshotBytes(options)).data)).pixel).not.toEqual([0xaa, 0x22, 0x66]);
+        expect(readPng(Buffer.from((await renderScreenshotBytes({ ...options, localFiles: true })).data)).pixel).toEqual([0xaa, 0x22, 0x66]);
+        const printed = await renderPdf({ html: "<p>A page</p>", hostPolicy: options.hostPolicy, output: join(folder, "page.pdf"), args: extra, timeout: 60_000 });
+        expect(pdfPageCount(readFileSync(printed.path))).toBe(1);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    }, 240_000);
+  });
 
   const html = "<!doctype html><html><body style='background:#2a6'><h1>Test page</h1></body></html>";
 

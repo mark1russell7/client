@@ -21,6 +21,7 @@ import { startPolicyProxy, type HostPolicy, type ProxyRefusal } from "@procedure
 import { runCommand, type CommandOptions, type CommandResult } from "@procedures/shell/command";
 import { BROWSER_ENV, findBrowser, findBrowsers, type FindBrowserOptions } from "./browser.js";
 import { BrowserExitError } from "./cdp.js";
+import { serveHtml, type ServedPage } from "./html-page.js";
 
 /** The default time limit of one render, in milliseconds. */
 export const DEFAULT_TIMEOUT_MS = 60_000;
@@ -48,6 +49,11 @@ export interface HeadlessOptions extends FindBrowserOptions {
   readonly hostPolicy?: HostPolicy | undefined;
   /** This function gets each request that the host policy refused. It needs `hostPolicy`. */
   readonly onHostRefusal?: ((refusal: ProxyRefusal) => void) | undefined;
+  /**
+   * With `hostPolicy`, the page cannot be a local file, and a page of `html` cannot show a local file. The policy
+   * reads only the requests of the network. With `true`, the two are possible. Give it only for a page that you trust.
+   */
+  readonly localFiles?: boolean | undefined;
 }
 
 /**
@@ -82,12 +88,14 @@ const POLICY_SWITCHES: ReadonlySet<string> = new Set([
  *   local address.
  * - `--host-resolver-rules` stops each DNS look-up of the browser. The only exception is the address
  *   of the proxy.
+ *
+ * `direct` is a host with its port that gets its requests with no proxy. A render gives the server of its own page.
  */
-export function policyProxyArgs(proxyUrl: string): string[] {
+export function policyProxyArgs(proxyUrl: string, direct?: string): string[] {
   const { hostname } = new URL(proxyUrl);
   return [
     `--proxy-server=${proxyUrl}`,
-    "--proxy-bypass-list=<-loopback>",
+    `--proxy-bypass-list=<-loopback>${direct === undefined ? "" : `;${direct}`}`,
     "--disable-quic",
     "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE ${hostname}`,
@@ -105,10 +113,14 @@ function switchName(arg: string): string | undefined {
 }
 
 /** This function throws when the options of the host policy do not agree with the other options. */
-function checkPolicyOptions(options: HeadlessOptions): void {
+function checkPolicyOptions(source: PageSource, options: HeadlessOptions): void {
   if (options.hostPolicy === undefined) {
     if (options.onHostRefusal !== undefined) throw new Error("The option onHostRefusal needs the option hostPolicy");
+    if (options.localFiles !== undefined) throw new Error("The option localFiles needs the option hostPolicy");
     return;
+  }
+  if (options.localFiles !== true && ("file" in source || ("url" in source && new URL(source.url).protocol === "file:"))) {
+    throw new Error("The option hostPolicy does not read the requests for local files, so the page cannot be a local file. For a page that you trust, give localFiles: true");
   }
   for (const arg of options.args ?? []) {
     const name = switchName(arg);
@@ -298,12 +310,13 @@ async function renderWithNext(render: HeadlessRender, source: PageSource, option
  * folder stays after a success, and goes after a failure.
  *
  * With the option `hostPolicy`, the browser gets the flags of `policyProxyArgs` before the flags of
- * `args`. The proxy stops at the end of the run, also after an error. When the page is an `http:`
+ * `args`. An `html` page then comes from a server on the loopback address, so it cannot show a local file.
+ * The proxy stops at the end of the run, also after an error. When the page is an `http:`
  * or `https:` URL and the proxy gets no request, the render fails. Then the requests of the page
  * did not go through the policy.
  */
 export async function headlessRender(render: HeadlessRender, source: PageSource, options: HeadlessOptions): Promise<RenderResult> {
-  checkPolicyOptions(options);
+  checkPolicyOptions(source, options);
   if (options.output !== undefined) return renderWithNext(render, source, options, resolve(options.output));
   const kept = mkdtempSync(join(tmpdir(), render.prefix));
   try {
@@ -349,15 +362,17 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
     const profile = join(work, "profile");
     const htmlFile = join(work, "page.html");
     const written = join(work, render.file);
-    const page = pageAddress(source, htmlFile);
 
     const run = options.runner ?? runCommand;
     const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
     const proxy = options.hostPolicy === undefined ? undefined : await startPolicyProxy({ policy: options.hostPolicy, onRefusal: options.onHostRefusal });
+    let served: ServedPage | undefined;
     let result: CommandResult | undefined;
     try {
+      if (proxy !== undefined && options.localFiles !== true && "html" in source) served = await serveHtml(source.html);
+      const page = served?.url ?? pageAddress(source, htmlFile);
       // The flags of the proxy come before the extra flags. A "--" in the extra flags ends the switches of the browser
-      const extra = proxy === undefined ? (options.args ?? []) : [...policyProxyArgs(proxy.url), ...(options.args ?? [])];
+      const extra = proxy === undefined ? (options.args ?? []) : [...policyProxyArgs(proxy.url, served?.host), ...(options.args ?? [])];
       if (render.drive !== undefined && options.runner === undefined) {
         await driveOnce((each) => render.drive!(each), { browser, page, output: written, folder: work, args: extra, timeout }, options.signal);
       } else {
@@ -370,6 +385,7 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
         });
       }
     } finally {
+      await served?.close();
       await proxy?.close();
     }
     if (result?.error !== undefined) throw new Error(`The browser did not start: ${result.error}`);
@@ -383,7 +399,7 @@ function renderOnce(render: HeadlessRender, source: PageSource, options: Headles
     }
     // A Chrome or Edge policy (ProxySettings or ProxyMode) replaces the flag --proxy-server, and the browser gives no error.
     // A web page sends at least one request, so a run with no request through the proxy is not a pass
-    if (proxy !== undefined && /^https?:/i.test(page) && proxy.requests === 0) {
+    if (proxy !== undefined && "url" in source && /^https?:/i.test(source.url) && proxy.requests === 0) {
       throw new Error(
         "The browser sent no request through the policy proxy, so the host policy did not apply. A Chrome or Edge policy (ProxySettings or ProxyMode) can replace the flag --proxy-server.",
       );
