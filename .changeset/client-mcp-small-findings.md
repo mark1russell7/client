@@ -12,6 +12,7 @@ The MCP server gives the correct result in more cases, and a wrong setting is an
 - **Bundles:** one search reads each form of an `exports` map, and `./register` comes before `./register.js`. A `mcpNamespaces` or `mcpExclude` that is not a list of texts is an error. An excluded key that hides nothing gives a warning.
 - **`procedures-mcp`:** a wrong `MCP_TOOL_TIMEOUT_MS` stops the start, and an empty value is the default. A bundle that does not load in 30 seconds is an error with its name. The help shows the values and the defaults.
 - **`mcp.serve` and `mcp.list-tools`:** the two have output schemas. The warning of `mcp.serve` names each namespace with no procedure. The entry `./module` loads no MCP transport.
+- **Metrics (new):** the package counts the sessions that ended, the refusals and the tasks of the stores. The README has their names.
 - **Deprecated until 0.79.0:** `exposeRule()` (use `surfaceRule()` of `@procedures/client`), `createSseTransport()` and the SSE options (use `transport: "http"`), and the token options and `mount` of the endpoint.
 
 PATCH: before 1.0.0, a fix or a backward-compatible feature raises PATCH.

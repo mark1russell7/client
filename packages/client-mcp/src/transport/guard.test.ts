@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
+import { metrics, type MeterProvider } from "@opentelemetry/api";
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
@@ -375,6 +376,29 @@ describe("the sessions of the Streamable HTTP endpoint", () => {
     await http.close();
     expect(written.mock.calls.map(([, attributes]) => attributes?.["mcp.session.end"])).toEqual(["evicted", "deleted", "closed"]);
     expect(JSON.stringify(written.mock.calls)).not.toContain(first);
+  });
+
+  it("counts each end of a session by its reason, and each refusal by its code", async () => {
+    const points: string[] = [];
+    const instrument = (name: string) => ({ add: (_value: number, attributes: object = {}) => void points.push([name, ...Object.values(attributes)].join(" ")) });
+    metrics.disable();
+    metrics.setGlobalMeterProvider({ getMeter: () => ({ createCounter: instrument, createUpDownCounter: instrument }) } as unknown as MeterProvider);
+    cleanups.push(() => metrics.disable());
+    const { http, url } = await endpoint({ maxSessions: 1 });
+    await initialize(url);
+    const second = (await initialize(url)).headers.get("mcp-session-id")!;
+    await fetch(url, { method: "PUT" });
+    await fetch(url, { method: "DELETE", headers: { "mcp-session-id": "none" } });
+    await fetch(url, { method: "DELETE", headers: { "mcp-session-id": second, "mcp-protocol-version": "2025-06-18" } });
+    await initialize(url);
+    await http.close();
+    expect(points).toEqual([
+      "procedures.mcp.sessions.ended evicted",
+      "procedures.mcp.refusals METHOD_NOT_ALLOWED",
+      "procedures.mcp.refusals SESSION_NOT_FOUND",
+      "procedures.mcp.sessions.ended deleted",
+      "procedures.mcp.sessions.ended closed",
+    ]);
   });
 
   it("lets a page of a named origin read the answers and the session id (CORS)", async () => {

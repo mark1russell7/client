@@ -40,6 +40,7 @@ import { ErrorCode, McpError, type Request, type RequestId, type Result, type Ta
 import { jsonText } from "./json.js";
 import { isLimit, limitOf } from "./limits.js";
 import { log, warnOf } from "./log.js";
+import { TaskLevels, count } from "./metrics.js";
 import { optionalMs, realClock, type Cancel, type Clock, type Duration, type Principal } from "@procedures/client";
 
 /** The limits of the tasks of one MCP host. */
@@ -244,6 +245,8 @@ export class McpTaskStore implements TaskStore {
   private readonly epoch: number;
   private sequence = 0;
   private storedBytes = 0;
+  /** The counts that this store gave to the metrics. */
+  private readonly levels = new TaskLevels();
   private readonly shareKey: (context: McpTaskShareContext) => string;
   private closed = false;
 
@@ -308,6 +311,7 @@ export class McpTaskStore implements TaskStore {
     entry.cancel?.();
     entry.cancel = undefined;
     if (this.entries.delete(entry.task.taskId)) this.storedBytes -= entry.bytes;
+    this.measure();
   }
 
   /** The time to keep a task starts when it ends, and the store removes it only when its work also ended. */
@@ -399,10 +403,16 @@ export class McpTaskStore implements TaskStore {
       }
     }
     if (this.storedBytes + bytes <= this.maxStoredBytes) return { result, bytes, fits: true };
+    count("taskRefusals", { "error.type": "RESULT_TOO_LARGE" });
     log.warn("The task store has no room for a result", { code: "RESULT_TOO_LARGE", "mcp.tasks.result.bytes": bytes, "mcp.tasks.stored.bytes": this.storedBytes });
     const text = `The tool did its work, but its result has ${String(bytes)} bytes, and the host has no room for it (its limit for all results is ${String(this.maxStoredBytes)} bytes).`;
     const error = { content: [{ type: "text", text }], isError: true, _meta: { code: "RESULT_TOO_LARGE", retryable: false } };
     return { result: error, bytes: 0, fits: false };
+  }
+
+  /** This method gives the counts of the tasks to the metrics of the program. */
+  private measure(): void {
+    this.levels.set(this.entries.size, this.runningCount());
   }
 
   /** The count of the tasks whose work runs. */
@@ -419,6 +429,7 @@ export class McpTaskStore implements TaskStore {
       size >= this.maxStored
         ? `The host stores ${String(size)} tasks, its limit of stored tasks.`
         : `The host stores ${String(size)} tasks, near its limit of stored tasks (${String(this.maxStored)}), and this client has its fair share of them (${String(this.holding(key).held)} tasks).`;
+    count("taskRefusals", { "error.type": "TASKS_FULL" });
     log.warn("The task store refused a task", { code: "TASKS_FULL", "mcp.tasks.stored": size });
     return new McpError(ErrorCode.InvalidRequest, `${reason} Try again when the time of a task ends.`, { code: "TASKS_FULL" });
   }
@@ -438,7 +449,10 @@ export class McpTaskStore implements TaskStore {
     const replace = this.mustReplace(key);
     const removed = this.makeRoom(sessionId, replace, refused !== undefined);
     if (this.entries.size >= this.maxStored || (replace && removed === 0)) throw this.full(key);
-    if (refused !== undefined) log.warn("The task store refused a task", { code: "RATE_LIMITED", "mcp.tasks.running": running });
+    if (refused !== undefined) {
+      count("taskRefusals", { "error.type": "RATE_LIMITED" });
+      log.warn("The task store refused a task", { code: "RATE_LIMITED", "mcp.tasks.running": running });
+    }
     // The limits apply to the time that a client asks for. The time of the host is its own choice
     const ttl = params.ttl != null ? Math.min(Math.max(MCP_TASK_LIMITS.minTtlMs, params.ttl), MCP_TASK_LIMITS.maxTtlMs) : this.ttlMs;
     const createdAt = this.instant();
@@ -463,6 +477,7 @@ export class McpTaskStore implements TaskStore {
       // A refused task never starts its work, so it takes no slot
       settled: refused !== undefined,
     });
+    this.measure();
     this.changed();
     return { ...task };
   }
@@ -530,6 +545,7 @@ export class McpTaskStore implements TaskStore {
     const entry = this.entries.get(taskId);
     if (!entry || entry.settled) return;
     entry.settled = true;
+    this.measure();
     this.expire(entry);
     this.changed();
   }
@@ -581,6 +597,7 @@ export class McpTaskStore implements TaskStore {
     for (const entry of this.entries.values()) entry.cancel?.();
     this.entries.clear();
     this.storedBytes = 0;
+    this.measure();
     this.changed();
   }
 }

@@ -44,6 +44,7 @@ import { errorMessage } from "@mark1russell7/text";
 import type { HttpTransportOptions } from "../types.js";
 import { limitOf } from "../limits.js";
 import { log, warnOf } from "../log.js";
+import { count } from "../metrics.js";
 import { MCP_HTTP_LIMITS, guardMcpRequest } from "./guard.js";
 
 /**
@@ -293,6 +294,7 @@ export function createHttpTransport(
       : credentialedCors(() => true, { methods: METHODS, exposedHeaders: EXPOSED_HEADERS });
 
   const refuse = (res: ServerResponse, status: number, code: string, message: string, headers: Readonly<Record<string, string>> = {}, reason?: string): void => {
+    count("refusals", { "error.type": code });
     res.statusCode = status;
     res.setHeader("content-type", "application/json");
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
@@ -330,6 +332,7 @@ export function createHttpTransport(
   /** This function removes a session from the endpoint, and writes one log record with the reason. */
   const forget = (sessionId: string, end: SessionEnd): void => {
     if (!sessions.delete(sessionId)) return;
+    count("sessionEnds", { "mcp.session.end": end });
     log.info("An MCP session ended", { "mcp.session.end": end });
     lastUsed.delete(sessionId);
     openResponses.delete(sessionId);

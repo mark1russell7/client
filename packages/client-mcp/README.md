@@ -26,6 +26,7 @@
 - [The face of a procedures host](#the-face-of-a-procedures-host)
 - [The procedures of this package](#the-procedures-of-this-package)
 - [Set up Claude](#set-up-claude)
+- [The log records and the metrics](#the-log-records-and-the-metrics)
 
 ## Install
 
@@ -505,6 +506,17 @@ Each other path of the listener gets 503 with `Retry-After`, and a new connectio
 ```
 
 The [README of mcp-dev-tools](../impl-mcp-dev/README.md) has the configuration.
+
+## The log records and the metrics
+
+The package writes its log records and its metrics through OpenTelemetry. The program registers the providers. With no provider, they cost nothing. A metric has no id of a session or of a task.
+
+| Metric | Unit | What it gives |
+| --- | --- | --- |
+| `procedures.mcp.sessions.ended` | `{session}` | The sessions that ended. `mcp.session.end` is `evicted`, `deleted` or `closed`. |
+| `procedures.mcp.refusals` | `{request}` | The requests that the HTTP endpoint refused, by the code in `error.type`. |
+| `procedures.mcp.tasks.refused` | `{task}` | The refused tasks and results. `error.type` is `RATE_LIMITED`, `TASKS_FULL` or `RESULT_TOO_LARGE`. |
+| `procedures.mcp.tasks.stored`, `procedures.mcp.tasks.running` | `{task}` | The tasks in the stores, and the tasks whose work runs. |
 
 ## License
 
