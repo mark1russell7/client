@@ -120,17 +120,22 @@ const folderOf = (path: string): string => path.slice(0, path.lastIndexOf("/") +
 
 /**
  * The paths that a file of a member can have after the renames (old path to new path) of the other side. It is its own new path, or
- * its name in the new folder when no old file is in the old folder. A path that existed before, or that the member wrote, is no
+ * its name in the new folder when no old file is in the old folder. A deleted file has only its own new path. A path that existed before, or that the member wrote, is no
  * such path.
  */
 export function pathsAfter(path: string, renames: ReadonlyMap<string, string>, { target, base, changes }: Pick<PathFacts, "target" | "base" | "changes">): string[] {
   const isNew = (one: string): boolean => target.has(one) && !base.has(one) && !changes.some((change) => change.path === one);
   const own = renames.get(path);
   if (own !== undefined) return [own].filter(isNew);
-  const folder = folderOf(path);
-  const folders = new Set([...renames].filter(([from]) => folderOf(from) === folder).map(([, to]) => folderOf(to)));
-  if (folders.size === 0 || [...target.keys()].some((one) => folderOf(one) === folder && base.has(one))) return [];
-  return [...folders].map((to) => `${to}${path.slice(folder.length)}`).filter(isNew);
+  // A merge moves a file with the nearest folder above it that the other side renamed
+  for (let folder = folderOf(path), isOwn = true; ; folder = folderOf(folder.slice(0, -1)), isOwn = false) {
+    const folders = new Set([...renames].filter(([from]) => folderOf(from) === folder).map(([, to]) => folderOf(to)));
+    if (folders.size > 0) {
+      if ([...target.keys()].some((one) => (isOwn ? folderOf(one) === folder : one.startsWith(folder)) && base.has(one))) return [];
+      return [...folders].map((to) => `${to}${path.slice(folder.length)}`).filter(isNew);
+    }
+    if (folder === "") return [];
+  }
 }
 
 /** The paths to which a merge can have moved the content of a change. A merge does this when the other side renamed the folder. */
@@ -139,13 +144,18 @@ export function movePaths(change: PathChange, { targetPaths, base, joined }: Pat
   return !joined || id === undefined ? [] : (targetPaths.get(id) ?? []).filter((path) => path !== change.path && base.get(path)?.id !== id);
 }
 
-/** This function gives the parts of a change that the target does not have. It does not read the history. */
-export function missingParts(change: PathChange, facts: PathFacts): LostPart[] {
+/**
+ * This function gives the parts of a change that the target does not have. It does not read the history. `after` has the paths
+ * of the file with a new name (`pathsAfter`): the deletion or the mode of the member can be lost there.
+ */
+export function missingParts(change: PathChange, facts: PathFacts, after: readonly string[] = []): LostPart[] {
   const now = facts.target.get(change.path);
-  if (change.to === undefined) return now === undefined ? [] : ["deletion"];
+  if (change.to === undefined) return now === undefined && after.length === 0 ? [] : ["deletion"];
   const parts: LostPart[] = [];
   if (!sameId(change.from, change.to) && !sameId(now, change.to) && !hasMoved(change, change.to.id, facts)) parts.push(now === undefined ? "file" : "content");
-  if (now !== undefined && change.from?.mode !== change.to.mode && now.mode !== change.to.mode) parts.push("mode");
+  // A file with a new name has its mode there. A lost content decides first (`modeIsLost`)
+  const modes = now !== undefined ? [now.mode] : parts.length > 0 ? [] : after.flatMap((path) => facts.target.get(path)?.mode ?? []);
+  if (change.from?.mode !== change.to.mode && modes.some((mode) => mode !== change.to?.mode)) parts.push("mode");
   return parts;
 }
 
@@ -162,16 +172,43 @@ export function mergedIds(path: string, history: readonly PathHistory[]): string
   return [...new Set([...merges.values()].filter((merge) => merge.differs === merge.parents).map((merge) => merge.id))];
 }
 
-/** The path to which a merge moved the content of a change: the merge has the content there, and no side of the merge had it there. */
-export function movedByMerge(change: PathChange, facts: PathFacts, history: readonly PathHistory[]): string | undefined {
-  const id = change.to?.id;
-  return id === undefined ? undefined : movePaths(change, facts).find((path) => mergedIds(path, history).includes(id));
+/**
+ * The paths to which a merge moved the contents of changes: the merge has the content there, and no side of the merge had it there.
+ * `after` has the paths of each file with a new name (`pathsAfter`). A new file moves only with its folder. An old file can have
+ * a name that no search for renames finds, because its content is too different. Two files never have one new path.
+ */
+export function movesByMerge(changes: readonly PathChange[], facts: PathFacts, history: readonly PathHistory[], after: ReadonlyMap<string, readonly string[]>): Map<string, string> {
+  const moves = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const isKnown of [true, false]) {
+    for (const change of changes) {
+      const id = change.to?.id;
+      if (id === undefined || moves.has(change.path) || (!isKnown && change.from === undefined)) continue;
+      const to = movePaths(change, facts).find((path) => !taken.has(path) && (!isKnown || after.get(change.path)?.includes(path) === true) && mergedIds(path, history).includes(id));
+      if (to === undefined) continue;
+      moves.set(change.path, to);
+      taken.add(to);
+    }
+  }
+  return moves;
+}
+
+/**
+ * True when a merge kept a file that the member deleted, because the other side gave it the name `to`. The merge adds the new
+ * path for the side of the member, and no side of it had the old path. When a side had the old path, the merge took the deletion,
+ * and the new path is only a similar file.
+ */
+export function keptWithNewName(path: string, to: string, history: readonly PathHistory[]): boolean {
+  const merges = history.filter((one) => one.parents > 1);
+  const commits = (name: string, hasIt: (change: PathChange) => boolean): Set<string> => new Set(merges.filter(({ changes }) => changes.some((one) => one.path === name && hasIt(one))).map(({ commit }) => commit));
+  const took = commits(path, (one) => one.to === undefined);
+  return [...commits(to, (one) => one.from === undefined)].some((commit) => !took.has(commit));
 }
 
 /**
  * This function tells if a missing part is a loss, and not a later change. `history` has the commits from the head of the
  * member to the join that changed the path. `carried` has the contents of merges that have the change of the member. A merge
- * that moved the file is for `movedByMerge`.
+ * that moved the file is for `movesByMerge`.
  */
 export function isLost(change: PathChange, part: LostPart, facts: PathFacts, history: readonly PathHistory[], carried: ReadonlySet<string> = new Set()): boolean {
   const read = (state: PathState | undefined): string | undefined => (part === "mode" ? state?.mode : state?.id);
@@ -182,10 +219,16 @@ export function isLost(change: PathChange, part: LostPart, facts: PathFacts, his
   return !history.some(({ parents, changes }) => parents < 2 && changes.some((one) => one.path === change.path && hasPart(one.from) && !hasPart(one.to)));
 }
 
+/** True when the target does not have the mode of the member at the new path `to` of a file, and no later commit changed it there. */
+export function modeIsLost(change: PathChange, to: string, facts: PathFacts, history: readonly PathHistory[]): boolean {
+  const mode = change.to?.mode;
+  return mode !== undefined && change.from?.mode !== mode && facts.target.get(to)?.mode !== mode && isLost({ ...change, path: to }, "mode", facts, history);
+}
+
 const TEXTS: Readonly<Record<LostPart, string>> = {
   file: "the target does not have this file",
   content: "the target has another content, and no later commit changed the content of the member",
-  deletion: "the member deleted this file, and the target has it",
+  deletion: "the member deleted this file, and the target has it, or has it with a new name",
   mode: "the target has another mode, and no later commit changed the mode of the member",
 };
 

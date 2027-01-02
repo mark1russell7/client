@@ -448,6 +448,77 @@ describe("git.join.check", () => {
     expect(result.members.map((one) => one.lost)).toEqual([[{ path: "flags.txt", lost: "content" }], []]);
   });
 
+  it("holds a short file whose added line was there before, and a short file whose spaces changed", async () => {
+    start({ "flags.txt": "on\noff\n", "tree.yml": "a:\nb: 1\n", "good.yml": "a:\nb: 1\nc: 1\nd: 1\ne: 1\nf: 1\n" });
+    member("first", { "flags.txt": "on\non\n", "tree.yml": "a:\n  b: 1\n", "good.yml": "a:\n  b: 1\nc: 1\nd: 1\ne: 1\nf: 1\n" });
+    member("last", { "good.yml": "a:\nb: 1\nc: 1\nd: 1\ne: 1\nf: 2\n" });
+    joinOf("last");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first");
+    git(repos.repo, "checkout", "-q", "last", "--", "flags.txt", "tree.yml");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    squash();
+    expect((await check({ members: [{ head: "first" }] })).members[0]?.lost).toEqual([
+      { path: "flags.txt", lost: "content" },
+      { path: "tree.yml", lost: "content" },
+    ]);
+  });
+
+  it("holds a deletion, a mode and a twin that the merge lost after a new name, and no deletion next to a similar new file", async () => {
+    start({ "old.ts": text("line"), "gone.ts": text("gone"), "run.sh": text("run"), "old/one.ts": text("one"), "pkg/two.ts": text("two") });
+    member("first", { "old.ts": null, "gone.ts": null, "old/__init__.py": "", "pkg/__init__.py": "" });
+    setMode("run.sh");
+    git(repos.repo, "checkout", "-q", "main");
+    git(repos.repo, "checkout", "-q", "-b", "renames");
+    mkdirSync(join(repos.repo, "bin"));
+    for (const [from, to] of [["old.ts", "new.ts"], ["run.sh", "bin/run.sh"], ["old", "next"]] as const) git(repos.repo, "mv", from, to);
+    // This file is like the deleted one, and its side kept the old file
+    commit("rename", { "like.ts": text("gone") });
+    git(repos.repo, "config", "merge.directoryRenames", "true");
+    joinOf("renames");
+    // The conflict of the new name with the deletion
+    expect(() => git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first")).toThrow();
+    git(repos.repo, "add", "new.ts");
+    git(repos.repo, "update-index", "--chmod=-x", "bin/run.sh");
+    git(repos.repo, "rm", "-q", "-f", "pkg/__init__.py");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    git(repos.repo, "checkout", "-q", "--", ".");
+    expect(existsSync(join(repos.repo, "next", "__init__.py"))).toBe(true);
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "renames" }] });
+    expect(result.members.map((one) => one.lost)).toEqual([
+      [
+        { path: "old.ts", lost: "deletion" },
+        { path: "pkg/__init__.py", lost: "file" },
+        { path: "run.sh", lost: "mode" },
+      ],
+      [],
+    ]);
+  });
+
+  it("holds no correct merge into a file with a new name: a second equal line, and a later change of the mode or of the lines", async () => {
+    start({ "old.ts": `${text("line")}return result;\n`, "run.sh": text("run"), "only.sh": text("only"), "part.ts": text("part") });
+    member("first", { "old.ts": `return result;\n${text("line")}return result;\n`, "run.sh": text("run").replace("compute(1)", "first(1)") });
+    setMode("run.sh");
+    setMode("only.sh");
+    git(repos.repo, "checkout", "-q", "-b", "names", "main");
+    git(repos.repo, "mv", "part.ts", "whole.ts");
+    git(repos.repo, "commit", "-q", "-m", "rename one file");
+    member("edits", { "part.ts": text("part").replace("compute(1)", "edit(1)") });
+    git(repos.repo, "checkout", "-q", "-b", "renames", "main");
+    mkdirSync(join(repos.repo, "bin"));
+    for (const [from, to] of [["old.ts", "new.ts"], ["run.sh", "bin/run.sh"], ["only.sh", "bin/only.sh"]] as const) git(repos.repo, "mv", from, to);
+    git(repos.repo, "commit", "-q", "-m", "rename");
+    git(repos.repo, "config", "merge.directoryRenames", "false");
+    joinOf("renames", "first", "edits", "names");
+    git(repos.repo, "update-index", "--chmod=-x", "bin/run.sh", "bin/only.sh");
+    git(repos.repo, "commit", "-q", "-m", "the scripts are no programs");
+    git(repos.repo, "checkout", "-q", "--", ".");
+    commit("write most of it again", { "whole.ts": text("other") });
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "names" }] });
+    expect(result.members.map((one) => one.lost)).toEqual([[], []]);
+  });
+
   it("holds the mode of a file in which the merge combined the lines of two members", async () => {
     start({ "run.sh": text("run") });
     member("first", { "run.sh": text("run").replace("compute(1)", "first(1)") });

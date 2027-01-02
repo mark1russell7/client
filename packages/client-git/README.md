@@ -1079,6 +1079,8 @@ After the merge of a join, the branches of the members close. The ancestry of th
 - A member has a hold when 10 % or more of its lines are missing. It also has a hold when one file with 20 or more added lines lost half of them. `limits` changes these numbers.
 - A member that is not in the join has a hold, and so has a member with nothing to compare.
 - `lost` names the paths whose change is lost: a binary file, a file with short lines only, a mode or a deletion. Each one is a hold. A path that a later commit changed is not lost.
+- The check follows a file to its new name. There, it looks for the change, the mode and the deletion of the member.
+- A question can be false. An example is a new short file in which another member changed a line. A second example is a change of only the order of the lines.
 - The configuration of the user does not change the answer. For example, `diff.orderFile` and `grep.lineNumber` have no effect.
 - `removals` names the commits that took the missing lines out. `exclude` leaves out made files and data.
 - The check sees text, not behavior. A rename in all files looks like a loss. Thus a hold is a question for a reader.

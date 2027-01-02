@@ -1,7 +1,7 @@
 /** The comparison of the paths of a member with the target (`join-paths.ts`), with no git. */
 
 import { describe, expect, it } from "vitest";
-import { isLost, mergedIds, missingParts, movedByMerge, movePaths, pathHolds, pathsAfter, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
+import { isLost, keptWithNewName, mergedIds, missingParts, modeIsLost, movePaths, movesByMerge, pathHolds, pathsAfter, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
 
 const id = (letter: string): string => letter.repeat(40);
 const NONE = "0".repeat(40);
@@ -56,6 +56,10 @@ it("gives the paths of a file after the renames of it, or of a file in the same 
   expect(pathsAfter("old/new.ts", renames, at)).toEqual(["next/new.ts"]);
   expect(pathsAfter("new.ts", renames, at)).toEqual(["src/new.ts"]);
   expect(pathsAfter("old/deep/new.ts", renames, at)).toEqual([]);
+  // A folder moves with the folder above it, when no old file is left there
+  const deep = { ...at, target: new Map([...target, ["next/deep/new.ts", file("a")]]) };
+  expect(pathsAfter("old/deep/new.ts", renames, deep)).toEqual(["next/deep/new.ts"]);
+  expect(pathsAfter("old/deep/new.ts", renames, { ...deep, target: new Map([...deep.target, ["old/other/two.ts", file("a")]]), base: tree("old/one.ts", "old/other/two.ts") })).toEqual([]);
   // The path is not on the target, it existed before, the member wrote it, or the old folder still has an old file
   expect(pathsAfter("old/other.ts", renames, at)).toEqual([]);
   expect(pathsAfter("old/new.ts", renames, { ...at, base: tree("old/one.ts", "next/new.ts") })).toEqual([]);
@@ -99,9 +103,34 @@ describe("the part that the target does not have", () => {
     expect(missingParts(changed, twin)).toEqual(["file"]);
     const made = { commit: "1", parents: 2, changes: [{ path: "y", from: undefined, to: file("b") }] };
     expect(movePaths(changed, twin)).toEqual(["y"]);
-    expect(movedByMerge(changed, twin, [made])).toBeUndefined();
-    expect(movedByMerge(changed, twin, [made, made])).toBe("y");
-    expect(movedByMerge({ ...changed, to: undefined }, twin, [made, made])).toBeUndefined();
+    expect(movesByMerge([changed], twin, [made], new Map()).size).toBe(0);
+    expect([...movesByMerge([changed], twin, [made, made], new Map())]).toEqual([["x", "y"]]);
+    expect(movesByMerge([{ ...changed, to: undefined }], twin, [made, made], new Map()).size).toBe(0);
+    // A new file moves only with its folder, and two files do not have one new path
+    const added = (path: string): PathChange => ({ path, from: undefined, to: file("b") });
+    expect(movesByMerge([added("x")], twin, [made, made], new Map()).size).toBe(0);
+    expect([...movesByMerge([changed, { ...changed, path: "w" }, added("v")], twin, [made, made], new Map([["v", ["y"]]]))]).toEqual([["v", "y"]]);
+  });
+
+  it("is a deletion or a mode at the new path of the file", () => {
+    const moved: PathFacts = { ...facts(undefined), target: new Map([["y", file("a")]]), join: new Map([["y", file("a")]]) };
+    expect(missingParts({ ...changed, to: undefined }, moved, ["y"])).toEqual(["deletion"]);
+    const mode: PathChange = { ...changed, to: file("a", "100755") };
+    expect(missingParts(mode, moved)).toEqual([]);
+    expect(missingParts(mode, moved, ["y"])).toEqual(["mode"]);
+    expect(missingParts(mode, { ...moved, target: new Map([["y", file("c", "100755")]]) }, ["y"])).toEqual([]);
+
+    const back = { commit: "2", parents: 1, changes: [{ path: "y", from: file("a", "100755"), to: file("a") }] };
+    expect([modeIsLost(mode, "y", moved, []), modeIsLost(mode, "y", moved, [back]), modeIsLost(mode, "y", moved, [{ ...back, parents: 2 }]), modeIsLost(changed, "y", moved, [])]).toEqual([true, false, true, false]);
+  });
+
+  it("is a deletion only when no side of the merge had the old path", () => {
+    const made = { commit: "1", parents: 2, changes: [{ path: "y", from: undefined, to: file("a") }] };
+    const took = { commit: "1", parents: 2, changes: [{ path: "x", from: file("a"), to: undefined }] };
+    expect(keptWithNewName("x", "y", [made])).toBe(true);
+    expect(keptWithNewName("x", "y", [made, took])).toBe(false);
+    expect(keptWithNewName("x", "y", [made, { ...took, commit: "2" }])).toBe(true);
+    expect(keptWithNewName("x", "y", [{ ...made, parents: 1 }])).toBe(false);
   });
 
   it("is no loss when a later commit changed the content that a merge made from the member and another side", () => {
