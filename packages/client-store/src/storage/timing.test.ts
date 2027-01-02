@@ -460,10 +460,51 @@ describe("SyncedProcedureRegistry on the clock (CLI-13)", () => {
     const error = synced.getStatus().error;
     expect(error?.operation).toBe("push");
     expect((error?.error as Error).message).toBe("Failed to persist procedure w.a");
+    // The change is not lost: it waits for the next flush
+    expect(synced.getStatus().pendingChanges).toBe(1);
     storage.setBatch = setBatch;
     synced.register(procedure(["w", "b"]));
     await synced.flushWrites();
     expect(synced.getStatus().error).toBeUndefined();
+    expect(await storage.has("w.a")).toBe(false);
+    expect(await synced.flushPending()).toBe(1);
+    expect(await storage.has("w.a")).toBe(true);
+    expect(synced.getStatus().pendingChanges).toBe(0);
+    await synced.close();
+  });
+
+  it("a write-through delete that fails waits for the next flush", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-through" });
+    synced.register(procedure(["w", "a"]));
+    await synced.flushWrites();
+    const remove = storage.delete.bind(storage);
+    storage.delete = () => Promise.reject(new Error("the disk is full"));
+    synced.unregister(["w", "a"]);
+    await synced.flushWrites();
+    expect(synced.getStatus()).toMatchObject({ pendingChanges: 1, error: { operation: "push" } });
+    storage.delete = remove;
+    expect(await synced.flushPending()).toBe(1);
+    expect(synced.getStatus().error).toBeUndefined();
+    expect(await storage.has("w.a")).toBe(false);
+    await synced.close();
+  });
+
+  it("a failed write-through write does not come back after a later write of the same path", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy: "write-through" });
+    const setBatch = storage.setBatch.bind(storage);
+    let refuse = (_error: Error): void => undefined;
+    storage.setBatch = () => new Promise((_resolve, reject) => { refuse = reject; });
+    synced.register(procedure(["w", "a"]));
+    await vi.waitFor(() => expect(refuse.length).toBe(1));
+    storage.setBatch = setBatch;
+    synced.unregister(["w", "a"]);
+    refuse(new Error("the disk is full"));
+    await synced.flushWrites();
+    expect(synced.getStatus().pendingChanges).toBe(0);
+    expect(await synced.flushPending()).toBe(0);
+    expect(await storage.has("w.a")).toBe(false);
     await synced.close();
   });
 });

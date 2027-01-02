@@ -252,11 +252,17 @@ export class SyncedProcedureRegistry {
     }
     this.pendingDeletes.delete(key);
     if (this.options.writeStrategy === "write-through") {
-      // Write-through: persist now. flushWrites() waits for these writes. A failure goes to the status.
+      // Write-through: persist now. flushWrites() waits for these writes. A failure goes to the status,
+      // and the change waits for the next flush. A later write of the path takes its place.
+      this.pendingChanges.delete(key);
+      const version = this.localVersion.get(key);
       this.track(
         this.storeRecords([registered]).then(
           () => this.succeed("push"),
-          (error: unknown) => this.fail("push", new Error(`Failed to persist procedure ${key}`, { cause: error })),
+          (error: unknown) => {
+            if (this.localVersion.get(key) === version) this.pendingChanges.set(key, registered);
+            this.fail("push", new Error(`Failed to persist procedure ${key}`, { cause: error }));
+          },
         )
       );
     } else {
@@ -282,10 +288,14 @@ export class SyncedProcedureRegistry {
       this.pendingChanges.delete(key);
       this.touch(key);
       if (this.options.writeStrategy === "write-through") {
+        const version = this.localVersion.get(key);
         this.track(
           this.adapter.remove(path).then(
             () => this.succeed("push"),
-            (error: unknown) => this.fail("push", new Error(`Failed to remove procedure ${key} from storage`, { cause: error })),
+            (error: unknown) => {
+              if (this.localVersion.get(key) === version) this.pendingDeletes.set(key, path);
+              this.fail("push", new Error(`Failed to remove procedure ${key} from storage`, { cause: error }));
+            },
           )
         );
       } else {
@@ -489,6 +499,8 @@ export class SyncedProcedureRegistry {
   private clearPending(changes: ReadonlyMap<string, AnyProcedure>, deletes: ReadonlyMap<string, ProcedurePath>): void {
     for (const [key, procedure] of changes) if (this.pendingChanges.get(key) === procedure) this.pendingChanges.delete(key);
     for (const key of deletes.keys()) this.pendingDeletes.delete(key);
+    // No change waits now, so the failure of an earlier write is over
+    if (this.pendingChanges.size + this.pendingDeletes.size === 0) this.succeed("push");
   }
 
   /**
