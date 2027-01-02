@@ -162,25 +162,16 @@ function launchMessage(facts: BrowserLaunchFacts): string {
   ].join("\n");
 }
 
-/** This function gives the cause of the error: the one error, or an `AggregateError` of each error in order. */
-function launchCause({ failures }: BrowserLaunchFacts): unknown {
-  if (failures.length < 2) return failures[0]?.error;
-  return new AggregateError(
-    failures.map((failure) => failure.error),
-    `${failures.length} browsers did not start`,
-  );
-}
-
 /**
- * The error of `launchChromium` when no browser started. Its message names each browser of the computer. Its cause is the error of the
- * browser, or an `AggregateError` when two or more browsers did not start.
+ * The error of `launchChromium` when no browser started. Its message names each browser of the computer. Its cause is the error of
+ * the first browser. `facts.failures` has the error of each browser, in order.
  */
 export class BrowserLaunchError extends Error {
   override readonly name: string = "BrowserLaunchError";
   readonly facts: BrowserLaunchFacts;
 
   constructor(facts: BrowserLaunchFacts) {
-    super(launchMessage(facts), { cause: launchCause(facts) });
+    super(launchMessage(facts), { cause: facts.failures[0]?.error });
     this.facts = facts;
   }
 }

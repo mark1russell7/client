@@ -50,8 +50,11 @@ export interface FakeSettings {
   dialog?: "alert" | "confirm" | "prompt" | "beforeunload";
   /** The errors of the scripts of each page. */
   exceptions?: readonly string[];
-  /** The result of each read of an expression: a value, or the class of an error. The argument counts the reads. */
-  evaluate?: (read: number, expression: string) => { readonly value: unknown } | { readonly error: string } | { readonly refused: string };
+  /**
+   * The result of each read of an expression: a value, or the class of an error. The argument counts the reads.
+   * With `opens`, the page opens that address before the answer.
+   */
+  evaluate?: (read: number, expression: string) => { readonly value: unknown; readonly opens?: string } | { readonly error: string } | { readonly refused: string };
   /** The text of the syntax error that the compiler of the browser gives for each expression. */
   badSyntax?: string;
   /** When true, the virtual time of the page does not end. */
@@ -275,6 +278,7 @@ export class FakeBrowser implements CdpTransport {
         if (expression === "0") return this.#reply(id, { result: { type: "number", value: 0 } }, sessionId);
         const read = this.settings.evaluate?.(++this.#reads, expression) ?? { value: true };
         if ("refused" in read) return this.#refuse(id, read.refused);
+        if ("opens" in read && read.opens !== undefined) this.#load(read.opens, `loader-${++this.#next}`, sessionId!, false)();
         if ("value" in read) return this.#reply(id, { result: { type: typeof read.value, value: read.value } }, sessionId);
         return this.#reply(id, { result: { type: "object", subtype: "error" }, exceptionDetails: { text: "Uncaught", exception: { className: read.error, description: `${read.error}: made up` } } }, sessionId);
       }

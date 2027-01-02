@@ -132,8 +132,9 @@ describe("launchChromium", () => {
     expect(span!.events).toHaveLength(2);
     const failed = (await launchChromium(fakeChromium([]), options).catch((reason: unknown) => reason)) as BrowserLaunchError;
     expect(failed.facts).toMatchObject({ system: programs[0], systems: programs });
-    expect(failed.cause).toBeInstanceOf(AggregateError);
-    expect((failed.cause as AggregateError).errors).toEqual(failed.facts.failures.map(({ error }) => error));
+    expect(failed.facts.failures.map(({ program }) => program)).toEqual([undefined, ...programs]);
+    for (const { error } of failed.facts.failures) expect(error).toBeInstanceOf(Error);
+    expect(failed.cause).toBe(failed.facts.failures[0]!.error);
   });
 
   it("names a browser of the launch options as requested, and does not start the same program two times", async () => {

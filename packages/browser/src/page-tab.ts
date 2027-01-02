@@ -60,6 +60,9 @@ export class PageTab {
   readonly #offs: (() => void)[] = [];
   readonly #end = Promise.withResolvers<never>();
   readonly #errors: string[] = [];
+  /** The timers of the waits that did not end. `leave` stops them, because an open timer keeps the process alive. */
+  readonly #timers = new Set<() => void>();
+  #left = false;
 
   constructor(connection: CdpConnection, sessionId: string, clock: Clock) {
     this.#connection = connection;
@@ -98,8 +101,10 @@ export class PageTab {
     }
   }
 
-  /** This function removes each listener of the page. */
+  /** This function removes each listener of the page, and stops each timer. A wait that starts later gets no timer. */
   leave(): void {
+    this.#left = true;
+    for (const stop of [...this.#timers]) stop();
     for (const off of this.#offs.splice(0)) off();
   }
 
@@ -138,11 +143,19 @@ export class PageTab {
     }
     documents.opened(String(navigated["frameId"]), String(navigated["loaderId"]));
     const complete = await this.wait(documents.complete(loadMs), `The page ${address} closed before its load event`);
-    const status = documents.status();
-    if (answer === "ok" && /^https?:/i.test(url) && !(status !== undefined && status >= 200 && status <= 299)) {
-      throw new BrowserError("BAD_STATUS", `The page ${address} gave the status ${status ?? "none"}`, { address: url });
+    const checked = (): number | undefined => {
+      const status = documents.status();
+      if (answer === "ok" && /^https?:/i.test(url) && !(status !== undefined && status >= 200 && status <= 299)) {
+        throw new BrowserError("BAD_STATUS", `The page ${address} gave the status ${status ?? "none"}`, { address: url });
+      }
+      return status;
+    };
+    let status = checked();
+    if (waitFor !== undefined) {
+      await this.#ready(waitFor, address);
+      // The page can open a different document during the wait, and the file shows that document
+      status = checked();
     }
-    if (waitFor !== undefined) await this.#ready(waitFor, address);
     return { ...(status === undefined ? {} : { status }), ...(complete ? {} : { incomplete: true }) };
   }
 
@@ -176,7 +189,17 @@ export class PageTab {
   /** This function starts a wait on the clock. `stop` ends its timer, and the promise then stays open. */
   #pause(ms: number): { readonly ended: Promise<void>; stop(): void } {
     const { promise, resolve } = Promise.withResolvers<void>();
-    return { ended: promise, stop: this.#clock.after(ms, resolve) };
+    if (this.#left) return { ended: promise, stop: () => undefined };
+    const cancel = this.#clock.after(ms, () => {
+      this.#timers.delete(stop);
+      resolve();
+    });
+    const stop = (): void => {
+      this.#timers.delete(stop);
+      cancel();
+    };
+    this.#timers.add(stop);
+    return { ended: promise, stop };
   }
 
   /** This function watches the documents of the main frame, their load events and their redirects. Call it before the navigation. */

@@ -136,15 +136,14 @@ describe("takeShots", () => {
     expect([seen.closed, seen.openContexts, seen.pages]).toEqual([1, 0, []]);
   });
 
-  it("writes the format of the extension, and refuses another one before the browser starts", async () => {
+  it("writes a JPEG picture for .jpg and .jpeg, and a PNG picture for each other extension", async () => {
     const { launch } = falseBrowser(() => 200);
-    const file = join(folder, "a.jpg");
-    await takeShots([shot("a", { file })], { site: SITE, launch });
-    expect(readFileSync(file, "utf8")).toBe("jpeg");
-    const never = vi.fn(launch);
-    await expect(takeShots([shot("a"), shot("b", { file: "b.webp" })], { site: SITE, launch: never })).rejects.toThrow("is a PNG or JPEG file, not b.webp");
-    await expect(takeShots([shot("b", { file: "b.gif" })], { site: SITE, launch: never })).rejects.toThrow(/ends with \.png/);
-    expect(never).not.toHaveBeenCalled();
+    const files = ["a.jpg", "b.JPEG", "c.png", "d.new", "e"].map((name) => join(folder, name));
+    await takeShots(
+      files.map((file) => shot("a", { file })),
+      { site: SITE, launch },
+    );
+    expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(["jpeg", "jpeg", "png", "png", "png"]);
   });
 
   it("writes one whole picture when two plans write the same file at the same time", async () => {
@@ -153,17 +152,23 @@ describe("takeShots", () => {
     expect(readdirSync(join(folder, "a"))).toEqual(["picture.png"]);
   });
 
-  it("keeps the base path of the site, and an address with its own scheme", async () => {
+  it("keeps the base path of the site with keepBasePath, and an address with its own scheme", async () => {
     const { seen, launch } = falseBrowser(() => 200);
     const pages = ["/guide/?a=/b#part", "guide/", "https://other.example/x?y"];
-    await takeShots(pages.map((page, index) => shot(`s${index}`, { page })), { site: "https://example.com/docs/", launch });
+    await takeShots(pages.map((page, index) => shot(`s${index}`, { page })), { site: "https://example.com/docs/", keepBasePath: true, launch });
     expect(seen.pages).toEqual(["https://example.com/docs/guide/?a=/b#part", "https://example.com/docs/guide/", "https://other.example/x?y"]);
   });
 
-  it("keeps the host of a page that names one, and takes the pages of a folder", async () => {
+  it("puts a page that starts with a slash at the root of the host, when keepBasePath has no value", async () => {
     const { seen, launch } = falseBrowser(() => 200);
-    await takeShots([shot("a", { page: "//other.example/x" })], { site: SITE, launch });
-    await takeShots([shot("b", { page: "index.html?q#part" })], { site: "file:///srv/site/", launch });
+    await takeShots([shot("a", { page: "/docs/guide/" }), shot("b", { page: "guide/" })], { site: "https://example.com/docs/", launch });
+    expect(seen.pages).toEqual(["https://example.com/docs/guide/", "https://example.com/docs/guide/"]);
+  });
+
+  it.each([true, false])("keeps the host of a page that names one, and takes the pages of a folder, with keepBasePath %s", async (keepBasePath) => {
+    const { seen, launch } = falseBrowser(() => 200);
+    await takeShots([shot("a", { page: "//other.example/x" })], { site: SITE, keepBasePath, launch });
+    await takeShots([shot("b", { page: "index.html?q#part" })], { site: "file:///srv/site/", keepBasePath, launch });
     expect(seen.pages).toEqual([`${new URL(SITE).protocol}//other.example/x`, "file:///srv/site/index.html?q#part"]);
   });
 

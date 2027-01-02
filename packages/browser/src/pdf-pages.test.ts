@@ -113,6 +113,8 @@ describe("pdfPageCount", () => {
     // A megabyte of spaces deflates to about one kilobyte: much more than 64 bytes for each byte of the file
     expect(() => pdfPageCount(padded(1 << 20))).toThrow(/inflate to more than the limit/);
     expect(() => pdfPageCount(padded(1000), { maxInflatedBytes: 500 })).toThrow(/maxInflatedBytes/);
+    // The option replaces the two default limits, so a caller can read a file that the error refuses
+    expect(pdfPageCount(padded(1 << 20), { maxInflatedBytes: 2 << 20 })).toBe(3);
   });
 
   it.each([

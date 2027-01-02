@@ -17,14 +17,15 @@ Repairs of the renders and of the session:
 Repairs of the other functions:
 
 - The search refuses a folder and a file that the system cannot start, and it ignores an empty folder variable. `BROWSER_PROGRAM` is the new name of `PDF_BROWSER`, and the old name still works.
-- `launchChromium` tries each browser of the system. The cause of two or more failures is an `AggregateError`.
-- `takeShots` writes a JPEG picture to a file with the name `.jpg`. It keeps the base path of the site, and a callback that throws does not stop the plan.
+- `launchChromium` tries each browser of the system. `facts.failures` of the error has the failure of each browser.
+- `takeShots` writes a JPEG picture to a file with the name `.jpg` or `.jpeg`. A callback that throws does not stop the plan.
 - The search of the bookmarks finds the profiles of a snap, of a Flatpak and of a folder with a different name. The parser does not throw for a bad type, and each folder has its own key.
-- `pdfPageCount` reads an indirect `/Count`, a name with `#` and more object streams. `maxInflatedBytes` limits its memory.
+- `pdfPageCount` reads an indirect `/Count`, a name with `#` and more object streams. Its memory has a limit, and `maxInflatedBytes` sets a different one.
 
 Additions:
 
 - The options `answer`, `loadMs` and `waitFor` of each page, `header`, `footer` and `paper` of the print, and `hostPolicy` and `sharedStorage` of a session. `renderPdf` takes a `url`.
+- The option `keepBasePath` of `takeShots` puts the path of the site before the path of each page.
 - A result has the HTTP `status`, the `pageErrors` and `incomplete`.
 - An error of the browser, of the page or of its file is a `BrowserError` with a `code`. The text of an error has no query of an address, and a cancel keeps the reason of its signal.
 - Each render and each page has a span and a point of a histogram. `RENDER_METRICS` and `RENDER_ATTRIBUTES` have the names. A fallback, a fault of a listener and a folder that stays write a WARN record.

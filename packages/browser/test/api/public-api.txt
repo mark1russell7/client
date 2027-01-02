@@ -702,6 +702,7 @@ export type StreamRule = (url: URL) => boolean;
 ### .#TakeShotsOptions
 export interface TakeShotsOptions {
     readonly site: string;
+    readonly keepBasePath?: boolean | undefined;
     readonly launch: () => Promise<ShotBrowser>;
     readonly colorScheme?: "light" | "dark" | undefined;
     readonly loadMs?: number | undefined;

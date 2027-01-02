@@ -78,7 +78,8 @@ export function isPdfFile(path: string): boolean {
 /** The options of `pdfPageCount`. */
 export interface PdfPageCountOptions {
   /**
-   * The most bytes that all the object streams of the file inflate to together (default: 64 MB). A file that passes it gives an
+   * The most bytes that all the object streams of the file inflate to together. The default is 64 bytes for each byte of the
+   * file, and 64 MB at most. A value replaces the two default limits. A file that passes the limit gives an
    * error, because its page tree can be in a stream that the function did not read.
    */
   readonly maxInflatedBytes?: number | undefined;
@@ -91,7 +92,7 @@ export interface PdfPageCountOptions {
 export function pdfPageCount(pdf: Uint8Array, options: PdfPageCountOptions = {}): number {
   const bytes = Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength);
   if (!hasPdfHeader(bytes)) throw new Error("pdfPageCount: the data is not a PDF file (it has no %PDF- header)");
-  const inflate = Math.min(INFLATE_PER_BYTE * bytes.length, options.maxInflatedBytes ?? DEFAULT_MAX_INFLATED_BYTES);
+  const inflate = options.maxInflatedBytes ?? Math.min(INFLATE_PER_BYTE * bytes.length, DEFAULT_MAX_INFLATED_BYTES);
   const budget: Budget = { steps: STEPS_PER_BYTE * bytes.length, inflate };
   const { objects, roots } = readObjects(bytes, budget);
   const root = roots.at(-1);

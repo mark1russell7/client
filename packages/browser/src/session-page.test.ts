@@ -2,13 +2,14 @@
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fakeClock } from "@mark1russell7/algebra/clock";
+import { fakeClock, realClock, type Clock } from "@mark1russell7/algebra/clock";
 import { createHostPolicy } from "@procedures/http";
 import { describe, expect, it, vi } from "vitest";
 import { fakeLauncher, PNG, type FakeSettings } from "../test/fake-cdp.js";
 import { scratch } from "../test/scratch.js";
 import { CdpConnection } from "./cdp.js";
 import { BrowserError } from "./errors.js";
+import { FOLLOW_MS } from "./page-tab.js";
 import { openBrowserSession, withBrowserSession, type BrowserSession, type BrowserSessionOptions, type SessionPrintOptions } from "./session.js";
 
 const SITE = "https://example.com/start";
@@ -139,6 +140,68 @@ describe("the option waitFor", () => {
     await expect(print({ badSyntax: "SyntaxError: Unexpected identifier 'b'", evaluate }, { waitFor: "a b" })).rejects.toThrow("The option waitFor is not an expression: SyntaxError: Unexpected identifier 'b'");
     expect(evaluate).not.toHaveBeenCalled();
     await expect(print({ evaluate: () => ({ value: false }) }, { waitFor: "false", timeout: 150 })).rejects.toMatchObject({ code: "TIMEOUT" });
+  });
+});
+
+describe("a page that opens a different document during waitFor", () => {
+  const moved = { evaluate: (read: number) => (read === 1 ? { value: false, opens: "https://example.com/login" } : { value: true }), status: (url: string) => (url === SITE ? 200 : 403) };
+
+  it("gives the status of the document that the file shows", async () => {
+    expect((await print(moved, { waitFor: "ready" })).result).toMatchObject({ status: 403 });
+  });
+
+  it("refuses the bad status of that document with the answer ok", async () => {
+    await expect(print(moved, { waitFor: "ready", answer: "ok" })).rejects.toMatchObject({ code: "BAD_STATUS" });
+  });
+});
+
+describe("the timers of a page", () => {
+  /** This function gives the real clock, and the time of each timer that is open. */
+  const countedClock = () => {
+    const open = new Map<object, number>();
+    const clock: Clock = {
+      ...realClock,
+      after: (ms, work) => {
+        const key = {};
+        open.set(key, ms);
+        const stop = realClock.after(ms, () => (open.delete(key), work()));
+        return () => (open.delete(key), stop());
+      },
+    };
+    return { clock, open };
+  };
+
+  it("starts no timer after the end of the page", async () => {
+    const { clock, open } = countedClock();
+    // The answer of the call that looks for a redirect comes after the time limit of the load, and the print is complete then
+    const settings = { redirect: () => ({ to: "https://example.com/next", stuck: true }), delay: new Map([["Runtime.evaluate", 300]]) };
+    await inSession(
+      settings,
+      async (session, folder) => {
+        expect(await session.printPdf({ url: SITE }, join(folder, "a.pdf"), { loadMs: 50 })).toMatchObject({ incomplete: true });
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        expect([...open.values()]).not.toContain(FOLLOW_MS);
+      },
+      { clock },
+    );
+  });
+
+  it("leaves no timer open when the time limit of the load ends a redirect that does not finish", async () => {
+    const { clock, open } = countedClock();
+    const waits: number[] = [];
+    await inSession(
+      { redirect: () => ({ to: "https://example.com/next", stuck: true }) },
+      async (session, folder) => {
+        const printed = session.printPdf({ url: SITE }, join(folder, "a.pdf"), { loadMs: 200 });
+        await vi.waitFor(() => expect([...open.values()]).toContain(FOLLOW_MS));
+        waits.push(...open.values());
+        expect(await printed).toMatchObject({ incomplete: true });
+        expect([...open.values()]).not.toContain(FOLLOW_MS);
+      },
+      { clock },
+    );
+    expect(waits).toContain(FOLLOW_MS);
+    expect([...open.values()]).toEqual([]);
   });
 });
 

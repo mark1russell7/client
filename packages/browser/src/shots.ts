@@ -14,7 +14,7 @@ import { errorMessage } from "@mark1russell7/text";
 import { SpanKind, SpanStatusCode, context, trace, type Context, type Span } from "@opentelemetry/api";
 import { withTemporaryFolder } from "./files.js";
 import { watchNetwork, type NetworkWatch, type QuietPage, type StreamRule } from "./network.js";
-import { SCREENSHOT_EXTENSIONS, screenshotFormatOf } from "./screenshot-format.js";
+import { SCREENSHOT_EXTENSIONS } from "./screenshot-format.js";
 import { BROWSER_TRACER_NAME, errorType } from "./signals.js";
 
 /** The names of the attributes of the spans of `takeShots`. No span has an address, a path or an error text. */
@@ -44,11 +44,11 @@ export const SHOT_IDLE_MS = 6_000;
 
 /** One shot: the address of the page on the site, the screen, and the file to write. */
 export interface PageShot {
-  /** The address of the page, relative to the site and its base path. An address with its own scheme stays as it is. */
+  /** The address of the page, relative to the site. An address with its own scheme stays as it is. */
   readonly page: string;
   readonly width: number;
   readonly height: number;
-  /** The path of the file. Its extension gives the format: `.png`, `.jpg` or `.jpeg`. The function makes its folder. */
+  /** The path of the file. The extension `.jpg` or `.jpeg` gives a JPEG picture, and each other extension gives a PNG picture. The function makes its folder. */
   readonly file: string;
   /** The pixels of the file for each pixel of the screen. The default is 1. */
   readonly scale?: number | undefined;
@@ -91,8 +91,13 @@ export interface ShotFailure {
 
 /** The options of `takeShots`. */
 export interface TakeShotsOptions {
-  /** The address of the site, for example `http://127.0.0.1:8080`. It can have a base path, for example `https://example.com/docs/`. */
+  /** The address of the site, for example `http://127.0.0.1:8080`. */
   readonly site: string;
+  /**
+   * When true, the path of `site` comes before the path of each page: the page `/guide/` of the site `https://example.com/docs/` is
+   * `https://example.com/docs/guide/`. The default is false, and a page that starts with `/` is then at the root of the host.
+   */
+  readonly keepBasePath?: boolean | undefined;
   /** This function starts the browser. A plan with no shot does not call it. */
   readonly launch: () => Promise<ShotBrowser>;
   /** The colors of each page. The default is `light`. */
@@ -127,20 +132,15 @@ const firstLine = (error: unknown): string => errorMessage(error).split("\n")[0]
 const record = (span: Span, name: string, error: unknown): void => void span.addEvent(name, { [SHOT_SPAN_ATTRIBUTES.errorType]: errorType(error) });
 
 /** This function gives the format of the file of a shot. Playwright makes only PNG and JPEG pictures. */
-function shotFormatOf({ file }: PageShot): "png" | "jpeg" {
-  const format = screenshotFormatOf(file);
-  if (format === "webp") throw new Error(`The file of a shot is a PNG or JPEG file, not ${file}`);
-  return format;
-}
+const shotFormatOf = ({ file }: PageShot): "png" | "jpeg" => (/\.jpe?g$/i.test(file) ? "jpeg" : "png");
 
 /**
- * This function gives the address of a page of the site. The path of the site comes before the path of the page. A page with its own
- * host, for example `//other.example/x`, keeps that host.
+ * This function gives the address of a page of the site. With `keepBasePath`, the path of the site comes before the path of the page.
+ * A page with its own host, for example `//other.example/x`, keeps that host.
  */
-function shotUrl(page: string, site: string): string {
-  if (URL.canParse(page)) return page;
+function shotUrl(page: string, { site, keepBasePath }: TakeShotsOptions): string {
   const url = new URL(site);
-  if (/^[\\/]{2}/.test(page)) return new URL(page, url).href;
+  if (keepBasePath !== true || URL.canParse(page) || /^[\\/]{2}/.test(page)) return new URL(page, url).href;
   // The URL class reads the query and the fragment, and it encodes the path. The host of this address is not in the result
   const { pathname, search, hash } = new URL(page, "http://page.invalid");
   url.pathname = joinUrlPath(url.pathname, pathname);
@@ -168,7 +168,7 @@ async function takeShot(span: Span, browser: ShotBrowser, shot: PageShot, option
       if (page.on === undefined) throw new NoListenerError("The option isStream needs a page with the function on");
       network = watchNetwork(page as QuietPage, { isStream: options.isStream });
     }
-    const answer = await page.goto(shotUrl(shot.page, options.site), { waitUntil: "load", timeout: options.loadMs ?? SHOT_LOAD_MS });
+    const answer = await page.goto(shotUrl(shot.page, options), { waitUntil: "load", timeout: options.loadMs ?? SHOT_LOAD_MS });
     if (shot.answer === "ok" && answer?.ok() !== true) return { shot, kind: "status", reason: `the site gave the status ${answer?.status() ?? "none"}` };
     const idleMs = options.idleMs ?? SHOT_IDLE_MS;
     if (network === undefined) await page.waitForLoadState("networkidle", { timeout: idleMs }).catch(() => undefined);
@@ -207,8 +207,7 @@ async function tracedShot(parent: Context, browser: ShotBrowser, shot: PageShot,
 
 /**
  * This function takes each shot of a plan, in order, in one browser, and closes the browser. A shot that
- * fails keeps its old file, and the function goes on. A file with a different extension than PNG or JPEG gives an error before the
- * browser starts. When the site does not answer the first shot, the
+ * fails keeps its old file, and the function goes on. When the site does not answer the first shot, the
  * function stops, because each other shot fails too. With an SDK of OpenTelemetry, the plan is one span
  * with one child for each shot.
  *
@@ -226,7 +225,6 @@ export async function takeShots(plan: readonly PageShot[], options: TakeShotsOpt
   let taken = 0;
   let away = false;
   if (plan.length === 0) return { taken, failures, away };
-  for (const shot of plan) shotFormatOf(shot);
   const span = trace.getTracer(BROWSER_TRACER_NAME).startSpan("browser shots", { kind: SpanKind.INTERNAL, attributes: { [SHOT_SPAN_ATTRIBUTES.planned]: plan.length } });
   const inPlan = trace.setSpan(context.active(), span);
   try {
