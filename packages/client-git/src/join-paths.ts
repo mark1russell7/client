@@ -116,22 +116,21 @@ function hasMoved(change: PathChange, id: string, { targetPaths, join, base, cha
   return others.some((path) => base.get(path)?.id !== id && !changes.some((one) => one.path === path && one.to?.id === id));
 }
 
-/** This function reads the output of `git diff --name-status --diff-filter=R -z`: the new path of each file that has a new name. */
-export function renamedPaths(output: string): Map<string, string> {
-  const fields = output.split("\0");
-  const renames = new Map<string, string>();
-  for (let at = 0; at + 2 < fields.length; at += 3) renames.set(fields[at + 1]!, fields[at + 2]!);
-  return renames;
-}
-
 const folderOf = (path: string): string => path.slice(0, path.lastIndexOf("/") + 1);
 
-/** The paths that a file can have after the renames: its own new path, and its name in the new folder of a file that was next to it. */
-export function pathsAfter(path: string, renames: ReadonlyMap<string, string>): string[] {
+/**
+ * The paths that a file of a member can have after the renames (old path to new path) of the other side. It is its own new path, or
+ * its name in the new folder when no old file is in the old folder. A path that existed before, or that the member wrote, is no
+ * such path.
+ */
+export function pathsAfter(path: string, renames: ReadonlyMap<string, string>, { target, base, changes }: Pick<PathFacts, "target" | "base" | "changes">): string[] {
+  const isNew = (one: string): boolean => target.has(one) && !base.has(one) && !changes.some((change) => change.path === one);
   const own = renames.get(path);
-  if (own !== undefined) return [own];
-  const folders = new Set([...renames].filter(([from]) => folderOf(from) === folderOf(path)).map(([, to]) => folderOf(to)));
-  return [...folders].map((folder) => `${folder}${path.slice(folderOf(path).length)}`).filter((one) => one !== path);
+  if (own !== undefined) return [own].filter(isNew);
+  const folder = folderOf(path);
+  const folders = new Set([...renames].filter(([from]) => folderOf(from) === folder).map(([, to]) => folderOf(to)));
+  if (folders.size === 0 || [...target.keys()].some((one) => folderOf(one) === folder && base.has(one))) return [];
+  return [...folders].map((to) => `${to}${path.slice(folder.length)}`).filter(isNew);
 }
 
 /** The paths to which a merge can have moved the content of a change. A merge does this when the other side renamed the folder. */
@@ -163,10 +162,16 @@ export function mergedIds(path: string, history: readonly PathHistory[]): string
   return [...new Set([...merges.values()].filter((merge) => merge.differs === merge.parents).map((merge) => merge.id))];
 }
 
+/** The path to which a merge moved the content of a change: the merge has the content there, and no side of the merge had it there. */
+export function movedByMerge(change: PathChange, facts: PathFacts, history: readonly PathHistory[]): string | undefined {
+  const id = change.to?.id;
+  return id === undefined ? undefined : movePaths(change, facts).find((path) => mergedIds(path, history).includes(id));
+}
+
 /**
  * This function tells if a missing part is a loss, and not a later change. `history` has the commits from the head of the
- * member to the join that changed the path or one of its `movePaths`. `carried` has the contents of merges that have the
- * change of the member.
+ * member to the join that changed the path. `carried` has the contents of merges that have the change of the member. A merge
+ * that moved the file is for `movedByMerge`.
  */
 export function isLost(change: PathChange, part: LostPart, facts: PathFacts, history: readonly PathHistory[], carried: ReadonlySet<string> = new Set()): boolean {
   const read = (state: PathState | undefined): string | undefined => (part === "mode" ? state?.mode : state?.id);
@@ -174,9 +179,6 @@ export function isLost(change: PathChange, part: LostPart, facts: PathFacts, his
   const isBefore = read(facts.target.get(change.path)) === read(change.from);
   // With no history of the member, or after a join that had the path, only the state from before the member is a loss
   if (!facts.joined || hasPart(facts.join.get(change.path))) return isBefore;
-  // A merge made the content at a path where no side had it: the merge moved the file
-  const id = part === "mode" ? undefined : change.to?.id;
-  if (id !== undefined && movePaths(change, facts).some((path) => mergedIds(path, history).includes(id))) return false;
   return !history.some(({ parents, changes }) => parents < 2 && changes.some((one) => one.path === change.path && hasPart(one.from) && !hasPart(one.to)));
 }
 

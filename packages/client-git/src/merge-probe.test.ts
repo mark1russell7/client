@@ -219,6 +219,17 @@ describe("a cache that two processes use", () => {
     expect(steps).toEqual(["fetch", "init", "fetch"]);
   });
 
+  it("tries the init one more time when the other process makes the same file, and copies no template", async () => {
+    const inits: string[][] = [];
+    const run: ProbeRun = async (cmd, args, options) => {
+      if (args.includes("init")) inits.push([...args]);
+      return inits.length === 1 && args.includes("init") ? { code: 128, stdout: "", stderr: "fatal: cannot copy 'a' to 'b': File exists" } : runGit(cmd, args, options);
+    };
+    expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "clean" });
+    expect(inits).toHaveLength(2);
+    expect(existsSync(join(dirOf(), "description"))).toBe(false);
+  });
+
   it("keeps the new cache of the other process, and deletes a lost ref only with the lost commit in it", async () => {
     await probeMerge(target(8), cached());
     const deleted: string[][] = [];

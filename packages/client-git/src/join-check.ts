@@ -19,10 +19,11 @@
  */
 
 import { metrics } from "@opentelemetry/api";
-import { isLost, mergedIds, missingParts, movePaths, pathHolds, pathsAfter, rawChanges, rawHistory, RAW_LOG_FORMAT, renamedPaths, treeStates, type JoinLostPath, type JoinPaths, type LostPart, type PathChange, type PathFacts, type PathHistory, type PathState } from "./join-paths.js";
+import { isLost, mergedIds, missingParts, movedByMerge, movePaths, pathHolds, pathsAfter, rawChanges, rawHistory, RAW_LOG_FORMAT, treeStates, type JoinLostPath, type JoinPaths, type LostPart, type PathChange, type PathFacts, type PathHistory, type PathState } from "./join-paths.js";
 import { readObjects } from "./objects.js";
 import { EACH_PARENT, FIND_RENAMES, STABLE_CONFIG, STABLE_DIFF, STABLE_ENV, STABLE_GREP, STABLE_LOG } from "./stable-options.js";
 import { tracedStep } from "./traced-step.js";
+import { parseNameStatus } from "./procedures/git/nameStatus.js";
 import { commitOf } from "./procedures/git/refs.js";
 import { git, gitAnswerCode, GitError, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
 
@@ -356,17 +357,18 @@ async function linesElsewhere(trees: Trees, texts: readonly string[], run: GitRu
 /**
  * True when a content has the full change of a text file, also its short lines, next to another change of the same file. `own`
  * has the lines of the file of the member: a line that the member removed at one place can be at another place of the file.
- * When the member wrote the whole file, for example with a new name, another member can change some lines of it. Then the share
- * of the missing lines must be below `share`.
  */
-function hasChange(file: PatchLines | undefined, own: ReadonlySet<string> | undefined, content: ReadonlySet<string> | undefined, share: number): boolean {
+function hasChange(file: PatchLines | undefined, own: ReadonlySet<string> | undefined, content: ReadonlySet<string> | undefined): boolean {
   if (file === undefined || content === undefined) return false;
   const added = new Set(file.added.map(lineKey).filter((key) => key !== ""));
-  const removed = file.removed.map(lineKey).filter((key) => lineCounts(key) && !added.has(key) && own?.has(key) !== true);
-  if (added.size + removed.length === 0 || removed.some((key) => content.has(key))) return false;
-  const missing = [...added].filter((key) => !content.has(key)).length;
-  const isWhole = own !== undefined && [...own].every((key) => key === "" || added.has(key));
-  return missing === 0 || (isWhole && missing / added.size < share);
+  const removed = removedLines(file, own);
+  return added.size + removed.length > 0 && [...added].every((key) => content.has(key)) && !removed.some((key) => content.has(key));
+}
+
+/** The keys of the lines that a member removed from a file, and that its file has at no other place. */
+function removedLines(file: PatchLines, own: ReadonlySet<string> | undefined): string[] {
+  const added = new Set(file.added.map(lineKey));
+  return file.removed.map(lineKey).filter((key) => lineCounts(key) && !added.has(key) && own?.has(key) !== true);
 }
 
 /** A change of a member, with a part that the target does not have. */
@@ -395,32 +397,47 @@ function linesAreMissing({ change }: Suspect, facts: PathFacts, counts: MissingC
 }
 
 /** For each path, the contents of merges that have the change of the member next to the change of another one. */
-async function carriedIds(suspects: readonly Suspect[], history: readonly PathHistory[], texts: ReadonlyMap<string, PatchLines>, share: number, run: GitRunOptions): Promise<Map<string, Set<string>>> {
+async function carriedIds(suspects: readonly Suspect[], history: readonly PathHistory[], texts: ReadonlyMap<string, PatchLines>, run: GitRunOptions): Promise<Map<string, Set<string>>> {
   const merged = new Map(suspects.filter(({ change, part }) => (part === "file" || part === "content") && texts.has(change.path)).map(({ change }) => [change.path, mergedIds(change.path, history)]));
   const ids = [...new Set([...merged.values()].flat())];
   if (ids.length === 0) return new Map();
   const own = new Map(suspects.flatMap(({ change }) => (change.to === undefined ? [] : [[change.path, change.to.id] as const])));
   const contents = await objectLines([...new Set([...ids, ...[...merged.keys()].flatMap((path) => own.get(path) ?? [])])], run);
-  return new Map([...merged].map(([path, all]) => [path, new Set(all.filter((id) => hasChange(texts.get(path), contents.get(own.get(path) ?? ""), contents.get(id), share)))]));
+  return new Map([...merged].map(([path, all]) => [path, new Set(all.filter((id) => hasChange(texts.get(path), contents.get(own.get(path) ?? ""), contents.get(id))))]));
 }
 
 /**
- * The paths of dropped files whose change is in the file with a new name. The other side of a merge gave the file or its folder a
- * new name, and the merge put the change of the member there. Then no commit has the content of the member at the new path.
+ * The new path of each dropped file whose change is in the file with a new name. The other side of a merge gave the file or its
+ * folder a new name, and the merge put the change of the member there. Then no commit has the content of the member at the new path.
  */
-async function renamedFiles(dropped: readonly string[], range: { readonly base: string; readonly head: string }, trees: Trees, lines: ReadonlyMap<string, readonly string[]>, texts: ReadonlyMap<string, PatchLines>, run: GitRunOptions): Promise<Set<string>> {
-  if (dropped.length === 0) return new Set();
-  const renames = renamedPaths(await git([...STABLE_CONFIG, "diff", ...STABLE_DIFF, ...FIND_RENAMES, "--name-status", "--diff-filter=R", "-z", range.base, trees.target], run));
-  const after = new Map(dropped.map((path) => [path, pathsAfter(path, renames)]));
+async function renamedFiles(dropped: readonly string[], range: { readonly base: string; readonly head: string }, trees: Trees, facts: PathFacts, lines: ReadonlyMap<string, readonly string[]>, texts: ReadonlyMap<string, PatchLines>, run: GitRunOptions): Promise<Map<string, string>> {
+  if (dropped.length === 0) return new Map();
+  const entries = parseNameStatus(await git([...STABLE_CONFIG, "diff", ...STABLE_DIFF, ...FIND_RENAMES, "--name-status", "--diff-filter=R", "-z", range.base, trees.target], run));
+  const renames = new Map(entries.flatMap(({ from, path }) => (from === undefined ? [] : [[from, path] as const])));
+  const after = new Map(dropped.map((path) => [path, pathsAfter(path, renames, facts)]));
   const files = await targetFiles(trees.target, [...new Set([...after.values()].flat())], run);
   const own = await targetFiles(range.head, dropped, run);
+  const before = await targetFiles(range.base, dropped, run);
   const hasLines = (path: string, content: ReadonlySet<string> | undefined): boolean => {
-    const keys = [...new Set((lines.get(path) ?? []).map(lineKey))];
-    // A file with no line to compare needs its full change
-    if (content === undefined || keys.length === 0) return hasChange(texts.get(path), own.get(path), content, trees.limits.fileShare);
-    return keys.filter((key) => !content.has(key)).length / keys.length < trees.limits.fileShare;
+    const file = texts.get(path);
+    if (content === undefined || file === undefined) return false;
+    if (hasChange(file, own.get(path), content) && !lines.has(path)) return true;
+    // A line that the file had before the member is no proof of its change
+    const keys = [...new Set((lines.get(path) ?? []).map(lineKey))].filter((key) => before.get(path)?.has(key) !== true);
+    const missing = keys.filter((key) => !content.has(key)).length;
+    return keys.length > 0 && missing / keys.length < trees.limits.fileShare && !removedLines(file, own.get(path)).some((key) => content.has(key));
   };
-  return new Set(dropped.filter((path) => after.get(path)?.some((one) => hasLines(path, files.get(one)))));
+  return new Map(
+    dropped.flatMap((path) => {
+      const to = after.get(path)?.find((one) => hasLines(path, files.get(one)));
+      return to === undefined ? [] : [[path, to] as const];
+    }),
+  );
+}
+
+/** What the target does not have of a file that is there with a new name: the mode that the member set, or nothing. */
+function lostAt(to: string, { from, to: made }: PathChange, target: ReadonlyMap<string, PathState>): LostPart | undefined {
+  return made !== undefined && from?.mode !== made.mode && target.get(to)?.mode !== made.mode ? "mode" : undefined;
 }
 
 /**
@@ -438,7 +455,7 @@ async function lostPaths(range: { readonly base: string; readonly head: string }
   if (short.length > 0) {
     const files = await targetFiles(trees.target, short, run);
     const own = await targetFiles(range.head, short, run);
-    suspects = suspects.filter(({ change, part }) => part !== "content" || lines.has(change.path) || !hasChange(texts.get(change.path), own.get(change.path), files.get(change.path), trees.limits.fileShare));
+    suspects = suspects.filter(({ change, part }) => part !== "content" || lines.has(change.path) || !hasChange(texts.get(change.path), own.get(change.path), files.get(change.path)));
   }
   const history: PathHistory[] = [];
   // A path with two lost parts is one path of the log: two logs of one path give each merge two times
@@ -448,10 +465,19 @@ async function lostPaths(range: { readonly base: string; readonly head: string }
     const log = ["log", ...STABLE_LOG, EACH_PARENT, ...RAW_OPTIONS, "--full-history", "--ancestry-path", RAW_LOG_FORMAT, `${range.head}..${trees.join}`, "--", ...paths];
     history.push(...rawHistory(await git(["--literal-pathspecs", ...STABLE_CONFIG, ...log], run)));
   }
-  const carried = await carriedIds(suspects, history, texts, trees.limits.fileShare, run);
+  const carried = await carriedIds(suspects, history, texts, run);
   const lost = suspects.filter(({ change, part }) => isLost(change, part, facts, history, carried.get(change.path)));
-  const renamed = await renamedFiles(lost.filter(({ part }) => joined && part === "file").map(({ change }) => change.path), range, trees, lines, texts, run);
-  return { compared: changes.length, lost: lost.filter(({ change }) => !renamed.has(change.path)).map(({ change, part }) => ({ path: change.path, lost: part })) };
+  const moved = new Map(lost.flatMap(({ change, part }) => (part === "mode" || part === "deletion" ? [] : [[change.path, movedByMerge(change, facts, history)] as const])));
+  const dropped = lost.filter(({ change, part }) => joined && part === "file" && moved.get(change.path) === undefined).map(({ change }) => change.path);
+  const renamed = await renamedFiles(dropped, range, trees, facts, lines, texts, run);
+  return {
+    compared: changes.length,
+    lost: lost.flatMap(({ change, part }) => {
+      const to = part === "mode" || part === "deletion" ? undefined : (moved.get(change.path) ?? renamed.get(change.path));
+      const left = to === undefined ? part : lostAt(to, change, facts.target);
+      return left === undefined ? [] : [{ path: change.path, lost: left }];
+    }),
+  };
 }
 
 /** This function compares one member with the join and with the target. */

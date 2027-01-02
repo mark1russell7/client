@@ -390,7 +390,9 @@ describe("git.join.check", () => {
     commit("correct the new file", { "next/new.ts": text("new").replace("compute(5)", "other(5)") });
     squash();
     const input = { members: [{ head: "first" }, { head: "renames" }] };
-    expect((await check(input)).members.map((one) => one.holds)).toEqual([[], []]);
+    const plain = await check(input);
+    // The check has a question for the short file with a new name: one of its lines is from the first member now
+    expect(plain.members.map((one) => one.lost)).toEqual([[], [{ path: "names.txt", lost: "content" }]]);
 
     git(repos.repo, "checkout", "-q", "-b", "dropped", "main~1");
     git(repos.repo, "merge", "-q", "--no-ff", "-m", "join renames", "renames");
@@ -405,6 +407,45 @@ describe("git.join.check", () => {
       ],
       [],
     ]);
+    // A limit of the user for renames does not stop the search for the new names
+    useHostileConfig(repos.repo);
+    expect(await check(input)).toEqual(plain);
+  });
+
+  it("holds a line that the merge took back in a file with a new name, a lost mode there, and a dropped file whose old twin is in the new folder", async () => {
+    const own = `${text("line")}return result;\n`;
+    start({ "old.ts": `${own}verifyToken(token);\n`, "run.sh": text("run"), "a/x.ts": text("x"), "b/index.ts": 'export * from "./x.js";\n' });
+    member("first", { "old.ts": `${own}return result;\n`, "run.sh": text("run").replace("compute(1)", "first(1)"), "a/index.ts": 'export * from "./x.js";\n' });
+    setMode("run.sh");
+    git(repos.repo, "checkout", "-q", "main");
+    git(repos.repo, "checkout", "-q", "-b", "renames");
+    mkdirSync(join(repos.repo, "bin"));
+    for (const [from, to] of [["old.ts", "new.ts"], ["run.sh", "bin/run.sh"], ["a/x.ts", "b/x.ts"]] as const) git(repos.repo, "mv", from, to);
+    git(repos.repo, "commit", "-q", "-m", "rename");
+    git(repos.repo, "config", "merge.directoryRenames", "false");
+    joinOf("renames");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first");
+    git(repos.repo, "checkout", "-q", "renames", "--", "new.ts");
+    git(repos.repo, "update-index", "--chmod=-x", "bin/run.sh");
+    git(repos.repo, "rm", "-q", "-f", "--ignore-unmatch", "a/index.ts");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    git(repos.repo, "checkout", "-q", "--", ".");
+    squash();
+    expect((await check({ members: [{ head: "first" }] })).members[0]?.lost).toEqual([
+      { path: "a/index.ts", lost: "file" },
+      { path: "old.ts", lost: "file" },
+      { path: "run.sh", lost: "mode" },
+    ]);
+  });
+
+  it("holds a short new file when the merge kept the file of the other member", async () => {
+    member("first", { "flags.txt": "a\nb\nc\n" });
+    member("last", { "flags.txt": "a\nb\nd\n" });
+    joinOf("last");
+    git(repos.repo, "merge", "-q", "--no-ff", "-s", "ours", "-m", "join first", "first");
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map((one) => one.lost)).toEqual([[{ path: "flags.txt", lost: "content" }], []]);
   });
 
   it("holds the mode of a file in which the merge combined the lines of two members", async () => {

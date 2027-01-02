@@ -165,7 +165,7 @@ const LOST_OBJECT = /\b(?:bad object|(?:missing|unable to parse) (?:object|commi
 const LOCKED_REF = /\bcannot lock ref\b|\.lock': File exists/;
 
 /** The texts of git for a cache that a different process is making or has just deleted. */
-const NOT_READY = /\bnot a git repository\b|\bcould not lock config file\b|\.lock': File exists/i;
+const NOT_READY = /\bnot a git repository\b|\bcould not lock config file\b|: File exists\b/i;
 
 const saysOf = (pattern: RegExp, result: ProbeRunResult): boolean => result.code !== 0 && pattern.test(`${result.stderr}\n${result.stdout}`);
 
@@ -274,7 +274,8 @@ async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">,
   const stays = renew && (await folderId(dir)) === at.folder ? await moveAway(dir) : undefined;
   if (stays !== undefined) return { why: stays };
   if (renew || at.again || !(options.exists ?? existsSync)(dir)) {
-    const init = await run("git", ["init", "-q", "--bare", dir], { timeoutMs: MERGE_PROBE_GIT_MS, env: PROBE_ENV });
+    // No template: two processes that copy the same template files at the same time stop each other
+    const init = await run("git", ["init", "-q", "--bare", "--template=", dir], { timeoutMs: MERGE_PROBE_GIT_MS, env: PROBE_ENV });
     // The old folder goes after the new one is there, so the new one has a different id. It goes after a failure too
     if (renew) await deleteOld(dir);
     if (init.code !== 0) return { why: reasonOf("init", init) };

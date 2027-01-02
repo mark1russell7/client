@@ -1,7 +1,7 @@
 /** The comparison of the paths of a member with the target (`join-paths.ts`), with no git. */
 
 import { describe, expect, it } from "vitest";
-import { isLost, mergedIds, missingParts, movePaths, pathHolds, pathsAfter, rawChanges, rawHistory, renamedPaths, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
+import { isLost, mergedIds, missingParts, movedByMerge, movePaths, pathHolds, pathsAfter, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
 
 const id = (letter: string): string => letter.repeat(40);
 const NONE = "0".repeat(40);
@@ -48,13 +48,19 @@ describe("the output of git", () => {
 });
 
 it("gives the paths of a file after the renames of it, or of a file in the same folder", () => {
-  const renames = renamedPaths("R100\0old/one.ts\0next/one.ts\0R080\0top.ts\0src/top.ts\0");
-  expect([...renames]).toEqual([["old/one.ts", "next/one.ts"], ["top.ts", "src/top.ts"]]);
-  expect(renamedPaths("").size).toBe(0);
-  expect(pathsAfter("old/one.ts", renames)).toEqual(["next/one.ts"]);
-  expect(pathsAfter("old/new.ts", renames)).toEqual(["next/new.ts"]);
-  expect(pathsAfter("new.ts", renames)).toEqual(["src/new.ts"]);
-  expect(pathsAfter("old/deep/new.ts", renames)).toEqual([]);
+  const renames = new Map([["old/one.ts", "next/one.ts"], ["top.ts", "src/top.ts"]]);
+  const tree = (...paths: readonly string[]): ReadonlyMap<string, PathState> => new Map(paths.map((path) => [path, file("a")]));
+  const target = tree("next/one.ts", "next/new.ts", "src/top.ts", "src/new.ts");
+  const at = { target, base: tree("old/one.ts", "top.ts"), changes: [] };
+  expect(pathsAfter("old/one.ts", renames, at)).toEqual(["next/one.ts"]);
+  expect(pathsAfter("old/new.ts", renames, at)).toEqual(["next/new.ts"]);
+  expect(pathsAfter("new.ts", renames, at)).toEqual(["src/new.ts"]);
+  expect(pathsAfter("old/deep/new.ts", renames, at)).toEqual([]);
+  // The path is not on the target, it existed before, the member wrote it, or the old folder still has an old file
+  expect(pathsAfter("old/other.ts", renames, at)).toEqual([]);
+  expect(pathsAfter("old/new.ts", renames, { ...at, base: tree("old/one.ts", "next/new.ts") })).toEqual([]);
+  expect(pathsAfter("old/new.ts", renames, { ...at, changes: [{ path: "next/new.ts", from: undefined, to: file("a") }] })).toEqual([]);
+  expect(pathsAfter("old/new.ts", renames, { ...at, target: new Map([...target, ["old/two.ts", file("a")]]), base: tree("old/one.ts", "old/two.ts") })).toEqual([]);
 });
 
 describe("the part that the target does not have", () => {
@@ -93,8 +99,9 @@ describe("the part that the target does not have", () => {
     expect(missingParts(changed, twin)).toEqual(["file"]);
     const made = { commit: "1", parents: 2, changes: [{ path: "y", from: undefined, to: file("b") }] };
     expect(movePaths(changed, twin)).toEqual(["y"]);
-    expect(isLost(changed, "file", twin, [made])).toBe(true);
-    expect(isLost(changed, "file", twin, [made, made])).toBe(false);
+    expect(movedByMerge(changed, twin, [made])).toBeUndefined();
+    expect(movedByMerge(changed, twin, [made, made])).toBe("y");
+    expect(movedByMerge({ ...changed, to: undefined }, twin, [made, made])).toBeUndefined();
   });
 
   it("is no loss when a later commit changed the content that a merge made from the member and another side", () => {
