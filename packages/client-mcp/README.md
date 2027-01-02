@@ -352,6 +352,8 @@ createProcedure()
 ```
 
 - The value of an untrusted field is a text, an `UntrustedText` with its source, or a list of them.
+- An item of the list can have fields beside `text` and `source`. A number, or a text of one word (an id, a date, a URL), is an attribute of the envelope. The attribute `item-id` has the `id` of an item.
+- The other fields of an item go as JSON into a second envelope, with the attributes `content="json"` and `of`, the path of the item. Thus no field is lost.
 - The first text block of the result has the data as JSON, without the untrusted fields.
 - The second text block has a notice, then one envelope for each text: `<untrusted-content id="..." url="..." capture="...">`.
 - A random id marks the start and the end of each envelope of one answer. A text cannot hold the name of the tag, in any case and with any dash or space. Thus a text cannot close its envelope.
@@ -363,7 +365,7 @@ The untrusted fields of a procedure stay untrusted in the output of each caller:
 
 - The face finds these fields at each depth of the output. The first block has the data without them, and the second block has their envelopes.
 - The attribute `field` of each envelope gives the path of its field, for example `pages.0.web_content`.
-- In the structured content, each text of a nested field is in its envelope, and the field keeps its shape. Thus the content agrees with the output schema.
+- In the structured content, each text of a nested field is in its envelope, and the field keeps its shape. Only a text of one word beside the text of an item has no envelope. Thus the content agrees with the output schema.
 - The HTTP and WebSocket faces give the output as it is.
 
 ## The result of a tool
