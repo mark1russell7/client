@@ -290,6 +290,7 @@ mergeCopies([{ _id: "card", left: UNSET }, { _id: "card", top: 10, left: 20 }]);
 - The merge removes `_scope` and `_deleted`. The option `fields` gives other names.
 - A copy is the operations form of a patch over the copies under it: `applyPatch(lower, copyAsPatch(copy))` gives the same result for field names without a dot. It is not a JSON Merge Patch: in a copy, `null` is a value, and an object field replaces the lower object whole.
 - `resolveStacks(rules, resolve)` gives the read stack, the write targets and the mode of each collection. The rules name layers with variables, and `resolve` gives each layer. `stackOf(stacks, collection, id)` gives the stack of one document. A rule for some documents goes before the rule of their collection.
+- A stack writes only to layers that it reads. A write target that is not in the read stack leaves the rule. With no target left, the writes go to the top layer.
 
 ### The order of a list as data
 
