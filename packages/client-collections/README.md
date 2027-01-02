@@ -336,8 +336,14 @@ The option `keepAfter` keeps the values after each change at the paths it touche
 - A change without a patch replaced or removed the whole item. Its entry keeps the item before it, or `null` when the item did not exist. Give `after`: the item after the change, or nothing when the change removed it.
 - Each entry keeps the fingerprint of the item after the change (`fingerprintOf`, a hash of its JSON text with the keys in order). With a patch, the default `after` is `applyPatch(before, patch)`. Give the result of `patch` of the storage when the storage changes the value.
 - The changes with the same `group` undo together, the newest first, for example the two items of a move. Give each action a new group id.
-- `undo()` reads each item of the group before the first write. When another writer changed an item after its recorded change, the undo writes nothing. It gives an `UndoConflictError`, and the entries stay in the log. Otherwise each item gets one `set` or `delete`.
-- The log removes the oldest entries past the cap.
+- When an item of the group also has a newer change outside the group, the undo stops before that entry. The next `undo()` takes the change outside the group.
+- `undo()` reads each item of the group before the first write. When another writer changed an item after its recorded change, the undo writes nothing. It gives an `UndoConflictError`, and the entries stay in the log. Otherwise each item gets one `patch`, `set` or `delete`.
+- `discard()` removes the entries that the next `undo()` takes, and gives them. It changes no item. Use it after an `UndoConflictError` to reach the older changes.
+- When a write fails in the middle of a group, the entries stay. The next `undo()` writes only the items that do not have their old value again.
+- The option `versionOf: (collection) => (item) => item.rev` gives the version of an item. Each write then has an `expectedVersion`, and a write of another person between the check and the write is an `UndoConflictError`. Give `undefined` for a collection whose storage has no versions.
+- The calls of one log object run one after the other. Thus two calls of `undo()` at the same time undo two changes.
+- The order of the entries comes from their sequence number, not from the clock.
+- The log removes the oldest entries past the cap. It removes a group whole. A newest group that is larger than the cap stays whole.
 
 ### The contract suite: `@procedures/collections/testing`
 

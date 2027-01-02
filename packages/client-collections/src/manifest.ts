@@ -7042,34 +7042,6 @@ export const manifest: ExportsManifest = {
       }
     },
     {
-      "name": "reportListenerError",
-      "path": [
-        "collections",
-        "reportListenerError"
-      ],
-      "description": "The default handler of the error of a listener. It throws the error again in a microtask, as an `EventTarget` reports the error of a listener. Thus the error is not lost, and the write that sent the event does not fail.",
-      "params": [
-        "error"
-      ],
-      "input": {
-        "type": "object",
-        "properties": {
-          "error": {}
-        },
-        "required": [
-          "error"
-        ],
-        "additionalProperties": false
-      },
-      "output": {
-        "type": "null"
-      },
-      "effects": {
-        "reads": [],
-        "writes": []
-      }
-    },
-    {
       "name": "reverse",
       "path": [
         "collections",
@@ -9472,6 +9444,11 @@ export const manifest: ExportsManifest = {
       "name": "removalsOf",
       "reason": "output-not-json",
       "detail": "an object with the method on"
+    },
+    {
+      "name": "reportListenerError",
+      "reason": "overlay",
+      "detail": "It is a default callback: it throws its input again in a microtask. As a procedure, one call is an uncaught exception that no host can catch, and the process stops."
     },
     {
       "name": "rwLock",
