@@ -31,10 +31,9 @@ export async function pnpmRun(
   {
     const args: string[] = [...selectionArgs(input), "run", pnpmArg("script", input.script)];
 
-    // Add additional arguments
-    if (input.args && input.args.length > 0) {
-      args.push("--", ...input.args);
-    }
+    // pnpm gives each word after the script to the script. A "--" here goes to the script too, and
+    // many programs then read its options as names of files
+    args.push(...(input.args ?? []));
 
     return runPnpm(args, input, ctx);
   }

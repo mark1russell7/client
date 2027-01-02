@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { evaluateExpression, parseWorkflow } from "@mark1russell7/conventions";
+import { parseYaml } from "@procedures/json";
 import { dispatchGroups, droppedRuns, pendingInputsRisk, replacedRuns, workflowGroups, type BranchRun, type GroupRun } from "./dispatch-group.js";
 
 const { cancelsInProgress, dispatchVerdict, groupNeedsCommit, sharesGroup } = dispatchGroups(evaluateExpression);
@@ -208,7 +209,56 @@ describe("droppedRuns", () => {
   });
 });
 
+describe("a group with queue: max", () => {
+  const side = { ref: "main", sha: null };
+  const train = { group: "train", cancelInProgress: false, queue: "max" } as const;
+  const active = [run(1, "in_progress"), run(2, "pending"), run(3, "pending")];
+
+  it("waits behind the pending runs and the holder, and cancels none of them", () => {
+    const verdict = dispatchVerdict(train, side, active);
+    expect(verdict).toMatchObject({ kind: "waits", behind: [{ id: 2 }, { id: 3 }, { id: 1 }], queue: "max" });
+    expect(pendingInputsRisk(verdict, ["only=a"])).toBeNull();
+    expect(replacedRuns(verdict).map((each) => each.id)).toEqual([2, 3, 1]);
+    expect(dispatchVerdict(train, side, [run(2, "pending")])).toMatchObject({ kind: "waits", behind: [{ id: 2 }] });
+    expect(pendingInputsRisk(dispatchVerdict(train, side, [run(1, "in_progress")]), ["only=a"])).toBeNull();
+    expect(dispatchVerdict(train, side, [])).toMatchObject({ kind: "free" });
+  });
+
+  it("keeps the verdict of one pending run for queue: single and for no queue, and cannot tell for another value", () => {
+    for (const concurrency of [{ group: "train", cancelInProgress: false }, { ...train, queue: "single" }]) {
+      expect(dispatchVerdict(concurrency, side, active)).toMatchObject({ kind: "cancels", runs: [{ id: 2 }, { id: 3 }], behind: [{ id: 1 }] });
+    }
+    expect(dispatchVerdict({ ...train, queue: "${{ inputs.queue }}" }, side, active)).toMatchObject({ kind: "unknown", runs: [{ id: 2 }, { id: 3 }] });
+  });
+
+  it("lets cancel-in-progress decide, and cannot tell when its value is not known", () => {
+    expect(dispatchVerdict({ ...train, cancelInProgress: true }, side, active)).toMatchObject({ kind: "cancels", behind: [] });
+    expect(dispatchVerdict({ ...train, cancelInProgress: "${{ inputs.replace }}" }, side, active)).toMatchObject({ kind: "unknown", runs: [{ id: 1 }] });
+  });
+
+  it("never cancels, and never loses an active run of the group, for each list of runs", () => {
+    const status = fc.constantFrom("pending", "queued", "waiting", "requested", "in_progress", "completed");
+    fc.assert(
+      fc.property(fc.array(status, { maxLength: 8 }), (statuses) => {
+        const verdict = dispatchVerdict(train, side, statuses.map((each, id) => run(id, each)));
+        const open = statuses.flatMap((each, id) => (each === "completed" ? [] : [id]));
+        expect(verdict.kind).toBe(open.length === 0 ? "free" : "waits");
+        expect(replacedRuns(verdict).map((each) => each.id).sort((x, y) => x - y)).toEqual(open);
+      }),
+      { seed: 102, numRuns: 100 },
+    );
+  });
+});
+
 describe("workflowGroups", () => {
+  it("takes queue from the plain document of the same file", () => {
+    const text = "on: workflow_dispatch\nconcurrency:\n  group: release\n  queue: max\njobs: {}\n";
+    expect(workflowGroups(parseWorkflow("x.yml", text), parseYaml(text)).concurrency).toEqual({ group: "release", cancelInProgress: false, queue: "max" });
+    for (const other of ["on: push\nconcurrency: release\njobs: {}\n", "on: push\njobs: {}\n"]) {
+      expect(workflowGroups(parseWorkflow("x.yml", other), parseYaml(other))).toEqual(workflowGroups(parseWorkflow("x.yml", other)));
+    }
+  });
+
   it("gives the group of the workflow, and the jobs with a group of their own", () => {
     const text = "on: workflow_dispatch\nconcurrency:\n  group: pages\n  cancel-in-progress: true\njobs:\n  a:\n    runs-on: x\n    concurrency: deploy\n    steps: []\n  b:\n    runs-on: x\n    steps: []\n";
     expect(workflowGroups(parseWorkflow("x.yml", text))).toEqual({ concurrency: { group: "pages", cancelInProgress: true }, jobGroups: ["a"] });

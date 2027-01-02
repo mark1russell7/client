@@ -190,6 +190,17 @@ describe("scheduleProblem", () => {
     });
     expect(scheduleProblem({ ...base, now, runs: recent, state: "active" })).toBeNull();
   });
+
+  it("names the state before a red run, one and two in a row, because the repair of the run starts no schedule", () => {
+    const red = [run(2, "2026-11-01T03:17:00Z", "failure"), run(1, "2026-10-31T03:17:00Z", "failure")];
+    for (const runs of [red, red.slice(0, 1)]) expect(scheduleProblem({ ...base, now, runs, state: "disabled_inactivity" })?.kind).toBe("schedule-off");
+    expect(scheduleProblem({ ...base, now, runs: red, state: "active" })?.kind).toBe("red-streak");
+  });
+
+  it("names the missing periods before an old red run", () => {
+    const red = [run(2, "2026-10-20T03:17:00Z", "failure"), run(1, "2026-10-19T03:17:00Z", "failure")];
+    for (const runs of [red, red.slice(0, 1)]) expect(scheduleProblem({ ...base, now, runs, state: "active" })?.kind).toBe("missing");
+  });
 });
 
 

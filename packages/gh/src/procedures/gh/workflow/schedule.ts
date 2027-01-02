@@ -69,7 +69,8 @@ export async function ghWorkflowSchedule(input: GhWorkflowScheduleInput, ctx: Pr
   });
   const record = dropRecord(schedulePeriods({ crons, scheduled: scheduled.map((run) => Date.parse(run.created_at)), started: [], filled, from, now }));
   const problem = scheduleProblem({ repo: repo.full_name, name, crons, runs, scheduledSince: since, workflowUrl: url, now, file: workflow, green: greens[0] ?? null, state });
-  const next = nextCronTime(crons, now);
+  // GitHub starts no run of a workflow that is not active.
+  const next = state === "active" ? nextCronTime(crons, now) : null;
   return {
     ...base,
     since: isoOf(since),

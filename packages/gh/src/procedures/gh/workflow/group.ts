@@ -44,7 +44,9 @@ export async function ghWorkflowGroup(input: GhWorkflowGroupInput, ctx: Procedur
 
   const ref = given ?? z.object({ default_branch: z.string() }).parse(await get("")).default_branch;
   const file = CONTENT.parse(await get(`/contents/.github/workflows/${workflow}`, { ref }));
-  const { concurrency, jobGroups } = workflowGroups(parseWorkflow(workflow, Buffer.from(file.content, "base64").toString("utf8")));
+  const text = Buffer.from(file.content, "base64").toString("utf8");
+  const { parseYaml } = await import("@procedures/json");
+  const { concurrency, jobGroups } = workflowGroups(parseWorkflow(workflow, text), parseYaml(text));
   const answer = { ref, jobGroups: [...jobGroups], ...(concurrency === null ? {} : { group: concurrency.group }) };
   if (concurrency === null) return { ...answer, verdict: "free", reason: "the workflow has no concurrency group", cancels: [], behind: [], unsure: [], complete: true };
 

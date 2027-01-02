@@ -113,8 +113,11 @@ export interface CliToolOptions {
    * failure. Example: `pnpm outdated` exits with 1 when a package is outdated. The telemetry then
    * records no error. It does not change the result of the command. A program that something stopped gave no answer, so
    * the runner does not ask about it.
+   *
+   * `stdout` is the output of the command, for a program whose output tells an answer from a failure. It is absent
+   * before the start, and for a stream.
    */
-  readonly answerExitCode?: ((exitCode: number, args: readonly string[]) => boolean) | undefined;
+  readonly answerExitCode?: ((exitCode: number, args: readonly string[], stdout?: string) => boolean) | undefined;
   /**
    * The attributes of the span and of each metric point of each command, for example the lease of
    * a host. Each value comes from a small set.
@@ -196,8 +199,8 @@ export function defineCliTool(options: CliToolOptions): StreamingCliTool {
   };
 
   /** This function tells if the exit code of a command is an answer and no failure. */
-  const isAnswer = (result: CommandOutcome & { readonly exitCode: number }, args: readonly string[]): boolean =>
-    stopWords(result) === undefined && result.exitCode !== 0 && options.answerExitCode?.(result.exitCode, args) === true;
+  const isAnswer = (result: CommandOutcome & { readonly exitCode: number; readonly stdout?: string }, args: readonly string[]): boolean =>
+    stopWords(result) === undefined && result.exitCode !== 0 && options.answerExitCode?.(result.exitCode, args, result.stdout) === true;
 
   const call = async (args: readonly string[], run: CliRunOptions, ctx: CliToolContext): Promise<CliToolOutput> => {
     const startTime = Date.now();

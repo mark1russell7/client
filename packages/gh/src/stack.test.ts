@@ -2,7 +2,7 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { childBody, childCreateArgs, childrenOf, commandText, moveBaseArgs, openPrListArgs, parentLine, parentOf, parseOpenPrs, parseParent, retargetPlan, STACK_READ_LIMIT, stackDepth, stackLines, stackTrees, type StackRow } from "./stack.js";
+import { childBody, childCreateArgs, childrenOf, commandText, moveBaseArgs, openPrListArgs, parentLine, parentOf, parentViewArgs, parseOpenPrs, parseParent, retargetPlan, STACK_READ_LIMIT, stackDepth, stackLines, stackTrees, type StackRow } from "./stack.js";
 
 const row = (number: number, headRefName: string, baseRefName = "main", extra: Partial<StackRow> = {}): StackRow => ({ number, headRefName, baseRefName, title: `t${number}`, isDraft: false, isCrossRepository: false, ...extra });
 // 902 and 907 are stacked on 901, and 903 is stacked on 902.
@@ -24,6 +24,11 @@ describe("the stacks of the open PRs", () => {
 
   it("gives a command as one line for a person", () => {
     expect(commandText("git", ["rebase", "--onto", "origin/main", "abc", "kit"])).toBe("git rebase --onto origin/main abc kit");
+  });
+
+  it("puts each word with a special character in quotes, so a branch name starts no command", () => {
+    expect(commandText("git", ["rebase", "a;id$(id)"])).toBe("git rebase 'a;id$(id)'");
+    expect(commandText("git", ["push", "origin", "x'y:refs/heads/x'y", ""])).toBe(String.raw`git push origin 'x'\''y:refs/heads/x'\''y' ''`);
   });
 
   it("does not take a PR from a fork as a parent, and finds the open PR of a branch", () => {
@@ -70,6 +75,19 @@ describe("the plan after the parent merges", () => {
     // A parent closed with no merge: its commits are not on the base, so nothing to rebase.
     expect(retargetPlan(ROWS, { ...parent, state: "CLOSED" }).every((s) => s.rebase === null)).toBe(true);
     expect(retargetPlan([row(905, "width")], parent)).toEqual([]);
+  });
+
+  it("gives no step for a parent from a fork, whose branch has the name of a branch of the repository", () => {
+    for (const state of ["MERGED", "OPEN", "CLOSED"]) {
+      const fork = parseParent(JSON.stringify({ ...parent, state, headRefName: "main", isCrossRepository: true }));
+      expect("parent" in fork && retargetPlan(ROWS, fork.parent)).toEqual([]);
+    }
+    expect(parentViewArgs(undefined, "1").at(-1)).toContain("isCrossRepository");
+  });
+
+  it("moves a child from a fork, and gives it no rebase and no push to origin", () => {
+    const plan = retargetPlan([row(908, "main", "serves", { isCrossRepository: true }), row(902, "kit", "serves")], parent);
+    expect(plan.map((s) => [s.number, s.move.at(-1), s.rebase === null, s.push === null])).toEqual([[902, "main", false, false], [908, "main", true, true]]);
   });
 
   it("reads the parent PR of gh pr view, and writes the body and the arguments of a child", () => {

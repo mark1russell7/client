@@ -6,6 +6,7 @@
 
 ## . (dist/index.d.ts): names
 
+ANSWER_HEADERS: .#ANSWER_HEADERS
 AccountRepositoriesList: .#AccountRepositoriesList
 AccountRepositoriesOptions: .#AccountRepositoriesOptions
 AccountRepository: .#AccountRepository
@@ -202,8 +203,10 @@ RETRY_ATTRIBUTES: .#RETRY_ATTRIBUTES
 RETRY_DEFAULTS: .#RETRY_DEFAULTS
 RETRY_METRICS: .#RETRY_METRICS
 RETRY_SCOPE: .#RETRY_SCOPE
+type RatePlace: .#RatePlace
 RepositoryOwner: .#RepositoryOwner
 RestAnswer: .#RestAnswer
+RestBodyError: .#RestBodyError
 RestClient: .#RestClient
 RestClientOptions: .#RestClientOptions
 RestClientState: .#RestClientState
@@ -468,9 +471,9 @@ FetchGetResponse: ./conditional-get#FetchGetResponse
 FloorHold: ./conditional-get#FloorHold
 GET_TIMEOUT_MS: ./conditional-get#GET_TIMEOUT_MS
 GetOptions: ./conditional-get#GetOptions
-HeaderReader: ./conditional-get#HeaderReader
+type HeaderReader: ./conditional-get#HeaderReader
 REST_FLOOR: ./conditional-get#REST_FLOOR
-RateBudget: ./conditional-get#RateBudget
+type RateBudget: ./conditional-get#RateBudget
 RateLimitResources: ./conditional-get#RateLimitResources
 RestFloorError: ./conditional-get#RestFloorError
 RestGetError: ./conditional-get#RestGetError
@@ -647,6 +650,7 @@ rankHotSpots: ./hot-spots#rankHotSpots
 ## ./rate-hold (dist/rate-hold.d.ts): names
 
 HOLD_BUDGET_MS: ./rate-hold#HOLD_BUDGET_MS
+RateHold: ./rate-hold#RateHold
 RateHoldOptions: ./rate-hold#RateHoldOptions
 rateHold: ./rate-hold#rateHold
 refusedForRate: ./rate-hold#refusedForRate
@@ -787,6 +791,9 @@ ghModule: .#ghModule
 registerGhProcedures: .#registerGhProcedures
 
 ## Declarations
+
+### .#ANSWER_HEADERS
+export declare const ANSWER_HEADERS: readonly string[];
 
 ### .#AccountRepositoriesList
 export interface AccountRepositoriesList {
@@ -2036,6 +2043,12 @@ export declare const RETRY_METRICS: {
 ### .#RETRY_SCOPE
 export declare const RETRY_SCOPE = "@procedures/gh";
 
+### .#RatePlace
+export interface RatePlace {
+    readonly remaining: number | null;
+    readonly blockedForMs: number;
+}
+
 ### .#RepositoryOwner
 export type RepositoryOwner = {
     readonly kind: "viewer";
@@ -2052,6 +2065,15 @@ export interface RestAnswer {
     readonly status: number;
     readonly body: unknown;
     readonly cached: boolean;
+    readonly headers?: Readonly<Record<string, string>> | undefined;
+    readonly retryAfterMs?: number | undefined;
+}
+
+### .#RestBodyError
+export declare class RestBodyError extends Error {
+    readonly name = "RestBodyError";
+    readonly status: number;
+    constructor(message: string, status: number);
 }
 
 ### .#RestClient
@@ -2081,6 +2103,7 @@ export interface RestClientState {
     readonly cacheEntries: number;
     readonly remaining: number | null;
     readonly blockedForMs: number;
+    readonly resources?: Readonly<Record<string, RatePlace>> | undefined;
 }
 
 ### .#RestExchange
@@ -2589,8 +2612,17 @@ export interface RollupCheck {
 ### ./checks#RollupContext
 export interface RollupContext {
     name?: string;
+    status?: string;
     conclusion?: string | null;
     startedAt?: string | null;
+    checkSuite?: {
+        workflowRun?: {
+            databaseId?: number | null;
+            workflow?: {
+                name?: string;
+            } | null;
+        } | null;
+    } | null;
     context?: string;
     state?: string;
     createdAt?: string | null;
@@ -2625,7 +2657,7 @@ export declare function isRedRollup(state: string): boolean;
 export declare function latestChecks<C extends RollupCheck>(checks: readonly C[]): C[];
 
 ### ./checks#newestResults
-export declare function newestResults<C extends RollupCheck>(checks: readonly C[]): C[];
+export declare function newestResults<C extends object>(checks: readonly C[]): C[];
 
 ### ./checks#newestState
 export declare function newestState(contexts: readonly RollupContext[]): {
@@ -2706,6 +2738,7 @@ export interface ConditionalGetStats {
     readonly calls: number;
     readonly notModified: number;
     readonly holds: number;
+    readonly rateHolds?: number | undefined;
     readonly budget: RateBudget | null;
 }
 
@@ -2801,7 +2834,8 @@ export declare class RestFloorError extends Error {
 export declare class RestGetError extends Error {
     readonly name = "RestGetError";
     readonly status: number;
-    constructor(message: string, status: number);
+    readonly waitMs?: number;
+    constructor(message: string, status: number, waitMs?: number);
 }
 
 ### ./conditional-get#TEXT_MAX
@@ -2979,6 +3013,7 @@ export interface DropSide {
 export interface GroupConcurrency {
     readonly group: string;
     readonly cancelInProgress: boolean | string;
+    readonly queue?: string;
 }
 
 ### ./dispatch-group#GroupExpression
@@ -3011,6 +3046,7 @@ export type GroupVerdict =
     readonly kind: "waits";
     readonly behind: readonly GroupRun[];
     readonly group: string;
+    readonly queue?: "max";
 }
  | {
     readonly kind: "cancels";
@@ -3054,7 +3090,7 @@ export declare function pendingInputsRisk(verdict: GroupVerdict | null, inputs: 
 export declare function replacedRuns(verdict: GroupVerdict | null): readonly GroupRun[];
 
 ### ./dispatch-group#workflowGroups
-export declare function workflowGroups(workflow: GroupWorkflow): WorkflowGroups;
+export declare function workflowGroups(workflow: GroupWorkflow, document?: unknown): WorkflowGroups;
 
 ### ./graphql-meter#GRAPHQL_FLOOR
 export declare const GRAPHQL_FLOOR: number;
@@ -3315,6 +3351,9 @@ export declare function rankHotSpots(commits: readonly PrCommit[], conflicts: re
 ### ./rate-hold#HOLD_BUDGET_MS
 export declare const HOLD_BUDGET_MS: number;
 
+### ./rate-hold#RateHold
+export type RateHold = (read: () => Promise<RestReply>, resource?: string) => Promise<RestReply>;
+
 ### ./rate-hold#RateHoldOptions
 export interface RateHoldOptions {
     readonly budgetMs?: number;
@@ -3324,7 +3363,7 @@ export interface RateHoldOptions {
 }
 
 ### ./rate-hold#rateHold
-export declare function rateHold({ budgetMs, now, pause, say }?: RateHoldOptions): (read: () => Promise<RestReply>) => Promise<RestReply>;
+export declare function rateHold({ budgetMs, now, pause, say }?: RateHoldOptions): RateHold;
 
 ### ./rate-hold#refusedForRate
 export declare function refusedForRate(reply: RestReply): boolean;
@@ -3678,6 +3717,7 @@ export interface ParentPr {
     readonly headRefName: string;
     readonly baseRefName: string;
     readonly headRefOid: string;
+    readonly isCrossRepository?: boolean;
 }
 
 ### ./stack#STACK_FIELDS

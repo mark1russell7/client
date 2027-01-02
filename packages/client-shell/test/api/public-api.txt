@@ -504,7 +504,7 @@ export interface CliToolOptions {
     readonly resolve?: (() => CliProgram | string) | undefined;
     readonly error?: ((message: string, exitCode: number, stderr: string, end: CommandOutcome) => Error) | undefined;
     readonly operation?: ((args: readonly string[]) => string | undefined) | undefined;
-    readonly answerExitCode?: ((exitCode: number, args: readonly string[]) => boolean) | undefined;
+    readonly answerExitCode?: ((exitCode: number, args: readonly string[], stdout?: string) => boolean) | undefined;
     readonly attributes?: Readonly<Record<string, CliToolAttributeValue>> | undefined;
 }
 

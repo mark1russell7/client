@@ -18,6 +18,7 @@ import { coreProcedures } from "./core/index.js";
 import { InvocationError, invokeProcedure, invokePath, outputItems, outputValue } from "./invoke.js";
 import type { ProcedureContext } from "./types.js";
 import { createRefScope, scopeOf, withScope } from "./ref.js";
+import { metricsInterceptor } from "./interceptors.js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -214,6 +215,110 @@ describe("streams that share one signal (roadmap CLI-90)", () => {
     expect(listeners()).toBe(before);
     controller.abort();
     for (const wait of waits) await expect(wait).rejects.toMatchObject({ code: "ABORTED" });
+  });
+});
+
+describe("a silent stream that its reader stops through the signal", () => {
+  async function stoppedWith(reason: unknown, handlerThrows = false) {
+    const registry = new ProcedureRegistry();
+    registry.register(
+      defineProcedure({
+        path: ["test", "silent"],
+        input: outputSchema<Record<string, never>>(),
+        output: outputSchema<number>(),
+        handler: async function* (_input: unknown, context: ProcedureContext) {
+          yield 1;
+          if (handlerThrows) context.signal!.throwIfAborted();
+          await new Promise<never>((_, reject) => {
+            if (handlerThrows) context.signal!.addEventListener("abort", () => reject(new Error("cut")), { once: true });
+          });
+        },
+      }),
+    );
+    const controller = new AbortController();
+    const metrics = metricsInterceptor();
+    const output = await invokePath<number>(["test", "silent"], {}, { registry, signal: controller.signal, interceptors: [metrics.interceptor] });
+    const stream = outputItems(output)[Symbol.asyncIterator]();
+    await stream.next();
+    const end = stream.next().catch((error: unknown) => error);
+    controller.abort(reason);
+    return { end: await end, errors: metrics.snapshot()["test.silent"]?.errors };
+  }
+  const readerStop = Object.assign(new Error("limit"), { name: "ReaderStop" });
+
+  it("ends with no error, also when its handler throws at the abort", async () => {
+    for (const handlerThrows of [false, true]) {
+      expect(await stoppedWith(readerStop, handlerThrows)).toEqual({ end: { done: true, value: undefined }, errors: 0 });
+    }
+  });
+
+  it("gives a nested stream the error, so its reader does not take a cut list for a complete one", async () => {
+    const registry = new ProcedureRegistry();
+    const stream = { input: outputSchema<Record<string, never>>(), output: outputSchema<number>() };
+    const ends: string[] = [];
+    registry.register(
+      defineProcedure({
+        path: ["test", "rows"],
+        ...stream,
+        handler: async function* () {
+          yield 1;
+          await new Promise<never>(() => undefined);
+        },
+      }),
+    );
+    registry.register(
+      defineProcedure({
+        path: ["test", "export"],
+        ...stream,
+        handler: async function* (_input: unknown, context: ProcedureContext) {
+          try {
+            for await (const row of context.client.stream!<unknown, number>(["test", "rows"], {})) yield row;
+            ends.push("complete");
+          } catch (error) {
+            ends.push((error as { code: string }).code);
+            throw error;
+          }
+        },
+      }),
+    );
+    const controller = new AbortController();
+    const items = outputItems(await invokePath<number>(["test", "export"], {}, { registry, signal: controller.signal }))[Symbol.asyncIterator]();
+    expect((await items.next()).value).toBe(1);
+    const end = items.next();
+    controller.abort(readerStop);
+    expect(await end).toEqual({ done: true, value: undefined });
+    await expect.poll(() => ends).toEqual(["ABORTED"]);
+  });
+
+  it("keeps an error of the handler that came before the stop", async () => {
+    const fault = new Error("the connection is lost");
+    const controller = new AbortController();
+    const registry = new ProcedureRegistry();
+    registry.register(
+      defineProcedure({
+        path: ["test", "lost"],
+        input: outputSchema<Record<string, never>>(),
+        output: outputSchema<number>(),
+        handler: (() => ({
+          [Symbol.asyncIterator]: () => ({
+            next: () => {
+              // The stop comes after the error of the handler and before its reader sees the error
+              queueMicrotask(() => queueMicrotask(() => controller.abort(readerStop)));
+              return Promise.reject(fault);
+            },
+          }),
+        })) as never,
+      }),
+    );
+    const items = outputItems(await invokePath<number>(["test", "lost"], {}, { registry, signal: controller.signal }))[Symbol.asyncIterator]();
+    await expect(items.next()).rejects.toBe(fault);
+    expect(controller.signal.aborted).toBe(true);
+  });
+
+  it("ends with ABORTED for each other reason", async () => {
+    for (const reason of [undefined, null, new Error("gone")]) {
+      expect(await stoppedWith(reason)).toMatchObject({ end: { code: "ABORTED" }, errors: 1 });
+    }
   });
 });
 

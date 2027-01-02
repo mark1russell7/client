@@ -6,7 +6,7 @@
  * 3. The server answers with the ids that its store does not have (`missingIds`).
  * 4. The client sends each missing file in chunks (`planChunks`). The server sets the count of each file (`withReceived`).
  *
- * A small file can stay in the document (`embedMedia`), or it can be at a URL (`linkMedia`). Each function gives a
+ * `removeMedia` takes a file out of its document. A small file can stay in the document (`embedMedia`), or it can be at a URL (`linkMedia`). Each function gives a
  * new document and does not change its input.
  */
 
@@ -145,6 +145,11 @@ export interface NewMedia {
  * This function adds a file to the document as `pending`, and puts its id at its path in `$data`. A value at the path
  * is replaced. In an array, the index of the end or `-` adds the id at the end. The result is a checked
  * document: a bad entry throws a `MediaDocumentError`.
+ *
+ * - When the value at the path is the id of a different file, that file leaves the table with its bytes.
+ * - A file has one path. A second path for the same bytes throws a `RangeError`, and the document keeps the first path.
+ * - A file that is already at the path keeps its state, its bytes and its URL. It takes the new type. A different size
+ *   for the same hash throws a `RangeError`.
  */
 export function addMedia(document: MediaDocument, file: NewMedia): MediaDocument {
   if (!isMediaId(file.sha256)) throw new RangeError(`The hash ${JSON.stringify(file.sha256)} is not a SHA-256 in 64 lowercase hex characters`);
@@ -164,7 +169,51 @@ export function addMedia(document: MediaDocument, file: NewMedia): MediaDocument
       op = index < length ? "replace" : "add";
     }
   }
-  const $data = applyPatch(document.$data, [{ op, path, value: file.sha256 }]);
-  const entry: MediaEntry = { path, type: file.type, size: file.size, sha256: file.sha256, state: "pending" };
-  return assertMediaDocument({ $media: { ...document.$media, [file.sha256]: entry }, $data });
+  const id = file.sha256;
+  const known = Object.hasOwn(document.$media, id) ? document.$media[id] : undefined;
+  // A caller can move the id in $data first. Then the entry has no path, and it takes the new one.
+  if (known !== undefined && known.path !== path && idAt(document, known.path) === id) {
+    throw new RangeError(`The file ${id} is already at the path ${JSON.stringify(known.path)}. A file has one path, so it cannot also be at ${JSON.stringify(path)}`);
+  }
+  if (known !== undefined && known.size !== file.size) throw new RangeError(`The file ${id} has ${known.size} bytes in the document, so its size cannot be ${file.size}`);
+  const $media: Record<string, MediaEntry> = { ...document.$media, [id]: known === undefined ? { path, type: file.type, size: file.size, sha256: id, state: "pending" } : { ...known, path, type: file.type } };
+  const old = idAt(document, path);
+  if (old !== undefined && old !== id && Object.hasOwn($media, old) && $media[old]!.path === path) delete $media[old];
+  return assertMediaDocument({ $media, $data: applyPatch(document.$data, [{ op, path, value: id }]) });
+}
+
+/** The text at a path of `$data`, or `undefined` when the path is not there or its value is no text. */
+function idAt(document: MediaDocument, path: string): string | undefined {
+  const at = lookup(document.$data, parsePointer(path, "path"));
+  return at.found && typeof at.value === "string" ? at.value : undefined;
+}
+
+/**
+ * This function removes a file: its entry with its bytes, and its id in `$data`. An id that the document does not have
+ * throws a `RangeError`.
+ *
+ * - In an object, the field of the file goes. At the root path `""`, `$data` becomes `null`.
+ * - In an array, the index of the file goes, and the values after it move by one. The paths of their files move too.
+ *
+ * The store keeps its bytes: this function changes the document only.
+ */
+export function removeMedia(document: MediaDocument, id: string): MediaDocument {
+  const { path } = entryOf(document, id);
+  const $media: Record<string, MediaEntry> = { ...document.$media };
+  delete $media[id];
+  const tokens = parsePointer(path, "path");
+  const parent = tokens.slice(0, -1);
+  if (tokens.length === 0) return assertMediaDocument({ $media, $data: null });
+  const holder = lookup(document.$data, parent);
+  if (holder.found && Array.isArray(holder.value)) {
+    const removed = Number(tokens[parent.length]);
+    for (const [other, entry] of Object.entries($media)) {
+      const at = parsePointer(entry.path, "path");
+      const index = Number(at[parent.length]);
+      if (at.length > parent.length && parent.every((token, i) => token === at[i]) && index > removed) {
+        $media[other] = { ...entry, path: formatPointer([...parent, index - 1, ...at.slice(parent.length + 1)]) };
+      }
+    }
+  }
+  return assertMediaDocument({ $media, $data: applyPatch(document.$data, [{ op: "remove", path }]) });
 }

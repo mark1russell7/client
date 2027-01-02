@@ -136,6 +136,7 @@ export declare const PnpmInstallInputSchema: z.ZodObject<{
 ### .#PnpmJsonOutput
 export interface PnpmJsonOutput extends PnpmCommandOutput {
     data?: unknown;
+    dataError?: string;
 }
 
 ### .#PnpmLinkInput

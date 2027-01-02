@@ -135,17 +135,20 @@ const answer = await github.request({ method: "GET", path: "/repos/owner/name/ac
 
 - The client sends each request with `httpRequest` of `@procedures/http`, with its host policy and its limits of size and time.
 - The token is a text, or a function that gives it before each request. A token of a GitHub App changes each hour.
-- Each status is an answer: `{ status, body, cached }`. The client throws only when it gets no answer, or when a wait is too long.
+- Each status is an answer: `{ status, body, cached, headers }`. The client throws only when it gets no answer, or when a wait is too long.
+- `headers` has the next page (`link`), the budget, the scopes and the id of the request. A header that can hold a secret is not in it.
+- An error page that is not JSON keeps its status, and `body` is its text. An answer 2xx that is not JSON throws a `RestBodyError`.
 - A GET with a stored answer is a conditional request. For an answer 304, the client gives the stored answer with the status 200 and `cached: true`.
 - GitHub does not count an answer 304 for the primary limit. The client keeps 1,000 answers. The option `cacheEntries` changes the count.
 - A sliding window of `@mark1russell7/service/limiter` holds the secondary limit: 900 points in each minute.
 - A GET costs 1 point. A POST, a PUT, a PATCH or a DELETE costs 5 points, and it waits one second after the write before it.
-- After a refusal for the rate (429, or 403 with a sign of the rate), the client waits the time of `retry-after` or until `x-ratelimit-reset`.
+- After a refusal for the rate (429, or 403 with a sign of the rate), the client waits the time of `retry-after` or until `x-ratelimit-reset`. The answer has this wait in `retryAfterMs`.
+- GitHub counts `core`, `search`, `graphql` and other resources apart. An empty budget of one resource holds only the requests of that resource. A secondary refusal holds all.
 - With no time in the headers, the wait is one minute. Each refusal in a sequence doubles it, to 16 minutes.
 - A request whose wait is longer than `maxWaitMs` (60 seconds) throws a `RestRateError` at once, and sends nothing.
 - The client refuses a path with a query, a segment `.` or `..`, a backslash or a space. Thus a request stays on its endpoint.
 - No error text of the client has the token or the body of an answer.
-- `state()` gives the counts of the client: the requests, the answers 304, the refusals for the rate and the wait.
+- `state()` gives the counts of the client: the requests, the answers 304, the refusals for the rate and the wait. `resources` has the calls left and the wait of each resource.
 
 ### The conditional GET client of a script
 
@@ -170,6 +173,7 @@ await github.flush();
 - The store is the interface `EtagStore`. `memoryEtagStore` is the default. `fileEtagStore` keeps one file for each URL in a folder.
 - Processes can share one folder. A prune keeps the newest 3,000 files and 128 MiB.
 - Each answer gives the budget in `x-ratelimit-remaining`. Under the floor (1,000 calls), the next GET throws `RestFloorError` before its call.
+- After a refusal for the rate, `RestGetError` has the wait in `waitMs`. Until its end, each GET throws the same error before its call.
 - The hold goes to `onHold` first, so a host can record it. After the reset of the window, the GETs start again.
 - `guard(what, cost)` reads `rate_limit`, which does not count. It throws `RestFloorError` when fewer than `floor + cost` calls are left.
 - The client counts its calls and its answers 304 for its caller name `by`. Each minute, it gives a `CallCountRecord` to the sink.
@@ -385,7 +389,7 @@ findPullRefs("After owner/a#1, merge #2.", { repo: "owner/b" }); // owner/a#1 an
 The entry `@procedures/gh/states` reads the states of many pull requests or files with one GraphQL query. It has pure functions only, and it imports no other module.
 
 - `pullStatesQuery(pulls)` gives the text of a query and the key of each alias. One query reads many repositories.
-- `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. With no data in the answer, each state is `null`.
+- `pullStatesOf(answer, keys)` gives `merged`, `open`, `closed` or `missing` for each pull request. Only the error `NOT_FOUND` gives `missing`, so give the function the whole answer with its field `errors`. With no data, and for each other error, the state is `null`.
 - `pullFieldsQuery(pulls, fields)` asks for the fields that you name, with the same aliases. `isPullRef(pull)` tells if GitHub can have such a pull request.
 - `pullCommitsQuery(pulls, last)` and `pullCommitsOf(answer, keys)` read the newest commits of each pull request. Each one has its id, first line, count of parents, committer time and author.
 - `readPullCommits(pulls, send, last)` does the two steps in batches. `send` is your transport: it sends one query and gives the parsed answer.
@@ -437,15 +441,15 @@ These entries hold the rules of the procedures above. They have pure functions o
 
 | Entry | What it gives |
 |---|---|
-| `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `latestChecks` removes the older runs of the same check. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
+| `@procedures/gh/checks` | `checkVerdict` gives one word for a list of checks. `newestResults` is the one rule for the newest result of each check, and `latestChecks` is an older name of it. `effectiveRollupState` gives the state of a head from its GraphQL rollup. |
 | `@procedures/gh/rollup` | `readRollupState` gives the state of a commit from all the pages of its checks. `rollupPageRequest` and `extractRollupPage` are the request and the answer of one page. The caller gives the send of a GraphQL request. |
 | `@procedures/gh/late-reads` | `lateRead` reads a fact again until GitHub gives it, or tells why there is none. `readMergeable`, `readCommitPulls`, `readHeadChecks` and `readPushRun` are its reads. |
 | `@procedures/gh/incidents` | `readIncidents` and `openIncident` read the incidents of GitHub. `incidentLookup` reads them one time, at its first use. The caller gives the send of the request. |
-| `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
+| `@procedures/gh/stack` | `stackTrees` puts the open pull requests in trees. `retargetPlan` gives the steps for the children of a parent. A parent from a fork has no children. `commandText` gives a command for a shell, with each word in quotes when necessary. `openPrListArgs` and `parentViewArgs` give the arguments of `gh`. |
 | `@procedures/gh/green-skips` | `greenSkipOf` finds the skipped jobs of a green run. `countGreenSkips` and `longestSkipStreak` count them over many runs. |
 | `@procedures/gh/hot-spots` | `rankHotSpots` ranks the files that many pull requests change. `prCommitsOf` reads the log of git in `PR_LOG_FORMAT`. |
 | `@procedures/gh/run-reads` | `runRead` gives the REST path of a `gh run list` or a `gh run view`. `readRuns` gives the answer in the form of `gh --json`. |
-| `@procedures/gh/rate-hold` | `rateHold` holds the reads of a process after a refusal for the rate, and sends them again. |
+| `@procedures/gh/rate-hold` | `rateHold` holds the reads of a process after a refusal for the rate, and sends them again. Give it the resource of a read, for example `graphql`, and that read waits only for its own budget. |
 | `@procedures/gh/api-words` | `ghApiArgs` and `ghApiMethod` read the words of a `gh api` command, for a guard that decides about it. |
 
 ```typescript
@@ -454,6 +458,8 @@ const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name
 ```
 
 - GitHub keeps the cancelled run of a check next to its new run. `gh.pr.verdict` reads only the newest run of each check, so an old cancelled run is no failure.
+- A check is its workflow and its name. Two workflows can have a job with the same name, and a green one does not hide a red one.
+- A red job stays red when a newer run of its workflow skips the job or does not have it. Only a newer result of the job replaces it.
 - The plan of `gh.pr.restack` has a rebase only after the merge of the parent. Before that, the old commits of the parent are still in the branch.
 - `gh.pr.hot-spots` reads at most 500 pull requests, and more is an error. GitHub gives 100 files for each pull request. The field `cut` names each one that can have more.
 - A green run can have a skipped job, because GitHub counts a skipped job as a success. `gh.run.skips` finds these runs, with one read of the jobs for each run.
@@ -461,11 +467,11 @@ const { steps } = await client.exec(["gh", "pr", "restack"], { repo: "owner/name
 
 | Entry | What it gives |
 |---|---|
-| `@procedures/gh/dispatch-group` | `dispatchGroups` tells which runs a start cancels or waits for. It takes the expression reader of `@mark1russell7/conventions`. |
+| `@procedures/gh/dispatch-group` | `dispatchGroups` tells which runs a start cancels or waits for. A group with `queue: max` keeps its waiting runs, so a start there cancels none of them. It takes the expression reader of `@mark1russell7/conventions`. |
 | `@procedures/gh/workflow-rules` | `pathFilterFaults`, `lockFilterFaults` and `paidRunFaults` read the text of a workflow. `filterMatches` reads the path patterns of GitHub. |
-| `@procedures/gh/scheduled-runs` | `cronTimes` gives the times of cron lines. `schedulePeriods` and `dropRecord` count the periods that GitHub dropped. `scheduleProblem` reads the newest runs. |
+| `@procedures/gh/scheduled-runs` | `cronTimes` gives the times of cron lines. `schedulePeriods` and `dropRecord` count the periods that GitHub dropped. `scheduleProblem` names the first problem: a workflow that is off, then missing periods, then red runs. |
 | `@procedures/gh/cron-history` | `cronVersions` reads the cron lines of many files at each time of the past. `cronSlots` gives the times of each version. |
-| `@procedures/gh/head-minutes` | `headMinutes` counts the minutes of the cancelled runs, and of the green runs on a head that a later push replaced. |
+| `@procedures/gh/head-minutes` | `headMinutes` counts the minutes of the cancelled runs, and of the green runs on a head that a later push replaced. `readHeads` stops when the search has more than the 1,000 pull requests that GitHub gives. |
 | `@procedures/gh/run-change` | `changeOfRun` gives the pull request and the start of the diff of a run. `liveBodyOf` reads the body that the pull request has at this time. |
 
 ```typescript

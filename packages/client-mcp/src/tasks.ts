@@ -175,6 +175,8 @@ interface Entry {
   result?: Result;
   /** True when the work of the task ended: its slot is free. */
   settled: boolean;
+  /** True when the session of the task closed: no request can read the task again. */
+  orphan?: boolean;
   /** This function stops the timer that removes the task. */
   cancel?: Cancel | undefined;
 }
@@ -458,7 +460,9 @@ export class McpTaskStore implements TaskStore {
     const entry = this.entries.get(taskId);
     if (!entry || entry.settled) return;
     entry.settled = true;
-    this.expire(entry);
+    // No request can read the task of a closed session, so it does not hold a place
+    if (entry.orphan === true) this.remove(entry);
+    else this.expire(entry);
     this.changed();
   }
 
@@ -490,12 +494,19 @@ export class McpTaskStore implements TaskStore {
     return busy;
   }
 
-  /** This method cancels the tasks of a session that closed. Their work stops. */
+  /**
+   * This method cancels the tasks of a session that closed, and their work stops. No request can
+   * read these tasks again, so they leave the store: a task that ended leaves at once, and a task
+   * whose work runs leaves when its work ends. Until then it keeps its slot.
+   */
   async cancelSession(sessionId: string, message = "The session of the task closed"): Promise<void> {
-    for (const [id, entry] of this.entries) {
-      if (entry.sessionId !== sessionId || TERMINAL.has(entry.task.status)) continue;
-      await this.updateTaskStatus(id, "cancelled", message, sessionId).catch(() => undefined);
+    const own = [...this.entries.values()].filter((entry) => entry.sessionId === sessionId);
+    for (const entry of own) entry.orphan = true;
+    for (const entry of own) {
+      if (!TERMINAL.has(entry.task.status)) await this.updateTaskStatus(entry.task.taskId, "cancelled", message, sessionId).catch(() => undefined);
+      if (entry.settled) this.remove(entry);
     }
+    if (own.length > 0) this.changed();
   }
 
   /** This method cancels each task that runs and removes all the tasks and their timers. A second close does nothing. */

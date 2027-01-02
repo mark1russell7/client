@@ -249,6 +249,24 @@ describe("readBehindMerge", () => {
     expect(noBase.reads).toEqual([]);
   });
 
+  it("stops at a rename into a blocked path and out of a blocked path, and names the blocked path", async () => {
+    const renamed = (from: string, to: string) => fake({ ...clean([true]), [cmp]: [ok({ files: [{ filename: to, status: "renamed", previous_filename: from }] })] });
+    for (const blocked of [".github/workflows/ci.yml", "packages/a/package.json"]) {
+      for (const f of [renamed(blocked, "attic/old.txt"), renamed("attic/old.txt", blocked)]) {
+        expect(await f.run((io) => readBehindMerge(P, io, t))).toMatchObject({ merge: false, code: "blocked-file", files: [blocked] });
+        expect(f.reads).toEqual([cmp]);
+      }
+    }
+    expect(await renamed("src/a.ts", "src/b.ts").run((io) => readBehindMerge(P, io, t))).toMatchObject({ merge: true });
+  });
+
+  it("counts a renamed file one time against the most files of a compare", async () => {
+    const files = [1, 2].map((n) => ({ filename: `src/new${n}.ts`, status: "renamed", previous_filename: `src/old${n}.ts` }));
+    const at = (filesMax: number) => fake({ ...clean([true]), [cmp]: [ok({ files })] }).run((io) => readBehindMerge(P, io, { ...t, filesMax }));
+    expect(await at(3)).toMatchObject({ merge: true });
+    expect(await at(2)).toMatchObject({ code: "main-files-cut" });
+  });
+
   it("stops at a test merge of an old head of the base branch, or with no test merge", async () => {
     expect(await fake(clean([true], "old-main")).run((io) => readBehindMerge(P, io, t))).toMatchObject({ merge: false, code: "test-merge-stale" });
     const none = fake({ ...clean([true]), [pr]: [ok({ mergeable: true, merge_commit_sha: null })] });

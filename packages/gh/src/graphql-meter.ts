@@ -14,16 +14,14 @@
 
 import {
   COUNT_EVERY_MS,
-  floorHolds,
-  rateBudgetOf,
   rateLimitResources,
   type CallCountRecord,
   type CallCountSink,
   type FloorHold,
-  type RateBudget,
 } from "./conditional-get.js";
 import { header } from "./header.js";
 import { iso } from "./iso.js";
+import { floorHolds, rateBudgetOf, rateLimits, type RateBudget } from "./rate-limit.js";
 import { httpTransport, type RestExchange, type RestReply, type RestTransport } from "./rest.js";
 
 /** The default floor: under 1,000 points left in the window, the meter sends no more GraphQL requests. */
@@ -102,17 +100,14 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
   }
   const send = options.transport ?? httpTransport;
   const now = options.now ?? Date.now;
-  let budget: RateBudget | null = null;
+  const limits = rateLimits();
   let firstRead: Promise<void> | undefined;
   let calls = 0;
   let holds = 0;
   let span = { from: now(), calls: 0 };
 
   const note = (next: RateBudget | null | undefined): void => {
-    if (next === null || next === undefined) return;
-    // Answers of requests at the same time can come in another order. In one window, the budget only gets smaller.
-    if (budget !== null && (next.reset < budget.reset || (next.reset === budget.reset && next.remaining > budget.remaining))) return;
-    budget = next;
+    if (next !== null && next !== undefined) limits.keep(next);
   };
 
   const write = async (): Promise<CallCountRecord | null> => {
@@ -142,6 +137,7 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
   };
 
   const guard = (): void => {
+    const budget = limits.budget("graphql");
     if (floor === 0 || budget === null || !floorHolds(budget, floor, now())) return;
     holds += 1;
     const hold: FloorHold = { at: iso(now()), by, what: "The next GraphQL request", remaining: budget.remaining, limit: budget.limit, reset: iso(budget.reset * 1000), floor, cost: 0 };
@@ -168,7 +164,7 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
         if (options.sink !== undefined && now() - span.from >= countEveryMs) await write();
       }
     },
-    stats: () => ({ calls, holds, budget }),
+    stats: () => ({ calls, holds, budget: limits.budget("graphql") }),
     flush: write,
   };
 }

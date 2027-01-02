@@ -1,6 +1,8 @@
 /**
  * The batched reads of the states of pull requests, files and commits: the query builders and the readers of the answers.
  */
+import { seedOf } from "@mark1russell7/rigor-generators";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   isRepoRef,
@@ -67,7 +69,7 @@ describe("pullStatesOf", () => {
   it("reads merged, open, closed and missing", () => {
     const answer = {
       data: { r0: { p0: { state: "MERGED" }, p1: { state: "OPEN" }, p2: { state: "CLOSED" }, p3: null }, r1: null },
-      errors: [{ type: "NOT_FOUND" }],
+      errors: [{ type: "NOT_FOUND", path: ["r0", "p3"] }, { type: "NOT_FOUND", path: ["r1"] }],
     };
     expect(Object.fromEntries(pullStatesOf(answer, keys))).toEqual({
       "o/a#1": "merged",
@@ -84,9 +86,30 @@ describe("pullStatesOf", () => {
     }
   });
 
-  it("gives missing for a state that it does not know", () => {
+  it("gives null for a state that it does not know", () => {
     const one = pullStatesQuery([{ repo: "o/a", number: 1 }]);
-    expect(pullStatesOf({ data: { r0: { p0: { state: "DRAFT" } } } }, one.keys).get("o/a#1")).toBe("missing");
+    expect(pullStatesOf({ data: { r0: { p0: { state: "DRAFT" } } } }, one.keys).get("o/a#1")).toBeNull();
+  });
+
+  it("gives null for an alias that GitHub refused to read: only NOT_FOUND is missing", () => {
+    const answer = {
+      data: { r0: { p0: { state: "MERGED" }, p1: null, p2: null, p3: null }, r1: null },
+      errors: [{ type: "FORBIDDEN", path: ["r0", "p1"] }, { path: ["r0", "p2"], message: "Something went wrong" }, { type: "NOT_FOUND", path: ["r0", "p3"] }, { type: "FORBIDDEN", path: ["r1"] }],
+    };
+    expect([...pullStatesOf(answer, keys).values()]).toEqual(["merged", null, null, "missing", null]);
+    // With no error at all, the answer does not tell why the alias has no value.
+    expect([...pullStatesOf({ data: { r0: null, r1: null } }, keys).values()]).toEqual([null, null, null, null, null]);
+  });
+
+  it("gives no missing for any other error, with and without a path", () => {
+    const one = pullStatesQuery([{ repo: "o/a", number: 1 }]);
+    fc.assert(
+      fc.property(fc.option(fc.string(), { nil: undefined }), fc.constantFrom(undefined, ["r0"], ["r0", "p0"], ["r0", "p0", "state"]), fc.boolean(), (type, path, whole) => {
+        const answer = { data: { r0: whole ? null : { p0: null } }, errors: [{ type, path }] };
+        expect(pullStatesOf(answer, one.keys).get("o/a#1")).toBe(type === "NOT_FOUND" ? "missing" : null);
+      }),
+      { seed: seedOf("gh: refused aliases"), numRuns: 200 },
+    );
   });
 });
 
@@ -99,9 +122,11 @@ describe("fileStatesQuery and fileStatesOf", () => {
 
   it("reads a file or folder as true, a missing path or repository as false, and no data as null", () => {
     const { keys } = fileStatesQuery([{ repo: "o/a", path: "f" }, { repo: "o/a", path: "d" }, { repo: "o/a", path: "none" }, { repo: "o/gone", path: "f" }]);
-    const answer = { data: { r0: { f0: { __typename: "Blob" }, f1: { __typename: "Tree" }, f2: null }, r1: null } };
+    const answer = { data: { r0: { f0: { __typename: "Blob" }, f1: { __typename: "Tree" }, f2: null }, r1: null }, errors: [{ type: "NOT_FOUND", path: ["r1"] }] };
     expect([...fileStatesOf(answer, keys).values()]).toEqual([true, true, false, false]);
     expect([...fileStatesOf(null, keys).values()]).toEqual([null, null, null, null]);
+    const refused = { data: { r0: { f0: { __typename: "Blob" }, f1: null, f2: null }, r1: null }, errors: [{ type: "FORBIDDEN", path: ["r0", "f1"] }, { type: "FORBIDDEN", path: ["r1"] }] };
+    expect([...fileStatesOf(refused, keys).values()]).toEqual([true, null, false, null]);
   });
 });
 

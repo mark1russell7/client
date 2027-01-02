@@ -68,6 +68,8 @@ describe("pullCommitsOf", () => {
   it("tells a pull request that GitHub does not find from a read with no answer", () => {
     const { keys } = pullCommitsQuery([...ONE, { repo: "o/gone", number: 1 }]);
     expect([...pullCommitsOf({ data: { r0: { p0: null }, r1: null }, errors: [{ type: "NOT_FOUND" }] }, keys).values()]).toEqual(["missing", "missing"]);
+    const refused = { data: { r0: { p0: null }, r1: null }, errors: [{ type: "FORBIDDEN", path: ["r0", "p0"] }, { type: "NOT_FOUND", path: ["r1"] }] };
+    expect([...pullCommitsOf(refused, keys).values()]).toEqual([null, "missing"]);
     for (const answer of [null, "text", { data: null }]) expect([...pullCommitsOf(answer, keys).values()]).toEqual([null, null]);
   });
 
@@ -155,7 +157,7 @@ describe("gh.pr.commits", () => {
   });
 
   it("throws for a pull request that GitHub does not find, and for an answer that is not complete", async () => {
-    await expect(call(fake({ stdout: JSON.stringify({ data: { r0: { p0: null } } }) }).registry, { repo: "o/a", pr: 7 })).rejects.toThrow("does not find o/a#7");
+    await expect(call(fake({ stdout: JSON.stringify({ data: { r0: { p0: null } }, errors: [{ type: "NOT_FOUND", path: ["r0", "p0"] }] }) }).registry, { repo: "o/a", pr: 7 })).rejects.toThrow("does not find o/a#7");
     await expect(call(fake({ stdout: JSON.stringify(answerOf({ totalCount: 1, nodes: [null] })) }).registry, { repo: "o/a", pr: 7 })).rejects.toThrow("no full list");
     await expect(call(fake({ exitCode: 1, stderr: "Could not resolve to a PullRequest" }).registry, { repo: "o/a", pr: 7 })).rejects.toThrow("Could not resolve");
   });

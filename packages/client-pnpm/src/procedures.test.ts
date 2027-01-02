@@ -65,7 +65,27 @@ describe("--filter and --recursive", () => {
 
     shell = fakeShell();
     await pnpmRun({ ...selection, script: "build", args: ["--watch"] }, shell.ctx);
-    expect(shell.args()).toEqual([...before, "run", "build", "--", "--watch"]);
+    expect(shell.args()).toEqual([...before, "run", "build", "--watch"]);
+  });
+
+  it("refuse a name with no text before pnpm starts: pnpm add with an empty name does not end", async () => {
+    for (const packages of [[""], ["zod", " "]]) {
+      const shell = fakeShell();
+      await expect(pnpmAdd({ packages }, shell.ctx)).rejects.toThrow("no text");
+      expect(shell.calls).toEqual([]);
+    }
+    const registry = createRegistry(pnpmModule);
+    const inputs: [string, object][] = [
+      ["install", { packages: [""] }],
+      ["add", { packages: [""] }],
+      ["remove", { packages: [" "] }],
+      ["update", { packages: [""] }],
+      ["why", { packages: [""] }],
+      ["link", { path: "" }],
+      ["run", { script: "" }],
+      ["exec", { command: "" }],
+    ];
+    for (const [name, input] of inputs) await expect(invokePath(["pnpm", name], input, { registry }), name).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("keep a selector that starts with - or ! as the value of --filter", async () => {
@@ -140,7 +160,56 @@ describe("pnpm.outdated", () => {
   });
 });
 
+describe("the error document of pnpm", () => {
+  // The output of pnpm 12.25.1 for a pnpm-workspace.yaml that is broken, with exit code 1
+  const broken = `{
+  "error": {
+    "code": "ERR_PNPM_INVALID_SETTING",
+    "message": "load configuration: Failed to parse pnpm-workspace.yaml"
+  }
+}
+`;
+
+  it("is a failure of outdated with its text, and no data", async () => {
+    const result = await pnpmOutdated({}, fakeShell({ exitCode: 1, stdout: broken }).ctx);
+    expect(result).toMatchObject({ success: false, exitCode: 1, dataError: "ERR_PNPM_INVALID_SETTING: load configuration: Failed to parse pnpm-workspace.yaml" });
+    expect(result).not.toHaveProperty("data");
+  });
+
+  it("is not a list that has a package with the name error", async () => {
+    const outdated = { error: { current: "7.0.0", latest: "7.0.2", wanted: "7.0.2" } };
+    expect(await pnpmOutdated({}, fakeShell({ exitCode: 1, stdout: JSON.stringify(outdated) }).ctx)).toMatchObject({ success: true, data: outdated });
+  });
+
+  it("is a failure with the real pnpm in a project with a broken workspace file", async () => {
+    const project = mkdtempSync(join(tmpdir(), "pnpm-broken-"));
+    try {
+      writeFileSync(join(project, "package.json"), JSON.stringify({ name: "fixture", version: "1.0.0" }));
+      writeFileSync(join(project, "pnpm-workspace.yaml"), "packages: 5\n");
+      const registry = createRegistry(pnpmModule);
+      const result = await outputValue(await invokePath<PnpmJsonOutput>(["pnpm", "outdated"], { cwd: project, timeout: 60_000 }, { registry }), ["pnpm", "outdated"]);
+      expect(result.success).toBe(false);
+      expect(result.data).toBeUndefined();
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 90_000);
+});
+
 describe("pnpm.update and pnpm.pack", () => {
+  it("pack gives the data after the output of the scripts of the package", async () => {
+    const packed = { name: "app", version: "1.0.0", filename: "app-1.0.0.tgz", files: [{ path: "package.json" }] };
+    const script = '$ node build.mjs\n[build] 3 files\n{"done":true}\n{ not json\n';
+    const result = await pnpmPack({}, fakeShell({ exitCode: 0, stdout: `${script}${JSON.stringify(packed, null, 2)}\n` }).ctx);
+    expect(result).toMatchObject({ success: true, data: packed });
+    expect(result).not.toHaveProperty("dataError");
+  });
+
+  it("pack tells that a success has no JSON", async () => {
+    const result = await pnpmPack({}, fakeShell({ exitCode: 0, stdout: "building\n" }).ctx);
+    expect(result).toMatchObject({ success: true, dataError: "The output of pnpm has no JSON document" });
+  });
+
   it("update passes latest, the kind and the packages", async () => {
     const shell = fakeShell();
     await pnpmUpdate({ packages: ["vitest"], latest: true, dev: true, filter: ["app"] }, shell.ctx);
@@ -203,6 +272,21 @@ describe("the module", () => {
     await expect(invokePath(["pnpm", "list"], { depth: -1 }, { registry })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     await expect(invokePath(["pnpm", "run"], { script: "x", filter: "app" }, { registry })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
+
+  it("gives each argument to the script with the real pnpm, and no word of its own", async () => {
+    const project = mkdtempSync(join(tmpdir(), "pnpm-run-"));
+    try {
+      writeFileSync(join(project, "package.json"), JSON.stringify({ name: "fixture", version: "1.0.0", scripts: { show: "node show.cjs" } }));
+      writeFileSync(join(project, "show.cjs"), "console.log(JSON.stringify(process.argv.slice(2)));\n");
+      const registry = createRegistry(pnpmModule);
+      const input = { cwd: project, timeout: 60_000, script: "show", args: ["--coverage", "a b"] };
+      const result = await outputValue(await invokePath<PnpmJsonOutput>(["pnpm", "run"], input, { registry }), ["pnpm", "run"]);
+      expect(result.success, result.stderr).toBe(true);
+      expect(result.stdout.trim().split("\n").at(-1)).toBe('["--coverage","a b"]');
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 90_000);
 
   it("runs the real pnpm list in an empty project", async () => {
     const project = mkdtempSync(join(tmpdir(), "pnpm-list-"));

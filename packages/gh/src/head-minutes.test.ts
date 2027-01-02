@@ -66,11 +66,12 @@ describe("the reader", () => {
   const jobsOf = (query: string) => ({ nodes: [...query.matchAll(/"(S\d+)"/g)].map(([, id]) => ({ id, first: { totalCount: 2, nodes: [checkRun("j1"), checkRun("j2")] }, last: { nodes: [checkRun("j2")] } })) });
   const read = async (...pages: Record<string, unknown>[][]) => {
     const queries: string[] = [];
+    const issueCount = pages.flat().length;
     const ask = async (query: string) => {
       queries.push(query);
       if (query.startsWith("query { nodes")) return jobsOf(query);
       const page = queries.filter((one) => one.startsWith("query { search")).length - 1;
-      return { search: { pageInfo: { hasNextPage: page + 1 < pages.length, endCursor: `c${String(page)}` }, nodes: pages[page] } };
+      return { search: { issueCount, pageInfo: { hasNextPage: page + 1 < pages.length, endCursor: `c${String(page)}` }, nodes: pages[page] } };
     };
     return { ...(await readHeads(ask, "o/r", "Arms", FROM, TO)), queries };
   };
@@ -98,10 +99,18 @@ describe("the reader", () => {
   });
 
   it("stops when a run has more jobs than the read, and does not count it as a small run", async () => {
-    const ask = async (query: string) => (query.startsWith("query { search") ? { search: { nodes: [node()] } } : { nodes: [{ id: "S1", first: { totalCount: 201, nodes: [checkRun("j1")] }, last: { nodes: [checkRun("j2")] } }] });
+    const ask = async (query: string) => (query.startsWith("query { search") ? { search: { issueCount: 1, nodes: [node()] } } : { nodes: [{ id: "S1", first: { totalCount: 201, nodes: [checkRun("j1")] }, last: { nodes: [checkRun("j2")] } }] });
     await assert.rejects(readHeads(ask, "o/r", "Arms", FROM, TO), /has 201 jobs, and the read has 2/);
-    const none = async (query: string) => (query.startsWith("query { search") ? { search: { nodes: [node()] } } : { nodes: [] });
+    const none = async (query: string) => (query.startsWith("query { search") ? { search: { issueCount: 1, nodes: [node()] } } : { nodes: [] });
     await assert.rejects(readHeads(none, "o/r", "Arms", FROM, TO), /has no jobs/);
+  });
+
+  it("stops when the search has more pull requests than GitHub gives, and when the answer has no count", async () => {
+    // The search of GitHub ends at 1,000 results with no error, and hasNextPage is then false.
+    const ends = (issueCount: number | undefined) => async () => ({ search: { issueCount, pageInfo: { hasNextPage: false }, nodes: [node()] } });
+    await assert.rejects(readHeads(ends(1500), "o/r", "Arms", FROM, TO), /has 1500 pull requests, and the search gave 1/);
+    await assert.rejects(readHeads(ends(undefined), "o/r", "Arms", FROM, TO), /an unknown count/);
+    assert.match(pullsQuery("o/r", FROM, TO), /\{ issueCount pageInfo/);
   });
 
   it("puts the window and the ids into the queries as quoted texts", async () => {

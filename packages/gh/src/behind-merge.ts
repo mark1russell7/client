@@ -215,17 +215,22 @@ export function restBehindMergeGet(client: RestClient, signal: AbortSignal): Beh
   };
 }
 
-/** This function gives the names of the files of a compare, or null when one entry has no name: a gap can hide a blocked file. */
-function filesOf(body: unknown): string[] | null {
+/**
+ * This function gives the paths of the files of a compare and the count of its entries, or null when one entry has no name: a gap can
+ * hide a blocked file. A renamed file gives its new path and its old path, because a move out of a blocked folder is a change of it.
+ */
+function filesOf(body: unknown): { readonly paths: readonly string[]; readonly entries: number } | null {
   const list = fieldOf(body, "files");
   if (!Array.isArray(list)) return null;
-  const names: string[] = [];
+  const paths = new Set<string>();
   for (const entry of list) {
     const name = textOf(entry, "filename");
     if (name === undefined) return null;
-    names.push(name);
+    paths.add(name);
+    const old = textOf(entry, "previous_filename");
+    if (old !== undefined) paths.add(old);
   }
-  return names;
+  return { paths: [...paths], entries: list.length };
 }
 
 /** This function reads the facts of the rule in order, and it gives the decision. It stops at the first fact that stops the merge. */
@@ -237,8 +242,8 @@ export async function readBehindMerge(policy: BehindMergePolicy, io: BehindMerge
   const read: { -readonly [K in keyof BehindMergeFacts]: BehindMergeFacts[K] } = {
     behind: t.behind,
     baseAgeHours: t.baseAgeHours,
-    mainFiles: files,
-    mainFilesCut: files !== null && files.length >= t.filesMax,
+    mainFiles: files === null ? null : files.paths,
+    mainFilesCut: files !== null && files.entries >= t.filesMax,
   };
   let v = behindMerge(policy, read);
   if (v) return v;

@@ -47,6 +47,7 @@ import { createHttpTransport, requestCredentialsOf, type McpHttpTransport } from
 import { optionalMs } from "@procedures/client";
 import { createPrinter } from "@mark1russell7/text/print";
 import { createUntrustedEnvelopes, type UntrustedEnvelopes } from "../untrusted.js";
+import { readStream } from "./stream-read.js";
 import { separateUntrusted } from "./untrusted-sites.js";
 import { taskStoreOf, taskSupportOn, withTaskSupport, type McpTaskStore } from "../tasks.js";
 import { SEARCH_LISTING_NAMES, SEARCH_LISTING_TOOLS, callTarget, describeToolResult, searchToolsResult, toolNotFound } from "./search-listing.js";
@@ -185,6 +186,14 @@ function streamErrorMeta(error: unknown, items: number): { code: string; retryab
 function toText(value: unknown, json: "pretty" | "compact" = "pretty"): string {
   if (typeof value === "string") return value;
   return (json === "compact" ? JSON.stringify(value) : JSON.stringify(value, null, 2)) ?? String(value);
+}
+
+/**
+ * The reason of the abort of a stream that this face stopped at its time limit. The invocation of
+ * `@procedures/client` knows its name, and then it ends the stream with no error.
+ */
+function readerStop(): Error {
+  return Object.assign(new Error("The stream reached its time limit"), { name: "ReaderStop" });
 }
 
 /**
@@ -476,6 +485,8 @@ export class McpServerTransport implements ServerTransport {
     const credentials = callCredentials(extra, server === this.mcpServer);
     const narrowing = callNarrowing(extra);
     const traceContext = callTraceContext(extra);
+    // The time limit of a stream aborts the procedure too: a silent procedure does not see the end of its reader
+    const timeUp = new AbortController();
     const serverRequest = {
       id: generateRequestId(),
       method: pathToMethod(path),
@@ -489,7 +500,7 @@ export class McpServerTransport implements ServerTransport {
         ...(narrowing !== undefined ? { [NARROWING_METADATA_KEY]: narrowing } : {}),
       },
       // A cancelled tool call (notifications/cancelled) aborts the procedure
-      signal: extra.signal,
+      signal: AbortSignal.any([extra.signal, timeUp.signal]),
       // The face of the request, for the error policy of the server (CLI-80)
       transport: "mcp",
       // The credentials of a call over the network: the request hook (principalOf) and the
@@ -518,7 +529,7 @@ export class McpServerTransport implements ServerTransport {
       if (response.status.type === "success" && response.stream) {
         const unbounded = response.metadata?.["stream"] === "unbounded";
         // The items are the progress of a stream, unless the procedure reports its own
-        return await this.streamResult(response.stream, extra, unbounded, tool, () => progress?.used() === true);
+        return await this.streamResult(response.stream, extra, unbounded, tool, () => progress?.used() === true, () => timeUp.abort(readerStop()));
       }
       if (response.status.type === "success") {
         const rendered = this.render(response.payload, tool);
@@ -592,7 +603,8 @@ export class McpServerTransport implements ServerTransport {
     },
     unbounded = false,
     tool?: McpTool,
-    ownProgress: () => boolean = () => false
+    ownProgress: () => boolean = () => false,
+    onTimeUp: () => void = () => undefined
   ): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean; _meta?: { code: string; retryable: boolean; privateMessage?: true } }> {
     const progressToken = extra._meta?.progressToken;
     const blocks: Array<{ type: "text"; text: string }> = [];
@@ -600,30 +612,33 @@ export class McpServerTransport implements ServerTransport {
     // A stream that can run without an end stops at the first limit (roadmap R15: before, a
     // docker.logs with follow ended only at the time limit of the tool call)
     const limits = this.streamLimits;
-    const started = Date.now();
     let stoppedBy: string | undefined;
     try {
-      for await (const item of stream) {
-        count++;
-        if (unbounded && (count > limits.items || Date.now() - started > limits.timeMs)) {
-          stoppedBy = count > limits.items ? `${limits.items} items` : `${Math.round(limits.timeMs / 1000)} seconds`;
-          count--;
-          break;
-        }
-        // An item with untrusted fields gives its data, then its envelopes (CLI-10)
-        const rendered = this.render(item, tool, false).content;
-        const text = rendered.map((block) => block.text).join("\n");
-        blocks.push({ type: "text", text });
-        if (blocks.length > MAX_STREAM_BLOCKS) blocks.shift();
-        if (progressToken !== undefined && !ownProgress()) {
-          const message = rendered[0]!.text;
-          await extra
-            .sendNotification({
-              method: "notifications/progress",
-              params: { progressToken, progress: count, message: message.slice(0, 1000) },
-            })
-            .catch(() => undefined);
-        }
+      const stop = await readStream(
+        stream,
+        unbounded ? limits : undefined,
+        async (item) => {
+          count++;
+          // An item with untrusted fields gives its data, then its envelopes (CLI-10)
+          const rendered = this.render(item, tool, false).content;
+          const text = rendered.map((block) => block.text).join("\n");
+          blocks.push({ type: "text", text });
+          if (blocks.length > MAX_STREAM_BLOCKS) blocks.shift();
+          if (progressToken !== undefined && !ownProgress()) {
+            const message = rendered[0]!.text;
+            await extra
+              .sendNotification({
+                method: "notifications/progress",
+                params: { progressToken, progress: count, message: message.slice(0, 1000) },
+              })
+              .catch(() => undefined);
+          }
+        },
+        onTimeUp
+      );
+      if (stop !== undefined) {
+        stoppedBy = stop === "items" ? `${limits.items} items` : `${Math.round(limits.timeMs / 1000)} seconds`;
+        this.log(`Tool ${tool?.name ?? ""} stopped its stream after ${stoppedBy}: ${count} items`);
       }
     } catch (error) {
       blocks.push({ type: "text", text: errorMessage(error) });
@@ -639,6 +654,12 @@ export class McpServerTransport implements ServerTransport {
       blocks.push({ type: "text", text: `(The stream can run without an end, so the tool stopped it after ${stoppedBy}.)` });
     }
     if (count === 0) blocks.push({ type: "text", text: "(no items)" });
+    if (tool?.outputSchema !== undefined) {
+      // The list of tools promised one object. A client of the SDK refuses a result without it, and
+      // it then shows no item. It does not check an error, so the items and the cause go out as one.
+      blocks.push({ type: "text", text: "The procedure of this tool gives a stream, but it does not declare one. Set `stream` in its metadata." });
+      return { content: blocks, isError: true, _meta: { code: "OUTPUT_VALIDATION_ERROR", retryable: false } };
+    }
     return { content: blocks };
   }
 

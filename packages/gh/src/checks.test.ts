@@ -2,7 +2,7 @@
 import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { checkName, checkVerdict, effectiveRollupState, latestChecks, newestResults, newestState, rollupState } from "./checks.js";
+import { checkName, checkVerdict, effectiveRollupState, latestChecks, newestResults, newestState, ROLLUP_SELECTION, rollupState } from "./checks.js";
 
 const check = (workflowName: string, run: number, conclusion: string, name = "bench") => ({
   __typename: "CheckRun",
@@ -80,6 +80,81 @@ const holds = (property: fc.IRawProperty<unknown[]>): void => {
 const CONCLUSIONS = ["SUCCESS", "SKIPPED", "NEUTRAL", "FAILURE", "CANCELLED", "TIMED_OUT"] as const;
 const anyCheck = fc.record({ workflow: fc.constantFrom("CI", "Pages", "Lab"), run: fc.integer({ min: 1, max: 6 }), conclusion: fc.constantFrom(...CONCLUSIONS), name: fc.constantFrom("a", "b") });
 const anyRollup = fc.array(anyCheck, { maxLength: 12 }).map((xs) => xs.map((x) => check(x.workflow, x.run, x.conclusion, x.name)));
+
+describe("one rule for the newest check", () => {
+  const time = (minute: number): string => `2026-12-05T10:${String(minute).padStart(2, "0")}:00Z`;
+  /** One fact in the form of gh and in the form of GraphQL. */
+  const both = (workflow: string, run: number, name: string, status: string, conclusion: string | null, startedAt: string | null) => ({
+    gh: { ...check(workflow, run, conclusion ?? "", name), status, startedAt: startedAt ?? "0001-01-01T00:00:00Z" },
+    graphql: { name, status, conclusion, startedAt, checkSuite: { workflowRun: { databaseId: run, workflow: { name: workflow } } } },
+  });
+  const read = (facts: readonly ReturnType<typeof both>[]) => {
+    const verdict = checkVerdict(facts.map((f) => f.gh));
+    const state = newestState(facts.map((f) => f.graphql));
+    return { verdict: verdict.verdict, failed: verdict.failed, state: state.state, names: state.failed };
+  };
+
+  it("keeps a red job when another workflow has a green job with the same name", () => {
+    const facts = [both("A", 1, "build", "COMPLETED", "FAILURE", time(0)), both("B", 2, "build", "COMPLETED", "SUCCESS", time(5))];
+    expect(read(facts)).toEqual({ verdict: "failed", failed: ["build"], state: "FAILURE", names: ["build"] });
+    const nodes = facts.map((f) => f.graphql);
+    expect(effectiveRollupState({ state: "FAILURE", contexts: { totalCount: 2, nodes } })).toBe("FAILURE");
+    expect(ROLLUP_SELECTION).toContain("checkSuite { workflowRun { databaseId workflow { name } } }");
+  });
+
+  it("waits for a rerun that has no start time, and for a queued check of a query with no status", () => {
+    for (const old of ["SUCCESS", "FAILURE"]) {
+      const facts = [both("CI", 1, "test", "COMPLETED", old, time(0)), both("CI", 1, "test", "QUEUED", null, null)];
+      for (const list of [facts, [...facts].reverse()]) expect(read(list)).toEqual({ verdict: "pending", failed: [], state: "PENDING", names: [] });
+    }
+    const older = [{ name: "test", conclusion: "SUCCESS", startedAt: time(0) }, { name: "test", conclusion: null, startedAt: null }];
+    for (const list of [older, [...older].reverse()]) expect(newestState(list).state).toBe("PENDING");
+  });
+
+  it("keeps a red job that the newest run does not have, and one that it skips", () => {
+    const red = both("CI", 10, "test", "COMPLETED", "FAILURE", time(0));
+    const lint = both("CI", 11, "lint", "COMPLETED", "SUCCESS", time(5));
+    const skipped = both("CI", 11, "test", "COMPLETED", "SKIPPED", time(5));
+    const cancelled = both("CI", 11, "test", "COMPLETED", "CANCELLED", time(5));
+    const later = both("CI", 12, "test", "COMPLETED", "SKIPPED", time(9));
+    for (const list of [[red, lint], [red, skipped], [skipped, red, lint], [red, cancelled, later]]) expect(read(list)).toEqual({ verdict: "failed", failed: ["test"], state: "FAILURE", names: ["test"] });
+  });
+
+  it("does not take a skip for the end of a job that still runs, and lets a newer result replace each older one", () => {
+    const runs = both("CI", 10, "test", "IN_PROGRESS", null, time(0));
+    const skipped = both("CI", 11, "test", "COMPLETED", "SKIPPED", time(5));
+    expect(read([runs, skipped]).verdict).toBe("pending");
+    expect(read([runs, skipped, both("CI", 12, "test", "COMPLETED", "SUCCESS", time(9))])).toMatchObject({ verdict: "passed", state: "SUCCESS" });
+  });
+
+  it("does not count a cancelled copy whose start is the time of its cancel, after the start of the newer run", () => {
+    expect(read([both("CI", 1, "test", "COMPLETED", "CANCELLED", time(9)), both("CI", 2, "test", "COMPLETED", "SUCCESS", time(3))])).toMatchObject({ verdict: "passed", state: "SUCCESS" });
+  });
+
+  it("gives the same answer for the two forms of one list, in each order", () => {
+    const fact = fc
+      .record({
+        workflow: fc.constantFrom("CI", "Pages"),
+        run: fc.integer({ min: 1, max: 4 }),
+        name: fc.constantFrom("a", "b"),
+        end: fc.constantFrom("SUCCESS", "SKIPPED", "NEUTRAL", "FAILURE", "CANCELLED", "STALE", "QUEUED", "IN_PROGRESS"),
+        minute: fc.integer({ min: 0, max: 3 }),
+      })
+      .map((x) => {
+        const open = x.end === "QUEUED" || x.end === "IN_PROGRESS";
+        return both(x.workflow, x.run, x.name, open ? x.end : "COMPLETED", open ? null : x.end, x.end === "QUEUED" ? null : time(x.minute));
+      });
+    const words: Record<string, string> = { passed: "SUCCESS", failed: "FAILURE", pending: "PENDING", none: "NONE" };
+    holds(fc.property(fc.array(fact, { maxLength: 10 }), fc.nat(), (facts, turn) => {
+      const answer = read(facts);
+      expect(answer.state).toBe(words[answer.verdict]);
+      const at = facts.length === 0 ? 0 : turn % facts.length;
+      const turned = read([...facts.slice(at), ...facts.slice(0, at)].reverse());
+      expect([turned.verdict, turned.state, [...turned.failed].sort()]).toEqual([answer.verdict, answer.state, [...answer.names].sort()]);
+      expect(latestChecks(facts.map((f) => f.gh))).toEqual(newestResults(facts.map((f) => f.gh)));
+    }));
+  });
+});
 
 describe("checkVerdict laws", () => {
   it("does not depend on the order of the rollup", () => {

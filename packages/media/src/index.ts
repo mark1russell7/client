@@ -27,6 +27,7 @@ export {
   linkMedia,
   mediaIds,
   missingIds,
+  removeMedia,
   stripMedia,
   withReceived,
   type EmbedOptions,

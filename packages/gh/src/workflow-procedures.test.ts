@@ -83,6 +83,13 @@ describe("gh.workflow.group", () => {
     expect([pending.verdict, pending.cancels.map((each) => each.run), pending.behind.map((each) => each.run)]).toEqual(["cancels", [2], [1]]);
   });
 
+  it("waits behind each run of a group with queue: max, and names no run to wait for first", async () => {
+    const github = repository("concurrency:\n  group: release\n  queue: max\n", [run(1, "in_progress"), run(2, "pending")]);
+    const answer = await github.call<GhWorkflowGroupOutput>("gh.workflow.group", { workflow: "release.yml", repo: "o/r", inputs: ["only=a"] });
+    expect(answer).toMatchObject({ verdict: "waits", cancels: [], behind: [{ run: 2 }, { run: 1 }] });
+    expect(answer.waitFirst).toBeUndefined();
+  });
+
   it("gives free with no read of the runs for a workflow with no group", async () => {
     const github = repository("");
     expect(await github.call("gh.workflow.group", { workflow: "bench.yml" })).toMatchObject({ verdict: "free", jobGroups: ["a"], cancels: [], behind: [], unsure: [] });
@@ -109,7 +116,7 @@ describe("gh.workflow.schedule", () => {
   const scheduled = (day: string, over: object = {}) => ({ id: Number(day), status: "completed", conclusion: "success", created_at: iso(`2026-12-${day}T03:20:00Z`), html_url: `${RUNS}/${day}`, event: "schedule", ...over });
 
   /** A repository with one nightly workflow. Its cron line came with one commit. */
-  function repository(options: { readonly text?: string | null; readonly changed?: string; readonly runs?: readonly ReturnType<typeof scheduled>[]; readonly greens?: readonly unknown[]; readonly errors?: unknown }) {
+  function repository(options: { readonly text?: string | null; readonly changed?: string; readonly runs?: readonly ReturnType<typeof scheduled>[]; readonly greens?: readonly unknown[]; readonly errors?: unknown; readonly state?: string }) {
     const { text = FILE, changed = "2026-12-01T00:00:00Z", runs = [], greens = [] } = options;
     return fakeGitHub(({ endpoint, fields }) => {
       if (endpoint === "graphql") {
@@ -118,7 +125,7 @@ describe("gh.workflow.schedule", () => {
         return { data: { rateLimit: { cost: 1, remaining: 4999 }, k0: { defaultBranchRef: { name: "main", target } } } };
       }
       if (endpoint === "repos/{owner}/{repo}") return { full_name: "o/r", default_branch: "main" };
-      if (!endpoint.endsWith("/runs")) return { name: "Nightly", path: ".github/workflows/nightly.yml", state: "active", html_url: "https://github.com/o/r/actions/workflows/nightly.yml" };
+      if (!endpoint.endsWith("/runs")) return { name: "Nightly", path: ".github/workflows/nightly.yml", state: options.state ?? "active", html_url: "https://github.com/o/r/actions/workflows/nightly.yml" };
       return { workflow_runs: fields["event"] === "schedule" ? runs : greens };
     });
   }
@@ -153,6 +160,12 @@ describe("gh.workflow.schedule", () => {
   it("gives the problem of a red run", async () => {
     const answer = await read(repository({ runs: [scheduled("20", { conclusion: "failure" }), scheduled("19")] }), { days: 2 });
     expect(answer.problem).toMatchObject({ kind: "red", url: `${RUNS}/20` });
+  });
+
+  it("gives the state as the problem of a workflow that GitHub turned off after a red run, and no next time", async () => {
+    const answer = await read(repository({ state: "disabled_inactivity", runs: [scheduled("20", { conclusion: "failure" })] }), { days: 2 });
+    expect(answer).toMatchObject({ state: "disabled_inactivity", problem: { kind: "schedule-off" } });
+    expect(answer.next).toBeUndefined();
   });
 
   it("gives no record for a workflow with no schedule, and fails when the history does not read", async () => {
@@ -195,7 +208,7 @@ describe("gh.run.head-minutes", () => {
       const query = fields["query"] ?? "";
       if (query.includes("CheckSuite {")) return { data: { nodes: ["s1", "s2"].map((id) => ({ id, first: jobs(id), last: jobs(id) })) } };
       const commits = [SHA, OTHER].map((oid, at) => ({ commit: { oid, checkSuites: suite(`s${at + 1}`) } }));
-      return { data: { search: { pageInfo: { hasNextPage: false }, nodes: [{ number: 7, isDraft: false, closedAt: null, headRefOid: OTHER, commits: { totalCount: 2, nodes: commits }, timelineItems: { filteredCount: 0, nodes: [] } }] } } };
+      return { data: { search: { issueCount: 1, pageInfo: { hasNextPage: false }, nodes: [{ number: 7, isDraft: false, closedAt: null, headRefOid: OTHER, commits: { totalCount: 2, nodes: commits }, timelineItems: { filteredCount: 0, nodes: [] } }] } } };
     });
     const answer = await github.call<GhRunHeadMinutesOutput>("gh.run.head-minutes", window);
     const one = { runs: 1, minutes: 3, weekMinutes: 3 };

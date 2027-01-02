@@ -81,7 +81,7 @@ The options:
 | `json` | `pretty` | The JSON of the default text blocks: `pretty` (an indent of 2 spaces) or `compact` (one line, fewer tokens). |
 | `toolFilter` | none | More filters of the tools: tags and internal procedures. |
 | `toolName` | `git.status` | The name of the tool of a procedure, a function of the path. `(path) => path.join("_")` gives `git_status`. A server that moves to the host keeps its tool names. |
-| `streamLimits` | 100 items, 30 seconds | The limits of a stream that can continue without an end. |
+| `streamLimits` | 100 items, 30 seconds | The limits of a stream that can continue without an end. The time limit holds also while the stream is silent. |
 | `debug` | `false` | With `true`, the host writes debug lines to stderr. |
 
 The host has these parts:
@@ -309,6 +309,7 @@ host.tasks?.running(); // the tasks that did not end, for a status page
 - Each task belongs to its session. A request of another session does not find it. A task without a session (stdio, an SDK transport) is visible only to the requests without a session. Such a request does not find the tasks of the HTTP sessions.
 - The store runs at most `maxRunning` tasks at one time (8 by default). A task holds its place until its procedure returns, also after a cancel. A task above the limit starts, and then fails at once. Thus the client gets a task, and the result of the task gives the reason. A full store is different: refer to `maxStored` below.
 - The time to keep a task (`ttl`) starts when the task ends. The store does not remove a task whose procedure still runs.
+- When a session closes, its tasks leave the store: an ended task at once, and a running task when its procedure ends.
 - The store keeps at most 100 tasks for one session, and at most 1000 tasks for all the sessions together (`maxStored`, CLI-51). A new task removes the oldest task of its own session that ended. The store can be full, and the session can have no task that ended. Then the request of the new task gets the error `-32600`, and the store keeps nothing of it. Thus a client cannot remove the results of another session. `maxStored: Infinity` turns the total limit off.
 - The fair share (CLI-69) keeps one client from the whole store. The store keeps the last `reserve` slots (100 of 1000 by default) for the clients below their share. The rules follow this list.
 - The function `shareKey` gives the client of a task. The default `mcpTaskShareKey` gives the principal of the request, else the session. The token of the host is the same for each caller, so it does not identify a client.
@@ -351,6 +352,8 @@ createProcedure()
 ```
 
 - The value of an untrusted field is a text, an `UntrustedText` with its source, or a list of them.
+- An item of the list can have fields beside `text` and `source`. A number, or a text of one word (an id, a date, a URL), is an attribute of the envelope. The attribute `item-id` has the `id` of an item.
+- The other fields of an item go as JSON into a second envelope, with the attributes `content="json"` and `of`, the path of the item. Thus no field is lost.
 - The first text block of the result has the data as JSON, without the untrusted fields.
 - The second text block has a notice, then one envelope for each text: `<untrusted-content id="..." url="..." capture="...">`.
 - A random id marks the start and the end of each envelope of one answer. A text cannot hold the name of the tag, in any case and with any dash or space. Thus a text cannot close its envelope.
@@ -362,12 +365,14 @@ The untrusted fields of a procedure stay untrusted in the output of each caller:
 
 - The face finds these fields at each depth of the output. The first block has the data without them, and the second block has their envelopes.
 - The attribute `field` of each envelope gives the path of its field, for example `pages.0.web_content`.
-- In the structured content, each text of a nested field is in its envelope, and the field keeps its shape. Thus the content agrees with the output schema.
+- In the structured content, each text of a nested field is in its envelope, and the field keeps its shape. Only a text of one word beside the text of an item has no envelope. Thus the content agrees with the output schema.
 - The HTTP and WebSocket faces give the output as it is.
 
 ## The result of a tool
 
 - A tool whose output schema is an object has an `outputSchema`. Each result then has `structuredContent`, and a text block for clients that do not read it.
+- A tool of a procedure that streams has no `outputSchema`, because its result is a list of items. Each item is a text block.
+- A plain function that returns a stream must set `stream` in its metadata. Without it, the tool gives the items with `isError` and the cause.
 - The hints of a tool (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) come from the declared `effects` of its procedure.
 - `metadata.toolHints` of a procedure can make its tool look more dangerous than its effects. Refer to [Hint overrides](#hint-overrides).
 - `metadata.title` of a procedure gives the `title` of its tool.
