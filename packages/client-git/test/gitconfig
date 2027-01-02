@@ -1,0 +1,6 @@
+# The global git configuration of the tests of this package (test/setup.ts)
+[maintenance]
+	auto = false
+[gc]
+	auto = 0
+	autoDetach = false

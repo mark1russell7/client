@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formatCredential, type GitCredential, GitCredentialError, parseCredentialRequest } from "./credential.js";
@@ -103,7 +104,7 @@ describe("formatCredential", () => {
     );
     fc.assert(fc.property(credential, (one) => {
       expect(parseCredentialRequest(formatCredential(one as GitCredential))).toEqual(one);
-    }));
+    }), { seed: seedOf("credential round trip") });
   });
 });
 
