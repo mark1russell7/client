@@ -1,5 +1,7 @@
 /** The worker of the texts: one file at a time, with a limit of time, and a new worker after a stop. */
 
+import { Worker } from "node:worker_threads";
+import { writeZipEntries } from "@mark1russell7/files/archive";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fileTextReader } from "./file-text-reader.js";
 import type { FileText } from "./media-text.js";
@@ -18,6 +20,44 @@ describe("the worker of the texts", () => {
     const late = fileTextReader({ limitMs: 0 });
     expect(await late("a.txt", utf8("one"))).toMatchObject({ state: "failed", why: expect.stringContaining("took more than") });
     expect(await late("b.txt", utf8("two"))).toMatchObject({ state: "failed" });
+  });
+
+  it("stops the worker of a slow file at the time limit, and reads the next file", async () => {
+    const terminate = vi.spyOn(Worker.prototype, "terminate");
+    const tags = Buffer.alloc(60 * 1024 * 1024, "<a>");
+    const slow = writeZipEntries(["document", "header1"].map((name) => ({ name: `word/${name}.xml`, bytes: tags })));
+    const read = fileTextReader({ limitMs: 1_000 });
+    const [first, second] = await Promise.all([read("slow.docx", slow), read("b.txt", utf8("two"))]);
+    expect(first).toEqual({ state: "failed", why: "the read of the text took more than 1 seconds" });
+    expect(second).toEqual(ready("two"));
+    expect(terminate).toHaveBeenCalledTimes(1);
+    terminate.mockRestore();
+  }, 30_000);
+
+  it("stops the worker of a file that needs more heap than the limit, and reads the next file", async () => {
+    // Each short text is an object of the heap: about 4 million objects
+    const words = writeZipEntries([{ name: "word/document.xml", bytes: Buffer.alloc(60 * 1024 * 1024, "<w:t>ab</w:t>") }]);
+    const read = fileTextReader({ memoryMb: 16, maxChars: 50_000_000 });
+    expect(await read("words.docx", words)).toMatchObject({ state: "failed", why: expect.stringContaining("memory") });
+    expect(await read("b.txt", utf8("two"))).toEqual(ready("two"));
+  }, 30_000);
+
+  it("gives failed to bytes that do not go to the worker, and reads the next files", async () => {
+    const read = fileTextReader();
+    const moved = utf8("one");
+    structuredClone(moved, { transfer: [moved.buffer as ArrayBuffer] });
+    const results = await Promise.all([read("a.txt", moved), read("b.txt", utf8("two")), read("c.txt", utf8("three"))]);
+    expect(results).toEqual([{ state: "failed", why: expect.stringContaining("the reader stopped") }, ready("two"), ready("three")]);
+  });
+
+  it("refuses a file when too many files or bytes wait, and takes files again after that", async () => {
+    const full = { state: "failed", why: "the reader has too many files: try again later" };
+    const read = fileTextReader({ maxWaiting: 1 });
+    expect(await Promise.all(["one", "two", "three"].map((text) => read("a.txt", utf8(text))))).toEqual([ready("one"), ready("two"), full]);
+    expect(await Promise.all(["four", "five"].map((text) => read("a.txt", utf8(text))))).toEqual([ready("four"), ready("five")]);
+    const small = fileTextReader({ maxWaitingBytes: 8 });
+    // The first file does not wait, so the limit does not count it
+    expect(await Promise.all(["the first file", "12345", "1234", "123"].map((text) => small("a.txt", utf8(text))))).toEqual([ready("the first file"), ready("12345"), full, ready("123")]);
   });
 
   it("ends the worker after the idle time, and starts a new one for the next file", async () => {
@@ -62,6 +102,27 @@ describe("a worker that stops", () => {
     expect(await read("b", utf8("b"))).toEqual({ state: "failed", why: "the reader stopped: the worker ended" });
     expect(await read("c", utf8("c"))).toEqual(ready("next"));
     expect(started).toBe(3);
+  });
+});
+
+describe("a worker that does not start", () => {
+  afterEach(() => {
+    vi.doUnmock("node:worker_threads");
+    vi.resetModules();
+  });
+
+  it("gives failed to the file, and starts a worker for the next file", async () => {
+    const real = await vi.importActual<typeof import("node:worker_threads")>("node:worker_threads");
+    let started = 0;
+    const Starts = function (...args: ConstructorParameters<typeof Worker>): Worker {
+      started += 1;
+      if (started === 1) throw new Error("no free thread");
+      return new real.Worker(...args);
+    };
+    vi.doMock("node:worker_threads", () => ({ ...real, Worker: Starts }));
+    vi.resetModules();
+    const read = (await import("./file-text-reader.js")).fileTextReader();
+    expect(await Promise.all([read("a.txt", utf8("one")), read("b.txt", utf8("two"))])).toEqual([{ state: "failed", why: "the reader stopped: no free thread" }, ready("two")]);
   });
 });
 

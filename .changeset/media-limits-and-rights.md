@@ -16,6 +16,8 @@ New, with no change of the default:
 - A lost chunk and a damaged record give a `MediaStoreError` with the new code `DAMAGED`. Before, they gave an `Error` whose message told the folder of the store to the caller.
 - The message of each error of a procedure is private: the spans and the log records have only the code.
 - The text of a file has the value of each cell, the comments of a sheet and of a slide, and no deleted text of OpenDocument. A text that starts with `PK` is a text.
+- `fileTextReader()` has the new options `maxWaiting` and `maxWaitingBytes`. A file over a limit gives `failed` at once.
+- All the parts of an office document together have at most 128 MiB. A worker that does not start, or bytes that do not go to it, no longer stop the later files.
 - `copyMedia()` and `verifyMedia()` examine the records of the documents. A damaged record does not replace the good record of the second copy.
 - An error of one file does not stop the copy. It is a problem with the new state `unreadable` and its code in `error`. Before, `copyMedia()` rejected. A problem has `file` or `document`, so `file` is now optional.
 

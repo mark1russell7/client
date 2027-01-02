@@ -150,8 +150,11 @@ createMediaModule({ store, texts: { read: fileTextReader() } });
 
 - The state of a text is `ready`, `none` (no text to read) or `failed`. The states `none` and `failed` have the cause in `why`.
 - The name of the file gives the kind of an office document. A file with no extension shows its kind by its parts.
-- `fileTextReader()` reads one file at a time in a worker thread. A file over the limit of time (60 seconds) or memory (768 MiB) stops only the worker.
-- The worker ends after 15 seconds with no file. The options `limitMs`, `idleMs`, `memoryMb` and `maxChars` change the limits.
+- `fileTextReader()` reads one file at a time in a worker thread. A file over the limit of time (60 seconds) or heap (768 MiB) stops only the worker.
+- The limit of the heap does not hold for the bytes outside the heap, for example the large streams of a PDF file. For a hard limit, run the host of the reader in its own process.
+- A part of an office document has at most 64 MiB, and all the parts together have at most 128 MiB. A document over a limit gives `failed`.
+- At most 100 files and 256 MiB wait for the worker. One more file gives `failed` at once, so the caller can try again later.
+- The worker ends after 15 seconds with no file. The options `limitMs`, `idleMs`, `memoryMb`, `maxWaiting`, `maxWaitingBytes` and `maxChars` change the limits.
 - `texts.maxBytes` is the most bytes of a file that a call reads. The default is 64 MiB.
 - A text has the same read rule as the bytes of its file. With `holders`, only `media.ref.text` gives a text.
 - Each call gives a span and a point of `procedures.media.duration` with the state of the text. No signal holds a name or a word of a file.

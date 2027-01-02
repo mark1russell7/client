@@ -31,6 +31,12 @@ const PART_MAX = 64 * 1024 * 1024;
 /** The most files in an office document. */
 const PARTS_MAX = 20_000;
 
+/** The most bytes of all the parts that the reader opens, together. */
+const SUM_MAX = 128 * 1024 * 1024;
+
+/** The most records of the directory of a zip that the reader goes through. Each open of a part goes through the directory one time. */
+const RECORDS_MAX = 20_000_000;
+
 /** The parts of an Excel file that have its text: the shared strings, the sheets, and the comments of each kind. */
 const SHEET_PARTS = /^xl\/(?:sharedStrings|worksheets\/sheet\d+|comments\d*|(?:comments|threadedComments)\/[^/]+)\.xml$/;
 
@@ -224,14 +230,20 @@ async function officeText(bytes: Uint8Array, extension: string, maxChars: number
   if (known === undefined && extension !== "") return { state: "none", why: NO_READER };
   const list = listZipEntries(bytes, { entries: PARTS_MAX });
   if (!list.ok) return { state: "failed", why: list.error.message };
-  const all = list.entries.map((entry) => entry.name);
+  const sizes = new Map(list.entries.map((entry) => [entry.name, entry.size]));
+  const all = [...sizes.keys()];
   const parts = known ?? Object.values(OFFICE_PARTS).find((kind) => all.some((name) => kind.test(name)));
   if (parts === undefined) return { state: "none", why: NO_READER };
   const names = all
     .filter((name) => parts.test(name))
     .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   const text = new Collected(maxChars);
+  let bytesLeft = SUM_MAX;
+  let recordsLeft = RECORDS_MAX;
   for (const name of names) {
+    bytesLeft -= sizes.get(name) ?? 0;
+    recordsLeft -= list.entries.length;
+    if (bytesLeft < 0 || recordsLeft < 0) return { state: "failed", why: "the document has too many bytes or parts" };
     const part = streamZipEntry(bytes, name, { entryBytes: PART_MAX, entries: PARTS_MAX });
     if (!part.ok) return { state: "failed", why: part.error.message };
     const scanner = new OfficeScanner((found) => text.add(found), name.startsWith("xl/worksheets/"));

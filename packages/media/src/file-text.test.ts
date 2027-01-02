@@ -15,6 +15,34 @@ const utf8 = (text: string): Buffer => Buffer.from(text, "utf8");
 const resultWords = (result: FileText): string => (result.state === "ready" ? result.text : `${result.state}: ${result.why}`);
 const office = (parts: Readonly<Record<string, string>>): Uint8Array => writeZipEntries(Object.entries(parts).map(([name, xml]) => ({ name, bytes: utf8(xml) })));
 
+describe("the limits of an office document", () => {
+  const MIB = 1024 * 1024;
+  const spaces = (mib: number): Buffer => Buffer.alloc(mib * MIB, " ");
+
+  it("gives failed to a part over 64 MiB", async () => {
+    const result = await fileText("a.docx", writeZipEntries([{ name: "word/document.xml", bytes: spaces(65) }]));
+    expect(result).toMatchObject({ state: "failed", why: expect.stringContaining("limit") });
+  });
+
+  it("gives failed to a zip with more than 20,000 parts", async () => {
+    const parts = Array.from({ length: 20_001 }, (_, at) => ({ name: `word/media/${at}`, bytes: new Uint8Array() }));
+    const document = { name: "word/document.xml", bytes: utf8("<w:p><w:t>word</w:t></w:p>") };
+    expect(await fileText("a.docx", writeZipEntries([document, ...parts]))).toMatchObject({ state: "failed", why: expect.stringContaining("limit of 20000") });
+    expect(resultWords(await fileText("a.docx", writeZipEntries([document, ...parts.slice(0, 100)])))).toBe("word");
+  });
+
+  it("gives failed when all the parts together have more than 128 MiB", async () => {
+    const sheets = (count: number): Uint8Array => writeZipEntries(Array.from({ length: count }, (_, at) => ({ name: `xl/worksheets/sheet${at}.xml`, bytes: spaces(45) })));
+    expect(await fileText("a.xlsx", sheets(2))).toMatchObject({ state: "none" });
+    expect(await fileText("a.xlsx", sheets(3))).toEqual({ state: "failed", why: "the document has too many bytes or parts" });
+  });
+
+  it("gives failed when the reader goes too many times through the directory of the zip", async () => {
+    const slides = Array.from({ length: 4_500 }, (_, at) => ({ name: `ppt/slides/slide${at}.xml`, bytes: new Uint8Array() }));
+    expect(await fileText("a.pptx", writeZipEntries(slides))).toEqual({ state: "failed", why: "the document has too many bytes or parts" });
+  }, 30_000);
+});
+
 describe("the text of a file", () => {
   it("reads a Word document: a word in two runs stays one word, a paragraph gives a line, and a deleted word is out", async () => {
     const xml = "<w:document><w:p><w:r><w:t>light</w:t></w:r><w:r><w:t>house &amp; keeper</w:t></w:r></w:p><w:p><w:del><w:r><w:delText>oldword</w:delText></w:r></w:del><w:r><w:t>next</w:t></w:r></w:p></w:document>";
