@@ -40,7 +40,8 @@ import {
 } from "@procedures/client";
 import { isCount } from "../internal.js";
 import { expectedVersionField, pathField, storablePathField, toPath, writeOptionsOf } from "./procedures.js";
-import { storedProgram, type ProgramStore, type StoredProgram } from "./types.js";
+import { storedProgram } from "./record.js";
+import type { ProgramStore, StoredProgram } from "./types.js";
 
 /** The options of `createProgramProcedures`. */
 export interface ProgramProceduresOptions {

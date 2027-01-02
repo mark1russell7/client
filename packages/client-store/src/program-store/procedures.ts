@@ -34,7 +34,8 @@ import {
 } from "@procedures/client";
 import { ProcedureStoreError } from "../errors.js";
 import { callerRegistry, getProgramStore, requireProgramStore } from "./attach.js";
-import { isStorablePath, storedProgram, type ProgramStore, type ProgramWriteOptions, type StoredProgram } from "./types.js";
+import { isStorablePath, storedProgram } from "./record.js";
+import type { ProgramStore, ProgramWriteOptions, StoredProgram } from "./types.js";
 
 // =============================================================================
 // Shared

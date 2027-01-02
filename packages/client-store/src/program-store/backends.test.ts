@@ -18,7 +18,8 @@ import { MemoryProgramStore } from "./memory.js";
 import { FileProgramStore } from "./file.js";
 import { CollectionProgramStore } from "./collection.js";
 import { IndexedDbProgramStore } from "../indexeddb/program-store.js";
-import { storedProgram, storedProgramVersion, type ProgramStore, type StoredProgram } from "./types.js";
+import { storedProgram } from "./record.js";
+import { storedProgramVersion, type ProgramStore, type StoredProgram } from "./types.js";
 
 const folders: string[] = [];
 afterEach(() => {
