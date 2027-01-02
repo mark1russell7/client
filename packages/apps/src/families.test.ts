@@ -8,7 +8,7 @@ import { datastoreModule } from "@procedures/datastore";
 import { pagesModule } from "@procedures/pages";
 import { workflowModule } from "@procedures/workflow";
 import { describe, expect, it } from "vitest";
-import { APP_FAMILIES, APP_RIGHTS, readRights, rightOfProcedure, servedFamilies, WAITING_FAMILIES } from "./families.js";
+import { APP_FAMILIES, APP_RIGHTS, appRightsOf, readRights, rightOfProcedure, servedFamilies, WAITING_FAMILIES } from "./families.js";
 import { appsModule } from "./module.js";
 import { OPERATION_PATTERN } from "./schema.js";
 
@@ -109,16 +109,22 @@ describe("APP_FAMILIES", () => {
     expect(rightOfProcedure(procedure)).toBe(right);
   });
 
+  it("agrees with the right that each procedure of the packages carries", () => {
+    const procedures = [datastoreModule, pagesModule, workflowModule, appsModule].flatMap((module) => module.procedures);
+    for (const procedure of procedures) expect(procedure.metadata["appRight"], procedure.path.join(".")).toMatch(/^(tables|workflows|pages|apps)\.(read|write|manage)$/);
+    expect(appRightsOf(procedures).families).toEqual(APP_FAMILIES);
+  });
+
   it.each([
     ["pages", pagesModule],
     ["apps", appsModule],
-  ])("names each procedure of the package of the family %s, and no other one", (family, module) => {
-    expect([...namesOf(family)].sort()).toEqual(keysOf(module).sort());
+  ])("names only procedures of the package of the family %s", (family, module) => {
+    expect(keysOf(module)).toEqual(expect.arrayContaining(namesOf(family)));
   });
 
-  it("names each procedure of @procedures/workflow, and those that the host makes for its saved workflows", () => {
+  it("names only procedures of @procedures/workflow, and those that the host makes for its saved workflows", () => {
     const host = ["workflows.list", "workflows.read", "workflows.readRun", "workflows.save", "workflows.remove", "workflows.run"];
-    expect([...namesOf("workflows")].sort()).toEqual([...keysOf(workflowModule), ...host].sort());
+    expect([...keysOf(workflowModule), ...host]).toEqual(expect.arrayContaining(namesOf("workflows")));
   });
 
   it("gives a right that only reads to no procedure whose package declares a write", () => {
@@ -128,8 +134,9 @@ describe("APP_FAMILIES", () => {
     for (const name of writers) expect(readRights([rightOfProcedure(name)!])).toEqual([]);
   });
 
-  it("names each procedure of @procedures/datastore. The host makes the other procedures of the tables", () => {
-    expect(namesOf("tables")).toEqual(expect.arrayContaining(keysOf(datastoreModule)));
+  it("names only procedures of @procedures/datastore, and those that the host makes for its tables", () => {
+    const host = ["datastore.tables", "datastore.rows", "datastore.query", "datastore.rowSave", "datastore.rowDelete", "datastore.tableMake", "datastore.change"];
+    expect([...keysOf(datastoreModule), ...host]).toEqual(expect.arrayContaining(namesOf("tables")));
   });
 });
 

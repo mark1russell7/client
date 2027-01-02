@@ -187,7 +187,7 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
         record = { ...record };
         for (const [name, kinds] of refs) record[name] = scope.get(record[name] as HandleRef, kinds);
       }
-      if (handleOutput === undefined) return jsonValue(await call(record, ctx?.signal));
+      if (handleOutput === undefined) return jsonValue(await call(record, ctx?.signal), procedure.path);
       // The scope must exist before the call, so a call with no scope opens no object
       const scope = handleScopeOf(ctx);
       const made = await call(record);
@@ -207,7 +207,7 @@ function procedureOf(procedure: ExportProcedure, source: ExportsFunctions | (() 
   const operatorEffects = handleInputs.length === 0 ? procedure.effects : withoutHandleReads(procedure.effects);
   if (eager !== undefined && !programs && operatorInput !== undefined && handleOutput === undefined && procedure.async !== true && isPure(operatorEffects)) {
     const listInput = operatorInput === procedure.input ? input : schemaOf(operatorInput, defs);
-    registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => jsonValue(callWith(eager, record)) });
+    registerOperator(defined.handler as object, { path: procedure.path, input: listInput, call: (record) => jsonValue(callWith(eager, record), procedure.path) });
   }
   return defined;
 }

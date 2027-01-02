@@ -7,18 +7,18 @@ import { seedOf } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-  APP_FAMILIES,
-  APP_RIGHTS,
-  exposeOfRights,
-  permitsProcedure,
-  proceduresOfRights,
-  readRights,
-  refusalOfCall,
-  rightOfProcedure,
-  rightsOfCall,
-  rightsOfProcedures,
-} from "./app-rights.js";
+import { createProcedure, type AnyProcedure, type Effects } from "@procedures/client";
+import { z } from "zod";
+import { appFamiliesOf, appFamily, carriedRight, carryRights, createAppRights, rightsOfCall, type AppFamily } from "./app-rights.js";
+
+/** A list of families, as the packages and a host give it. The module under test names no procedure. */
+const APP_FAMILIES: readonly AppFamily[] = [
+  appFamily("tables", "Tables and their rows", { read: ["datastore.tables", "datastore.rows", "datastore.query"], write: ["datastore.rowSave", "datastore.rowDelete"], manage: ["datastore.tableMake", "datastore.change"] }),
+  appFamily("workflows", "Workflow documents", { read: ["workflow.check", "workflows.list", "workflows.read", "workflows.readRun"], write: ["workflow.create", "workflows.save", "workflows.remove", "workflows.run"] }),
+  appFamily("pages", "Pages and their components", { read: ["pages.read", "pages.draw"], write: ["pages.change"] }),
+  appFamily("apps", "Apps and their manifests", { read: ["apps.check"] }),
+];
+const { names: APP_RIGHTS, exposeOfRights, permitsProcedure, proceduresOfRights, readRights, refusalOfCall, rightOfProcedure, rightsOfProcedures } = createAppRights(APP_FAMILIES);
 
 /** The parameters of each property: a seed from the name of the test, and the number of runs. */
 const params = <T>(name: string): fc.Parameters<T> => ({ seed: seedOf(`apps rights: ${name}`), numRuns: 500 });
@@ -215,5 +215,80 @@ describe("rightsOfProcedures", () => {
 
   it("throws for a name that no family has, and the words name it", () => {
     expect(() => rightsOfProcedures(["datastore.rows", "datastore.rowz"])).toThrow(new RangeError('No right of an app gives "datastore.rowz", so a host cannot open it to an app.'));
+  });
+});
+
+/** A procedure with a right and effects in its metadata. */
+const procedure = (path: readonly string[], metadata: Readonly<Record<string, unknown>> = {}): AnyProcedure =>
+  createProcedure().path([...path]).input(z.object({})).output(z.unknown()).meta({ description: "A plant", ...metadata }).handler(async () => null).build();
+const WRITES: Effects = { reads: [], writes: ["garden"], idempotent: true, destructive: false };
+
+describe("carriedRight", () => {
+  it("gives the right of the metadata, and undefined for a procedure with none", () => {
+    expect(carriedRight(procedure(["garden", "list"], { appRight: "garden.read" }))).toBe("garden.read");
+    expect(carriedRight(procedure(["garden", "list"]))).toBeUndefined();
+  });
+
+  it.each([["garden"], [".read"], ["garden."], ["garden.read.all"], ["Garden.read"], ["garden.*"], [""], [7], [null]])("refuses the right %j, because it has no family and level", (appRight) => {
+    expect(() => carriedRight(procedure(["garden", "list"], { appRight }))).toThrow(new RangeError('The right of "garden.list" is not a family and a level, for example "tables.read".'));
+  });
+
+  it("refuses a right that only reads on a procedure that declares a write", () => {
+    expect(() => carriedRight(procedure(["garden", "plant"], { appRight: "garden.read", effects: WRITES }))).toThrow('"garden.plant" declares a write, so it cannot carry the right "garden.read"');
+    expect(carriedRight(procedure(["garden", "plant"], { appRight: "garden.write", effects: WRITES }))).toBe("garden.write");
+    expect(carriedRight(procedure(["garden", "list"], { appRight: "garden.read", effects: { ...WRITES, writes: [] } }))).toBe("garden.read");
+  });
+});
+
+describe("carryRights", () => {
+  const family = appFamily("garden", "Gardens", { read: ["garden.list"], write: ["garden.plant"] });
+
+  it("puts the right of each procedure in its metadata, and keeps the other parts", () => {
+    const list = procedure(["garden", "list"], { tags: ["garden"] });
+    const [carried] = carryRights([list], family);
+    expect(carried).toEqual({ ...list, metadata: { ...list.metadata, appRight: "garden.read" } });
+    expect(list.metadata["appRight"]).toBeUndefined();
+  });
+
+  it("refuses a procedure with no right, so a new procedure needs a decision", () => {
+    expect(() => carryRights([procedure(["garden", "list"]), procedure(["garden", "dig"])], family)).toThrow(new RangeError('The family "garden" has no right for "garden.dig". Give the procedure a right.'));
+  });
+});
+
+describe("appFamiliesOf", () => {
+  it("opens a new procedure of a registry with no change of a list", () => {
+    const rights = createAppRights(appFamiliesOf([procedure(["datastore", "foo"], { appRight: "tables.read" }), procedure(["garden", "list"], { appRight: "garden.read" }), procedure(["shell", "run"])], APP_FAMILIES));
+    expect(rights.rightOfProcedure("datastore.foo")).toBe("tables.read");
+    expect(rights.rightOfProcedure("garden.list")).toBe("garden.read");
+    expect(rights.rightOfProcedure("shell.run")).toBeUndefined();
+    expect(rights.families.map(({ name, title }) => [name, title])).toEqual([...APP_FAMILIES.map(({ name, title }) => [name, title]), ["garden", "garden"]]);
+    expect(rights.names).toEqual([...APP_RIGHTS, "garden.read"]);
+    expect(rights.readRights(["garden.read", "tables.write"])).toEqual(["garden.read"]);
+  });
+
+  it("gives the list with no change for a registry whose procedures carry the same rights", () => {
+    expect(appFamiliesOf([], APP_FAMILIES)).toEqual(APP_FAMILIES);
+    expect(appFamiliesOf([procedure(["datastore", "rows"], { appRight: "tables.read" })], APP_FAMILIES)).toEqual(APP_FAMILIES);
+  });
+
+  it("gives the right that the procedure carries and not the right of the list", () => {
+    const rights = createAppRights(appFamiliesOf([procedure(["datastore", "rows"], { appRight: "tables.manage" })], APP_FAMILIES));
+    expect(rights.rightOfProcedure("datastore.rows")).toBe("tables.manage");
+    expect(rights.proceduresOfRights(["tables.read"])).toEqual(["datastore.tables", "datastore.query"]);
+  });
+
+  it("gives no family with no list and no right", () => {
+    expect(appFamiliesOf([procedure(["shell", "run"])])).toEqual([]);
+  });
+});
+
+describe("createAppRights", () => {
+  it("refuses a procedure that is there two times", () => {
+    expect(() => createAppRights([appFamily("garden", "Gardens", { read: ["garden.list"], write: ["garden.list"] })])).toThrow(new RangeError('The procedure "garden.list" is in the families two times.'));
+  });
+
+  it("refuses a right of a different family and a right with a bad form", () => {
+    const wrong = (right: string): AppFamily => ({ name: "garden", title: "Gardens", procedures: [{ name: "garden.list", right }] });
+    for (const right of ["tables.read", "garden", "garden.read.all"]) expect(() => createAppRights([wrong(right)])).toThrow(new RangeError(`The right "${right}" of "garden.list" is not a right of the family "garden".`));
   });
 });

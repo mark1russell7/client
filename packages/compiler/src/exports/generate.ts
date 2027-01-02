@@ -19,6 +19,7 @@ import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
 import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, errorSchema, nonFiniteNumberSchema } from "./codecs.js";
 import { TYPED_ARRAYS } from "./typed-arrays.js";
 import { mergeEqualDefinitions, rewritten } from "./dedupe.js";
+import { closeOptions } from "./closed-options.js";
 import { handleKindsOf, withHandleEffects } from "./handles.js";
 import { SourceFileStore } from "./source-files.js";
 import {
@@ -57,6 +58,16 @@ export interface ExportsOverlay {
    * `Infinity`, `-Infinity` and `NaN` as the strings of their names. Absent: a number is finite.
    */
   readonly nonFinite?: boolean;
+  /**
+   * True: each options object of an input is closed, so a wrong name of an option is an error. An options object has
+   * only optional properties. A definition that an output reaches stays open. Absent: a wrong name has no effect.
+   */
+  readonly closedOptions?: boolean;
+  /**
+   * The names of the optional properties that no procedure takes, for example `initialCapacity`: a caller could allocate
+   * memory with it. Each name must be in a type of the package.
+   */
+  readonly omittedOptions?: readonly string[];
 }
 
 /** The overlay of one function. */
@@ -77,6 +88,8 @@ export interface ExportsFunctionOverlay {
    * function gets an `Error` and not a plain object.
    */
   readonly errors?: readonly string[];
+  /** A text that the description of the procedure gets at its end, for example a limit of the procedure. */
+  readonly note?: string;
 }
 
 /** The options of `generateExportsManifest()`. */
@@ -248,6 +261,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
   let values = 0;
   let types = 0;
   const overlay = options.overlay ?? {};
+  const omittedOptions = new Set(overlay.omittedOptions ?? []);
+  const foundOptions = new Set<string>();
 
   const exports = [...checker.getExportsOfModule(moduleSymbol)].sort((a, b) => compare(a.name, b.name));
   const factories = factoriesOf(exports);
@@ -305,6 +320,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (fsRoot !== undefined) checkRootInputs(name, fsRoot, result);
     procedures.push({ ...result, ...(effects ? { effects } : {}), ...(fsRoot !== undefined ? { fsRoot } : {}) });
   }
+
+  const unknownOptions = [...omittedOptions].filter((option) => !foundOptions.has(option));
+  if (unknownOptions.length > 0) throw new Error(`The overlay omits the options ${unknownOptions.join(", ")}, but no type of an input has them`);
+  if (overlay.closedOptions === true) procedures.splice(0, procedures.length, ...closeOptions(defs, procedures));
 
   // Equal definitions merge into one, and the references of the procedures follow
   const merged = mergeEqualDefinitions(new Map(reachedDefinitions(defs, procedures)));
@@ -405,7 +424,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         : secondCall.length
           ? `The procedure calls the function that it gives with the inputs ${secondCall.join(", ")}, and gives the result.`
           : "The procedure calls the function that it gives one time, and gives the result.";
-    const description = [own, second].filter((part) => part !== "").join(" ");
+    const description = [own, second, overlay.functions?.[name]?.note ?? ""].filter((part) => part !== "").join(" ");
     return {
       name,
       path: [...options.namespace, name],
@@ -890,14 +909,18 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
    * The schema of a parameter with an `Iterable` type. A list is an iterable, and so is an object of
    * an iterable class. Thus the schema is `anyOf` with the handle of each iterable class of the
    * package first, then the list. The loader takes the object from the scope only for a value with
-   * the form of a handle. The result is the list schema for another type, or for a package with no
-   * iterable class.
+   * the form of a handle. A union of an `Iterable` and other members takes the handles too, for example
+   * the options or the items of a constructor. The result is the list schema for another type, or for a
+   * package with no iterable class.
    */
   function iterableInputSchema(type: TS.Type, list: ExportsJsonSchema): ExportsJsonSchema {
     const made = definedMember(type);
-    const symbol = made?.getSymbol();
-    if (made === undefined || symbol?.name !== "Iterable" || !isGlobal(symbol)) return list;
-    const kinds = iterableKinds(made);
+    const members = made === undefined && type.isUnion() ? type.types : [made];
+    const iterables = members.filter((member) => {
+      const symbol = member?.getSymbol();
+      return symbol?.name === "Iterable" && isGlobal(symbol);
+    }) as TS.Type[];
+    const kinds = [...new Set(iterables.flatMap(iterableKinds))].sort(compare);
     if (kinds.length === 0) return list;
     return { anyOf: [handleSchema(kinds), ...anyOfMembers(list)] };
   }
@@ -1379,6 +1402,10 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         throw new NotJson(`an object with the method ${property.name}`, false);
       }
       if (property.name.startsWith("__@")) throw new NotJson(`an object with a symbol key`, false);
+      if (omittedOptions.has(property.name) && (property.flags & ts.SymbolFlags.Optional) !== 0) {
+        foundOptions.add(property.name);
+        continue;
+      }
       const propertyType = checker.getTypeOfSymbol(property);
       // A field such as `weight?: undefined` tells the members of a union apart. It holds no JSON value
       if ((property.flags & ts.SymbolFlags.Optional) !== 0 && propertyType.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void | ts.TypeFlags.Never)) continue;

@@ -9,6 +9,8 @@
  * - Each change of rights needs a step-up: a passkey of an owner of the workspace, recent and of the actor. The host verifies the passkey.
  *   Only the role `owner` counts. A custom role with `admin` or `share` confirms no change.
  * - The next model must have no problem of `modelProblems`. Thus no change leaves a workspace without an owner.
+ * - The priority of a workspace is a member, and a person writes their home. A change that stops this also clears the field, and the event names it (`changeClears`).
+ * - `applyChange` is the one effect of a change. The proposals of `@procedures/people` use it too, with their own decision.
  * - The module is pure. It reads no clock and no store: the caller gives the time and the model.
  */
 
@@ -80,13 +82,30 @@ export type RefusalCode = (typeof REFUSAL_CODES)[number];
 export type ChangeBefore = Member | Grant | Role | null;
 
 /**
+ * A field that a change of a member clears, because it names the person.
+ *
+ * - `priority`: the person was the priority of the workspace, and is no member after the change.
+ * - `home`: the workspace was the home of the person, and the person does not write it after the change.
+ */
+export type ClearedField = "priority" | "home";
+
+/**
  * The decision of a change.
  *
  * - `ok: true`: the guard accepts the change. `changed` is false when the next model is the same as the model before.
  * - `ok: false`: the guard refuses the change for `code`. `problems` gives the new problems of the next model.
  */
 export type ChangeDecision =
-  | { readonly ok: true; readonly changed: boolean; readonly model: WorkspaceModel; readonly workspace: string; readonly right: Right; readonly before: ChangeBefore }
+  | {
+      readonly ok: true;
+      readonly changed: boolean;
+      readonly model: WorkspaceModel;
+      readonly workspace: string;
+      readonly right: Right;
+      readonly before: ChangeBefore;
+      /** The fields that the change clears. An empty list: none. */
+      readonly cleared: readonly ClearedField[];
+    }
   | { readonly ok: false; readonly code: RefusalCode; readonly why: string; readonly workspace: string; readonly problems?: readonly string[] | undefined };
 
 /**
@@ -161,21 +180,48 @@ function roleRecord(role: Role): Role {
   };
 }
 
-/** This function applies a change to a model with no check. The result is a new model. The input model does not change. */
-export function applyChange(model: WorkspaceModel, change: PeopleChange): WorkspaceModel {
+/**
+ * This function gives the fields that a change clears in a model. The removal of a member clears the priority of the workspace
+ * and the home of the person. A new role with no `write` clears only the home.
+ */
+export function changeClears(model: WorkspaceModel, change: PeopleChange): readonly ClearedField[] {
+  if (change.kind !== "member.set" && change.kind !== "member.remove") return [];
+  const { kind, workspace, person } = change;
+  const writes = kind === "member.set" && roleGives(model, change.role, workspace, "write");
+  return [
+    ...(kind === "member.remove" && workspaceById(model, workspace)?.priority === person ? (["priority"] as const) : []),
+    ...(!writes && model.people.some((one) => one.id === person && one.home === workspace) ? (["home"] as const) : []),
+  ];
+}
+
+/**
+ * This function applies a change to a model with no check. The result is a new model. The input model does not change.
+ * Each other field of the model stays, also a field that this package does not read.
+ */
+export function applyChange<Model extends WorkspaceModel>(model: Model, change: PeopleChange): Model {
   switch (change.kind) {
     case "member.set":
     case "member.remove": {
+      const cleared = changeClears(model, change);
       const workspaces = model.workspaces.map((workspace) => {
         if (workspace.id !== change.workspace) return workspace;
-        if (change.kind === "member.remove") return { ...workspace, members: workspace.members.filter((member) => member.person !== change.person) };
+        if (change.kind === "member.remove") {
+          const { priority: _priority, ...rest } = workspace;
+          return { ...(cleared.includes("priority") ? rest : workspace), members: workspace.members.filter((member) => member.person !== change.person) };
+        }
         const index = workspace.members.findIndex((member) => member.person === change.person);
         const member: Member = { person: change.person, role: change.role };
         // The member keeps its place in the list, so the order of the members stays stable
         const members = index < 0 ? [...workspace.members, member] : workspace.members.map((item, at) => (at === index ? member : item));
         return { ...workspace, members };
       });
-      return { ...model, workspaces };
+      if (!cleared.includes("home")) return { ...model, workspaces };
+      const people = model.people.map((person) => {
+        if (person.id !== change.person) return person;
+        const { home: _home, ...rest } = person;
+        return rest;
+      });
+      return { ...model, workspaces, people };
     }
     case "grant.set": {
       const grant: Grant = { from: change.from, to: change.to, access: [...change.access], ...(change.why !== undefined ? { why: change.why } : {}) };
@@ -275,7 +321,7 @@ export function checkChange(model: WorkspaceModel, request: ChangeRequest): Chan
   const seen = new Set(before);
   const problems = modelProblems(next).filter((problem) => !seen.has(problem));
   if (problems.length > 0) return refuse("model", "The change gives the model a problem. Change the request.", problems);
-  return { ok: true, changed: !sameRights(model, next), model: next, workspace, right, before: changeBefore(model, change) };
+  return { ok: true, changed: !sameRights(model, next), model: next, workspace, right, before: changeBefore(model, change), cleared: changeClears(model, change) };
 }
 
 /** The answer of `explainRight`: the decision of the engine and the facts that give it. */
@@ -374,6 +420,8 @@ export interface PeopleEvent {
   readonly actor: string;
   readonly change: PeopleChange;
   readonly before: ChangeBefore;
+  /** The fields that the change cleared: the priority of the workspace, or the home of the person. Absent: none. */
+  readonly cleared?: readonly ClearedField[] | undefined;
   /** Each workspace where the role of a role change applies, before or after the change. Absent: a change of a member or a grant, which has one workspace. */
   readonly workspaces?: readonly string[] | undefined;
   /** The W3C `traceparent` of the span of the change. Absent: the change had no recorded span. */
@@ -382,9 +430,9 @@ export interface PeopleEvent {
 
 /**
  * This function gives the event of an accepted change. `workspaces` is the result of `changeWorkspaces` for the model before
- * the change. The event of a role change holds it.
+ * the change. The event of a role change holds it. `cleared` is the list of the decision, and the event holds it when it has a field.
  */
-export function changeEvent(request: ChangeRequest & { readonly actor: string }, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent {
+export function changeEvent(request: ChangeRequest & { readonly actor: string }, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[], cleared: readonly ClearedField[] = []): PeopleEvent {
   const ofRole = request.change.kind === "role.set" || request.change.kind === "role.remove";
   return {
     type: `${CHANGE_EVENT_PREFIX}${request.change.kind}`,
@@ -393,6 +441,7 @@ export function changeEvent(request: ChangeRequest & { readonly actor: string },
     actor: request.actor,
     change: request.change,
     before,
+    ...(cleared.length > 0 ? { cleared } : {}),
     ...(ofRole && workspaces !== undefined ? { workspaces } : {}),
     ...(traceparent !== undefined ? { traceparent } : {}),
   };

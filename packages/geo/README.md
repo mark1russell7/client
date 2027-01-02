@@ -316,10 +316,29 @@ Each procedure that uses the network sends its requests through `polite-crawler/
 - `geoPace()` gives the pace of the process. Give your own pace to `createGeoModule({ pace })` to share it with your other API clients.
 - `createGeoPace(clock)` makes a pace on a clock. The default is the real clock. A test gives a test clock.
 - A request that the host policy refuses takes no turn of the pace. Before the pace, `geoSend` starts `check` of the fetch, if the fetch has it. The fetch of `createHostFetch()` has it.
+- `timeoutMs` is the time limit of the full call: the check, the queue, each rest, each send and all the pages. A short limit ends only that call. The pace counts a fault of the host only when the host had 5 seconds for its answer.
+- A `Retry-After` that is longer than the time that is left ends the call at once. The error has the `Retry-After`.
+- A header that HTTP does not permit fails before the pace, so a bad `User-Agent` does not stop the host for the other callers.
+- The error of a refused query is a `GeoAnswerError`. Its message has at most 300 characters of the answer of the server. The telemetry gets only the code, for example `HTTP_400`.
+- A body above the limit stops during the read.
+- A layer that gives the same page again is an error. Such a server does not read the offset, so its pages do not end.
 - `geocode` and `drivingRoute` are functions that send at once, with no pace. A caller of them keeps the rest of one second.
 - The pure parts have no network: `nominatimSearchUrl`, `nominatimFirst`, `osrmRouteUrl`, `osrmRouteResult`, `overpassQuery`, `overpassExchange`, `osmFeatures`, `arcgisExchange`, `arcgisPage`, `ogcItemsUrl`, `ogcExchange`, `ogcPage` and `bboxParts`.
 
 The public Overpass servers ask for moderate use and a `User-Agent` that names your application, so `userAgent` is necessary. Give `baseUrl` to use your own Overpass server.
+
+
+### The telemetry of the requests
+
+Each procedure that uses the network gives these signals. The host registers the providers, for example with `@mark1russell7/otel-ts`.
+
+| Signal | Content |
+| --- | --- |
+| The histogram `geo.call.duration` | One point for each call, in seconds, with `rpc.method`. A failure adds `error.type`. |
+| The histogram `geo.request.duration` | One point for each request, with `server.address`, the status and `error.type`. |
+| The histogram `geo.request.wait.duration` | The time that each request waited for its host. |
+| Spans | One INTERNAL span for each call, and one CLIENT span for each request. |
+| The log record `geo.call.failure` | One record for each failed call, with the trace context and no message. |
 
 ## The point of a ZIP code, with no request that names it
 

@@ -13,6 +13,37 @@ const propose = (host: Host, person: string, input: unknown): Promise<ChangeAnsw
 const approve = (host: Host, change: string, person = "ann"): Promise<ChangeAnswer> => host.call(person, "workspaces.decide", { change, verdict: "approve" });
 const storedModel = async (host: Host): Promise<Record<string, unknown>> => (await host.store.read()).model as Record<string, unknown>;
 
+describe("a member change that an owner approves", () => {
+  it("clears the priority and the home of the person, and its event has the change of rights of the access package", async () => {
+    const model = {
+      ...MODEL,
+      people: MODEL.people.map((person) => (person.id === "bo" ? { ...person, home: "garden" } : person)),
+      workspaces: MODEL.workspaces.map((workspace) => (workspace.id === "garden" ? { ...workspace, priority: "bo" } : workspace)),
+    };
+    const host = club({ model });
+    const { change } = await propose(host, "ann", { kind: "member", workspace: "garden", person: "bo", role: "none", why: "Bo moves." });
+    expect(await approve(host, change.id)).toMatchObject({ applied: true });
+    const after = parseModel(await storedModel(host)).model;
+    // parseModel gives each optional field, so an absent one is undefined
+    expect(after?.workspaces.find((one) => one.id === "garden")).toMatchObject({ id: "garden", priority: undefined });
+    expect(after?.people.find((one) => one.id === "bo")?.home).toBeUndefined();
+    const event = host.store.events().at(-1);
+    expect(event).toMatchObject({
+      type: "change.approved",
+      rights: { type: "access.member.remove", workspace: "garden", actor: "ann", change: { person: "bo" }, before: { person: "bo", role: "member" }, cleared: ["priority", "home"] },
+    });
+    expect(event?.rights?.time).toBe(event?.at);
+  });
+
+  it("has no change of rights in the event of a rejection, or of a change of a different kind", async () => {
+    const host = club();
+    const { change } = await propose(host, "ann", { kind: "member", workspace: "garden", person: "gus", role: "reader", why: "He helps." });
+    await host.call("ann", "workspaces.decide", { change: change.id, verdict: "reject", why: "Not now." });
+    await approve(host, (await propose(host, "bo", MAKE)).change.id);
+    for (const event of host.store.events()) expect(event).not.toHaveProperty("rights");
+  });
+});
+
 describe("a proposal", () => {
   it("waits, and changes no model", async () => {
     const host = club();

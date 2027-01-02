@@ -125,7 +125,7 @@ function operationProcedure(table: OperationTable, id: string, spec: OperationSp
     .path([NAMESPACE, id])
     .input(z.fromJSONSchema(operationInputSchema(id, spec) as never) as unknown as z.ZodType<WorkflowOperationInput>)
     .output(WorkflowOperationOutputSchema)
-    .meta({ description: spec.summary, tags: ["workflow", "operation"], args: ["doc"], shorts: {}, output: "json", effects: EFFECTS })
+    .meta({ description: spec.summary, tags: ["workflow", "operation"], args: ["doc"], shorts: {}, output: "json", effects: EFFECTS, appRight: "workflows.write" })
     .handler(async (input: WorkflowOperationInput, ctx?: ProcedureContext) =>
       observed(
         method,
@@ -159,6 +159,7 @@ export function createWorkflowProcedures(options: WorkflowHostOptions = {}): Any
       shorts: {},
       output: "json",
       effects: EFFECTS,
+      appRight: "workflows.write",
     })
     .handler(async (_input: unknown, ctx?: ProcedureContext) =>
       observed(
@@ -180,6 +181,7 @@ export function createWorkflowProcedures(options: WorkflowHostOptions = {}): Any
       shorts: {},
       output: "json",
       effects: EFFECTS,
+      appRight: "workflows.read",
     })
     .handler(async (input: WorkflowChoicesInput, ctx?: ProcedureContext) =>
       observed(
@@ -202,6 +204,7 @@ export function createWorkflowProcedures(options: WorkflowHostOptions = {}): Any
       shorts: {},
       output: "json",
       effects: EFFECTS,
+      appRight: "workflows.read",
     })
     .handler(async (input: WorkflowCheckInput, ctx?: ProcedureContext) =>
       observed(

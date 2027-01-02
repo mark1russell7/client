@@ -18,11 +18,11 @@ APPS_SCOPE: .#APPS_SCOPE
 APPS_STORE_DURATION_METRIC: .#APPS_STORE_DURATION_METRIC
 APPS_STORE_SPAN: .#APPS_STORE_SPAN
 APP_CODE_LIMIT: .#APP_CODE_LIMIT
-APP_FAMILIES: @procedures/access/app-rights#APP_FAMILIES (external)
+APP_FAMILIES: .#APP_FAMILIES
 APP_FORMAT: .#APP_FORMAT
 APP_NAME_KEY: .#APP_NAME_KEY
 APP_NAME_PATTERN: .#APP_NAME_PATTERN
-APP_RIGHTS: @procedures/access/app-rights#APP_RIGHTS (external)
+APP_RIGHTS: .#APP_RIGHTS
 APP_SCHEMA: .#APP_SCHEMA
 APP_SCHEMA_ID: .#APP_SCHEMA_ID
 AppAccess: .#AppAccess
@@ -50,6 +50,8 @@ AppPowers: .#AppPowers
 AppProblem: .#AppProblem
 AppProblemCode: .#AppProblemCode
 type AppProcedure: @procedures/access/app-rights#AppProcedure (external)
+type AppRightSource: @procedures/access/app-rights#AppRightSource (external)
+type AppRights: @procedures/access/app-rights#AppRights (external)
 type AppRightsNeeds: @procedures/access/app-rights#AppRightsNeeds (external)
 AppRole: .#AppRole
 AppShape: .#AppShape
@@ -77,6 +79,7 @@ ArtifactApp: .#ArtifactApp
 ArtifactGap: .#ArtifactGap
 ArtifactGapCode: .#ArtifactGapCode
 CheckAppOptions: .#CheckAppOptions
+DEFAULT_APP_RIGHTS: .#DEFAULT_APP_RIGHTS
 EXPORT_PATTERN: .#EXPORT_PATTERN
 ExtraNeeds: .#ExtraNeeds
 FIELD_TYPES: .#FIELD_TYPES
@@ -107,10 +110,11 @@ ThemeId: .#ThemeId
 ThemePart: .#ThemePart
 ThemeTokens: .#ThemeTokens
 VERSION_PATTERN: .#VERSION_PATTERN
-WAITING_FAMILIES: @procedures/access/app-rights#WAITING_FAMILIES (external)
+WAITING_FAMILIES: .#WAITING_FAMILIES
 WAITING_POWERS: .#WAITING_POWERS
 appOfArtifact: .#appOfArtifact
 appOfContext: .#appOfContext
+appRightsOf: .#appRightsOf
 appsApplyChanges: .#appsApplyChanges
 appsCheck: .#appsCheck
 appsCheckInstructions: .#appsCheckInstructions
@@ -126,7 +130,7 @@ asApp: .#asApp
 checkApp: .#checkApp
 checkNeeds: .#checkNeeds
 describeApp: .#describeApp
-exposeOfRights: @procedures/access/app-rights#exposeOfRights (external)
+exposeOfRights: .#exposeOfRights
 extraCount: .#extraCount
 extraNeeds: .#extraNeeds
 extraNeedsText: .#extraNeedsText
@@ -137,18 +141,18 @@ leastNeeds: .#leastNeeds
 narrowed: .#narrowed
 nextSteps: .#nextSteps
 operationWrites: .#operationWrites
-permitsProcedure: @procedures/access/app-rights#permitsProcedure (external)
+permitsProcedure: .#permitsProcedure
 powerOf: .#powerOf
 powersOfShape: .#powersOfShape
-proceduresOfRights: @procedures/access/app-rights#proceduresOfRights (external)
+proceduresOfRights: .#proceduresOfRights
 readCode: .#readCode
-readRights: @procedures/access/app-rights#readRights (external)
-refusalOfCall: @procedures/access/app-rights#refusalOfCall (external)
+readRights: .#readRights
+refusalOfCall: .#refusalOfCall
 registerAppsProcedures: .#registerAppsProcedures
-rightOfProcedure: @procedures/access/app-rights#rightOfProcedure (external)
+rightOfProcedure: .#rightOfProcedure
 rightsOfCall: @procedures/access/app-rights#rightsOfCall (external)
 rightsOfHost: .#rightsOfHost
-rightsOfProcedures: @procedures/access/app-rights#rightsOfProcedures (external)
+rightsOfProcedures: .#rightsOfProcedures
 servedFamilies: .#servedFamilies
 themeTokens: .#themeTokens
 
@@ -449,6 +453,9 @@ export declare const APPS_STORE_SPAN = "apps.store";
 ### .#APP_CODE_LIMIT
 export declare const APP_CODE_LIMIT = 50;
 
+### .#APP_FAMILIES
+export declare const APP_FAMILIES: readonly AppFamily[];
+
 ### .#APP_FORMAT
 export declare const APP_FORMAT = "app/1";
 
@@ -457,6 +464,9 @@ export declare const APP_NAME_KEY = "apps.app.name";
 
 ### .#APP_NAME_PATTERN
 export declare const APP_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
+
+### .#APP_RIGHTS
+export declare const APP_RIGHTS: readonly string[];
 
 ### .#APP_SCHEMA
 export declare const APP_SCHEMA: Readonly<Record<string, unknown>>;
@@ -554,6 +564,7 @@ export interface AppHistory {
 export interface AppHostFacts {
     readonly source?: AppSource | undefined;
     readonly open?: ReadonlySet<string> | undefined;
+    readonly appRights?: AppRights | undefined;
 }
 
 ### .#AppIdentity
@@ -815,6 +826,9 @@ export interface CheckAppOptions extends AppHostFacts {
     readonly apps?: readonly AppNode[];
 }
 
+### .#DEFAULT_APP_RIGHTS
+export declare const DEFAULT_APP_RIGHTS: AppRights;
+
 ### .#EXPORT_PATTERN
 export declare const EXPORT_PATTERN = "^[A-Za-z_$][A-Za-z0-9_$]*$";
 
@@ -967,6 +981,9 @@ export type ThemeTokens = {
 ### .#VERSION_PATTERN
 export declare const VERSION_PATTERN = "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$";
 
+### .#WAITING_FAMILIES
+export declare const WAITING_FAMILIES: readonly string[];
+
 ### .#WAITING_POWERS
 export declare const WAITING_POWERS: readonly string[];
 
@@ -976,11 +993,14 @@ export declare function appOfArtifact(artifactJson: unknown, folder: string): Ar
 ### .#appOfContext
 export declare function appOfContext(): string | undefined;
 
+### .#appRightsOf
+export declare function appRightsOf(procedures: Iterable<AppRightSource>): AppRights;
+
 ### .#appsApplyChanges
 export declare function appsApplyChanges(input: AppsApplyChangesInput): Promise<AppsApplyChangesOutput>;
 
 ### .#appsCheck
-export declare function appsCheck(input: AppsCheckInput): Promise<AppCheck>;
+export declare function appsCheck(input: AppsCheckInput, ctx?: ProcedureContext): Promise<AppCheck>;
 
 ### .#appsCheckInstructions
 export declare function appsCheckInstructions(input: AppsCheckInstructionsInput): Promise<AppsCheckInstructionsOutput>;
@@ -1007,7 +1027,7 @@ export declare function appsNextSteps(input: AppsNextStepsInput): Promise<AppsNe
 export declare function appsOfArtifact(input: AppsOfArtifactInput): Promise<ArtifactApp>;
 
 ### .#appsRightsOfCall
-export declare function appsRightsOfCall(input: AppsRightsOfCallInput): Promise<AppsRightsOfCallOutput>;
+export declare function appsRightsOfCall(input: AppsRightsOfCallInput, ctx?: ProcedureContext): Promise<AppsRightsOfCallOutput>;
 
 ### .#asApp
 export declare function asApp<T>(app: string, run: () => T): T;
@@ -1020,6 +1040,9 @@ export declare function checkNeeds(manifest: Pick<AppManifest, "needs">, saved?:
 
 ### .#describeApp
 export declare function describeApp(manifest: AppManifest): AppDescription;
+
+### .#exposeOfRights
+export declare const exposeOfRights: AppRights["exposeOfRights"];
 
 ### .#extraCount
 export declare function extraCount(extra: ExtraNeeds): number;
@@ -1054,23 +1077,41 @@ export declare function nextSteps(app: NextStepsApp, workflows?: readonly {
 ### .#operationWrites
 export declare function operationWrites(manifest: Pick<AppManifest, "operations">, operation: string): boolean;
 
+### .#permitsProcedure
+export declare const permitsProcedure: AppRights["permitsProcedure"];
+
 ### .#powerOf
 export declare function powerOf(name: string): Power | undefined;
 
 ### .#powersOfShape
 export declare function powersOfShape(shape: AppShape): PowerName[];
 
+### .#proceduresOfRights
+export declare const proceduresOfRights: AppRights["proceduresOfRights"];
+
 ### .#readCode
 export declare function readCode(manifest: AppManifest, facts?: AppHostFacts): AppCodeCheck;
+
+### .#readRights
+export declare const readRights: AppRights["readRights"];
+
+### .#refusalOfCall
+export declare const refusalOfCall: AppRights["refusalOfCall"];
 
 ### .#registerAppsProcedures
 export declare function registerAppsProcedures(registry?: ProcedureRegistry): void;
 
+### .#rightOfProcedure
+export declare const rightOfProcedure: AppRights["rightOfProcedure"];
+
 ### .#rightsOfHost
 export declare function rightsOfHost(facts?: AppHostFacts): readonly string[];
 
+### .#rightsOfProcedures
+export declare const rightsOfProcedures: AppRights["rightsOfProcedures"];
+
 ### .#servedFamilies
-export declare function servedFamilies(entries: readonly ProcedureEntry[]): ServedFamily[];
+export declare function servedFamilies(entries: readonly ProcedureEntry[], appRights?: AppRights): ServedFamily[];
 
 ### .#themeTokens
 export declare function themeTokens(theme: AppTheme | undefined, tokens: ThemeTokens): Readonly<Record<string, string>>;
@@ -1248,6 +1289,7 @@ export declare class AppCodeError extends Error {
 ### ./engine#AppCodeHost
 export interface AppCodeHost {
     readonly open: ReadonlySet<string>;
+    readonly appRights?: AppRights | undefined;
     readonly load: (place: AppCodePlace, part: AppOwnProcedure) => AppProcedureFactory | Promise<AppProcedureFactory>;
 }
 
@@ -1504,6 +1546,7 @@ export interface AppScope {
     readonly rights: readonly string[];
     readonly calls: readonly string[];
     readonly open: ReadonlySet<string>;
+    readonly appRights?: AppRights | undefined;
 }
 
 ### ./engine#AppScopeRefusal

@@ -193,6 +193,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       description: "List the components of the catalog, in catalog order, with an optional place, kind or shape",
       output: "json",
       effects: CATALOG_READ,
+      appRight: "pages.read",
     })
     .handler(async (input: ComponentsListInput) =>
       observed(
@@ -212,6 +213,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       args: ["id"],
       output: "json",
       effects: CATALOG_READ,
+      appRight: "pages.read",
     })
     .handler(async (input: ComponentsDescribeInput) =>
       observed(
@@ -230,6 +232,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       description: "Rank the components for some rows or shapes and the words of a question, the best first, each with its score and reasons",
       output: "json",
       effects: CATALOG_READ,
+      appRight: "pages.read",
     })
     .handler(async (input: ComponentsRankInput) =>
       observed(
@@ -253,6 +256,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       args: ["id"],
       output: "json",
       effects: CATALOG_READ,
+      appRight: "pages.read",
     })
     .handler(async (input: ComponentsValidateInput) =>
       observed(
@@ -279,6 +283,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       args: ["id"],
       output: "json",
       effects: DRAW_EFFECTS,
+      appRight: "pages.read",
     })
     .handler(async (input: ComponentsDrawInput, ctx: ProcedureContext) =>
       observed(
@@ -313,6 +318,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       // The program of a formula column is data: a ref in it does not run
       tags: [RAW_INPUT_TAG],
       effects: CATALOG_READ,
+      appRight: "pages.read",
     })
     .handler(async (input: ChartsCheckInput) =>
       observed(
@@ -333,6 +339,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       // The arguments of a source are data: a ref in them does not run
       tags: [RAW_INPUT_TAG],
       effects: CATALOG_READ,
+      appRight: "pages.read",
     })
     .handler(async (input: ChartsProposeInput) =>
       observed(
@@ -354,6 +361,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       args: ["id"],
       output: "json",
       effects: { reads: ["pages"], writes: [], idempotent: true, destructive: false },
+      appRight: "pages.read",
     })
     .handler(async (input: PagesReadInput, ctx: ProcedureContext) =>
       observed(
@@ -380,6 +388,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       // The changes are data of a page: a ref in them does not run
       tags: [RAW_INPUT_TAG],
       effects: PAGE_WRITE,
+      appRight: "pages.write",
     })
     .handler(async (input: PagesChangeInput, ctx: ProcedureContext) =>
       observed(
@@ -401,6 +410,7 @@ export function createPagesProcedures(options: PagesHostOptions = {}): AnyProced
       // A page names the procedures that its sources and actions call, so a host lets it call only exposed ones
       tags: [RUNS_REFS_TAG],
       effects: DRAW_EFFECTS,
+      appRight: "pages.read",
     })
     .handler(async (input: PagesDrawInput, ctx: ProcedureContext) =>
       observed(

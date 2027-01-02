@@ -9,8 +9,9 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
-import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { withPrivateMessage } from "@procedures/client/browser";
 import { buildApiRequest, extractApiResponse, type ApiFailureKind, type ApiOperation, type ApiSuccess, type ApiTerm } from "@procedures/compiler/api";
+import { reasonOf } from "./answer-error.js";
 import { geoSend, type MapDataContext } from "./polite.js";
 
 /** The source line of the alerts. */
@@ -163,7 +164,7 @@ export interface FeedCall {
 
 /**
  * This function sends the request of an operation at the pace of its host, and reads the answer.
- * It records a CLIENT span of the request. The span has no query, because the query has the point.
+ * The request has one CLIENT span, from `polite-crawler`. The span has no query, because the query has the point.
  *
  * @throws HazardFeedError when the answer is a failure of the operation.
  * @throws Error when the input does not fit the operation.
@@ -172,28 +173,18 @@ export async function callFeed(operation: ApiOperation, input: unknown, call: Fe
   const built = buildApiRequest(operation, input);
   if (!built.ok) throw new Error(`${call.source}: ${built.errors.join(" ")}`);
   const { url, method, headers } = built.request;
-  const { hostname, pathname } = new URL(url);
-  const attributes = { "http.request.method": method, "server.address": hostname };
-  return trace.getTracer("@procedures/geo").startActiveSpan(`${method} ${pathname}`, { kind: SpanKind.CLIENT, attributes }, async (span) => {
-    try {
-      const reply = await geoSend(context, {
-        source: call.source,
-        what: "the hazards at the point",
-        exchange: { method, url, headers: { ...headers, "user-agent": call.userAgent }, body: null },
-        timeoutMs: call.timeoutMs,
-      });
-      span.setAttribute("http.response.status_code", reply.status);
-      const read = extractApiResponse(operation, { status: reply.status, text: reply.body });
-      if (!read.ok) throw new HazardFeedError(call.source, read.kind, read.status, read.errors.join(" "));
-      return read;
-    } catch (error) {
-      span.setAttribute("error.type", error instanceof HazardFeedError ? error.kind : error instanceof Error ? error.name : "_OTHER");
-      span.setStatus({ code: SpanStatusCode.ERROR });
-      throw error;
-    } finally {
-      span.end();
-    }
+  const reply = await geoSend(context, {
+    source: call.source,
+    what: "the hazards at the point",
+    exchange: { method, url, headers: { ...headers, "user-agent": call.userAgent }, body: null },
+    timeoutMs: call.timeoutMs,
   });
+  const read = extractApiResponse(operation, { status: reply.status, text: reply.body });
+  if (read.ok) return read;
+  const errors = read.errors.join(" ");
+  const reason = reply.status === 200 ? "" : reasonOf(reply);
+  // The reason is a text of the service: the caller gets it, and the telemetry gets only the kind
+  throw withPrivateMessage(new HazardFeedError(call.source, read.kind, read.status, reason === "" ? errors : `${errors}: ${reason}`));
 }
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);

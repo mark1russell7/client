@@ -3,10 +3,11 @@
  * with `refs/pull/<n>/head`, so no test uses the network.
  */
 
-import { existsSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
+import { answerCode, runCommand } from "@procedures/shell/command";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
@@ -115,6 +116,264 @@ describe("probeMerge", () => {
   });
 });
 
+/** This runner starts git. */
+const runGit: ProbeRun = async (_cmd, args, options) => {
+  const result = await runCommand("git", { args: [...args], cwd: options?.cwd, env: { ...options?.env, LC_ALL: "C" } });
+  return { code: answerCode(result) ?? null, stdout: result.stdout, stderr: result.stderr };
+};
+
+describe("a cache that many callers use", () => {
+  it("gives each of 12 merge tests at the same time its own answer, and runs their commands one after the other", async () => {
+    let running = 0;
+    let most = 0;
+    const run: ProbeRun = async (...command) => {
+      most = Math.max(most, ++running);
+      try {
+        return await runGit(...command);
+      } finally {
+        running--;
+      }
+    };
+    // The cache does not exist: each caller sees that, and one of them makes it
+    const answers = await Promise.all(Array.from({ length: 12 }, (_, at) => probeMerge(target(at % 2 === 0 ? 7 : 8), cached(), run)));
+    expect(answers).toEqual(Array.from({ length: 12 }, (_, at) => (at % 2 === 0 ? { outcome: "conflict", paths: ["a.txt"] } : { outcome: "clean" })));
+    expect(most).toBe(1);
+  });
+
+  it("does not wait for a test in the cache of another repository", async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((done) => (release = done));
+    const run: ProbeRun = async (_cmd, _args, options) => {
+      if (options?.cwd?.includes("slow") === true) await held;
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    const options = { ...cached(), exists: () => true };
+    const slow = probeMerge({ ...target(7), repo: "slow" }, options, run);
+    expect(await probeMerge(target(8), options, run)).toEqual({ outcome: "clean" });
+    release();
+    expect(await slow).toEqual({ outcome: "clean" });
+  });
+
+  it("fetches one more time when a different process holds a ref, and not a third time", async () => {
+    const locked = "error: cannot lock ref 'refs/remotes/origin/main': is at 1 but expected 2\n";
+    let fetches = 0;
+    const answer =
+      (bad: number): ProbeRun =>
+      async (_cmd, args) =>
+        args.includes("fetch") && ++fetches <= bad ? { code: 1, stdout: "", stderr: locked } : { code: 0, stdout: "", stderr: "" };
+    const options = { ...cached(), exists: () => true };
+    expect(await fetchCache(target(7), [7], options, answer(1))).toHaveProperty("dir");
+    expect(fetches).toBe(2);
+    fetches = 0;
+    expect(await fetchCache(target(7), [7], options, answer(9))).toEqual({ why: expect.stringMatching(/^git fetch: error: cannot lock ref/) });
+    expect(fetches).toBe(2);
+  });
+});
+
+describe("a cache that two processes use", () => {
+  const dirOf = (): string => cacheDir(cached().cache, target(8));
+  const stepOf = (args: readonly string[]): string => args.find((arg) => ["init", "fetch", "merge-tree"].includes(arg)) ?? "";
+  /** This function does what a different process does when it makes a cache new. */
+  const replace = (): void => {
+    const old = `${dirOf()}.other`;
+    renameSync(dirOf(), old);
+    git(repos.base, "init", "-q", "--bare", dirOf());
+    rmSync(old, { recursive: true, force: true });
+  };
+
+  it.each(["fetch", "merge-tree"])("tries one more time when the other process replaced the cache before the %s", async (moment) => {
+    await probeMerge(target(7), cached());
+    const steps: string[] = [];
+    const run: ProbeRun = async (cmd, args, options) => {
+      steps.push(stepOf(args));
+      if (steps.filter((one) => one === moment).length === 1 && steps.at(-1) === moment) {
+        if (moment === "fetch") rmSync(dirOf(), { recursive: true, force: true });
+        else replace();
+      }
+      return runGit(cmd, args, options);
+    };
+    expect(await probeMerge(target(7), cached(), run)).toEqual({ outcome: "conflict", paths: ["a.txt"] });
+    expect(steps).toEqual(moment === "fetch" ? ["fetch", "init", "fetch", "merge-tree"] : ["fetch", "merge-tree", "init", "fetch", "merge-tree"]);
+  });
+
+  it("completes a cache of which the other process has made only a part", async () => {
+    mkdirSync(join(dirOf(), "refs"), { recursive: true });
+    expect(await probeMerge(target(8), cached())).toEqual({ outcome: "clean" });
+    rmSync(dirOf(), { recursive: true, force: true });
+    mkdirSync(join(dirOf(), "refs"), { recursive: true });
+    expect(await fetchCache(target(8), [8], cached())).toHaveProperty("dir");
+  });
+
+  it("does not try again after a failure of its own, and tries two times at most", async () => {
+    const steps: string[] = [];
+    const failing =
+      (stderr: string): ProbeRun =>
+      async (cmd, args, options) => {
+        steps.push(stepOf(args));
+        return stepOf(args) === "fetch" ? { code: 128, stdout: "", stderr } : runGit(cmd, args, options);
+      };
+    expect(await probeMerge(target(8), cached(), failing("fatal: no network"))).toEqual({ outcome: "failed", why: "git fetch: fatal: no network" });
+    expect(steps).toEqual(["init", "fetch"]);
+    steps.length = 0;
+    expect(await probeMerge(target(8), cached(), failing("fatal: not a git repository"))).toEqual({ outcome: "failed", why: "git fetch: fatal: not a git repository" });
+    expect(steps).toEqual(["fetch", "init", "fetch"]);
+  });
+
+  it("tries the init one more time when the other process makes the same file, and copies no template", async () => {
+    const inits: string[][] = [];
+    const run: ProbeRun = async (cmd, args, options) => {
+      if (args.includes("init")) inits.push([...args]);
+      return inits.length === 1 && args.includes("init") ? { code: 128, stdout: "", stderr: "fatal: cannot copy 'a' to 'b': File exists" } : runGit(cmd, args, options);
+    };
+    expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "clean" });
+    expect(inits).toHaveLength(2);
+    expect(existsSync(join(dirOf(), "description"))).toBe(false);
+  });
+
+  it("keeps the new cache of the other process, and deletes a lost ref only with the lost commit in it", async () => {
+    await probeMerge(target(8), cached());
+    const deleted: string[][] = [];
+    let fetches = 0;
+    const run: ProbeRun = async (cmd, args, options) => {
+      if (args.includes("fetch") && ++fetches === 1) {
+        replace();
+        writeFileSync(join(dirOf(), "of-the-other"), "");
+        return { code: 128, stdout: "", stderr: "fatal: bad object refs/remotes/pull/8\n" };
+      }
+      if (args.includes("for-each-ref")) return { code: 0, stdout: `refs/remotes/pull/8 ${"a".repeat(40)}\n`, stderr: "" };
+      if (!args.includes("update-ref")) return runGit(cmd, args, options);
+      deleted.push(args.slice(args.indexOf("update-ref")));
+      return { code: 1, stdout: "", stderr: "error: cannot lock ref" };
+    };
+    expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "clean" });
+    expect(deleted).toEqual([["update-ref", "-d", "refs/remotes/pull/8", "a".repeat(40)]]);
+    expect(existsSync(join(dirOf(), "of-the-other"))).toBe(true);
+  });
+
+  it("fetches again when the other process dropped the lost refs first, and keeps the cache", async () => {
+    const steps: string[] = [];
+    const run: ProbeRun = async (_cmd, args) => {
+      const step = args.find((arg) => ["init", "fetch", "for-each-ref", "merge-tree"].includes(arg)) ?? "";
+      steps.push(step);
+      return step === "fetch" && steps.length === 1 ? { code: 128, stdout: "", stderr: "fatal: bad object refs/remotes/pull/3\n" } : { code: 0, stdout: "", stderr: "" };
+    };
+    expect(await probeMerge(target(8), { ...cached(), exists: () => true }, run)).toEqual({ outcome: "clean" });
+    expect(steps).toEqual(["fetch", "for-each-ref", "fetch", "merge-tree"]);
+  });
+
+  it("deletes the old folder also when the new cache fails, and a folder that an earlier repair left", async () => {
+    await probeMerge(target(8), cached());
+    mkdirSync(`${dirOf()}.old-left`);
+    const run: ProbeRun = async (_cmd, args) => {
+      if (args.includes("init")) return { code: 128, stdout: "", stderr: "fatal: no space left on device" };
+      if (args.includes("merge-tree")) return { code: 128, stdout: "", stderr: `fatal: unable to read tree (${"a".repeat(40)})` };
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "failed", why: "git init: fatal: no space left on device" });
+    expect(readdirSync(join(cached().cache, "o"))).toEqual([]);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("gives the reason when the broken cache cannot move away", async () => {
+    await probeMerge(target(8), cached());
+    const steps: string[] = [];
+    const run: ProbeRun = async (_cmd, args) => {
+      steps.push(stepOf(args));
+      return { code: args.includes("merge-tree") ? 128 : 0, stdout: "", stderr: args.includes("merge-tree") ? `fatal: unable to read tree (${"a".repeat(40)})` : "" };
+    };
+    const parent = join(cached().cache, "o");
+    chmodSync(parent, 0o555);
+    try {
+      expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "failed", why: "git init: the old cache stays in its place: EACCES" });
+    } finally {
+      chmodSync(parent, 0o755);
+    }
+    expect(steps).toEqual(["fetch", "merge-tree"]);
+  });
+
+  it("gets the English texts of git from each runner", async () => {
+    const languages: (string | undefined)[] = [];
+    const run: ProbeRun = async (_cmd, _args, options) => {
+      languages.push(options?.env?.["LC_ALL"]);
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    await probeMerge(target(8), cached(), run);
+    expect(languages).toEqual(["C", "C", "C"]);
+  });
+
+  it("gives each of two callers with no common turn the right answer, on the first use and after a lost object", async () => {
+    // A turn is for one path. A second path of the same folder has its own turn, as a second process has
+    const other = join(repos.base, "same-cache");
+    mkdirSync(cached().cache, { recursive: true });
+    symlinkSync(cached().cache, other, "junction");
+    const both = () => Promise.all([probeMerge(target(7), cached()), probeMerge(target(8), { ...cached(), cache: other })]);
+    const right = [{ outcome: "conflict", paths: ["a.txt"] }, { outcome: "clean" }];
+    expect(await both()).toEqual(right);
+    rmSync(join(dirOf(), "objects"), { recursive: true, force: true });
+    mkdirSync(join(dirOf(), "objects"));
+    expect(await both()).toEqual(right);
+    expect(readdirSync(join(cached().cache, "o"))).toEqual(["r.git"]);
+  });
+});
+
+describe("a cache that lost an object", () => {
+  /** This function makes a clone that lends its objects. */
+  const lender = (): string => {
+    const dir = join(repos.base, "lender");
+    git(repos.base, "clone", "-q", "--bare", repos.origin, dir);
+    git(dir, "fetch", "-q", "origin", "+refs/pull/*:refs/pull/*");
+    return dir;
+  };
+
+  it("gets the object again: the lender dropped the commits of a pull request", async () => {
+    const dir = lender();
+    const options = { ...cached(), objects: join(dir, "objects") };
+    expect(await probeMerge(target(7), options)).toEqual({ outcome: "conflict", paths: ["a.txt"] });
+    expect(await probeMerge(target(8), options)).toEqual({ outcome: "clean" });
+    git(dir, "update-ref", "-d", "refs/pull/8/head");
+    git(dir, "gc", "-q", "--prune=now");
+    // The ref of #8 in the cache names a commit that no store has
+    const cache = cacheDir(options.cache, target(8));
+    expect(() => git(cache, "cat-file", "-e", pullRef(8))).toThrow();
+    const fetched = await fetchCache(target(7), [7], options);
+    expect(fetched).toMatchObject({ repair: "refs" });
+    expect(await probeMerge(target(7), options)).toEqual({ outcome: "conflict", paths: ["a.txt"] });
+    expect(await probeMerge(target(8), options)).toEqual({ outcome: "clean" });
+  });
+
+  it("starts again when the lender is gone", async () => {
+    const dir = lender();
+    const options = { ...cached(), objects: join(dir, "objects") };
+    await probeMerge(target(7), options);
+    rmSync(dir, { recursive: true, force: true });
+    expect(await probeMerge(target(7), cached())).toEqual({ outcome: "conflict", paths: ["a.txt"] });
+    expect(await probeMerge(target(8), cached())).toEqual({ outcome: "clean" });
+  });
+
+  it("starts again one time only, and a cache with very many refs is not read ref by ref", async () => {
+    const steps: string[] = [];
+    const refs = Array.from({ length: 201 }, (_, at) => `refs/remotes/pull/${at} ${"a".repeat(40)}`).join("\n");
+    const run: ProbeRun = async (_cmd, args) => {
+      const step = args.find((arg) => ["init", "fetch", "for-each-ref", "cat-file", "update-ref", "merge-tree"].includes(arg)) ?? "";
+      steps.push(step);
+      if (step === "fetch") return { code: 128, stdout: "", stderr: "fatal: bad object refs/remotes/pull/3/head\n" };
+      return { code: 0, stdout: step === "for-each-ref" ? refs : "", stderr: "" };
+    };
+    expect(await probeMerge(target(7), { ...cached(), exists: () => true }, run)).toEqual({ outcome: "failed", why: "git fetch: fatal: bad object refs/remotes/pull/3/head" });
+    expect(steps).toEqual(["fetch", "for-each-ref", "init", "fetch"]);
+  });
+
+  it("starts again when the merge is the first command that needs the object", async () => {
+    const steps: string[] = [];
+    const run: ProbeRun = async (_cmd, args) => {
+      const step = args.find((arg) => ["init", "fetch", "merge-tree"].includes(arg)) ?? "";
+      steps.push(step);
+      return step === "merge-tree" && steps.filter((one) => one === step).length === 1 ? { code: 128, stdout: "", stderr: `fatal: unable to read tree (${"a".repeat(40)})\n` } : { code: 0, stdout: "", stderr: "" };
+    };
+    expect(await probeMerge(target(7), { ...cached(), exists: () => true }, run)).toEqual({ outcome: "clean" });
+    expect(steps).toEqual(["fetch", "merge-tree", "init", "fetch", "merge-tree"]);
+  });
+});
+
 describe("the texts of a merge test", () => {
   it("read the reason and the paths from the output of git", () => {
     expect(reasonOf("fetch", { code: 128, stdout: "", stderr: "warning: x\nfatal: no\n" })).toBe("git fetch: fatal: no");
@@ -161,6 +420,14 @@ describe("the span of a merge test", () => {
     const span = spans.find((each) => each.instrumentationScope.name === MERGE_PROBE_SCOPE);
     expect(span?.attributes).toEqual({ [MERGE_PROBE_ATTRIBUTES.outcome]: "conflict", [MERGE_PROBE_ATTRIBUTES.conflicts]: 1 });
     expect(spans.filter((each) => each.parentSpanContext?.spanId === span?.spanContext().spanId)).toHaveLength(3);
+  });
+
+  it("has the repair of a cache that lost an object", async () => {
+    let merges = 0;
+    const run: ProbeRun = async (_cmd, args) => (args.includes("merge-tree") && ++merges === 1 ? { code: 128, stdout: "", stderr: "fatal: bad object HEAD\n" } : { code: 0, stdout: "", stderr: "" });
+    await probeMerge(target(8), { ...cached(), exists: () => true }, run);
+    const span = (await capture.spans()).find((each) => each.instrumentationScope.name === MERGE_PROBE_SCOPE);
+    expect(span?.attributes).toEqual({ [MERGE_PROBE_ATTRIBUTES.outcome]: "clean", [MERGE_PROBE_ATTRIBUTES.repair]: "cache" });
   });
 
   it("has the step of git as the error of a failed test", async () => {

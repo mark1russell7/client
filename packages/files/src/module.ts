@@ -2,8 +2,8 @@
  * The procedures of `@mark1russell7/files` as data. An import of this file registers nothing.
  *
  * The manifests come from the types of the home: `node scripts/wraps.ts generate` writes them, one
- * file for each entry. Thus a procedure cannot drift from its function. One procedure is written by hand, in
- * `procedures.ts`: `files.findEntriesReport`.
+ * file for each entry. Thus a procedure cannot drift from its function. Three procedures are written by hand, in
+ * `procedures.ts`: `files.findEntriesReport`, `files.path.formatPath` and `files.path.parsePath`.
  */
 
 import * as home from "@mark1russell7/files";
@@ -25,7 +25,7 @@ export {
 
 const NAME = "@procedures/files";
 
-/** The procedures `files.*`: one for each function of the home with JSON inputs and a JSON output, and `files.findEntriesReport`. */
+/** The procedures `files.*`: one for each function of the home with JSON inputs and a JSON output, and the three that are written by hand. */
 export const filesModule: ProcedureModule = defineModule(NAME, [
   ...exportsModule(manifest, home, { name: NAME }).procedures,
   ...exportsModule(archiveManifest, archive, { name: NAME }).procedures,

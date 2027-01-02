@@ -274,29 +274,32 @@ The entry `@procedures/access/rights` has the class `Access` and its types, with
 
 ## The rights of an app
 
-The entry `@procedures/access/app-rights` has the procedures that an app can call, the right of each one, and the check of a call. It has no I/O, so a browser can use it. `@procedures/apps` exports the same names.
+The entry `@procedures/access/app-rights` has the rules of a call of an app. It names no procedure: each procedure carries its right in the field `appRight` of its metadata. The entry has no I/O, so a browser can use it.
 
-A host has no map of its own. It gives only the names of the procedures that it opens to an app:
+A procedure with no `appRight` is not open to an app. A host makes the families from its registry, so a new procedure needs no change in this package:
 
 ```ts
-import { readRights, refusalOfCall, rightsOfProcedures } from "@procedures/access/app-rights";
+import { appFamiliesOf, createAppRights } from "@procedures/access/app-rights";
 
-const open = new Set(["datastore.rows", "datastore.rowSave", "workflows.list"]);
-rightsOfProcedures(open); // => ["tables.read", "tables.write", "workflows.read"]
+// beds.list has .meta({ appRight: "beds.read" }), and beds.water has .meta({ appRight: "beds.write" })
+const rights = createAppRights(appFamiliesOf(registry.getAll()));
+rights.names; // => ["beds.read", "beds.write"]
 
-const needs = ["tables.read", "tables.write"]; // needs.rights of the manifest
-refusalOfCall(needs, "datastore.rowSave", open); // => undefined: the call is permitted
-refusalOfCall(needs, "workflows.list", open); // => '"workflows.list" needs the right "workflows.read", and ...'
-refusalOfCall(needs, "datastore.tables", open); // => 'No right of an app gives "datastore.tables".'
-refusalOfCall(readRights(needs), "datastore.rowSave", open); // => a reason: the call writes
+const needs = ["beds.read", "beds.write"]; // needs.rights of the manifest
+rights.refusalOfCall(needs, "beds.water"); // => undefined: the call is permitted
+rights.refusalOfCall(rights.readRights(needs), "beds.water"); // => a reason: the call writes
+rights.refusalOfCall(needs, "beds.remove"); // => 'No right of an app gives "beds.remove".'
 ```
 
-- `APP_FAMILIES` is the list, and `APP_RIGHTS` has the name of each right. No right gives another right.
+- A right has the form `<family>.<level>`. No right gives another right.
+- `appFamiliesOf` throws a `RangeError` for a right with a bad form, and for a right that only reads on a procedure that declares a write.
+- `carryRights(procedures, family)` gives a list of procedures their rights from one table. It throws a `RangeError` for a procedure that the table does not name.
 - `rightsOfProcedures(names)` gives the rights that a manifest can name on the host. It throws a `RangeError` for a name that no family has.
-- `refusalOfCall(rights, procedure, open)` gives the reason of a refusal, or undefined. The check of a manifest and a running call use this one rule.
-- The set `open` only closes procedures. A name in it that no family has stays closed.
+- `refusalOfCall(rights, procedure, open)` gives the reason of a refusal, or undefined. The set `open` only closes procedures.
 - `readRights(rights)` keeps the rights that only read, for a call that writes nothing.
 - `rightsOfCall(needs, callerRights)` gives the rights that the app needs and the caller also has. `exposeOfRights` makes them the expose rule of a server.
+
+The list of the procedures of the platform is `APP_FAMILIES` of `@procedures/apps`.
 
 The procedures `apps.families` and `apps.rightsOfCall` of `@procedures/apps` give the list and the rights of a call.
 
@@ -314,6 +317,8 @@ A change of a member, a role or a grant is a typed record. `checkChange` decides
 - Each change needs a passkey step-up of the actor, 5 minutes old or less. The host verifies the passkey and gives a `StepUp` record.
 - The actor must have the role `owner` in the workspace. For a change of a role, this applies to each workspace of the role. A custom role with `admin` or `share` cannot confirm a change. Thus it makes no owner.
 - The next model must have no new problem of `modelProblems`. Thus no change removes the last owner of a workspace, and no change removes a role that a member has.
+- The priority of a workspace is a member, and a person writes their home. The removal of a member clears each of the two that names the person.
+- A new role with no `write` clears only the home. `changeClears` gives these fields, and the decision and the event have them in `cleared`.
 - A role with no `workspaces` applies in each workspace. Only a person who owns each one can define it. `changeWorkspaces` gives the workspaces of a change.
 - No change edits a built-in role.
 - `explainRight` tells why a person has or does not have a right. `peopleView` gives the members and the grants of each workspace that a person reads.
@@ -333,6 +338,7 @@ const registry = createRegistry(
 ```
 
 - `list`, `explain` and `check` read the model. `explain` refuses a workspace that the caller does not read. `check` decides a change with no write, so a page can ask for the passkey first.
+- `member.set` takes the id of a built-in role, or of a role of the model that applies in the workspace.
 - `member.set`, `member.remove`, `role.set`, `role.remove`, `grant.set` and `grant.revoke` change the model. A refusal is a `PeopleChangeError` with the code of the guard.
 - Each accepted change gives an event `access.<kind>` with the actor, the state before and the `traceparent` of its span. The event of a role change also has each workspace of the role.
 - Each change is a span `access.people.change`, a point of `procedures.access.changes` and of `procedures.access.change.duration`. A refusal is a log record of severity WARN, and a failure is an error record of severity ERROR, through `diagnostics` of `@mark1russell7/otel-ts/log`.

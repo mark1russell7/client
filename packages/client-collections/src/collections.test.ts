@@ -24,7 +24,7 @@ describeCollectionStorageContract(
   },
   {
     describe,
-    // The case of the copies is the one difference of the option
+    // The cases of the copies are the one difference of the option
     it: (name, body) => (name.startsWith("the storage keeps copies") ? it.skip(name, body) : it(name, body)),
   },
 );

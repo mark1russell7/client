@@ -1382,6 +1382,9 @@ export const GitJoinCheckOutputSchema: z.ZodType<GitJoinCheckOutput> = z.looseOb
       missing: z.number().describe("The count of the added lines that the target does not have"),
       share: z.number().describe("The missing part of the added lines, from 0 to 1"),
       files: z.array(z.looseObject({ path: z.string(), added: z.number(), missing: z.number(), onTarget: z.boolean().describe("True when the target has a file at this path") })).describe("The files with a missing line, the most first"),
+      lost: z
+        .array(z.looseObject({ path: z.string(), lost: z.enum(["file", "content", "deletion", "mode"]).describe("The part that the target does not have") }))
+        .describe("The paths whose whole change is lost, also a binary file, a file with short lines, a mode and a deletion"),
       removals: z.array(z.looseObject({ commit: z.string(), subject: z.string(), lines: z.number() })).describe("The commits after the head that took the missing lines out"),
       holds: z.array(z.string()).describe("The reasons to keep the member open. With none, the target has its content"),
     }),

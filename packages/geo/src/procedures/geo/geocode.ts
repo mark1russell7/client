@@ -13,7 +13,7 @@ export interface GeoGeocodeInput extends NominatimSearchOptions {
   readonly query: string;
   /** The User-Agent that names the application. The Nominatim policy requires it. */
   readonly userAgent: string;
-  /** The time limit of one request, in milliseconds. */
+  /** The time limit of the full call, in milliseconds. */
   readonly timeoutMs: number;
 }
 
@@ -37,5 +37,5 @@ export async function geoGeocode(input: GeoGeocodeInput, context: MapDataContext
     },
     timeoutMs: input.timeoutMs,
   });
-  return nominatimFirst(answerJson(reply, "Nominatim"), input.query);
+  return nominatimFirst(answerJson(reply, "Nominatim", [input.query]), input.query);
 }

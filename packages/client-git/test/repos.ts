@@ -40,6 +40,45 @@ export function initRepo(path: string, ...options: string[]): void {
   git(path, "config", "commit.gpgsign", "false");
 }
 
+/**
+ * This function gives a repository a configuration that changes the form of the output of git, as the file of a user can. A
+ * program that reads the output as data must have the same answer.
+ */
+export function useHostileConfig(path: string): void {
+  const config: Readonly<Record<string, string>> = {
+    "color.ui": "always",
+    "core.quotePath": "true",
+    "diff.algorithm": "patience",
+    "diff.colorMoved": "zebra",
+    "diff.context": "7",
+    "diff.external": "false",
+    "diff.ignoreSubmodules": "all",
+    "diff.interHunkContext": "5",
+    "diff.mnemonicPrefix": "true",
+    "diff.noprefix": "true",
+    "diff.orderFile": "no/such/order-file",
+    "diff.relative": "true",
+    "diff.renameLimit": "1",
+    "diff.renames": "copies",
+    "diff.submodule": "log",
+    "diff.suppressBlankEmpty": "true",
+    "grep.column": "true",
+    "grep.lineNumber": "true",
+    "grep.patternType": "perl",
+    "log.decorate": "full",
+    "log.diffMerges": "dense-combined",
+    "log.follow": "true",
+    "log.showRoot": "false",
+    "log.showSignature": "true",
+    "submodule.recurse": "true",
+  };
+  for (const [name, value] of Object.entries(config)) git(path, "config", name, value);
+  // The attributes file of a user can make a text file a binary file
+  const attributes = join(path, ".git", "attributes-of-the-user");
+  writeFileSync(attributes, "*.ts -diff\n*.json -diff\n*.txt -text -diff\n");
+  git(path, "config", "core.attributesFile", attributes);
+}
+
 /** The folders of the current test. */
 export interface Repos {
   /** The folder of the file: the configuration and the template. */

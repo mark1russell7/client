@@ -33,7 +33,13 @@ import type { StoragePatch, StorageQueryOptions, StorageQueryPolicy, StorageSele
  *   `close()` does nothing.
  * - `query()` gives the result of `queryEntries()` for the entries of the storage.
  * - `observe()` gives one batch for each write that changes the storage, before the write resolves.
- * - `patch()` changes the item in one step: two patches at the same time keep each field.
+ * - `patch()` changes the item in one step: two patches at the same time keep each field. A patch that is not correct
+ *   rejects, also for a missing id.
+ * - An id is any string, also `__proto__`. Two ids are the same id only when their UTF-16 units are equal. A storage can refuse
+ *   the empty id with an error, as the collection procedures do.
+ * - A delta and a conflict hold copies too. Each change has the `origin` of its write, also a patch and a write with a
+ *   precondition. An expected version of an id that is not in the batch is a precondition of the batch.
+ *   A storage that cannot test it refuses the batch. No storage ignores it.
  * - A write with a precondition (`expectedVersion` of `set` and `delete`, `expectedVersions` of
  *   `setBatch`) tests the version of the current item and writes in one step. A conflict changes
  *   nothing and rejects with `VersionConflictError`. A storage that cannot test a precondition

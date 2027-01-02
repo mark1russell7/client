@@ -1068,7 +1068,7 @@ Give the check the `base` of the join. The default base of a member is the targe
 
 ### The proof of a join
 
-After the merge of a join, the branches of the members close. The ancestry of the commits is no proof of the content. A later commit can revert a member, and a merge can keep the other side. So this procedure compares the lines.
+After the merge of a join, the branches of the members close. The ancestry of the commits is no proof of the content. A later commit can revert a member, and a merge can keep the other side. So this procedure compares the lines and the state of each path.
 
 | Procedure | Input | Output | Effects |
 |---|---|---|---|
@@ -1077,7 +1077,11 @@ After the merge of a join, the branches of the members close. The ancestry of th
 - The procedure takes the added lines of each member from its merge base to its head. A line with fewer than 6 letters and digits does not count.
 - A line is there when the target has the same text in the same file or in another file. The spaces do not count.
 - A member has a hold when 10 % or more of its lines are missing. It also has a hold when one file with 20 or more added lines lost half of them. `limits` changes these numbers.
-- A member that is not in the join has a hold, and so has a member with no line to compare.
+- A member that is not in the join has a hold, and so has a member with nothing to compare.
+- `lost` names the paths whose change is lost: a binary file, a file with short lines only, a mode or a deletion. Each one is a hold. A path that a later commit changed is not lost.
+- The check follows a file to its new name. There, it looks for the change, the mode and the deletion of the member.
+- A question can be false. An example is a new short file in which another member changed a line. A second example is a conflict that a person solved with a new text.
+- The configuration of the user does not change the answer. For example, `diff.orderFile` and `grep.lineNumber` have no effect.
 - `removals` names the commits that took the missing lines out. `exclude` leaves out made files and data.
 - The check sees text, not behavior. A rename in all files looks like a loss. Thus a hold is a question for a reader.
 - The procedure fetches nothing and closes nothing. Fetch the heads of the members first.
@@ -1103,9 +1107,9 @@ These entries register no procedures. A tool uses them when it commits its own f
 | `@procedures/git/ask` | `askGit` asks git a question. Its end is `yes` with the output, `no`, or `fault` with the cause. `isGitAnswer` is the rule for a "no". |
 | `@procedures/git/network` | `runNetworkGit` and `runNetworkGitSync` do a push or a fetch with a time limit. At the limit, the whole process tree of git stops. |
 | `@procedures/git/change-notes` | `oldestChangeNote` gives the change note that waits the longest for a release, with its age. It has no I/O. `readChangeNotes` reads the notes of a branch from git. |
-| `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. `fetchCache` fetches many pull requests in one fetch. `conflictNext` gives the next step of a conflict. |
+| `@procedures/git/merge-probe` | `probeMerge` does the merge test of a pull request with a runner that you can replace. The tests of one process for one cache run one after the other. When a different process replaces the cache during a test, the test runs one more time. `fetchCache` fetches many pull requests in one fetch. A cache that lost an object repairs itself. `conflictNext` gives the next step of a conflict. |
 | `@procedures/git/join-branches` | `joinBranches` joins many branches on one new branch, with no work tree. |
-| `@procedures/git/join-check` | `checkJoin` compares the added lines of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
+| `@procedures/git/join-check` | `checkJoin` compares the added lines and the changed paths of each member of a join with the target. `addedLines`, `compareLines`, `lineRemovals` and `contentHolds` are its parts with no I/O. |
 | `@procedures/git/shared-tree` | `sharedTreeRefusal` gives the reason why a git command is not safe in a shared checkout. |
 | `@procedures/git/push-remote` | `pushRepo` gives the GitHub repository that a `git push` in a folder goes to, with no credential of the URL. `gitHubRepoOf` reads the URL of a remote. `ownerRepoOf` reads a value that a person typed, for example the value of `gh --repo`. |
 | `@procedures/git/worktree-links` | `unlinkOutside` removes the links of a worktree that go into a different checkout. Use it before a recursive delete of the worktree. |
@@ -1138,7 +1142,7 @@ These entries register no procedures. A tool uses them when it commits its own f
 | | `git.merge.abort` | Stop a merge with conflicts |
 | | `git.merge.probe` | Test the merge of a pull request in a bare cache |
 | | `git.join.make` | Join many branches on one new branch |
-| | `git.join.check` | Prove that a join of branches lost no line |
+| | `git.join.check` | Prove that a join of branches lost no line and no file |
 | | `git.rebase` | Rebase the current branch |
 | | `git.rebase.continue` | Continue a rebase |
 | | `git.rebase.abort` | Stop a rebase |
@@ -1206,16 +1210,15 @@ await client.exec(["git", "push"], {
 
 ```typescript
 const { value: hasChanges } = await client.exec(["git", "hasChanges"], {});
-if (hasChanges) {
-  await client.exec(["git", "stash", "push"], {
-    message: "Auto-stash before pull",
-  });
-}
+// With only untracked files, `git.stash.push` stashes nothing, and `stashed` is false
+const { stashed } = hasChanges
+  ? await client.exec(["git", "stash", "push"], { message: "Auto-stash before pull" })
+  : { stashed: false };
 
 await client.exec(["git", "pull"], { rebase: true });
 
-const { value: hasStashes } = await client.exec(["git", "stash", "list"], {});
-if (hasStashes.count > 0) {
+// Pop only the stash of this example, not an older one
+if (stashed) {
   await client.exec(["git", "stash", "pop"], {});
 }
 ```
@@ -1251,14 +1254,16 @@ const clone = await client.exec(["git", "clone"], {
   dest: "./my-repo",
 });
 
-// Set remote
+// Set remote: `cwd` is the folder of the clone. Without it, the call changes the repository of the process
 await client.exec(["git", "remote", "set"], {
+  cwd: clone.path,
   name: "upstream",
   url: "https://github.com/original/repo.git",
 });
 
 // Fetch from upstream
 await client.exec(["git", "fetch"], {
+  cwd: clone.path,
   remote: "upstream",
   prune: true,
 });

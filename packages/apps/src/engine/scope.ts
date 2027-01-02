@@ -15,7 +15,7 @@
 import * as z from "zod";
 import { isRecord } from "@mark1russell7/optional/read";
 import { createEventBus, createProcedure, invokeProcedure, outputValue, pathToKey, ProcedureRegistry, zodAdapter, type AnyProcedure, type NestedCallOptions, type ProcedureContext, type ProcedurePath } from "@procedures/client";
-import { refusalOfCall } from "../families.js";
+import { DEFAULT_APP_RIGHTS, type AppRights } from "../families.js";
 import type { AppOwnProcedure } from "../types.js";
 import { AppCodeError } from "./errors.js";
 
@@ -47,6 +47,8 @@ export interface AppCodePlace {
 export interface AppCodeHost {
   /** The names of the procedures of the platform that the host opens to the code of an app. The input of each one names its workspace. */
   readonly open: ReadonlySet<string>;
+  /** The rules of the rights of the host, as `appRightsOf` gives them for its registry. The default is the list `APP_FAMILIES`. */
+  readonly appRights?: AppRights | undefined;
   /**
    * This function gives the factory of an own procedure of an app. An `AppCodeError` tells the caller what is wrong with the code.
    * Each other error is a failure of the host, and the caller does not get its words.
@@ -64,6 +66,8 @@ export interface AppScope {
   readonly calls: readonly string[];
   /** The procedures of the platform that the host opens to an app. */
   readonly open: ReadonlySet<string>;
+  /** The rules of the rights of the host. The default is the list `APP_FAMILIES`. */
+  readonly appRights?: AppRights | undefined;
 }
 
 /** The parts of the context of a call that the code of an app needs. */
@@ -85,9 +89,9 @@ export class AppScopeRefusal extends Error {
 }
 
 /** This function gives the input of a nested call in the workspace of the scope, or the refusal. */
-function admit({ workspace, rights, calls, open }: AppScope, path: ProcedurePath, input: unknown): Readonly<Record<string, unknown>> | AppScopeRefusal {
+function admit({ workspace, rights, calls, open, appRights = DEFAULT_APP_RIGHTS }: AppScope, path: ProcedurePath, input: unknown): Readonly<Record<string, unknown>> | AppScopeRefusal {
   const name = pathToKey(path);
-  const reason = refusalOfCall(rights, name, open);
+  const reason = appRights.refusalOfCall(rights, name, open);
   if (reason !== undefined) return new AppScopeRefusal(name, reason);
   if (!calls.includes(name)) return new AppScopeRefusal(name, "The manifest does not name it in the calls of the procedure.");
   const given = isRecord(input) ? input : {};

@@ -1,5 +1,6 @@
 /** The tests of `apps.call` and `apps.callWrite`: the scope of the code of an app, its rights, its calls and its errors. */
 
+import { appFamily, createAppRights } from "@procedures/access/app-rights";
 import { createProcedure, narrowCapability, zodAdapter, type AnyProcedure, type ProcedureContext } from "@procedures/client";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
@@ -216,6 +217,14 @@ describe("the calls of the code of an app", () => {
     await expect(runAppProcedure(procedure(), {}, scope, { client, signal, capability })).rejects.toMatchObject({ reason: "effects-undeclared" });
     expect(await runAppProcedure(procedure({ reads: ["apps"], writes: [] }), {}, scope, { client, signal, capability })).toBe(true);
     await expect(runAppProcedure(procedure({ reads: [], writes: ["apps"] }), {}, scope, { client, signal, capability })).rejects.toMatchObject({ reason: "effects-exceeded" });
+  });
+
+  it("opens a new procedure with the rights of the host, and not with the rights of this package", async () => {
+    const call = vi.fn(async () => 7);
+    const scope = { workspace: "garden", rights: ["beds.write"], calls: ["beds.water"], open: new Set(["beds.water"]) };
+    const appRights = createAppRights([appFamily("beds", "Beds", { write: ["beds.water"] })]);
+    expect(await narrowedClient({ call } as never, { ...scope, appRights }).call(["beds", "water"], {})).toBe(7);
+    await expect(narrowedClient({ call } as never, scope).call(["beds", "water"], {})).rejects.toBeInstanceOf(AppScopeRefusal);
   });
 
   it("gives a client alone that tells each refusal and sends each good call", async () => {

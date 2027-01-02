@@ -14,10 +14,10 @@
 import { createProcedure, ServerError, type AnyProcedure, type Effects, type ProcedureContext } from "@procedures/client/browser";
 import { z } from "zod";
 import { observeChange, PeopleChangeError, traceparentOf } from "./people-telemetry.js";
-import { changeEvent, changeWorkspaces, checkChange, explainRight, peopleView, type ChangeDecision, type PeopleChange, type PeopleEvent, type PeopleView, type RightExplanation, type StepUp } from "./workspaces/changes.js";
+import { changeEvent, changeWorkspaces, checkChange, explainRight, peopleView, type ChangeDecision, type ClearedField, type PeopleChange, type PeopleEvent, type PeopleView, type RightExplanation, type StepUp } from "./workspaces/changes.js";
 import { readable } from "./workspaces/checks.js";
 import { ACCESS, type WorkspaceModel } from "./workspaces/model.js";
-import { MEMBER_ROLES, WORKSPACE_RIGHTS } from "./workspaces/roles.js";
+import { WORKSPACE_RIGHTS } from "./workspaces/roles.js";
 
 /** One version of the model in the store. `version` changes with each write. */
 export interface PeopleSnapshot {
@@ -70,11 +70,18 @@ export interface PeopleChangeOutput {
 
 /** The output of `check`: the decision with no model. */
 export type PeopleCheckOutput =
-  | { readonly ok: true; readonly changed: boolean; readonly workspace: string; readonly right: string }
+  | {
+      readonly ok: true;
+      readonly changed: boolean;
+      readonly workspace: string;
+      readonly right: string;
+      /** The fields that the change clears: the priority of the workspace, or the home of the person. Absent: none. */
+      readonly cleared?: readonly ClearedField[] | undefined;
+    }
   | { readonly ok: false; readonly code: string; readonly why: string; readonly workspace: string; readonly problems: readonly string[] };
 
 const Id = z.string().min(1).max(200);
-const MemberSetSchema = z.object({ workspace: Id, person: Id, role: z.enum(MEMBER_ROLES) });
+const MemberSetSchema = z.object({ workspace: Id, person: Id, role: Id.describe("The id of a role: owner, member, reader, or a role of the model that applies in the workspace") });
 const MemberRemoveSchema = z.object({ workspace: Id, person: Id });
 const GrantSetSchema = z.object({ from: Id, to: Id, access: z.array(z.enum(ACCESS)).min(1).max(ACCESS.length), why: z.string().max(500).optional() });
 const GrantRevokeSchema = z.object({ from: Id, to: Id });
@@ -116,7 +123,7 @@ function procedure<I>(names: readonly string[], description: string, input: z.Zo
 /** This function gives the decision without the next model, for an answer to a caller. */
 function checkOutput(decision: ChangeDecision): PeopleCheckOutput {
   return decision.ok
-    ? { ok: true, changed: decision.changed, workspace: decision.workspace, right: decision.right }
+    ? { ok: true, changed: decision.changed, workspace: decision.workspace, right: decision.right, ...(decision.cleared.length > 0 ? { cleared: decision.cleared } : {}) }
     : { ok: false, code: decision.code, why: decision.why, workspace: decision.workspace, problems: decision.problems ?? [] };
 }
 
@@ -132,7 +139,7 @@ export function peopleProcedures(options: PeopleProceduresOptions): AnyProcedure
       const decision = checkChange(snapshot.model, request);
       if (!decision.ok) throw new PeopleChangeError(decision.code, decision.why, decision.problems);
       if (!decision.changed || request.actor === undefined) return { outcome: "unchanged" as const, changed: false, version: snapshot.version, event: null };
-      const event = changeEvent({ ...request, actor: request.actor }, decision.before, traceparentOf(span), changeWorkspaces(snapshot.model, input));
+      const event = changeEvent({ ...request, actor: request.actor }, decision.before, traceparentOf(span), changeWorkspaces(snapshot.model, input), decision.cleared);
       const written = await options.store.commit({ expected: snapshot.version, model: decision.model, event });
       if (!written.ok) throw new PeopleChangeError("stale", "The model changed after the read. Read the model again, then send the change again.");
       return { outcome: "applied" as const, changed: true, version: written.version, event };

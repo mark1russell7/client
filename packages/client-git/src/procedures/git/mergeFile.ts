@@ -8,7 +8,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitAnswerCode, gitFailure, gitTry, type GitContext } from "./run.js";
+import { gitAnswerCode, gitFailure, gitTry, type GitContext, type GitRunOptions, type GitTryResult } from "./run.js";
 import type { GitMergeFileInput, GitMergeFileOutput } from "../../types.js";
 
 /** The highest exit code of `git merge-file` that is a count of conflicts. A higher code is a failure of git. */
@@ -26,21 +26,25 @@ export function mergeFileOutcome(exitCode: number | null): "merged" | "conflict"
 /** This function tells if an exit code of `git merge-file` is a count of conflicts. That is an answer, so the span of git has no error. */
 export const isConflict = (exitCode: number): boolean => mergeFileOutcome(exitCode) === "conflict";
 
+/** This function runs `git merge-file` on three texts and gives its end, with no throw. The texts go to a temporary folder. */
+export async function tryMergeFile({ ours, base, theirs, union = false }: Omit<GitMergeFileInput, "cwd">, options: GitRunOptions): Promise<GitTryResult> {
+  const folder = await mkdtemp(join(tmpdir(), "procedures-git-merge-"));
+  try {
+    const files = { ours: join(folder, "ours"), base: join(folder, "base"), theirs: join(folder, "theirs") };
+    await Promise.all([writeFile(files.ours, ours), writeFile(files.base, base), writeFile(files.theirs, theirs)]);
+    return await gitTry(mergeFileArgs([files.ours, files.base, files.theirs], union), { ...options, isAnswer: ({ exitCode }) => isConflict(exitCode) });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 /**
  * Merge three texts
  */
 export async function gitMergeFile(input: GitMergeFileInput, ctx: GitContext = {}): Promise<GitMergeFileOutput> {
-  const folder = await mkdtemp(join(tmpdir(), "procedures-git-merge-"));
-  try {
-    const files = { ours: join(folder, "ours"), base: join(folder, "base"), theirs: join(folder, "theirs") };
-    await Promise.all([writeFile(files.ours, input.ours), writeFile(files.base, input.base), writeFile(files.theirs, input.theirs)]);
-    const args = mergeFileArgs([files.ours, files.base, files.theirs], input.union ?? false);
-    const result = await gitTry(args, { cwd: input.cwd, signal: ctx.signal, isAnswer: ({ exitCode }) => isConflict(exitCode) });
-    // A start error, an abort and a cut output have an exit code too, so the code alone does not tell a conflict
-    const outcome = mergeFileOutcome(gitAnswerCode(result) ?? null);
-    if (outcome === "failed") throw gitFailure(["merge-file"], { ...result, stdout: "" });
-    return outcome === "merged" ? { conflict: false, text: result.stdout } : { conflict: true, conflicts: result.exitCode, text: result.stdout };
-  } finally {
-    await rm(folder, { recursive: true, force: true });
-  }
+  const result = await tryMergeFile(input, { cwd: input.cwd, signal: ctx.signal });
+  // A start error, an abort and a cut output have an exit code too, so the code alone does not tell a conflict
+  const outcome = mergeFileOutcome(gitAnswerCode(result) ?? null);
+  if (outcome === "failed") throw gitFailure(["merge-file"], { ...result, stdout: "" });
+  return outcome === "merged" ? { conflict: false, text: result.stdout } : { conflict: true, conflicts: result.exitCode, text: result.stdout };
 }

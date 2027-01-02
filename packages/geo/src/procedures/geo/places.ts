@@ -6,7 +6,7 @@
 
 import { osmFeatures, overpassExchange, overpassQuery } from "../../features.js";
 import { osmPlaces, placesBox } from "../../places.js";
-import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
+import { DEFAULT_ATTEMPTS, answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import type { GeoPlacesInput, GeoPlacesOutput } from "../../types.js";
 
 /** The time limit of the query on the server, in seconds, when the input has none. */
@@ -35,7 +35,8 @@ export async function geoPlaces(input: GeoPlacesInput, context: MapDataContext):
     source: "Overpass API",
     what: `the OpenStreetMap places within ${input.radiusKm} km of a point`,
     exchange,
-    timeoutMs: timeoutSeconds * 1000 + TRANSPORT_MARGIN_MS,
+    timeoutMs: DEFAULT_ATTEMPTS * (timeoutSeconds * 1000 + TRANSPORT_MARGIN_MS),
+    sendTimeoutMs: timeoutSeconds * 1000 + TRANSPORT_MARGIN_MS,
   });
   const found = osmPlaces(osmFeatures(answerJson(reply, "Overpass API")), input.center, input.radiusKm, input.limit ?? DEFAULT_LIMIT);
   return {

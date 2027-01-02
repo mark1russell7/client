@@ -5,6 +5,7 @@
  */
 
 import { osrmRouteResult, osrmRouteUrl, type OsrmRouteOptions, type Point, type RouteResult } from "../../geo.js";
+import { osrmJson } from "../../osrm.js";
 import { geoSend, type MapDataContext } from "../../polite.js";
 
 /** The input of `geoRoute`. */
@@ -13,7 +14,7 @@ export interface GeoRouteInput extends OsrmRouteOptions {
   readonly to: Point;
   /** The User-Agent that names the application. The default is the User-Agent of the transport, `@procedures/geo`. */
   readonly userAgent?: string | undefined;
-  /** The time limit of one request, in milliseconds. */
+  /** The time limit of the full call, in milliseconds. */
   readonly timeoutMs: number;
 }
 
@@ -33,13 +34,5 @@ export async function geoRoute(input: GeoRouteInput, context: MapDataContext): P
     exchange: { method: "GET", url: osrmRouteUrl(input.from, input.to, input), headers, body: null },
     timeoutMs: input.timeoutMs,
   });
-  // OSRM gives a fault of the query, for example NoRoute, as JSON with HTTP 400
-  if (reply.status !== 200 && reply.status !== 400) throw new Error(`OSRM gave HTTP ${reply.status}`);
-  let body: unknown;
-  try {
-    body = JSON.parse(reply.body) as unknown;
-  } catch (error) {
-    throw new Error(`OSRM gave HTTP ${reply.status} with a body that is not JSON`, { cause: error });
-  }
-  return osrmRouteResult(body, input.line);
+  return osrmRouteResult(osrmJson(reply), input.line);
 }

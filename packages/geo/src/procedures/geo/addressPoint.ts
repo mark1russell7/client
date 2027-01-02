@@ -25,5 +25,5 @@ export async function geoAddressPoint(input: GeoAddressPointInput, context: MapD
     exchange,
     timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   });
-  return { matches: censusMatches(answerJson(reply, "Census Geocoder")), attribution: CENSUS_GEOCODER_ATTRIBUTION };
+  return { matches: censusMatches(answerJson(reply, "Census Geocoder", [input.street])), attribution: CENSUS_GEOCODER_ATTRIBUTION };
 }
