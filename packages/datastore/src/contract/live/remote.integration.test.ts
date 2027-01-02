@@ -6,7 +6,7 @@
 
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { findBrowser, openBrowserSession, type BrowserSession } from "@procedures/browser";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -23,9 +23,9 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>A live query</title><p
 /** This function cuts the connection of a request. `request.destroy()` keeps the socket open after the end of the body. */
 const cut = (request: IncomingMessage): void => void request.socket.destroy();
 
-/** This function gives the script of the page as one bundle for a browser. */
+/** This function gives the script of the page as one bundle for a browser. It takes a path, because a mutation lane reads a file address as an import. */
 const bundle = async (): Promise<string> =>
-  (await build({ entryPoints: [fileURLToPath(new URL("../../../test/live-copy-page.ts", import.meta.url))], bundle: true, write: false, format: "esm", platform: "browser", target: "es2024" })).outputFiles[0]!.text;
+  (await build({ entryPoints: [join(import.meta.dirname, "../../../test/live-copy-page.ts")], bundle: true, write: false, format: "esm", platform: "browser", target: "es2024" })).outputFiles[0]!.text;
 
 it("the page has a bundle for a browser", async () => {
   expect(await bundle()).toContain("test-position");
@@ -77,9 +77,8 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
       await shows("a=1 b=1 c=1");
       set("a", 2);
       await shows("a=2 b=1 c=1");
-      // The page saves its position after the rows. The next poll of the page shows that the position is there.
-      await expect.poll(() => reads.at(-1)!.input.since, { timeout: 20_000 }).toBe(4);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // The page saves its position after the rows. The reload reads it from IndexedDB, so the test waits for it there.
+      await expect.poll(() => page.evaluate("globalThis.savedPosition()"), { timeout: 20_000 }).toBe("4");
 
       online = false;
       // The cut ends the long poll of the old page too

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FAST_CPU, REAL_PAIRS, SLOW_CPU, realChildren, realJob, slower } from "./partition-fixture.js";
 import { AA_ARM, BASE_ARM, BLOCK_P, DEFAULT_BOUND, DISK_LIMIT_MS, HEAD_ARM, P99_PLAN, PAIR_BOUNDS, boundOf, nextRounds, pairOf, planShareOf, roundState, type PairCount, type PairLimit } from "./partition-pairs.js";
@@ -192,7 +193,7 @@ describe("the parts of a child", () => {
   });
 
   it("has the default bound of the store", () => {
-    const source = readFileSync(new URL("../src/storage/document-storage.ts", import.meta.url), "utf8");
+    const source = readFileSync(join(import.meta.dirname, "../src/storage/document-storage.ts"), "utf8");
     expect(/DEFAULT_WRITES_IN_FLIGHT(?:: number)? = (\d+)/.exec(source)?.[1]).toBe(String(DEFAULT_BOUND));
     expect(boundOf({})).toBe(DEFAULT_BOUND);
   });
