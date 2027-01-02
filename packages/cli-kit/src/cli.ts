@@ -317,7 +317,9 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
       }
 
       // A procedure with a schema validates the input here. A description without a schema
-      // leaves the validation to the client.
+      // leaves the validation to the client. The client gets the input as the command line gives it,
+      // because its schema reads it again: a transform of the schema must run one time. Only the hook
+      // of the text output gets the parsed input.
       let validated: unknown = input;
       const schema = procedure.input as { parse?: (data: unknown) => unknown } | undefined;
       if (typeof schema?.parse === "function") {
@@ -361,7 +363,7 @@ export function createProcedureCli(options: ProcedureCliOptions): ProcedureCli {
       const spinner = outputFormat === "streaming" ? print.spin(`Running ${path.join(" ")}...`) : undefined;
       try {
         let items = 0;
-        for await (const item of itemsOf(client, pathToMethod(path), validated, { signal: runOptions.signal })) {
+        for await (const item of itemsOf(client, pathToMethod(path), input, { signal: runOptions.signal })) {
           if (spinner && items === 0) spinner.stop();
           items++;
           printItem(item);

@@ -394,14 +394,15 @@ export async function executeArgs(
   }
 
   // A procedure of the registry validates the input here. A command of the manifest has no
-  // schema: the CLI server validates, or this process after the procedures load.
-  let validated: unknown = input;
+  // schema: the CLI server validates, or this process after the procedures load. This is only a
+  // check. The call gets the input as the command line gives it, because the client reads it with
+  // the schema again: a transform of the schema must run one time.
   let checked = false;
   const validate = (target: CommandLike): boolean => {
     const schema = target.input as { parse?: (data: unknown) => unknown } | undefined;
     try {
       if (typeof schema?.parse === "function") {
-        validated = schema.parse(input);
+        schema.parse(input);
       }
     } catch (error) {
       fail(`Invalid input for mark ${path.join(" ")}:\n  ${validationMessage(error)}`, `Run 'mark ${path.join(" ")} --help' for the options.`);
@@ -448,7 +449,7 @@ export async function executeArgs(
       const { startWarmCommand } = await import("./command.js");
       const command = await startWarmCommand(options);
       const end = await command.request(async (signal) => {
-        const clientResult = await server.call(validated, printItem, signal);
+        const clientResult = await server.call(input, printItem, signal);
         if (clientResult.success) {
           if (!clientResult.printed) {
             printItem(clientResult.result);
@@ -509,7 +510,7 @@ export async function executeArgs(
       let items = 0;
       // The trace context of the environment goes with the call (C10 of otel-ts)
       const metadata = traceCarrierMetadata();
-      for await (const item of cold.client.stream(method, validated, { signal, ...(Object.keys(metadata).length > 0 ? { metadata } : {}) })) {
+      for await (const item of cold.client.stream(method, input, { signal, ...(Object.keys(metadata).length > 0 ? { metadata } : {}) })) {
         if (spinner && items === 0) spinner.stop();
         items++;
         printItem(item);
