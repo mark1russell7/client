@@ -10,6 +10,7 @@
  */
 
 import * as fs from "node:fs";
+import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 
@@ -162,6 +163,57 @@ export function removeStaleLockfile(lockfile: LockfileData, options: { readonly 
   return true;
 }
 
+/** This function tells if the server of a lockfile has only a WebSocket face, so it answers no `fetch`. */
+function speaksWebSocket(lockfile: LockfileData): boolean {
+  return lockfile.endpoint.startsWith("ws://");
+}
+
+/** This function asks for a WebSocket: `true` when the server accepts it, and `false` when the server answers with a refusal. */
+function acceptsWebSocket(url: string, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const headers = { connection: "Upgrade", upgrade: "websocket", "sec-websocket-version": "13", "sec-websocket-key": Buffer.alloc(16).toString("base64") };
+    const request = http.get(url.replace(/^ws:/, "http:"), { headers, signal });
+    request.on("upgrade", (_response, socket) => {
+      // A reset after the answer changes nothing
+      socket.on("error", () => undefined);
+      socket.destroy();
+      resolve(true);
+    });
+    request.on("response", (response) => {
+      response.on("error", () => undefined);
+      response.destroy();
+      resolve(false);
+    });
+    request.on("error", reject);
+  });
+}
+
+/**
+ * This function gives the state of a server with only a WebSocket face, with the rules of `checkServer`. Before, `fetch` refused
+ * the scheme `ws://`, so each such server was "dead", also a good one.
+ */
+async function checkWebSocketServer(lockfile: LockfileData, timeoutMs: number): Promise<ServerState> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const url = new URL(lockfile.endpoint);
+  if (lockfile.token !== undefined) url.searchParams.set("token", lockfile.token);
+  try {
+    if (!(await acceptsWebSocket(url.href, signal))) return "other";
+  } catch (error) {
+    return isRefused({ cause: error }) || processIsGone(lockfile.pid) ? "dead" : "silent";
+  }
+  // The client of a WebSocket loads only for such a server: `mark` reads this module at each start
+  const { openConnection } = await import("./connection/index.js");
+  const { client, disconnect } = openConnection({ address: lockfile.endpoint, ...(lockfile.token !== undefined ? { token: lockfile.token } : {}) });
+  try {
+    const info = await client.call<object, { peerId?: unknown } | undefined>({ service: "host", operation: "info" }, {}, { signal });
+    return lockfile.peerId !== undefined && info?.peerId === lockfile.peerId ? "alive" : "other";
+  } catch {
+    return processIsGone(lockfile.pid) ? "dead" : "silent";
+  } finally {
+    await disconnect().catch(() => undefined);
+  }
+}
+
 /**
  * The state of a lockfile's server, from the procedure `host.info` with the token of the lockfile
  * (CLI-7, CLI-9). Before, the server answered a `/health` route without the token, and that route said
@@ -173,6 +225,7 @@ export function removeStaleLockfile(lockfile: LockfileData, options: { readonly 
  * - "other": something else answers on the port (another server, a refused token, or a lockfile without a peer id).
  */
 export async function checkServer(lockfile: LockfileData, timeoutMs = 1000): Promise<ServerState> {
+  if (speaksWebSocket(lockfile)) return checkWebSocketServer(lockfile, timeoutMs);
   let response: Response;
   try {
     response = await fetch(`${lockfile.endpoint}/host/info`, {
@@ -197,7 +250,8 @@ export async function checkServer(lockfile: LockfileData, timeoutMs = 1000): Pro
  * The lockfile of a running server that this caller can use: it has a token, it runs in `cwd`
  * with the build `build` and the fs root `fsRoot`, and it answers as the peer of its lockfile. A
  * caller without `fsRoot` uses only a server without a root. A dead server's lockfile is removed
- * (`removeStaleLockfile`). The lockfile of a server with no answer stays.
+ * (`removeStaleLockfile`). The lockfile of a server with no answer stays. A caller speaks HTTP, so a server with only a WebSocket
+ * face is no match.
  */
 export async function findServer(match: { cwd: string; build: string; fsRoot?: string | undefined }): Promise<LockfileData | null> {
   for (const lockfile of readAllLockfiles()) {
@@ -205,7 +259,7 @@ export async function findServer(match: { cwd: string; build: string; fsRoot?: s
     // The root confines the fs.* procedures: a command never runs with another root, or with none
     if ((lockfile.fsRoot ?? undefined) !== (match.fsRoot ?? undefined)) continue;
     const state = await checkServer(lockfile);
-    if (state === "alive") return lockfile;
+    if (state === "alive" && !speaksWebSocket(lockfile)) return lockfile;
     if (state === "dead") removeStaleLockfile(lockfile);
   }
   return null;

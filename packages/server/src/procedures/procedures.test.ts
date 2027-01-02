@@ -223,9 +223,13 @@ describe("a busy server that does not answer in time", () => {
 });
 
 describe("a server that starts at this moment: its process lives, and its port is closed", () => {
-  it("keeps its lockfile, and server.start and server.stop tell that they did nothing", async () => {
+  it("keeps its lockfile, server.status names it, and server.start and server.stop tell that they did nothing", async () => {
     const port = await refusedPort();
     lock(port, "peer-starting", new Date().toISOString(), process.pid);
+    expect(await run(status, { port })).toEqual({ running: false, message: `Server starts now (PID ${process.pid}, port ${port}). It does not answer yet` });
+    const other = await healthServer("peer-2");
+    lock(other, "peer-2", ago(10_000));
+    expect(await run(status, {})).toMatchObject({ running: true, message: expect.stringMatching(new RegExp(`^1 server\\(s\\) running:[^]*Starting now on port ${port}$`)) });
     expect(await run(start, { port, timeout: 300 })).toEqual({ success: false, message: expect.stringContaining(`A server starts now on port ${port} (PID ${process.pid})`) });
     expect(await run(stop, { port })).toEqual({ success: false, message: `Port ${port}: no server answers yet; nothing stopped` });
     expect(lockfiles.readLockfileForPort(port)?.peerId).toBe("peer-starting");

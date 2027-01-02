@@ -15,4 +15,10 @@ The program store keeps each saved program, also with a bad record, a slow write
 - The first example of the README runs, and a test runs it.
 - `@procedures/shell/lock` has the new function `ownsLock()`. `FileScheduleStore` uses it in place of its own copy.
 
+What to do after the update:
+
+- Return the stored record from `put()` of a `ProgramStore` of your own.
+- Read `conflicts` of the answer of `procedure.sync`, and load the newer program before the next write.
+- Call `badRecords()` to find the records that `list()` leaves out.
+
 MINOR for `@procedures/store`: a break, before 1.0.0. PATCH for the other two: a new export, and a change with no effect on the API.

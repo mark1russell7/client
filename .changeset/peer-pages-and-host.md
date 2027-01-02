@@ -17,4 +17,9 @@ The pages and the host of a peer survive a slow client, a deploy and a broken st
 - `createPageFollow` closes an open that gives no item for `silentMs`, also before the stream is live.
 - `createPageFollow` waits after a stream that ends sooner than the first wait. Before, such a server got a loop of opens.
 
+What to do after the update:
+
+- Generate the types again with `generateTypeScript`, and read each type by its path: `Procedures["apps.rightsOfCall"]`.
+- Remove `ETag` and `Content-Length` from the `headers` of `staticFace()`.
+
 MINOR for `@procedures/peer`: a break, before 1.0.0. PATCH for `@procedures/server`: a repair.

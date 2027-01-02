@@ -110,6 +110,35 @@ describe("a server with no answer", () => {
   });
 });
 
+describe("a server with only a WebSocket face", () => {
+  const atSocket = (port: number, overrides: Partial<Lockfile.LockfileData> = {}) => lock(port, { transport: "websocket", endpoint: `ws://127.0.0.1:${port}/ws`, ...overrides });
+
+  it("is alive with its token and its peer id, and other without them", async () => {
+    const { createPeer } = await import("./peer/index.js");
+    const { ProcedureRegistry } = await import("@procedures/client");
+    const peer = await createPeer({ id: "peer-live", registry: new ProcedureRegistry(), transports: [{ type: "websocket", port: 0, host: "127.0.0.1", path: "/ws", token: "t" }] });
+    await peer.start();
+    try {
+      const port = Number(new URL(peer.getEndpoints()[0]!.address).port);
+      expect(await lockfile.checkServer(atSocket(port))).toBe("alive");
+      expect(await lockfile.checkServer(atSocket(port, { peerId: "peer-old" }))).toBe("other");
+      expect(await lockfile.checkServer(atSocket(port, { token: "wrong" }))).toBe("other");
+      // The callers of findServer speak HTTP
+      lockfile.writeLockfile(atSocket(port));
+      expect(await lockfile.findServer(MATCH)).toBeNull();
+      expect(lockfile.readLockfileForPort(port)).not.toBeNull();
+    } finally {
+      await peer.stop();
+    }
+  });
+
+  it("is dead when its port is closed, also when another process has its id, and silent when it is busy", async () => {
+    expect(await lockfile.checkServer(atSocket(await closedPort(), { startedAt: LONG_AGO }))).toBe("dead");
+    expect(await lockfile.checkServer(atSocket(await serverWith(() => undefined)), 100)).toBe("silent");
+    expect(await lockfile.checkServer(atSocket(await serverWith((_request, response) => void response.end("a page"))))).toBe("other");
+  });
+});
+
 /** A port that refuses each connection. */
 async function closedPort(): Promise<number> {
   const port = await serverWith(() => undefined);

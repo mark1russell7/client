@@ -22,4 +22,11 @@ The git procedures give a true answer, or an error.
 - `GitRepoFiles.unpushed` reads a loose remote ref in the place of its old packed line. `cleanFromFiles` gives `null` when a file outside the sparse checkout is present.
 - `GitRepoFiles.refs` is new. `readRefs`, `readHead`, `readWorktrees` and `onRemote` are deprecated, and they now use `GitRepoFiles`.
 
+What to do after the update:
+
+- Read `conflict` of the answer of `git.pull`, in place of a `catch` for a conflict.
+- Handle an error of `git.stash.list` and of the predicates.
+- Add `unmerged` where code looks for a `modified` file with a conflict.
+- Give `remote: "origin"` to `git.pull` when the pull must use `origin` for each branch.
+
 MINOR: a break, before 1.0.0.

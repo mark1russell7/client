@@ -270,7 +270,8 @@ const { stdout } = await run(copyCommand({ home: "/home/someone", session, candi
 const { outcome, candidate } = copyVerdict(session, candidates, copyFactsIn(stdout));
 ```
 
-- The command reads only ids, counts and folders. No text of a transcript is in its output.
+- The command reads only ids, counts and folders of the transcripts. No text of a transcript is in its output.
+- The output has the full JSON file of each live session: its process, its id, its folder and each other field. Do not write it to a log that other persons read.
 - `copyCommand` throws for a word that needs a quote in a shell. With `ssh: true`, the script has its quotes, because ssh joins the words.
 - A line of a live session that does not parse fails the read: that session can be the old one. A session file with no `sessionId` fails it too.
 - The procedures `session.copy.command` and `session.copy.verdict` give the same answers over each transport.

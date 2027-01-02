@@ -6,7 +6,7 @@
  */
 
 import { createProcedure, type Effects, type FsRootRules, type Procedure } from "@procedures/client";
-import { checkServer, readAllLockfiles, readLockfileForPort, removeStaleLockfile, type LockfileData } from "@procedures/peer/lockfile";
+import { checkServer, readAllLockfiles, readLockfileForPort, removeStaleLockfile, type LockfileData, type ServerState } from "@procedures/peer/lockfile";
 import { ServerStatusOutputSchema, serverStatusInputSchema } from "../schemas.js";
 import type { ServerStatusInput, ServerStatusOutput } from "../types.js";
 import { SERVER_LOG_PATH as LOG_PATH } from "./server.start.js";
@@ -49,6 +49,11 @@ function formatUptime(startedAt: string): string {
 const STATUS_UNDER_A_ROOT: FsRootRules = {
   refuse: "it reads the lock files in the home folder (~/.mark), which hold the tokens of the servers, and it deletes the old ones",
 };
+
+/** This function gives the lockfile of a server that starts at this moment: its port is closed, and its lockfile stays. */
+function startingServer(state: ServerState, port: number): LockfileData | null {
+  return state === "dead" ? readLockfileForPort(port) : null;
+}
 
 export const serverStatusProcedure: Procedure<
   ServerStatusInput,
@@ -108,10 +113,9 @@ export const serverStatusProcedure: Procedure<
         };
       }
       if (state !== "alive") {
-        return {
-          running: false,
-          message: removeStaleLockfile(lockfile) ? "Server is not running (cleaned up stale lockfile)" : "Server is not running",
-        };
+        if (removeStaleLockfile(lockfile)) return { running: false, message: "Server is not running (cleaned up stale lockfile)" };
+        const starting = startingServer(state, port);
+        return { running: false, message: starting ? `Server starts now (PID ${starting.pid}, port ${port}). It does not answer yet` : "Server is not running" };
       }
 
       return {
@@ -131,12 +135,14 @@ export const serverStatusProcedure: Procedure<
     const lines: string[] = [];
     let anyRunning = false;
     let cleaned = false;
+    const starting: number[] = [];
 
     for (const lockfile of targets) {
       const { pid, port, endpoint, startedAt } = lockfile;
       const state = await checkServer(lockfile);
       if (state !== "alive" && state !== "silent") {
-        cleaned = removeStaleLockfile(lockfile) || cleaned;
+        if (removeStaleLockfile(lockfile)) cleaned = true;
+        else if (startingServer(state, port)) starting.push(port);
         continue;
       }
       anyRunning = true;
@@ -144,16 +150,17 @@ export const serverStatusProcedure: Procedure<
       lines.push(`  Port ${port}: PID ${pid}, uptime ${uptime}, ${endpoint}${state === "silent" ? " (does not answer now, it can be busy)" : ""}`);
     }
 
+    const startingText = starting.length > 0 ? `\nStarting now on port ${starting.join(", ")}` : "";
     if (!anyRunning) {
       return {
         running: false,
-        message: cleaned ? "No servers running (cleaned up stale lockfiles)" : "No servers running",
+        message: `${cleaned ? "No servers running (cleaned up stale lockfiles)" : "No servers running"}${startingText}`,
       };
     }
 
     return {
       running: true,
-      message: `${lines.length} server(s) running:\n${lines.join("\n")}`,
+      message: `${lines.length} server(s) running:\n${lines.join("\n")}${startingText}`,
     };
   })
   .build();

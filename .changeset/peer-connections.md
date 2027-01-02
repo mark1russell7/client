@@ -16,7 +16,14 @@ A connection to a peer tells the truth, and a busy server stays known.
 - `server.call` with an address starts no discovery, so it makes one call and not two.
 - `stop()` during `start()` stops the peer when its start ends. Before, it did nothing, and the port stayed open.
 - The check of a copied session reads each live session file in full. A file that it cannot read is an error, and not "no session".
-- `server.status`, `server.stop` and `server.start` keep the lockfile of a busy server, and they tell that it gives no answer. `server.start` and `server.stop` give `success: false` for a server that starts at that moment.
+- `checkServer` knows a server that has only a WebSocket face. Before, each such server was `"dead"`.
+- `server.status`, `server.stop` and `server.start` keep the lockfile of a busy server, and they tell that it gives no answer. `server.start` and `server.stop` give `success: false` for a server that starts at that moment, and `server.status` names it.
 - The WebSocket client writes no password and no token of its address to the log.
+
+What to do after the update:
+
+- Put `connect()` and `server.connect` in a `try`, and read `code` of the `ClientError`. Code that looked for an empty list of procedures is not necessary now.
+- Remove each option that is not in the schema of `server.create`, `server.connect` and `server.call`. The error names it.
+- Handle `"silent"` from `checkServer` as a busy server: do not remove its lockfile.
 
 MINOR for `@procedures/peer`: a break, before 1.0.0. PATCH for the other two: repairs.
