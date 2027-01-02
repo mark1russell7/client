@@ -4,13 +4,14 @@
  * the stdio face on streams of the test.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { PassThrough } from "node:stream";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createProcedure, createRegistry, defineModule, type AnyProcedure, type Interceptor, type ProcedurePath } from "@procedures/client";
-import { createMcpHost, type McpHost } from "./host.js";
+import { createMcpHost, redirectConsoleToStderr, type McpHost } from "./host.js";
+import { log } from "./log.js";
 import { cleanupAfterEach } from "../test/support.js";
 
 const read = (path: string[], text: string): AnyProcedure =>
@@ -216,5 +217,80 @@ describe("createMcpHost", () => {
     stdin.end();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(host.state().running).toBe(true);
+  });
+
+  it("keeps the strict calls of the host with an undefined value in the policy", () => {
+    expect(createMcpHost({ modules: [appModule], policy: { strictCalls: undefined } }).policy.strictCalls).toBe(true);
+    expect(createMcpHost({ modules: [appModule], policy: { strictCalls: false } }).policy.strictCalls).toBe(false);
+  });
+
+  it("gives its HTTP handler the stage of the mount, so a listener keeps the face through the drain", () => {
+    expect(createMcpHost({ modules: [appModule], faces: { http: {} } }).handleHttp).toHaveProperty("until", "close transports");
+    expect(createMcpHost({ modules: [appModule], faces: { sdk: [] } }).handleHttp).not.toHaveProperty("until");
+  });
+
+  it("closes the faces that started when another face does not start, and gives the first error", async () => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const broken = Object.assign(InMemoryTransport.createLinkedPair()[0], {
+      start: async () => {
+        throw new Error("the port is in use");
+      },
+    });
+    const closed = vi.fn();
+    clientSide.onclose = closed;
+    const host = createMcpHost({ modules: [appModule], faces: { sdk: [serverSide, broken] } });
+    await expect(host.start()).rejects.toThrow("the port is in use");
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(host.state()).toMatchObject({ running: false, faces: [{ running: false }, { running: false }] });
+  });
+
+  it("writes the error of a stop at the end of stdio to the log", async () => {
+    const written = vi.spyOn(log, "error");
+    cleanups.push(() => written.mockRestore());
+    const stdin = new PassThrough();
+    const host = createMcpHost({ modules: [appModule], faces: { stdio: { stdin, stdout: new PassThrough(), redirectConsole: false } } });
+    const failure = new Error("the storage did not close");
+    vi.spyOn(host.server, "closeStorages").mockRejectedValue(failure);
+    await host.start();
+    stdin.end();
+    await host.closed;
+    await vi.waitFor(() => expect(written).toHaveBeenCalledWith(expect.stringContaining("end of its input"), failure));
+  });
+});
+
+describe("redirectConsoleToStderr", () => {
+  it("sends each console method that writes to stdout to stderr", () => {
+    const names = ["log", "info", "debug", "dir", "dirxml", "table", "group", "groupCollapsed", "groupEnd", "count", "countReset", "time", "timeLog", "timeEnd"] as const;
+    const before = names.map((name) => console[name]);
+    cleanups.push(() => names.forEach((name, at) => Object.assign(console, { [name]: before[at] })));
+    const lines: string[] = [];
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => lines.push(String(chunk)) > 0);
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    try {
+      redirectConsoleToStderr();
+      const redirected = console.log;
+      redirectConsoleToStderr();
+      expect(console.log).toBe(redirected);
+      console.log("a %s", "log");
+      console.info("an info");
+      console.debug("a debug");
+      console.dir({ a: "dir" });
+      console.dirxml("a dirxml");
+      console.table([{ a: "table" }]);
+      console.group("a group");
+      console.groupEnd();
+      console.groupCollapsed("a closed group");
+      console.groupEnd();
+      console.count("a count");
+      console.time("a time");
+      console.timeLog("a time");
+      console.timeEnd("a time");
+      expect(stdout).not.toHaveBeenCalled();
+    } finally {
+      stderr.mockRestore();
+      stdout.mockRestore();
+    }
+    const text = lines.join("");
+    for (const part of ["a log", "an info", "a debug", "dir", "a dirxml", "table", "a group", "a closed group", "a count: 1", "a time: "]) expect(text).toContain(part);
   });
 });

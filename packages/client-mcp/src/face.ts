@@ -119,6 +119,10 @@ function faceNarrowing(narrowing: NonNullable<McpFaceOptions["narrowing"]>, cont
       ...(inner.identify ? { identify: inner.identify.bind(inner) } : {}),
       // The one admission of each request (CLI-2b): the narrowing does not change it
       ...(inner.admission ? { admission: inner.admission.bind(inner) } : {}),
+      // The error policy, the repeatable calls and the logger of the host stay the same too
+      ...(inner.exposeError ? { exposeError: inner.exposeError.bind(inner) } : {}),
+      ...(inner.isRepeatableCall ? { isRepeatableCall: inner.isRepeatableCall.bind(inner) } : {}),
+      ...(inner.logger ? { logger: inner.logger } : {}),
     },
     permits: (path) => {
       const procedure = registry.get(path);

@@ -236,6 +236,44 @@ describe("McpHost.declare", () => {
     return expect(stdio.start()).rejects.toThrow("run() of the service starts it");
   });
 
+  it("declares no trigger with stopOnEnd: false, so the end of the input does not stop the service", () => {
+    const triggers: string[] = [];
+    const host = createMcpHost({ modules: [testModule], faces: { stdio: { stdin: new PassThrough(), stdout: new PassThrough(), redirectConsole: false, stopOnEnd: false } } });
+    host.declare({ server: () => undefined, dependency: () => undefined, trigger: (trigger) => triggers.push(trigger) });
+    expect(triggers).toEqual([]);
+  });
+
+  it("stays free when the service refuses a part: the host declares again, or starts alone", async () => {
+    const host = createMcpHost({ modules: [testModule], faces: { http: {} } });
+    const refuses: McpServiceBuilder = {
+      server: () => {
+        throw new Error("the name is in use");
+      },
+      dependency: () => undefined,
+      trigger: () => undefined,
+    };
+    expect(() => host.declare(refuses)).toThrow("the name is in use");
+    await host.start();
+    expect(host.state().running).toBe(true);
+    await host.stop();
+  });
+
+  it("sends a stop of the host to its service, which stops in stages and exits with 0", async () => {
+    const host = createMcpHost({ modules: [testModule], faces: { http: {} } });
+    const svc = host
+      .declare(service("mcp-stop-test").profile(ephemeral))
+      .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
+      .liveness({ type: "window", failAfter: seconds(45) })
+      .startup(seconds(30));
+    const proc = fakeProcess();
+    const life = await svc.run({ process: proc });
+    await life.started;
+    await host.stop();
+    expect(host.state().running).toBe(false);
+    expect(await life.done).toBe(0);
+    expect(proc.exits).toEqual([0]);
+  });
+
   it("closes the task store of the host in the close of the runner part (CLI-35)", async () => {
     const parts: McpRunnerPart[] = [];
     const host = createMcpHost({ modules: [testModule], faces: { http: {} }, tasks: {} });
@@ -297,7 +335,8 @@ describe("McpHost.declare", () => {
       { server_idle_close: seconds(5), server_idle_sweep_interval: seconds(1), server_retry_after: seconds(1) },
       { listen: { port: 0, host: "127.0.0.1" } },
     );
-    listener.mount((req, res) => host.handleHttp(req, res));
+    // The function itself has the stage of its mount: the face stays on the listener through the drain
+    listener.mount(host.handleHttp);
     // localDev leaves the policies to the service
     const svc = host
       .declare(service("mcp-http-test").profile(localDev))
@@ -337,7 +376,8 @@ describe("McpHost.declare", () => {
       { server_idle_close: seconds(5), server_idle_sweep_interval: seconds(1), server_retry_after: seconds(1) },
       { listen: { port: 0, host: "127.0.0.1" }, clock },
     );
-    listener.mount((req, res) => host.handleHttp(req, res));
+    // The function itself has the stage of its mount: the face stays on the listener through the drain
+    listener.mount(host.handleHttp);
     const svc = host.declare(stagedService("mcp-idle-test"));
     svc.server("mcp-idle-test.listen", listener.knobs, listener);
     const life = await svc.run({ clock, process: fakeProcess({ clock }), random: seeded(7) });

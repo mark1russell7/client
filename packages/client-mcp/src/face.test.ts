@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
@@ -57,6 +57,8 @@ describe("mcpFace (CLI-7)", () => {
     const server = new ProcedureServer(procedureServerOptions(policy, registry));
     const face = mcpFace({ serverInfo: { name: "face-test", version: "0.0.0" } })({ handler: server, registry, policy });
     expect(face.endpoint).toEqual({ type: "mcp", scheme: "http", path: "/mcp" });
+    // A listener of the service keeps the face through the drain
+    expect(face.handler).toHaveProperty("until", "close transports");
     // Before its start, the face takes no request
     expect(face.handler({ url: "/mcp" } as never, {} as never)).toBe(false);
     await face.parts.start();
@@ -95,6 +97,33 @@ describe("mcpFace (CLI-7)", () => {
     }
     // The second session closed the first one, which was idle: the limit of the face is 1, not the default
     expect(face.transport.getState().sessions).toBe(1);
+  });
+
+  it("permits only the hosts of its option, else the hosts of the policy", async () => {
+    const registry = createRegistry();
+    /** The status of an initialize with this Host header. `fetch` does not send another Host, so the request is a raw one. */
+    const statusOf = (base: string, host: string): Promise<number | undefined> =>
+      new Promise((resolve, reject) => {
+        const { hostname, port } = new URL(base);
+        const sent = request({ hostname, port, path: "/mcp", method: "POST", headers: { host, "content-type": "application/json", accept: "application/json, text/event-stream" } }, (answer) => {
+          answer.resume();
+          resolve(answer.statusCode);
+        });
+        sent.on("error", reject);
+        sent.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } } }));
+      });
+    for (const [options, allowed, refused] of [
+      [{ allowedHosts: ["face.test"] }, "face.test", "policy.test"],
+      [{}, "policy.test", "face.test"],
+    ] as const) {
+      const policy = hostPolicy({ browser: { allowedHosts: ["policy.test"] } });
+      const face = mcpFace({ ...options })({ handler: new ProcedureServer(procedureServerOptions(policy, registry)), registry, policy });
+      await face.parts.start();
+      cleanups.push(() => face.parts.close());
+      const base = await listen(face.handler);
+      expect(await statusOf(base, allowed)).toBe(200);
+      expect(await statusOf(base, refused)).toBe(403);
+    }
   });
 
   it("lists no collection procedure that the expose rule hides, and the server refuses a call of it (CLI-47)", async () => {
