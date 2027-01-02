@@ -123,6 +123,17 @@ describe("the program store procedures", () => {
     expect((await store.get("v.sum"))?.program).toEqual(add(2, 2));
   });
 
+  it("keeps the metadata of the definition, and no effects and no body: procedure.define sets them at the load", async () => {
+    const store = new MemoryProgramStore();
+    const { client, registry } = startProcess(store);
+    await define(client, ["math", "addTen"], add({ $ref: "input.x" }, 10), { description: "Add ten", tags: ["math"] });
+    expect(registry.get(["math", "addTen"])!.metadata.effects).toBeDefined();
+    await client.exec(["procedure", "store"], { path: "math.addTen" });
+    const record = (await store.get("math.addTen"))!;
+    expect(record.metadata).toMatchObject({ description: "Add ten", tags: ["math"] });
+    for (const field of ["effects", "aggregation", "generatedFrom"]) expect(record.metadata).not.toHaveProperty(field);
+  });
+
   it("gives no version when another writer came between its write and its read", async () => {
     const store = new MemoryProgramStore();
     const put = store.put.bind(store);
