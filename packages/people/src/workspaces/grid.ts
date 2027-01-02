@@ -77,7 +77,7 @@ export function usersGrid(model: WorkspaceModel): UsersGrid {
     (space): UserColumn => ({
       id: space.id,
       title: space.title,
-      owners: space.members.filter((member) => member.role === "owner").map((member) => member.person),
+      owners: ownersOf(model, space.id),
       members: space.members.length,
       personal: personalOf(model, space.id),
       fallback: space.id === model.labels.fallback,

@@ -112,7 +112,7 @@ const streamFields = {
 
 const HttpNdjsonInputSchema = z.object({
   ...streamFields,
-  maxLineBytes: byteLimit("The largest line, in bytes (default: 1 MiB)"),
+  maxLineBytes: byteLimit("The largest line, in bytes (default: 1 MiB). The maximum is the limit of the module (10 MiB)"),
 });
 
 const HttpNdjsonOutputSchema = z.unknown().describe("The JSON value of one line");
@@ -120,7 +120,7 @@ const HttpNdjsonOutputSchema = z.unknown().describe("The JSON value of one line"
 const HttpSseInputSchema = z.object({
   ...streamFields,
   lastEventId: z.string().optional().describe("The Last-Event-ID header: the server continues after this event"),
-  maxEventBytes: byteLimit("The largest event, in bytes (default: 1 MiB)"),
+  maxEventBytes: byteLimit("The largest event, in bytes (default: 1 MiB). The maximum is the limit of the module (10 MiB)"),
 });
 
 const HttpSseOutputSchema = z.object({
@@ -228,6 +228,13 @@ export interface HttpModuleOptions extends HostPolicyOptions {
   readonly maxRequestBytes?: number | undefined;
   /** The largest body of a response, in bytes: the maximum of each input. The default is 10 MiB. */
   readonly maxResponseBytes?: number | undefined;
+  /** The maximum of `maxLineBytes` and `maxEventBytes` of each input, in bytes. The default is 10 MiB. */
+  readonly maxItemBytes?: number | undefined;
+  /**
+   * False: the requests get no client span, no duration metric and no trace header. Set it only when
+   * the caller makes the client span of the request itself. The default is true.
+   */
+  readonly requestSpans?: boolean | undefined;
 }
 
 /**
@@ -252,6 +259,8 @@ export function httpSettings(options: HttpModuleOptions = {}): HttpSettings {
     policy: createHostPolicy(options),
     maxRequestBytes: options.maxRequestBytes ?? DEFAULT_MAX_BYTES,
     maxResponseBytes: options.maxResponseBytes ?? DEFAULT_MAX_BYTES,
+    maxItemBytes: options.maxItemBytes,
+    requestSpans: options.requestSpans,
   };
 }
 

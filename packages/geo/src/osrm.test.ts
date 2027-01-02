@@ -2,13 +2,12 @@
  * The drive-time matrix and the trip of OSRM: the requests, the answers, and the procedures geo.table and geo.trip.
  */
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace, Reply } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
+import type { Reply } from "polite-crawler/api";
 import { describe, expect, it } from "vitest";
+import { recordingFetch, testPace } from "../test/support.js";
 import { OSRM_URL } from "./geo.js";
 import { createGeoModule } from "./module.js";
 import { OSRM_ATTRIBUTION, osrmAnswer, osrmTable, osrmTableExchange, osrmTrip, osrmTripExchange } from "./osrm.js";
-import type { GeoFetch } from "./polite.js";
 import { geoTable } from "./procedures/geo/table.js";
 import { geoTrip } from "./procedures/geo/trip.js";
 
@@ -18,24 +17,6 @@ const points = [
   { lat: 52.5219, lon: 13.4132 },
   { lat: 52.5096, lon: 13.3759 },
 ];
-
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
-
-/** A fetch that records each request, and gives one answer. */
-function recordingFetch(body: unknown, status = 200) {
-  const requests: { url: string; method: string | undefined; headers: Record<string, string> }[] = [];
-  const fetch: GeoFetch = async (url, init) => {
-    requests.push({ url, method: init.method, headers: init.headers });
-    const text = typeof body === "string" ? body : JSON.stringify(body);
-    return { ok: status === 200, status, headers: { "content-type": "application/json" }, text: async () => text, json: async () => JSON.parse(text) as unknown };
-  };
-  return { fetch, requests };
-}
 
 const reply = (body: unknown, status = 200): Reply => ({ status, body: typeof body === "string" ? body : JSON.stringify(body) }) as Reply;
 
@@ -127,8 +108,18 @@ describe("osrmAnswer, osrmTable and osrmTrip", () => {
     expect(trip.seconds).toBeCloseTo(1716.3, 6);
     expect(trip.meters).toBeCloseTo(14073.5, 6);
     // A trip to a fixed end has one leg fewer, and no leg back to the start
-    const open = { ...tripAnswer, trips: [{ ...tripAnswer.trips[0], legs: tripAnswer.trips[0]!.legs.slice(0, 2) }] };
-    expect(osrmTrip(reply(open), 3, false).legs.map((leg) => leg.to)).toEqual([2, 1]);
+    const inOrder = tripAnswer.waypoints.map((each, index) => ({ ...each, waypoint_index: index }));
+    const open = { ...tripAnswer, waypoints: inOrder, trips: [{ ...tripAnswer.trips[0], legs: tripAnswer.trips[0]!.legs.slice(0, 2) }] };
+    expect(osrmTrip(reply(open), 3, false).legs.map((leg) => leg.to)).toEqual([1, 2]);
+  });
+
+  it("refuse a trip with a different start or end than the request, and a waypoint with no trip or no distance", () => {
+    const placed = (places: readonly number[]) => ({ ...tripAnswer, waypoints: tripAnswer.waypoints.map((each, index) => ({ ...each, waypoint_index: places[index] })) });
+    expect(() => osrmTrip(reply(placed([1, 0, 2])), 3, true)).toThrow("starts at point 1, not at the first point");
+    expect(() => osrmTrip(reply(tripAnswer), 3, false)).toThrow("ends at point 1, not at the last point");
+    const without = (name: string) => ({ ...tripAnswer, waypoints: tripAnswer.waypoints.map((each, index) => Object.fromEntries(Object.entries(each).filter(([key]) => index !== 2 || key !== name))) });
+    expect(() => osrmTrip(reply(without("trips_index")), 3, true)).toThrow("Waypoint 2 of OSRM has no trips_index");
+    expect(() => osrmTrip(reply(without("distance")), 3, true)).toThrow("Waypoint 2 of OSRM has no distance to the road");
   });
 
   it("give the code and the message of an error of OSRM, and refuse an answer of the wrong size", () => {
@@ -143,7 +134,8 @@ describe("osrmAnswer, osrmTable and osrmTrip", () => {
     expect(() => osrmTrip(reply(split), 3, true)).toThrow(/more than one trip/);
     const twice = { ...tripAnswer, waypoints: tripAnswer.waypoints.map((w, i) => (i === 2 ? { ...w, waypoint_index: 2 } : w)) };
     expect(() => osrmTrip(reply(twice), 3, true)).toThrow(/no valid place/);
-    expect(() => osrmTrip(reply(tripAnswer), 3, false)).toThrow(/3 legs for a trip of 2 legs/);
+    const forward = { ...tripAnswer, waypoints: tripAnswer.waypoints.map((each, index) => ({ ...each, waypoint_index: index })) };
+    expect(() => osrmTrip(reply(forward), 3, false)).toThrow(/3 legs for a trip of 2 legs/);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPatch } from "@procedures/client/query";
-import { UNSET, copyAsPatch, isUnset, mergeCopies, resolveStacks, stackOf, type StackRule } from "./index.js";
+import { UNSET, copyAsPatch, isUnset, mergeCopies, patchProblems, resolveStacks, stackOf, stackRuleProblems, type StackRule } from "./index.js";
 
 describe("the overlay: one logical document through a stack of layers", () => {
   const base = { _id: "card", top: 10, left: 20, width: 300 };
@@ -32,6 +32,16 @@ describe("the overlay: one logical document through a stack of layers", () => {
     expect(mergeCopies([])).toBeUndefined();
   });
 
+  it("a field with the value undefined is a missing field, in the two modes", () => {
+    expect(mergeCopies([{ a: undefined, b: 1 }, { a: 2 }])).toStrictEqual({ a: 2, b: 1 });
+    expect(mergeCopies([{ a: undefined, b: 1 }, { a: 2 }], "doc")).toStrictEqual({ b: 1 });
+  });
+
+  it("the mode doc does not read a deleted copy under another copy", () => {
+    expect(mergeCopies([mine, { _id: "card", _deleted: true }, base], "doc")).toEqual({ _id: "card", top: 99 });
+    expect(mergeCopies([{ _id: "card", _deleted: true }, base], "doc")).toBeUndefined();
+  });
+
   it("takes other names for the fields of the overlay", () => {
     const fields = { deleted: "gone", layer: "layer" };
     expect(mergeCopies([{ id: 1, layer: "a", x: 2 }, { id: 1, layer: "b", y: 3 }], "field", fields)).toEqual({ id: 1, x: 2, y: 3 });
@@ -60,10 +70,11 @@ describe("the overlay and applyPatch", () => {
   it("merges as applyPatch does: each copy is a patch over the copies under it (400 random stacks)", () => {
     let seed = 11;
     const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-    const keys = ["a", "b", "c", "d"];
+    const keys = ["a", "b", "c", "d", "__proto__", "toString", "x y", "a$", "0"];
     const valueOf = (): unknown => {
       const r = rand();
       if (r < 0.2) return UNSET;
+      if (r < 0.25) return undefined;
       if (r < 0.3) return null;
       if (r < 0.45) return { nested: Math.floor(rand() * 3) };
       return Math.floor(rand() * 10);
@@ -72,12 +83,24 @@ describe("the overlay and applyPatch", () => {
       const depth = 1 + Math.floor(rand() * 4);
       const copies = Array.from({ length: depth }, () => {
         const copy: Record<string, unknown> = {};
-        for (const key of keys) if (rand() < 0.6) copy[key] = valueOf();
+        for (const key of keys) if (rand() < 0.6) Object.defineProperty(copy, key, { value: valueOf(), enumerable: true, configurable: true, writable: true });
         return copy;
       });
       let patched: Record<string, unknown> = {};
       for (let index = copies.length - 1; index >= 0; index--) patched = applyPatch(patched, copyAsPatch(copies[index]!));
-      expect(mergeCopies(copies)).toEqual(patched);
+      expect(mergeCopies(copies)).toStrictEqual(patched);
+    }
+  });
+
+  it("copyAsPatch refuses a copy that no patch can say: a deleted copy, and a field name that is a path or an operation", () => {
+    expect(() => copyAsPatch({ _id: "c", _deleted: true })).toThrow(TypeError);
+    for (const name of ["a.b", "", "$set"]) {
+      // The patch has a mistake, or it writes another field
+      const patch = { $set: { [name]: 1 } };
+      expect(patchProblems(patch).length > 0 ? undefined : applyPatch({}, patch)).not.toEqual({ [name]: 1 });
+      expect(() => copyAsPatch({ [name]: 1 })).toThrow(/use mergeCopies/);
+      expect(() => copyAsPatch({ [name]: UNSET })).toThrow(/use mergeCopies/);
+      expect(mergeCopies([{ [name]: 1 }, { [name]: 2, b: 3 }])).toEqual({ [name]: 1, b: 3 });
     }
   });
 
@@ -158,8 +181,36 @@ describe("the stacks from rules", () => {
       resolverFor()
     );
     expect(stacks.has("x")).toBe(false);
-    expect(stacks.get("*")).toEqual([{ layers: ["space", "board:b1"], write: ["space"], mode: "field" }]);
+    expect(stacks.get("*")).toEqual([{ layers: ["space", "board:b1"], write: ["space"], unresolvedWrite: ["$unknown"], mode: "field" }]);
     expect([...stacks.keys()]).toEqual(["*", "y"]);
     expect(resolveStacks(undefined, resolverFor()).size).toBe(0);
+  });
+
+  it("names each write target with no layer, and keeps the targets that have one", () => {
+    const stacks = resolveStacks([{ collection: "x", read: ["$space"], write: ["$unknown", "$board", "$other"] }], resolverFor());
+    expect(stackOf(stacks, "x")).toEqual({ layers: ["space"], write: ["board:b1"], unresolvedWrite: ["$unknown", "$other"], mode: "field" });
+    expect(stackOf(resolveStacks([{ collection: "x", read: ["$space"] }], resolverFor()), "x")).not.toHaveProperty("unresolvedWrite");
+  });
+
+  it("stackRuleProblems names each mistake that resolveStacks takes without a word", () => {
+    expect(stackRuleProblems(undefined)).toEqual([]);
+    expect(stackRuleProblems([{ collection: ["notes", "cards"], doc: "pinned", read: "$me" }, { collection: "notes", read: ["$board"], write: "$board", mode: "doc" }])).toEqual([]);
+    expect(stackRuleProblems({ collection: "x" })).toEqual(["the rules must be a list"]);
+    expect(
+      stackRuleProblems([
+        null,
+        { read: ["$me"] },
+        { collection: "x", read: [], mode: "docs" },
+        { collection: ["x", "y"], read: "$me", write: [""], doc: [] },
+      ]),
+    ).toEqual([
+      "rule 0 must be an object",
+      "rule 1: collection must be a name or a list of names",
+      "rule 2: read must be a name or a list of names",
+      'rule 2: the mode "docs" is not known: use field or doc',
+      "rule 3: doc must be a name or a list of names",
+      "rule 3: write must be a name or a list of names",
+      "rule 3 never applies to x: rule 2 is for the whole collection",
+    ]);
   });
 });

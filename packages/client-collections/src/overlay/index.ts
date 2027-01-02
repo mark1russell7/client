@@ -12,4 +12,4 @@ export {
   type OverlayFields,
   type LayerCopy,
 } from "./overlay.js";
-export { resolveStacks, stackOf, type StackRule, type ResolvedStack, type LayerResolver } from "./stacks.js";
+export { resolveStacks, stackOf, stackRuleProblems, type StackRule, type ResolvedStack, type LayerResolver } from "./stacks.js";

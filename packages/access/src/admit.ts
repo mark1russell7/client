@@ -20,16 +20,24 @@ export interface SubjectOfOptions {
  * decides, so a user with the id `agent` stays a user. The claims give `email`, `groups` and
  * `agent`. Without a principal (a refused request, or a call from this process), the subject is
  * anonymous.
+ *
+ * - A principal whose id is not a text with characters is anonymous. Thus it is not a signed-in user.
+ * - An email that its provider did not verify gives no right: the claim `email_verified` is `false`.
+ * - A group needs an id that is a text with characters or a finite number.
  */
 export function subjectOf(principal: Principal | undefined, options: SubjectOfOptions = {}): AccessSubject {
   if (!principal) return {};
   if ((options.serviceVia ?? ["agent-token", "token"]).includes(principal.via)) return { agent: true };
   if ((options.anonymousVia ?? ["anonymous"]).includes(principal.via)) return {};
+  if (!isName(principal.id)) return {};
   const claims = principal.claims ?? {};
-  const email = typeof claims["email"] === "string" && claims["email"] ? claims["email"] : undefined;
+  // Some providers send the boolean of a claim as a text
+  const refused = claims["email_verified"] === false || claims["email_verified"] === "false";
+  const email = typeof claims["email"] === "string" && claims["email"] && !refused ? claims["email"] : undefined;
   const groups = Array.isArray(claims["groups"])
     ? (claims["groups"] as unknown[])
         .filter((group): group is { id: unknown; role?: unknown } => typeof group === "object" && group !== null && "id" in group)
+        .filter((group) => isName(group.id) || (typeof group.id === "number" && Number.isFinite(group.id)))
         .map((group) => ({ id: String(group.id), role: typeof group.role === "string" ? group.role : "member" }))
     : undefined;
   return {
@@ -38,6 +46,11 @@ export function subjectOf(principal: Principal | undefined, options: SubjectOfOp
     ...(groups ? { groups } : {}),
     ...(claims["agent"] === true ? { agent: true } : {}),
   };
+}
+
+/** This function tells whether a value is a text with a character that is not a space. */
+function isName(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
 }
 
 /** The options that the rules of the reads share: give the same values to each rule of a collection. */
@@ -49,17 +62,23 @@ export interface AccessReadOptions {
   readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
   /** The right that an item needs (default `read`). */
   readonly right?: Right | undefined;
+  /**
+   * The time in milliseconds that the rules of the reads keep the lists of one invocation (default 0).
+   * With 0, each item asks for the lists again. A stream keeps one invocation for its full life.
+   * Thus this time is also the longest delay of a change of the rights in an open stream.
+   */
+  readonly listsMaxAge?: number | undefined;
 }
 
-/** The options of `accessAdmitItem`. */
-export interface AccessAdmitOptions extends AccessReadOptions {
+/** The options of `accessAdmitItem`. `TItem` is the type that the callbacks get for an item of the collection. */
+export interface AccessAdmitOptions<TItem = unknown> extends AccessReadOptions {
   /** The scope of an item. An item without a scope is refused. */
-  readonly scopeOf: (item: unknown) => string | undefined;
+  readonly scopeOf: (item: TItem) => string | undefined;
   /**
    * The document of an item for a `when` condition (default: the item itself). For the rows
    * `{ id, value }` of a collection (roadmap CLI-41), give `(row) => row.value`.
    */
-  readonly docOf?: ((item: unknown) => unknown) | undefined;
+  readonly docOf?: ((item: TItem) => unknown) | undefined;
 }
 
 /**
@@ -67,10 +86,11 @@ export interface AccessAdmitOptions extends AccessReadOptions {
  * subject has the right on the scope of the item. A conditional entry sees the document of the
  * item (`docOf`) as `doc`. The rule `admission.admit` of a collection has the same shape.
  */
-export function accessAdmitItem(options: AccessAdmitOptions): AdmitItem {
+export function accessAdmitItem<TItem = unknown>(options: AccessAdmitOptions<TItem>): AdmitItem {
   const rights = readerOf(options);
-  const docOf = options.docOf ?? ((item: unknown) => item);
-  return async (item, invocation) => {
+  const docOf = options.docOf ?? ((item: TItem): unknown => item);
+  return async (value, invocation) => {
+    const item = value as TItem;
     const scope = options.scopeOf(item);
     if (scope === undefined) return false;
     const reader = await rights(invocation);
@@ -89,14 +109,45 @@ interface ScopeReader {
   one(scope: string, doc: unknown): boolean;
 }
 
+/** The subject of a call and its access lists. */
+interface Caller {
+  readonly subject: AccessSubject;
+  readonly lists: AccessLists;
+}
+
+/** This function gives the subject and the lists of an invocation. The rules of the reads and of the writes share it. */
+function callerOf(options: AccessReadOptions): (invocation: Invocation) => Promise<Caller> {
+  const subjectFor = options.subjectOf ?? ((principal: Principal | undefined) => subjectOf(principal));
+  return async (invocation) => {
+    const subject = subjectFor(invocation.principal);
+    return { subject, lists: await options.lists(invocation) };
+  };
+}
+
+/** This function keeps the caller of an invocation for `maxAge` milliseconds. It does not keep a failure. */
+function keptCaller(read: (invocation: Invocation) => Promise<Caller>, maxAge: number): (invocation: Invocation) => Promise<Caller> {
+  const kept = new WeakMap<Invocation, { readonly at: number; readonly caller: Promise<Caller> }>();
+  return (invocation) => {
+    const now = performance.now();
+    const last = kept.get(invocation);
+    if (last !== undefined && now - last.at < maxAge) return last.caller;
+    const caller = read(invocation);
+    kept.set(invocation, { at: now, caller });
+    caller.catch(() => {
+      if (kept.get(invocation)?.caller === caller) kept.delete(invocation);
+    });
+    return caller;
+  };
+}
+
 /** This function gives the reader of the scopes for an invocation. */
 function readerOf(options: AccessReadOptions): (invocation: Invocation) => Promise<ScopeReader> {
   const { access } = options;
   const right = options.right ?? "read";
-  const subjectFor = options.subjectOf ?? ((principal: Principal | undefined) => subjectOf(principal));
+  const maxAge = options.listsMaxAge ?? 0;
+  const caller = maxAge > 0 ? keptCaller(callerOf(options), maxAge) : callerOf(options);
   return async (invocation) => {
-    const subject = subjectFor(invocation.principal);
-    const lists = await options.lists(invocation);
+    const { subject, lists } = await caller(invocation);
     return {
       subject,
       each: (scope) => access.can(right, scope, subject, lists),
@@ -160,15 +211,13 @@ export function accessRightsKey(options: AccessPartitionOptions): (invocation: I
   };
 }
 
-/** The options of `accessWriteGuard`. */
-export interface AccessWriteGuardOptions {
-  readonly access: Access;
-  /** The access lists for an invocation, for example from a cache of the documents of the lists. */
-  readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
+/**
+ * The options of `accessWriteGuard`. `TDoc` is the type that `scopeOf` gets for a document of the collection.
+ * The guard reads the lists at each write: `listsMaxAge` has no effect on it.
+ */
+export interface AccessWriteGuardOptions<TDoc = unknown> extends AccessReadOptions {
   /** The scope of a stored document. A write of a document without a scope is refused. */
-  readonly scopeOf: (doc: unknown) => string | undefined;
-  /** The subject of the principal of the call (default `subjectOf`). */
-  readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
+  readonly scopeOf: (doc: TDoc) => string | undefined;
   /** The right that a write needs (default `write`). */
   readonly right?: Right | undefined;
 }
@@ -183,20 +232,19 @@ export interface AccessWriteGuardOptions {
  * - A write with no document, for example a delete of a missing id, is refused.
  * - A write that moves a document to another scope needs the right on the two scopes.
  */
-export function accessWriteGuard(options: AccessWriteGuardOptions): CollectionWriteGuard {
+export function accessWriteGuard<TDoc = unknown>(options: AccessWriteGuardOptions<TDoc>): CollectionWriteGuard {
   const right = options.right ?? "write";
-  const subjectFor = options.subjectOf ?? ((principal: Principal | undefined) => subjectOf(principal));
+  const caller = callerOf(options);
   return async (write, invocation) => {
     const scopes = new Set<string>();
     for (const doc of [write.prev, write.doc]) {
       if (doc === undefined) continue;
-      const scope = options.scopeOf(doc);
+      const scope = options.scopeOf(doc as TDoc);
       if (scope === undefined) return false;
       scopes.add(scope);
     }
     if (scopes.size === 0) return false;
-    const subject = subjectFor(invocation.principal);
-    const lists = await options.lists(invocation);
+    const { subject, lists } = await caller(invocation);
     const context = { op: write.op === "delete" ? "delete" : "write", doc: write.doc, prev: write.prev };
     for (const scope of scopes) {
       if (!options.access.can(right, scope, subject, lists, context)) return false;

@@ -285,8 +285,10 @@ A host with a sink on another address gives its own `fetch`:
 import { createHostFetch } from "@procedures/http";
 import { createSinkModule } from "@procedures/sink/module";
 
-const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allow: ["10.0.0.5:4328"], publicHosts: false }) }));
+const registry = createRegistry(createSinkModule({ fetch: createHostFetch({ allow: ["10.0.0.5:4328"], publicHosts: false, requestSpans: false }) }));
 ```
+
+The procedures make the client span of each request. `requestSpans: false` stops the second span of `createHostFetch()`, so each request counts one time.
 
 ## Telemetry
 

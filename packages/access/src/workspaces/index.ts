@@ -14,8 +14,8 @@
  * The add-on names no app, no person and no workspace. The data comes from the caller.
  */
 
-export { ACCESS, ID_PATTERN, modelProblems, personOf, workspaceById } from "./model.js";
-export type { Budget, Grant, GrantAccess, LabelRule, LabelRules, Member, Person, RulePattern, Workspace, WorkspaceModel } from "./model.js";
+export { ACCESS, ID_PATTERN, isSoundModel, modelProblems, personOf, soundModel, workspaceById } from "./model.js";
+export type { Budget, Grant, GrantAccess, LabelRule, LabelRules, Member, Person, RulePattern, SoundModel, SoundModelResult, Workspace, WorkspaceModel } from "./model.js";
 export {
   applyChange,
   CHANGE_EVENT_PREFIX,
@@ -32,18 +32,20 @@ export {
   STEP_UP_MAX_AGE_MS,
   STEP_UP_MAX_SKEW_MS,
 } from "./changes.js";
-export type { ChangeBefore, ChangeDecision, ChangeKind, ChangeRequest, PeopleChange, PeopleEvent, PeopleView, PeopleWorkspaceView, RefusalCode, RightExplanation, StepUp } from "./changes.js";
+export type { ChangeBefore, ChangeDecision, ChangeKind, ChangeRequest, PeopleChange, PeopleEvent, PeopleView, PeopleWorkspaceView, RecordGrantChange, RefusalCode, RightExplanation, StepUp } from "./changes.js";
 export { isJoin, joinNotes, joinProblems, joinScope, joinSides, joinTree } from "./joins.js";
 export type { JoinNode, JoinScope } from "./joins.js";
 export { DEFAULT_ROLES, MEMBER_ROLES, ROLE_RIGHTS, roleApplies, roleGives, roleProblems, roleRights, rolesOf, WORKSPACE_RIGHTS } from "./roles.js";
 export type { BuiltInRole, MemberRole, Role } from "./roles.js";
 export { moveKey, PIPELINE_NOTES, PIPELINE_PROBLEMS, pipelineFindings, pipelineMove, pipelinePlan, pipelineTable, withPipelinePlan } from "./pipeline.js";
-export type { MoveDecision, Pipeline, PipelineFinding, PipelineFindingCode, PipelineMove, PipelinePlan, PipelinePlanOptions, PipelineRow, PipelineStage } from "./pipeline.js";
+export type { MoveDecision, Pipeline, PipelineFinding, PipelineFindingCode, PipelineMove, PipelinePlan, PipelinePlanOptions, PipelinePlanParent, PipelineRow, PipelineStage } from "./pipeline.js";
 export { countLabels, labelOf, ruleMatches, valueMatches } from "./labels.js";
 export type { Label, LabelCounts, LabelOptions, LabelSource, Subject } from "./labels.js";
 export { canIn, personSubject, WORKSPACE_POLICY, WORKSPACE_PREFIX, workspaceAccess, workspaceLists, workspaceScope, workspaceSubject } from "./policy.js";
 export type { WorkspaceSubject } from "./policy.js";
-export { homeOfScope, RECORD_KINDS, RECORD_POLICY, RECORD_PREFIX, recordAccess, recordGrantsOf, recordGrantState, recordGrantWaitsFor, recordLists, recordScope } from "./records.js";
+export { RECORD_ID_MAX } from "./ids.js";
+export { recordGrantProblems } from "./record-problems.js";
+export { homeOfScope, ownersOf, RECORD_KINDS, RECORD_POLICY, RECORD_PREFIX, recordAccess, recordGrantsOf, recordGrantState, recordGrantWaitsFor, recordLists, recordScope } from "./records.js";
 export type { RecordGrant, RecordGrantApproval, RecordGrantModel, RecordGrantState, RecordKind, RecordRef } from "./records.js";
 export {
   ALL,
@@ -58,6 +60,7 @@ export {
   linkView,
   memberships,
   mixedLabels,
+  newReaders,
   pickWorkspace,
   PRIVATE_ITEM,
   reach,

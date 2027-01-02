@@ -4,11 +4,11 @@
  * Give the order of the points that makes the shortest drive, from the trip service of OSRM
  */
 
+import { DEFAULT_TIMEOUT_MS } from "../../defaults.js";
 import { geoSend, type MapDataContext } from "../../polite.js";
 import { OSRM_ATTRIBUTION, osrmTrip, osrmTripExchange } from "../../osrm.js";
+import { withoutPoints } from "../../service.js";
 import type { GeoTripInput, GeoTripOutput } from "../../types.js";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * This function gives the order of the points that makes the shortest drive. The first point is the start. A round trip
@@ -27,6 +27,8 @@ export async function geoTrip(input: GeoTripInput, context: MapDataContext): Pro
     what: `the trip of ${input.points.length} points`,
     exchange,
     timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    givenHost: input.baseUrl !== undefined,
+    spanUrl: withoutPoints(exchange.url),
   });
   const trip = osrmTrip(reply, input.points.length, roundtrip);
   return {

@@ -6,8 +6,10 @@
  * - The mode `field` (the default): each top-level field comes from the highest copy that has it. A
  *   copy that sets a field to `UNSET` hides the lower values of that field.
  * - The mode `doc`: the highest copy wins whole.
- * - A copy with `_deleted: true` hides the whole logical document, and in the mode `field` also the
- *   copies under it.
+ * - A copy with `_deleted: true` hides the copies under it. At the top of the stack, it hides the
+ *   whole logical document. Under another copy, the mode `field` merges only the copies above it, and
+ *   the mode `doc` does not read it.
+ * - A field with the value `undefined` is a missing field, as in JSON.
  *
  * A copy of the mode `field` is the same as the patch operations of `applyPatch` over the copies
  * under it: its fields are `$set`, and its `UNSET` fields are `$unset` (refer to `copyAsPatch`).
@@ -15,6 +17,7 @@
  * lower object whole.
  */
 import type { StoragePatchOperations } from "@procedures/client/query";
+import { setOwnField } from "../own-field.js";
 
 /**
  * The value that hides a field of the lower layers (`{ field: UNSET }` in an upper copy). Its key has
@@ -22,7 +25,7 @@ import type { StoragePatchOperations } from "@procedures/client/query";
  */
 export const UNSET: Readonly<{ __unset: true }> = Object.freeze({ __unset: true as const });
 
-/** The field of a copy that hides the whole logical document. */
+/** The field of a copy that hides the copies under it, and at the top the whole logical document. */
 export const DELETED_FIELD = "_deleted";
 
 /** The field of a copy that names its layer. A merge removes it. */
@@ -33,7 +36,7 @@ export type MergeMode = "field" | "doc";
 
 /** The options of `mergeCopies` and `copyAsPatch`: the names of the fields of the overlay. */
 export interface OverlayFields {
-  /** The field that hides the whole document (default `_deleted`). */
+  /** The field that hides the copies under its copy (default `_deleted`). */
   readonly deleted?: string | undefined;
   /** The field that names the layer of a copy (default `_scope`). A merge removes it. */
   readonly layer?: string | undefined;
@@ -53,18 +56,16 @@ export function isUnset(value: unknown): boolean {
   );
 }
 
-/**
- * This function sets an own field. An assignment with the key `__proto__` changes the prototype,
- * and a copy from `JSON.parse` or a database can have that key (the same rule as `applyPatch`).
- */
-function put(target: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+/** The fields of a copy that have a value, without the fields of the overlay. */
+function withoutOverlayFields(copy: LayerCopy, fields: OverlayFields): Record<string, unknown> {
+  const { [fields.deleted ?? DELETED_FIELD]: _deleted, [fields.layer ?? LAYER_FIELD]: _layer, ...rest } = copy as Record<string, unknown>;
+  for (const key of Object.keys(rest)) if (rest[key] === undefined) delete rest[key];
+  return rest;
 }
 
-/** The fields of a copy without the fields of the overlay. */
-function withoutOverlayFields(copy: LayerCopy, fields: OverlayFields): Record<string, unknown> {
-  const { [fields.deleted ?? DELETED_FIELD]: _deleted, [fields.layer ?? LAYER_FIELD]: _layer, ...rest } = copy;
-  return rest;
+/** True for a name that `applyPatch` reads as one field: not empty, with no dot and with no `$` at its start. */
+function isPatchField(name: string): boolean {
+  return name !== "" && !name.includes(".") && !name.startsWith("$");
 }
 
 /**
@@ -96,7 +97,7 @@ export function mergeCopies(
     }
     for (const [key, value] of Object.entries(withoutOverlayFields(copy, fields))) {
       if (isUnset(value)) delete merged[key];
-      else put(merged, key, value);
+      else setOwnField(merged, key, value);
     }
   }
   return merged;
@@ -105,15 +106,22 @@ export function mergeCopies(
 /**
  * This function gives a copy of the mode `field` as the patch operations of `applyPatch`: its
  * fields as `$set` and its `UNSET` fields as `$unset`. `applyPatch(lower, copyAsPatch(copy))` then
- * gives the merge of the copy over `lower`. A field name with a dot is a path for `applyPatch`, so
- * the two agree only for field names without a dot.
+ * gives the merge of the copy over `lower`.
+ *
+ * No patch says the same as a deleted copy, because a patch cannot hide a document. A field name with
+ * a dot is a path for a patch. A patch refuses an empty name and a name with `$` at its start. This
+ * function refuses these copies. Use `mergeCopies` for them.
+ *
+ * @throws TypeError when the copy is deleted, or when it has a field name that a patch cannot hold
  */
 export function copyAsPatch(copy: LayerCopy, fields: OverlayFields = {}): StoragePatchOperations {
+  if (copy[fields.deleted ?? DELETED_FIELD] === true) throw new TypeError("No patch says the same as a deleted copy: use mergeCopies");
   const set: Record<string, unknown> = {};
   const unset: string[] = [];
   for (const [key, value] of Object.entries(withoutOverlayFields(copy, fields))) {
+    if (!isPatchField(key)) throw new TypeError(`A patch cannot hold the field name ${JSON.stringify(key)}: use mergeCopies`);
     if (isUnset(value)) unset.push(key);
-    else put(set, key, value);
+    else setOwnField(set, key, value);
   }
   return { $set: set, $unset: unset };
 }

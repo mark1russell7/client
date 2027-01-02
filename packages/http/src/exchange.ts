@@ -14,7 +14,8 @@ import { PassThrough, pipeline, type Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { ProcedurePath } from "@procedures/client";
 import { HttpError } from "./errors.js";
-import { checkHost, DEFAULT_HOST_POLICY, type AllowedTarget, type HostPolicy } from "./policy.js";
+import { spanStart, startRequestSpan, type RequestSpan } from "./request-span.js";
+import { checkHost, DEFAULT_HOST_POLICY, isHostNotAllowed, type AllowedTarget, type HostPolicy } from "./policy.js";
 import type { CallScope } from "./scope.js";
 
 /** One mebibyte. */
@@ -25,6 +26,9 @@ export const DEFAULT_MAX_BYTES: number = 10 * MIB;
 
 /** The default size limit of one NDJSON line and of one server-sent event: 1 MiB. */
 export const DEFAULT_ITEM_BYTES: number = MIB;
+
+/** The default maximum of `maxLineBytes` and `maxEventBytes` of an input: 10 MiB. */
+export const DEFAULT_MAX_ITEM_BYTES: number = 10 * MIB;
 
 /** The default time of `http.request` and `http.json`: 30 seconds. */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -39,6 +43,18 @@ export interface HttpSettings {
   readonly maxRequestBytes: number;
   /** The largest body of a response, in bytes. An input can set a smaller limit. */
   readonly maxResponseBytes: number;
+  /** The maximum of `maxLineBytes` and `maxEventBytes` of an input, in bytes. The default is 10 MiB. */
+  readonly maxItemBytes?: number | undefined;
+  /**
+   * False: this package makes no client span, no duration metric and no trace header. Set it only when
+   * the caller makes the client span of the request itself. The default is true.
+   */
+  readonly requestSpans?: boolean | undefined;
+}
+
+/** The size limit of one line or one event: the smaller value of the input (default 1 MiB) and the settings. */
+export function itemLimit(input: number | undefined, settings: HttpSettings): number {
+  return Math.min(input ?? DEFAULT_ITEM_BYTES, settings.maxItemBytes ?? DEFAULT_MAX_ITEM_BYTES);
 }
 
 /** The settings of the default module: each public host, and 10 MiB for each body. */
@@ -76,6 +92,13 @@ export interface PreparedRequest {
   readonly maxRedirects: number;
   /** Without this field, only the limits of the scope end a request to a dead host. */
   readonly checks?: ConnectionChecks | undefined;
+  /**
+   * The end of the client span: after the last byte of the body (`body`, and the caller then reads the
+   * body with `readBody()`), or after the head of the response (`head`, the default). A stream can run without an end, so its span ends after the head.
+   */
+  readonly spanEnd?: "head" | "body" | undefined;
+  /** False: the exchange makes no client span, no duration metric and no trace header. */
+  readonly spans?: boolean | undefined;
 }
 
 /** The parts of a request that the procedures share. */
@@ -100,6 +123,10 @@ export interface Exchange {
   readonly url: string;
   /** The URLs of the redirects that the exchange followed. */
   readonly redirects: readonly string[];
+  /** True when the response has no body by its method or its status (HEAD, 204, 304). Its `content-length` then tells no size to read. */
+  readonly noBody: boolean;
+  /** The client span of the last request, when it ends with the body. */
+  readonly span?: RequestSpan | undefined;
   /** This function closes the connection. */
   close(): void;
 }
@@ -153,6 +180,7 @@ export function prepare(parts: RequestParts, path: ProcedurePath, settings: Http
     body,
     redirect: parts.redirect ?? "follow",
     maxRedirects: parts.maxRedirects ?? DEFAULT_MAX_REDIRECTS,
+    spans: settings.requestSpans,
   };
 }
 
@@ -245,11 +273,16 @@ function isRedirect(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
+/** True for a response that has no body by its method or its status. */
+function hasNoBody(status: number, method: string): boolean {
+  return method === "HEAD" || status === 204 || status === 304;
+}
+
 /** The body of a response without its content encoding. Only gzip, deflate and br are decoded. */
 function decodedBody(response: IncomingMessage, method: string): Readable {
   const status = response.statusCode ?? 0;
   const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
-  const empty = method === "HEAD" || status === 204 || status === 304 || response.headers["content-length"] === "0";
+  const empty = hasNoBody(status, method) || response.headers["content-length"] === "0";
   const decoder =
     empty ? undefined
     : encoding === "gzip" || encoding === "x-gzip" ? createGunzip()
@@ -283,6 +316,23 @@ function untilStopped<T>(promise: Promise<T>, scope: CallScope): Promise<T> {
   });
 }
 
+/** The code of a failure for the telemetry: the code of the error, for example `ECONNREFUSED` or `TIMEOUT`. */
+function failureCode(error: unknown): string {
+  const codeOf = (value: unknown): unknown => (value as { code?: unknown } | null | undefined)?.code;
+  // The error of a failed look-up has the code of the resolver in its cause
+  const code = codeOf(error) ?? codeOf((error as { cause?: unknown } | null | undefined)?.cause);
+  return typeof code === "string" && code !== "" ? code : "_OTHER";
+}
+
+/**
+ * The location of a redirect, or undefined. Node gives the bytes of a header as latin1 text, but a
+ * server writes raw characters as UTF-8. `fetch` decodes the header as UTF-8 too.
+ */
+function locationOf(response: IncomingMessage): string | undefined {
+  const { location } = response.headers;
+  return location === undefined ? undefined : Buffer.from(location, "latin1").toString("utf8");
+}
+
 /** The text of a header value: several values are joined with a comma. */
 export function headerText(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value.join(", ") : value;
@@ -301,16 +351,29 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
   let headers = { ...request.headers };
   const redirects: string[] = [];
   for (;;) {
-    // The look-up of the DNS has no signal: the stop of the scope ends the wait
-    const target = await untilStopped(
-      checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${url.href}`, { signal: scope.signal, remainingMs: scope.remainingMs }),
-      scope,
-    );
-    if (scope.reason !== undefined) throw scope.error();
-    let response: IncomingMessage;
+    // The span contains the look-up of the host
+    const spanned = { url, method, redirects: redirects.length, firstOrigin: url.origin === request.url.origin, from: spanStart() };
+    const startSpan = (): RequestSpan | undefined => (request.spans === false ? undefined : startRequestSpan(spanned));
+    let target: AllowedTarget;
     try {
-      response = await send({ url, method, headers, body, checks: request.checks }, target, scope);
+      // The look-up of the DNS has no signal: the stop of the scope ends the wait
+      target = await untilStopped(
+        checkHost(policy, url, path, redirects.length === 0 ? "the URL" : `the redirect to ${url.href}`, { signal: scope.signal, remainingMs: scope.remainingMs }),
+        scope,
+      );
+      if (scope.reason !== undefined) throw scope.error();
     } catch (error) {
+      // A host that the policy refuses is no request, so it has no span
+      if (!isHostNotAllowed(error)) startSpan()?.end(failureCode(error));
+      throw error;
+    }
+    let response: IncomingMessage;
+    const span = startSpan();
+    const sent = span === undefined ? headers : span.headers(headers);
+    try {
+      response = await send({ url, method, headers: sent, body, checks: request.checks }, target, scope);
+    } catch (error) {
+      span?.end(failureCode(scope.reason !== undefined ? scope.error() : error));
       if (scope.reason !== undefined) throw scope.error();
       const code = (error as NodeJS.ErrnoException | undefined)?.code;
       const reason = error instanceof Error ? error.message : String(error);
@@ -320,11 +383,16 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
     response.on("error", () => undefined);
     scope.touch();
     const status = response.statusCode ?? 0;
-    const location = headerText(response.headers.location);
+    span?.answered(status);
+    const location = locationOf(response);
     if (!isRedirect(status) || location === undefined || request.redirect === "manual") {
-      return { response, body: decodedBody(response, method), url: url.href, redirects, close: () => response.destroy() };
+      const withBody = request.spanEnd === "body";
+      // With `body`, only `readBody()` ends the span: a cut response closes before its reader gets the error
+      if (!withBody) span?.end();
+      return { response, body: decodedBody(response, method), url: url.href, redirects, noBody: hasNoBody(status, method), span: withBody ? span : undefined, close: () => response.destroy() };
     }
     response.destroy();
+    span?.end();
     if (request.redirect === "error") {
       throw new HttpError("REDIRECT", `${path.join(".")}: the response is a redirect (${status}) to ${location}, and the input has redirect: "error"`, status);
     }
@@ -355,14 +423,20 @@ export async function exchange(request: PreparedRequest, policy: HostPolicy, sco
   }
 }
 
-/** This function reads a whole body. More than `maxBytes` bytes throws `RESPONSE_TOO_LARGE`. */
-export async function readBody(body: Readable, maxBytes: number, scope: CallScope, response: IncomingMessage): Promise<Buffer> {
+/**
+ * This function reads the whole body of an exchange, and ends its client span. More than `maxBytes`
+ * bytes throws `RESPONSE_TOO_LARGE`.
+ */
+export async function readBody(opened: Exchange, maxBytes: number, scope: CallScope): Promise<Buffer> {
+  const { body, response } = opened;
   const declared = Number(response.headers["content-length"]);
   const encoded = response.headers["content-encoding"] !== undefined;
   const tooLarge = (): HttpError =>
     new HttpError("RESPONSE_TOO_LARGE", `${scope.path.join(".")}: the body of the response has more than ${maxBytes} bytes (maxResponseBytes)`, response.statusCode);
-  if (!encoded && Number.isFinite(declared) && declared > maxBytes) {
+  if (!opened.noBody && !encoded && Number.isFinite(declared) && declared > maxBytes) {
     body.destroy();
+    response.destroy();
+    opened.span?.end("RESPONSE_TOO_LARGE");
     throw tooLarge();
   }
   const chunks: Buffer[] = [];
@@ -376,11 +450,13 @@ export async function readBody(body: Readable, maxBytes: number, scope: CallScop
       scope.touch();
     }
   } catch (error) {
+    opened.span?.end(failureCode(scope.reason !== undefined ? scope.error() : error));
     if (scope.reason !== undefined) throw scope.error();
     if (error instanceof HttpError) throw error;
     const reason = error instanceof Error ? error.message : String(error);
     throw new HttpError("CONNECTION", `${scope.path.join(".")}: the body of the response failed: ${reason}`, response.statusCode, { cause: error });
   } finally {
+    opened.span?.end();
     body.destroy();
     response.destroy();
   }
@@ -396,9 +472,17 @@ export function responseHeaders(headers: IncomingHttpHeaders): Record<string, st
   return out;
 }
 
+/**
+ * The text of a body in UTF-8. A byte order mark at the start is removed, as `fetch` does: a parser of
+ * JSON refuses the mark.
+ */
+export function bodyText(body: Uint8Array): string {
+  return new TextDecoder().decode(body);
+}
+
 /** The first characters of a body, for a message. */
 export function excerpt(body: Buffer | string, length = 200): string {
-  const text = typeof body === "string" ? body : body.subarray(0, length * 4).toString("utf8");
+  const text = typeof body === "string" ? body : bodyText(body.subarray(0, length * 4));
   return text.length > length ? `${text.slice(0, length)}...` : text;
 }
 

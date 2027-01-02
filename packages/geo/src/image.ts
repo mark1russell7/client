@@ -3,9 +3,11 @@
  * The operation is `getSamples` of an `ImageServer`. The request builder and the extractor are pure functions.
  */
 
-import type { Exchange } from "polite-crawler/api";
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { isRecord } from "@mark1russell7/optional/read";
+import type { Exchange } from "polite-crawler/api";
 import { MAX_URL_LENGTH } from "./features.js";
+import { arcgisErrorText, checkPoint, numberIn } from "./service.js";
 
 /** The image service of the USGS 3DEP elevation: the best elevation at each point, in meters above the vertical datum NAVD88. */
 export const ELEVATION_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer";
@@ -67,13 +69,9 @@ export function imageSamplesExchange(points: readonly ImagePoint[], userAgent: s
   const serviceUrl = options.serviceUrl ?? ELEVATION_URL;
   if (!isArcgisImageUrl(serviceUrl)) throw new RangeError("The URL is not the URL of an ArcGIS image service (…/ImageServer)");
   if (points.length === 0) throw new RangeError("Give one point or more");
-  for (const { lon, lat } of points) {
-    if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
-      throw new RangeError("A point is not on the map: give a longitude from -180 to 180 and a latitude from -90 to 90");
-    }
-  }
+  for (const [index, { lon, lat }] of points.entries()) checkPoint(lat, lon, `Point ${index}`);
   const url = new URL(serviceUrl);
-  url.pathname = `${url.pathname.endsWith("/") ? url.pathname.slice(0, -1) : url.pathname}/getSamples`;
+  url.pathname = `${withoutEndSlash(url.pathname)}/getSamples`;
   const coordinates = points.map(({ lon, lat }) => `[${lon.toFixed(6)},${lat.toFixed(6)}]`).join(",");
   const params: Record<string, string> = {
     geometry: `{"points":[${coordinates}],"spatialReference":{"wkid":4326}}`,
@@ -96,32 +94,35 @@ export function imageSamplesExchange(points: readonly ImagePoint[], userAgent: s
   return { method: "GET", url: text, headers: { accept: "application/json", "user-agent": userAgent }, body: null };
 }
 
-/** This function gives the number in a field, or null when the field is empty, `NoData` or not a number. */
-function numberOf(field: unknown): number | null {
-  if (typeof field === "number") return Number.isFinite(field) ? field : null;
-  if (typeof field !== "string" || field.trim() === "") return null;
-  const value = Number(field);
-  return Number.isFinite(value) ? value : null;
+/**
+ * This function gives the number in a field, or null when the field is empty or `NoData`.
+ *
+ * @throws Error when the field has a different value, for example the list of an image with many bands.
+ */
+function sampleNumber(field: unknown, name: string): number | null {
+  const value = numberIn(field);
+  if (value !== undefined) return value;
+  const empty = field === undefined || field === null || (typeof field === "string" && /^\s*(?:nodata|nan)?\s*$/i.test(field)) || Number.isNaN(field);
+  if (!empty) throw new Error(`The answer of the image service has a ${name} that is not one number: ${String(JSON.stringify(field)).slice(0, 100)}`);
+  return null;
 }
 
 /**
  * This function gives the value of the image at each point of the request, in the order of the
  * points, from the answer of `imageSamplesExchange`. A point that the answer does not give has the value null.
  *
- * @throws Error when the answer is an ArcGIS error, or when it has no list of samples.
+ * @throws Error when the answer is an ArcGIS error, when it has no list of samples, or when a value is not one number.
  */
 export function imageSamples(answer: unknown, points: readonly ImagePoint[]): ImageSample[] {
-  if (isRecord(answer) && isRecord(answer["error"])) {
-    const error = answer["error"];
-    throw new Error(`The image service refused the request: ${String(error["code"] ?? "no code")} ${String(error["message"] ?? "").slice(0, 300)}`.trim());
-  }
+  const error = arcgisErrorText(answer);
+  if (error !== undefined) throw new Error(`The image service refused the request: ${error}`);
   if (!isRecord(answer) || !Array.isArray(answer["samples"])) throw new Error("The answer of the image service has no list of samples");
   const byLocation = new Map<number, { value: number | null; resolution: number | null }>();
   for (const sample of answer["samples"]) {
     if (!isRecord(sample)) throw new Error("The answer of the image service has a sample that is not an object");
     const id = sample["locationId"];
     // With returnFirstValueOnly, the service gives one sample for each point. Keep the first.
-    if (typeof id === "number" && Number.isInteger(id) && !byLocation.has(id)) byLocation.set(id, { value: numberOf(sample["value"]), resolution: numberOf(sample["resolution"]) });
+    if (typeof id === "number" && Number.isInteger(id) && !byLocation.has(id)) byLocation.set(id, { value: sampleNumber(sample["value"], "value"), resolution: sampleNumber(sample["resolution"], "resolution") });
   }
   return points.map(({ lon, lat }, index) => ({ lon, lat, value: byLocation.get(index)?.value ?? null, resolution: byLocation.get(index)?.resolution ?? null }));
 }

@@ -6,7 +6,7 @@
 
 import type { Point } from "./geo.js";
 
-/** The mean radius of the Earth, in kilometres (IUGG). The procedure `geo.distance` uses this radius. */
+/** The mean radius of the Earth (IUGG, 6371.0088 km), rounded to a whole kilometre. The procedure `geo.distance` uses this radius. */
 export const EARTH_RADIUS_KM = 6371;
 
 /**
@@ -16,7 +16,7 @@ export const EARTH_RADIUS_KM = 6371;
  *
  * @deprecated Use `distanceKm(a, b, EARTH_RADIUS_KM)` of `@mark1russell7/geo`. It gives the same value.
  * It also throws a `RangeError` for a latitude off the map or a value that is not finite.
- * That throw is a break, so this copy goes at the next MINOR of the client group.
+ * That throw is a break, so this copy goes in version 0.90.0.
  */
 export const greatCircleKm = (a: Point, b: Point): number => {
   const toRad = (deg: number): number => (deg * Math.PI) / 180;

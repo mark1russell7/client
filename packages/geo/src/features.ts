@@ -5,9 +5,11 @@
  * send the requests through `polite-crawler/api`.
  */
 
+import { withoutEndSlash } from "@mark1russell7/files/url-path";
 import { isRecord } from "@mark1russell7/optional/read";
 import { locatePoint, parseGeometry, rewind, type BBox, type Geometry, type MultiPolygon, type Polygon, type Position } from "@mark1russell7/geo";
 import type { Exchange } from "polite-crawler/api";
+import { arcgisErrorText } from "./service.js";
 
 /** The main public Overpass server. Its policy asks for a User-Agent and for moderate use. */
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
@@ -106,7 +108,8 @@ export function isOsmArea(tags: Readonly<Record<string, string>>): boolean {
   if (tags["area"] === "yes") return true;
   if (tags["area"] === "no") return false;
   for (const [key, value] of Object.entries(tags)) {
-    const rule = OSM_AREA_RULES[key];
+    // A tag key can be the name of a member of each object, for example `constructor`
+    const rule = Object.hasOwn(OSM_AREA_RULES, key) ? OSM_AREA_RULES[key] : undefined;
     if (rule === undefined || value === "no") continue;
     if (rule === "all") return true;
     if ("only" in rule ? rule.only.includes(value) : !rule.except.includes(value)) return true;
@@ -142,6 +145,7 @@ function checkBox(box: BBox): void {
  * with their geometry (`out geom`). A box that crosses the antimeridian gives two parts.
  *
  * @throws RangeError when there is no selector, when the box is not on the map, or when a key or a value has a control character.
+ * @throws RangeError when a selector has an empty list of values or of kinds. Give no list for each value or each kind.
  */
 export function overpassQuery(box: BBox, selectors: readonly OsmSelector[], timeoutSeconds = 60): string {
   if (selectors.length === 0) throw new RangeError("Give at least one selector");
@@ -151,6 +155,9 @@ export function overpassQuery(box: BBox, selectors: readonly OsmSelector[], time
   for (const part of bboxParts(box)) {
     const area = `(${qlNumber(part.south)},${qlNumber(part.west)},${qlNumber(part.north)},${qlNumber(part.east)})`;
     for (const selector of selectors) {
+      if (selector.values?.length === 0 || selector.kinds?.length === 0) {
+        throw new RangeError(`The selector of the key ${JSON.stringify(selector.key)} has an empty list of values or of kinds: give no list for each of them`);
+      }
       const values = [...new Set(selector.values ?? [])];
       const filter =
         values.length === 0
@@ -185,11 +192,11 @@ function tagsOf(element: Readonly<Record<string, unknown>>): Record<string, stri
   return tags;
 }
 
-/** This function gives the position of a point of Overpass, or undefined when it has no valid coordinates. */
+/** This function gives the position of a point of Overpass, or undefined when its coordinates are absent or not on the map. */
 function positionOf(point: unknown): Position | undefined {
   if (!isRecord(point)) return undefined;
   const { lat, lon } = point;
-  return typeof lat === "number" && typeof lon === "number" && Number.isFinite(lat) && Number.isFinite(lon) ? [lon, lat] : undefined;
+  return typeof lat === "number" && typeof lon === "number" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? [lon, lat] : undefined;
 }
 
 /** This function gives the line of a way of Overpass (`out geom`), or undefined when a point is absent. */
@@ -207,27 +214,105 @@ function lineOf(geometry: unknown): Position[] | undefined {
 const samePosition = (a: Position, b: Position): boolean => a[0] === b[0] && a[1] === b[1];
 const isClosed = (line: readonly Position[]): boolean => line.length >= 4 && samePosition(line[0]!, line[line.length - 1]!);
 
+/** This function gives the key of a position in a map. Two positions with the same key are at the same place. */
+const keyOf = (position: Position): string => `${position[0]},${position[1]}`;
+
 /**
- * This function joins the lines of the members of a relation into closed rings. Two lines join
- * where they have the same end point. It also counts the lines that make no closed ring.
+ * This function joins the lines of the members of a relation into closed rings. Two lines join where they have the same
+ * end point. It also counts the lines that make no closed ring. Lines that join but do not close count as one line.
+ *
+ * - A ring closes when the path comes again to an end point that it has. Thus two rings that touch at one point are two rings.
+ * - A path that cannot continue gives its last line back, and continues from the line before it.
  */
 export function joinRings(lines: readonly (readonly Position[])[]): { rings: Position[][]; open: number } {
-  const pending = lines.filter((line) => line.length >= 2).map((line) => [...line]);
+  const usable = lines.filter((line) => line.length >= 2);
+  const ends = new Map<string, number[]>();
+  usable.forEach((line, index) => {
+    for (const key of new Set([keyOf(line[0]!), keyOf(line[line.length - 1]!)])) {
+      const known = ends.get(key);
+      if (known === undefined) ends.set(key, [index]);
+      else known.push(index);
+    }
+  });
+  const used = new Set<number>();
+  // Each end point gives its lines in the input order. The place of an end point moves only forward, so the time is linear.
+  const places = new Map<string, number>();
+  const nextAt = (key: string): number | undefined => {
+    const known = ends.get(key) ?? [];
+    let place = places.get(key) ?? 0;
+    while (place < known.length && used.has(known[place]!)) place += 1;
+    places.set(key, place);
+    return known[place];
+  };
   const rings: Position[][] = [];
   let open = 0;
-  while (pending.length > 0) {
-    let ring = pending.shift()!;
-    while (!samePosition(ring[0]!, ring[ring.length - 1]!)) {
-      const end = ring[ring.length - 1]!;
-      const index = pending.findIndex((line) => samePosition(line[0]!, end) || samePosition(line[line.length - 1]!, end));
-      if (index < 0) break;
-      const next = pending.splice(index, 1)[0]!;
-      ring = ring.concat((samePosition(next[0]!, end) ? next : [...next].reverse()).slice(1));
+  for (let first = 0; first < usable.length; first += 1) {
+    if (used.has(first)) continue;
+    /** The lines of the path, each in the direction of the path, and the place of each start of a line in the path. */
+    const path: (readonly Position[])[] = [];
+    const starts = new Map<string, number>();
+    let end = keyOf(usable[first]![0]!);
+    let next: number | undefined = first;
+    let gaveBack = false;
+    for (;;) {
+      if (next === undefined) {
+        const last = path.pop();
+        if (last === undefined) break;
+        if (!gaveBack) open += 1;
+        gaveBack = true;
+        end = keyOf(last[0]!);
+        starts.delete(end);
+        if (path.length === 0) break;
+      } else {
+        used.add(next);
+        gaveBack = false;
+        const line: readonly Position[] = usable[next]!;
+        const forward = keyOf(line[0]!) === end ? line : [...line].reverse();
+        starts.set(end, path.length);
+        path.push(forward);
+        end = keyOf(forward[forward.length - 1]!);
+        const start = starts.get(end);
+        if (start !== undefined) {
+          const loop = path.splice(start);
+          for (const part of loop) starts.delete(keyOf(part[0]!));
+          const ring = loop.flatMap((part, index) => (index === 0 ? [...part] : part.slice(1)));
+          if (isClosed(ring)) rings.push(ring);
+          else open += 1;
+          if (path.length === 0) break;
+        }
+      }
+      next = nextAt(end);
     }
-    if (isClosed(ring)) rings.push(ring);
-    else open += 1;
   }
   return { rings, open };
+}
+
+/** This function gives a point in a closed ring: the middle of the first part of a line of latitude that is in the ring. */
+function innerPointOf(ring: readonly Position[]): Position {
+  const lats = [...new Set(ring.map((position) => position[1]!))].sort((a, b) => a - b);
+  const lat = lats.length < 2 ? lats[0]! : (lats[0]! + lats[1]!) / 2;
+  const crossings: number[] = [];
+  for (let index = 1; index < ring.length; index += 1) {
+    const [lonA, latA] = ring[index - 1] as [number, number];
+    const [lonB, latB] = ring[index] as [number, number];
+    if (latA > lat !== latB > lat) crossings.push(lonA + ((lat - latA) / (latB - latA)) * (lonB - lonA));
+  }
+  crossings.sort((a, b) => a - b);
+  return crossings.length < 2 ? ring[0]! : [(crossings[0]! + crossings[1]!) / 2, lat];
+}
+
+/**
+ * This function tells if an inner ring is in an outer ring. The first position of the inner ring that is not on the
+ * border of the outer ring decides. When each position is on the border, a point in the inner ring decides.
+ */
+function isRingInside(inner: readonly Position[], outer: readonly Position[]): boolean {
+  const polygon: Polygon = { type: "Polygon", coordinates: [outer] };
+  for (const [lon, lat] of inner) {
+    const location = locatePoint({ lat: lat!, lon: lon! }, polygon);
+    if (location !== "boundary") return location === "inside";
+  }
+  const [lon, lat] = innerPointOf(inner);
+  return locatePoint({ lat: lat!, lon: lon! }, polygon) !== "outside";
 }
 
 /** This function gives the area of a multipolygon relation, or a reason when it has none. */
@@ -250,8 +335,7 @@ function areaOf(members: readonly Readonly<Record<string, unknown>>[]): { geomet
   if (outer.rings.length === 0) return { notes: [...notes, "it has no closed outer ring"] };
   const polygons: Position[][][] = outer.rings.map((ring) => [ring]);
   for (const ring of inner.rings) {
-    const [lon, lat] = ring[0]!;
-    const home = polygons.find((polygon) => locatePoint({ lat: lat!, lon: lon! }, { type: "Polygon", coordinates: [polygon[0]!] }) !== "outside");
+    const home = polygons.find((polygon) => isRingInside(ring, polygon[0]!));
     if (home === undefined) notes.push("an inner ring is outside each outer ring");
     else home.push(ring);
   }
@@ -267,7 +351,7 @@ function geometryOf(
 ): { geometry?: Geometry; notes: string[] } {
   if (element["type"] === "node") {
     const position = positionOf(element);
-    return position === undefined ? { notes: ["it has no coordinates"] } : { geometry: { type: "Point", coordinates: position }, notes: [] };
+    return position === undefined ? { notes: ["it has no coordinates on the map"] } : { geometry: { type: "Point", coordinates: position }, notes: [] };
   }
   if (element["type"] === "way") {
     const line = lineOf(element["geometry"]);
@@ -294,7 +378,8 @@ export interface OsmFeaturesOptions {
  * This function gives the GeoJSON features of an Overpass answer in JSON (`[out:json]` and
  * `out geom`). A node gives a point. A way gives a line, or a polygon when it is a closed area. A
  * multipolygon or a boundary relation gives a polygon or a multipolygon, and another relation
- * gives the lines of its ways. Each element with no geometry goes to `skipped`, with its reason.
+ * gives the lines of its ways. Each element with no geometry goes to `skipped`, with its reason. An item that is not an
+ * element also goes there, with the id `element/<index>`.
  *
  * @throws Error when the answer is not an Overpass answer, or when it tells of a runtime error (for example a time-out).
  */
@@ -305,8 +390,11 @@ export function osmFeatures(answer: unknown, options: OsmFeaturesOptions = {}): 
   const isArea = options.isArea ?? isOsmArea;
   const features: OsmFeature[] = [];
   const skipped: SkippedElement[] = [];
-  for (const element of answer["elements"]) {
-    if (!isRecord(element)) continue;
+  for (const [index, element] of answer["elements"].entries()) {
+    if (!isRecord(element)) {
+      skipped.push({ id: `element/${index}`, reason: "it is not an element: the answer has a different value there" });
+      continue;
+    }
     const id = `${String(element["type"])}/${String(element["id"])}`;
     const tags = tagsOf(element);
     const { geometry, notes } = geometryOf(element, tags, isArea);
@@ -368,7 +456,7 @@ export function arcgisExchange(query: ArcgisQuery): Exchange {
   const { west, south, east, north } = query.bbox;
   // The path ends with the number of the layer and at most one "/" (isArcgisLayerUrl)
   const url = new URL(query.layerUrl);
-  url.pathname = `${url.pathname.endsWith("/") ? url.pathname.slice(0, -1) : url.pathname}/query`;
+  url.pathname = `${withoutEndSlash(url.pathname)}/query`;
   const params: Record<string, string> = {
     where: query.where ?? "1=1",
     geometry: `${west},${south},${east},${north}`,
@@ -424,10 +512,8 @@ function featuresOf(items: readonly unknown[]): ArcgisFeature[] {
  * @throws Error when the answer is an ArcGIS error, or when it is not a GeoJSON feature collection.
  */
 export function arcgisPage(answer: unknown): ArcgisPage {
-  if (isRecord(answer) && isRecord(answer["error"])) {
-    const error = answer["error"];
-    throw new Error(`The ArcGIS layer refused the query: ${String(error["code"] ?? "no code")} ${String(error["message"] ?? "").slice(0, 300)}`.trim());
-  }
+  const error = arcgisErrorText(answer);
+  if (error !== undefined) throw new Error(`The ArcGIS layer refused the query: ${error}`);
   if (!isFeatureCollection(answer)) throw new Error("The answer is not a GeoJSON feature collection");
   const features = featuresOf(answer.features);
   const more = answer["exceededTransferLimit"] === true || (isRecord(answer["properties"]) && answer["properties"]["exceededTransferLimit"] === true);

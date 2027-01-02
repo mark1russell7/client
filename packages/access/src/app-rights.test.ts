@@ -3,8 +3,10 @@
  * app does not need, or a right that the caller does not have. Their seeds come from `rigor-generators`.
  */
 
+import { readFileSync } from "node:fs";
 import { seedOf } from "@mark1russell7/rigor-generators";
 import { checkRelations, invariant } from "@mark1russell7/rigor-testkit/metamorphic";
+import { pathToKey } from "@procedures/client";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -150,11 +152,33 @@ describe("permitsProcedure and proceduresOfRights", () => {
   });
 });
 
+describe("the entry ./app-rights", () => {
+  it("has no import that runs, so a browser loads only the list and its functions", () => {
+    const source = readFileSync(new URL("app-rights.ts", import.meta.url), "utf8");
+    expect(source.match(/^import\s+(?!type\b).*$/gmu) ?? []).toEqual([]);
+    expect(source).not.toMatch(/\bimport\(|^export .* from /mu);
+  });
+
+  it("gives a path the name that the client gives it", () => {
+    const open = exposeOfRights(APP_RIGHTS);
+    const segment = fc.string({ unit: fc.constantFrom("a", ".", "%", "2", "E", "/"), minLength: 1, maxLength: 6 });
+    fc.assert(
+      fc.property(fc.array(segment, { minLength: 1, maxLength: 3 }), (path) => {
+        expect(open(path)).toBe(permitsProcedure(APP_RIGHTS, pathToKey(path)));
+      }),
+      params("path"),
+    );
+    for (const name of NAMES) expect(open(name.split("."))).toBe(permitsProcedure(APP_RIGHTS, pathToKey(name.split("."))));
+    // One part with a dot is another path than two parts, so it is not the procedure.
+    for (const name of NAMES) expect([name, open([name]), permitsProcedure(APP_RIGHTS, pathToKey([name]))]).toEqual([name, false, false]);
+  });
+});
+
 describe("refusalOfCall", () => {
   it("gives no reason for a call that the rights permit, and the right that a refused call needs", () => {
     expect(refusalOfCall(["workflows.read"], "workflows.list")).toBeUndefined();
-    expect(refusalOfCall(["workflows.read"], "workflows.remove")).toBe('"workflows.remove" needs the right "workflows.write", and the needs of the app do not have it.');
-    expect(refusalOfCall([], "datastore.rows")).toBe('"datastore.rows" needs the right "tables.read", and the needs of the app do not have it.');
+    expect(refusalOfCall(["workflows.read"], "workflows.remove")).toBe('"workflows.remove" needs the right "workflows.write", and this call does not have it.');
+    expect(refusalOfCall([], "datastore.rows")).toBe('"datastore.rows" needs the right "tables.read", and this call does not have it.');
   });
 
   it("refuses a procedure that no family has, also with each right", () => {

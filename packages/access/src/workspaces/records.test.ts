@@ -3,7 +3,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   homeOfScope,
+  modelProblems,
   personSubject,
+  RECORD_ID_MAX,
   RECORD_POLICY,
   recordAccess,
   recordGrantsOf,
@@ -256,5 +258,28 @@ describe("the record scopes by property", () => {
       }),
       seedOf,
     );
+  });
+});
+
+describe("the problems of a record grant in modelProblems", () => {
+  const good = { record: { kind: "table", id: "orders" }, home: BASE.workspaces[0]!.id, grantee: BASE.workspaces[1]!.id, access: ["read"], by: "ada", at: "2026-12-20T10:00:00Z" };
+  const of = (...grants: unknown[]) => modelProblems({ ...BASE, labels: { rules: [], fallback: "far" }, recordGrants: grants } as unknown as RecordGrantModel);
+
+  it("gives a line for each bad part", () => {
+    expect(of(good)).toEqual([]);
+    const cases: [object, string][] = [
+      [{ record: { kind: "box", id: "x" } }, 'the kind "box" is not'],
+      [{ record: { kind: "table", id: "a\nb" } }, "the id of a record is 1 to"],
+      [{ record: { kind: "table", id: "x".repeat(RECORD_ID_MAX + 1) } }, "the id of a record is 1 to"],
+      [{ home: "gone" }, '"gone" is not a workspace.'],
+      [{ grantee: "gone" }, '"gone" is not a workspace.'],
+      [{ grantee: good.home }, "the people of a workspace already read its records"],
+      [{ access: [] }, "give at least one access"],
+      [{ access: ["admin"] }, 'the access "admin" is not read or write.'],
+      [{ access: ["read", "read"] }, "an access is there two times."],
+      [{ at: "yesterday" }, 'give "at" as an ISO time in UTC.'],
+    ];
+    for (const [part, words] of cases) expect(of({ ...good, ...part })).toEqual([expect.stringContaining(words)]);
+    expect(of(good, good)).toEqual([expect.stringContaining("the grant is there two times")]);
   });
 });

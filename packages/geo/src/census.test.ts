@@ -47,8 +47,10 @@ describe("censusMatches", () => {
 
   it("gives no match for an address with no range, and skips a match with no correct point", () => {
     expect(censusMatches({ result: { addressMatches: [] } })).toEqual([]);
-    const bad = { result: { addressMatches: [{ coordinates: { x: "west", y: 44 } }, { coordinates: { x: -72, y: 95 } }, { coordinates: { x: -72, y: 44 } }] } };
+    const bad = { result: { addressMatches: [{ coordinates: { x: "west", y: 44 } }, { coordinates: { x: -72, y: 95 } }, { coordinates: { x: 181, y: 44 } }, { coordinates: { x: -72, y: 44 } }] } };
     expect(censusMatches(bad)).toEqual([{ lat: 44, lon: -72, matchedAddress: "", side: null, tigerLineId: null }]);
+    // An empty text is no coordinate. Number("") is 0, a point in the ocean
+    expect(censusMatches({ result: { addressMatches: [{ coordinates: { x: "", y: "" } }, { coordinates: { x: null, y: null } }] } })).toEqual([]);
   });
 
   it("fails for an answer that is not an answer of the geocoder", () => {

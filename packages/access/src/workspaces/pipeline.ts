@@ -18,8 +18,8 @@
  * The functions are pure. They name no app, no person and no workspace. The data comes from the caller.
  */
 
-import { canAccess, canFlow, readersOf, type FlowCheck } from "./checks.js";
-import { joinSides } from "./joins.js";
+import { canAccess, canFlow, newReaders, type FlowCheck } from "./checks.js";
+import { joinSides, secondJoins } from "./joins.js";
 import { ACCESS, ID_PATTERN, workspaceById, type Budget, type Grant, type GrantAccess, type Member, type Workspace, type WorkspaceModel } from "./model.js";
 
 /** One stage of a pipeline: a workspace. */
@@ -67,7 +67,7 @@ export const PIPELINE_PROBLEMS: readonly ["pipeline-id", "no-stage", "stage-twic
 ];
 
 /** The codes of the notes of a pipeline. A note is not a problem: it tells a person what to look at before a decision. */
-export const PIPELINE_NOTES: readonly ["widens", "via-wider", "back-move", "stage-alone"] = ["widens", "via-wider", "back-move", "stage-alone"];
+export const PIPELINE_NOTES: readonly ["widens", "via-wider", "back-move", "stage-alone", "move-parent"] = ["widens", "via-wider", "back-move", "stage-alone", "move-parent"];
 
 /** The code of one finding. */
 export type PipelineFindingCode = (typeof PIPELINE_PROBLEMS)[number] | (typeof PIPELINE_NOTES)[number];
@@ -120,6 +120,14 @@ export interface PipelinePlan {
   readonly workspaces: readonly Workspace[];
   /** A grant of a pair that the model has replaces that grant. It keeps each access of the old grant. */
   readonly grants: readonly Grant[];
+  /** Each workspace of the model that gets a parent, so that each set of sides keeps one top-level join. Absent: no workspace gets one. */
+  readonly parents?: readonly PipelinePlanParent[] | undefined;
+}
+
+/** One workspace of the model that gets a parent with a plan. */
+export interface PipelinePlanParent {
+  readonly workspace: string;
+  readonly parent: string;
 }
 
 /** This function gives the key of a move: `<from>><to>`. A pipeline has one move for each key. */
@@ -134,12 +142,6 @@ function stageOrder(pipeline: Pipeline): ReadonlyMap<string, number> {
     if (!order.has(stage.workspace)) order.set(stage.workspace, index);
   });
   return order;
-}
-
-/** This function gives the people who read `target` but not each label of `labels`. */
-function widensOf(model: WorkspaceModel, labels: readonly string[], target: string): readonly string[] {
-  const before = readersOf(model, labels);
-  return [...readersOf(model, [target])].filter((person) => !before.has(person));
 }
 
 /** This function tells if a move goes into an earlier stage. */
@@ -188,7 +190,7 @@ export function pipelineFindings(model: WorkspaceModel, pipeline: Pipeline): Pip
     if (stage.parent === stage.workspace || !order.has(stage.parent)) {
       problem("stage-parent", stage.workspace, `${name}: the parent "${stage.parent}" is not another stage of the pipeline. Add the parent stage, or remove the parent.`);
     } else if (workspace !== undefined && workspace.parent !== stage.parent) {
-      problem("stage-parent", stage.workspace, `${name}: the workspace has the parent "${workspace.parent ?? "none"}", not "${stage.parent}". Give the workspace the parent of the stage.`);
+      problem("stage-parent", stage.workspace, `${name}: the workspace has ${workspace.parent === undefined ? "no parent" : `the parent "${workspace.parent}"`}, not "${stage.parent}". Give the workspace the parent of the stage.`);
     }
   }
   const keys = new Set<string>();
@@ -224,6 +226,11 @@ export function pipelineFindings(model: WorkspaceModel, pipeline: Pipeline): Pip
       good = false;
     }
     if (!good) continue;
+    const parent = workspaceById(model, move.via)?.parent;
+    if (move.parent !== undefined && parent !== move.parent) {
+      const found = workspaceById(model, move.parent) === undefined ? `the parent "${move.parent}" is not a workspace of the model` : `the join "${move.via}" has ${parent === undefined ? "no parent" : `the parent "${parent}"`}, not "${move.parent}"`;
+      note("move-parent", key, `${name}: ${found}. Give the join the parent of the move, for example with the plan of the pipeline, or change the move.`);
+    }
     const need = needs.get(move.via) ?? new Set<string>();
     needs.set(move.via, need.add(move.from).add(move.to));
     const flow = canFlow(model, move.via, move.from, move.to);
@@ -231,7 +238,7 @@ export function pipelineFindings(model: WorkspaceModel, pipeline: Pipeline): Pip
       problem("no-flow", key, `${name}: the join "${move.via}" cannot move data from "${move.from}" into "${move.to}". ${flowWhy(flow)} Give the join a grant that reads the source and a grant that writes the target.`);
       continue;
     }
-    const widens = widensOf(model, [move.from], move.to);
+    const widens = newReaders(model, [move.from], move.to);
     if (widens.length > 0) note("widens", key, `${name}: it shows the data of "${move.from}" to ${widens.join(", ")}, who read "${move.to}" but not "${move.from}". Decide if they can read it.`);
     if (isBack(order, move)) note("back-move", key, `${name}: it goes back into an earlier stage. Keep it only for feedback, and give it its own join under the canonical join of the two stages.`);
   }
@@ -254,7 +261,7 @@ export function pipelineTable(model: WorkspaceModel, pipeline: Pipeline): Pipeli
   return pipeline.moves.map((move) => ({
     move,
     flow: canFlow(model, move.via, move.from, move.to),
-    widens: widensOf(model, [move.from], move.to),
+    widens: newReaders(model, [move.from], move.to),
     back: isBack(order, move),
   }));
 }
@@ -278,7 +285,7 @@ export function pipelineMove(model: WorkspaceModel, pipeline: Pipeline, from: st
   if (!flow.ok) return refuse(`The join "${via}" cannot move data from "${from}" into "${to}". ${flowWhy(flow)}`, via, flow);
   const unread = [...new Set(labels)].filter((label) => !canAccess(model, via, "read", label).ok);
   if (unread.length > 0) return refuse(`The join "${via}" does not read ${unread.join(", ")}, so it cannot read the record.`, via, flow);
-  return { ok: true, why: `The join "${via}" reads "${from}" and writes "${to}".`, via, flow, labels: [to], widens: widensOf(model, labels, to) };
+  return { ok: true, why: `The join "${via}" reads "${from}" and writes "${to}".`, via, flow, labels: [to], widens: newReaders(model, labels, to) };
 }
 
 /** The key of a grant pair. */
@@ -290,12 +297,16 @@ function pairKey(from: string, to: string): string {
  * This function gives what a model needs for a pipeline. It adds each stage and each join that is not a workspace.
  * It also gives each grant that a join needs.
  *
- * A join reads its source and writes its target. The parent of a join reads and writes the two stages.
- * The plan changes no workspace that the model has. A grant of the plan keeps each access of the grant of its pair.
+ * - A join reads its source and writes its target. The parent of a join reads and writes the two stages.
+ * - Each parent of a join also gets the access of the join, because a child reaches only what its parent reaches.
+ * - A join of the model with no parent gets the parent of its move. A second top-level join of the same sides gets the canonical join as its parent.
+ * - The plan changes no other field of a workspace of the model. A grant of the plan keeps each access of the grant of its pair.
  */
 export function pipelinePlan(model: WorkspaceModel, pipeline: Pipeline, options: PipelinePlanOptions): PipelinePlan {
   const budget = options.budget ?? { share: 0 };
   const added = new Map<string, Workspace>();
+  const parents = new Map<string, string>();
+  const parentOf = (id: string): string | undefined => parents.get(id) ?? added.get(id)?.parent ?? workspaceById(model, id)?.parent;
   const add = (id: string, title: string, parent: string | undefined): void => {
     if (workspaceById(model, id) !== undefined || added.has(id)) return;
     added.set(id, { id, title, members: [...options.members], budget, ...(parent === undefined ? {} : { parent }) });
@@ -305,39 +316,67 @@ export function pipelinePlan(model: WorkspaceModel, pipeline: Pipeline, options:
     if (move.parent !== undefined) add(move.parent, `${move.from} and ${move.to}`, undefined);
     add(move.via, move.title ?? `${move.from} to ${move.to}`, move.parent);
   }
+  const old = new Map(model.grants.map((grant) => [pairKey(grant.from, grant.to), grant] as const));
   const need = new Map<string, Map<string, Set<GrantAccess>>>();
+  /** This function asks for an access of `from`, and for the same access of each parent of it. */
   const want = (from: string, to: string, access: GrantAccess): void => {
-    if (from === to) return;
-    const targets = need.get(from) ?? new Map<string, Set<GrantAccess>>();
-    need.set(from, targets);
-    targets.set(to, (targets.get(to) ?? new Set<GrantAccess>()).add(access));
+    const seen = new Set<string>();
+    for (let at: string | undefined = from; at !== undefined && at !== to && !seen.has(at); at = parentOf(at)) {
+      seen.add(at);
+      const targets = need.get(at) ?? new Map<string, Set<GrantAccess>>();
+      need.set(at, targets);
+      targets.set(to, (targets.get(to) ?? new Set<GrantAccess>()).add(access));
+    }
+  };
+  /** This function gives a workspace with no parent a parent, and gives the parent each access of the workspace. */
+  const nest = (id: string, parent: string): void => {
+    const seen = new Set<string>();
+    for (let at: string | undefined = parent; at !== undefined && !seen.has(at); at = parentOf(at)) {
+      if (at === id) return;
+      seen.add(at);
+    }
+    const space = added.get(id);
+    if (space !== undefined) added.set(id, { ...space, parent });
+    else parents.set(id, parent);
+    for (const grant of model.grants) if (grant.from === id) for (const access of grant.access) want(parent, grant.to, access);
+    for (const [to, wanted] of need.get(id) ?? []) for (const access of wanted) want(parent, to, access);
   };
   for (const move of pipeline.moves) {
     want(move.via, move.from, "read");
     want(move.via, move.to, "write");
     if (move.parent === undefined) continue;
     for (const side of [move.from, move.to]) for (const access of ACCESS) want(move.parent, side, access);
+    if (parentOf(move.via) === undefined) nest(move.via, move.parent);
   }
-  const grants: Grant[] = [];
-  for (const [from, targets] of need) {
-    for (const [to, wanted] of targets) {
-      const old = model.grants.find((grant) => grant.from === from && grant.to === to);
-      if (old !== undefined && [...wanted].every((access) => old.access.includes(access))) continue;
-      const access = ACCESS.filter((item) => wanted.has(item) || (old?.access.includes(item) ?? false));
-      grants.push({ from, to, access, why: old?.why ?? `The moves of the pipeline "${pipeline.id}" through "${from}".` });
+  const planOf = (): PipelinePlan => {
+    const grants: Grant[] = [];
+    for (const [from, targets] of need) {
+      for (const [to, wanted] of targets) {
+        const have = old.get(pairKey(from, to));
+        if (have !== undefined && [...wanted].every((access) => have.access.includes(access))) continue;
+        const access = ACCESS.filter((item) => wanted.has(item) || (have?.access.includes(item) ?? false));
+        grants.push({ from, to, access, why: have?.why ?? `The moves of the pipeline "${pipeline.id}" through "${from}".` });
+      }
     }
+    return { workspaces: [...added.values()], grants, ...(parents.size > 0 ? { parents: [...parents].map(([workspace, parent]) => ({ workspace, parent })) } : {}) };
+  };
+  // A new access can give a workspace the sides of another top-level join. Each turn nests such joins, so the turns end
+  for (let plan = planOf(); ; plan = planOf()) {
+    const second = secondJoins(withPipelinePlan(model, plan));
+    if (second.size === 0) return plan;
+    for (const [id, canonical] of second) nest(id, canonical);
   }
-  return { workspaces: [...added.values()], grants };
 }
 
-/** This function gives a copy of the model with a plan: the new workspaces after the others, and each grant of the plan. */
+/** This function gives a copy of the model with a plan: the new workspaces after the others, each grant and each parent of the plan. */
 export function withPipelinePlan(model: WorkspaceModel, plan: PipelinePlan): WorkspaceModel {
   const ids = new Set(model.workspaces.map((workspace) => workspace.id));
   const planned = new Map(plan.grants.map((grant) => [pairKey(grant.from, grant.to), grant] as const));
+  const parents = new Map((plan.parents ?? []).map(({ workspace, parent }) => [workspace, parent] as const));
   const kept = new Set(model.grants.map((grant) => pairKey(grant.from, grant.to)));
   return {
     ...model,
-    workspaces: [...model.workspaces, ...plan.workspaces.filter((workspace) => !ids.has(workspace.id))],
+    workspaces: [...model.workspaces.map((workspace) => (parents.has(workspace.id) ? { ...workspace, parent: parents.get(workspace.id) } : workspace)), ...plan.workspaces.filter((workspace) => !ids.has(workspace.id))],
     grants: [...model.grants.map((grant) => planned.get(pairKey(grant.from, grant.to)) ?? grant), ...plan.grants.filter((grant) => !kept.has(pairKey(grant.from, grant.to)))],
   };
 }

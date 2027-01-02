@@ -102,8 +102,15 @@ export function roleGives(model: WorkspaceModel, id: string, workspace: string, 
   return implications.implied(roleRights(model, id, workspace)).has(right);
 }
 
+/** This function gives each value that is there more than one time, once, in the order of the second place. */
 function twice(values: readonly string[]): string[] {
-  return [...new Set(values.filter((value, index) => values.indexOf(value) !== index))];
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const value of values) {
+    if (seen.has(value)) repeated.add(value);
+    seen.add(value);
+  }
+  return [...repeated];
 }
 
 /**
@@ -115,11 +122,12 @@ function twice(values: readonly string[]): string[] {
  */
 export function roleProblems(model: WorkspaceModel): string[] {
   const problems: string[] = [];
-  const own = model.memberRoles ?? [];
+  const custom = model.memberRoles ?? [];
   const roles = rolesOf(model);
-  const workspaces = [...new Set(model.workspaces.map((workspace) => workspace.id))];
+  const workspaces = new Set(model.workspaces.map((workspace) => workspace.id));
+  const placesOf = (role: Role): ReadonlySet<string> => (role.workspaces === undefined ? workspaces : new Set(role.workspaces));
   const seen = new Set<string>();
-  for (const role of own) {
+  for (const role of custom) {
     const name = `role "${role.id}"`;
     if (!ID_PATTERN.test(role.id)) problems.push(`${name}: the id must be small letters, digits and "-", 1 to 40 characters.`);
     if ((MEMBER_ROLES as readonly string[]).includes(role.id)) problems.push(`${name}: the role is built in, and a model cannot change it. Give your role another id.`);
@@ -132,16 +140,18 @@ export function roleProblems(model: WorkspaceModel): string[] {
     for (const right of twice(role.rights)) problems.push(`${name}: the right "${right}" is there two times.`);
     for (const id of twice(includes)) problems.push(`${name}: it includes "${id}" two times.`);
     if (role.workspaces?.length === 0) problems.push(`${name}: it applies in no workspace. Name a workspace, or remove "workspaces" to apply it in each one.`);
-    for (const id of role.workspaces ?? []) if (!workspaces.includes(id)) problems.push(`${name}: "${id}" is not a workspace.`);
+    for (const id of role.workspaces ?? []) if (!workspaces.has(id)) problems.push(`${name}: "${id}" is not a workspace.`);
     for (const id of twice(role.workspaces ?? [])) problems.push(`${name}: the workspace "${id}" is there two times.`);
-    const places = workspaces.filter((id) => roleApplies(role, id));
+    const own = placesOf(role);
+    const places = [...workspaces].filter((id) => own.has(id));
     for (const id of new Set(includes)) {
       const part = roles.get(id);
       if (part === undefined) {
         problems.push(`${name}: the included role "${id}" is not a role. Add the role, or remove the inclusion.`);
         continue;
       }
-      const missing = places.filter((place) => !roleApplies(part, place));
+      const reached = placesOf(part);
+      const missing = places.filter((place) => !reached.has(place));
       if (missing.length > 0) problems.push(`${name}: the included role "${id}" does not apply in ${missing.join(", ")}. Apply "${id}" there, or name fewer workspaces in "${role.id}".`);
     }
   }

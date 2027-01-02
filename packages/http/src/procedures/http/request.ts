@@ -6,7 +6,7 @@
  */
 
 import { HttpError } from "../../errors.js";
-import { DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, exchange, isOk, prepare, readBody, responseHeaders, type HttpSettings } from "../../exchange.js";
+import { bodyText, DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, exchange, isOk, prepare, readBody, responseHeaders, type HttpSettings } from "../../exchange.js";
 import { CallScope, type ScopeContext } from "../../scope.js";
 import type { HttpRequestInput, HttpRequestOutput } from "../../types.js";
 
@@ -25,7 +25,7 @@ function bodyOf(input: HttpRequestInput): { body: Buffer; type: string } | undef
 /** The body of the response in the form of `responseType`. */
 function decode(bytes: Buffer, responseType: HttpRequestInput["responseType"], status: number): unknown {
   if (responseType === "bytes") return bytes.toString("base64");
-  const text = bytes.toString("utf8");
+  const text = bodyText(bytes);
   if (responseType !== "json") return text;
   if (text.trim() === "") return null;
   try {
@@ -50,9 +50,9 @@ export async function httpRequest(input: HttpRequestInput, ctx: ScopeContext = {
   const prepared = prepare({ ...input, method }, PATH, settings, { headers, body: body?.body });
   const scope = new CallScope(PATH, ctx, { timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS });
   try {
-    const opened = await exchange(prepared, settings.policy, scope);
+    const opened = await exchange({ ...prepared, spanEnd: "body" }, settings.policy, scope);
     const limit = Math.min(input.maxResponseBytes ?? settings.maxResponseBytes, settings.maxResponseBytes);
-    const bytes = await readBody(opened.body, limit, scope, opened.response);
+    const bytes = await readBody(opened, limit, scope);
     const status = opened.response.statusCode ?? 0;
     return {
       status,

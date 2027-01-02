@@ -176,6 +176,16 @@ describe("the guard of the writes from the access lists (CLI-41)", () => {
     }
   });
 
+  it("refuses a write on a stored document with no scope, and a write that takes the scope away", async () => {
+    // Mark owns the board. The stored note n4 has no scope, and the new value of n1 has none
+    for (const [id, value] of [["n4", { _scope: "board:b1", by: "u_mark" }], ["n1", { by: "u_mark" }]] as const) {
+      const { run, storage } = host();
+      const before = structuredClone(storage.data.get(id));
+      expect((await errorOf(run("set", { id, value }, mark))).reason).toBe("write-not-allowed");
+      expect(storage.data.get(id)).toEqual(before);
+    }
+  });
+
   it("needs the right on the two scopes for a move", async () => {
     const { run, storage } = host();
     storage.data.set("m1", { _scope: "board:other", by: "u_ana" });

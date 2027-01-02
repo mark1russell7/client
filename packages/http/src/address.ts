@@ -5,6 +5,9 @@
  * name. The HTTP procedures refuse each other address by default: loopback, private, link-local,
  * shared (CGNAT), multicast, documentation, benchmarking and reserved addresses. An IPv6 address
  * that holds an IPv4 address (IPv4-mapped, NAT64, 6to4) has the class of the IPv4 address.
+ *
+ * This module is a copy for now. A shared package for network addresses is planned, and it has no
+ * release. The module goes away when that package has one.
  */
 
 import { isIP } from "node:net";

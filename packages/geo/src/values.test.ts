@@ -80,6 +80,14 @@ describe("geo.lineReference", () => {
     expect(await call("lineReference", { line })).toEqual({ lengthMeters: home.lineReference(line).lengthMeters, nearest: [], points: [] });
     await expect(call("lineReference", { line: [line[0]] })).rejects.toThrow();
   });
+
+  it("refuses a list over the limit, and a line with more work than one call can do", async () => {
+    const along = (count: number): home.Position[] => Array.from({ length: count }, (_, index) => [index / 1_000, 42]);
+    const queries = (count: number): { alongMeters: number }[] => Array.from({ length: count }, () => ({ alongMeters: 1 }));
+    await expect(call("lineReference", { line: along(100_001) })).rejects.toThrow(/100000/);
+    await expect(call("lineReference", { line, pointsAt: queries(100_001) })).rejects.toThrow(/100000/);
+    await expect(call("lineReference", { line: along(20_001), pointsAt: queries(1_000) })).rejects.toThrow(/give fewer queries/);
+  });
 });
 
 describe("the hand-written forms in the modules and the manifest", () => {

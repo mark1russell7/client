@@ -250,6 +250,8 @@ export type HttpMethod = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | 
 export interface HttpModuleOptions extends HostPolicyOptions {
     readonly maxRequestBytes?: number | undefined;
     readonly maxResponseBytes?: number | undefined;
+    readonly maxItemBytes?: number | undefined;
+    readonly requestSpans?: boolean | undefined;
 }
 
 ### .#HttpNdjsonInput
@@ -290,6 +292,8 @@ export interface HttpSettings {
     readonly policy: HostPolicy;
     readonly maxRequestBytes: number;
     readonly maxResponseBytes: number;
+    readonly maxItemBytes?: number | undefined;
+    readonly requestSpans?: boolean | undefined;
 }
 
 ### .#HttpSseInput

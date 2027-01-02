@@ -4,11 +4,10 @@
  * Give the soil at a point, from the USDA NRCS Soil Data Access service (SSURGO)
  */
 
+import { DEFAULT_TIMEOUT_MS } from "../../defaults.js";
 import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import { SSURGO_ATTRIBUTION, soilComponents, soilExchange } from "../../soil.js";
 import type { GeoSoilAtPointInput, GeoSoilAtPointOutput } from "../../types.js";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * This function gives the major components of the map unit at a point, with their septic rating,

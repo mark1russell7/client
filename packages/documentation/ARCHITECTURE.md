@@ -117,7 +117,7 @@ A registry often has `shell.*`, which starts any program. These rules protect it
 
 ## Invariants
 
-These rules are true for each change of the stack (roadmap CLI-82). Each invariant has a rule, the reason for the rule and its guard. The guard is the CI step or the script that enforces the rule. "Review rule" tells that no check enforces it yet, and the review of the pull request examines it. "Planned" names the roadmap item of the check that comes.
+These rules are true for each change of the stack (roadmap CLI-82). Each invariant has a rule, the reason for the rule and its guard. The guard is the CI step or the script that enforces the rule. Where no check enforces a part of the rule, the guard names that part, and the review of the pull request examines it. "Planned" names the roadmap item of the check that comes.
 
 The checks of CLI-83 to CLI-86 link to these headings. Do not change the number or the name of an invariant. Add a new invariant with the next number.
 
@@ -127,7 +127,7 @@ The CI names below are the jobs and the steps of `.github/workflows/ci.yml`.
 
 - **Rule.** Each service starts under `run()` of `@mark1russell7/service` (repository `systems`). Each app talks to a `ProcedureServer` of this repository. An app keeps no server and no socket of its own.
 - **Reason.** One runner gives each host the same start, health checks and stop. One server gives each app the same rights, limits and wire format.
-- **Guard.** Review rule. The CI step "Stop a host with SIGTERM in a stream" tests that the hosts of this repository stop under `run()`. Planned: a check of the app repositories.
+- **Guard.** The rule `one-server` of `@mark1russell7/conventions`, in the CI step "Check the conventions". It finds an app with a server framework, a request handler or a signal listener of its own. Until 2027-01-26 a finding is a warning, and after that day it is a failure. An app repository has the same rule in its own check. The CI step "Stop a host with SIGTERM in a stream" tests that the hosts of this repository stop under `run()`.
 
 ### I2. One way to define procedures and collections
 
@@ -212,13 +212,13 @@ The CI names below are the jobs and the steps of `.github/workflows/ci.yml`.
 
 - **Rule.** Each change to a published package has a changeset. Before 1.0.0, a break or a changed default raises the MINOR, and its changeset has a migration section that names the consumers ([decision D13](./SERVER-LAYERS.md#releases-of-the-server-stack)). A feature or a fix raises the PATCH.
 - **Reason.** A consumer can then read the version and the migration steps of each release.
-- **Guard.** Review rule. Planned: a changeset check in the template. The prose of the documents and the doc comments obeys ASD-STE100: `pnpm lint:ste`, in the CI job "CI".
+- **Guard.** The job `changesets` of the shared CI, in the CI job "CI". It fails for a pull request that changes a published package and has no changeset. A review examines the size of the version step and the migration section. The prose of the documents and the doc comments obeys ASD-STE100: `pnpm lint:ste`, in the CI job "CI".
 
 ### I12. Privacy
 
 - **Rule.** No code of a private app goes into this repository. No file has a path of a local computer or the user name of a computer.
 - **Reason.** This repository is public.
-- **Guard.** Review rule.
+- **Guard.** The rule `no-local-paths` of `@mark1russell7/conventions`, in the CI step "Check the conventions". It fails for a file, a commit message or a pull request text with the home folder of a user. Only a review examines the other part. No code of a private app comes in, and no text has a user name outside such a path.
 
 ## Where to read next
 

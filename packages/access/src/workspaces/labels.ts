@@ -10,11 +10,11 @@
  * - Each label tells how it was found (`by`) and why, so a page can show it and a member can correct it.
  */
 
-import { globToRegExp } from "@mark1russell7/files/glob";
-import { workspaceById, type LabelRule, type RulePattern, type WorkspaceModel } from "./model.js";
+import { workspaceById, type WorkspaceModel } from "./model.js";
+import { ruleMatches, type Subject } from "./patterns.js";
 
-/** The attributes of a record that the rules read, for example `{ type: "folder", folder: "kit", role: "kit-review" }`. */
-export type Subject = Readonly<Record<string, string | undefined>>;
+export { ruleMatches, valueMatches } from "./patterns.js";
+export type { Subject } from "./patterns.js";
 
 /** How a label was found. */
 export type LabelSource = "explicit" | "rule" | "parent" | "fallback";
@@ -35,30 +35,9 @@ export interface LabelOptions {
   readonly parent?: Label | undefined;
 }
 
-const cache = new Map<string, RegExp>();
-
-/** This function gives the test of one glob: `*` matches each text. The case of the letters does not count. */
-function globTest(pattern: string): RegExp {
-  const key = pattern.trim().toLowerCase();
-  let regex = cache.get(key);
-  if (regex === undefined) {
-    // An attribute is one segment: a "/" in a value is a normal character for the rule.
-    regex = globToRegExp(key.replaceAll("/", "\u0000"));
-    cache.set(key, regex);
-  }
-  return regex;
-}
-
-/** This function tells if one value matches a pattern of a rule. A missing value matches no pattern. */
-export function valueMatches(value: string | undefined, pattern: RulePattern): boolean {
-  if (value === undefined) return false;
-  const key = value.trim().toLowerCase().replaceAll("/", "\u0000");
-  return (typeof pattern === "string" ? [pattern] : pattern).some((item) => globTest(item).test(key));
-}
-
-/** This function tells if each pattern of a rule matches the attributes of a subject. */
-export function ruleMatches(rule: LabelRule, subject: Subject): boolean {
-  return Object.entries(rule.when).every(([key, pattern]) => valueMatches(subject[key], pattern));
+/** This function gives a damaged label of a record as words. It does not throw. */
+function explicitWords(explicit: unknown): string {
+  return typeof explicit === "string" || typeof explicit === "number" || typeof explicit === "boolean" ? `"${String(explicit)}"` : "a value that is not a text";
 }
 
 /** This function gives the label of a record with the attributes `subject`. */
@@ -66,7 +45,7 @@ export function labelOf(model: WorkspaceModel, subject: Subject, options: LabelO
   const { explicit, parent } = options;
   if (explicit !== undefined && explicit !== null && explicit !== "") {
     if (typeof explicit === "string" && workspaceById(model, explicit) !== undefined) return { workspace: explicit, by: "explicit", why: "The record names its workspace." };
-    return { workspace: model.labels.fallback, by: "fallback", why: `The record names "${String(explicit)}", which is not a workspace. It goes to the fallback until a member corrects it.` };
+    return { workspace: model.labels.fallback, by: "fallback", why: `The record names ${explicitWords(explicit)}, which is not a workspace. It goes to the fallback until a member corrects it.` };
   }
   const index = model.labels.rules.findIndex((rule) => ruleMatches(rule, subject));
   const rule = model.labels.rules[index];
@@ -83,7 +62,8 @@ export interface LabelCounts {
 
 /** This function counts labels, for a snapshot that a gate compares from one change to the next. */
 export function countLabels(labels: Iterable<Label>): LabelCounts {
-  const byWorkspace: Record<string, number> = {};
+  // No prototype: a workspace with the id `constructor` starts at no count
+  const byWorkspace: Record<string, number> = Object.create(null) as Record<string, number>;
   const bySource: Record<LabelSource, number> = { explicit: 0, rule: 0, parent: 0, fallback: 0 };
   for (const label of labels) {
     byWorkspace[label.workspace] = (byWorkspace[label.workspace] ?? 0) + 1;

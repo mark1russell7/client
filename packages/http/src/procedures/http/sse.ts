@@ -12,7 +12,7 @@
  */
 
 import { HttpError } from "../../errors.js";
-import { DEFAULT_ITEM_BYTES, DEFAULT_SETTINGS, exchange, headerText, isOk, prepareStream, statusError, touching, type Exchange, type HttpSettings } from "../../exchange.js";
+import { DEFAULT_SETTINGS, exchange, headerText, isOk, itemLimit, prepareStream, statusError, touching, type Exchange, type HttpSettings } from "../../exchange.js";
 import { sseEvents } from "../../parsers.js";
 import { CallScope, type ScopeContext } from "../../scope.js";
 import type { HttpSseInput, HttpSseOutput } from "../../types.js";
@@ -62,5 +62,5 @@ export async function httpSse(input: HttpSseInput, ctx: ScopeContext = {}, setti
   }
   // The idle time starts again when the reader asks for the first event
   scope.pause();
-  return events(opened, scope, input.maxEventBytes ?? DEFAULT_ITEM_BYTES);
+  return events(opened, scope, itemLimit(input.maxEventBytes, settings));
 }

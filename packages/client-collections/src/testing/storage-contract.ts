@@ -1,9 +1,9 @@
 /**
  * The contract of `CollectionStorage` as one test suite (finding of roadmap R45).
  *
- * Each storage package runs the suite with a factory of its storage: `InMemoryStorage` in this
- * package, `ApiStorage` and `HybridStorage` in `@procedures/store`, and `SqliteStorage` in
- * `@procedures/sqlite`. Before, each package copied the cases of `InMemoryStorage`.
+ * Each package with a storage runs the suite with a factory of it. The packages are this one,
+ * `@procedures/store`, `@procedures/sqlite`, `@procedures/mongo`, `@procedures/signaldb` and
+ * `@procedures/datastore`.
  *
  * The suite is in the test-only entry `@procedures/collections/testing`. It imports no test
  * framework: the caller gives `describe` and `it`, and the checks throw the `AssertionError` of
@@ -25,7 +25,10 @@
  * entries of the storage: the reference of the query language. Without a policy, `$regex` is off.
  * With `createWithQueryPolicy`, the suite also tests the opt-in of `$regex` and each limit of a
  * policy. `observe()` gives one batch for each write that changes the storage. `patch()` changes
- * an item in one step, in each of its two forms. A storage without them skips their cases.
+ * an item in one step, in each of its two forms.
+ *
+ * The list of the cases is the same for each storage. A case skips itself with a note when the storage
+ * has no such optional method, or when the caller gives no such factory.
  *
  * The preconditions of the writes (roadmap CLI-16): a storage of `create()` cannot test an
  * expected version, so it rejects such a write and changes nothing. With `createWithVersions`, the
@@ -36,6 +39,7 @@
 import type { CollectionStorage, StorageChangeBatch, StorageChanges } from "../storage/interface.js";
 import {
   QUERY_OPERATORS,
+  patchProblems,
   queryEntries,
   versionConflictsOf,
   type StorageQueryOptions,
@@ -94,6 +98,12 @@ export interface CollectionStorageContractOptions {
    * the writes (roadmap CLI-16). `versionOf` is `contractVersionOf`.
    */
   createWithVersions?: ((versionOf: (item: ContractItem) => string | undefined) => ContractStorage | Promise<ContractStorage>) | undefined;
+  /**
+   * This function makes a new, empty storage that gives the error of an observer to `onError`. With
+   * it, the suite tests that an observer that fails changes no write. A storage whose handler is not
+   * an option does not give it: its error is an error outside the case.
+   */
+  createWithObserverErrors?: ((onError: (error: unknown) => void) => ContractStorage | Promise<ContractStorage>) | undefined;
 }
 
 /** The context that a test framework gives to a case. Vitest gives `skip`. */
@@ -136,8 +146,11 @@ function changesOf(storage: ContractStorage): (since?: string) => Promise<Storag
   return (since) => storage.getChangesSince!(since);
 }
 
-/** The optional methods of a storage. */
-type OptionalMethod = "getEntries" | "getIds" | "getChangesSince" | "flush" | "getMetadata" | "query" | "observe" | "patch";
+/** The optional methods of a storage, from the interface itself. */
+type OptionalMethod = { [Name in keyof ContractStorage]-?: undefined extends ContractStorage[Name] ? Name : never }[keyof ContractStorage];
+
+/** The optional factories of the suite. */
+type OptionalFactory = Exclude<keyof CollectionStorageContractOptions, "create">;
 
 /** This function skips a case for a storage without an optional method, and gives true. */
 function lacks(storage: ContractStorage, method: OptionalMethod, context: ContractTestContext | undefined): boolean {
@@ -146,8 +159,44 @@ function lacks(storage: ContractStorage, method: OptionalMethod, context: Contra
   return true;
 }
 
+/** This function skips a case for a caller without an optional factory, and gives undefined. */
+function factoryOf<Name extends OptionalFactory>(
+  options: CollectionStorageContractOptions,
+  name: Name,
+  context: ContractTestContext | undefined,
+): NonNullable<CollectionStorageContractOptions[Name]> | undefined {
+  const factory = options[name];
+  if (factory === undefined) context?.skip?.(`The caller gives no ${name}()`);
+  return factory as NonNullable<CollectionStorageContractOptions[Name]> | undefined;
+}
+
+/** The code of the error of a server for an input that it refuses. An error on the wire loses its class. */
+const REFUSAL_CODE = "VALIDATION_ERROR";
+
+/** This function checks that a storage refuses an input: with a `TypeError`, or with the error of its server. */
+async function refuses(start: () => Promise<unknown>, what: string): Promise<void> {
+  const error = await rejects(start, what);
+  const code = (error as { code?: unknown } | null)?.code;
+  assert.ok(
+    error instanceof TypeError || code === REFUSAL_CODE,
+    `${what}: it must reject with a TypeError, or with the code ${REFUSAL_CODE}, not ${show(error instanceof Error ? `${error.name}: ${error.message}` : error)}`,
+  );
+}
+
 /** A storage of JSON values, for the cases of the query language. */
 type JsonStorage = CollectionStorage<unknown>;
+
+/**
+ * This function checks that `patch()` refuses each patch. A patch that is wrong for each item is a
+ * refused input. A patch that is wrong only for this item has no agreed code on the wire: a server
+ * gives the code of a failed handler. So there the check takes each error.
+ */
+async function refusesPatches(storage: JsonStorage, id: string, wrong: ReadonlyArray<readonly [what: string, fields: unknown]>): Promise<void> {
+  for (const [what, fields] of wrong) {
+    const check = patchProblems(fields).length > 0 ? refuses : rejects;
+    await check(() => storage.patch!(id, fields as never), `patch() with ${what}`);
+  }
+}
 
 /** The documents of the cases of the query language, in the order of the entries. */
 const DOCUMENTS: ReadonlyArray<[string, unknown]> = [
@@ -311,9 +360,11 @@ function seeded(seed: number): (below: number) => number {
 }
 
 /**
- * This function gives the cases of the contract for a storage. Each case makes its own storage
- * with `options.create`. A case for an optional method (`getEntries`, `getIds`, `getChangesSince`,
- * `flush`, `getMetadata`) skips a storage without the method.
+ * This function gives the cases of the contract for a storage. Each case makes its own storage with
+ * `options.create`, or with the optional factory that it tests. The names of the cases are the same
+ * for each storage. A case for an optional method of `CollectionStorage` skips a storage without the
+ * method. A case for an optional factory skips when the caller does not give the factory. Each
+ * skip has a note with the name of the method or of the factory.
  */
 export function collectionStorageContract(options: CollectionStorageContractOptions): ContractCase[] {
   const create = (): ContractStorage | Promise<ContractStorage> => options.create();
@@ -659,26 +710,25 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
     }),
   );
 
-  if (options.createWithMaxTombstones) {
-    const withLimit = options.createWithMaxTombstones;
-    add("getChangesSince() gives every item for a version older than the deletes that the log dropped", (context) =>
-      withStorage(() => withLimit(2), async (storage) => {
-        if (lacks(storage, "getChangesSince", context)) return;
-        const changes = changesOf(storage);
-        await storage.setBatch([["a", item("a", 1)], ["b", item("b", 2)], ["c", item("c", 3)], ["d", item("d", 4)]]);
-        const start = await changes();
-        // Two deletes fit in the log
-        await storage.deleteBatch(["a", "b"]);
-        const two = await changes(start.version);
-        assert.deepStrictEqual({ full: two.full, changed: two.changed, deleted: two.deleted }, { full: false, changed: [], deleted: ["a", "b"] }, "two deletes in a log of two");
-        // The third delete drops the oldest one: the start version gives all items now
-        await storage.delete("c");
-        const after = await changes(start.version);
-        assert.deepStrictEqual({ full: after.full, changed: after.changed, deleted: after.deleted }, { full: true, changed: [["d", item("d", 4)]], deleted: [] }, "a version older than a dropped delete");
-        assert.deepStrictEqual((await changes(after.version)).full, false, "a version after the dropped deletes still gives a delta");
-      }),
-    );
-  }
+  add("getChangesSince() gives every item for a version older than the deletes that the log dropped", async (context) => {
+    const withLimit = factoryOf(options, "createWithMaxTombstones", context);
+    if (!withLimit) return;
+    await withStorage(() => withLimit(2), async (storage) => {
+      if (lacks(storage, "getChangesSince", context)) return;
+      const changes = changesOf(storage);
+      await storage.setBatch([["a", item("a", 1)], ["b", item("b", 2)], ["c", item("c", 3)], ["d", item("d", 4)]]);
+      const start = await changes();
+      // Two deletes fit in the log
+      await storage.deleteBatch(["a", "b"]);
+      const two = await changes(start.version);
+      assert.deepStrictEqual({ full: two.full, changed: two.changed, deleted: two.deleted }, { full: false, changed: [], deleted: ["a", "b"] }, "two deletes in a log of two");
+      // The third delete drops the oldest one: the start version gives all items now
+      await storage.delete("c");
+      const after = await changes(start.version);
+      assert.deepStrictEqual({ full: after.full, changed: after.changed, deleted: after.deleted }, { full: true, changed: [["d", item("d", 4)]], deleted: [] }, "a version older than a dropped delete");
+      assert.deepStrictEqual((await changes(after.version)).full, false, "a version after the dropped deletes still gives a delta");
+    });
+  });
 
   add("a random sequence of writes agrees with a Map, and each version gives the right changes in the right order", () =>
     withStorage(create, async (storage) => {
@@ -815,7 +865,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
         [{}, { fields: { n: 1 } }],
       ];
       for (const [selector, options] of wrong) {
-        await rejects(() => storage.query!(selector as StorageSelector, options as StorageQueryOptions), `query(${show(selector)}, ${show(options)})`);
+        await refuses(() => storage.query!(selector as StorageSelector, options as StorageQueryOptions), `query(${show(selector)}, ${show(options)})`);
       }
     }),
   );
@@ -840,7 +890,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
         } catch {
           expected = undefined;
         }
-        if (expected === undefined) await rejects(() => storage.query!(selector, options), label);
+        if (expected === undefined) await refuses(() => storage.query!(selector, options), label);
         else assert.deepStrictEqual(await storage.query!(selector, options), expected, label);
       }
     }),
@@ -851,72 +901,74 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
       if (lacks(typed, "query", context)) return;
       const storage = typed as unknown as JsonStorage;
       await storage.setBatch([...DOCUMENTS]);
-      for (const [selector] of REGEX_CASES) await rejects(() => storage.query!(selector), `query(${show(selector)}) without a policy`);
-      await rejects(() => storage.query!(REDOS), `query(${show(REDOS)}) without a policy`);
+      for (const [selector] of REGEX_CASES) await refuses(() => storage.query!(selector), `query(${show(selector)}) without a policy`);
+      await refuses(() => storage.query!(REDOS), `query(${show(REDOS)}) without a policy`);
     }),
   );
 
-  if (createWithQueryPolicy) {
-    add("query() runs $regex under a policy that permits it, and still refuses a pattern that repeats a repetition", (context) =>
-      withStorage(() => createWithQueryPolicy(REGEX_POLICY), async (typed) => {
+  add("query() runs $regex under a policy that permits it, and still refuses a pattern that repeats a repetition", async (context) => {
+    const withPolicy = factoryOf(options, "createWithQueryPolicy", context);
+    if (!withPolicy) return;
+    await withStorage(() => withPolicy(REGEX_POLICY), async (typed) => {
+      if (lacks(typed, "query", context)) return;
+      const storage = typed as unknown as JsonStorage;
+      await storage.setBatch([...DOCUMENTS]);
+      for (const [selector, expected] of REGEX_CASES) {
+        const result = await storage.query!(selector);
+        assert.deepStrictEqual(entryIds(result), expected, `the ids of query(${show(selector)})`);
+        assert.deepStrictEqual(result, queryEntries(DOCUMENTS, selector, {}, REGEX_POLICY), `the entries of query(${show(selector)})`);
+      }
+      await refuses(() => storage.query!(REDOS), `query(${show(REDOS)}) under a policy with $regex`);
+    });
+  });
+
+  add("query() refuses each part that the policy does not permit, and a query without a limit gets maxLimit", async (context) => {
+    const withPolicy = factoryOf(options, "createWithQueryPolicy", context);
+    if (!withPolicy) return;
+    await withStorage(
+      () =>
+        withPolicy({
+          operators: ["$eq", "$in", "$all", "$and", "$or", "$not", "$regex", "$exists"],
+          maxRegexLength: 4,
+          regexFlags: "i",
+          maxClauses: 4,
+          maxDepth: 2,
+          maxListLength: 3,
+          maxLimit: 3,
+        }),
+      async (typed) => {
         if (lacks(typed, "query", context)) return;
         const storage = typed as unknown as JsonStorage;
         await storage.setBatch([...DOCUMENTS]);
-        for (const [selector, expected] of REGEX_CASES) {
-          const result = await storage.query!(selector);
-          assert.deepStrictEqual(entryIds(result), expected, `the ids of query(${show(selector)})`);
-          assert.deepStrictEqual(result, queryEntries(DOCUMENTS, selector, {}, REGEX_POLICY), `the entries of query(${show(selector)})`);
+        const refused: Array<[string, StorageSelector, StorageQueryOptions]> = [
+          ["an operator that the policy does not permit", { n: { $gt: 1 } }, {}],
+          ["a logical operator that the policy does not permit", { $nor: [{ n: 1 }] }, {}],
+          ["a pattern longer than maxRegexLength", { label: { $regex: "^Delt" + "a" } }, {}],
+          ["a flag that the policy does not permit", { label: { $regex: "^D", $options: "m" } }, {}],
+          ["more clauses than maxClauses", { n: 1, id: "a", flag: true, label: "x", meta: null }, {}],
+          ["a selector deeper than maxDepth", { $and: [{ $or: [{ n: { $not: { $eq: 1 } } }] }] }, {}],
+          ["a list longer than maxListLength", { n: { $in: [1, 2, 3, 4] } }, {}],
+          ["a list of $all longer than maxListLength", { tags: { $all: ["x", "y", "z", "w"] } }, {}],
+          ["a limit above maxLimit", {}, { limit: 4 }],
+        ];
+        for (const [what, selector, query] of refused) {
+          await refuses(() => storage.query!(selector, query), `query(${show(selector)}, ${show(query)}): ${what}`);
         }
-        await rejects(() => storage.query!(REDOS), `query(${show(REDOS)}) under a policy with $regex`);
-      }),
+        const permitted: Array<[StorageSelector, StorageQueryOptions, string[]]> = [
+          [{ label: { $regex: "^Del", $options: "i" } }, {}, ["d"]],
+          [{ n: { $in: [1, 2, 3] }, flag: { $exists: false } }, {}, ["a", "b", "c"]],
+          [{ $and: [{ $or: [{ n: 1 }, { n: 2 }] }] }, {}, ["a", "b"]],
+          [{ n: { $not: { $eq: 1 } } }, { limit: 3 }, ["b", "c", "d"]],
+          // A query without a limit gets maxLimit
+          [{}, {}, ["a", "b", "c"]],
+          [{}, { skip: 5 }, ["f", "g"]],
+        ];
+        for (const [selector, query, expected] of permitted) {
+          assert.deepStrictEqual(entryIds(await storage.query!(selector, query)), expected, `the ids of query(${show(selector)}, ${show(query)})`);
+        }
+      },
     );
-
-    add("query() refuses each part that the policy does not permit, and a query without a limit gets maxLimit", (context) =>
-      withStorage(
-        () =>
-          createWithQueryPolicy({
-            operators: ["$eq", "$in", "$all", "$and", "$or", "$not", "$regex", "$exists"],
-            maxRegexLength: 4,
-            regexFlags: "i",
-            maxClauses: 4,
-            maxDepth: 2,
-            maxListLength: 3,
-            maxLimit: 3,
-          }),
-        async (typed) => {
-          if (lacks(typed, "query", context)) return;
-          const storage = typed as unknown as JsonStorage;
-          await storage.setBatch([...DOCUMENTS]);
-          const refused: Array<[string, StorageSelector, StorageQueryOptions]> = [
-            ["an operator that the policy does not permit", { n: { $gt: 1 } }, {}],
-            ["a logical operator that the policy does not permit", { $nor: [{ n: 1 }] }, {}],
-            ["a pattern longer than maxRegexLength", { label: { $regex: "^Delt" + "a" } }, {}],
-            ["a flag that the policy does not permit", { label: { $regex: "^D", $options: "m" } }, {}],
-            ["more clauses than maxClauses", { n: 1, id: "a", flag: true, label: "x", meta: null }, {}],
-            ["a selector deeper than maxDepth", { $and: [{ $or: [{ n: { $not: { $eq: 1 } } }] }] }, {}],
-            ["a list longer than maxListLength", { n: { $in: [1, 2, 3, 4] } }, {}],
-            ["a list of $all longer than maxListLength", { tags: { $all: ["x", "y", "z", "w"] } }, {}],
-            ["a limit above maxLimit", {}, { limit: 4 }],
-          ];
-          for (const [what, selector, query] of refused) {
-            await rejects(() => storage.query!(selector, query), `query(${show(selector)}, ${show(query)}): ${what}`);
-          }
-          const permitted: Array<[StorageSelector, StorageQueryOptions, string[]]> = [
-            [{ label: { $regex: "^Del", $options: "i" } }, {}, ["d"]],
-            [{ n: { $in: [1, 2, 3] }, flag: { $exists: false } }, {}, ["a", "b", "c"]],
-            [{ $and: [{ $or: [{ n: 1 }, { n: 2 }] }] }, {}, ["a", "b"]],
-            [{ n: { $not: { $eq: 1 } } }, { limit: 3 }, ["b", "c", "d"]],
-            // A query without a limit gets maxLimit
-            [{}, {}, ["a", "b", "c"]],
-            [{}, { skip: 5 }, ["f", "g"]],
-          ];
-          for (const [selector, query, expected] of permitted) {
-            assert.deepStrictEqual(entryIds(await storage.query!(selector, query)), expected, `the ids of query(${show(selector)}, ${show(query)})`);
-          }
-        },
-      ),
-    );
-  }
+  });
 
   //
   // ═══ patch() ═══
@@ -937,7 +989,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
       await storage.set("plain", 5);
       assert.deepStrictEqual(await storage.patch!("plain", { n: 1 }), { n: 1 }, "patch() of an item that is not an object");
       for (const fields of [null, [1], "x", 3]) {
-        await rejects(() => storage.patch!("a", fields as never), `patch() with the fields ${show(fields)}`);
+        await refuses(() => storage.patch!("a", fields as never), `patch() with the fields ${show(fields)}`);
       }
       assert.deepStrictEqual(await storage.get("a"), { id: "a", n: 2, meta: { kind: "k1", score: 11 }, tags: ["y", "z"] }, "get() after the patches that were not correct");
     }),
@@ -968,7 +1020,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
         ["a path through a value that is not an object", { $set: { "n.x": 1 } }],
         ["a path past the end of an array", { $set: { "tags.7": "v" } }],
       ];
-      for (const [what, fields] of wrong) await rejects(() => storage.patch!("a", fields as never), `patch() with ${what}`);
+      await refusesPatches(storage, "a", wrong);
       assert.deepStrictEqual(await storage.get("a"), after, "get() after the patches that were not correct");
       assert.deepStrictEqual(await storage.patch!("missing", { $set: { n: 1 } }), undefined, "patch() with $set of a missing id");
       assert.deepStrictEqual(await storage.has("missing"), false, "has() of a missing id after patch() with $set");
@@ -999,7 +1051,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
         ["an $insert past the end of an array", { $insert: { "tags.9": "q" } }],
         ["an $insert into a value that is not an array", { $insert: { "meta.0": "q" } }],
       ];
-      for (const [what, fields] of wrong) await rejects(() => storage.patch!("a", fields as never), `patch() with ${what}`);
+      await refusesPatches(storage, "a", wrong);
       assert.deepStrictEqual(await storage.get("a"), after, "get() after the patches that were not correct");
     }),
   );
@@ -1116,6 +1168,52 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
     }),
   );
 
+  add("observe() and getChangesSince(): a set() and a patch() are a change, also when the value stays the same", (context) =>
+    withStorage(create, async (storage) => {
+      if (lacks(storage, "observe", context)) return;
+      await storage.setBatch([["a", item("a", 1)], ["b", item("b", 2)]]);
+      const start = storage.getChangesSince ? (await storage.getChangesSince()).version : undefined;
+      const batches: unknown[][] = [];
+      const stop = storage.observe!((batch) => batches.push(plainBatch(batch)));
+      await storage.set("b", item("b", 2));
+      if (storage.patch) await storage.patch("a", { n: 1 });
+      stop();
+      const expected = ["b", ...(storage.patch ? ["a"] : [])];
+      assert.deepStrictEqual(batches, expected.map((id) => [{ type: "set", id, value: id === "a" ? item("a", 1) : item("b", 2) }]), "the batches of the writes of the same value");
+      if (storage.getChangesSince) assert.deepStrictEqual((await storage.getChangesSince(start)).changed.map(([id]) => id), expected, "the changes after the writes of the same value");
+    }),
+  );
+
+  add("observe(): an observer that throws changes no write, no result and no batch of another observer", async (context) => {
+    const withErrors = factoryOf(options, "createWithObserverErrors", context);
+    if (!withErrors) return;
+    const errors: unknown[] = [];
+    await withStorage(() => withErrors((error) => errors.push(error)), async (storage) => {
+      if (lacks(storage, "observe", context)) return;
+      const types: string[] = [];
+      const stopFirst = storage.observe!((batch) => {
+        throw new Error(`no ${batch[0]!.type}`);
+      });
+      const stopSecond = storage.observe!((batch) => types.push(batch.map((change) => change.type).join("+")));
+      await storage.set("a", item("a", 1));
+      await storage.setBatch([["b", item("b", 2)], ["c", item("c", 3)]]);
+      if (storage.patch) assert.deepStrictEqual(await storage.patch("a", { n: 10 }), item("a", 10), "the result of patch()");
+      assert.deepStrictEqual(await storage.delete("b"), true, "the result of delete()");
+      assert.deepStrictEqual(await storage.getAll(), [item("a", storage.patch ? 10 : 1), item("c", 3)], "the items after the writes");
+      assert.deepStrictEqual(await storage.deleteBatch(["c", "missing"]), 1, "the result of deleteBatch()");
+      await storage.clear();
+      assert.deepStrictEqual(await storage.size(), 0, "size() after clear()");
+      stopFirst();
+      stopSecond();
+      assert.deepStrictEqual(types, ["set", "set+set", ...(storage.patch ? ["set"] : []), "delete", "delete", "clear"], "the batches of the second observer");
+      assert.deepStrictEqual(
+        errors.map((error) => (error as Error).message),
+        types.map((type) => `no ${type.split("+")[0]!}`),
+        "the errors of the first observer, one for each batch",
+      );
+    });
+  });
+
   add("flush() resolves, and the items stay", (context) =>
     withStorage(create, async (storage) => {
       if (lacks(storage, "flush", context)) return;
@@ -1191,7 +1289,7 @@ export function collectionStorageContract(options: CollectionStorageContractOpti
     }),
   );
 
-  addPreconditionCases(add, create, options.createWithVersions);
+  addPreconditionCases(add, create, options);
 
   return cases;
 }
@@ -1212,11 +1310,12 @@ function conflictsOfRejection(error: unknown, what: string): readonly VersionCon
 function addPreconditionCases(
   add: (name: string, run: (context?: ContractTestContext) => Promise<void>) => void,
   create: () => ContractStorage | Promise<ContractStorage>,
-  createWithVersions: CollectionStorageContractOptions["createWithVersions"],
+  options: CollectionStorageContractOptions,
 ): void {
   add("a storage that cannot test an expected version rejects the write, and changes nothing", () =>
     withStorage(create, async (storage) => {
       await storage.set("a", item("a", 1));
+      // Each error is good here: a storage over another store can have its own class of a refusal
       await rejects(() => storage.set("a", item("a", 2), { expectedVersion: "v1" }), "set() with expectedVersion on a storage without versions");
       await rejects(() => storage.delete("a", { expectedVersion: "v1" }), "delete() with expectedVersion on a storage without versions");
       await rejects(() => storage.setBatch([["a", item("a", 3)]], { expectedVersions: [["a", "v1"]] }), "setBatch() with expectedVersions on a storage without versions");
@@ -1227,46 +1326,67 @@ function addPreconditionCases(
     }),
   );
 
-  if (!createWithVersions) return;
-  const versioned = (): ContractStorage | Promise<ContractStorage> => createWithVersions(contractVersionOf);
+  /** This function runs a case on a storage with versions, or skips it without the factory. */
+  const withVersions = async (context: ContractTestContext | undefined, body: (storage: ContractStorage) => Promise<void>): Promise<void> => {
+    const withVersionOf = factoryOf(options, "createWithVersions", context);
+    if (withVersionOf) await withStorage(() => withVersionOf(contractVersionOf), body);
+  };
 
-  add("a write with the expected version of the current item writes, and a write without one writes as before", () =>
-    withStorage(versioned, async (storage) => {
+  /** This function watches a storage from its start. The result compares the batches and the delta of the later writes. */
+  const watch = async (storage: ContractStorage): Promise<(what: string, batches: unknown[][], delta: { changed: Array<[string, ContractItem]>; deleted: string[] }) => Promise<void>> => {
+    const seen: unknown[][] = [];
+    const stop = storage.observe?.((batch) => seen.push(plainBatch(batch)));
+    const before = storage.getChangesSince ? (await storage.getChangesSince()).version : undefined;
+    return async (what, batches, delta) => {
+      stop?.();
+      if (storage.observe) assert.deepStrictEqual(seen, batches, `the batches of observe() ${what}`);
+      if (!storage.getChangesSince) return;
+      const { changed, deleted } = await storage.getChangesSince(before);
+      assert.deepStrictEqual({ changed, deleted }, delta, `the changes ${what}`);
+    };
+  };
+
+  add("a write with the expected version of the current item writes, and a write without one writes as before", (context) =>
+    withVersions(context, async (storage) => {
       await storage.set("a", item("a", 1));
+      const check = await watch(storage);
       await storage.set("a", item("a", 2), { expectedVersion: "v1" });
       assert.deepStrictEqual(await storage.get("a"), item("a", 2), "the item after set() with the expected version");
       await storage.set("a", item("a", 3));
       assert.deepStrictEqual(await storage.get("a"), item("a", 3), "the item after set() without expectedVersion");
       assert.deepStrictEqual(await storage.delete("a", { expectedVersion: "v3" }), true, "delete() with the expected version");
       assert.deepStrictEqual(await storage.get("a"), undefined, "the item after delete() with the expected version");
+      await storage.setBatch([["b", item("b", 1)]], { expectedVersions: [["b", null]], origin: "app" });
+      await check(
+        "of the writes with and without an expected version",
+        [
+          [{ type: "set", id: "a", value: item("a", 2) }],
+          [{ type: "set", id: "a", value: item("a", 3) }],
+          [{ type: "delete", id: "a" }],
+          [{ type: "set", id: "b", value: item("b", 1), origin: "app" }],
+        ],
+        { changed: [["b", item("b", 1)]], deleted: ["a"] },
+      );
     }),
   );
 
-  add("a write with another expected version changes nothing, and rejects with VERSION_CONFLICT and the current item", () =>
-    withStorage(versioned, async (storage) => {
+  add("a write with another expected version changes nothing, and rejects with VERSION_CONFLICT and the current item", (context) =>
+    withVersions(context, async (storage) => {
       await storage.set("a", item("a", 1));
-      let batches = 0;
-      const stop = storage.observe?.(() => {
-        batches++;
-      });
-      const before = storage.getChangesSince ? (await storage.getChangesSince()).version : undefined;
+      const check = await watch(storage);
       const expected: VersionConflict = { id: "a", expected: "v2", found: true, value: item("a", 1), version: "v1" };
       const setError = await rejects(() => storage.set("a", item("a", 3), { expectedVersion: "v2" }), "set() with a stale version");
       assert.deepStrictEqual(conflictsOfRejection(setError, "set() with a stale version"), [expected], "the conflicts of set() with a stale version");
       const deleteError = await rejects(() => storage.delete("a", { expectedVersion: "v2" }), "delete() with a stale version");
       assert.deepStrictEqual(conflictsOfRejection(deleteError, "delete() with a stale version"), [expected], "the conflicts of delete() with a stale version");
       assert.deepStrictEqual(await storage.get("a"), item("a", 1), "the item after the refused writes");
-      stop?.();
-      assert.deepStrictEqual(batches, 0, "the batches of observe() for the refused writes");
-      if (storage.getChangesSince && before !== undefined) {
-        const after = await storage.getChangesSince(before);
-        assert.deepStrictEqual({ changed: after.changed, deleted: after.deleted }, { changed: [], deleted: [] }, "the changes after the refused writes");
-      }
+      await rejects(() => storage.setBatch([["a", item("a", 4)], ["b", item("b", 4)]], { expectedVersions: [["a", "v2"]] }), "setBatch() with a stale version");
+      await check("of the refused writes", [], { changed: [], deleted: [] });
     }),
   );
 
-  add("the expected version null expects no item", () =>
-    withStorage(versioned, async (storage) => {
+  add("the expected version null expects no item", (context) =>
+    withVersions(context, async (storage) => {
       await storage.set("b", item("b", 1), { expectedVersion: null });
       assert.deepStrictEqual(await storage.get("b"), item("b", 1), "set() with expectedVersion null of a missing id");
       const exists = await rejects(() => storage.set("b", item("b", 2), { expectedVersion: null }), "set() with expectedVersion null of an existing id");
@@ -1275,11 +1395,16 @@ function addPreconditionCases(
       assert.deepStrictEqual(conflictsOfRejection(missing, "set() with a version of a missing id"), [{ id: "c", expected: "v1", found: false, version: null }], "the conflict of a missing id");
       assert.deepStrictEqual(await storage.has("c"), false, "the missing id after the refused set()");
       assert.deepStrictEqual(await storage.delete("x", { expectedVersion: null }), false, "delete() with expectedVersion null of a missing id");
+      const gone = await rejects(() => storage.delete("x", { expectedVersion: "v1" }), "delete() with a version of a missing id");
+      assert.deepStrictEqual(conflictsOfRejection(gone, "delete() with a version of a missing id"), [{ id: "x", expected: "v1", found: false, version: null }], "the conflict of delete() of a missing id");
+      const present = await rejects(() => storage.delete("b", { expectedVersion: null }), "delete() with expectedVersion null of an existing id");
+      assert.deepStrictEqual(conflictsOfRejection(present, "delete() with expectedVersion null of an existing id"), [{ id: "b", expected: null, found: true, value: item("b", 1), version: "v1" }], "the conflict of delete() of an existing id");
+      assert.deepStrictEqual(await storage.has("b"), true, "the item after the refused delete()");
     }),
   );
 
-  add("setBatch() tests the expected version of each id, and a conflict changes no item", () =>
-    withStorage(versioned, async (storage) => {
+  add("setBatch() tests the expected version of each id, and a conflict changes no item", (context) =>
+    withVersions(context, async (storage) => {
       await storage.setBatch([["a", item("a", 1)], ["b", item("b", 1)]]);
       const error = await rejects(
         () => storage.setBatch([["a", item("a", 2)], ["b", item("b", 2)], ["c", item("c", 1)]], { expectedVersions: [["a", "v1"], ["b", "v9"]] }),
@@ -1293,8 +1418,8 @@ function addPreconditionCases(
     }),
   );
 
-  add("two writes with the same expected version at the same time: one writes, and the other gets VERSION_CONFLICT", () =>
-    withStorage(versioned, async (storage) => {
+  add("two writes with the same expected version at the same time: one writes, and the other gets VERSION_CONFLICT", (context) =>
+    withVersions(context, async (storage) => {
       await storage.set("a", item("a", 1));
       const results = await Promise.allSettled([
         storage.set("a", item("a", 2), { expectedVersion: "v1" }),

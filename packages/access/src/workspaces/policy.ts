@@ -91,7 +91,33 @@ export function workspaceLists(model: WorkspaceModel): AccessLists {
   return lists;
 }
 
-/** This function tells if the subject has the right in the workspace `id` under the model. */
+/** The entries of one access list by their principal, each one as a map with the one scope of the list. */
+type PrincipalLists = ReadonlyMap<string, AccessLists>;
+
+const principalIndex = new WeakMap<AccessList, PrincipalLists>();
+
+/** This function gives the small lists of one access list, one for each principal. It reads each entry one time for each list. */
+function byPrincipal(scope: string, list: AccessList): PrincipalLists {
+  let index = principalIndex.get(list);
+  if (index === undefined) {
+    // `workspaceLists` gives each principal one entry
+    index = new Map((list.access ?? []).map((entry) => [entry.principal, new Map([[scope, { ...list, access: [entry] }]])] as const));
+    principalIndex.set(list, index);
+  }
+  return index;
+}
+
+/**
+ * This function tells if the subject has the right in the workspace `id` under the model.
+ * The engine gets only the entries of the subject, so the time does not grow with the count of the members.
+ */
 export function canIn(model: WorkspaceModel, right: Right, id: string, subject: AccessSubject): boolean {
-  return workspaceAccess.can(right, workspaceScope(id), subject, workspaceLists(model));
+  const scope = workspaceScope(id);
+  const list = workspaceLists(model).get(scope);
+  if (list === undefined) return false;
+  // The lists of a model name only people and workspaces. Thus one principal names the subject, or none
+  const runsAs = (subject as WorkspaceSubject).workspace;
+  const principal = subject.user ? `user:${subject.user}` : typeof runsAs === "string" ? workspaceScope(runsAs) : undefined;
+  const own = principal === undefined ? undefined : byPrincipal(scope, list).get(principal);
+  return own !== undefined && workspaceAccess.can(right, scope, subject, own);
 }

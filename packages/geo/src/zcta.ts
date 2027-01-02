@@ -5,6 +5,7 @@
  * The functions are pure and use no network, so a browser bundle can use them.
  */
 import type { LatLon } from "@mark1russell7/geo";
+import { isOnMap, numberIn } from "./service.js";
 
 /** The source of the ZCTA Gazetteer files. The files are public domain. */
 export const ZCTA_GAZETTEER_ATTRIBUTION = "U.S. Census Bureau, Gazetteer Files (public domain).";
@@ -42,7 +43,7 @@ const FIVE_DIGITS = /^\d{5}$/;
  * This function reads the text of a national ZCTA file of the Census Gazetteer. The separator is a tab.
  * It finds the columns by the names of the first line, and ignores the spaces around each name and value.
  * A text with no column `GEOID`, `ALAND`, `INTPTLAT` or `INTPTLONG` gives an `Error`. A row with a bad value gives an `Error` with its line number.
- * The function skips the empty lines.
+ * The function skips the empty lines. A text with no row gives an `Error`: the file is never empty, so such a text is a cut download.
  */
 export function parseZctaGazetteer(text: string): ZctaCenter[] {
   const lines = text.replace(/^﻿/, "").split(/\r?\n/);
@@ -59,23 +60,23 @@ export function parseZctaGazetteer(text: string): ZctaCenter[] {
     const landM2 = numberOf(cells[aland]);
     const valid =
       FIVE_DIGITS.test(zcta) &&
-      Math.abs(point.lat) <= 90 &&
-      Math.abs(point.lon) <= 180 &&
+      isOnMap(point.lat, point.lon) &&
       Number.isFinite(landM2) &&
       landM2 >= 0;
     if (!valid) throw new Error(`Line ${index + 1} of the ZCTA Gazetteer file has a bad ZCTA, point or land area`);
     centers.push({ zcta, point, landM2 });
   });
+  if (centers.length === 0) throw new Error("The ZCTA Gazetteer file has no row");
   return centers;
 }
 
-/** This function gives the number of a cell, or `NaN` for a cell that is empty or absent. */
+/** This function gives the number of a cell, or `NaN` for a cell that is empty, absent or not a decimal number. */
 function numberOf(cell: string | undefined): number {
-  return cell === undefined || cell === "" ? Number.NaN : Number(cell);
+  return numberIn(cell) ?? Number.NaN;
 }
 
 /**
- * This function gives the 5 digits of a US ZIP code. It accepts `12345` and `12345-6789`, with spaces around them.
+ * This function gives the 5 digits of a US ZIP code. It accepts `12345`, `12345-6789` and `123456789`, with spaces around them.
  * A different text gives `undefined`.
  */
 export function zip5(zip: string): string | undefined {
@@ -83,7 +84,7 @@ export function zip5(zip: string): string | undefined {
   const five = text.slice(0, 5);
   if (!FIVE_DIGITS.test(five)) return undefined;
   const rest = text.slice(5);
-  return rest === "" || /^-\d{4}$/.test(rest) ? five : undefined;
+  return rest === "" || /^-?\d{4}$/.test(rest) ? five : undefined;
 }
 
 /** This function gives a map from each ZCTA to its record, for `zipCenter`. A ZCTA that occurs again replaces the first record. */

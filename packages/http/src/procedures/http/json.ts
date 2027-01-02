@@ -6,7 +6,7 @@
  */
 
 import { HttpError } from "../../errors.js";
-import { DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, excerpt, exchange, isOk, prepare, readBody, responseHeaders, type HttpSettings } from "../../exchange.js";
+import { DEFAULT_SETTINGS, DEFAULT_TIMEOUT_MS, bodyText, excerpt, exchange, isOk, prepare, readBody, responseHeaders, type HttpSettings } from "../../exchange.js";
 import { CallScope, type ScopeContext } from "../../scope.js";
 import type { HttpJsonInput, HttpJsonOutput } from "../../types.js";
 
@@ -24,11 +24,11 @@ export async function httpJson(input: HttpJsonInput, ctx: ScopeContext = {}, set
   const prepared = prepare({ ...input, method }, PATH, settings, { headers, body });
   const scope = new CallScope(PATH, ctx, { timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS });
   try {
-    const opened = await exchange(prepared, settings.policy, scope);
+    const opened = await exchange({ ...prepared, spanEnd: "body" }, settings.policy, scope);
     const status = opened.response.statusCode ?? 0;
     const limit = Math.min(input.maxResponseBytes ?? settings.maxResponseBytes, settings.maxResponseBytes);
-    const bytes = await readBody(opened.body, limit, scope, opened.response);
-    const text = bytes.toString("utf8");
+    const bytes = await readBody(opened, limit, scope);
+    const text = bodyText(bytes);
     if (!isOk(status) && (input.failOnStatus ?? true)) {
       const reason = opened.response.statusMessage ? ` ${opened.response.statusMessage}` : "";
       throw new HttpError("HTTP_STATUS", `http.json: the server answered ${status}${reason}${text ? `: ${excerpt(text)}` : ""}`, status);

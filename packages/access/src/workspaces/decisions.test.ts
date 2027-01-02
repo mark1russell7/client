@@ -1,7 +1,7 @@
 // The diff of all decisions: no difference for one engine and one model, and each changed right as one line.
 import { describe, expect, it } from "vitest";
 import * as entry from "./index.js";
-import { decisionCount, decisionDiff, decisionsOf, type DecisionEngine, type WorkspaceModel } from "./index.js";
+import { decisionCount, decisionDiff, decisionsOf, soundModel, type DecisionEngine, type WorkspaceModel } from "./index.js";
 
 const MODEL: WorkspaceModel = {
   people: [
@@ -51,6 +51,26 @@ describe("the diff of all decisions", () => {
 
   it("gives the same decisions with the entry of the package as the engine", () => {
     expect(decisionDiff(base, decisionsOf(MODEL, entry))).toEqual([]);
+  });
+
+  it("does not check a sound model again", () => {
+    let reads = 0;
+    const { labels } = MODEL;
+    const model: WorkspaceModel = {
+      ...MODEL,
+      // The check of a model reads the labels, and this engine does not
+      get labels() {
+        reads += 1;
+        return labels;
+      },
+    };
+    const engine: DecisionEngine = { ...entry, canIn: () => false, canFlow: (...args) => ({ ...entry.canFlow(MODEL, "lab", "lab", "lab"), via: args[1] }) };
+    decisionsOf(model, engine);
+    expect(reads).toBeGreaterThan(0);
+    expect(soundModel(model).ok).toBe(true);
+    reads = 0;
+    decisionsOf(model, engine);
+    expect(reads).toBe(0);
   });
 
   it("refuses a model with a problem", () => {

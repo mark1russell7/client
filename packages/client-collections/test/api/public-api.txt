@@ -28,6 +28,7 @@ DEFAULT_QUERY_POLICY: @procedures/client/query#DEFAULT_QUERY_POLICY (external)
 DELETED_FIELD: .#DELETED_FIELD
 type Deque: @mark1russell7/collections#Deque (external)
 type DequeEvents: @mark1russell7/collections#DequeEvents (external)
+type ElementRemoval: @mark1russell7/collections#ElementRemoval (external)
 Emitter: @mark1russell7/collections#Emitter (external)
 type Entry: @mark1russell7/collections#Entry (external)
 type Eq: @mark1russell7/collections#Eq (external)
@@ -42,11 +43,14 @@ type IAsyncQueue: @mark1russell7/collections#IAsyncQueue (external)
 type IPriorityQueue: @mark1russell7/collections#IPriorityQueue (external)
 InMemoryStorage: .#InMemoryStorage
 type InMemoryStorageOptions: .#InMemoryStorageOptions
+type IntegerRange: @mark1russell7/collections#IntegerRange (external)
 type KeyCheckOptions: @mark1russell7/collections#KeyCheckOptions (external)
 type KeyedItem: @mark1russell7/collections#KeyedItem (external)
 LAYER_FIELD: .#LAYER_FIELD
 LRUCache: @mark1russell7/collections#LRUCache (external)
+type LRUCacheOptions: @mark1russell7/collections#LRUCacheOptions (external)
 type LRUOptions: @mark1russell7/collections#LRUOptions (external)
+type LRUSizeBound: @mark1russell7/collections#LRUSizeBound (external)
 type LayerCopy: .#LayerCopy
 type LayerResolver: .#LayerResolver
 LinkedHashMap: @mark1russell7/collections#LinkedHashMap (external)
@@ -57,9 +61,13 @@ type List: @mark1russell7/collections#List (external)
 type ListEvents: @mark1russell7/collections#ListEvents (external)
 type Listener: @mark1russell7/collections#Listener (external)
 type ListenerErrorHandler: @mark1russell7/collections#ListenerErrorHandler (external)
+type LockMode: @mark1russell7/collections#LockMode (external)
+type LockOptions: @mark1russell7/collections#LockOptions (external)
+type LruMemo: @mark1russell7/collections#LruMemo (external)
 MAX_EXPECTED_VERSION_LENGTH: @procedures/client/query#MAX_EXPECTED_VERSION_LENGTH (external)
 type MapEvents: @mark1russell7/collections#MapEvents (external)
 type MapLike: @mark1russell7/collections#MapLike (external)
+type MapRemoval: @mark1russell7/collections#MapRemoval (external)
 type MergeMode: .#MergeMode
 type Middleware: @mark1russell7/collections#Middleware (external)
 type NavigableMap: @mark1russell7/collections#NavigableMap (external)
@@ -69,6 +77,7 @@ type OverflowHandler: @mark1russell7/collections#OverflowHandler (external)
 type OverflowPolicy: @mark1russell7/collections#OverflowPolicy (external)
 type OverlayFields: .#OverlayFields
 PRECONDITION_NOT_SUPPORTED: @procedures/client/query#PRECONDITION_NOT_SUPPORTED (external)
+type PartsLimit: @mark1russell7/collections#PartsLimit (external)
 type Point: @mark1russell7/collections#Point (external)
 PriorityQueue: @mark1russell7/collections#PriorityQueue (external)
 type PriorityQueueOptions: @mark1russell7/collections#PriorityQueueOptions (external)
@@ -76,6 +85,7 @@ QUERY_OPERATORS: @procedures/client/query#QUERY_OPERATORS (external)
 type Queue: @mark1russell7/collections#Queue (external)
 type QueueEvents: @mark1russell7/collections#QueueEvents (external)
 type RandomAccess: @mark1russell7/collections#RandomAccess (external)
+type RangeSet: @mark1russell7/collections#RangeSet (external)
 type Readonly: @mark1russell7/collections#Readonly (external)
 type ReadonlyCollection: @mark1russell7/collections#ReadonlyCollection (external)
 type ReadonlyList: @mark1russell7/collections#ReadonlyList (external)
@@ -83,11 +93,16 @@ type ReadonlyMapLike: @mark1russell7/collections#ReadonlyMapLike (external)
 type ReadonlyOptions: @mark1russell7/collections#ReadonlyOptions (external)
 type ReadonlyQueue: @mark1russell7/collections#ReadonlyQueue (external)
 type ReadonlySet: @mark1russell7/collections#ReadonlySet (external)
+type RemovalChannel: @mark1russell7/collections#RemovalChannel (external)
+type RemovalReason: @mark1russell7/collections#RemovalReason (external)
+type RemovalSource: @mark1russell7/collections#RemovalSource (external)
 type ResolvedStack: .#ResolvedStack
+type RwLock: @mark1russell7/collections#RwLock (external)
 type SafeDequeOperations: @mark1russell7/collections#SafeDequeOperations (external)
 type SafeListOperations: @mark1russell7/collections#SafeListOperations (external)
 type SafeMapOperations: @mark1russell7/collections#SafeMapOperations (external)
 type SafeQueueOperations: @mark1russell7/collections#SafeQueueOperations (external)
+type Semaphore: @mark1russell7/collections#Semaphore (external)
 type Set: @mark1russell7/collections#Set (external)
 type Settled: @mark1russell7/collections#Settled (external)
 type SortedMap: @mark1russell7/collections#SortedMap (external)
@@ -117,10 +132,12 @@ type StorageSortDirection: @procedures/client/query#StorageSortDirection (extern
 type StorageWriteOptions: .#StorageWriteOptions
 type SummaryLocation: @mark1russell7/collections#SummaryLocation (external)
 type SummaryMonoid: @mark1russell7/collections#SummaryMonoid (external)
+type SummaryNode: @mark1russell7/collections#SummaryNode (external)
 type SummarySearch: @mark1russell7/collections#SummarySearch (external)
 type SummarySpec: @mark1russell7/collections#SummarySpec (external)
 type SummaryStatistics: @mark1russell7/collections#SummaryStatistics (external)
 SummaryTree: @mark1russell7/collections#SummaryTree (external)
+type SummaryTreeRecord: @mark1russell7/collections#SummaryTreeRecord (external)
 TTLCache: @mark1russell7/collections#TTLCache (external)
 type TTLOptions: @mark1russell7/collections#TTLOptions (external)
 TreeMap: @mark1russell7/collections#TreeMap (external)
@@ -131,13 +148,17 @@ UNSET: .#UNSET
 type UndoChange: .#UndoChange
 UndoConflictError: .#UndoConflictError
 type UndoEntry: .#UndoEntry
+type UndoEntryStorage: .#UndoEntryStorage
+type UndoItemStorage: .#UndoItemStorage
 UndoLog: .#UndoLog
 type UndoLogOptions: .#UndoLogOptions
+type UniqueKeysOptions: @mark1russell7/collections#UniqueKeysOptions (external)
 type Unsubscribe: @mark1russell7/collections#Unsubscribe (external)
 VERSION_CONFLICTS_METADATA_KEY: @procedures/client/query#VERSION_CONFLICTS_METADATA_KEY (external)
 type VersionConflict: @procedures/client/query#VersionConflict (external)
 VersionConflictError: @procedures/client/query#VersionConflictError (external)
 type VersionOf: @procedures/client/query#VersionOf (external)
+addRange: @mark1russell7/collections#addRange (external)
 applyPatch: @procedures/client/query#applyPatch (external)
 arrayDeque: @mark1russell7/collections#arrayDeque (external)
 arrayList: @mark1russell7/collections#arrayList (external)
@@ -215,8 +236,10 @@ hashString: @mark1russell7/collections#hashString (external)
 immutableListOf: @mark1russell7/collections#immutableListOf (external)
 immutableMapOf: @mark1russell7/collections#immutableMapOf (external)
 interceptMethods: @mark1russell7/collections#interceptMethods (external)
+intersectRanges: @mark1russell7/collections#intersectRanges (external)
 inversePatch: .#inversePatch
 isExpectedVersion: @procedures/client/query#isExpectedVersion (external)
+isIntegerRange: @mark1russell7/collections#isIntegerRange (external)
 isPatchOperations: @procedures/client/query#isPatchOperations (external)
 isUnset: .#isUnset
 isValidKey: @mark1russell7/collections#isValidKey (external)
@@ -231,6 +254,7 @@ linkedList: @mark1russell7/collections#linkedList (external)
 listOf: @mark1russell7/collections#listOf (external)
 lruCache: @mark1russell7/collections#lruCache (external)
 lruMap: @mark1russell7/collections#lruMap (external)
+lruMemo: @mark1russell7/collections#lruMemo (external)
 map: @mark1russell7/collections#map (external)
 mapOf: @mark1russell7/collections#mapOf (external)
 mapping: @mark1russell7/collections#mapping (external)
@@ -241,22 +265,27 @@ mergeCopies: .#mergeCopies
 mergePatch: @procedures/client/query#mergePatch (external)
 min: @mark1russell7/collections#min (external)
 minBy: @mark1russell7/collections#minBy (external)
+missingRanges: @mark1russell7/collections#missingRanges (external)
 nCopies: @mark1russell7/collections#nCopies (external)
 none: @mark1russell7/collections#none (external)
+normalizeRanges: @mark1russell7/collections#normalizeRanges (external)
 normalizeStorageResult: .#normalizeStorageResult
 nullsFirst: @mark1russell7/collections#nullsFirst (external)
 nullsLast: @mark1russell7/collections#nullsLast (external)
 numberCompare: @mark1russell7/collections#numberCompare (external)
 partition: @mark1russell7/collections#partition (external)
 partitioningBy: @mark1russell7/collections#partitioningBy (external)
+partsOf: @mark1russell7/collections#partsOf (external)
 patchProblems: @procedures/client/query#patchProblems (external)
 pipe: @mark1russell7/collections#pipe (external)
+planChunks: @mark1russell7/collections#planChunks (external)
 preconditionNotSupported: @procedures/client/query#preconditionNotSupported (external)
 priorityQueue: @mark1russell7/collections#priorityQueue (external)
 queryEntries: @procedures/client/query#queryEntries (external)
 queryOptionsProblems: @procedures/client/query#queryOptionsProblems (external)
 queueOf: @mark1russell7/collections#queueOf (external)
 range: @mark1russell7/collections#range (external)
+rangeLength: @mark1russell7/collections#rangeLength (external)
 rangeTo: @mark1russell7/collections#rangeTo (external)
 readWriteLock: @mark1russell7/collections#readWriteLock (external)
 readonly: @mark1russell7/collections#readonly (external)
@@ -267,16 +296,22 @@ readonlyQueue: @mark1russell7/collections#readonlyQueue (external)
 reduce: @mark1russell7/collections#reduce (external)
 reducing: @mark1russell7/collections#reducing (external)
 reducingWith: @mark1russell7/collections#reducingWith (external)
+removalSource: @mark1russell7/collections#removalSource (external)
+removals: @mark1russell7/collections#removals (external)
+removalsOf: @mark1russell7/collections#removalsOf (external)
+removeRange: @mark1russell7/collections#removeRange (external)
 reportListenerError: @mark1russell7/collections#reportListenerError (external)
 resolveStacks: .#resolveStacks
 reverse: @mark1russell7/collections#reverse (external)
 reversed: @mark1russell7/collections#reversed (external)
+rwLock: @mark1russell7/collections#rwLock (external)
 safeDeque: @mark1russell7/collections#safeDeque (external)
 safeList: @mark1russell7/collections#safeList (external)
 safeMap: @mark1russell7/collections#safeMap (external)
 safeQueue: @mark1russell7/collections#safeQueue (external)
 scan: @mark1russell7/collections#scan (external)
 selectorProblems: @procedures/client/query#selectorProblems (external)
+semaphore: @mark1russell7/collections#semaphore (external)
 shallowEq: @mark1russell7/collections#shallowEq (external)
 singletonList: @mark1russell7/collections#singletonList (external)
 singletonMap: @mark1russell7/collections#singletonMap (external)
@@ -285,8 +320,10 @@ skipWhile: @mark1russell7/collections#skipWhile (external)
 some: @mark1russell7/collections#some (external)
 sort: @mark1russell7/collections#sort (external)
 stackOf: .#stackOf
+stackRuleProblems: .#stackRuleProblems
 stringCompare: @mark1russell7/collections#stringCompare (external)
 stringCompareIgnoreCase: @mark1russell7/collections#stringCompareIgnoreCase (external)
+subtractRanges: @mark1russell7/collections#subtractRanges (external)
 sum: @mark1russell7/collections#sum (external)
 summarizingNumber: @mark1russell7/collections#summarizingNumber (external)
 summaryTree: @mark1russell7/collections#summaryTree (external)
@@ -310,6 +347,8 @@ treeSet: @mark1russell7/collections#treeSet (external)
 ttlCache: @mark1russell7/collections#ttlCache (external)
 ttlCollection: @mark1russell7/collections#ttlCollection (external)
 ttlMap: @mark1russell7/collections#ttlMap (external)
+unionRanges: @mark1russell7/collections#unionRanges (external)
+uniqueKeys: @mark1russell7/collections#uniqueKeys (external)
 valuesEqual: .#valuesEqual
 versionConflict: @procedures/client/query#versionConflict (external)
 versionConflicts: @procedures/client/query#versionConflicts (external)
@@ -432,6 +471,7 @@ export interface ResolvedStack {
     readonly docs?: readonly string[];
     readonly layers: readonly string[];
     readonly write: readonly string[];
+    readonly unresolvedWrite?: readonly string[];
     readonly mode: MergeMode;
 }
 
@@ -521,6 +561,7 @@ export interface UndoChange {
     readonly collection: string;
     readonly id: string;
     readonly before: unknown;
+    readonly storedNull?: boolean;
     readonly patch?: StoragePatch;
     readonly after?: unknown;
     readonly group?: string;
@@ -539,6 +580,7 @@ export interface UndoEntry {
     readonly id: string;
     readonly inverse?: StoragePatchOperations;
     readonly item?: unknown;
+    readonly storedNull?: true;
     readonly after: string;
     readonly afterValues?: unknown;
     readonly group?: string;
@@ -546,9 +588,15 @@ export interface UndoEntry {
     readonly seq: number;
 }
 
+### .#UndoEntryStorage
+export type UndoEntryStorage = Pick<CollectionStorage<UndoEntry>, "getAll" | "set" | "deleteBatch">;
+
+### .#UndoItemStorage
+export type UndoItemStorage = Pick<CollectionStorage<unknown>, "get" | "set" | "delete">;
+
 ### .#UndoLog
 export declare class UndoLog {
-    constructor(entries: CollectionStorage<UndoEntry>, storageOf: (collection: string) => CollectionStorage<unknown> | undefined, options?: UndoLogOptions);
+    constructor(entries: UndoEntryStorage, storageOf: (collection: string) => UndoItemStorage | undefined, options?: UndoLogOptions);
     record(change: UndoChange): Promise<UndoEntry>;
     entries(): Promise<UndoEntry[]>;
     undo(): Promise<UndoEntry[]>;
@@ -559,6 +607,7 @@ export interface UndoLogOptions {
     readonly cap?: number;
     readonly now?: () => number;
     readonly keepAfter?: boolean;
+    readonly origin?: string;
 }
 
 ### .#copyAsPatch
@@ -585,6 +634,9 @@ export declare function resolveStacks(rules: readonly StackRule[] | undefined, r
 ### .#stackOf
 export declare function stackOf(stacks: ReadonlyMap<string, readonly ResolvedStack[]>, collection: string, id?: string): ResolvedStack | undefined;
 
+### .#stackRuleProblems
+export declare function stackRuleProblems(rules: unknown): string[];
+
 ### .#valuesEqual
 export declare function valuesEqual(a: unknown, b: unknown): boolean;
 
@@ -603,6 +655,7 @@ export interface CollectionStorageContractOptions {
     createWithMaxTombstones?: ((max: number) => ContractStorage | Promise<ContractStorage>) | undefined;
     createWithQueryPolicy?: ((policy: StorageQueryPolicy) => ContractStorage | Promise<ContractStorage>) | undefined;
     createWithVersions?: ((versionOf: (item: ContractItem) => string | undefined) => ContractStorage | Promise<ContractStorage>) | undefined;
+    createWithObserverErrors?: ((onError: (error: unknown) => void) => ContractStorage | Promise<ContractStorage>) | undefined;
 }
 
 ### ./testing#ContractCase

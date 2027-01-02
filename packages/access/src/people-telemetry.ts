@@ -13,7 +13,8 @@
  */
 
 import { diagnostics } from "@mark1russell7/otel-ts/log";
-import { metrics, SpanKind, SpanStatusCode, trace, type Counter, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
+import { captureLink } from "@mark1russell7/otel-ts/spans";
+import { context, metrics, SpanKind, SpanStatusCode, trace, type Counter, type Histogram, type MeterProvider, type Span } from "@opentelemetry/api";
 import { ServerError } from "@procedures/client/browser";
 import type { ChangeKind, RefusalCode } from "./workspaces/changes.js";
 
@@ -45,12 +46,13 @@ export type ChangeOutcome = "applied" | "unchanged";
 /** The code of a change that the guard refused, or `stale` for a change against an old version of the model. */
 export type ChangeErrorCode = RefusalCode | "stale";
 
-/** The wire code of each refusal: a missing step-up asks the caller to confirm again. */
+/** The wire code of each refusal. Only a missing step-up asks the caller to confirm again. */
 const WIRE_CODES: Readonly<Record<ChangeErrorCode, string>> = {
   model: "FORBIDDEN",
   actor: "FORBIDDEN",
   "self-raise": "FORBIDDEN",
   right: "FORBIDDEN",
+  owner: "FORBIDDEN",
   "step-up": "UNAUTHORIZED",
   stale: "VERSION_CONFLICT",
 };
@@ -58,12 +60,15 @@ const WIRE_CODES: Readonly<Record<ChangeErrorCode, string>> = {
 /** The error of a refused or stale change. `refusal` is the code of the guard. The caller can send a stale change again. */
 export class PeopleChangeError extends ServerError {
   readonly refusal: ChangeErrorCode;
+  /** The reason with no problem lines. The message holds the two. */
+  readonly why: string;
   readonly problems: readonly string[];
 
   constructor(refusal: ChangeErrorCode, why: string, problems: readonly string[] = []) {
     super(problems.length > 0 ? `${why} ${problems.join(" ")}` : why, WIRE_CODES[refusal], refusal === "stale");
     this.name = "PeopleChangeError";
     this.refusal = refusal;
+    this.why = why;
     this.problems = problems;
   }
 }
@@ -91,11 +96,13 @@ function instrumentsOf(): Instruments {
   return found;
 }
 
-/** This function gives the W3C `traceparent` of a span, or undefined when the span has no valid context (no SDK). */
+/**
+ * This function gives the W3C `traceparent` of a span, or undefined when the span has no valid context (no SDK).
+ *
+ * @deprecated Use `captureLink` of `@mark1russell7/otel-ts/spans`. It gives the same text for the active span.
+ */
 export function traceparentOf(span: Span): string | undefined {
-  const { traceId, spanId, traceFlags } = span.spanContext();
-  if (!trace.isSpanContextValid(span.spanContext())) return undefined;
-  return `00-${traceId}-${spanId}-${traceFlags.toString(16).padStart(2, "0")}`;
+  return captureLink(trace.setSpan(context.active(), span));
 }
 
 /** This function gives the class of a thrown value, with no text of the error. */

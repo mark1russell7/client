@@ -9,9 +9,10 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
-import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
-import { buildApiRequest, extractApiResponse, type ApiFailureKind, type ApiOperation, type ApiSuccess, type ApiTerm } from "@procedures/compiler/api";
+import { SpanKind, SpanStatusCode, trace, type Span } from "@opentelemetry/api";
+import { buildApiRequest, extractApiResponse, type ApiFailure, type ApiFailureKind, type ApiOperation, type ApiSuccess, type ApiTerm } from "@procedures/compiler/api";
 import { geoSend, type MapDataContext } from "./polite.js";
+import { feedErrorText, isOnMap } from "./service.js";
 
 /** The source line of the alerts. */
 export const NWS_ATTRIBUTION = "National Weather Service (weather.gov)";
@@ -139,16 +140,36 @@ export const IPAWS_ARCHIVE_OPERATION: ApiOperation = {
   },
 };
 
-/** A call of a feed that failed, with the kind of the failure. */
+/** The code of a `HazardFeedError`: one code for each kind of failure. */
+export type HazardFeedErrorCode = "FEED_NETWORK" | "FEED_TIMEOUT" | "FEED_SERVER" | "FEED_RATE_LIMITED" | "FEED_AUTH" | "FEED_REFUSED";
+
+const FEED_CODES: Readonly<Record<ApiFailureKind, HazardFeedErrorCode>> = {
+  network: "FEED_NETWORK",
+  timeout: "FEED_TIMEOUT",
+  server: "FEED_SERVER",
+  "rate-limited": "FEED_RATE_LIMITED",
+  auth: "FEED_AUTH",
+  refused: "FEED_REFUSED",
+};
+
+/** The kinds of failure that can go away with the same request. */
+const PASSING_KINDS: ReadonlySet<ApiFailureKind> = new Set<ApiFailureKind>(["network", "timeout", "server", "rate-limited"]);
+
+/** A call of a feed that failed, with the kind of the failure. A remote caller gets `code` and `retryable`. */
 export class HazardFeedError extends Error {
   override readonly name = "HazardFeedError";
   readonly kind: ApiFailureKind;
+  readonly code: HazardFeedErrorCode;
+  /** True when the same request can succeed later. An answer with HTTP 200 that is not correct stays not correct. */
+  readonly retryable: boolean;
   /** The HTTP status. */
   readonly status: number;
 
   constructor(source: string, kind: ApiFailureKind, status: number, reason: string) {
     super(`${source}: ${reason}`);
     this.kind = kind;
+    this.code = FEED_CODES[kind];
+    this.retryable = PASSING_KINDS.has(kind) && !(kind === "server" && status === 200);
     this.status = status;
   }
 }
@@ -161,6 +182,20 @@ export interface FeedCall {
   readonly timeoutMs: number;
 }
 
+/** A row of an answer that the reader refused. */
+export interface SkippedRow {
+  /** The place of the row in the answer, from 0. */
+  index: number;
+  reason: string;
+}
+
+/** The rows of a feed that are good, and the rows that the reader refused. */
+export interface FeedRows<T> {
+  readonly answer: ApiSuccess;
+  readonly rows: readonly T[];
+  readonly skipped: readonly SkippedRow[];
+}
+
 /**
  * This function sends the request of an operation at the pace of its host, and reads the answer.
  * It records a CLIENT span of the request. The span has no query, because the query has the point.
@@ -168,7 +203,45 @@ export interface FeedCall {
  * @throws HazardFeedError when the answer is a failure of the operation.
  * @throws Error when the input does not fit the operation.
  */
-export async function callFeed(operation: ApiOperation, input: unknown, call: FeedCall, context: MapDataContext): Promise<ApiSuccess> {
+export function callFeed(operation: ApiOperation, input: unknown, call: FeedCall, context: MapDataContext): Promise<ApiSuccess> {
+  return feedSpan(operation, input, call, context, (answer) => answer);
+}
+
+/**
+ * This function calls a feed as `callFeed`, and reads each row of a list field with a reader. A row that the reader refuses
+ * goes to `skipped` with its reason, so one bad row does not hide the good rows. The span records the count of those rows.
+ *
+ * @throws HazardFeedError when the answer is a failure, or when the reader refuses each row.
+ */
+export function callFeedRows<T>(
+  operation: ApiOperation,
+  input: unknown,
+  call: FeedCall,
+  context: MapDataContext,
+  field: string,
+  read: (row: unknown) => T,
+): Promise<FeedRows<T>> {
+  return feedSpan(operation, input, call, context, (answer, span) => {
+    const rows: T[] = [];
+    const skipped: SkippedRow[] = [];
+    let firstError: HazardFeedError | undefined;
+    for (const [index, row] of (answer[field] as readonly unknown[]).entries()) {
+      try {
+        rows.push(read(row));
+      } catch (error) {
+        if (!(error instanceof HazardFeedError)) throw error;
+        firstError ??= error;
+        skipped.push({ index, reason: error.message });
+      }
+    }
+    if (skipped.length > 0) span.setAttribute("geo.feed.rows_skipped", skipped.length);
+    if (firstError !== undefined && rows.length === 0) throw firstError;
+    return { answer, rows, skipped };
+  });
+}
+
+/** This function makes the request of `callFeed`, and reads the answer with `read` before the span ends. */
+async function feedSpan<R>(operation: ApiOperation, input: unknown, call: FeedCall, context: MapDataContext, read: (answer: ApiSuccess, span: Span) => R): Promise<R> {
   const built = buildApiRequest(operation, input);
   if (!built.ok) throw new Error(`${call.source}: ${built.errors.join(" ")}`);
   const { url, method, headers } = built.request;
@@ -183,9 +256,9 @@ export async function callFeed(operation: ApiOperation, input: unknown, call: Fe
         timeoutMs: call.timeoutMs,
       });
       span.setAttribute("http.response.status_code", reply.status);
-      const read = extractApiResponse(operation, { status: reply.status, text: reply.body });
-      if (!read.ok) throw new HazardFeedError(call.source, read.kind, read.status, read.errors.join(" "));
-      return read;
+      const answer = extractApiResponse(operation, { status: reply.status, text: reply.body });
+      if (!answer.ok) throw new HazardFeedError(call.source, answer.kind, answer.status, failureText(answer, reply.body));
+      return read(answer, span);
     } catch (error) {
       span.setAttribute("error.type", error instanceof HazardFeedError ? error.kind : error instanceof Error ? error.name : "_OTHER");
       span.setStatus({ code: SpanStatusCode.ERROR });
@@ -194,6 +267,17 @@ export async function callFeed(operation: ApiOperation, input: unknown, call: Fe
       span.end();
     }
   });
+}
+
+/**
+ * This function gives the text of a failure. An operation with no message rule gives only the status, for example `HTTP 400`.
+ * Then the function adds the text of the server.
+ */
+function failureText(failure: ApiFailure, body: string): string {
+  const reason = failure.errors.join(" ");
+  if (reason !== `HTTP ${failure.status}`) return reason;
+  const text = feedErrorText(body);
+  return text === "" ? reason : `${reason}: ${text}`;
 }
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);
@@ -208,6 +292,8 @@ export interface WeatherAlert {
   urgency: string;
   certainty: string;
   area: string;
+  /** The codes of the zones and counties of the alert (Universal Geographic Code), for example `FLC103`. They are the keys of `ugcPeople`. */
+  ugc?: string[] | undefined;
   status?: string | undefined;
   messageType?: string | undefined;
   headline?: string | undefined;
@@ -244,6 +330,9 @@ export function nwsAlert(feature: unknown): WeatherAlert {
     const value = text(properties[name]);
     if (value !== undefined) alert[name] = value;
   }
+  const codes = record(properties["geocode"])["UGC"];
+  const ugc = Array.isArray(codes) ? codes.flatMap((code: unknown) => text(code) ?? []) : [];
+  if (ugc.length > 0) alert.ugc = ugc;
   const sender = text(properties["senderName"]);
   if (sender !== undefined) alert.sender = sender;
   return alert;
@@ -288,8 +377,10 @@ const OPTIONAL_INFO_FIELDS = ["language", "headline", "description", "instructio
 const records = (value: unknown): Readonly<Record<string, unknown>>[] => (Array.isArray(value) ? value.map(record) : []);
 
 function ipawsInfo(block: Readonly<Record<string, unknown>>): ArchivedAlertInfo {
+  const event = text(block["event"]);
+  if (event === undefined) throw new HazardFeedError("OpenFEMA", "server", 200, "An info block of a row has no event.");
   const info: ArchivedAlertInfo = {
-    event: text(block["event"]) ?? "",
+    event,
     severity: text(block["severity"]) ?? "Unknown",
     urgency: text(block["urgency"]) ?? "Unknown",
     certainty: text(block["certainty"]) ?? "Unknown",
@@ -304,7 +395,8 @@ function ipawsInfo(block: Readonly<Record<string, unknown>>): ArchivedAlertInfo 
 
 /**
  * This function gives the archived alert of one row. A row with no id, identifier or sent time
- * throws: an alert must not drop with no word.
+ * throws: an alert must not drop with no word. A row with an `info` that is not a list, or with a block that has no event,
+ * throws too. Only an absent or null `info` is a message with no block.
  */
 export function ipawsAlert(row: unknown): ArchivedAlert {
   const fields = record(row);
@@ -314,6 +406,8 @@ export function ipawsAlert(row: unknown): ArchivedAlert {
   if (id === undefined || identifier === undefined || sent === undefined) {
     throw new HazardFeedError("OpenFEMA", "server", 200, "A row has no id, identifier or sent time.");
   }
+  const info = fields["info"];
+  if (info !== undefined && info !== null && !Array.isArray(info)) throw new HazardFeedError("OpenFEMA", "server", 200, "A row has an info that is not a list.");
   return {
     id,
     identifier,
@@ -321,7 +415,7 @@ export function ipawsAlert(row: unknown): ArchivedAlert {
     sent,
     status: text(fields["status"]) ?? "",
     messageType: text(fields["msgType"]) ?? "",
-    infos: records(fields["info"]).map(ipawsInfo),
+    infos: records(info).map(ipawsInfo),
   };
 }
 
@@ -346,7 +440,7 @@ export interface Earthquake {
   url?: string | undefined;
 }
 
-/** This function gives the earthquake of one feature. A feature with no id, time or point throws. */
+/** This function gives the earthquake of one feature. A feature with no id, no time or no point on the map throws. */
 export function usgsEarthquake(feature: unknown): Earthquake {
   const { id: rawId, properties: rawProperties, geometry } = record(feature);
   const properties = record(rawProperties);
@@ -357,6 +451,7 @@ export function usgsEarthquake(feature: unknown): Earthquake {
   if (id === undefined || time === undefined || finite(lat) === undefined || finite(lon) === undefined) {
     throw new HazardFeedError("USGS earthquakes", "server", 200, "A feature has no id, time or point.");
   }
+  if (!isOnMap(lat as number, lon as number)) throw new HazardFeedError("USGS earthquakes", "server", 200, `The point of the feature ${id} is not on the map.`);
   const earthquake: Earthquake = {
     id,
     magnitude: finite(properties["mag"]) ?? null,

@@ -88,7 +88,9 @@ export interface ServerSentEvent {
 export async function* sseEvents(chunks: AsyncIterable<Uint8Array | string>, maxEventBytes: number, label = "http.sse"): AsyncGenerator<ServerSentEvent, void, undefined> {
   // The decoder removes the byte order mark and keeps a character whose bytes are in two chunks
   const decoder = new TextDecoder("utf-8");
-  let buffer = "";
+  /** The parts of the line that has no end yet, and their length. No part is scanned again. */
+  let pending: string[] = [];
+  let pendingLength = 0;
   let skipLf = false;
   let data = "";
   let dataBytes = 0;
@@ -142,19 +144,21 @@ export async function* sseEvents(chunks: AsyncIterable<Uint8Array | string>, max
   };
 
   const lines = function* (text: string, end: boolean): Generator<string> {
-    buffer += text;
     let start = 0;
-    if (skipLf && buffer.length > 0) {
-      if (buffer.charCodeAt(0) === 0x0a) start = 1;
+    if (skipLf && text.length > 0) {
+      if (text.charCodeAt(0) === 0x0a) start = 1;
       skipLf = false;
     }
-    for (let i = start; i < buffer.length; i++) {
-      const code = buffer.charCodeAt(i);
+    for (let i = start; i < text.length; i++) {
+      const code = text.charCodeAt(i);
       if (code !== 0x0a && code !== 0x0d) continue;
-      yield buffer.slice(start, i);
+      const line = pending.join("") + text.slice(start, i);
+      pending = [];
+      pendingLength = 0;
+      yield line;
       if (code === 0x0d) {
-        if (i + 1 < buffer.length) {
-          if (buffer.charCodeAt(i + 1) === 0x0a) i++;
+        if (i + 1 < text.length) {
+          if (text.charCodeAt(i + 1) === 0x0a) i++;
         } else {
           // A CR at the end of a chunk: an LF at the start of the next chunk is the same line end
           skipLf = true;
@@ -162,8 +166,11 @@ export async function* sseEvents(chunks: AsyncIterable<Uint8Array | string>, max
       }
       start = i + 1;
     }
-    buffer = buffer.slice(start);
-    if (!end && buffer.length > maxEventBytes) throw tooLarge();
+    if (start < text.length) {
+      pending.push(text.slice(start));
+      pendingLength += text.length - start;
+    }
+    if (!end && pendingLength > maxEventBytes) throw tooLarge();
   };
 
   const feed = function* (text: string, end: boolean): Generator<ServerSentEvent> {

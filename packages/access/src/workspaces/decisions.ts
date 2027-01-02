@@ -8,7 +8,7 @@
  */
 
 import { canFlow } from "./checks.js";
-import { modelProblems, type WorkspaceModel } from "./model.js";
+import { isSoundModel, modelProblems, type WorkspaceModel } from "./model.js";
 import { canIn, personSubject, workspaceSubject } from "./policy.js";
 import { WORKSPACE_RIGHTS } from "./roles.js";
 
@@ -43,12 +43,12 @@ export function decisionCount(model: WorkspaceModel, engine: Pick<DecisionEngine
 
 /**
  * This function gives each decision of a model by its words. A change of the model keeps the words of the other decisions.
- * The count of the moves is the cube of the count of the workspaces.
+ * The count of the moves is the cube of the count of the workspaces. A model of `soundModel` gets no second check.
  *
  * @throws RangeError when the model has a problem, because the decisions of such a model are not a base for a comparison.
  */
 export function decisionsOf(model: WorkspaceModel, engine: DecisionEngine = THIS_ENGINE): ReadonlyMap<string, boolean> {
-  const problems = modelProblems(model);
+  const problems = isSoundModel(model) ? [] : modelProblems(model);
   if (problems.length > 0) throw new RangeError(`The model has a problem: ${problems[0]}`);
   const out = new Map<string, boolean>();
   const ids = model.workspaces.map((workspace) => workspace.id);

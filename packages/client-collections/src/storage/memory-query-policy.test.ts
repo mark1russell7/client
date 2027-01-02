@@ -1,79 +1,12 @@
 /**
- * The listeners of the storages and the observers of `InMemoryStorage` (roadmap CLI-20), and the
- * query policy of `InMemoryStorage`. The query language itself is in the core, and its tests are
- * there (`@procedures/client`, roadmap CLI-34). The contract suite of `../testing` runs the
- * selectors against each storage.
+ * The observers, the query policy and the patch forms of `InMemoryStorage`. The tests of
+ * `StorageListeners` are in `@mark1russell7/collections`, and the tests of the query language are in
+ * `@procedures/client`. The contract suite of `../testing` runs the selectors against each storage.
  */
 
 import { describe, expect, it } from "vitest";
 import { QUERY_OPERATORS } from "@procedures/client/query";
-import { StorageListeners, reportListenerError } from "@mark1russell7/collections";
 import { InMemoryStorage } from "./memory.js";
-
-describe("StorageListeners", () => {
-  it("gives each event to each listener, and a listener error goes to the handler", () => {
-    const errors: unknown[] = [];
-    const listeners = new StorageListeners<number>((error) => errors.push(error));
-    const seen: string[] = [];
-    listeners.add((event) => seen.push(`a${event}`));
-    listeners.add(() => {
-      throw new Error("the listener failed");
-    });
-    const removeC = listeners.add((event) => seen.push(`c${event}`));
-    listeners.emit(1);
-    removeC();
-    removeC();
-    listeners.emit(2);
-    expect(seen).toEqual(["a1", "c1", "a2"]);
-    expect(errors.map((error) => (error as Error).message)).toEqual(["the listener failed", "the listener failed"]);
-    expect(listeners.size).toBe(2);
-    listeners.clear();
-    expect(listeners.size).toBe(0);
-  });
-
-  it("a listener that an earlier listener removes gets no event, and a new listener gets the next event", () => {
-    const listeners = new StorageListeners<number>();
-    const seen: string[] = [];
-    let removeB: () => void = () => undefined;
-    listeners.add((event) => {
-      seen.push(`a${event}`);
-      removeB();
-      listeners.add((next) => seen.push(`new${next}`));
-    });
-    removeB = listeners.add((event) => seen.push(`b${event}`));
-    listeners.emit(1);
-    expect(seen).toEqual(["a1"]);
-  });
-
-  it("the same function added two times gets each event two times", () => {
-    const listeners = new StorageListeners<number>();
-    let count = 0;
-    const listener = (): void => {
-      count++;
-    };
-    const first = listeners.add(listener);
-    listeners.add(listener);
-    listeners.emit(1);
-    first();
-    listeners.emit(2);
-    expect(count).toBe(3);
-  });
-
-  it("reportListenerError throws the error again in a microtask", async () => {
-    const tasks: Array<() => void> = [];
-    const original = globalThis.queueMicrotask;
-    globalThis.queueMicrotask = (task: () => void) => {
-      tasks.push(task);
-    };
-    try {
-      reportListenerError(new Error("late"));
-    } finally {
-      globalThis.queueMicrotask = original;
-    }
-    expect(tasks).toHaveLength(1);
-    expect(() => tasks[0]!()).toThrow("late");
-  });
-});
 
 describe("InMemoryStorage.observe()", () => {
   it("gives the error of an observer to onObserverError, and the write and the other observers go on", async () => {
@@ -113,6 +46,9 @@ describe("InMemoryStorage: the query policy and the patch forms", () => {
     await open.set("a", { name: "Delta" });
     expect(await open.query({ name: { $regex: "^D" } })).toEqual([["a", { name: "Delta" }]]);
     await expect(open.query({ name: { $regex: "^De" } })).rejects.toThrow(/more than the 2 of the query policy/);
+    // The policy of the call wins over the policy of the storage, also when it permits less
+    expect(await open.query({ name: { $regex: "^De" } }, {}, { operators: QUERY_OPERATORS })).toHaveLength(1);
+    await expect(open.query({ name: { $regex: "^D" } }, {}, {})).rejects.toThrow("does not permit the operator $regex");
   });
 
   it("patch() applies the operations form, and a patch that cannot apply changes nothing", async () => {

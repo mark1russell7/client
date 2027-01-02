@@ -91,7 +91,7 @@ describe("the findings of a pipeline", () => {
       `stage "pre-sales": the workspace has the parent "sales", not "research". Give the workspace the parent of the stage.`,
     );
     expect(pipelineFindings(MODEL, withMoves([], [{ workspace: "research", parent: "product" }, { workspace: "product" }])).map((finding) => finding.text)).toEqual([
-      `stage "research": the workspace has the parent "none", not "product". Give the workspace the parent of the stage.`,
+      `stage "research": the workspace has no parent, not "product". Give the workspace the parent of the stage.`,
     ]);
   });
 
@@ -194,6 +194,85 @@ describe("the move of one record", () => {
   it("names as new readers each reader of the target who does not read each label of the record", () => {
     const model: WorkspaceModel = { ...MODEL, grants: [...MODEL.grants, grant("product-to-marketing", "research", "read")] };
     expect(pipelineMove(model, PIPELINE, "product", "marketing", ["product", "research"]).widens).toEqual(["ben"]);
+  });
+});
+
+describe("the parent of a move", () => {
+  it("gives a note when the parent is not in the model, is not the parent of the join, or the join has none", () => {
+    const first = PIPELINE.moves[0] as PipelineMove;
+    const notes = (parent: string, via = first.via) => pipelineFindings(MODEL, withMoves([{ ...first, via, parent }])).filter((finding) => finding.code === "move-parent");
+    expect(PIPELINE_NOTES).toContain("move-parent");
+    expect(notes("research-product")).toEqual([]);
+    expect(notes("gone").map((finding) => finding.text)).toEqual([expect.stringContaining('the parent "gone" is not a workspace')]);
+    expect(notes("product").map((finding) => finding.text)).toEqual([expect.stringContaining('has the parent "research-product", not "product"')]);
+    expect(notes("product", "research-product").map((finding) => finding.text)).toEqual([expect.stringContaining('the join "research-product" has no parent')]);
+  });
+});
+
+describe("the plan for a model that has joins", () => {
+  const MEMBERS = [{ person: "ada", role: "owner" }] as const;
+  const stages = [{ workspace: "research" }, { workspace: "product" }];
+  const base: WorkspaceModel = { ...MODEL, workspaces: MODEL.workspaces.filter((one) => !one.id.includes("-") || one.id === "pre-sales"), grants: [] };
+
+  it("gives an old join its parent, so that the sides keep one top-level join", () => {
+    const old: WorkspaceModel = { ...base, workspaces: [...base.workspaces, space("old-join", "ada")], grants: [grant("old-join", "research", "read"), grant("old-join", "product", "write")] };
+    expect(modelProblems(old)).toEqual([]);
+    const pipeline: Pipeline = { id: "p", title: "P", stages, moves: [{ from: "research", to: "product", via: "old-join", parent: "both" }] };
+    const plan = pipelinePlan(old, pipeline, { members: MEMBERS });
+    expect(plan.parents).toEqual([{ workspace: "old-join", parent: "both" }]);
+    const next = withPipelinePlan(old, plan);
+    expect(modelProblems(next)).toEqual([]);
+    expect(codes(next, pipeline).filter((code) => code.startsWith("move-parent"))).toEqual([]);
+    expect(pipelinePlan(next, pipeline, { members: MEMBERS })).toEqual({ workspaces: [], grants: [] });
+  });
+
+  it("nests a new join under an old join of the same sides, and gives the old join the access", () => {
+    const old: WorkspaceModel = { ...base, workspaces: [...base.workspaces, space("a-join", "ada")], grants: [grant("a-join", "research", "read"), grant("a-join", "product", "read")] };
+    expect(modelProblems(old)).toEqual([]);
+    const pipeline: Pipeline = { id: "p", title: "P", stages, moves: [{ from: "research", to: "product", via: "new-join" }] };
+    const next = withPipelinePlan(old, pipelinePlan(old, pipeline, { members: MEMBERS }));
+    expect(modelProblems(next)).toEqual([]);
+    expect(canFlow(next, "new-join", "research", "product").ok).toBe(true);
+  });
+
+  it("gives the parents of an old join the access that the join gets", () => {
+    const old: WorkspaceModel = {
+      ...base,
+      workspaces: [...base.workspaces, space("top", "ada"), space("child", "ada", { parent: "top" })],
+      grants: [grant("top", "research", "read"), grant("top", "product", "read"), grant("child", "research", "read")],
+    };
+    expect(modelProblems(old)).toEqual([]);
+    const pipeline: Pipeline = { id: "p", title: "P", stages, moves: [{ from: "research", to: "product", via: "child" }] };
+    const next = withPipelinePlan(old, pipelinePlan(old, pipeline, { members: MEMBERS }));
+    expect(modelProblems(next)).toEqual([]);
+    expect(canAccess(next, "top", "write", "product").ok).toBe(true);
+  });
+
+  it("keeps a good model good, and lets each move flow, for random old joins and random moves", () => {
+    const sides = ["research", "product", "marketing", "sales"] as const;
+    const joins = ["j1", "j2", "j3"] as const;
+    const accesses = fc.subarray(["read", "write"] as GrantAccess[], { minLength: 1 });
+    const grants = fc.uniqueArray(fc.record({ from: fc.constantFrom(...joins), to: fc.constantFrom(...sides), access: accesses }), { maxLength: 9, selector: (one) => `${one.from} ${one.to}` });
+    const parents = fc.record({ j2: fc.constantFrom(undefined, "j1"), j3: fc.constantFrom(undefined, "j1", "j2") });
+    const moves = fc.array(
+      fc.record({ from: fc.constantFrom(...sides), to: fc.constantFrom(...sides), via: fc.constantFrom(...joins, "n1", "n2"), parent: fc.constantFrom(undefined, ...joins, "n3") }),
+      { minLength: 1, maxLength: 4 },
+    );
+    let good = 0;
+    fc.assert(
+      fc.property(grants, parents, moves, (list, up, some) => {
+        const nest = (id: string, parent: string | undefined): Workspace => space(id, "ada", parent === undefined ? {} : { parent });
+        const old: WorkspaceModel = { ...base, workspaces: [...base.workspaces, nest("j1", undefined), nest("j2", up.j2), nest("j3", up.j3)], grants: list };
+        const pipeline: Pipeline = { id: "p", title: "P", stages: sides.map((workspace) => ({ workspace })), moves: some.map(({ parent, ...move }) => ({ ...move, ...(parent === undefined ? {} : { parent }) })) };
+        if (modelProblems(old).length > 0 || pipelineFindings(old, pipeline).some((finding) => finding.code.startsWith("move-") && finding.level === "problem" && !finding.code.includes("missing"))) return;
+        good += 1;
+        const next = withPipelinePlan(old, pipelinePlan(old, pipeline, { members: MEMBERS }));
+        expect(modelProblems(next)).toEqual([]);
+        for (const move of pipeline.moves) if (move.from !== move.to) expect(canFlow(next, move.via, move.from, move.to).ok).toBe(true);
+      }),
+      { seed: seedOf("access pipeline plan keeps a good model"), numRuns: 1000 },
+    );
+    expect(good).toBeGreaterThan(50);
   });
 });
 

@@ -4,68 +4,40 @@
  * Give the items of an OGC API Features collection in a box, page by page
  */
 
-import { ogcExchange, ogcItemsUrl, ogcPage, type OgcFeature } from "../../features.js";
+import { DEFAULT_MAX_FEATURES, DEFAULT_PAGE_SIZE, DEFAULT_TIMEOUT_MS } from "../../defaults.js";
+import { ogcExchange, ogcItemsUrl, ogcPage } from "../../features.js";
 import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import type { GeoOgcFeaturesInput, GeoOgcFeaturesOutput } from "../../types.js";
+import { collectPages } from "./pages.js";
 
-const DEFAULT_PAGE_SIZE = 1000;
-const DEFAULT_MAX_FEATURES = 10_000;
-const DEFAULT_TIMEOUT_MS = 30_000;
+/** This function gives a next link with `https` when it goes to the host of the items with `http`, as a server behind a proxy writes it. */
+function raiseToHttps(next: string, itemsUrl: URL): URL {
+  const url = new URL(next);
+  if (itemsUrl.protocol === "https:" && url.protocol === "http:" && url.hostname === itemsUrl.hostname) {
+    url.protocol = "https:";
+    if (url.port === "") url.port = itemsUrl.port;
+  }
+  return url;
+}
 
 /**
  * This function gives the items of an OGC API Features collection in a box. It asks for the first page. Then it follows
- * the `next` link of each page at the pace of the host, until the last page or `maxFeatures`. A feature with an id is
- * in the output one time.
- *
- * @throws Error when a `next` link goes to another origin than the URL of the items.
+ * the `next` link of each page at the pace of the host, until the last page or a limit (`collectPages`). A feature with an id is
+ * in the output one time. The function does not follow a link to another origin: then the output is truncated, with the reason.
  */
 export async function geoOgcFeatures(input: GeoOgcFeaturesInput, context: MapDataContext): Promise<GeoOgcFeaturesOutput> {
-  const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
-  const maxFeatures = input.maxFeatures ?? DEFAULT_MAX_FEATURES;
+  const { itemsUrl, bbox, params, filter, filterLang, datetime, properties, userAgent, maxFeatures, maxRequests } = input;
+  const limit = Math.min(input.pageSize ?? DEFAULT_PAGE_SIZE, maxFeatures ?? DEFAULT_MAX_FEATURES);
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const origin = new URL(input.itemsUrl).origin;
-  const features: OgcFeature[] = [];
-  const ids = new Set<string>();
-  const seen = new Set<string>();
-  let requests = 0;
-  let truncated = false;
-  let url: string | null = ogcItemsUrl({
-    itemsUrl: input.itemsUrl,
-    bbox: input.bbox,
-    params: input.params,
-    filter: input.filter,
-    filterLang: input.filterLang,
-    datetime: input.datetime,
-    properties: input.properties,
-    limit: Math.min(pageSize, maxFeatures),
+  const items = new URL(itemsUrl);
+  const first = ogcItemsUrl({ itemsUrl, bbox, params, filter, filterLang, datetime, properties, limit });
+  const { features, ...result } = await collectPages([first], { maxFeatures, maxRequests, signal: context.signal }, async (url, _room, count) => {
+    const reply = await geoSend(context, { source: "OGC API Features server", what: `the items of the page ${count}`, exchange: ogcExchange(url, userAgent), timeoutMs, givenHost: true });
+    const page = ogcPage(answerJson(reply, "The OGC API Features server", { withServerText: true }), url);
+    if (page.next === null) return { features: page.features, next: null };
+    const next = raiseToHttps(page.next, items);
+    if (next.origin !== items.origin) return { features: page.features, next: null, refused: `the next link of the server goes to another origin: ${next.origin}` };
+    return { features: page.features, next: next.toString() };
   });
-  while (url !== null) {
-    if (features.length >= maxFeatures) {
-      truncated = true;
-      break;
-    }
-    seen.add(url);
-    const reply = await geoSend(context, { source: "OGC API Features server", what: `the items of the page ${requests + 1}`, exchange: ogcExchange(url, input.userAgent), timeoutMs });
-    requests += 1;
-    const page = ogcPage(answerJson(reply, "The OGC API Features server"), url);
-    for (const feature of page.features) {
-      if (features.length >= maxFeatures) {
-        truncated = true;
-        break;
-      }
-      const id = feature.id === undefined ? undefined : `${typeof feature.id}:${feature.id}`;
-      if (id !== undefined && ids.has(id)) continue;
-      if (id !== undefined) ids.add(id);
-      features.push(feature);
-    }
-    if (truncated || page.next === null) break;
-    if (new URL(page.next).origin !== origin) throw new Error(`The next link of the OGC API Features server goes to another origin: ${new URL(page.next).origin}`);
-    if (page.features.length === 0 || seen.has(page.next)) {
-      // The server tells of a next page but gives no feature, or it gives a page again: the pages do not end.
-      truncated = true;
-      break;
-    }
-    url = page.next;
-  }
-  return { collection: { type: "FeatureCollection", features }, requests, truncated };
+  return { collection: { type: "FeatureCollection", features }, ...result };
 }

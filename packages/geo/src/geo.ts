@@ -3,7 +3,8 @@
  * distance of a drive between two points (OSRM).
  */
 
-import { InvocationError } from "@procedures/client/browser";
+import type { Exchange } from "polite-crawler/api";
+import { isHostRefusal, isOnMap, numberIn, serviceUrl } from "./service.js";
 
 /** A point on the map, in degrees. */
 export interface Point {
@@ -16,8 +17,14 @@ export interface GeocodeResult extends Point {
 }
 
 export interface RouteResult {
+  /** The distance in kilometres, rounded to 0.1. `meters` has the value of OSRM. */
   readonly km: number;
+  /** The time in whole minutes, 1 or more. `seconds` has the value of OSRM. */
   readonly minutes: number;
+  /** The distance in metres, without rounding. */
+  readonly meters?: number | undefined;
+  /** The time in seconds, without rounding. */
+  readonly seconds?: number | undefined;
   /** The points of the route, from the start to the destination. Only when the call asks for the line. */
   readonly line?: readonly Point[];
 }
@@ -40,7 +47,13 @@ export type FetchJson = (
   init: { headers: Record<string, string>; signal: AbortSignal; timeoutMs?: number }
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-/** This function gets a JSON document, with a time limit and the signal of the call. */
+/**
+ * This function gets a JSON document, with a time limit and the signal of the call. It sends the request at once, with no pace.
+ *
+ * @throws The reason of the signal of the call, when that signal stops the request.
+ * @throws Error when the service does not answer, or gives a status out of 200 to 299 or a body that is not JSON.
+ * @deprecated Use `geoSend` and `answerJson`: they send at the pace of the host. This function goes in version 0.90.0.
+ */
 export async function getJson(
   url: string,
   options: {
@@ -58,12 +71,20 @@ export async function getJson(
     response = await fetchJson(url, { signal: AbortSignal.any(signals), timeoutMs: options.timeoutMs, headers: { accept: "application/json", ...options.headers } });
   } catch (error) {
     // A refusal (the host policy of a `fetch` of `createHostFetch()`) keeps its code and its reason
-    if (error instanceof InvocationError && error.code === "FORBIDDEN") throw error;
-    const reason = (error as { name?: string }).name === "TimeoutError" ? `no answer in ${options.timeoutMs} ms` : "the request failed";
+    if (isHostRefusal(error)) throw error;
+    // The caller stopped the request, so the service has no fault
+    options.signal?.throwIfAborted();
+    const reason = (error as { name?: unknown } | null | undefined)?.name === "TimeoutError" ? `no answer in ${options.timeoutMs} ms` : "the request failed";
     throw new Error(`${service} did not answer: ${reason}`, { cause: error });
   }
   if (!response.ok) throw new Error(`${service} gave HTTP ${response.status}`);
-  return response.json();
+  try {
+    return await response.json();
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    const timedOut = (error as { name?: unknown } | null | undefined)?.name === "TimeoutError";
+    throw new Error(timedOut ? `${service} did not answer: no answer in ${options.timeoutMs} ms` : `${service} gave a body that is not JSON`, { cause: error });
+  }
 }
 
 /** The options of a search of Nominatim. */
@@ -74,11 +95,20 @@ export interface NominatimSearchOptions {
   readonly baseUrl?: string | undefined;
 }
 
-/** This function gives the URL of a search of Nominatim for the first place of a query. It uses no network. */
+/**
+ * This function gives the URL of a search of Nominatim for the first place of a query. It uses no network.
+ *
+ * @throws RangeError when the base URL has a query, or is not an HTTP or HTTPS URL.
+ */
 export function nominatimSearchUrl(query: string, options: NominatimSearchOptions = {}): string {
   const params = new URLSearchParams({ format: "jsonv2", limit: "1", q: query });
   if (options.countryCodes !== undefined) params.set("countrycodes", options.countryCodes);
-  return `${options.baseUrl ?? NOMINATIM_URL}/search?${params.toString()}`;
+  return serviceUrl(options.baseUrl ?? NOMINATIM_URL, `search?${params.toString()}`);
+}
+
+/** This function gives the GET exchange of a search of Nominatim. Send it with `geoSend`, at the pace of the host. */
+export function nominatimExchange(query: string, options: NominatimSearchOptions & { readonly userAgent: string }): Exchange {
+  return { method: "GET", url: nominatimSearchUrl(query, options), headers: { accept: "application/json", "user-agent": options.userAgent }, body: null };
 }
 
 /**
@@ -88,9 +118,9 @@ export function nominatimSearchUrl(query: string, options: NominatimSearchOption
 export function nominatimFirst(rows: unknown, query: string): GeocodeResult | undefined {
   const first = Array.isArray(rows) ? (rows[0] as { lat?: unknown; lon?: unknown; display_name?: unknown } | undefined) : undefined;
   if (first === undefined || first === null || typeof first !== "object") return undefined;
-  const lat = Number(first.lat);
-  const lon = Number(first.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
+  const lat = numberIn(first.lat);
+  const lon = numberIn(first.lon);
+  if (lat === undefined || lon === undefined || !isOnMap(lat, lon)) return undefined;
   return { lat, lon, displayName: typeof first.display_name === "string" ? first.display_name : query };
 }
 
@@ -102,10 +132,19 @@ export interface OsrmRouteOptions {
   readonly line?: RouteLine | undefined;
 }
 
-/** This function gives the URL of the drive from one point to another, on the route service of OSRM. It uses no network. */
+/**
+ * This function gives the URL of the drive from one point to another, on the route service of OSRM. It uses no network.
+ *
+ * @throws RangeError when the base URL has a query, or is not an HTTP or HTTPS URL.
+ */
 export function osrmRouteUrl(from: Point, to: Point, options: OsrmRouteOptions = {}): string {
   const overview = options.line === undefined ? "overview=false" : `overview=${options.line}&geometries=geojson`;
-  return `${options.baseUrl ?? OSRM_URL}/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?${overview}`;
+  return serviceUrl(options.baseUrl ?? OSRM_URL, `route/v1/driving/${routePoint(from)};${routePoint(to)}?${overview}`);
+}
+
+/** This function gives a point of a route as `lon,lat`, with at most 6 decimals (about 0.1 m). A very small number then has no exponent. */
+function routePoint(point: Point): string {
+  return `${Number(point.lon.toFixed(6))},${Number(point.lat.toFixed(6))}`;
 }
 
 /**
@@ -126,6 +165,8 @@ export function osrmRouteResult(body: unknown, line?: RouteLine): RouteResult {
   const result = {
     km: Math.round((route.distance / 1000) * 10) / 10,
     minutes: Math.max(1, Math.round(route.duration / 60)),
+    meters: route.distance,
+    seconds: route.duration,
   };
   if (line === undefined) return result;
   const points = routeLine(route.geometry?.coordinates);
@@ -137,6 +178,8 @@ export function osrmRouteResult(body: unknown, line?: RouteLine): RouteResult {
  * This function gives the coordinates of an address or a place name, or undefined when Nominatim
  * finds nothing. It sends the request at once, with no pace: a caller that geocodes many places must
  * wait one second between calls. The procedure `geo.geocode` sends at the pace of the host.
+ *
+ * @deprecated Use `geoGeocode`: it sends at the pace of the host. This function goes in version 0.90.0.
  */
 export async function geocode(
   query: string,
@@ -161,6 +204,8 @@ export async function geocode(
  * This function gives the time and the distance of a drive from one point to another.
  * With the option `line`, it also gives the points of the route, for example to find the bridges on it.
  * It sends the request at once, with no pace. The procedure `geo.route` sends at the pace of the host.
+ *
+ * @deprecated Use `geoRoute`: it sends at the pace of the host. This function goes in version 0.90.0.
  */
 export async function drivingRoute(
   from: Point,

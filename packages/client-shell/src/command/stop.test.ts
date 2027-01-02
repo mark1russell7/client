@@ -274,3 +274,30 @@ describe.skipIf(process.platform === "win32")("the end of the host at a signal",
     expect(await ended(call)).toMatchObject({ signal: "SIGKILL" });
   });
 });
+
+describe.skipIf(process.platform === "win32")("the output pipes after the end of a program that something stopped", () => {
+  // The process outside the group keeps the pipes, so only the limit of 250 ms closes them
+  const LEAVES_KEEPER = `
+    const { spawn } = require("node:child_process");
+    const { renameSync, writeFileSync } = require("node:fs");
+    const keeper = spawn("tail", ["-f", "/dev/null"], { detached: true, stdio: ["ignore", "inherit", "inherit"] });
+    writeFileSync(process.argv[1] + "/ready.part", process.pid + " " + keeper.pid);
+    renameSync(process.argv[1] + "/ready.part", process.argv[1] + "/ready");
+    setInterval(() => {}, 1000);`;
+
+  it("stay open for 250 ms, so the last output is not lost", async () => {
+    const stop = new AbortController();
+    let settled = false;
+    const call = runCommand(process.execPath, { args: ["-e", LEAVES_KEEPER, folder], signal: stop.signal }).finally(() => (settled = true));
+    await ready();
+    stop.abort();
+    const timers = vi.getTimerCount();
+    await until("the program ends", () => vi.getTimerCount() > timers);
+    vi.advanceTimersByTime(249);
+    await new Promise((resolve) => later(resolve, 50));
+    expect(settled).toBe(false);
+    vi.advanceTimersByTime(1);
+    await until("the command ends", () => settled);
+    expect(await call).toMatchObject({ aborted: true, success: false });
+  });
+});

@@ -47,7 +47,8 @@ export interface InMemoryStorageOptions<T = unknown> {
   queryPolicy?: StorageQueryPolicy | undefined;
   /**
    * The number of deletes that the change log keeps (roadmap R28). After more deletes, the log
-   * drops the oldest ones, and `getChangesSince` of an older version gives all items.
+   * drops the oldest ones, and `getChangesSince` of an older version gives all items. It is a
+   * whole number of 0 or more, or `Infinity` for no limit. Each other number throws a `RangeError`.
    * @default 10000
    */
   maxTombstones?: number;
@@ -75,10 +76,19 @@ function newEpoch(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
+/** The old entries that the change log keeps before it removes them, next to one for each id. */
+const SPARE_LOG_ENTRIES = 1_000;
+
 /** The copy of a value: `structuredClone`, or the value itself without copies. */
 type Copy = <V>(value: V) => V;
 const same: Copy = (value) => value;
 const clone: Copy = (value) => structuredClone(value);
+
+/** The number of deletes of the change log, from the option `maxTombstones`. */
+function tombstoneLimit(max: number): number {
+  if (max === Infinity || (Number.isSafeInteger(max) && max >= 0)) return max;
+  throw new RangeError(`maxTombstones must be a whole number of 0 or more, or Infinity, not ${String(max)}`);
+}
 
 /** A change with the origin of the write, when the write has one. */
 function withOrigin<T>(change: StorageChangeEvent<T>, options: StorageWriteOptions | undefined): StorageChangeEvent<T> {
@@ -100,6 +110,8 @@ function withOrigin<T>(change: StorageChangeEvent<T>, options: StorageWriteOptio
  * - `getIds()` gives the ids without a copy of the values
  * - `query()` runs a selector, `observe()` tells each change with the origin of its write, and
  *   `patch()` merges fields into an item in one step
+ * - Each `set()` and each `patch()` of an item is a change, also when the value stays the same. It
+ *   gives a batch and a new version. A delete of a missing id and a clear of no item are no change.
  * - After `close()`, each operation rejects, and a second `close()` does nothing
  * - With the option `versionOf`, a write can expect the version of the current item (roadmap
  *   CLI-16). The test and the write are one synchronous step.
@@ -118,10 +130,15 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
   // `<epoch>:<seq>`.
   private readonly epoch = newEpoch();
   private seq = 0;
-  /** The number of the last write of each id that has an item, the oldest first */
+  /** The number of the last write of each id that has an item */
   private readonly changedAt = new Map<string, number>();
   /** The number of the delete of each id that has no item, the oldest first (the tombstones) */
   private readonly deletedAt = new Map<string, number>();
+  /**
+   * Each number of the log with its id, the oldest first. An entry is old when its id changed again.
+   * `compactLog` removes the old entries, so the list stays in proportion to the ids.
+   */
+  private log: Array<readonly [at: number, id: string]> = [];
   /** The log does not know the deletes at or below this number: they were dropped */
   private floor = 0;
   private readonly maxTombstones: number;
@@ -129,13 +146,21 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
   private closed = false;
   /** The observers of `observe()` */
   private readonly observers: StorageListeners<StorageChangeBatch<T>>;
+  /** The batches that the observers did not get yet, the oldest first */
+  private readonly untold: Array<StorageChangeBatch<T>> = [];
+  /** True while the observers get a batch */
+  private telling = false;
   /** The query policy of a call without a policy */
   private readonly queryPolicy: StorageQueryPolicy | undefined;
   /** The version of an item, for the preconditions of the writes (roadmap CLI-16) */
   private readonly versionOf: ((item: T) => string | undefined) | undefined;
 
+  /**
+   * @param options - The options of the storage
+   * @throws RangeError when `maxTombstones` is not a whole number of 0 or more, or `Infinity`
+   */
   constructor(options: InMemoryStorageOptions<T> = {}) {
-    this.maxTombstones = Math.max(0, options.maxTombstones ?? 10_000);
+    this.maxTombstones = tombstoneLimit(options.maxTombstones ?? 10_000);
     this.copy = options.copies === false ? same : clone;
     this.observers = new StorageListeners<StorageChangeBatch<T>>(options.onObserverError);
     this.queryPolicy = options.queryPolicy;
@@ -170,7 +195,8 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
   /**
    * The changes after a version (roadmap R28). A version of another storage, or older than the
    * dropped deletes, gives all items (`full: true`) in the order of the entries. A delta gives
-   * the changed items and the deleted ids in the order of the last change of each id.
+   * the changed items and the deleted ids in the order of the last change of each id. The cost of a
+   * delta is in proportion to the writes after the version, not to the items of the storage.
    */
   async getChangesSince(since?: string): Promise<StorageChanges<T>> {
     this.checkOpen();
@@ -180,12 +206,12 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
       return { version, full: true, changed: this.copiedEntries(), deleted: [] };
     }
     const changed: Array<[string, T]> = [];
-    for (const [id, at] of this.changedAt) {
-      if (at > from) changed.push([id, this.copy(this.data.get(id) as T)]);
-    }
     const deleted: string[] = [];
-    for (const [id, at] of this.deletedAt) {
-      if (at > from) deleted.push(id);
+    let first = this.log.length;
+    while (first > 0 && this.log[first - 1]![0] > from) first--;
+    for (const [at, id] of this.log.slice(first)) {
+      if (this.changedAt.get(id) === at) changed.push([id, this.copy(this.data.get(id) as T)]);
+      else if (this.deletedAt.get(id) === at) deleted.push(id);
     }
     return { version, full: false, changed, deleted };
   }
@@ -217,6 +243,10 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
    * This method starts to send the changes of each write to the observer, before the write resolves.
    * The values of the changes are copies, unless the option `copies` is false. The observers share
    * each batch.
+   *
+   * Each observer gets the batches in the order of the writes. When an observer writes, the other
+   * observers first get the batch of the first write, and then the batch of the new write. An
+   * observer that answers each batch with a new write has no end.
    */
   observe(observer: StorageObserver<T>): () => void {
     this.checkOpen();
@@ -243,7 +273,7 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
     const stored = this.copy(value);
     this.data.set(id, stored);
     this.noteSet(id);
-    if (this.observers.size > 0) this.observers.emit([this.setChange(id, stored, options)]);
+    if (this.observers.size > 0) this.tell([this.setChange(id, stored, options)]);
   }
 
   async delete(id: string, options?: StorageItemWriteOptions): Promise<boolean> {
@@ -252,7 +282,7 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
     const existed = this.data.delete(id);
     if (existed) {
       this.noteDelete(id);
-      if (this.observers.size > 0) this.observers.emit([withOrigin<T>({ type: "delete", id }, options)]);
+      if (this.observers.size > 0) this.tell([withOrigin<T>({ type: "delete", id }, options)]);
     }
     return existed;
   }
@@ -262,12 +292,12 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
     const had = this.data.size > 0;
     for (const id of this.data.keys()) this.noteDelete(id);
     this.data.clear();
-    if (had && this.observers.size > 0) this.observers.emit([withOrigin<T>({ type: "clear" }, options)]);
+    if (had && this.observers.size > 0) this.tell([withOrigin<T>({ type: "clear" }, options)]);
   }
 
   /**
    * This method changes the item of the id in one step (a JSON Merge Patch, or the operations
-   * `$set` and `$unset`), and gives a copy of the new item. A missing id stays missing, and the
+   * `$set`, `$unset`, `$remove` and `$insert` of `StoragePatchOperations`), and gives a copy of the new item. A missing id stays missing, and the
    * result is undefined. A patch that cannot apply to the item changes nothing.
    */
   async patch(id: string, fields: StoragePatch, options?: StorageWriteOptions): Promise<T | undefined> {
@@ -278,7 +308,7 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
     const stored = this.copy(applyPatch(this.data.get(id), fields) as unknown as T);
     this.data.set(id, stored);
     this.noteSet(id);
-    if (this.observers.size > 0) this.observers.emit([this.setChange(id, stored, options)]);
+    if (this.observers.size > 0) this.tell([this.setChange(id, stored, options)]);
     return this.copy(stored);
   }
 
@@ -299,7 +329,7 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
       this.noteSet(id);
     }
     if (copies.length > 0 && this.observers.size > 0) {
-      this.observers.emit(copies.map(([id, value]) => this.setChange(id, value, options)));
+      this.tell(copies.map(([id, value]) => this.setChange(id, value, options)));
     }
   }
 
@@ -313,7 +343,7 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
       }
     }
     if (deleted.length > 0 && this.observers.size > 0) {
-      this.observers.emit(deleted.map((id) => withOrigin<T>({ type: "delete", id }, options)));
+      this.tell(deleted.map((id) => withOrigin<T>({ type: "delete", id }, options)));
     }
     return deleted.length;
   }
@@ -322,10 +352,8 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
     this.checkOpen();
     const result = new Map<string, T>();
     for (const id of ids) {
-      const value = this.data.get(id);
-      if (value !== undefined) {
-        result.set(id, this.copy(value));
-      }
+      // `has`, not the value: a stored `undefined` is an item, as for `has()` and `size()`
+      if (this.data.has(id)) result.set(id, this.copy(this.data.get(id) as T));
     }
     return result;
   }
@@ -344,62 +372,59 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
     this.data.clear();
     this.changedAt.clear();
     this.deletedAt.clear();
+    this.log = [];
     this.observers.clear();
   }
 
+  /** The type and the number of items. The storage does not measure its memory, so it gives no `stats`. */
   async getMetadata(): Promise<StorageMetadata> {
     this.checkOpen();
-    // Rough memory estimation:
-    // Each entry has ~overhead of 100 bytes (key string + Map entry overhead)
-    const estimatedEntrySize = 100;
-    const memoryUsage = this.data.size * estimatedEntrySize;
-
-    return {
-      type: "memory",
-      size: this.data.size,
-      stats: {
-        memoryUsage,
-      },
-    };
+    return { type: "memory", size: this.data.size };
   }
 
   //
   // ═══ Additional Methods (Map compatibility) ═══
   //
+  // One rule for a write during an iteration, for `keys()`, `values()`, `entries()` and `for…of`:
+  // the iteration visits the ids that the storage had at the call. An id that lost its item since
+  // does not come. A value is a copy of the item at its turn, so a loop that stops early copies only
+  // the values that it read.
+  //
 
   /**
-   * Get all keys in storage.
+   * The ids in storage at the call. An id that loses its item before its turn does not come.
    *
    * @returns Iterator of keys
    */
   keys(): IterableIterator<string> {
     this.checkOpen();
-    return this.data.keys();
+    return this.idsAtCall(Array.from(this.data.keys()));
   }
 
   /**
-   * The values in storage: copies, unless the option `copies` is false.
+   * The values of the ids of `keys()`. Each value is a copy of the item at its turn, unless the
+   * option `copies` is false.
    *
    * @returns Iterator of values
    */
   values(): IterableIterator<T> {
-    this.checkOpen();
-    return this.copiedEntries().map(([, value]) => value)[Symbol.iterator]();
+    return this.copiedAtTurn(this.keys(), (_id, value) => value);
   }
 
   /**
-   * The entries in storage: copies of the values, unless the option `copies` is false.
+   * The ids of `keys()` with their values. Each value is a copy of the item at its turn, unless the
+   * option `copies` is false.
    *
    * @returns Iterator of [id, value] tuples
    */
   entries(): IterableIterator<[string, T]> {
-    this.checkOpen();
-    return this.copiedEntries()[Symbol.iterator]();
+    return this.copiedAtTurn(this.keys(), (id, value): [string, T] => [id, value]);
   }
 
   /**
    * Iterate over storage entries. The callback gets a copy of each value, and a `Map` of the
-   * copies, unless the option `copies` is false.
+   * copies, unless the option `copies` is false. The method copies all the items at its start, so a
+   * write of the callback does not change the entries that it gets.
    *
    * @param callback - Function to call for each entry
    */
@@ -439,6 +464,34 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
     }
   }
 
+  /** The ids of the list that still have an item at their turn. */
+  private *idsAtCall(ids: readonly string[]): Generator<string, undefined, undefined> {
+    for (const id of ids) if (this.data.has(id)) yield id;
+    return undefined;
+  }
+
+  /** The result of a function for each id and a copy of its item, made at the turn of the id. */
+  private *copiedAtTurn<R>(ids: Iterable<string>, of: (id: string, value: T) => R): Generator<R, undefined, undefined> {
+    for (const id of ids) yield of(id, this.copy(this.data.get(id) as T));
+    return undefined;
+  }
+
+  /**
+   * This method gives a batch to the observers. An observer can write, and that write also comes
+   * here. Its batch then waits until each observer has the batch before it, so each observer gets
+   * the batches in the order of the writes. The write of the observer resolves after that.
+   */
+  private tell(changes: StorageChangeBatch<T>): void {
+    this.untold.push(changes);
+    if (this.telling) return;
+    this.telling = true;
+    try {
+      for (let next = this.untold.shift(); next !== undefined; next = this.untold.shift()) this.observers.emit(next);
+    } finally {
+      this.telling = false;
+    }
+  }
+
   /** The entries with copies of the values. */
   private copiedEntries(): Array<[string, T]> {
     return Array.from(this.data, ([id, value]): [string, T] => [id, this.copy(value)]);
@@ -453,23 +506,35 @@ export class InMemoryStorage<T> implements CollectionStorage<T> {
   // ═══ The change log ═══
   //
 
-  /** A set moves the id to the end of the order of the log: the order of the last change. */
+  /** This method writes the next number of the log for an id, and gives it. */
+  private nextNumber(id: string): number {
+    this.log.push([++this.seq, id]);
+    return this.seq;
+  }
+
+  /** This method removes the old entries of the log when they are more than the ids and some spare entries. */
+  private compactLog(): void {
+    if (this.log.length <= 2 * (this.changedAt.size + this.deletedAt.size) + SPARE_LOG_ENTRIES) return;
+    this.log = this.log.filter(([at, id]) => this.changedAt.get(id) === at || this.deletedAt.get(id) === at);
+  }
+
   private noteSet(id: string): void {
-    this.changedAt.delete(id);
-    this.changedAt.set(id, ++this.seq);
+    this.changedAt.set(id, this.nextNumber(id));
     this.deletedAt.delete(id);
+    this.compactLog();
   }
 
   private noteDelete(id: string): void {
     this.changedAt.delete(id);
     // Delete, then set: the tombstone goes to the end of the order (the newest)
     this.deletedAt.delete(id);
-    this.deletedAt.set(id, ++this.seq);
+    this.deletedAt.set(id, this.nextNumber(id));
     while (this.deletedAt.size > this.maxTombstones) {
       const [oldest, at] = this.deletedAt.entries().next().value as [string, number];
       this.deletedAt.delete(oldest);
       this.floor = Math.max(this.floor, at);
     }
+    this.compactLog();
   }
 
   /** The number of a version of this storage, or undefined for another or an unknown version. */

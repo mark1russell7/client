@@ -11,6 +11,7 @@ AddressInterpolation: .#AddressInterpolation
 AddressMatch: .#AddressMatch
 AddressMiss: .#AddressMiss
 AddressPoint: .#AddressPoint
+AnswerJsonOptions: .#AnswerJsonOptions
 ArcgisFeature: .#ArcgisFeature
 ArcgisPage: .#ArcgisPage
 ArcgisQuery: .#ArcgisQuery
@@ -64,6 +65,7 @@ GeoFeatureOutput: .#GeoFeatureOutput
 GeoFetch: .#GeoFetch
 GeoFetchHeaders: .#GeoFetchHeaders
 GeoFetchResponse: .#GeoFetchResponse
+type GeoGeocodeInput: .#GeoGeocodeInput
 GeoGeohashInput: .#GeoGeohashInput
 GeoGeohashInputSchema: .#GeoGeohashInputSchema
 GeoGeohashOutput: .#GeoGeohashOutput
@@ -93,6 +95,7 @@ GeoPlacesOutput: .#GeoPlacesOutput
 GeoPlacesOutputSchema: .#GeoPlacesOutputSchema
 GeoProceduresOptions: .#GeoProceduresOptions
 GeoRequest: .#GeoRequest
+type GeoRouteInput: .#GeoRouteInput
 GeoSnapOutput: .#GeoSnapOutput
 GeoSoilAtPointInput: .#GeoSoilAtPointInput
 GeoSoilAtPointInputSchema: .#GeoSoilAtPointInputSchema
@@ -117,6 +120,7 @@ GeoWeatherAlertsOutputSchema: .#GeoWeatherAlertsOutputSchema
 GeocodeResult: .#GeocodeResult
 GeohashCell: .#GeohashCell
 HazardFeedError: .#HazardFeedError
+type HazardFeedErrorCode: .#HazardFeedErrorCode
 IPAWS_ARCHIVE_OPERATION: .#IPAWS_ARCHIVE_OPERATION
 IPAWS_ATTRIBUTION: .#IPAWS_ATTRIBUTION
 ISLAND_AREAS: .#ISLAND_AREAS
@@ -130,6 +134,7 @@ LocateAddressInput: .#LocateAddressInput
 MAX_GEOHASH_PRECISION: .#MAX_GEOHASH_PRECISION
 MAX_PLACES_RADIUS_KM: .#MAX_PLACES_RADIUS_KM
 MAX_URL_LENGTH: .#MAX_URL_LENGTH
+MAX_VIEW_TILES: .#MAX_VIEW_TILES
 MapDataContext: .#MapDataContext
 MapFeature: .#MapFeature
 NOMINATIM_URL: .#NOMINATIM_URL
@@ -190,6 +195,7 @@ SOIL_DATA_ACCESS_URL: .#SOIL_DATA_ACCESS_URL
 SSURGO_ATTRIBUTION: .#SSURGO_ATTRIBUTION
 STREET_WORDS: .#STREET_WORDS
 SkippedElement: .#SkippedElement
+type SkippedRow: .#SkippedRow
 SoilComponent: .#SoilComponent
 SoilRatingClass: .#SoilRatingClass
 SolarMonthMean: .#SolarMonthMean
@@ -235,6 +241,7 @@ geoArchivedAlertsProcedure: .#geoArchivedAlertsProcedure
 geoDistanceProcedure: .#geoDistanceProcedure
 geoEarthquakesProcedure: .#geoEarthquakesProcedure
 geoFipsManifest: .:geoFipsManifest#manifest
+geoGeocode: .#geoGeocode
 geoGeocodeProcedure: .#geoGeocodeProcedure
 geoGeohashProcedure: .#geoGeohashProcedure
 geoHomeProcedures: .#geoHomeProcedures
@@ -250,6 +257,7 @@ geoParseLatLonProcedure: .#geoParseLatLonProcedure
 geoPlacesProcedure: .#geoPlacesProcedure
 geoProcedures: .#geoProcedures
 geoProjectionManifest: .:geoProjectionManifest#manifest
+geoRoute: .#geoRoute
 geoRouteProcedure: .#geoRouteProcedure
 geoSend: .#geoSend
 geoShapefileManifest: .:geoShapefileManifest#manifest
@@ -266,6 +274,7 @@ greatCircleKm: .#greatCircleKm
 houseNumbers: .#houseNumbers
 imageSamples: .#imageSamples
 imageSamplesExchange: .#imageSamplesExchange
+ipawsAlert: .#ipawsAlert
 isArcgisImageUrl: .#isArcgisImageUrl
 isArcgisLayerUrl: .#isArcgisLayerUrl
 isOgcItemsUrl: .#isOgcItemsUrl
@@ -273,9 +282,11 @@ isOsmArea: .#isOsmArea
 islandAreaCountsUrl: .#islandAreaCountsUrl
 joinRings: .#joinRings
 locateAddress: .#locateAddress
+nominatimExchange: .#nominatimExchange
 nominatimFirst: .#nominatimFirst
 nominatimSearchUrl: .#nominatimSearchUrl
 normalizeStreet: .#normalizeStreet
+nwsAlert: .#nwsAlert
 ogcExchange: .#ogcExchange
 ogcItemsUrl: .#ogcItemsUrl
 ogcPage: .#ogcPage
@@ -311,12 +322,15 @@ solarExchange: .#solarExchange
 solarRadiation: .#solarRadiation
 tilesFor: .#tilesFor
 townBox: .#townBox
+townBoxes: .#townBoxes
 townEstimatesUrl: .#townEstimatesUrl
 ugcPeople: .#ugcPeople
+usgsEarthquake: .#usgsEarthquake
 zctaGazetteerUrl: .#zctaGazetteerUrl
 zctaIndex: .#zctaIndex
 zip5: .#zip5
 zipCenter: .#zipCenter
+zoneCountyFileDate: .#zoneCountyFileDate
 zoneCountyUrl: .#zoneCountyUrl
 zonePeople: .#zonePeople
 
@@ -344,6 +358,71 @@ geoModule: .#geoModule
 geoProjectionManifest: .:geoProjectionManifest#manifest
 geoShapefileManifest: .:geoShapefileManifest#manifest
 registerGeoProcedures: .#registerGeoProcedures
+
+## ./mercator (dist/mercator.d.ts): names
+
+FitZoomOptions: .#FitZoomOptions
+MAX_VIEW_TILES: .#MAX_VIEW_TILES
+Pixel: .#Pixel
+TILE_SIZE: .#TILE_SIZE
+ViewTile: .#ViewTile
+fitZoom: .#fitZoom
+project: .#project
+tilesFor: .#tilesFor
+
+## ./us (dist/us.d.ts): names
+
+CENSUS_BENCHMARK: .#CENSUS_BENCHMARK
+CENSUS_BENCHMARK_2020: .#CENSUS_BENCHMARK_2020
+CENSUS_GEOCODER_ATTRIBUTION: .#CENSUS_GEOCODER_ATTRIBUTION
+CENSUS_GEOCODER_HOST: .#CENSUS_GEOCODER_HOST
+CENSUS_GEOCODER_URL: .#CENSUS_GEOCODER_URL
+COUNTY_ESTIMATE_VINTAGES: .#COUNTY_ESTIMATE_VINTAGES
+CT_CROSSWALK_URL: .#CT_CROSSWALK_URL
+CensusAddress: .#CensusAddress
+CensusMatch: .#CensusMatch
+CountyChange: .#CountyChange
+CountyPeople: .#CountyPeople
+FIRST_ZCTA_GAZETTEER_YEAR: .#FIRST_ZCTA_GAZETTEER_YEAR
+ISLAND_AREAS: .#ISLAND_AREAS
+ISLAND_COUNT_YEAR: .#ISLAND_COUNT_YEAR
+IslandArea: .#IslandArea
+NoUgcPeople: .#NoUgcPeople
+NoZonePeople: .#NoZonePeople
+POPULATION_SOURCES: .#POPULATION_SOURCES
+PopulationSource: .#PopulationSource
+PopulationSourceId: .#PopulationSourceId
+TownPeople: .#TownPeople
+UgcPeople: .#UgcPeople
+ZCTA_GAZETTEER_ATTRIBUTION: .#ZCTA_GAZETTEER_ATTRIBUTION
+ZONE_COUNTY_FILE: .#ZONE_COUNTY_FILE
+ZctaCenter: .#ZctaCenter
+ZoneCounty: .#ZoneCounty
+ZoneCountyPart: .#ZoneCountyPart
+ZonePeople: .#ZonePeople
+censusAddressExchange: .#censusAddressExchange
+censusMatches: .#censusMatches
+censusMatchesInZip: .#censusMatchesInZip
+countyEstimatesUrl: .#countyEstimatesUrl
+islandAreaCountsUrl: .#islandAreaCountsUrl
+oldCountyPeople: .#oldCountyPeople
+parseCountyChange: .#parseCountyChange
+parseCountyEstimates: .#parseCountyEstimates
+parseIslandAreaCounts: .#parseIslandAreaCounts
+parsePuertoRicoEstimates: .#parsePuertoRicoEstimates
+parseTownEstimates: .#parseTownEstimates
+parseZctaGazetteer: .#parseZctaGazetteer
+parseZoneCounty: .#parseZoneCounty
+puertoRicoEstimatesUrl: .#puertoRicoEstimatesUrl
+townEstimatesUrl: .#townEstimatesUrl
+ugcPeople: .#ugcPeople
+zctaGazetteerUrl: .#zctaGazetteerUrl
+zctaIndex: .#zctaIndex
+zip5: .#zip5
+zipCenter: .#zipCenter
+zoneCountyFileDate: .#zoneCountyFileDate
+zoneCountyUrl: .#zoneCountyUrl
+zonePeople: .#zonePeople
 
 ## ./tiles (dist/tiles.d.ts): names
 
@@ -373,6 +452,7 @@ export interface AddressInterpolation {
     readonly numbers: number;
     readonly sameSide: number;
     readonly bracketed: boolean;
+    readonly beyondMeters?: number | undefined;
     readonly errorMeters?: {
         readonly median: number;
         readonly max: number;
@@ -385,6 +465,7 @@ export interface AddressMatch {
     readonly point: LatLon;
     readonly ids: readonly string[];
     readonly spreadMeters: number;
+    readonly area?: "agrees" | "unknown" | "against" | undefined;
 }
 
 ### .#AddressMiss
@@ -395,6 +476,11 @@ export interface AddressMiss {
 
 ### .#AddressPoint
 export type AddressPoint = AddressMatch | AddressInterpolation | AddressMiss;
+
+### .#AnswerJsonOptions
+export interface AnswerJsonOptions {
+    readonly withServerText?: boolean | undefined;
+}
 
 ### .#ArcgisFeature
 export type ArcgisFeature = {
@@ -571,6 +657,7 @@ export interface GeoAddressPointInput {
     city?: string | undefined;
     state?: string | undefined;
     zip?: string | undefined;
+    benchmark?: string | undefined;
     userAgent: string;
     timeoutMs?: number | undefined;
 }
@@ -598,6 +685,7 @@ export interface GeoArcgisFeaturesInput {
     userAgent: string;
     pageSize?: number | undefined;
     maxFeatures?: number | undefined;
+    maxRequests?: number | undefined;
     timeoutMs?: number | undefined;
 }
 
@@ -609,6 +697,7 @@ export interface GeoArcgisFeaturesOutput {
     collection: GeoFeatureCollectionOutput;
     requests: number;
     truncated: boolean;
+    stopped?: string | undefined;
 }
 
 ### .#GeoArcgisFeaturesOutputSchema
@@ -634,6 +723,7 @@ export interface GeoArchivedAlertsOutput {
     alerts: ArchivedAlert[];
     limitReached: boolean;
     attribution: string;
+    skipped?: SkippedRow[] | undefined;
 }
 
 ### .#GeoArchivedAlertsOutputSchema
@@ -684,6 +774,7 @@ export interface GeoEarthquakesOutput {
     earthquakes: Earthquake[];
     limitReached: boolean;
     attribution: string;
+    skipped?: SkippedRow[] | undefined;
 }
 
 ### .#GeoEarthquakesOutputSchema
@@ -741,6 +832,13 @@ export interface GeoFetchResponse {
     json(): Promise<unknown>;
     text?(): Promise<string>;
     arrayBuffer?(): Promise<ArrayBuffer>;
+}
+
+### .#GeoGeocodeInput
+export interface GeoGeocodeInput extends NominatimSearchOptions {
+    readonly query: string;
+    readonly userAgent: string;
+    readonly timeoutMs: number;
 }
 
 ### .#GeoGeohashInput
@@ -803,6 +901,7 @@ export interface GeoOgcFeaturesInput {
     userAgent: string;
     pageSize?: number | undefined;
     maxFeatures?: number | undefined;
+    maxRequests?: number | undefined;
     timeoutMs?: number | undefined;
 }
 
@@ -814,6 +913,7 @@ export interface GeoOgcFeaturesOutput {
     collection: GeoFeatureCollectionOutput;
     requests: number;
     truncated: boolean;
+    stopped?: string | undefined;
 }
 
 ### .#GeoOgcFeaturesOutputSchema
@@ -950,6 +1050,16 @@ export interface GeoRequest {
     readonly timeoutMs: number;
     readonly attempts?: number | undefined;
     readonly readOnlyPost?: boolean | undefined;
+    readonly givenHost?: boolean | undefined;
+    readonly spanUrl?: string | undefined;
+}
+
+### .#GeoRouteInput
+export interface GeoRouteInput extends OsrmRouteOptions {
+    readonly from: Point;
+    readonly to: Point;
+    readonly userAgent?: string | undefined;
+    readonly timeoutMs: number;
 }
 
 ### .#GeoSnapOutput
@@ -1061,6 +1171,7 @@ export interface GeoWeatherAlertsOutput {
     alerts: WeatherAlert[];
     updated?: string | undefined;
     attribution: string;
+    skipped?: SkippedRow[] | undefined;
 }
 
 ### .#GeoWeatherAlertsOutputSchema
@@ -1078,9 +1189,14 @@ export type GeohashCell = GeoGeohashCell;
 export declare class HazardFeedError extends Error {
     readonly name = "HazardFeedError";
     readonly kind: ApiFailureKind;
+    readonly code: HazardFeedErrorCode;
+    readonly retryable: boolean;
     readonly status: number;
     constructor(source: string, kind: ApiFailureKind, status: number, reason: string);
 }
+
+### .#HazardFeedErrorCode
+export type HazardFeedErrorCode = "FEED_NETWORK" | "FEED_TIMEOUT" | "FEED_SERVER" | "FEED_RATE_LIMITED" | "FEED_AUTH" | "FEED_REFUSED";
 
 ### .#IPAWS_ARCHIVE_OPERATION
 export declare const IPAWS_ARCHIVE_OPERATION: ApiOperation;
@@ -1138,6 +1254,9 @@ export declare const MAX_PLACES_RADIUS_KM = 50;
 
 ### .#MAX_URL_LENGTH
 export declare const MAX_URL_LENGTH = 8000;
+
+### .#MAX_VIEW_TILES
+export declare const MAX_VIEW_TILES = 10000;
 
 ### .#MapDataContext
 export interface MapDataContext {
@@ -1430,6 +1549,8 @@ export type RouteLine = "full" | "simplified";
 export interface RouteResult {
     readonly km: number;
     readonly minutes: number;
+    readonly meters?: number | undefined;
+    readonly seconds?: number | undefined;
     readonly line?: readonly Point[];
 }
 
@@ -1453,6 +1574,12 @@ export type SkippedElement = {
     readonly id: string;
     readonly reason: string;
 };
+
+### .#SkippedRow
+export interface SkippedRow {
+    index: number;
+    reason: string;
+}
 
 ### .#SoilComponent
 export interface SoilComponent {
@@ -1520,6 +1647,7 @@ export interface SolarRadiation {
 export interface StreetAddress {
     readonly number: string;
     readonly street: string;
+    readonly unit?: string | undefined;
 }
 
 ### .#StreetWords
@@ -1581,6 +1709,7 @@ export interface WeatherAlert {
     urgency: string;
     certainty: string;
     area: string;
+    ugc?: string[] | undefined;
     status?: string | undefined;
     messageType?: string | undefined;
     headline?: string | undefined;
@@ -1638,7 +1767,7 @@ export interface ZonePeople {
 }
 
 ### .#answerJson
-export declare function answerJson(reply: Reply, source: string): unknown;
+export declare function answerJson(reply: Reply, source: string, options?: AnswerJsonOptions): unknown;
 
 ### .#arcgisExchange
 export declare function arcgisExchange(query: ArcgisQuery): Exchange;
@@ -1706,6 +1835,9 @@ export declare const geoDistanceProcedure: AnyProcedure;
 ### .#geoEarthquakesProcedure
 export declare const geoEarthquakesProcedure: AnyProcedure;
 
+### .#geoGeocode
+export declare function geoGeocode(input: GeoGeocodeInput, context: MapDataContext): Promise<GeocodeResult | undefined>;
+
 ### .#geoGeocodeProcedure
 export declare const geoGeocodeProcedure: AnyProcedure;
 
@@ -1744,6 +1876,9 @@ export declare const geoPlacesProcedure: AnyProcedure;
 
 ### .#geoProcedures
 export declare const geoProcedures: AnyProcedure[];
+
+### .#geoRoute
+export declare function geoRoute(input: GeoRouteInput, context: MapDataContext): Promise<RouteResult>;
 
 ### .#geoRouteProcedure
 export declare const geoRouteProcedure: AnyProcedure;
@@ -1802,6 +1937,9 @@ export declare function imageSamples(answer: unknown, points: readonly ImagePoin
 ### .#imageSamplesExchange
 export declare function imageSamplesExchange(points: readonly ImagePoint[], userAgent: string, options?: ImageSamplesOptions): Exchange;
 
+### .#ipawsAlert
+export declare function ipawsAlert(row: unknown): ArchivedAlert;
+
 ### .#isArcgisImageUrl
 export declare function isArcgisImageUrl(url: string): boolean;
 
@@ -1826,6 +1964,11 @@ export declare function joinRings(lines: readonly (readonly Position[])[]): {
 ### .#locateAddress
 export declare function locateAddress(input: LocateAddressInput): AddressPoint;
 
+### .#nominatimExchange
+export declare function nominatimExchange(query: string, options: NominatimSearchOptions & {
+    readonly userAgent: string;
+}): Exchange;
+
 ### .#nominatimFirst
 export declare function nominatimFirst(rows: unknown, query: string): GeocodeResult | undefined;
 
@@ -1834,6 +1977,9 @@ export declare function nominatimSearchUrl(query: string, options?: NominatimSea
 
 ### .#normalizeStreet
 export declare function normalizeStreet(name: string, words?: StreetWords): string;
+
+### .#nwsAlert
+export declare function nwsAlert(feature: unknown): WeatherAlert;
 
 ### .#ogcExchange
 export declare function ogcExchange(url: string, userAgent: string): Exchange;
@@ -1940,11 +2086,17 @@ export declare const tilesFor: (topLeft: Pixel, width: number, height: number, z
 ### .#townBox
 export declare function townBox(boundaries: readonly MapFeature[], town: TownQuery): BBox | undefined;
 
+### .#townBoxes
+export declare function townBoxes(boundaries: readonly MapFeature[], town: TownQuery): BBox[];
+
 ### .#townEstimatesUrl
 export declare function townEstimatesUrl(vintage: number, state: string): string;
 
 ### .#ugcPeople
 export declare function ugcPeople(rows: readonly ZoneCounty[], counties: readonly CountyPeople[]): ReadonlyMap<string, UgcPeople | NoUgcPeople>;
+
+### .#usgsEarthquake
+export declare function usgsEarthquake(feature: unknown): Earthquake;
 
 ### .#zctaGazetteerUrl
 export declare function zctaGazetteerUrl(year: number): string;
@@ -1957,6 +2109,9 @@ export declare function zip5(zip: string): string | undefined;
 
 ### .#zipCenter
 export declare function zipCenter(zip: string, index: ReadonlyMap<string, ZctaCenter>): LatLon | undefined;
+
+### .#zoneCountyFileDate
+export declare function zoneCountyFileDate(file?: string): string;
 
 ### .#zoneCountyUrl
 export declare function zoneCountyUrl(file?: string): string;

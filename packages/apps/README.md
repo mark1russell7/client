@@ -166,7 +166,7 @@ The list and the check of a call are in the entry `@procedures/access/app-rights
 | `pages` | `pages.read`, `pages.write` | the procedures `components.*`, `charts.*` and `pages.*` of `@procedures/pages` |
 | `apps` | `apps.read` | the pure procedures `apps.*` of this package. No right opens a procedure of the engine to an app. |
 
-The families `access` and `events` have no procedure yet. `WAITING_FAMILIES` names them.
+The families `access` and `events` are not open to an app, also when a host has procedures of them. `WAITING_FAMILIES` names them.
 
 A manifest names its rights in `needs.rights`. The field is optional, and an app with no `rights` gets no right. A call has only the rights that the app needs and the caller also has:
 

@@ -33,6 +33,11 @@ describe("solarExchange", () => {
     });
   });
 
+  it("joins a base URL with a slash at its end, and refuses a base URL with a query", () => {
+    expect(solarExchange(1, 2, userAgent, {}, "https://pvgis.example/api/").url).toMatch(/^https:\/\/pvgis\.example\/api\/v5_2\/MRcalc\?/);
+    expect(() => solarExchange(1, 2, userAgent, {}, "https://pvgis.example/api?x=1")).toThrow(RangeError);
+  });
+
   it("refuses a point off the map, a wrong angle and a database that the version does not have", () => {
     expect(() => solarExchange(91, 0, userAgent)).toThrow(RangeError);
     expect(() => solarExchange(0, -181, userAgent)).toThrow(RangeError);
@@ -77,6 +82,8 @@ describe("solarRadiation", () => {
     expect(() => solarRadiation(noJuly)).toThrow(/no row for the month 7/);
     const badMonth = { ...pvgisAnswer, outputs: { monthly: [{ year: 2005, month: 13, "H(h)_m": 1, "H(i_opt)_m": 1 }] } };
     expect(() => solarRadiation(badMonth)).toThrow(/month 13/);
+    const cut = { ...pvgisAnswer, outputs: { monthly: pvgisAnswer.outputs.monthly.filter((row) => row.year !== 2006) } };
+    expect(() => solarRadiation(cut)).toThrow("The rows of the answer of PVGIS are from 2005 to 2005, and its metadata gives 2005 to 2006");
     const textValue = { ...pvgisAnswer, outputs: { monthly: [{ year: 2005, month: 1, "H(h)_m": "50", "H(i_opt)_m": 1 }] } };
     expect(() => solarRadiation(textValue)).toThrow(/H\(h\)_m/);
   });

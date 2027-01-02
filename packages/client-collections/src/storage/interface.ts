@@ -9,8 +9,8 @@
  * `@procedures/client` declares a copy of this interface with the same shape, so that the core
  * does not depend on this package. `SqliteStorage` (`@procedures/sqlite`) implements that copy.
  *
- * Each method gives a `Promise`. Thus the code of a caller cannot tell a local storage from a
- * remote storage.
+ * Each method gives a `Promise`, except `observe()`. Thus the code of a caller cannot tell a local
+ * storage from a remote storage.
  */
 
 // The query language is a part of the wire contract of the core: its one copy is there (roadmap CLI-34)
@@ -19,9 +19,9 @@ import type { StoragePatch, StorageQueryOptions, StorageQueryPolicy, StorageSele
 /**
  * Storage backend interface for collections.
  *
- * All methods return Promise<T> to ensure consistent async behavior.
- * This guarantees client code remains agnostic to the storage backend,
- * enabling seamless switching between local and remote storage.
+ * Each method gives a `Promise`, except `observe()`. So a caller uses a local storage and a remote
+ * storage in the same way. `observe()` gives the function that stops the batches at once. After
+ * `close()` it throws, and each other operation rejects.
  *
  * The contract (the suite of `@procedures/collections/testing` tests it for each storage):
  * - A storage keeps a copy of each value that a write takes, and each read gives a new copy. A
@@ -33,6 +33,10 @@ import type { StoragePatch, StorageQueryOptions, StorageQueryPolicy, StorageSele
  *   `close()` does nothing.
  * - `query()` gives the result of `queryEntries()` for the entries of the storage.
  * - `observe()` gives one batch for each write that changes the storage, before the write resolves.
+ *   Each set and each patch of an item is a change, also when the value stays the same. A delete or
+ *   a patch of a missing id, a clear of an empty storage and an empty batch are no change.
+ * - A selector, options or a patch with a problem reject with a `TypeError`. A remote storage can
+ *   give the error of its server, whose `code` is `VALIDATION_ERROR`.
  * - `patch()` changes the item in one step: two patches at the same time keep each field.
  * - A write with a precondition (`expectedVersion` of `set` and `delete`, `expectedVersions` of
  *   `setBatch`) tests the version of the current item and writes in one step. A conflict changes
@@ -114,9 +118,10 @@ export interface CollectionStorage<T> {
   /**
    * This method starts to send the changes of the storage to an observer. Each write that changes
    * the storage gives one batch, before the write resolves. A write that changes nothing gives no
-   * batch. A storage without this method does not tell its changes.
+   * batch. A storage without this method does not tell its changes. This method gives no promise.
    *
    * - A set gives a `set` change with a copy of the value. A patch gives a `set` change with the new item.
+   *   Each of the two gives its change also when the value stays the same.
    * - A delete gives a `delete` change for each id that existed.
    * - A clear of a storage with items gives one `clear` change.
    * - Each change has the `origin` of the write options, or no origin.

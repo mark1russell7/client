@@ -9,7 +9,7 @@ import { isRecord, readArray, readNumber, readText } from "@mark1russell7/option
 import { modelProblems, type Budget, type LabelRule, type Member, type Person, type Role, type RulePattern } from "@procedures/access/workspaces";
 import { pendingProblems, removedProblems } from "./change.js";
 import { ISO } from "./ids.js";
-import { readRecordGrant, recordGrantProblems } from "./record-grants.js";
+import { readRecordGrant, viewProblems } from "./record-grants.js";
 import { textsOf, type Access, type Grant, type GrantApproval, type PendingGrant, type PendingModel, type Workspace, type WorkspaceArchive } from "./types.js";
 
 /** The result of a parse: the model when it has no problem, and each problem. The engine of access reads the model without its pending grants. */
@@ -176,7 +176,7 @@ function list<T>(value: unknown, problems: string[], name: string, read: (item: 
 }
 
 /**
- * This function parses a model and checks it with `modelProblems`, `pendingProblems`, `removedProblems` and `recordGrantProblems`. A model with a problem is not given.
+ * This function parses a model and checks it with `modelProblems`, `pendingProblems`, `removedProblems` and `viewProblems`. A model with a problem is not given.
  * A value with no `pending` list gives a model with no `pending` field. The same applies to `removed`, `recordGrants` and `memberRoles`.
  */
 export function parseModel(value: unknown): ParsedModel {
@@ -204,6 +204,6 @@ export function parseModel(value: unknown): ParsedModel {
     ...(recordGrants === undefined ? {} : { recordGrants }),
     labels: { rules, fallback: fallback ?? "" },
   };
-  problems.push(...modelProblems(model), ...pendingProblems(model), ...removedProblems(model), ...recordGrantProblems(model));
+  problems.push(...modelProblems(model), ...pendingProblems(model), ...removedProblems(model), ...viewProblems(model));
   return { model: problems.length === 0 ? model : undefined, problems };
 }

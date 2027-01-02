@@ -6,6 +6,7 @@
 
 import { osrmRouteResult, osrmRouteUrl, type OsrmRouteOptions, type Point, type RouteResult } from "../../geo.js";
 import { geoSend, type MapDataContext } from "../../polite.js";
+import { osrmBody, withoutPoints } from "../../service.js";
 
 /** The input of `geoRoute`. */
 export interface GeoRouteInput extends OsrmRouteOptions {
@@ -27,19 +28,15 @@ export interface GeoRouteInput extends OsrmRouteOptions {
 export async function geoRoute(input: GeoRouteInput, context: MapDataContext): Promise<RouteResult> {
   const headers: Record<string, string> = { accept: "application/json" };
   if (input.userAgent !== undefined) headers["user-agent"] = input.userAgent;
+  const url = osrmRouteUrl(input.from, input.to, input);
   const reply = await geoSend(context, {
     source: "OSRM",
     what: "the route between two points",
-    exchange: { method: "GET", url: osrmRouteUrl(input.from, input.to, input), headers, body: null },
+    exchange: { method: "GET", url, headers, body: null },
     timeoutMs: input.timeoutMs,
+    givenHost: input.baseUrl !== undefined,
+    spanUrl: withoutPoints(url),
   });
-  // OSRM gives a fault of the query, for example NoRoute, as JSON with HTTP 400
-  if (reply.status !== 200 && reply.status !== 400) throw new Error(`OSRM gave HTTP ${reply.status}`);
-  let body: unknown;
-  try {
-    body = JSON.parse(reply.body) as unknown;
-  } catch (error) {
-    throw new Error(`OSRM gave HTTP ${reply.status} with a body that is not JSON`, { cause: error });
-  }
-  return osrmRouteResult(body, input.line);
+  // osrmRouteResult gives the error of a route with a code that is not Ok
+  return osrmRouteResult(osrmBody(reply), input.line);
 }

@@ -20,6 +20,10 @@ describe("soilQuery", () => {
     expect(query).toContain("c.majcompflag = 'Yes'");
   });
 
+  it("asks for the components in one order: the largest percent first, then the key of the component", () => {
+    expect(soilQuery(-69.2, 44.9)).toMatch(/ORDER BY c\.comppct_r DESC, c\.cokey\b/);
+  });
+
   it("refuses a point that is not on the map", () => {
     expect(() => soilQuery(Number.NaN, 44)).toThrow(RangeError);
     expect(() => soilQuery(-181, 44)).toThrow(RangeError);
@@ -64,6 +68,19 @@ describe("soilComponents", () => {
 
   it("gives an empty list when the survey has no map unit at the point", () => {
     expect(soilComponents({})).toEqual([]);
+    // Only an empty object tells this. An object with an error and no table is a failure
+    expect(() => soilComponents({ error: "Invalid query" })).toThrow(/no table with column names/);
+  });
+
+  it("refuses a row with a different number of cells than the columns", () => {
+    const [, row] = answer.Table as [string[], string[], string[]];
+    expect(() => soilComponents({ Table: [columns, row.slice(0, -1)] })).toThrow("a row with 10 cells for 11 columns");
+    expect(() => soilComponents({ Table: [columns, [...row, "x"]] })).toThrow("a row with 12 cells for 11 columns");
+  });
+
+  it("gives null, not 0, for a cell of spaces", () => {
+    const row = ["1", "Loam", "Loam", "  ", "Not limited", " ", " ", "3", " ", "Well drained", "No"];
+    expect(soilComponents({ Table: [columns, row] })[0]).toMatchObject({ percent: null, septicValue: null, slope: { low: null, representative: 3, high: null } });
   });
 
   it("gives null for an empty cell and for a rating class that it does not know", () => {

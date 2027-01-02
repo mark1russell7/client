@@ -4,10 +4,9 @@
 import { SpanKind } from "@opentelemetry/api";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { archiveAnswer } from "../test/fixtures/hazards.js";
+import { recordingFetch, testPace } from "../test/support.js";
 import { callFeed, ipawsAlert, IPAWS_ARCHIVE_OPERATION } from "./hazards.js";
 import { createGeoModule } from "./module.js";
 import type { GeoFetch } from "./polite.js";
@@ -17,26 +16,9 @@ const userAgent = "test-app/1.0 (test@example.org)";
 const topeka = { lat: 39.0473412, lon: -95.6751999, userAgent };
 const NOW = Date.parse("2026-05-10T00:00:00Z");
 
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = NOW;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
-
-/** A fetch that records each URL, and gives one answer. */
-function recordingFetch(body: unknown, status = 200) {
-  const urls: URL[] = [];
-  const fetch: GeoFetch = async (url) => {
-    urls.push(new URL(url));
-    return { ok: status === 200, status, headers: {}, text: async () => JSON.stringify(body), json: async () => body };
-  };
-  return { fetch, urls };
-}
-
 async function call(input: unknown, fetch: GeoFetch): Promise<GeoArchivedAlertsOutput> {
   const path = ["geo", "archivedAlerts"];
-  const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
+  const registry = createRegistry(createGeoModule({ fetch, pace: testPace(NOW) }));
   return (await outputValue(await invokePath(path, input, { registry }), path)) as GeoArchivedAlertsOutput;
 }
 
@@ -48,8 +30,9 @@ describe("geo.archivedAlerts", () => {
   it("asks for the last 30 days at the point, and gives each alert", async () => {
     const { fetch, urls } = recordingFetch(archiveAnswer);
     const output = await call({ ...topeka, limit: 1 }, fetch);
-    expect(`${urls[0]?.origin}${urls[0]?.pathname}`).toBe("https://www.fema.gov/api/open/v1/IpawsArchivedAlerts");
-    expect(Object.fromEntries(urls[0]?.searchParams ?? [])).toEqual({
+    const url = new URL(urls[0] ?? "");
+    expect(`${url.origin}${url.pathname}`).toBe("https://www.fema.gov/api/open/v1/IpawsArchivedAlerts");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
       $filter:
         "geo.intersects(searchGeometry, geography'POINT(-95.6752 39.0473)') and status eq 'Actual' and sent ge '2026-04-10T00:00:00.000Z' and sent le '2026-05-10T00:00:00.000Z'",
       $orderby: "sent desc",
@@ -89,7 +72,27 @@ describe("geo.archivedAlerts", () => {
     const { fetch, urls } = recordingFetch({ IpawsArchivedAlerts: [] });
     const input = { ...topeka, since: "2026-01-01T00:00:00-06:00", until: "2026-01-02T00:00:00Z", status: "Exercise", timeoutMs: 9000 };
     expect(await call(input, fetch)).toMatchObject({ alerts: [], limitReached: false });
-    expect(urls[0]?.searchParams.get("$filter")).toContain("status eq 'Exercise' and sent ge '2026-01-01T06:00:00.000Z' and sent le '2026-01-02T00:00:00.000Z'");
+    expect(new URL(urls[0] ?? "").searchParams.get("$filter")).toContain("status eq 'Exercise' and sent ge '2026-01-01T06:00:00.000Z' and sent le '2026-01-02T00:00:00.000Z'");
+  });
+
+  it("accepts the limits 1 and 1000, and refuses the numbers next to them before a request", async () => {
+    for (const limit of [1, 1000]) {
+      const { fetch, urls } = recordingFetch({ IpawsArchivedAlerts: [] });
+      expect(await call({ ...topeka, limit }, fetch)).toMatchObject({ limitReached: false });
+      expect(new URL(urls[0] ?? "").searchParams.get("$top")).toBe(String(limit));
+    }
+    for (const limit of [0, 1001]) {
+      const { fetch, urls } = recordingFetch(archiveAnswer);
+      await expect(call({ ...topeka, limit }, fetch)).rejects.toThrow(/limit/);
+      expect(urls).toEqual([]);
+    }
+  });
+
+  it("accepts a window of one moment, and a point on a pole and on the antimeridian", async () => {
+    const { fetch, urls } = recordingFetch({ IpawsArchivedAlerts: [] });
+    const moment = "2026-01-01T00:00:00Z";
+    await call({ userAgent, lat: -90, lon: 180, since: moment, until: moment }, fetch);
+    expect(new URL(urls[0] ?? "").searchParams.get("$filter")).toContain("POINT(180 -90)");
   });
 
   it("refuses a window with its start after its end and a status that is not known, and sends nothing", async () => {
@@ -105,7 +108,7 @@ describe("geo.archivedAlerts", () => {
   ])("keeps a quote out of the filter of the operation: %j", async (part) => {
     const { fetch, urls } = recordingFetch(archiveAnswer);
     const input = { until: "2026-01-02T00:00:00.000Z", status: "Actual", limit: 1, ...part };
-    await expect(callFeed(IPAWS_ARCHIVE_OPERATION, input, { source: "OpenFEMA", userAgent, timeoutMs: 9000 }, { fetch, pace: testPace() })).rejects.toThrow("OpenFEMA:");
+    await expect(callFeed(IPAWS_ARCHIVE_OPERATION, input, { source: "OpenFEMA", userAgent, timeoutMs: 9000 }, { fetch, pace: testPace(NOW) })).rejects.toThrow("OpenFEMA:");
     expect(urls).toEqual([]);
   });
 
@@ -141,7 +144,13 @@ describe("ipawsAlert", () => {
 
   it("gives a default for each field that the archive omits", () => {
     expect(ipawsAlert(row)).toEqual({ ...row, sender: "", status: "", messageType: "", infos: [] });
-    expect(ipawsAlert({ ...row, info: [{}] }).infos).toEqual([{ event: "", severity: "Unknown", urgency: "Unknown", certainty: "Unknown", areas: [] }]);
+    expect(ipawsAlert({ ...row, info: null }).infos).toEqual([]);
+    expect(ipawsAlert({ ...row, info: [{ event: "Flood Watch" }] }).infos).toEqual([{ event: "Flood Watch", severity: "Unknown", urgency: "Unknown", certainty: "Unknown", areas: [] }]);
+  });
+
+  it("refuses a row with an info that is not a list, or with a block that has no event", () => {
+    expect(() => ipawsAlert({ ...row, info: { event: "Flood Watch" } })).toThrow("A row has an info that is not a list.");
+    expect(() => ipawsAlert({ ...row, info: [{ event: "Flood Watch" }, {}] })).toThrow("An info block of a row has no event.");
   });
 
   it.each([undefined, {}, { ...row, id: null }, { ...row, identifier: "" }, { ...row, sent: undefined }])("refuses the row %j", (bad) => {

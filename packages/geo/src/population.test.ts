@@ -14,6 +14,7 @@ import {
   puertoRicoEstimatesUrl,
   townEstimatesUrl,
   ugcPeople,
+  zoneCountyFileDate,
   zoneCountyUrl,
   zonePeople,
   type CountyPeople,
@@ -74,6 +75,12 @@ describe("the URLs of the population files", () => {
     expect(() => zoneCountyUrl("../x")).toThrow(RangeError);
   });
 
+  it("gives the date of a zone-county file from its name", () => {
+    expect(zoneCountyFileDate()).toBe("2026-04-16");
+    expect(zoneCountyFileDate("bp05mr24")).toBe("2024-03-05");
+    for (const name of ["bp16xx26", "16ap26", ""]) expect(() => zoneCountyFileDate(name), name).toThrow(RangeError);
+  });
+
   it("names a public-domain source for each table", () => {
     for (const source of Object.values(POPULATION_SOURCES)) expect(source.license).toBe("us-public-domain");
   });
@@ -92,10 +99,15 @@ describe("the county totals", () => {
     expect(parseCountyEstimates(COUNTIES, 2024)[0]?.people).toBe(70000);
   });
 
-  it("refuses a file with no column, a quoted field and a bad count", () => {
+  it("reads a quoted name with a comma, and refuses a file with no column, no row or a bad count", () => {
     expect(() => parseCountyEstimates("SUMLEV,STATE\n050,35")).toThrow(/no column/);
     expect(() => parseCountyEstimates(COUNTIES, 2019)).toThrow(/POPESTIMATE2019/);
-    expect(() => parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,"Bernalillo, County",1,2`)).toThrow(/quoted/);
+    expect(parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,"Bernalillo, County",1,2`).at(-1)).toMatchObject({ fips: "35001", name: "Bernalillo, County", people: 2 });
+    expect(() => parseCountyEstimates(COUNTIES.split("\r\n")[0]!)).toThrow(/no row$/);
+    expect(() => parseCountyEstimates("")).toThrow(/not a county totals file/);
+    for (const count of ["1e3", "0x10", " ", "-5", "1.5"]) expect(() => parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,Bernalillo County,1,${count}`), count).toThrow(/line 6/i);
+    // "Infinity" in a column name is no year
+    expect(parseCountyEstimates(COUNTIES.replace("POPESTIMATE2024", "POPESTIMATEInfinity"))[0]).toMatchObject({ year: 2025, people: 70500 });
     expect(() => parseCountyEstimates(`${COUNTIES}050,3,6,35,001,New Mexico,Bernalillo County,1,`)).toThrow(/line 6/i);
     expect(() => parseCountyEstimates(`${COUNTIES}050,3,6`)).toThrow(/line 6/i);
   });
@@ -121,10 +133,10 @@ describe("the municipio totals of Puerto Rico", () => {
     expect(() => parsePuertoRicoEstimates("SUMLEV,NAME")).toThrow(/no column/);
   });
 
-  it("skips a blank line, and refuses a quoted field and a bad row", () => {
+  it("skips a blank line, reads a quoted name with a comma, and refuses a bad row", () => {
     const lines = TEXT.split("\n");
     expect(parsePuertoRicoEstimates([lines[0], "", ...lines.slice(1)].join("\n"))).toHaveLength(2);
-    expect(() => parsePuertoRicoEstimates(`${TEXT}\n050,005,"Aguadilla, Municipio",7,1,1`)).toThrow(/line 6 .*quoted/i);
+    expect(parsePuertoRicoEstimates(`${TEXT}\n050,005,"Aguadilla, Municipio",7,1,1`).at(-1)).toMatchObject({ fips: "72005", name: "Aguadilla, Municipio", people: 1 });
     expect(() => parsePuertoRicoEstimates(`${TEXT}\n050,5,Aguadilla Municipio,7,1,1`)).toThrow(/line 6 .*bad/i);
     expect(() => parsePuertoRicoEstimates(`${TEXT}\n050`)).toThrow(/line 6 .*bad year code/i);
     expect(() => parsePuertoRicoEstimates(`${TEXT.split("\n")[0]}\n`)).toThrow(/no row$/);
@@ -170,6 +182,12 @@ describe("the people of each zone", () => {
     expect(() => parseCountyChange("no rows")).toThrow(/no row/);
     expect(() => parseZoneCounty("NM|201|ABQ|x|NM2|y|35031")).toThrow(/line 1/i);
     expect(() => parseZoneCounty("NM|201|ABQ")).toThrow(/line 1/i);
+    expect(() => parseZoneCounty("\n")).toThrow(/no row/);
+  });
+
+  it("reads the fields of a zone file with spaces around them", () => {
+    const padded = ZONES.split("\n")[0]!.split("|").map((field) => `${field}   `).join("|");
+    expect(parseZoneCounty(padded)).toEqual(parseZoneCounty(ZONES.split("\n")[0]!));
   });
 
   it("gives no zone for no rows", () => {
@@ -191,15 +209,21 @@ describe("the town totals and the old counties", () => {
     expect(oldCountyPeople(parseCountyChange(CROSSWALK), [])).toEqual([]);
   });
 
+  it("refuses a town table with only some of the towns of an old county", () => {
+    const towns = parseTownEstimates(TOWNS);
+    expect(() => oldCountyPeople(parseCountyChange(CROSSWALK), towns.slice(1))).toThrow(/no row for 1 towns of the crosswalk: .*Fairfield County/);
+  });
+
   it("refuses two years of towns", () => {
     const towns = parseTownEstimates(TOWNS);
     const town = towns[0] as (typeof towns)[number];
     expect(() => oldCountyPeople(parseCountyChange(CROSSWALK), [town, { ...town, year: 2024 }])).toThrow(/years 2024, 2025/);
   });
 
-  it("refuses a file with no column, a quoted field, a bad row and a bad crosswalk line", () => {
+  it("reads a quoted name with a comma, and refuses a file with no column, a bad row and a bad crosswalk line", () => {
     expect(() => parseTownEstimates("SUMLEV,STATE\n061,09")).toThrow(/no column/);
-    expect(() => parseTownEstimates(`${TOWNS}\n061,09,120,00000,1,00000,0,A,"Other, town",Connecticut,10`)).toThrow(/line 8 .*quoted/i);
+    expect(parseTownEstimates(`${TOWNS}\n061,09,120,00000,00001,00000,0,A,"Other, town",Connecticut,10`).at(-1)).toMatchObject({ name: "Other, town", people: 10 });
+    expect(() => parseTownEstimates(TOWNS.split("\n")[0]!)).toThrow(/no row$/);
     expect(() => parseTownEstimates(`${TOWNS}\n061,09,120,00000,1,00000,0,A,Other town,Connecticut,10`)).toThrow(/line 8 .*bad/i);
     expect(() => parseTownEstimates(`${TOWNS}\n061,09`)).toThrow(/line 8 .*bad/i);
     expect(() => parseCountyChange("09|001|Fairfield County|12|x|08070")).toThrow(/bad county or town/);

@@ -3,14 +3,26 @@
  */
 
 import type { SoilComponent } from "./soil.js";
-import type { ArchivedAlert, Earthquake, WeatherAlert } from "./hazards.js";
+import type { ArchivedAlert, Earthquake, SkippedRow, WeatherAlert } from "./hazards.js";
 import type { CensusMatch } from "./census.js";
 import { PVGIS_DATABASES, PVGIS_VERSIONS, pvgisHasDatabase, type PvgisDatabase, type PvgisVersion, type SolarRadiation } from "./solar.js";
 import * as z from "zod";
 import type { Point } from "./geo.js";
 import type { GeoError, GeohashCell, LatLon, NearestOnLine, Position } from "@mark1russell7/geo";
-
-const point = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
+import {
+  DEFAULT_ARCHIVE_DAYS,
+  DEFAULT_ARCHIVE_TIMEOUT_MS,
+  DEFAULT_EARTHQUAKE_RADIUS_KM,
+  DEFAULT_LIMIT,
+  DEFAULT_MAX_FEATURES,
+  DEFAULT_MAX_REQUESTS,
+  DEFAULT_MIN_MAGNITUDE,
+  DEFAULT_OVERPASS_SECONDS,
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_SHORT_TIMEOUT_MS,
+  DEFAULT_TIMEOUT_MS,
+} from "./defaults.js";
+import { httpUrl, latitude, longitude, point, requestTimeout, userAgent } from "./schemas.js";
 
 // =============================================================================
 // geo.distance Types - Give the great-circle distance between two points
@@ -141,15 +153,21 @@ export interface GeoLineReferenceOutput {
 // The home examines the ranges, as it does for geo.nearestOnLine
 const linePoint = z.object({ lat: z.number(), lon: z.number() });
 
+/** The largest number of positions of a line, and of queries of one kind, of `geo.lineReference`. */
+const MAX_LINE_ITEMS = 100_000;
+/** The largest product of the positions and the queries. Each query of a nearest point reads each segment of the line. */
+const MAX_LINE_WORK = 20_000_000;
+
 export const GeoLineReferenceInputSchema: z.ZodType<
   GeoLineReferenceInput,
   { line: number[][]; nearestTo?: LatLon[] | undefined; pointsAt?: GeoLineReferenceInput["pointsAt"] | undefined }
 > = z.object({
   line: z
     .array(z.array(z.number()).min(2))
+    .max(MAX_LINE_ITEMS)
     .describe("The positions of the line, two or more: longitude, latitude")
     .transform((line) => line as unknown as Position[]),
-  nearestTo: z.array(linePoint).default([]).describe("The points for which to give the nearest point of the line"),
+  nearestTo: z.array(linePoint).max(MAX_LINE_ITEMS).default([]).describe("The points for which to give the nearest point of the line"),
   pointsAt: z
     .array(
       z.object({
@@ -157,8 +175,12 @@ export const GeoLineReferenceInputSchema: z.ZodType<
         offsetMeters: z.number().optional().describe("The offset to the left. A negative value goes to the right"),
       }),
     )
+    .max(MAX_LINE_ITEMS)
     .default([])
     .describe("The distances for which to give the point of the line"),
+}).refine((input) => input.line.length * (input.nearestTo.length + input.pointsAt.length) <= MAX_LINE_WORK, {
+  message: `The positions of the line times the queries are more than ${MAX_LINE_WORK}: give fewer queries in one call`,
+  path: ["nearestTo"],
 });
 
 export const GeoLineReferenceOutputSchema: z.ZodType<GeoLineReferenceOutput> = z.object({
@@ -188,18 +210,11 @@ export interface GeoBox {
   north: number;
 }
 
-const lon = z.number().min(-180).max(180);
-const lat = z.number().min(-90).max(90);
+const { lat, lon } = point.shape;
 const box: z.ZodType<GeoBox> = z
   .object({ west: lon, south: lat, east: lon, north: lat })
   .refine((value) => value.south <= value.north, "The south of the box is north of its north")
   .describe("The box (degrees). When west is more than east, the box crosses the antimeridian");
-const userAgent = z
-  .string()
-  .min(3)
-  .max(300)
-  .regex(/^[\x20-\x7e]+$/, "The User-Agent has a character that is not printable ASCII")
-  .describe("The User-Agent that names your application and a contact. The policies of the public servers require it");
 const noControl = /^[^\u0000-\u001f\u007f]+$/;
 
 /** A feature in the output: GeoJSON (RFC 7946), in WGS84 longitude and latitude. */
@@ -256,8 +271,8 @@ export const GeoOsmFeaturesInputSchema: z.ZodType<GeoOsmFeaturesInput> = z.objec
   bbox: box,
   selectors: osmSelectors,
   userAgent,
-  baseUrl: z.url().optional().describe("Another Overpass server (default: the main public server)"),
-  timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60)"),
+  baseUrl: httpUrl.optional().describe("Another Overpass server (default: the main public server)"),
+  timeoutSeconds: z.number().int().min(1).max(180).optional().describe(`The time limit of the query on the server, in seconds (default: ${DEFAULT_OVERPASS_SECONDS})`),
 });
 
 /** The output of `geo.osmFeatures`: the features, the elements with no feature, and the facts of the data. */
@@ -286,20 +301,22 @@ export interface GeoArcgisFeaturesInput {
   userAgent: string;
   pageSize?: number | undefined;
   maxFeatures?: number | undefined;
+  maxRequests?: number | undefined;
   timeoutMs?: number | undefined;
 }
 
 export const GeoArcgisFeaturesInputSchema: z.ZodType<GeoArcgisFeaturesInput> = z.object({
-  layerUrl: z.url().describe("The URL of the layer, for example https://host/arcgis/rest/services/Name/FeatureServer/0"),
+  layerUrl: httpUrl.describe("The URL of the layer, for example https://host/arcgis/rest/services/Name/FeatureServer/0"),
   bbox: box,
   where: z.string().min(1).max(2000).regex(noControl).optional().describe("The SQL condition of the query (default: 1=1, each feature)"),
   outFields: z.array(z.string().min(1).max(100).regex(/^[A-Za-z0-9_.]+$/)).max(100).optional().describe("The fields of each feature (default: each field)"),
   returnGeometry: z.boolean().optional().describe("False for features with no geometry, a smaller answer (default: true)"),
   maxAllowableOffset: z.number().positive().max(1).optional().describe("The largest distance in degrees between a geometry and its simplified form (default: no simplification)"),
   userAgent,
-  pageSize: z.number().int().min(1).max(2000).optional().describe("The largest number of features of one request (default: 1000)"),
-  maxFeatures: z.number().int().min(1).max(100_000).optional().describe("The largest number of features of the output (default: 10000)"),
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of one request, in milliseconds (default: 30000)"),
+  pageSize: z.number().int().min(1).max(2000).optional().describe(`The largest number of features of one request (default: ${DEFAULT_PAGE_SIZE})`),
+  maxFeatures: z.number().int().min(1).max(100_000).optional().describe(`The largest number of features of the output (default: ${DEFAULT_MAX_FEATURES})`),
+  maxRequests: z.number().int().min(1).max(10_000).optional().describe(`The largest number of requests of the call (default: ${DEFAULT_MAX_REQUESTS}). The output then has the features of these requests`),
+  timeoutMs: requestTimeout(DEFAULT_TIMEOUT_MS, "one request"),
 });
 
 /** The output of `geo.arcgisFeatures`: the features, the number of requests, and if the limit stopped the pages. */
@@ -307,12 +324,15 @@ export interface GeoArcgisFeaturesOutput {
   collection: GeoFeatureCollectionOutput;
   requests: number;
   truncated: boolean;
+  /** The reason that the pages stopped before their end: a limit, a refused link, or an error after the first page. */
+  stopped?: string | undefined;
 }
 
 export const GeoArcgisFeaturesOutputSchema: z.ZodType<GeoArcgisFeaturesOutput> = z.object({
   collection: featureCollection,
   requests: z.number().int().describe("The number of requests to the layer"),
-  truncated: z.boolean().describe("True when the layer has more features than maxFeatures, or when it stopped the pages"),
+  truncated: z.boolean().describe("True when the layer can have more features than the output"),
+  stopped: z.string().optional().describe("The reason that the pages stopped before their end: a limit, a refused link, or an error after the first page"),
 });
 
 /** The input of `geo.ogcFeatures`: the items of a collection, a box, the filters, the properties and the limits. */
@@ -327,13 +347,14 @@ export interface GeoOgcFeaturesInput {
   userAgent: string;
   pageSize?: number | undefined;
   maxFeatures?: number | undefined;
+  maxRequests?: number | undefined;
   timeoutMs?: number | undefined;
 }
 
 const ogcName = /^[A-Za-z0-9_.:-]+$/;
 
 export const GeoOgcFeaturesInputSchema: z.ZodType<GeoOgcFeaturesInput> = z.object({
-  itemsUrl: z.url().describe("The URL of the items of a collection, for example https://host/ogcapi/collections/streams/items"),
+  itemsUrl: httpUrl.describe("The URL of the items of a collection, for example https://host/ogcapi/collections/streams/items"),
   bbox: box,
   params: z
     .record(z.string().min(1).max(100).regex(ogcName), z.string().max(500).regex(noControl))
@@ -345,9 +366,10 @@ export const GeoOgcFeaturesInputSchema: z.ZodType<GeoOgcFeaturesInput> = z.objec
   datetime: z.string().min(1).max(100).regex(noControl).optional().describe("The time or the interval of the query, for example 2024-01-01T00:00:00Z/.."),
   properties: z.array(z.string().min(1).max(100).regex(ogcName)).max(100).optional().describe("The properties of each feature (default: each property)"),
   userAgent,
-  pageSize: z.number().int().min(1).max(10_000).optional().describe("The largest number of features of one request (default: 1000). The server can give fewer"),
-  maxFeatures: z.number().int().min(1).max(100_000).optional().describe("The largest number of features of the output (default: 10000)"),
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of one request, in milliseconds (default: 30000)"),
+  pageSize: z.number().int().min(1).max(10_000).optional().describe(`The largest number of features of one request (default: ${DEFAULT_PAGE_SIZE}). The server can give fewer`),
+  maxFeatures: z.number().int().min(1).max(100_000).optional().describe(`The largest number of features of the output (default: ${DEFAULT_MAX_FEATURES})`),
+  maxRequests: z.number().int().min(1).max(10_000).optional().describe(`The largest number of requests of the call (default: ${DEFAULT_MAX_REQUESTS}). The output then has the features of these requests`),
+  timeoutMs: requestTimeout(DEFAULT_TIMEOUT_MS, "one request"),
 });
 
 /** The output of `geo.ogcFeatures`: the features, the number of requests, and if the limit stopped the pages. */
@@ -355,12 +377,15 @@ export interface GeoOgcFeaturesOutput {
   collection: GeoFeatureCollectionOutput;
   requests: number;
   truncated: boolean;
+  /** The reason that the pages stopped before their end: a limit, a refused link, or an error after the first page. */
+  stopped?: string | undefined;
 }
 
 export const GeoOgcFeaturesOutputSchema: z.ZodType<GeoOgcFeaturesOutput> = z.object({
   collection: featureCollection,
   requests: z.number().int().describe("The number of requests to the server"),
-  truncated: z.boolean().describe("True when the collection has more features than maxFeatures, or when the pages do not end"),
+  truncated: z.boolean().describe("True when the collection can have more features than the output"),
+  stopped: z.string().optional().describe("The reason that the pages stopped before their end: a limit, a refused link, or an error after the first page"),
 });
 
 /** The input of `geo.soilAtPoint`: a point, and the User-Agent of the request. */
@@ -372,10 +397,10 @@ export interface GeoSoilAtPointInput {
 }
 
 export const GeoSoilAtPointInputSchema: z.ZodType<GeoSoilAtPointInput> = z.object({
-  lat: z.number().min(-90).max(90).describe("The latitude of the point, in degrees (WGS84)"),
-  lon: z.number().min(-180).max(180).describe("The longitude of the point, in degrees (WGS84)"),
+  lat: latitude,
+  lon: longitude,
   userAgent,
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+  timeoutMs: requestTimeout(DEFAULT_TIMEOUT_MS),
 });
 
 /** The output of `geo.soilAtPoint`: the major components of the map unit at the point, and the citation of the data. */
@@ -401,7 +426,7 @@ export const GeoSoilAtPointOutputSchema: z.ZodType<GeoSoilAtPointOutput> = z.obj
         hydric: z.string().nullable().describe("The hydric rating: Yes, No or Unranked"),
       })
     )
-    .describe("The major components of the map unit at the point, the largest first. An empty list: the survey has no map unit at the point"),
+    .describe("The major components of the map unit at the point, the largest first. An empty list: the survey has no map unit with a major component at the point"),
   attribution: z.string().describe("The citation of the soil data (SSURGO, public domain)"),
 });
 
@@ -411,6 +436,7 @@ export interface GeoAddressPointInput {
   city?: string | undefined;
   state?: string | undefined;
   zip?: string | undefined;
+  benchmark?: string | undefined;
   userAgent: string;
   timeoutMs?: number | undefined;
 }
@@ -422,9 +448,14 @@ export const GeoAddressPointInputSchema: z.ZodType<GeoAddressPointInput> = z
     street: z.string().trim().min(1).max(200).describe("The house number and the street name, for example 12 Main St"),
     city: addressPart("The city or the town"),
     state: addressPart("The state, as a code (for example VT) or as a name"),
-    zip: z.string().regex(/^\d{5}(-\d{4})?$/).optional().describe("The ZIP code"),
+    zip: z.string().regex(/^\d{5}(-?\d{4})?$/).optional().describe("The ZIP code"),
+    benchmark: z
+      .string()
+      .regex(/^[A-Za-z0-9_]{1,100}$/)
+      .optional()
+      .describe("The address ranges to search: a name or an id of a benchmark of the geocoder (default: Public_AR_Current, the current ranges)"),
     userAgent,
-    timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+    timeoutMs: requestTimeout(DEFAULT_TIMEOUT_MS),
   })
   .refine((input) => input.city !== undefined || input.zip !== undefined, { message: "Give the city or the ZIP code of the address", path: ["city"] });
 
@@ -462,8 +493,8 @@ export interface GeoSolarAtPointInput {
 
 export const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput> = z
   .object({
-    lat: z.number().min(-90).max(90).describe("The latitude of the point, in degrees (WGS84)"),
-    lon: z.number().min(-180).max(180).describe("The longitude of the point, in degrees (WGS84)"),
+    lat: latitude,
+    lon: longitude,
     version: z.enum(PVGIS_VERSIONS).optional().describe("The version of the PVGIS API (default: 5.2). Only 5.2 has PVGIS-NSRDB"),
     database: z
       .enum(PVGIS_DATABASES)
@@ -476,7 +507,7 @@ export const GeoSolarAtPointInputSchema: z.ZodType<GeoSolarAtPointInput> = z
       .optional()
       .describe("The slope of a plane in degrees, from 0 (horizontal) to 90 (vertical). The plane faces south (azimuth 0). The output then has its irradiation"),
     userAgent,
-    timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+    timeoutMs: requestTimeout(DEFAULT_TIMEOUT_MS),
   })
   .refine((input) => pvgisHasDatabase(input.version ?? "5.2", input.database ?? "PVGIS-NSRDB"), {
     message: "This version of the PVGIS API has no such database: PVGIS-NSRDB needs version 5.2, and PVGIS-SARAH3 needs version 5.3",
@@ -504,10 +535,10 @@ export const GeoPlacesInputSchema: z.ZodType<GeoPlacesInput> = z.object({
   selectors: osmSelectors.describe(
     "The selectors, for example [{ key: \"brand\", values: [\"Pandora\"] }] or [{ key: \"shop\", values: [\"cosmetics\", \"perfumery\"] }]. A place that one selector selects is in the output"
   ),
-  limit: z.number().int().min(1).max(500).optional().describe("The largest number of places, nearest first (default: 50)"),
+  limit: z.number().int().min(1).max(500).optional().describe(`The largest number of places, nearest first (default: ${DEFAULT_LIMIT})`),
   userAgent,
-  baseUrl: z.url().optional().describe("Another Overpass server (default: the main public server)"),
-  timeoutSeconds: z.number().int().min(1).max(180).optional().describe("The time limit of the query on the server, in seconds (default: 60)"),
+  baseUrl: httpUrl.optional().describe("Another Overpass server (default: the main public server)"),
+  timeoutSeconds: z.number().int().min(1).max(180).optional().describe(`The time limit of the query on the server, in seconds (default: ${DEFAULT_OVERPASS_SECONDS})`),
 });
 
 /** A place in the output of `geo.places`. */
@@ -583,9 +614,9 @@ export interface GeoOsrmInput {
 const osrmInput = {
   points: z.array(point).min(2).max(100).describe("The points (degrees), from 2 to 100. The public server can have a smaller limit"),
   userAgent,
-  baseUrl: z.url().optional().describe("Another OSRM server (default: the public demonstration server, with a fair-use limit)"),
+  baseUrl: httpUrl.optional().describe("Another OSRM server (default: the public demonstration server, with a fair-use limit)"),
   profile: z.enum(["driving", "walking", "cycling"]).optional().describe("The profile (default: driving). The public demonstration server serves only driving"),
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 30000)"),
+  timeoutMs: requestTimeout(DEFAULT_TIMEOUT_MS),
 };
 
 /** The input of `geo.table`: the points. */
@@ -705,11 +736,11 @@ export interface GeoWeatherAlertsOutput {
   alerts: WeatherAlert[];
   updated?: string | undefined;
   attribution: string;
+  /** The rows of the answer that the reader refused. It is absent when there is none. */
+  skipped?: SkippedRow[] | undefined;
 }
 
-const latitude = z.number().min(-90).max(90).describe("The latitude of the point, in degrees (WGS84)");
-const longitude = z.number().min(-180).max(180).describe("The longitude of the point, in degrees (WGS84)");
-const feedTimeout = z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 20000)");
+const feedTimeout = requestTimeout(DEFAULT_SHORT_TIMEOUT_MS);
 
 export const GeoWeatherAlertsInputSchema: z.ZodType<GeoWeatherAlertsInput> = z.object({
   lat: latitude,
@@ -719,6 +750,10 @@ export const GeoWeatherAlertsInputSchema: z.ZodType<GeoWeatherAlertsInput> = z.o
 });
 
 const optionalText = z.string().optional();
+const skippedRows = z
+  .array(z.object({ index: z.number().int().describe("The place of the row in the answer, from 0"), reason: z.string() }))
+  .optional()
+  .describe("The rows of the answer that the reader refused, each with its reason. It is absent when there is none");
 
 export const GeoWeatherAlertsOutputSchema: z.ZodType<GeoWeatherAlertsOutput> = z.object({
   alerts: z
@@ -730,6 +765,7 @@ export const GeoWeatherAlertsOutputSchema: z.ZodType<GeoWeatherAlertsOutput> = z
         urgency: z.string(),
         certainty: z.string(),
         area: z.string(),
+        ugc: z.array(z.string()).optional().describe("The codes of the zones and counties of the alert (Universal Geographic Code), for example FLC103"),
         status: optionalText.describe("Actual, or a kind of test or exercise"),
         messageType: optionalText,
         headline: optionalText,
@@ -746,6 +782,7 @@ export const GeoWeatherAlertsOutputSchema: z.ZodType<GeoWeatherAlertsOutput> = z
     .describe("The active alerts, in the sequence of the service"),
   updated: optionalText.describe("The time of the last change of the list"),
   attribution: z.string(),
+  skipped: skippedRows,
 });
 
 /** The input of `geo.archivedAlerts`: a point, a time window and the kind of the messages. */
@@ -766,17 +803,19 @@ export interface GeoArchivedAlertsOutput {
   /** True when the answer has as many messages as the limit. The archive can have more. */
   limitReached: boolean;
   attribution: string;
+  /** The rows of the answer that the reader refused. It is absent when there is none. */
+  skipped?: SkippedRow[] | undefined;
 }
 
 export const GeoArchivedAlertsInputSchema: z.ZodType<GeoArchivedAlertsInput> = z.object({
   lat: latitude,
   lon: longitude,
-  since: z.iso.datetime({ offset: true }).optional().describe("The start of the time window, ISO 8601 (default: 30 days before its end)"),
+  since: z.iso.datetime({ offset: true }).optional().describe(`The start of the time window, ISO 8601 (default: ${DEFAULT_ARCHIVE_DAYS} days before its end)`),
   until: z.iso.datetime({ offset: true }).optional().describe("The end of the time window, ISO 8601 (default: now). The archive gets a message 24 hours after its sent time"),
   status: z.enum(["Actual", "Exercise", "System"]).optional().describe("The kind of the messages (default: Actual)"),
-  limit: z.number().int().min(1).max(1000).optional().describe("The most messages (default: 50)"),
+  limit: z.number().int().min(1).max(1000).optional().describe(`The most messages (default: ${DEFAULT_LIMIT})`),
   userAgent,
-  timeoutMs: z.number().int().positive().max(120_000).optional().describe("The time limit of the request, in milliseconds (default: 60000)"),
+  timeoutMs: requestTimeout(DEFAULT_ARCHIVE_TIMEOUT_MS),
 });
 
 export const GeoArchivedAlertsOutputSchema: z.ZodType<GeoArchivedAlertsOutput> = z.object({
@@ -813,6 +852,7 @@ export const GeoArchivedAlertsOutputSchema: z.ZodType<GeoArchivedAlertsOutput> =
     .describe("The messages, newest first"),
   limitReached: z.boolean().describe("True when the answer has as many messages as the limit"),
   attribution: z.string(),
+  skipped: skippedRows,
 });
 
 /** The input of `geo.earthquakes`: a point, a radius and the filters. */
@@ -833,15 +873,17 @@ export interface GeoEarthquakesOutput {
   /** True when the answer has as many events as the limit. The catalog can have more. */
   limitReached: boolean;
   attribution: string;
+  /** The rows of the answer that the reader refused. It is absent when there is none. */
+  skipped?: SkippedRow[] | undefined;
 }
 
 export const GeoEarthquakesInputSchema: z.ZodType<GeoEarthquakesInput> = z.object({
   lat: latitude,
   lon: longitude,
-  radiusKm: z.number().positive().max(20001.6).optional().describe("The radius around the point, in kilometres (default: 500)"),
-  minMagnitude: z.number().min(-1).max(10).optional().describe("The least magnitude (default: 2.5)"),
+  radiusKm: z.number().positive().max(20001.6).optional().describe(`The radius around the point, in kilometres (default: ${DEFAULT_EARTHQUAKE_RADIUS_KM})`),
+  minMagnitude: z.number().min(-1).max(10).optional().describe(`The least magnitude (default: ${DEFAULT_MIN_MAGNITUDE})`),
   since: z.iso.datetime({ offset: true }).optional().describe("The start of the time window, ISO 8601 (default: 30 days ago)"),
-  limit: z.number().int().min(1).max(1000).optional().describe("The most events (default: 50)"),
+  limit: z.number().int().min(1).max(1000).optional().describe(`The most events (default: ${DEFAULT_LIMIT})`),
   userAgent,
   timeoutMs: feedTimeout,
 });
@@ -853,8 +895,8 @@ export const GeoEarthquakesOutputSchema: z.ZodType<GeoEarthquakesOutput> = z.obj
         id: z.string(),
         magnitude: z.number().nullable(),
         time: z.number().describe("Milliseconds since the epoch"),
-        lat: z.number(),
-        lon: z.number(),
+        lat,
+        lon,
         depthKm: z.number().nullable(),
         tsunami: z.boolean().describe("True when the USGS marks the event for a tsunami message"),
         place: optionalText,
@@ -867,4 +909,5 @@ export const GeoEarthquakesOutputSchema: z.ZodType<GeoEarthquakesOutput> = z.obj
     .describe("The earthquakes, newest first"),
   limitReached: z.boolean().describe("True when the answer has as many events as the limit"),
   attribution: z.string(),
+  skipped: skippedRows,
 });

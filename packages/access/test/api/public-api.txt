@@ -25,6 +25,10 @@ CHANGE_SPAN: .#CHANGE_SPAN
 ChangeErrorCode: .#ChangeErrorCode
 ChangeOutcome: .#ChangeOutcome
 DEFAULT_RIGHTS: .#DEFAULT_RIGHTS
+type FlowCheckOutput: .#FlowCheckOutput
+MODEL_DECISIONS_MAX: .#MODEL_DECISIONS_MAX
+MOVE_REFUSED: .#MOVE_REFUSED
+type ModelDiffOutput: .#ModelDiffOutput
 PEOPLE_MODULE_NAME: .#PEOPLE_MODULE_NAME
 PeopleCaller: .#PeopleCaller
 PeopleChangeError: .#PeopleChangeError
@@ -33,18 +37,23 @@ PeopleCheckOutput: .#PeopleCheckOutput
 PeopleCommit: .#PeopleCommit
 PeopleCommitResult: .#PeopleCommitResult
 PeopleProceduresOptions: .#PeopleProceduresOptions
+PeopleRefusal: .#PeopleRefusal
 PeopleSnapshot: .#PeopleSnapshot
 PeopleStore: .#PeopleStore
+type PipelineCheckOutput: .#PipelineCheckOutput
+type PipelinePlanOutput: .#PipelinePlanOutput
 Right: .#Right
 RightsModel: .#RightsModel
 SubjectOfOptions: .#SubjectOfOptions
 accessAdmitItem: .#accessAdmitItem
 accessAdmitsAll: .#accessAdmitsAll
+accessListProblems: .#accessListProblems
 accessModule: .#accessModule
 accessRightsKey: .#accessRightsKey
 accessWriteGuard: .#accessWriteGuard
 asAccessList: .#asAccessList
 createPeopleModule: .#createPeopleModule
+identityKey: .#identityKey
 observeChange: .#observeChange
 peopleProcedures: .#peopleProcedures
 registerAccessProcedures: .#registerAccessProcedures
@@ -101,8 +110,10 @@ type PipelineFindingCode: ./workspaces#PipelineFindingCode
 type PipelineMove: ./workspaces#PipelineMove
 type PipelinePlan: ./workspaces#PipelinePlan
 type PipelinePlanOptions: ./workspaces#PipelinePlanOptions
+type PipelinePlanParent: ./workspaces#PipelinePlanParent
 type PipelineRow: ./workspaces#PipelineRow
 type PipelineStage: ./workspaces#PipelineStage
+RECORD_ID_MAX: ./workspaces#RECORD_ID_MAX
 RECORD_KINDS: ./workspaces#RECORD_KINDS
 RECORD_POLICY: ./workspaces#RECORD_POLICY
 RECORD_PREFIX: ./workspaces#RECORD_PREFIX
@@ -110,6 +121,7 @@ REFUSAL_CODES: ./workspaces#REFUSAL_CODES
 ROLE_RIGHTS: ./workspaces#ROLE_RIGHTS
 type RecordGrant: ./workspaces#RecordGrant
 type RecordGrantApproval: ./workspaces#RecordGrantApproval
+type RecordGrantChange: ./workspaces#RecordGrantChange
 type RecordGrantModel: ./workspaces#RecordGrantModel
 type RecordGrantState: ./workspaces#RecordGrantState
 type RecordKind: ./workspaces#RecordKind
@@ -120,6 +132,8 @@ type Role: ./workspaces#Role
 type RulePattern: ./workspaces#RulePattern
 STEP_UP_MAX_AGE_MS: ./workspaces#STEP_UP_MAX_AGE_MS
 STEP_UP_MAX_SKEW_MS: ./workspaces#STEP_UP_MAX_SKEW_MS
+type SoundModel: ./workspaces#SoundModel
+type SoundModelResult: ./workspaces#SoundModelResult
 type StepUp: ./workspaces#StepUp
 type Subject: ./workspaces#Subject
 WORKSPACE_POLICY: ./workspaces#WORKSPACE_POLICY
@@ -152,6 +166,7 @@ flowPaths: ./workspaces#flowPaths
 flowTable: ./workspaces#flowTable
 homeOfScope: ./workspaces#homeOfScope
 isJoin: ./workspaces#isJoin
+isSoundModel: ./workspaces#isSoundModel
 joinNotes: ./workspaces#joinNotes
 joinProblems: ./workspaces#joinProblems
 joinScope: ./workspaces#joinScope
@@ -163,6 +178,8 @@ memberships: ./workspaces#memberships
 mixedLabels: ./workspaces#mixedLabels
 modelProblems: ./workspaces#modelProblems
 moveKey: ./workspaces#moveKey
+newReaders: ./workspaces#newReaders
+ownersOf: ./workspaces#ownersOf
 peopleView: ./workspaces#peopleView
 personOf: ./workspaces#personOf
 personSubject: ./workspaces#personSubject
@@ -175,6 +192,7 @@ reach: ./workspaces#reach
 readable: ./workspaces#readable
 readersOf: ./workspaces#readersOf
 recordAccess: ./workspaces#recordAccess
+recordGrantProblems: ./workspaces#recordGrantProblems
 recordGrantState: ./workspaces#recordGrantState
 recordGrantWaitsFor: ./workspaces#recordGrantWaitsFor
 recordGrantsOf: ./workspaces#recordGrantsOf
@@ -187,6 +205,7 @@ roleRights: ./workspaces#roleRights
 rolesOf: ./workspaces#rolesOf
 ruleMatches: ./workspaces#ruleMatches
 selectionOf: ./workspaces#selectionOf
+soundModel: ./workspaces#soundModel
 valueMatches: ./workspaces#valueMatches
 withPipelinePlan: ./workspaces#withPipelinePlan
 workspaceAccess: ./workspaces#workspaceAccess
@@ -226,7 +245,9 @@ AccessSubject: .#AccessSubject
 DEFAULT_RIGHTS: .#DEFAULT_RIGHTS
 Right: .#Right
 RightsModel: .#RightsModel
+accessListProblems: .#accessListProblems
 asAccessList: .#asAccessList
+identityKey: .#identityKey
 
 ## ./module (dist/module.d.ts): names
 
@@ -269,9 +290,9 @@ export declare class Access {
 }
 
 ### .#AccessAdmitOptions
-export interface AccessAdmitOptions extends AccessReadOptions {
-    readonly scopeOf: (item: unknown) => string | undefined;
-    readonly docOf?: ((item: unknown) => unknown) | undefined;
+export interface AccessAdmitOptions<TItem = unknown> extends AccessReadOptions {
+    readonly scopeOf: (item: TItem) => string | undefined;
+    readonly docOf?: ((item: TItem) => unknown) | undefined;
 }
 
 ### .#AccessContext
@@ -306,6 +327,7 @@ export interface AccessPartitionOptions extends AccessReadOptions {
 export interface AccessPolicy {
     readonly rights?: RightsModel | undefined;
     readonly evaluate?: ((condition: unknown, variables: Readonly<Record<string, unknown>>) => boolean) | undefined;
+    readonly onEvaluateError?: ((error: unknown, condition: unknown) => void) | undefined;
     readonly implicit?: ((scope: string, subject: AccessSubject) => Iterable<Right> | undefined) | undefined;
     readonly parent?: ((scope: string) => string | undefined) | undefined;
     readonly fallback?: ((scope: string, subject: AccessSubject) => Iterable<Right> | undefined) | undefined;
@@ -319,6 +341,7 @@ export interface AccessReadOptions {
     readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
     readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
     readonly right?: Right | undefined;
+    readonly listsMaxAge?: number | undefined;
 }
 
 ### .#AccessSubject
@@ -333,11 +356,8 @@ export interface AccessSubject {
 }
 
 ### .#AccessWriteGuardOptions
-export interface AccessWriteGuardOptions {
-    readonly access: Access;
-    readonly lists: (invocation: Invocation) => AccessLists | Promise<AccessLists>;
-    readonly scopeOf: (doc: unknown) => string | undefined;
-    readonly subjectOf?: ((principal: Principal | undefined) => AccessSubject) | undefined;
+export interface AccessWriteGuardOptions<TDoc = unknown> extends AccessReadOptions {
+    readonly scopeOf: (doc: TDoc) => string | undefined;
     readonly right?: Right | undefined;
 }
 
@@ -359,6 +379,29 @@ export type ChangeOutcome = "applied" | "unchanged";
 ### .#DEFAULT_RIGHTS
 export declare const DEFAULT_RIGHTS: RightsModel;
 
+### .#FlowCheckOutput
+export interface FlowCheckOutput {
+    readonly ok: boolean;
+    readonly paths: readonly FlowCheck[];
+    readonly widens: readonly string[];
+}
+
+### .#MODEL_DECISIONS_MAX
+export declare const MODEL_DECISIONS_MAX = 500000;
+
+### .#MOVE_REFUSED
+export declare const MOVE_REFUSED = "FORBIDDEN";
+
+### .#ModelDiffOutput
+export interface ModelDiffOutput {
+    readonly same: boolean;
+    readonly changes: readonly DecisionChange[];
+    readonly decisions: {
+        readonly before: number;
+        readonly after: number;
+    };
+}
+
 ### .#PEOPLE_MODULE_NAME
 export declare const PEOPLE_MODULE_NAME = "@procedures/access/people";
 
@@ -371,6 +414,7 @@ export interface PeopleCaller {
 ### .#PeopleChangeError
 export declare class PeopleChangeError extends ServerError {
     readonly refusal: ChangeErrorCode;
+    readonly why: string;
     readonly problems: readonly string[];
     constructor(refusal: ChangeErrorCode, why: string, problems?: readonly string[]);
 }
@@ -380,6 +424,7 @@ export interface PeopleChangeOutput {
     readonly changed: boolean;
     readonly version: string;
     readonly event: PeopleEvent | null;
+    readonly refusal?: PeopleRefusal | undefined;
 }
 
 ### .#PeopleCheckOutput
@@ -388,6 +433,7 @@ export type PeopleCheckOutput = {
     readonly changed: boolean;
     readonly workspace: string;
     readonly right: string;
+    readonly recordGrants?: readonly RecordGrantChange[] | undefined;
 } | {
     readonly ok: false;
     readonly code: string;
@@ -417,6 +463,14 @@ export interface PeopleProceduresOptions {
     readonly store: PeopleStore;
     readonly callerOf: (context: ProcedureContext) => PeopleCaller | Promise<PeopleCaller>;
     readonly now?: (() => number) | undefined;
+    readonly readableSource?: boolean | undefined;
+}
+
+### .#PeopleRefusal
+export interface PeopleRefusal {
+    readonly code: ChangeErrorCode;
+    readonly why: string;
+    readonly problems: readonly string[];
 }
 
 ### .#PeopleSnapshot
@@ -429,6 +483,21 @@ export interface PeopleSnapshot {
 export interface PeopleStore {
     read(): PeopleSnapshot | Promise<PeopleSnapshot>;
     commit(write: PeopleCommit): PeopleCommitResult | Promise<PeopleCommitResult>;
+}
+
+### .#PipelineCheckOutput
+export interface PipelineCheckOutput {
+    readonly modelProblems: readonly string[];
+    readonly findings: readonly PipelineFinding[];
+    readonly rows: readonly PipelineRow[];
+}
+
+### .#PipelinePlanOutput
+export interface PipelinePlanOutput {
+    readonly plan: PipelinePlan;
+    readonly model: WorkspaceModel;
+    readonly modelProblems: readonly string[];
+    readonly findings: readonly PipelineFinding[];
 }
 
 ### .#Right
@@ -447,10 +516,13 @@ export interface SubjectOfOptions {
 }
 
 ### .#accessAdmitItem
-export declare function accessAdmitItem(options: AccessAdmitOptions): AdmitItem;
+export declare function accessAdmitItem<TItem = unknown>(options: AccessAdmitOptions<TItem>): AdmitItem;
 
 ### .#accessAdmitsAll
 export declare function accessAdmitsAll(options: AccessPartitionOptions): (invocation: Invocation, partition: string | undefined) => Promise<boolean>;
+
+### .#accessListProblems
+export declare function accessListProblems(raw: unknown): string[];
 
 ### .#accessModule
 export declare const accessModule: ProcedureModule;
@@ -459,13 +531,16 @@ export declare const accessModule: ProcedureModule;
 export declare function accessRightsKey(options: AccessPartitionOptions): (invocation: Invocation, partition: string | undefined) => Promise<string | undefined>;
 
 ### .#accessWriteGuard
-export declare function accessWriteGuard(options: AccessWriteGuardOptions): CollectionWriteGuard;
+export declare function accessWriteGuard<TDoc = unknown>(options: AccessWriteGuardOptions<TDoc>): CollectionWriteGuard;
 
 ### .#asAccessList
 export declare function asAccessList(raw: unknown): AccessList | undefined;
 
 ### .#createPeopleModule
 export declare function createPeopleModule(options: PeopleProceduresOptions): ProcedureModule;
+
+### .#identityKey
+export declare function identityKey(identity: string): string;
 
 ### .#observeChange
 export declare function observeChange<T extends {
@@ -561,7 +636,7 @@ export type BuiltInRole = (typeof MEMBER_ROLES)[number];
 export declare const CHANGE_EVENT_PREFIX = "access.";
 
 ### ./workspaces#CHANGE_KINDS
-export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove"];
+export declare const CHANGE_KINDS: readonly ["member.set", "member.remove", "grant.set", "grant.revoke", "role.set", "role.remove", "owner.handover"];
 
 ### ./workspaces#ChangeBefore
 export type ChangeBefore = Member | Grant | Role | null;
@@ -574,6 +649,7 @@ export type ChangeDecision = {
     readonly workspace: string;
     readonly right: Right;
     readonly before: ChangeBefore;
+    readonly recordGrants?: readonly RecordGrantChange[] | undefined;
 } | {
     readonly ok: false;
     readonly code: RefusalCode;
@@ -591,6 +667,7 @@ export interface ChangeRequest {
     readonly change: PeopleChange;
     readonly stepUp?: StepUp | undefined;
     readonly now: number;
+    readonly readableSource?: boolean | undefined;
 }
 
 ### ./workspaces#DEFAULT_ROLES
@@ -737,7 +814,7 @@ export interface MoveDecision {
 }
 
 ### ./workspaces#PIPELINE_NOTES
-export declare const PIPELINE_NOTES: readonly ["widens", "via-wider", "back-move", "stage-alone"];
+export declare const PIPELINE_NOTES: readonly ["widens", "via-wider", "back-move", "stage-alone", "move-parent"];
 
 ### ./workspaces#PIPELINE_PROBLEMS
 export declare const PIPELINE_PROBLEMS: readonly ["pipeline-id", "no-stage", "stage-twice", "stage-missing", "stage-parent", "move-stage", "move-self", "move-twice", "via-missing", "via-stage", "no-flow"];
@@ -779,6 +856,12 @@ export type PeopleChange =
     readonly kind: "role.remove";
     readonly workspace: string;
     readonly role: string;
+}
+ | {
+    readonly kind: "owner.handover";
+    readonly workspace: string;
+    readonly from: string;
+    readonly person: string;
 };
 
 ### ./workspaces#PeopleEvent
@@ -790,6 +873,7 @@ export interface PeopleEvent {
     readonly change: PeopleChange;
     readonly before: ChangeBefore;
     readonly workspaces?: readonly string[] | undefined;
+    readonly recordGrants?: readonly RecordGrantChange[] | undefined;
     readonly traceparent?: string | undefined;
 }
 
@@ -862,12 +946,19 @@ export interface PipelineMove {
 export interface PipelinePlan {
     readonly workspaces: readonly Workspace[];
     readonly grants: readonly Grant[];
+    readonly parents?: readonly PipelinePlanParent[] | undefined;
 }
 
 ### ./workspaces#PipelinePlanOptions
 export interface PipelinePlanOptions {
     readonly members: readonly Member[];
     readonly budget?: Budget | undefined;
+}
+
+### ./workspaces#PipelinePlanParent
+export interface PipelinePlanParent {
+    readonly workspace: string;
+    readonly parent: string;
 }
 
 ### ./workspaces#PipelineRow
@@ -885,6 +976,9 @@ export interface PipelineStage {
     readonly parent?: string | undefined;
 }
 
+### ./workspaces#RECORD_ID_MAX
+export declare const RECORD_ID_MAX = 200;
+
 ### ./workspaces#RECORD_KINDS
 export declare const RECORD_KINDS: readonly ["table", "workflow", "unit", "file"];
 
@@ -895,7 +989,7 @@ export declare const RECORD_POLICY: AccessPolicy;
 export declare const RECORD_PREFIX = "record:";
 
 ### ./workspaces#REFUSAL_CODES
-export declare const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up"];
+export declare const REFUSAL_CODES: readonly ["model", "actor", "self-raise", "right", "step-up", "owner"];
 
 ### ./workspaces#ROLE_RIGHTS
 export declare const ROLE_RIGHTS: Readonly<Record<BuiltInRole, readonly Right[]>>;
@@ -916,6 +1010,15 @@ export interface RecordGrant {
 export interface RecordGrantApproval {
     readonly person: string;
     readonly at: string;
+}
+
+### ./workspaces#RecordGrantChange
+export interface RecordGrantChange {
+    readonly record: RecordRef;
+    readonly home: string;
+    readonly grantee: string;
+    readonly before: RecordGrantState;
+    readonly after: RecordGrantState;
 }
 
 ### ./workspaces#RecordGrantModel
@@ -967,6 +1070,20 @@ export declare const STEP_UP_MAX_AGE_MS: number;
 
 ### ./workspaces#STEP_UP_MAX_SKEW_MS
 export declare const STEP_UP_MAX_SKEW_MS: number;
+
+### ./workspaces#SoundModel
+export type SoundModel<TModel extends WorkspaceModel = WorkspaceModel> = TModel & {
+    readonly [SOUND]: true;
+};
+
+### ./workspaces#SoundModelResult
+export type SoundModelResult<TModel extends WorkspaceModel = WorkspaceModel> = {
+    readonly ok: true;
+    readonly model: SoundModel<TModel>;
+} | {
+    readonly ok: false;
+    readonly problems: readonly string[];
+};
 
 ### ./workspaces#StepUp
 export interface StepUp {
@@ -1050,7 +1167,7 @@ export declare function changeBefore(model: WorkspaceModel, change: PeopleChange
 ### ./workspaces#changeEvent
 export declare function changeEvent(request: ChangeRequest & {
     readonly actor: string;
-}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[]): PeopleEvent;
+}, before: ChangeBefore, traceparent?: string, workspaces?: readonly string[], recordGrants?: readonly RecordGrantChange[]): PeopleEvent;
 
 ### ./workspaces#changeRight
 export declare function changeRight(change: PeopleChange): Right;
@@ -1077,7 +1194,7 @@ export declare function decisionDiff(before: ReadonlyMap<string, boolean>, after
 export declare function decisionsOf(model: WorkspaceModel, engine?: DecisionEngine): ReadonlyMap<string, boolean>;
 
 ### ./workspaces#explainRight
-export declare function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string): RightExplanation;
+export declare function explainRight(model: WorkspaceModel, person: string, right: Right, workspace: string, viewer?: string): RightExplanation;
 
 ### ./workspaces#flowPaths
 export declare function flowPaths(model: WorkspaceModel, source: string, target: string): readonly FlowCheck[];
@@ -1090,6 +1207,9 @@ export declare function homeOfScope(scope: string): string | undefined;
 
 ### ./workspaces#isJoin
 export declare function isJoin(model: WorkspaceModel, id: string): boolean;
+
+### ./workspaces#isSoundModel
+export declare function isSoundModel<TModel extends WorkspaceModel>(model: TModel): model is SoundModel<TModel>;
 
 ### ./workspaces#joinNotes
 export declare function joinNotes(model: WorkspaceModel): string[];
@@ -1123,6 +1243,12 @@ export declare function modelProblems(model: WorkspaceModel): string[];
 
 ### ./workspaces#moveKey
 export declare function moveKey(move: Pick<PipelineMove, "from" | "to">): string;
+
+### ./workspaces#newReaders
+export declare function newReaders(model: WorkspaceModel, labels: readonly string[], target: string): readonly string[];
+
+### ./workspaces#ownersOf
+export declare function ownersOf(model: WorkspaceModel, id: string): string[];
 
 ### ./workspaces#peopleView
 export declare function peopleView(model: WorkspaceModel, viewer: string | undefined): PeopleView;
@@ -1163,6 +1289,9 @@ export declare function readersOf(model: WorkspaceModel, labels: readonly string
 ### ./workspaces#recordAccess
 export declare const recordAccess: Access;
 
+### ./workspaces#recordGrantProblems
+export declare function recordGrantProblems(model: RecordGrantModel): string[];
+
 ### ./workspaces#recordGrantState
 export declare function recordGrantState(model: WorkspaceModel, grant: RecordGrant): RecordGrantState;
 
@@ -1198,6 +1327,9 @@ export declare function ruleMatches(rule: LabelRule, subject: Subject): boolean;
 
 ### ./workspaces#selectionOf
 export declare function selectionOf(model: WorkspaceModel, person: string | undefined, choice?: string): ReadonlySet<string>;
+
+### ./workspaces#soundModel
+export declare function soundModel<TModel extends WorkspaceModel>(model: TModel): SoundModelResult<TModel>;
 
 ### ./workspaces#valueMatches
 export declare function valueMatches(value: string | undefined, pattern: RulePattern): boolean;

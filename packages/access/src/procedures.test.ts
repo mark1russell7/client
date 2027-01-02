@@ -2,7 +2,9 @@
 import { createRegistry, invokePath, outputValue, PROCEDURE_REGISTRY, type ProcedurePath } from "@procedures/client";
 import { describe, expect, it } from "vitest";
 import { accessModule } from "./module.js";
+import * as root from "./index.js";
 import "./register.js";
+import { INPUT_LIMITS } from "./schemas.js";
 import { MODEL_DECISIONS_MAX, MOVE_REFUSED, type FlowCheckOutput, type ModelDiffOutput, type PipelineCheckOutput, type PipelinePlanOutput } from "./procedures.js";
 import type { MoveDecision, Pipeline, Workspace, WorkspaceModel } from "./workspaces/index.js";
 
@@ -101,6 +103,29 @@ describe("the procedures of a pipeline", () => {
   });
 });
 
+describe("the limits of an input", () => {
+  it("refuses a model with too many entries in one list, before the check of the model", async () => {
+    const people = Array.from({ length: INPUT_LIMITS.people + 1 }, (_, at) => ({ id: `p${at}`, title: "P", identities: [] }));
+    await expect(call("check", { model: { ...MODEL, people }, pipeline: PIPELINE })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const moves = Array.from({ length: INPUT_LIMITS.moves + 1 }, () => PIPELINE.moves[0]);
+    await expect(call("check", { model: MODEL, pipeline: { ...PIPELINE, moves } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const one = { workspace: "research", why: "x", when: { type: "doc" } };
+    const many = { workspace: "research", why: "x", when: { type: "doc", folder: Array.from({ length: INPUT_LIMITS.patterns }, () => "a") } };
+    const rules = (...list: object[]) => ({ model: { ...MODEL, labels: { ...MODEL.labels, rules: list } }, pipeline: PIPELINE });
+    expect((await call<PipelineCheckOutput>("check", rules(one))).modelProblems).toEqual([]);
+    await expect(call("check", rules(many))).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const labels = Array.from({ length: INPUT_LIMITS.labels + 1 }, () => "research");
+    await expect(call("move", { model: MODEL, pipeline: PIPELINE, from: "research", to: "product", labels })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  });
+});
+
+describe("the package root", () => {
+  it("gives the codes and the limits of the procedures, so that a caller copies no text", () => {
+    expect(root.MOVE_REFUSED).toBe(MOVE_REFUSED);
+    expect(root.MODEL_DECISIONS_MAX).toBe(MODEL_DECISIONS_MAX);
+  });
+});
+
 describe("access.model.diff", () => {
   const withGrant: WorkspaceModel = { ...MODEL, grants: [...MODEL.grants, { from: "vault", to: "product", access: ["read"] }] };
 
@@ -120,6 +145,9 @@ describe("access.model.diff", () => {
   it("refuses a model with a problem and a model with too many decisions, so no answer comes from a bad base", async () => {
     const bad = { ...MODEL, grants: [{ from: "nowhere", to: "product", access: ["read"] }] };
     await expect(call("diff", { before: MODEL, after: bad }, "model")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    // The count comes before the check of the model, so a large model with a problem gives the line of the count
+    const wide = { ...bad, workspaces: [...BEFORE.workspaces, ...Array.from({ length: 200 }, (_, at) => space(`wide-${at}`, "ada", 0))] };
+    await expect(call("diff", { before: MODEL, after: wide }, "model")).rejects.toMatchObject({ message: expect.stringContaining("decisions") });
     const large: WorkspaceModel = { ...BEFORE, workspaces: [...BEFORE.workspaces, ...Array.from({ length: Math.ceil(Math.cbrt(MODEL_DECISIONS_MAX)) }, (_, at) => space(`space-${at}`, "ada", 0))] };
     await expect(call("diff", { before: MODEL, after: large }, "model")).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
@@ -130,6 +158,12 @@ describe("access.flow.check", () => {
     const output = await call<FlowCheckOutput>("check", { model: MODEL, from: "research", to: "product" }, "flow");
     expect(output).toMatchObject({ ok: true, paths: [{ ok: true, via: "research-to-product" }], widens: ["ben"] });
     expect(await call<FlowCheckOutput>("check", { model: MODEL, from: "product", to: "research" }, "flow")).toEqual({ ok: false, paths: [], widens: ["ada"] });
+  });
+
+  it("refuses a workspace that is not in the model, and names it", async () => {
+    for (const input of [{ from: "gone", to: "product" }, { from: "research", to: "gone" }, { from: "research", to: "product", via: "gone" }]) {
+      await expect(call("check", { model: MODEL, ...input }, "flow")).rejects.toMatchObject({ code: "VALIDATION_ERROR", message: expect.stringContaining('"gone" is not a workspace of the model') });
+    }
   });
 
   it("gives the reason when the named workspace cannot move the data", async () => {

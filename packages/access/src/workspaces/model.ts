@@ -13,14 +13,16 @@
  * - The module is pure. It names no app, no person and no workspace. The data comes from the caller.
  */
 
+import { identityKey } from "../access.js";
+import { ACCESS, ALL, ID_PATTERN } from "./ids.js";
 import { joinProblems } from "./joins.js";
-import { ID_PATTERN } from "./ids.js";
+import { patternProblem } from "./patterns.js";
+import { recordGrantProblems } from "./record-problems.js";
 import { roleApplies, roleGives, roleProblems, rolesOf, type MemberRole, type Role } from "./roles.js";
+import { shapeProblems } from "./shape.js";
 
-export { ID_PATTERN } from "./ids.js";
+export { ACCESS, ID_PATTERN } from "./ids.js";
 
-/** The kinds of access of a grant. */
-export const ACCESS: readonly ["read", "write"] = ["read", "write"];
 /** One kind of access of a grant. The name differs from the class `Access` of the engine. */
 export type GrantAccess = (typeof ACCESS)[number];
 
@@ -110,15 +112,21 @@ function isNumber(value: unknown): value is number {
 }
 
 function patternsOf(pattern: RulePattern): readonly string[] {
-  return typeof pattern === "string" ? [pattern] : pattern;
+  // A pattern of a wrong type has no glob, and the check gives its problem
+  return typeof pattern === "string" ? [pattern] : Array.isArray(pattern) ? (pattern as readonly string[]) : [];
 }
 
 /**
  * This function gives each problem of a model, one line each, with the fix in the line. An empty list means a good model.
  * A caller that gets a problem uses no part of the model: a bad model must hide records, not show them.
+ *
+ * - A model with a missing part or a field of a wrong type gives the lines of its form, and no other line.
+ * - A model with `recordGrants` also gives the problems of its record grants.
+ * - `soundModel` holds a good result in the type, so a caller checks a model one time.
  */
 export function modelProblems(model: WorkspaceModel): string[] {
-  const problems: string[] = [];
+  const problems: string[] = shapeProblems(model);
+  if (problems.length > 0) return problems;
   const people = new Set<string>();
   const identities = new Map<string, string>();
   for (const person of model.people) {
@@ -127,7 +135,7 @@ export function modelProblems(model: WorkspaceModel): string[] {
     people.add(person.id);
     if (person.title.trim() === "") problems.push(`person "${person.id}": give the person a title.`);
     for (const identity of person.identities) {
-      const key = identity.trim().toLowerCase();
+      const key = identityKey(identity);
       if (key === "") problems.push(`person "${person.id}": an identity is empty. Remove it.`);
       const other = identities.get(key);
       if (other !== undefined && other !== person.id) problems.push(`identity "${identity}": it is of "${other}" and of "${person.id}". Give it to one person.`);
@@ -140,6 +148,7 @@ export function modelProblems(model: WorkspaceModel): string[] {
   for (const workspace of model.workspaces) {
     const name = `workspace "${workspace.id}"`;
     if (!ID_PATTERN.test(workspace.id)) problems.push(`${name}: the id must be small letters, digits and "-", 1 to 40 characters.`);
+    if (workspace.id === ALL) problems.push(`${name}: the id "${ALL}" is the choice of each workspace on a switcher. Give the workspace another id.`);
     if (workspaces.has(workspace.id)) problems.push(`${name}: the id is used two times. Give each workspace one record.`);
     workspaces.add(workspace.id);
     if (workspace.title.trim() === "") problems.push(`${name}: give the workspace a title.`);
@@ -195,11 +204,56 @@ export function modelProblems(model: WorkspaceModel): string[] {
     for (const [key, pattern] of Object.entries(rule.when)) {
       const list = patternsOf(pattern);
       if (list.length === 0 || list.some((item) => typeof item !== "string" || item.trim() === "")) problems.push(`${name}: the attribute "${key}" needs a pattern with text.`);
+      for (const item of list) {
+        const problem = typeof item === "string" ? patternProblem(item) : undefined;
+        if (problem !== undefined) problems.push(`${name}: the attribute "${key}" has the pattern "${item}", and ${problem}`);
+      }
     }
     if (rule.why.trim() === "") problems.push(`${name}: tell why in "why".`);
   });
-  problems.push(...joinProblems(model), ...roleProblems(model));
+  problems.push(...joinProblems(model), ...roleProblems(model), ...recordGrantProblems(model));
   return problems;
+}
+
+declare const SOUND: unique symbol;
+
+/** A model with no problem. Only `soundModel` gives this type, so a function that takes it needs no check of the model. */
+export type SoundModel<TModel extends WorkspaceModel = WorkspaceModel> = TModel & { readonly [SOUND]: true };
+
+/** The result of `soundModel`: the model with no problem, or its problems. */
+export type SoundModelResult<TModel extends WorkspaceModel = WorkspaceModel> =
+  | { readonly ok: true; readonly model: SoundModel<TModel> }
+  | { readonly ok: false; readonly problems: readonly string[] };
+
+const sound = new WeakSet<WorkspaceModel>();
+
+/** This function freezes a value and each value in it. A frozen value can hold a part that is not frozen, so `seen` stops a cycle. */
+function freezeAll(value: unknown, seen = new Set<object>()): void {
+  if (typeof value !== "object" || value === null || seen.has(value)) return;
+  seen.add(value);
+  Object.freeze(value);
+  for (const part of Object.values(value)) freezeAll(part, seen);
+}
+
+/**
+ * This function checks a model one time and gives it the type `SoundModel`. Call it for each version of a stored model.
+ *
+ * - It freezes the model and each part of it. The checks keep an index for each model, so a model must not change in place.
+ * - A second call with the same model gives the result with no new check.
+ */
+export function soundModel<TModel extends WorkspaceModel>(model: TModel): SoundModelResult<TModel> {
+  if (!sound.has(model)) {
+    const problems = modelProblems(model);
+    if (problems.length > 0) return { ok: false, problems };
+    freezeAll(model);
+    sound.add(model);
+  }
+  return { ok: true, model: model as SoundModel<TModel> };
+}
+
+/** This function tells if `soundModel` accepted the model. */
+export function isSoundModel<TModel extends WorkspaceModel>(model: TModel): model is SoundModel<TModel> {
+  return sound.has(model);
 }
 
 const workspaceIndex = new WeakMap<WorkspaceModel, ReadonlyMap<string, Workspace>>();
@@ -217,7 +271,7 @@ export function workspaceById(model: WorkspaceModel, id: string): Workspace | un
 
 /** This function gives the person of an identity, for example a login, or undefined. The case of the letters does not count. */
 export function personOf(model: WorkspaceModel, identity: string): Person | undefined {
-  const key = identity.trim().toLowerCase();
+  const key = identityKey(identity);
   if (key === "") return undefined;
-  return model.people.find((person) => person.identities.some((item) => item.trim().toLowerCase() === key));
+  return model.people.find((person) => person.identities.some((item) => identityKey(item) === key));
 }

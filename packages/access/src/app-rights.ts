@@ -14,7 +14,7 @@
  * The entry has no I/O, so a browser can use it.
  */
 
-import { pathToKey, type ProcedurePath } from "@procedures/client";
+import type { ProcedurePath } from "@procedures/client";
 
 /** A procedure of the SDK and the right that a call of it needs. */
 export interface AppProcedure {
@@ -49,7 +49,7 @@ function family(name: string, title: string, levels: Readonly<Record<string, rea
 /** The families of the SDK. A procedure that is not in this list is not open to an app. */
 export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
   family("tables", "Tables and their rows", {
-    // The ten procedures of a catalog save nothing: each one gets the catalog as its input, or reads it from a store
+    // The procedures of a catalog save nothing: each one gets the catalog as its input, or reads it from a store
     read: [
       "datastore.tables",
       "datastore.rows",
@@ -137,7 +137,7 @@ export const APP_FAMILIES: readonly AppFamily[] = Object.freeze([
   }),
 ]);
 
-/** The families that have no procedure yet. A manifest cannot name a right of them. */
+/** The families that are not open to an app, also when a host has procedures of them. A manifest cannot name a right of them. */
 export const WAITING_FAMILIES: readonly string[] = Object.freeze(["access", "events"]);
 
 /** The right of each procedure of the families. */
@@ -200,7 +200,7 @@ export function rightsOfProcedures(procedures: Iterable<string>): string[] {
 export function refusalOfCall(rights: readonly string[], procedure: string, open?: ReadonlySet<string>): string | undefined {
   const right = open === undefined || open.has(procedure) ? rightOfProcedure(procedure) : undefined;
   if (right === undefined) return `No right of an app gives "${procedure}".`;
-  return rights.includes(right) ? undefined : `"${procedure}" needs the right "${right}", and the needs of the app do not have it.`;
+  return rights.includes(right) ? undefined : `"${procedure}" needs the right "${right}", and this call does not have it.`;
 }
 
 /**
@@ -220,6 +220,16 @@ export function proceduresOfRights(rights: readonly string[]): string[] {
 }
 
 /**
+ * This function gives the name of the procedure of a path, by the rule of `pathToKey` of `@procedures/client`.
+ * In a part, `%` is `%25` and `.` is `%2E`.
+ * The copy keeps the client and its packages out of the bundle of a browser. A test compares the two.
+ */
+function nameOfPath(path: ProcedurePath): string {
+  // path-check: a browser entry with no import that runs cannot load the codec. A test compares the two.
+  return path.map((part) => part.replaceAll("%", "%25").replaceAll(".", "%2E")).join(".");
+}
+
+/**
  * This function gives the expose rule of a call of an app: true for each procedure that the rights permit. A host gives
  * the rule to its server for each caller, for example in the option `exposeTo` of `ProcedureServer`.
  *
@@ -233,5 +243,5 @@ export function proceduresOfRights(rights: readonly string[]): string[] {
  * @param rights - The result of `rightsOfCall`.
  */
 export function exposeOfRights(rights: readonly string[]): (path: ProcedurePath) => boolean {
-  return (path) => permitsProcedure(rights, pathToKey(path));
+  return (path) => permitsProcedure(rights, nameOfPath(path));
 }
