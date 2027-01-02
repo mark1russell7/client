@@ -4,6 +4,8 @@
  *
  * A remote can hold a credential in its URL. Thus the functions give only the owner and the name of the repository. The
  * procedure `git.push.repo` gives the same answer as `pushRepo`. This entry point registers no procedures.
+ *
+ * The owner and the name keep their letter case. GitHub does not examine the case, so compare two of them in lower case.
  */
 
 import { withoutEndSlash } from "@mark1russell7/files/url-path";
@@ -21,22 +23,32 @@ export function gitHubRepoOf(url: string): string | undefined {
   return found === null ? undefined : `${found[1]}/${found[2]}`;
 }
 
+/** A host of GitHub, or an alias of it in the configuration of SSH. */
+const GITHUB_HOST = /^(?:(?:www\.|ssh\.)?github\.com|github\.com-[^/:]*)$/i;
+
 /**
  * This function gives the repository (`<owner>/<name>`) of a short name, a path or a URL, or `undefined` when a part is
  * missing. It is for a value that a person typed for a repository, for example the value of `gh --repo`. `gh` also takes
- * `<host>/<owner>/<name>`, so the last two parts count and the host does not. For the URL of a remote, use `gitHubRepoOf`,
- * which refuses a different host.
+ * `<host>/<owner>/<name>`, so the last two parts count and the host does not. After a host of GitHub, the first two parts
+ * count, so the address of a page of the repository works too. A user, a password and a port never come back. For the URL of a
+ * remote, use `gitHubRepoOf`, which refuses a different host.
  */
 export function ownerRepoOf(value: string): string | undefined {
-  const path = value
-    .trim()
-    .replace(/^(?:https?|ssh):\/\//i, "")
-    .replace(/^(?:[^@/]+@)?github\.com(?:-[^/:]*)?[:/](?:\d+\/)?/i, "");
+  const text = value.trim().replace(/[?#].*$/s, "");
+  const address = text.replace(/^[a-z][a-z+]*:\/\//i, "");
+  // The user and the password of each host go first, so they are in no part
+  const place = address.replace(/^[^/]*@/, "");
+  // After the host of a URL comes a port. In the scp form, the path comes there, and digits are a port only before a whole path
+  const path = address === text ? place.replace(/^([^/:]+):(?:\d+\/(?=[^/]+\/+[^/]))?/, "$1/") : place.replace(/^([^/:]+):\d*(?=\/|$)/, "$1");
   const parts = withoutEndSlash(path)
-    .replace(/\.git$/, "")
     .split("/")
     .filter((part) => part !== "");
-  return parts.length < 2 ? undefined : parts.slice(-2).join("/");
+  const gitHub = GITHUB_HOST.test(parts[0] ?? "");
+  // A URL and a text with a user or a colon start with a host, and a host is no owner
+  const named = gitHub || address !== text || place !== address || path !== place ? parts.slice(1) : parts;
+  const [owner, name] = gitHub ? named : named.slice(-2);
+  const found = [owner ?? "", (name ?? "").replace(/\.git$/, "")];
+  return found.every((part) => part !== "" && part !== "." && part !== ".." && !/[@:]/.test(part)) ? found.join("/") : undefined;
 }
 
 /** The options of `pushRepo`. */

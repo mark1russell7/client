@@ -68,6 +68,32 @@ describe("the repository of a value that a person typed", () => {
     expect(ownerRepoOf("https://github.com/octo/r.js.git///")).toBe("octo/r.js");
   });
 
+  it("takes the first two parts after a host of GitHub, so a page of the repository works", () => {
+    for (const value of [
+      "https://github.com/octo/r.js/tree/main/src",
+      "https://github.com/octo/r.js/pull/1?w=1#top",
+      "https://www.github.com/octo/r.js",
+      "github.com/octo/r.js/issues",
+      "ssh://git@ssh.github.com:443/octo/r.js.git",
+    ])
+      expect(ownerRepoOf(value), value).toBe("octo/r.js");
+  });
+
+  it("gives no user, no password and no port of a host", () => {
+    for (const value of ["https://user:a-word@git.example.com:8443/octo/r.js.git", "https://a-word@git.example.com/octo/r.js", "git@git.example.com:octo/r.js.git", "git@git.example.com:22/octo/r.js", "git.example.com/octo/r.js"])
+      expect(ownerRepoOf(value), value).toBe("octo/r.js");
+    for (const value of ["https://user:a-word@git.example.com/octo", "https://git.example.com/octo", "git@git.example.com:octo", "octo/a@b", "octo/a:b"]) expect(ownerRepoOf(value), value).toBeUndefined();
+  });
+
+  it("gives nothing for a path with a step up", () => {
+    for (const value of ["../r.js", "octo/..", "./r.js", "octo/.", "octo/.git"]) expect(ownerRepoOf(value), value).toBeUndefined();
+  });
+
+  it("keeps the letter case of the owner and the name", () => {
+    expect(ownerRepoOf("https://github.com/Octo/R.js")).toBe("Octo/R.js");
+    expect(gitHubRepoOf("https://GitHub.com/Octo/R.js.git")).toBe("Octo/R.js");
+  });
+
   it("gives nothing when a part is missing", () => {
     for (const value of ["", "octo", "octo/", "/", "https://octo", "https://github.com/octo"]) expect(ownerRepoOf(value), value).toBeUndefined();
   });
