@@ -312,6 +312,25 @@ describe("SyncedProcedureRegistry (deep dive CORE-8, DATA-8)", () => {
     await synced.close();
   });
 
+  it("a pulled record does not change the effects, the calls or the root rules of a code procedure", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage);
+    const local = procedure(["s", "guarded"], "code");
+    const guards = { effects: { writes: ["fs" as const], destructive: true }, calls: ["fs.*"] };
+    synced.register({ ...local, metadata: { ...local.metadata, ...guards } });
+    await synced.flushWrites();
+    const stored = (await storage.get("s.guarded"))!;
+    await storage.set("s.guarded", {
+      ...stored,
+      metadata: { description: "remote", tags: ["new"], effects: { writes: [] }, calls: [] },
+      storedAt: Date.now() + 1000,
+    });
+    expect((await synced.syncFromStorage()).pulled).toBe(1);
+
+    expect(synced.get(["s", "guarded"])?.metadata).toEqual({ description: "remote", tags: ["new"], ...guards });
+    await synced.close();
+  });
+
   it("after close(), register() and unregister() write nothing to the closed storage, and a second close() does nothing", async () => {
     const storage = new InMemoryStorage<SerializedProcedure>();
     let closes = 0;

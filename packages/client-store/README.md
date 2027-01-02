@@ -140,7 +140,7 @@ Under a read-only capability (`{ effects: { writes: [] } }`, or `hostPolicy({ re
 These parts moved here from `@procedures/client` (roadmap 3.2):
 
 - `ApiStorage` and `HybridStorage`, the collection storages that need a `Client`. Before, they were in `@procedures/client/collections`.
-- The synced registry (`createSyncedRegistry()`, `SyncedProcedureRegistry`), the serialization of procedures, and the dynamic handler loader with an allowlist (`createDynamicHandlerLoader`).
+- The synced registry (`createSyncedRegistry()`, `SyncedProcedureRegistry`), the serialization of procedures, and the dynamic handler loader with an allowlist (`createDynamicHandlerLoader`). They are deprecated.
 - `procedure.register`, which registers a procedure from a handler reference.
 
 An import of `@procedures/store/register` registers its procedures. An import of the package root registers nothing.
@@ -707,6 +707,17 @@ A snapshot for a new tab (roadmap CLI-66):
 - When the time ends, the server closes the old storage. A call that still uses it then fails with the error of a closed storage.
 
 `ProcedureServer.stop()` closes each storage one time and removes the storages from the server. A closed storage rejects each operation. Before the server starts again, give it new storages with `useStorage()`.
+
+### The synced registry goes away
+
+The next MINOR of this package removes the synced registry, its factories, `ProcedureStorageAdapter`, the serialization and the handler loader. Do not use them in new code.
+
+- The reason: a search of 60 repositories on 2027-01-02 found no user. The program store does the same work, and its records hold the full program.
+- The registry has known faults that no release repairs. A write during a flush can go away, and a deleted record can come back.
+- To keep a procedure after a restart, make it with `procedure.define`. Then save it with `procedure.store`.
+- A procedure with a handler in code lives in a package. Its `register` entry registers it at each start.
+- `procedure.register` keeps its work without `persist`. The next MINOR removes its inputs `persist` and `handlerRef`.
+- `ArtifactDbStorage`, `ApiStorage` and `HybridStorage` stay. They have users.
 
 ### The mode of a synced registry
 

@@ -70,4 +70,28 @@ describe("procedure.register with a synced registry", () => {
     }
     expect(getProcedureStore(PROCEDURE_REGISTRY)).toBeUndefined();
   });
+
+  it("fails when the store cannot write the record, and a second try works", async () => {
+    class FullStorage extends InMemoryStorage<SerializedProcedure> {
+      full = true;
+      override async setBatch(items: Array<[string, SerializedProcedure]>): Promise<void> {
+        if (this.full) throw new Error("no space left on device");
+        return super.setBatch(items);
+      }
+    }
+    const storage = new FullStorage();
+    const store = new SyncedProcedureRegistry(PROCEDURE_REGISTRY, storage, { handlerLoader: loader });
+    const input = { path: ["cb16", "full"], persist: true, handlerRef: { module: "@cb16/handlers", export: "f" } };
+    try {
+      added.push(["cb16", "full"]);
+      await expect(run(procedureRegisterProcedure, input)).rejects.toThrow("no space left on device");
+      expect(PROCEDURE_REGISTRY.has(["cb16", "full"])).toBe(false);
+
+      storage.full = false;
+      expect(await run(procedureRegisterProcedure, input)).toMatchObject({ success: true, hasHandler: true });
+      expect((await store.getAdapter().getRaw(["cb16", "full"]))?.handlerRef).toEqual(input.handlerRef);
+    } finally {
+      await store.close();
+    }
+  });
 });

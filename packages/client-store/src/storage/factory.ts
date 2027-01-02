@@ -21,6 +21,9 @@ import { getSerializedKey } from "./serialization.js";
 
 /**
  * Configuration for creating a synced procedure registry.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface CreateSyncedRegistryConfig {
   /**
@@ -117,6 +120,9 @@ export interface CreateSyncedRegistryConfig {
  * await registry.setMode('local-only');
  * await registry.setMode('write-through');
  * ```
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function createSyncedRegistry(config: CreateSyncedRegistryConfig): SyncedProcedureRegistry {
   const {
@@ -196,6 +202,9 @@ export function createSyncedRegistry(config: CreateSyncedRegistryConfig): Synced
  *
  * @param baseRegistry - Base registry to wrap
  * @returns SyncedProcedureRegistry with in-memory storage
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function createMemorySyncedRegistry(
   baseRegistry: ProcedureRegistry = PROCEDURE_REGISTRY
@@ -213,6 +222,9 @@ export function createMemorySyncedRegistry(
  * @param collection - The collection of the core collection procedures on the server
  * @param baseRegistry - Base registry to wrap
  * @returns SyncedProcedureRegistry with API storage
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function createApiSyncedRegistry(
   client: Client,
@@ -235,6 +247,9 @@ export function createApiSyncedRegistry(
  * @param options - Hybrid storage options
  * @param baseRegistry - Base registry to wrap
  * @returns SyncedProcedureRegistry with hybrid storage
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function createHybridSyncedRegistry(
   client: Client,
@@ -272,6 +287,9 @@ export function createHybridSyncedRegistry(
  * );
  * const registry = createCustomSyncedRegistry(mongoStorage);
  * ```
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export function createCustomSyncedRegistry(
   storage: CollectionStorage<SerializedProcedure>,

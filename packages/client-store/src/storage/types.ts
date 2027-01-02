@@ -15,6 +15,9 @@ import type { Clock, Duration } from "@procedures/client";
 /**
  * Reference to a handler that can be loaded at runtime.
  * Handlers cannot be serialized directly, so we store a reference.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface HandlerReference {
   /** Module name or path (e.g., "@procedures/cli-run") */
@@ -27,6 +30,9 @@ export interface HandlerReference {
 /**
  * Serialized procedure definition for storage.
  * Contains only JSON-serializable data.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface SerializedProcedure {
   /** Procedure path (e.g., ['lib', 'scan']) */
@@ -55,6 +61,9 @@ export interface SerializedProcedure {
 /**
  * Function to load a handler from a reference.
  * Used to restore handlers when loading procedures from storage.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface HandlerLoader {
   /**
@@ -72,6 +81,9 @@ export interface HandlerLoader {
 
 /**
  * Sync direction for registry operations.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export type SyncDirection = "push" | "pull" | "both";
 
@@ -87,6 +99,9 @@ export type WriteStrategy = "write-through" | "write-back";
 
 /**
  * Status of a sync conflict.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface SyncConflict {
   /** Procedure path that had conflict */
@@ -104,6 +119,9 @@ export interface SyncConflict {
 
 /**
  * Result of a sync operation.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface SyncResult {
   /** Number of procedures pushed to storage */
@@ -165,6 +183,9 @@ export interface SyncError {
 
 /**
  * Options for SyncedProcedureRegistry.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface SyncedRegistryOptions {
   /** Write strategy: write-through (immediate) or write-back (queued) */
@@ -192,6 +213,9 @@ export interface SyncedRegistryOptions {
 
 /**
  * Configuration for creating a storage-backed registry.
+ *
+ * @deprecated The next MINOR removes the synced registry of procedures. Use `ProgramStore`, with a program of
+ * `procedure.define`. A code procedure lives in a package.
  */
 export interface ProcedureStorageConfig {
   /** Storage type to use */
