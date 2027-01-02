@@ -332,6 +332,23 @@ describe("createSpokenCutter", () => {
     for (let size = 1; size <= text.length; size++) expect(cut(text.match(new RegExp(`.{1,${size}}`, "gu"))!)).toEqual(sentences);
   });
 
+  it("does not cut a sentence at a line break, and cuts a list at its items", () => {
+    const text = "The build\nis green. Steps\n1. Open the\nfile.\n- Close it\n\nDone";
+    const sentences = ["The build is green.", "Steps", "1. Open the file.", "- Close it", "Done"];
+    expect(sentencesOf(text)).toEqual(sentences);
+    for (let size = 1; size <= text.length; size++) expect(cut(text.match(new RegExp(`[^]{1,${size}}`, "gu"))!)).toEqual(sentences);
+  });
+
+  it("gives a sentence with a number at its end immediately, and each sentence at the end of a paragraph", () => {
+    expect(createSpokenCutter().push("The number of failed checks is 12. ")).toEqual(["The number of failed checks is 12."]);
+    expect(createSpokenCutter().push("Ask J.\n\n")).toEqual(["Ask J."]);
+  });
+
+  it("is fast for a part with many line breaks or spaces", () => {
+    // A cut with a quadratic cost takes minutes here, and the time limit of the test stops it
+    for (const space of ["\n", " ", "\n ", "\t"]) expect(cut(["One", `${space.repeat(200_000)}x`, "y"]).join(" ")).toBe("One xy");
+  });
+
   it("keeps a number whole", () => {
     expect(cut(["It is 3.", "14 now. ", "Good."])).toEqual(["It is 3.14 now.", "Good."]);
   });
@@ -370,7 +387,7 @@ describe("the telemetry of a turn", () => {
     await finish();
     heard.push(asks("zq-private again"));
     await settle();
-    answers[1]!.parts.fail(new TypeError("the answer stopped"));
+    answers[1]!.parts.fail(new TypeError("refused: zq-private again"));
     heard.end();
     await ended;
 
@@ -381,7 +398,7 @@ describe("the telemetry of a turn", () => {
     ]);
     const records = (await capture.logRecords()).filter((record) => record.eventName === TALK_FAILED);
     expect(records).toHaveLength(1);
-    expect(records[0]!.attributes).toEqual({ "exception.type": "TypeError", "exception.message": "the answer stopped" });
+    expect(records[0]!.attributes).toEqual({ "exception.type": "TypeError" });
     expect(records[0]!.spanContext?.spanId).toBe(spans[1]!.spanContext().spanId);
     const points = await capture.metricPoints();
     const delay = points.filter((point) => point.name === TALK_DELAY);
@@ -389,6 +406,6 @@ describe("the telemetry of a turn", () => {
     // The turn that failed before its first sound is in the duration
     const turns = points.filter((point) => point.name === TALK_DURATION);
     expect(turns).toMatchObject([{ attributes: { [TALK_END]: "done" }, value: { count: 1 } }, { attributes: { [TALK_END]: "failed" }, value: { count: 1 } }]);
-    expect(JSON.stringify([spans.map((span) => [span.attributes, span.events]), records[0]!.body])).not.toContain("zq-private");
+    expect(JSON.stringify([spans.map((span) => [span.attributes, span.events]), records[0]!.body, records[0]!.attributes])).not.toContain("zq-private");
   });
 });

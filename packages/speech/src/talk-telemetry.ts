@@ -1,7 +1,7 @@
 /**
  * The telemetry of a spoken talk: one span and one duration for each turn, the wait for the first sound, and one log record for a turn that
  * failed. The calls of the answer and of the voice are in the trace of the turn. No text of the person and no text of the
- * answer goes into it. The record of a failed turn has the message of the error.
+ * answer goes into it. The message of an error can hold such a text, so the record has only the type of the error.
  */
 
 import { context, logs, metrics, SeverityNumber, SpanStatusCode, trace } from "@opentelemetry/api";
@@ -55,7 +55,7 @@ export function inTurnSpan(facts: TurnFacts, run: () => Promise<void>): Promise<
           severityNumber: SeverityNumber.ERROR,
           severityText: "ERROR",
           body: "A turn of a spoken talk failed.",
-          attributes: { "exception.type": typeOf(facts.error), "exception.message": facts.error instanceof Error ? facts.error.message : String(facts.error) },
+          attributes: { "exception.type": typeOf(facts.error) },
           context: trace.setSpan(context.active(), span),
         });
       }

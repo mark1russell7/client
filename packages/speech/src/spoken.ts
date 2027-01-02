@@ -24,8 +24,14 @@ function cutLong(line: string): string[] {
   return parts.map((part) => part.trim());
 }
 
-/** A short number or one letter with a point. It can be the start of a list item or of a name, so it ends no sentence. */
-const NO_END = /(?:^|\s)(?:\p{N}{1,2}|\p{L})\.\s+$/u;
+/**
+ * A number of a list or a capital letter with a point. The number is at the start or after the end of a sentence. The
+ * letter can be the initial of a name. So the text after it is a part of the same sentence.
+ */
+const NO_END = /(?:^\s*|[.!?…:;]["'”’)\]]*\s+)\p{N}{1,2}\.\s+$|(?:^|\s)\p{Lu}\.\s+$/u;
+
+/** The end of a paragraph, or the end of the line before an item of a list. */
+const BREAK = /\n\s*\n|\n(?=[^\S\n]*(?:\p{N}{1,2}[.)]|[-*•])\s)/u;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
 
@@ -45,7 +51,7 @@ function segmentsOf(text: string): string[] {
  * the brackets.
  */
 export function sentencesOf(text: string): string[] {
-  const paragraphs = text.split(/\n\s*\n/);
+  const paragraphs = text.split(BREAK);
   const sentences = paragraphs.flatMap((paragraph) => segmentsOf(paragraph.replace(/[\p{Cc}\s]+/gu, " ")));
   return sentences
     .flatMap((sentence) => splitPassages(sentence, { maxWords: MAX_WORDS }))
@@ -57,8 +63,8 @@ export function sentencesOf(text: string): string[] {
 /** The most characters that wait for the end of a sentence. A list or a table can have no such end. */
 const MAX_WAITING = 2_000;
 
-/** The end of a sentence with a space after it, or the end of a paragraph. */
-const AT_END = /[.!?…。！？]["'”’)\]]*\s+$|\n\s*\n\s*$/u;
+/** The end of a sentence. */
+const SENTENCE_END = /[.!?…。！？]["'”’)\]]*$/u;
 
 /** The cut of a text that arrives in parts. */
 export interface SpokenCutter {
@@ -70,8 +76,8 @@ export interface SpokenCutter {
 
 /**
  * This function makes the cut of a text that arrives in parts, for example the answer of a language model. A sentence is
- * complete at a space after its end. So the parts "3." and "14" stay one number, and a sentence does not wait for the next
- * one while the model works.
+ * complete at a space after its end, and a paragraph is complete at its empty line. So the parts "3." and "14" stay one
+ * number, and a sentence does not wait for the next one while the model works. Only a list number and an initial wait.
  */
 export function createSpokenCutter(): SpokenCutter {
   let waiting = "";
@@ -80,15 +86,23 @@ export function createSpokenCutter(): SpokenCutter {
     waiting = waiting.slice(length);
     return sentencesOf(text);
   };
+  /** This function takes the complete sentences of a text with no end of a paragraph. */
+  const complete = (): string[] => {
+    // A line break in a paragraph ends no sentence. Each character stays at its place
+    const flat = waiting.replace(/[\p{Cc}\s]/gu, " ");
+    const words = flat.trimEnd();
+    if (words.length < flat.length && SENTENCE_END.test(words) && !NO_END.test(flat)) return take(flat.length);
+    const last = flat.length - (segmentsOf(flat).at(-1)?.length ?? 0);
+    if (flat.length - last <= MAX_WAITING) return last === 0 ? [] : take(last);
+    // The cut goes after a space. A text with no space stays whole up to this place
+    const space = flat.lastIndexOf(" ");
+    return take(space > last ? space + 1 : flat.length);
+  };
   return {
     push(part) {
-      waiting += part;
-      if (AT_END.test(waiting) && !NO_END.test(waiting)) return take(waiting.length);
-      const last = waiting.length - (segmentsOf(waiting).at(-1)?.length ?? 0);
-      if (waiting.length - last <= MAX_WAITING) return last === 0 ? [] : take(last);
-      // The cut goes after a space. A text with no space stays whole up to this place
-      const space = waiting.search(/\s\S*$/);
-      return take(space > last ? space + 1 : waiting.length);
+      const paragraphs = (waiting + part).split(BREAK);
+      waiting = paragraphs.pop()!;
+      return [...paragraphs.flatMap(sentencesOf), ...complete()];
     },
     end: () => take(waiting.length),
   };
