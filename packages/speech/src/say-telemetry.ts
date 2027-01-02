@@ -5,6 +5,7 @@
  */
 
 import { metrics } from "@opentelemetry/api";
+import { SPEECH_SCOPE } from "./telemetry.js";
 
 /** The name of the histogram of the wait of a person: from the call to the first sound, in seconds. */
 export const SAY_DELAY = "procedures.speech.say.delay";
@@ -12,7 +13,7 @@ export const SAY_DELAY = "procedures.speech.say.delay";
 /** This function records the wait for the first sound of a text. */
 export function firstSound(seconds: number): void {
   metrics
-    .getMeter("@procedures/speech")
+    .getMeter(SPEECH_SCOPE)
     .createHistogram(SAY_DELAY, {
       unit: "s",
       description: "The time from the call to the first sound of a text.",

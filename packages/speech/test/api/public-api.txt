@@ -222,6 +222,7 @@ export interface SpeechTranscribeOutput {
     language?: string | undefined;
     text: string;
     segments: TranscriptSegment[];
+    noSpeech?: true | undefined;
 }
 
 ### .#SpeechTranscribeOutputSchema
@@ -235,6 +236,7 @@ export interface SpeechVoice {
 ### .#TranscribeResult
 export interface TranscribeResult extends Transcript {
     readonly model: string;
+    readonly noSpeech?: true | undefined;
 }
 
 ### .#TranscribeRun

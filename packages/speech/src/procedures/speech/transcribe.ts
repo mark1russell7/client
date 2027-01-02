@@ -42,5 +42,6 @@ export async function speechTranscribe(
     ...(result.language === undefined ? {} : { language: result.language }),
     text: transcriptText(result),
     segments: [...result.segments],
+    ...(result.noSpeech === true ? { noSpeech: true } : {}),
   };
 }
