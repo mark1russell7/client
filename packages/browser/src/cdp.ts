@@ -9,7 +9,12 @@
 
 import type { ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
-import { END_GRACE_MS, endCommand, spawnProgram, startCommandSpan } from "@procedures/shell/command";
+import { errorMessage } from "@mark1russell7/text";
+import { END_GRACE_MS, endCommand, lastWords, spawnProgram, startCommandSpan } from "@procedures/shell/command";
+import { BrowserError, BrowserExitError } from "./errors.js";
+import { warn } from "./signals.js";
+
+export { BrowserExitError } from "./errors.js";
 
 /** The connection to one browser process. Each message is one JSON text. */
 export interface CdpTransport {
@@ -26,11 +31,14 @@ export interface CdpTransport {
   close(grace: number): Promise<void>;
 }
 
-/** The function that starts a browser program with argv, and gives its transport. */
+/**
+ * The function that starts a browser program with argv, and gives its transport. The browser gets the environment of this process:
+ * the option `env` of a search does not change it.
+ */
 export type BrowserLauncher = (program: string, args: readonly string[]) => CdpTransport;
 
-/** The largest part of the output of the browser that an error shows, in bytes. */
-const STDERR_TAIL_BYTES = 8 * 1024;
+/** The largest part of the error output that the transport keeps, in characters. An error shows its last lines. */
+const STDERR_TAIL_CHARS = 8 * 1024;
 
 /** The time that the output of the browser gets after its exit, in milliseconds. */
 const EXIT_DRAIN_MS = 200;
@@ -44,7 +52,12 @@ function running(child: ChildProcess): boolean {
 /**
  * This function starts a browser with `--remote-debugging-pipe` in `args`, and gives its pipe as a
  * transport. The browser starts through `spawnProgram` of `@procedures/shell`, with argv and no
- * shell. On POSIX, the browser gets its own process group, so `endCommand` reaches its descendants.
+ * shell. On POSIX, the browser gets its own process group, so `endCommand` reaches its descendants. When the browser ends by
+ * itself, its group gets the same end, so no child process of a crashed browser stays alive.
+ *
+ * The last lines of the error output come into the error of a browser that ended. `lastWords` of `@procedures/shell` removes the
+ * known secrets from them.
+ *
  * With an SDK of OpenTelemetry, the browser is one command span, from its start to its exit. The span
  * has the program name, the process id and the exit code, and no argument.
  */
@@ -74,38 +87,38 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
   let pipeTimer: NodeJS.Timeout | undefined;
   const exited = new Promise<void>((resolve) => child.once("close", resolve));
 
-  // An error of a pipe comes as an Error, and its text is for example "Error: write EPIPE". The other ends come as a text
-  const end = (reason: string | Error, exitCode?: number | null): void => {
+  const end = (reason: string, toError: (message: string) => BrowserError): void => {
     if (ended) return;
     ended = true;
-    const text = String(reason);
-    const detail = stderr.trim().split(/\r?\n/).slice(-5).join("\n");
-    const message = detail.length > 0 ? `${text}: ${detail}` : text;
-    closeListener?.(exitCode === undefined ? new Error(message) : new BrowserExitError(message, exitCode));
+    const detail = lastWords(stderr, { command: program, args });
+    closeListener?.(toError(detail === undefined ? reason : `${reason}: ${detail}`));
   };
 
   errors.setEncoding("utf8");
   errors.on("data", (chunk: string) => {
-    stderr = (stderr + chunk).slice(-STDERR_TAIL_BYTES);
+    stderr = (stderr + chunk).slice(-STDERR_TAIL_CHARS);
   });
   child.once("error", (error) => {
     span.end({ code: null, startError: error });
-    end(`The browser did not start: ${error.message}`);
+    end(`The browser did not start: ${error.message}`, (message) => new BrowserError("NOT_STARTED", message, { cause: error }));
   });
   child.once("exit", (code, signal) => {
     clearTimeout(pipeTimer);
     span.end({ code, signal, aborted: killed });
+    // A browser that ended by itself can leave child processes in its group. A group with no process gets nothing
+    if (!killed && !WINDOWS) endCommand(child);
     const reason = `The browser stopped (exit code ${code ?? signal})`;
+    const finish = (): void => end(reason, (message) => new BrowserExitError(message, code));
     // The last output of the browser arrives before the close event. A descendant that keeps the pipes does not hold the end
-    const timer = setTimeout(end, EXIT_DRAIN_MS, reason, code);
+    const timer = setTimeout(finish, EXIT_DRAIN_MS);
     child.once("close", () => {
       clearTimeout(timer);
-      end(reason, code);
+      finish();
     });
   });
   // The end of the browser breaks its pipes, and that error can come before the exit. The exit tells more, so the error waits for it
   const broken = (error: Error): void => {
-    pipeTimer ??= setTimeout(end, EXIT_DRAIN_MS, error);
+    pipeTimer ??= setTimeout(() => end(String(error), (message) => new BrowserError("CLOSED", message, { cause: error })), EXIT_DRAIN_MS);
   };
   toBrowser.on("error", broken);
   fromBrowser.on("error", broken);
@@ -160,18 +173,6 @@ export const pipeLauncher: BrowserLauncher = (program, args) => {
   };
 };
 
-/** The error of a connection whose browser ended by itself. */
-export class BrowserExitError extends Error {
-  /** The exit code of the browser, or `null` after a signal. */
-  readonly exitCode: number | null;
-
-  constructor(message: string, exitCode: number | null) {
-    super(message);
-    this.name = "BrowserExitError";
-    this.exitCode = exitCode;
-  }
-}
-
 /** The error of a CDP call that the browser refused. */
 export class CdpError extends Error {
   /** The method of the call. */
@@ -194,12 +195,28 @@ interface PendingCall {
   reject(error: Error): void;
 }
 
+/** This function tells a listener the end of the connection. An error of the listener is one record, so each other listener gets the end too. */
+function tellEnd(listener: (reason: Error) => void, reason: Error): void {
+  try {
+    listener(reason);
+  } catch (error) {
+    warn("A listener of the end of a browser connection failed.", error);
+  }
+}
+
 /** The function that gets the parameters of an event, and the id of the session of the event. */
 export type CdpListener = (params: Record<string, unknown>, sessionId: string | undefined) => void;
 
 /**
  * The calls and the events of one transport. Each call gets a number, and its answer has the same
  * number. With `sessionId`, a call goes to one target (the flat mode of `Target.attachToTarget`).
+ *
+ * An error of a listener of an event does not go to the pipe of the browser, where it ended the host process. The other listeners
+ * get the event, then the connection ends with an error whose cause is the error of the listener. An error of a listener of the
+ * end is one WARN record.
+ *
+ * The owner of a raw connection closes it in two steps: `await connection.send("Browser.close")`, then
+ * `await connection.transport.close(5_000)`.
  */
 export class CdpConnection {
   #next = 1;
@@ -228,7 +245,13 @@ export class CdpConnection {
     const id = this.#next++;
     return new Promise((resolve, reject) => {
       this.#pending.set(id, { method, sessionId, resolve, reject });
-      this.transport.send(JSON.stringify(sessionId === undefined ? { id, method, params } : { id, method, params, sessionId }));
+      try {
+        this.transport.send(JSON.stringify(sessionId === undefined ? { id, method, params } : { id, method, params, sessionId }));
+      } catch (error) {
+        // A call that did not go out gets no answer, so it does not stay in the list
+        this.#pending.delete(id);
+        throw error;
+      }
     });
   }
 
@@ -249,7 +272,7 @@ export class CdpConnection {
    */
   onClosed(listener: (reason: Error) => void): () => void {
     if (this.#closed !== undefined) {
-      listener(this.#closed);
+      tellEnd(listener, this.#closed);
       return () => {};
     }
     this.#closeListeners.add(listener);
@@ -266,7 +289,7 @@ export class CdpConnection {
     this.#closed = reason;
     for (const call of this.#pending.values()) call.reject(reason);
     this.#pending.clear();
-    for (const listener of this.#closeListeners) listener(reason);
+    for (const listener of this.#closeListeners) tellEnd(listener, reason);
     this.#closeListeners.clear();
   }
 
@@ -292,10 +315,18 @@ export class CdpConnection {
       for (const [id, call] of this.#pending) {
         if (call.sessionId !== undefined && call.sessionId === gone) {
           this.#pending.delete(id);
-          call.reject(new Error(`${call.method}: the page closed`));
+          call.reject(new BrowserError("CLOSED", `${call.method}: the page closed`));
         }
       }
     }
-    for (const listener of this.#listeners.get(message.method) ?? []) listener(message.params ?? {}, message.sessionId);
+    let fault: { readonly error: unknown } | undefined;
+    for (const listener of this.#listeners.get(message.method) ?? []) {
+      try {
+        listener(message.params ?? {}, message.sessionId);
+      } catch (error) {
+        fault ??= { error };
+      }
+    }
+    if (fault !== undefined) this.#fail(new BrowserError("CLOSED", `A listener of ${message.method} failed: ${errorMessage(fault.error)}`, { cause: fault.error }));
   }
 }

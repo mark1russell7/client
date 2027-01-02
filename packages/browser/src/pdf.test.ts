@@ -1,9 +1,10 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import type { CommandOptions, CommandResult } from "@procedures/shell/command";
+import { scratch } from "../test/scratch.js";
 import { findBrowsers } from "./browser.js";
 import { isPdfFile, pdfArgs, renderPdf } from "./pdf.js";
 import type { CommandRunner } from "./run.js";
@@ -31,17 +32,20 @@ function fakeBrowser(content: string | null = FAKE_PDF, result: Partial<CommandR
   return { runner, calls };
 }
 
-function scratch(): string {
-  return mkdtempSync(join(tmpdir(), "pdf-test-"));
-}
-
 describe("pdfArgs", () => {
   it("gives the flags of a headless print, the extra flags, then the page", () => {
     expect(pdfArgs("file:///page.html", "/out/a.pdf", "/tmp/profile", ["--no-sandbox"])).toEqual([
       "--headless",
       "--disable-gpu",
-      "--no-pdf-header-footer",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--hide-scrollbars",
+      "--mute-audio",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
       "--user-data-dir=/tmp/profile",
+      "--no-pdf-header-footer",
       "--print-to-pdf=/out/a.pdf",
       "--no-sandbox",
       "file:///page.html",
@@ -193,14 +197,14 @@ describe("renderPdf", () => {
     });
   });
 
-  it("needs html or file, and not the two", async () => {
+  it("needs exactly one page", async () => {
     const { runner } = fakeBrowser();
-    await expect(renderPdf({ executable: "/opt/browser", runner })).rejects.toThrow(/html or file/);
-    await expect(renderPdf({ html: "x", file: "y.html", executable: "/opt/browser", runner })).rejects.toThrow(/html or file/);
+    await expect(renderPdf({ executable: "/opt/browser", runner })).rejects.toThrow("renderPdf needs one of url, html and file");
+    await expect(renderPdf({ html: "x", file: "y.html", executable: "/opt/browser", runner })).rejects.toThrow("renderPdf needs one of url, html and file");
   });
 
   it("tells how to name a browser when it finds none", async () => {
-    await expect(renderPdf({ html: "x", env: { PATH: "" }, platform: "linux", exists: () => false })).rejects.toThrow(/No browser found.*PDF_BROWSER/);
+    await expect(renderPdf({ html: "x", env: { PATH: "" }, platform: "linux", exists: () => false })).rejects.toThrow(/No browser found.*BROWSER_PROGRAM/);
   });
 
   it("gives the signal to the runner", async () => {

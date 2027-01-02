@@ -7,6 +7,8 @@
 
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join, posix, win32 } from "node:path";
+import { BROWSERS, DATA_ORDER, type BrowserKey } from "./browsers.js";
+import { envFolder } from "./env-folder.js";
 import {
   BOOKMARK_FILES,
   MAX_BOOKMARKS_BYTES,
@@ -55,10 +57,10 @@ export const diskFileAccess: FileAccess = {
  * The key of a Chromium browser that keeps its profiles in a folder of user data. These are the
  * browsers that `findBrowser` finds. The key is the first part of the id of a bookmarks file.
  */
-export type ProfileBrowser = "chrome" | "edge" | "chromium";
+export type ProfileBrowser = BrowserKey;
 
 /** The browsers of `browserDataFolders`, in the order of its result. */
-export const PROFILE_BROWSERS: readonly ProfileBrowser[] = ["chrome", "edge", "chromium"];
+export const PROFILE_BROWSERS: readonly ProfileBrowser[] = DATA_ORDER;
 
 /** A folder of the user data of a browser. Each profile of the browser is a folder in it. */
 export interface BrowserDataFolder {
@@ -68,17 +70,13 @@ export interface BrowserDataFolder {
   readonly folder: string;
 }
 
-/** The parts of the path of the user data of each browser, on each platform. */
-const DATA_PATHS: Readonly<Record<ProfileBrowser, { readonly windows: readonly string[]; readonly mac: readonly string[]; readonly linux: string }>> = {
-  chrome: { windows: ["Google", "Chrome", "User Data"], mac: ["Google", "Chrome"], linux: "google-chrome" },
-  edge: { windows: ["Microsoft", "Edge", "User Data"], mac: ["Microsoft Edge"], linux: "microsoft-edge" },
-  chromium: { windows: ["Chromium", "User Data"], mac: ["Chromium"], linux: "chromium" },
-};
-
 /**
  * This function gives the folders of the user data of the browsers for a platform. Windows uses
  * `LOCALAPPDATA`, macOS uses `~/Library/Application Support`, and Linux uses `XDG_CONFIG_HOME` or `~/.config`.
- * The function reads no file, so a folder in the result can be absent.
+ * A variable that is empty or not absolute does not count. The function reads no file, so a folder in the result can be absent.
+ *
+ * On Linux, a browser from a snap or a Flatpak keeps its data in its own folder. These folders come after the usual ones, with
+ * the keys `chromium-snap`, `chromium-flatpak`, `chrome-flatpak` and `edge-flatpak`. Thus the ids of their files are different.
  */
 export function browserDataFolders(
   platform: NodeJS.Platform,
@@ -87,24 +85,53 @@ export function browserDataFolders(
   browsers: readonly ProfileBrowser[] = PROFILE_BROWSERS,
 ): BrowserDataFolder[] {
   if (platform === "win32") {
-    const local = env["LOCALAPPDATA"] ?? win32.join(home, "AppData", "Local");
-    return browsers.map((browser) => ({ browser, folder: win32.join(local, ...DATA_PATHS[browser].windows) }));
+    const local = envFolder(env, "LOCALAPPDATA", platform) ?? win32.join(home, "AppData", "Local");
+    return browsers.map((browser) => ({ browser, folder: win32.join(local, ...BROWSERS[browser].windows.data) }));
   }
   if (platform === "darwin") {
     const support = posix.join(home, "Library", "Application Support");
-    return browsers.map((browser) => ({ browser, folder: posix.join(support, ...DATA_PATHS[browser].mac) }));
+    return browsers.map((browser) => ({ browser, folder: posix.join(support, ...BROWSERS[browser].mac.data) }));
   }
-  const config = env["XDG_CONFIG_HOME"] ?? posix.join(home, ".config");
-  return browsers.map((browser) => ({ browser, folder: posix.join(config, DATA_PATHS[browser].linux) }));
+  const config = envFolder(env, "XDG_CONFIG_HOME", platform) ?? posix.join(home, ".config");
+  return [
+    ...browsers.map((browser) => ({ browser, folder: posix.join(config, BROWSERS[browser].linux.data) })),
+    ...browsers.flatMap((browser) => BROWSERS[browser].linux.packaged.map(([kind, folder]) => ({ browser: `${browser}-${kind}`, folder: posix.join(home, folder) }))),
+  ];
 }
 
-/** A profile folder has the name `Default` or `Profile <n>`. The guest and system profiles have no bookmarks. */
-const PROFILE = /^(Default|Profile \d+)$/;
+/**
+ * The usual name of a profile folder is `Default` or `Profile <n>`. The search takes only these names from the list of a folder,
+ * because the folder also has other folders. The guest and system profiles have no bookmarks.
+ */
+const PROFILE = /^(?:Default|Profile (\d+))$/;
 
-/** This function gives the order of two profile folders: `Default` first, then `Profile <n>` by the number. */
+/** This function tells if a name is one folder name, with no path in it. The file `Local State` can hold each text. */
+const isFolderName = (name: string): boolean => name !== "" && name !== "." && name !== ".." && !/[\\/\0]/.test(name);
+
+/** This function gives the order of two profile folders: `Default`, then `Profile <n>` by the number, then each other name. */
 function profileOrder(a: string, b: string): number {
-  const number = (name: string): number => (name === "Default" ? 0 : Number(name.slice("Profile ".length)));
-  return number(a) - number(b);
+  const number = (name: string): number => {
+    const match = PROFILE.exec(name);
+    return match === null ? Infinity : Number(match[1] ?? 0);
+  };
+  const [first, second] = [number(a), number(b)];
+  if (first !== second) return first - second;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The largest file `Local State` that the search reads, in bytes. A larger file gives no names. */
+const MAX_LOCAL_STATE_BYTES = 16 * 1024 * 1024;
+
+/** This function gives the names of the profiles of a folder of user data. A missing, broken or too large file gives no names. */
+async function namesOf(folder: string, files: FileAccess): Promise<Map<string, string>> {
+  const path = join(folder, "Local State");
+  try {
+    const size = await files.size(path);
+    if (size === undefined || size > MAX_LOCAL_STATE_BYTES) return new Map();
+    return profileNames(JSON.parse(await files.read(path)));
+  } catch {
+    return new Map();
+  }
 }
 
 /** A bookmarks file that the search found, with its browser, its profile folder and its path. */
@@ -121,20 +148,17 @@ export interface BookmarkFile extends BookmarkSource {
 
 /**
  * This function finds the bookmarks files of the profiles in the folders of the user data, in the
- * order of the folders. In a folder, it gives `Default` first, then `Profile <n>` by the number. The
- * file `Local State` gives the names of the profiles. Without it, a profile has the name of its folder.
+ * order of the folders. In a folder, it gives `Default` first, then `Profile <n>` by the number, then each other profile. The
+ * file `Local State` gives the names of the profiles, and the folders with other names. Without it, a profile has the name of its
+ * folder. The search does not read a file `Local State` over 16 MB.
  * The id of a file starts with the key of its browser, so the files of two browsers have different ids.
  */
 export async function findBookmarkFiles(folders: readonly BrowserDataFolder[], files: FileAccess = diskFileAccess): Promise<BookmarkFile[]> {
   const found: BookmarkFile[] = [];
   for (const { browser, folder } of folders) {
-    let names = new Map<string, string>();
-    try {
-      names = profileNames(JSON.parse(await files.read(join(folder, "Local State"))));
-    } catch {
-      // A missing or broken file Local State gives the names of the folders
-    }
-    const profiles = new Set([...names.keys(), ...(await files.list(folder))].filter((name) => PROFILE.test(name)));
+    const names = await namesOf(folder, files);
+    const listed = (await files.list(folder)).filter((name) => PROFILE.test(name));
+    const profiles = new Set([...[...names.keys()].filter(isFolderName), ...listed]);
     for (const profile of [...profiles].sort(profileOrder)) {
       for (const [file, kind] of Object.entries(BOOKMARK_FILES)) {
         const path = join(folder, profile, file);

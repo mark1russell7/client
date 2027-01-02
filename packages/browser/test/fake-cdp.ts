@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BrowserLauncher, CdpTransport } from "../src/cdp.js";
+import { BrowserExitError } from "../src/errors.js";
 
 export interface Sent {
   readonly id: number;
@@ -16,6 +17,18 @@ export interface Sent {
 
 export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
+/** A navigation that a page starts by itself after its load event. */
+export interface FakeRedirect {
+  /** The address of the next page. */
+  readonly to: string;
+  /** The seconds of a meta refresh. Without it, a script starts the navigation. */
+  readonly refresh?: number;
+  /** When true, the address gives a download, so the browser makes no new document. */
+  readonly download?: boolean;
+  /** When true, the next page does not come. */
+  readonly stuck?: boolean;
+}
+
 /** The behavior of the fake browser. */
 export interface FakeSettings {
   /** The content of each PDF file, from the address of its page. */
@@ -24,10 +37,21 @@ export interface FakeSettings {
   hang?: ReadonlySet<string>;
   /** The methods that get an error. */
   refuse?: ReadonlySet<string>;
-  /** The error text of each navigation, from the address. */
+  /**
+   * The error text of each navigation, from the address. As Chrome does, the browser then loads its error page with a loader of its own.
+   * For `net::ERR_ABORTED` (a download, or an answer with no content) it loads no page.
+   */
   navigationError?: (url: string) => string | undefined;
-  /** When true, a navigation with an error text loads the error page, as Chrome does. */
-  errorPage?: boolean;
+  /** The HTTP status of each address (default: 200). */
+  status?: (url: string) => number;
+  /** The navigation that the page of an address starts by itself. */
+  redirect?: (url: string) => FakeRedirect | undefined;
+  /** The dialog that each page opens before its load event. The load event then waits for the answer. */
+  dialog?: "alert" | "confirm" | "prompt" | "beforeunload";
+  /** The errors of the scripts of each page. */
+  exceptions?: readonly string[];
+  /** The result of each read of an expression: a value, or the class of an error. The argument counts the reads. */
+  evaluate?: (read: number, expression: string) => { readonly value: unknown } | { readonly error: string };
   /** When true, the virtual time of the page does not end. */
   noBudgetEnd?: boolean;
   /** When true, the load event comes before the answer of Page.navigate. */
@@ -49,6 +73,11 @@ export class FakeBrowser implements CdpTransport {
   readonly sent: Sent[] = [];
   readonly targets = new Set<string>();
   readonly closedTargets: string[] = [];
+  /** The targets and their browser contexts. A target of the shared profile has no context. */
+  readonly contextOf = new Map<string, string | undefined>();
+  readonly contexts = new Set<string>();
+  /** The answers to the dialogs, in order. */
+  readonly dialogs: unknown[] = [];
   readonly urls: string[] = [];
   readonly pages: string[] = [];
   closedWith: number | undefined;
@@ -59,6 +88,8 @@ export class FakeBrowser implements CdpTransport {
   #targetOf = new Map<string, string>();
   #streams = new Map<string, Buffer>();
   #stopped = false;
+  #reads = 0;
+  #afterDialog: (() => void) | undefined;
 
   readonly settings: FakeSettings;
 
@@ -84,14 +115,67 @@ export class FakeBrowser implements CdpTransport {
 
   async close(grace: number): Promise<void> {
     this.closedWith = grace;
-    this.stop("The browser stopped (exit code 0)");
+    this.stop("The browser stopped (exit code 0)", 0);
   }
 
-  /** This function acts as a crash of the browser. */
-  stop(reason: string): void {
+  /** This function acts as the end of the browser process, with the error of `pipeLauncher`. Without an exit code, it is a crash. */
+  stop(reason: string, exitCode: number | null = null): void {
     if (this.#stopped) return;
     this.#stopped = true;
-    this.#close(new Error(reason));
+    this.#close(new BrowserExitError(reason, exitCode));
+  }
+
+  #closeTarget(targetId: string): void {
+    this.targets.delete(targetId);
+    this.closedTargets.push(targetId);
+    for (const [session, target] of this.#targetOf) if (target === targetId) this.#emit("Target.detachedFromTarget", { sessionId: session, targetId });
+  }
+
+  #refuse(id: number, message: string): void {
+    this.#message(JSON.stringify({ id, error: { code: -32602, message } }));
+  }
+
+  /** This function loads one document: its answer, its frame, its scripts, its load event, and then its redirect. */
+  #load(url: string, loaderId: string, sessionId: string, isFirst: boolean): () => void {
+    this.#urlOf.set(sessionId, url);
+    if (/^https?:/.test(url)) {
+      const response = { url, status: this.settings.status?.(url) ?? 200 };
+      // The answer for an inner frame, and for a picture, are not the answer of the page
+      this.#emit("Network.responseReceived", { type: "Document", frameId: "frame-inner", loaderId: "loader-inner", response: { url, status: 500 } }, sessionId);
+      this.#emit("Network.responseReceived", { type: "Image", frameId: "frame", loaderId, response: { url, status: 404 } }, sessionId);
+      this.#emit("Network.responseReceived", { type: "Document", frameId: "frame", loaderId, response }, sessionId);
+    }
+    this.#emit("Page.frameNavigated", { frame: { id: "frame", loaderId, url } }, sessionId);
+    this.#emit("Page.frameNavigated", { frame: { id: "frame-inner", parentId: "frame", loaderId: "loader-inner", url } }, sessionId);
+    for (const text of this.settings.exceptions ?? []) this.#emit("Runtime.exceptionThrown", { exceptionDetails: { text: "Uncaught", exception: { description: text } } }, sessionId);
+    const loaded = (): void => {
+      if (this.settings.noLoad === true) return;
+      this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
+      const redirect = isFirst ? this.settings.redirect?.(url) : undefined;
+      if (redirect !== undefined) this.#redirect(redirect, sessionId);
+    };
+    return () => {
+      if (this.settings.dialog === undefined) return loaded();
+      this.#afterDialog = loaded;
+      this.#emit("Page.javascriptDialogOpening", { type: this.settings.dialog, message: "Hello", url }, sessionId);
+    };
+  }
+
+  #redirect({ to, refresh, download, stuck }: FakeRedirect, sessionId: string): void {
+    if (refresh !== undefined) this.#emit("Page.frameScheduledNavigation", { frameId: "frame", delay: refresh, reason: "metaTagRefresh", url: to }, sessionId);
+    if (refresh !== undefined && refresh > 0) return;
+    // A script starts its navigation in its own task. The browser starts a refresh later
+    const start = (): void => {
+      this.#emit("Page.frameRequestedNavigation", { frameId: "frame", reason: refresh === undefined ? "scriptInitiated" : "metaTagRefresh", url: to, disposition: "currentTab" }, sessionId);
+      setTimeout(() => {
+        if (stuck === true) return;
+        if (download === true) return this.#emit("Page.frameStoppedLoading", { frameId: "frame" }, sessionId);
+        this.urls.push(to);
+        setImmediate(this.#load(to, `loader-${++this.#next}`, sessionId, false));
+      }, 5);
+    };
+    if (refresh === undefined) start();
+    else setTimeout(start, 0);
   }
 
   /** The methods that the session sent, in order. */
@@ -119,10 +203,25 @@ export class FakeBrowser implements CdpTransport {
         return this.#reply(id, { product: "FakeChrome/1.0" });
       case "Browser.close":
         this.#reply(id, {});
-        return this.stop("The browser stopped (exit code 0)");
+        return this.stop("The browser stopped (exit code 0)", 0);
+      case "Target.createBrowserContext": {
+        const browserContextId = `context-${n}`;
+        this.contexts.add(browserContextId);
+        return this.#reply(id, { browserContextId });
+      }
+      case "Target.disposeBrowserContext": {
+        const context = String(params["browserContextId"]);
+        if (!this.contexts.delete(context)) return this.#refuse(id, `Failed to find context with id ${context}`);
+        // The end of a context closes each of its targets
+        for (const targetId of [...this.targets]) if (this.contextOf.get(targetId) === context) this.#closeTarget(targetId);
+        return this.#reply(id, {});
+      }
       case "Target.createTarget": {
+        const context = params["browserContextId"] as string | undefined;
+        if (context !== undefined && !this.contexts.has(context)) return this.#refuse(id, `Failed to find browser context with id ${context}`);
         const targetId = `target-${n}`;
         this.targets.add(targetId);
+        this.contextOf.set(targetId, context);
         return this.#reply(id, { targetId });
       }
       case "Target.attachToTarget": {
@@ -132,12 +231,8 @@ export class FakeBrowser implements CdpTransport {
       }
       case "Target.closeTarget": {
         const targetId = String(params["targetId"]);
-        if (!this.targets.delete(targetId)) {
-          this.#message(JSON.stringify({ id, error: { code: -32602, message: "No target with given id found" } }));
-          return;
-        }
-        this.closedTargets.push(targetId);
-        for (const [session, target] of this.#targetOf) if (target === targetId) this.#emit("Target.detachedFromTarget", { sessionId: session, targetId });
+        if (!this.targets.has(targetId)) return this.#refuse(id, "No target with given id found");
+        this.#closeTarget(targetId);
         return this.#reply(id, { success: true });
       }
       case "Page.navigate": {
@@ -145,22 +240,36 @@ export class FakeBrowser implements CdpTransport {
         this.urls.push(url);
         if (url.startsWith("file:") && existsSync(fileURLToPath(url))) this.pages.push(readFileSync(fileURLToPath(url), "utf8"));
         const error = this.settings.navigationError?.(url);
-        if (error !== undefined && this.settings.errorPage !== true) return this.#reply(id, { frameId: "frame", errorText: error }, sessionId);
-        this.#urlOf.set(sessionId!, url);
         const loaderId = `loader-${n}`;
+        // A download and an answer with no content: the browser stays on the page before, so no load event comes
+        if (error === "net::ERR_ABORTED") return this.#reply(id, { frameId: "frame", loaderId, errorText: error }, sessionId);
         // The initial page of the target also loads: a load with another loader is not the load of this page
         this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId: "loader-blank", name: "load" }, sessionId);
         // An event of another kind, and the load of another target, are not the load of this page
         this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "init" }, sessionId);
         this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, "session-other");
         this.#emit("Target.detachedFromTarget", { sessionId: "session-other", targetId: "target-other" });
-        const load = (): void => {
-          if (this.settings.noLoad !== true) this.#emit("Page.lifecycleEvent", { frameId: "frame", loaderId, name: "load" }, sessionId);
-        };
-        if (this.settings.loadFirst === true) load();
-        this.#reply(id, { frameId: "frame", loaderId, ...(error === undefined ? {} : { errorText: error }) }, sessionId);
-        if (this.settings.loadFirst !== true) setImmediate(load);
-        return;
+        // Chrome sends the events of the document before or after the answer of the call
+        const reply = (): void => this.#reply(id, { frameId: "frame", loaderId, ...(error === undefined ? {} : { errorText: error }) }, sessionId);
+        if (this.settings.loadFirst !== true) reply();
+        const load = this.#load(error === undefined ? url : "chrome-error://chromewebdata/", loaderId, sessionId!, true);
+        if (this.settings.loadFirst !== true) return void setImmediate(load);
+        load();
+        return reply();
+      }
+      case "Page.handleJavaScriptDialog": {
+        this.dialogs.push(params["accept"]);
+        this.#reply(id, {}, sessionId);
+        const then = this.#afterDialog;
+        this.#afterDialog = undefined;
+        return then?.();
+      }
+      case "Runtime.evaluate": {
+        const expression = String(params["expression"]);
+        if (expression === "0") return this.#reply(id, { result: { type: "number", value: 0 } }, sessionId);
+        const read = this.settings.evaluate?.(++this.#reads, expression) ?? { value: true };
+        if ("value" in read) return this.#reply(id, { result: { type: typeof read.value, value: read.value } }, sessionId);
+        return this.#reply(id, { result: { type: "object", subtype: "error" }, exceptionDetails: { text: "Uncaught", exception: { className: read.error, description: `${read.error}: made up` } } }, sessionId);
       }
       case "Page.printToPDF": {
         const url = this.#urlOf.get(sessionId!) ?? "";

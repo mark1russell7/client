@@ -59,6 +59,6 @@ describe("pdf.render", () => {
 
   it("reports a program that is not a browser", async () => {
     // Node refuses the flags of the browser and makes no file
-    await expect(call({ html: "<p>x</p>", executable: process.execPath, timeout: 20_000 })).rejects.toThrow(/made no PDF file \(exit code [1-9]/);
+    await expect(call({ html: "<p>x</p>", executable: process.execPath, timeout: 20_000 })).rejects.toThrow(/browser stopped \(exit code [1-9]/);
   });
 });

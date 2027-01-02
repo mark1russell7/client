@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { BROWSER_ENV, CHROME_PATH_ENV, browserCandidates, findBrowser, findBrowsers, findEdge } from "./browser.js";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { isProgram } from "@procedures/shell/command";
+import { describe, expect, it, vi } from "vitest";
+import { scratch } from "../test/scratch.js";
+import { BROWSER_ENV, BROWSER_PROGRAM_ENV, CHROME_PATH_ENV, browserCandidates, findBrowser, findBrowsers, findEdge } from "./browser.js";
 
 const none = (): boolean => false;
 
@@ -53,6 +57,40 @@ describe("browserCandidates", () => {
 describe("findBrowser", () => {
   it("uses the executable option first", () => {
     expect(findBrowser({ executable: "/opt/browser", env: { [BROWSER_ENV]: "/other" }, exists: none })).toBe("/opt/browser");
+  });
+
+  it("uses BROWSER_PROGRAM before its old name PDF_BROWSER", () => {
+    const env = { [BROWSER_PROGRAM_ENV]: "/new", [BROWSER_ENV]: "/old", [CHROME_PATH_ENV]: "/last" };
+    expect(BROWSER_PROGRAM_ENV).toBe("BROWSER_PROGRAM");
+    expect(findBrowser({ env, exists: none })).toBe("/new");
+    expect(findBrowsers({ env, exists: none })).toEqual(["/new"]);
+    expect(findBrowser({ env: { ...env, [BROWSER_PROGRAM_ENV]: "" }, exists: none })).toBe("/old");
+  });
+
+  it("gives only the browsers of the option only, and then reads no variable that names a program", () => {
+    const env = { PATH: "/usr/bin", [BROWSER_PROGRAM_ENV]: "/usr/bin/google-chrome" };
+    const all = { platform: "linux", env, exists: () => true } as const;
+    expect(findBrowser({ ...all, only: ["edge"] })).toBe("/usr/bin/microsoft-edge");
+    expect(findBrowsers({ ...all, only: ["chromium"], realPath: (path) => path })).toEqual(["/usr/bin/chromium", "/usr/bin/chromium-browser"]);
+    expect(findBrowser({ ...all, only: [] })).toBeUndefined();
+  });
+
+  it("ignores an empty or relative folder variable, so no candidate is under the working folder", () => {
+    for (const LOCALAPPDATA of ["", "Local"]) expect(browserCandidates("win32", { LOCALAPPDATA })).toEqual(browserCandidates("win32", {}));
+    expect(browserCandidates("darwin", { HOME: "" })).toEqual(browserCandidates("darwin", {}));
+  });
+
+  // Windows has no execute right, and its search has other names
+  it.skipIf(process.platform === "win32")("goes past a folder and past a file that the system cannot start", () => {
+    const [folder, text, program] = [scratch(), scratch(), scratch()];
+    mkdirSync(join(folder, "google-chrome"));
+    writeFileSync(join(text, "google-chrome"), "not a program", { mode: 0o644 });
+    const last = join(program, "google-chrome");
+    writeFileSync(last, "#!/bin/sh\n");
+    chmodSync(last, 0o755);
+    const options = { platform: "linux", env: { PATH: [folder, text, program].join(":") } } as const;
+    expect(findBrowser(options)).toBe(last);
+    expect(findBrowsers(options)).toEqual([last]);
   });
 
   it("uses PDF_BROWSER, then CHROME_PATH", () => {
@@ -129,7 +167,20 @@ describe("findEdge", () => {
     expect(findEdge({ platform: "darwin", env: {}, exists: () => true })).toBe("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge");
   });
 
+  it.skipIf(process.platform !== "linux")("reads the PATH of this process when the caller gives no option", () => {
+    const folder = scratch();
+    const edge = join(folder, "microsoft-edge");
+    writeFileSync(edge, "#!/bin/sh\n", { mode: 0o755 });
+    vi.stubEnv("PATH", folder);
+    try {
+      expect(findEdge()).toBe(edge);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("examines this computer when the caller gives no option", () => {
-    expect(findEdge() ?? "microsoft-edge").toMatch(/edge/i);
+    // A computer with no Edge gives no answer in the two calls. The answer of a wrong default is different on a computer with Edge only
+    expect(findEdge()).toBe(findEdge({ env: process.env, platform: process.platform, exists: isProgram }));
   });
 });

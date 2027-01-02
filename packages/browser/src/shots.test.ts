@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
@@ -18,7 +18,7 @@ interface Seen {
 }
 
 /** This function gives a false browser. `status` gives the status of an address, or throws for a page that does not load. */
-function falseBrowser(status: (url: string) => number | null, paint: (path: string) => void = (path) => writeFileSync(path, "png")) {
+function falseBrowser(status: (url: string) => number | null, paint: (type: "png" | "jpeg") => string = (type) => type) {
   const seen: Seen = { pages: [], waits: [], contexts: [], openContexts: 0, closed: 0 };
   const browser: ShotBrowser = {
     newContext: async (options) => {
@@ -36,7 +36,7 @@ function falseBrowser(status: (url: string) => number | null, paint: (path: stri
             seen.waits.push(timeout);
             throw new Error("the page is not idle");
           },
-          screenshot: async ({ path }) => paint(path),
+          screenshot: async ({ type }) => Buffer.from(paint(type)),
         }),
         close: async () => void seen.openContexts--,
       };
@@ -124,13 +124,60 @@ describe("takeShots", () => {
     expect(stream.idle()).toBe(0);
     // A request that never ends takes the whole time, and the picture comes after it.
     expect((await takeShots([shot("b")], { site: SITE, launch: streaming("/slow.js").launch, isStream, idleMs: 20 })).taken).toBe(1);
-    // With no rule, and for a page with no listener, the wait is the one of Playwright.
+    // With no rule, the wait is the one of Playwright.
     const old = streaming("/api/changes");
     await takeShots([shot("c")], { site: SITE, launch: old.launch, idleMs: 5 });
     expect(old.idle()).toBe(1);
-    const plain = falseBrowser(() => 200);
-    await takeShots([shot("d")], { site: SITE, launch: plain.launch, isStream, idleMs: 5 });
-    expect(plain.seen.waits).toEqual([SHOT_LOAD_MS, 5]);
+  });
+
+  it("refuses a rule for the streams when the page has no listener, and closes the browser", async () => {
+    const { seen, launch } = falseBrowser(() => 200);
+    await expect(takeShots([shot("a"), shot("b")], { site: SITE, launch, isStream: () => false })).rejects.toThrow("The option isStream needs a page with the function on");
+    expect([seen.closed, seen.openContexts, seen.pages]).toEqual([1, 0, []]);
+  });
+
+  it("writes the format of the extension, and refuses another one before the browser starts", async () => {
+    const { launch } = falseBrowser(() => 200);
+    const file = join(folder, "a.jpg");
+    await takeShots([shot("a", { file })], { site: SITE, launch });
+    expect(readFileSync(file, "utf8")).toBe("jpeg");
+    const never = vi.fn(launch);
+    await expect(takeShots([shot("a"), shot("b", { file: "b.webp" })], { site: SITE, launch: never })).rejects.toThrow("is a PNG or JPEG file, not b.webp");
+    await expect(takeShots([shot("b", { file: "b.gif" })], { site: SITE, launch: never })).rejects.toThrow(/ends with \.png/);
+    expect(never).not.toHaveBeenCalled();
+  });
+
+  it("writes one whole picture when two plans write the same file at the same time", async () => {
+    const plans = ["one", "two"].map((text) => takeShots([shot("a")], { site: SITE, launch: falseBrowser(() => 200, () => text).launch }));
+    expect((await Promise.all(plans)).map(({ taken }) => taken)).toEqual([1, 1]);
+    expect(readdirSync(join(folder, "a"))).toEqual(["picture.png"]);
+  });
+
+  it("keeps the base path of the site, and an address with its own scheme", async () => {
+    const { seen, launch } = falseBrowser(() => 200);
+    const pages = ["/guide/?a=/b#part", "guide/", "https://other.example/x?y"];
+    await takeShots(pages.map((page, index) => shot(`s${index}`, { page })), { site: "https://example.com/docs/", launch });
+    expect(seen.pages).toEqual(["https://example.com/docs/guide/?a=/b#part", "https://example.com/docs/guide/", "https://other.example/x?y"]);
+  });
+
+  it("gives the result when the callback throws and when a close throws, and records each one on the span", async () => {
+    const { seen, launch } = falseBrowser((url) => (url.includes("/bad/") ? 500 : 200));
+    const weak = async (): Promise<ShotBrowser> => {
+      const browser = await launch();
+      return {
+        newContext: async (options) => ({ ...(await browser.newContext(options)), close: async () => Promise.reject(new TypeError("context")) }),
+        close: async () => Promise.reject(new RangeError("browser")),
+      };
+    };
+    const onFailure = (): void => {
+      throw new SyntaxError("callback");
+    };
+    const result = await takeShots([shot("bad", { answer: "ok" }), shot("good")], { site: SITE, launch: weak, onFailure });
+    expect([result.taken, result.failures.length, seen.pages.length]).toEqual([1, 1, 2]);
+    const spans = await capture.spans();
+    const events = (name: string) => spans.filter((span) => span.name === name).flatMap((span) => span.events.map((event) => [event.name, event.attributes?.["error.type"]]));
+    expect(events("browser shots")).toEqual([["browser.shots.callback_failed", "SyntaxError"], ["browser.shots.close_failed", "RangeError"]]);
+    expect(events("browser shot")).toEqual([["browser.shots.close_failed", "TypeError"], ["browser.shots.close_failed", "TypeError"]]);
   });
 
   it("starts no browser and makes no span for a plan with no shot", async () => {
@@ -159,8 +206,7 @@ describe("takeShots", () => {
 
   it("keeps the old picture and no part of a file when a shot fails", async () => {
     await takeShots([shot("a")], { site: SITE, launch: falseBrowser(() => 200).launch });
-    const { seen, launch } = falseBrowser(() => 200, (path) => {
-      writeFileSync(path, "half");
+    const { seen, launch } = falseBrowser(() => 200, () => {
       throw new Error("the page crashed\n  at a line");
     });
     expect((await takeShots([shot("a")], { site: SITE, launch })).failures).toMatchObject([{ kind: "failed", reason: "the page crashed" }]);

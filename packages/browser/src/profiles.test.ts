@@ -60,20 +60,31 @@ describe("browserDataFolders", () => {
     });
   });
 
-  it("gives the folder of Chrome, Edge and Chromium on Linux, from XDG_CONFIG_HOME or from ~/.config", () => {
+  // The browsers of snap and Flatpak keep their data in the home folder of the user, also with XDG_CONFIG_HOME
+  const packaged = {
+    "chrome-flatpak": "/home/u/.var/app/com.google.Chrome/config/google-chrome",
+    "edge-flatpak": "/home/u/.var/app/com.microsoft.Edge/config/microsoft-edge",
+    "chromium-snap": "/home/u/snap/chromium/common/chromium",
+    "chromium-flatpak": "/home/u/.var/app/org.chromium.Chromium/config/chromium",
+  };
+
+  it("gives the folder of Chrome, Edge and Chromium on Linux, from XDG_CONFIG_HOME or from ~/.config, and of snap and Flatpak", () => {
     expect(byBrowser("linux", {}, "/home/u")).toEqual({
       chrome: "/home/u/.config/google-chrome",
       edge: "/home/u/.config/microsoft-edge",
       chromium: "/home/u/.config/chromium",
+      ...packaged,
     });
-    expect(byBrowser("linux", { XDG_CONFIG_HOME: "/cfg" }, "/home/u")).toEqual({ chrome: "/cfg/google-chrome", edge: "/cfg/microsoft-edge", chromium: "/cfg/chromium" });
+    expect(byBrowser("linux", { XDG_CONFIG_HOME: "/cfg" }, "/home/u")).toEqual({ chrome: "/cfg/google-chrome", edge: "/cfg/microsoft-edge", chromium: "/cfg/chromium", ...packaged });
+    // An empty or a relative folder gives the default, not a folder under the working folder
+    for (const value of ["", "cfg"]) expect(byBrowser("linux", { XDG_CONFIG_HOME: value }, "/home/u")).toEqual(byBrowser("linux", {}, "/home/u"));
     // Another Unix uses the folders of Linux
     expect(byBrowser("freebsd", {}, "/home/u")["edge"]).toBe("/home/u/.config/microsoft-edge");
   });
 
   it("gives the browsers in the order of PROFILE_BROWSERS, or only the browsers that the caller names", () => {
     expect(PROFILE_BROWSERS).toEqual(["chrome", "edge", "chromium"]);
-    expect(browserDataFolders("linux", {}, "/home/u").map((data) => data.browser)).toEqual([...PROFILE_BROWSERS]);
+    expect(browserDataFolders("linux", {}, "/home/u").map((data) => data.browser)).toEqual([...PROFILE_BROWSERS, "chrome-flatpak", "edge-flatpak", "chromium-snap", "chromium-flatpak"]);
     expect(browserDataFolders("darwin", {}, "/Users/u", ["edge"])).toEqual([{ browser: "edge", folder: "/Users/u/Library/Application Support/Microsoft Edge" }]);
     expect(browserDataFolders("win32", {}, "C:\\Users\\u", [])).toEqual([]);
   });
@@ -110,6 +121,35 @@ describe("findBookmarkFiles", () => {
     expect(found[0]?.path).toBe(join(EDGE, "Default", "Bookmarks"));
     // A key that the package does not know is also correct
     expect((await findBookmarkFiles([{ browser: "brave", folder: EDGE }], memory(both))).map((file) => file.id)).toEqual(["brave:Default:Bookmarks"]);
+  });
+
+  it("finds a profile folder with another name that Local State lists, and takes no path from the file", async () => {
+    const state = { profile: { info_cache: { Default: { name: "Person 1" }, "Work data": { name: "Work" }, "..": { name: "Up" }, "a/b": { name: "Path" }, "a\\b": { name: "Path" } } } };
+    const found = await findBookmarkFiles([{ browser: "chrome", folder: DATA }], memory({
+      [join(DATA, "Local State")]: JSON.stringify(state),
+      [join(DATA, "Work data", "Bookmarks")]: bookmarks("https://w.example/"),
+      [join(DATA, "Default", "Bookmarks")]: bookmarks("https://a.example/"),
+      [join("home", "Bookmarks")]: bookmarks("https://up.example/"),
+      [join(DATA, "a", "b", "Bookmarks")]: bookmarks("https://path.example/"),
+    }));
+    expect(found.map((file) => [file.id, file.name])).toEqual([["chrome:Default:Bookmarks", "Person 1"], ["chrome:Work data:Bookmarks", "Work"]]);
+  });
+
+  it("does not read a file Local State over 16 MB, and reads one of exactly that size", async () => {
+    const limit = 16 * 1024 * 1024;
+    const reads: string[] = [];
+    const sized = (bytes: number): FileAccess => {
+      const base = memory(FILES);
+      return {
+        ...base,
+        size: async (file) => (file.endsWith("Local State") ? bytes : base.size(file)),
+        read: async (file) => (reads.push(file), base.read(file)),
+      };
+    };
+    const name = async (bytes: number): Promise<string | undefined> => (await findBookmarkFiles([{ browser: "chrome", folder: DATA }], sized(bytes)))[0]?.name;
+    expect(await name(limit + 1)).toBe("Default");
+    expect(reads).toEqual([]);
+    expect(await name(limit)).toBe("Person 1");
   });
 
   it("finds no file in a folder that does not exist, and reads the folders with a broken Local State", async () => {

@@ -1,26 +1,34 @@
 /**
- * The page count of a PDF file, with no package other than `node:zlib`. The count comes from the
+ * The page count of a PDF file, with `node:zlib` and no PDF package. The count comes from the
  * page tree of the last trailer. The trailer gives the catalog (`/Root`). The catalog gives the
  * root of the page tree (`/Pages`). The `/Count` of that root is the number of pages.
  *
  * - The reader finds the plain objects, and the objects of each object stream (`/Type /ObjStm`
- *   with no filter, or with the filter `/FlateDecode`).
+ *   with no filter, or with the filter `/FlateDecode` and no predictor).
  * - For each object number, the last definition in the file counts. Thus the count of a file with
  *   incremental updates is the count of its last version.
  * - The reader does not decrypt. An encrypted file with its page tree in an object stream gives an
  *   error.
  * - The reader scans the bytes. Only the top level of each dictionary becomes a string. Thus a file
  *   larger than the longest string of the engine (approximately 512 MB) has a count too.
- * - The time and the memory of the reader grow linearly with the size of the file. A damaged file
- *   that needs a longer scan gives an error.
+ * - The time of the reader grows linearly with the size of the file. A damaged file that needs a longer
+ *   scan gives an error. The object streams of a file inflate to 64 MB at most, unless the caller gives a
+ *   different limit.
  */
 
 import { constants, inflateSync } from "node:zlib";
+import { HEAD_BYTES, readHead } from "./files.js";
 
 /** The pattern of a name: a slash, then the characters up to a delimiter or a white space. */
 const NAME = /\/([^\s/<>[\]()]+)/g;
 /** The pattern of the key `/Filter`. The name ends at a delimiter or a white space. */
 const FILTER = /\/Filter(?![^\s/<>[\]()])/;
+/** The pattern of the key `/DecodeParms`. */
+const PARMS = /\/DecodeParms(?![^\s/<>[\]()])/;
+/** The value of `/DecodeParms` in the top level, as `readDict` writes it: with the predictor only. */
+const PARMS_VALUE = /^<<(?: \/Predictor (\d+) )?>>/;
+/** The end of a top level whose next token is the value of `/DecodeParms`, also in an array. */
+const PARMS_NEXT = /\/DecodeParms\s*\[?\s*$/;
 /** The PDF white-space bytes: NUL, tab, line feed, form feed, carriage return and space. */
 const SPACE = new Set([0x00, 0x09, 0x0a, 0x0c, 0x0d, 0x20]);
 /** The bytes of the class `\s` of a regular expression in the range of latin1: tab to carriage return, space and no-break space. */
@@ -29,6 +37,8 @@ const REGEX_SPACE = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0]);
 const STEPS_PER_BYTE = 16;
 /** The most bytes that all the object streams of a file inflate to, for each byte of the file. */
 const INFLATE_PER_BYTE = 64;
+/** The default of `maxInflatedBytes`: 64 MB. */
+export const DEFAULT_MAX_INFLATED_BYTES: number = 64 * 1024 * 1024;
 /** The byte codes of the delimiters of the scans. */
 const LT = 0x3c;
 const GT = 0x3e;
@@ -55,14 +65,34 @@ interface Budget {
   inflate: number;
 }
 
+/** This function tells if the first bytes of a file have the header of a PDF file (`%PDF-`). Other bytes can come before it, as the PDF readers permit. */
+export function hasPdfHeader(head: Uint8Array): boolean {
+  return Buffer.from(head.buffer, head.byteOffset, Math.min(head.byteLength, HEAD_BYTES)).indexOf("%PDF-", 0, "latin1") >= 0;
+}
+
+/** This function tells if a file has the header of a PDF file (`%PDF-`) in its first 1024 bytes. */
+export function isPdfFile(path: string): boolean {
+  return hasPdfHeader(readHead(path));
+}
+
+/** The options of `pdfPageCount`. */
+export interface PdfPageCountOptions {
+  /**
+   * The most bytes that all the object streams of the file inflate to together (default: 64 MB). A file that passes it gives an
+   * error, because its page tree can be in a stream that the function did not read.
+   */
+  readonly maxInflatedBytes?: number | undefined;
+}
+
 /**
  * This function gives the number of pages of a PDF file, from its bytes. It throws when the data
  * is not a PDF file, or when it finds no trailer, catalog or page tree that it can read.
  */
-export function pdfPageCount(pdf: Uint8Array): number {
+export function pdfPageCount(pdf: Uint8Array, options: PdfPageCountOptions = {}): number {
   const bytes = Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength);
-  if (bytes.subarray(0, 1024).indexOf("%PDF-", 0, "latin1") < 0) throw new Error("pdfPageCount: the data is not a PDF file (it has no %PDF- header)");
-  const budget: Budget = { steps: STEPS_PER_BYTE * bytes.length, inflate: INFLATE_PER_BYTE * bytes.length };
+  if (!hasPdfHeader(bytes)) throw new Error("pdfPageCount: the data is not a PDF file (it has no %PDF- header)");
+  const inflate = Math.min(INFLATE_PER_BYTE * bytes.length, options.maxInflatedBytes ?? DEFAULT_MAX_INFLATED_BYTES);
+  const budget: Budget = { steps: STEPS_PER_BYTE * bytes.length, inflate };
   const { objects, roots } = readObjects(bytes, budget);
   const root = roots.at(-1);
   if (root === undefined) throw new Error("pdfPageCount: the file has no trailer with a /Root");
@@ -76,7 +106,9 @@ export function pdfPageCount(pdf: Uint8Array): number {
   if (pages === undefined || name(pages, "Type") !== "Pages") {
     throw new Error(`pdfPageCount: object ${pagesRef} is not the root of a page tree`);
   }
-  const count = integer(pages, "Count");
+  // The number of /Count can be an object of its own (`/Count 5 0 R`)
+  const countRef = reference(pages, "Count");
+  const count = countRef === undefined ? integer(pages, "Count") : plainInteger(objects.get(countRef));
   if (count === undefined) throw new Error(`pdfPageCount: the page tree (object ${pagesRef}) has no /Count number`);
   return count;
 }
@@ -156,7 +188,11 @@ function readObjects(bytes: Buffer, budget: Budget): { objects: Map<number, stri
     // An object that is not a dictionary (a number, an array, a string) has no page tree. The scan
     // goes on after the keyword "obj" of a damaged dictionary that does not end.
     const dict = startsWith(bytes, "<<", start) ? readDict(bytes, start, budget) : undefined;
-    if (dict === undefined) continue;
+    if (dict === undefined) {
+      const value = integerAt(bytes, start);
+      if (value !== undefined) define(match.num, value);
+      continue;
+    }
     define(match.num, dict.top);
     // A cross-reference stream (PDF 1.5) holds the keys of the trailer, and /Root with them.
     if (name(dict.top, "Type") === "XRef") noteRoot(dict.top, at);
@@ -211,25 +247,40 @@ function readObjectStream(raw: Buffer, dict: string, define: (num: number, top: 
   const objects = Math.min(count, Math.floor(header.length / 2));
   for (let index = 0; index < objects; index += 1) {
     const start = skipSpace(data, first + header[2 * index + 1]!, budget);
-    const object = startsWith(data, "<<", start) ? readDict(data, start, budget) : undefined;
-    if (object !== undefined) define(header[2 * index]!, object.top);
+    const object = startsWith(data, "<<", start) ? readDict(data, start, budget)?.top : integerAt(data, start);
+    if (object !== undefined) define(header[2 * index]!, object);
   }
 }
 
-/** This function gives the data of a stream with no filter, or with the one filter `/FlateDecode` and no parameters. Else it gives `undefined`. */
+/** This function gives the data of a stream with no filter, or with the one filter `/FlateDecode` and no predictor. Else it gives `undefined`. */
 function decode(raw: Buffer, dict: string, budget: Budget): Buffer | undefined {
   const names = filters(dict);
   if (names?.length === 0) return raw;
-  if (names === undefined || names.length > 1 || names[0] !== "FlateDecode" || /\/DecodeParms/.test(dict)) return undefined;
+  if (names === undefined || names.length > 1 || names[0] !== "FlateDecode" || hasPredictor(dict)) return undefined;
   try {
     // The limit of the output stops a small stream that inflates to a very large one.
     const data = inflateSync(raw, { finishFlush: constants.Z_SYNC_FLUSH, maxOutputLength: Math.max(1, budget.inflate) });
     budget.inflate -= data.length;
     return data;
-  } catch {
-    // An encrypted or a damaged stream gives no data, and so does a stream that inflates past the budget.
+  } catch (error) {
+    // The page tree of the last version can be in this stream. A count of an older version in the file is then wrong
+    if (error instanceof RangeError) throw new Error("pdfPageCount: the object streams of the file inflate to more than the limit (the option maxInflatedBytes)", { cause: error });
+    // An encrypted or a damaged stream gives no data.
     return undefined;
   }
+}
+
+/**
+ * This function tells if the parameters of a filter (`/DecodeParms`) change the data. The value `null` and parameters with no
+ * predictor, or with the predictor 1, change nothing. The value can be in an array of one. Another value counts as a change.
+ */
+function hasPredictor(dict: string): boolean {
+  const key = PARMS.exec(dict);
+  if (key === null) return false;
+  const value = dict.slice(key.index + key[0].length).replace(/^\s*\[/, "").trimStart();
+  if (/^null(?![^\s/<>[\]()])/.test(value)) return false;
+  const parms = PARMS_VALUE.exec(value);
+  return parms === null || (parms[1] !== undefined && Number(parms[1]) !== 1);
 }
 
 /** This function gives the names of the filters of a stream. It gives `undefined` when the value of `/Filter` is not a name or an array that ends. */
@@ -293,23 +344,32 @@ function stringEnd(bytes: Buffer, from: number, budget: Budget): number {
  * - The top level gets each character of the dictionary at depth 1.
  * - A nested dictionary, a string or a comment at each depth gives a placeholder (`<<>>`, `()`, `<>`
  *   or a space) in the top level. Thus a key in them does not count, and the tokens of the top level
- *   stay apart.
+ *   stay apart. Only the predictor of a `/DecodeParms` dictionary stays in its placeholder.
+ * - A `#` with two hex digits in a name gives its character (`/Ty#70e` is `/Type`).
  */
 function readDict(bytes: Buffer, from: number, budget: Budget): Dict | undefined {
   let depth = 0;
   let top = "";
+  // The text of the open `/DecodeParms` dictionary, without its own nested dictionaries
+  let parms: string | undefined;
   let index = from;
   while (index < bytes.length) {
     take(budget, 1);
     const byte = bytes[index]!;
     if (byte === LT && bytes[index + 1] === LT) {
-      if (depth > 0) top += " <<>> ";
+      if (depth === 1 && PARMS_NEXT.test(decodeNames(top.slice(-80)))) parms = "";
+      else if (depth > 0) top += " <<>> ";
       depth += 1;
       index += 2;
     } else if (byte === GT && bytes[index + 1] === GT) {
       depth -= 1;
       index += 2;
-      if (depth === 0) return { top, end: index };
+      if (depth === 0) return { top: decodeNames(top), end: index };
+      if (depth === 1 && parms !== undefined) {
+        const predictor = integer(decodeNames(parms), "Predictor");
+        top += predictor === undefined ? " <<>> " : ` << /Predictor ${predictor} >> `;
+        parms = undefined;
+      }
     } else if (byte === OPEN) {
       index = stringEnd(bytes, index, budget);
       if (index < 0) return undefined;
@@ -326,10 +386,30 @@ function readDict(bytes: Buffer, from: number, budget: Budget): Dict | undefined
       index = lineEnd(bytes, index, budget);
     } else {
       if (depth === 1) top += String.fromCharCode(byte);
+      else if (depth === 2 && parms !== undefined) parms += String.fromCharCode(byte);
       index += 1;
     }
   }
   return undefined;
+}
+
+/** This function decodes each `#` with two hex digits. It keeps the text of a delimiter and of white space, because these characters end a name. */
+function decodeNames(text: string): string {
+  if (!text.includes("#")) return text;
+  return text.replace(/#([0-9A-Fa-f]{2})/g, (all, hex: string) => {
+    const character = String.fromCharCode(Number.parseInt(hex, 16));
+    return /[\s\0/<>[\](){}%]/.test(character) ? all : character;
+  });
+}
+
+/** This function gives the integer that starts at `from`, as text. It gives `undefined` for a reference (`5 0 R`), for a real number and for another object. */
+function integerAt(bytes: Buffer, from: number): string | undefined {
+  return /^\d{1,15}(?![\d.])(?!\s+\d+\s+R\b)/.exec(bytes.toString("latin1", from, from + 48))?.[0];
+}
+
+/** This function gives the number of an object that is an integer, from its text in the map of the objects. */
+function plainInteger(text: string | undefined): number | undefined {
+  return text !== undefined && /^\d+$/.test(text) ? Number(text) : undefined;
 }
 
 /** This function gives the name value of a key (`/Type /Pages` gives `Pages`). */

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { BrowserLaunchError, chromiumBuilds, launchChromium, playwrightBrowsersFolder, type ChromiumLauncher } from "./launch.js";
+import { BrowserLaunchError, chromiumBuilds, launchChromium, playwrightBrowsersFolder, type ChromiumLauncher, type LaunchFailure } from "./launch.js";
 
 const FOLDER = "/home/user/.cache/ms-playwright";
 const WANTED = `${FOLDER}/chromium-1255/chrome-linux/chrome`;
@@ -61,6 +61,13 @@ describe("playwrightBrowsersFolder", () => {
     expect(playwrightBrowsersFolder({ env, platform: "win32" })).toBe("C:\\Local\\ms-playwright");
     for (const platform of ["linux", "darwin", "win32"] as const) expect(playwrightBrowsersFolder({ env: {}, platform })).toBeUndefined();
   });
+
+  it("ignores a folder variable that is empty or not absolute", () => {
+    for (const value of ["", "cache"]) {
+      expect(playwrightBrowsersFolder({ env: { HOME: "/home/user", XDG_CACHE_HOME: value }, platform: "linux" })).toBe(FOLDER);
+      for (const platform of ["linux", "darwin", "win32"] as const) expect(playwrightBrowsersFolder({ env: { HOME: value, LOCALAPPDATA: value }, platform })).toBeUndefined();
+    }
+  });
 });
 
 describe("launchChromium", () => {
@@ -101,12 +108,43 @@ describe("launchChromium", () => {
       `Installed builds in ${FOLDER}: chromium-1208, chromium_headless_shell-1208, chromium-1248, chromium-1254.`,
       `System browser: ${SYSTEM}.`,
       `The bundled browser did not start: browserType.launch: Executable doesn't exist at ${WANTED}`,
-      `The system browser did not start: - [pid=7][err] ${SYSTEM}: cannot open libnspr4.so`,
+      `The system browser ${SYSTEM} did not start: - [pid=7][err] ${SYSTEM}: cannot open libnspr4.so`,
     ]);
     const [span] = await capture.spans();
     expect(span!.attributes).toEqual({ "browser.launch.attempts": 2, "error.type": "no_browser" });
     expect(span!.status).toEqual({ code: 2 });
-    expect(span!.events).toEqual([]);
+    expect(span!.events.map(({ name, attributes }) => [name, attributes])).toEqual([["browser.launch.fallback", { "browser.launch.source": "bundled", "error.type": "Error" }]]);
+  });
+
+  it("tries each browser of the system in order, tells each fallback, and ignores an error of the callback", async () => {
+    const programs = ["/usr/bin/google-chrome", "/usr/bin/chromium"];
+    const chromium = fakeChromium([programs[1]!]);
+    const told: LaunchFailure[] = [];
+    const options = { ...host(true), exists: (path: string) => programs.includes(path), realPath: (path: string) => path };
+    const onFallback = (failure: LaunchFailure): void => {
+      told.push(failure);
+      throw new Error("the callback failed");
+    };
+    expect(await launchChromium(chromium, { ...options, onFallback })).toBe(programs[1]);
+    expect(told.map(({ source, program }) => [source, program])).toEqual([["bundled", undefined], ["system", programs[0]]]);
+    const [span] = await capture.spans();
+    expect(span!.attributes).toEqual({ "browser.launch.source": "system", "browser.launch.attempts": 3 });
+    expect(span!.events).toHaveLength(2);
+    const failed = (await launchChromium(fakeChromium([]), options).catch((reason: unknown) => reason)) as BrowserLaunchError;
+    expect(failed.facts).toMatchObject({ system: programs[0], systems: programs });
+    expect(failed.cause).toBeInstanceOf(AggregateError);
+    expect((failed.cause as AggregateError).errors).toEqual(failed.facts.failures.map(({ error }) => error));
+  });
+
+  it("names a browser of the launch options as requested, and does not start the same program two times", async () => {
+    const launch = { executablePath: SYSTEM };
+    expect(await launchChromium(fakeChromium([SYSTEM]), { ...host(true), launch })).toBe(SYSTEM);
+    const [span] = await capture.spans();
+    expect(span!.attributes).toEqual({ "browser.launch.source": "requested", "browser.launch.attempts": 1 });
+    const chromium = fakeChromium([]);
+    const failed = (await launchChromium(chromium, { ...host(true), launch }).catch((reason: unknown) => reason)) as BrowserLaunchError;
+    expect(chromium.calls).toHaveLength(1);
+    expect(failed.facts.failures.map(({ source }) => source)).toEqual(["requested"]);
   });
 
   it("gives the same error on a computer with no browser and no folder", async () => {
@@ -131,7 +169,7 @@ describe("launchChromium", () => {
       "Installed builds in /not-there: none.",
       `System browser: ${SYSTEM}.`,
       "The bundled browser did not start: the program left",
-      "The system browser did not start: no message",
+      `The system browser ${SYSTEM} did not start: no message`,
     ]);
   });
 });

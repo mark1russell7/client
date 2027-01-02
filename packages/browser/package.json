@@ -33,6 +33,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./find": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js",
+      "default": "./dist/browser.js"
+    },
     "./bookmarks": {
       "types": "./dist/bookmarks.d.ts",
       "import": "./dist/bookmarks.js",
@@ -65,7 +70,9 @@
   },
   "dependencies": {
     "@mark1russell7/algebra": "^0.9.23",
-    "@mark1russell7/files": "^0.0.18",
+    "@mark1russell7/files": "^0.2.0",
+    "@mark1russell7/optional": "^1.10.1",
+    "@mark1russell7/text": "^0.0.49",
     "@opentelemetry/api": "^1.10.0",
     "@procedures/http": "workspace:^",
     "@procedures/shell": "workspace:^"
@@ -76,6 +83,8 @@
     "@mark1russell7/cue": "^2.1.1",
     "vitest": "^5.0.3",
     "fast-check": "^4.10.2",
+    "@mark1russell7/rigor-chaos": "^0.5.0",
+    "@mark1russell7/rigor-proxy": "^0.5.3",
     "@mark1russell7/rigor-testkit": "^0.3.0",
     "@opentelemetry/api-logs": "^0.223.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",

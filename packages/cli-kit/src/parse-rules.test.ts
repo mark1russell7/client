@@ -27,6 +27,7 @@ function inputOf(shape: z.ZodRawShape, argv: readonly string[], metadata: CLIMet
 
 describe("a global flag", () => {
   it("collects its values when it is repeatable, and else keeps the last one", () => {
+    // test-ports: the parser reads this port, and no server binds it
     const argv = ["--events", "a", "--port", "1", "run", "-e", "b", "--events=c", "--port", "2"];
     expect(parseCommandLine(argv, [command(["run"])], { name: "tool", globals }).globals).toEqual({ events: "a,b,c", port: "2" });
   });

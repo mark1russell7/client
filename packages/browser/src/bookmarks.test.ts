@@ -98,6 +98,54 @@ describe("parseChromeBookmarks", () => {
     expect(account.roots[0]?.folders[0]?.key).toBe("account:g-design");
   });
 
+  /** This function parses the children of a bookmarks bar. */
+  const parseBar = (...children: unknown[]) => parseChromeBookmarks({ roots: { bookmark_bar: { type: "folder", name: "Bar", guid: "bar", children } } });
+  const messages = (...children: unknown[]): string[] => parseBar(...children).problems.map((problem) => problem.message);
+
+  it("gives a problem for a root that has children and is not a folder, and skips a root that is not an object", () => {
+    const read = parseChromeBookmarks({ roots: { bookmark_bar: { name: "Bar", children: [{ type: "url", url: "https://a.example/" }] }, sync_transaction_version: "1" } });
+    expect(read.roots).toEqual([]);
+    expect(read.problems).toHaveLength(1);
+    expect(read.problems[0]?.message).toContain("no type");
+  });
+
+  it("gives a problem for a type that is not a text, also an object with no text form", () => {
+    expect(messages({ type: Object.create(null) as unknown }, { type: null }, { type: [] }, { type: 7 }, {})).toEqual([
+      "A bookmark has a type that is not a text (object), not url or folder.",
+      "A bookmark has a type that is not a text (null), not url or folder.",
+      "A bookmark has a type that is not a text (a list), not url or folder.",
+      "A bookmark has a type that is not a text (number), not url or folder.",
+      "A bookmark has no type, not url or folder.",
+    ]);
+  });
+
+  it("cuts a long type in the text of a problem", () => {
+    const [message] = messages({ type: "x".repeat(1_000_000) });
+    expect(message).toBe(`A bookmark has the type ${"x".repeat(40)}…, not url or folder.`);
+  });
+
+  it("gives two folders with one guid different keys", () => {
+    const folder = { type: "folder", name: "Twin", guid: "twin", children: [] };
+    const { roots } = parseBar(folder, folder, { type: "folder", name: "Nest", guid: "nest", children: [folder] });
+    const keys = [...roots[0]!.folders.map((one) => one.key), roots[0]!.folders[2]!.folders[0]!.key];
+    expect(new Set(keys).size).toBe(4);
+    expect(keys[0]).toBe("twin");
+  });
+
+  it("does not take an address with no host as a web site", () => {
+    const url = (address: string) => ({ type: "url", name: "Site", url: address });
+    const { roots, skipped } = parseBar(...["https://:80/", "https://@/", "https://user@:80", "http://", "https://?q"].map(url));
+    expect([roots[0]?.total, skipped]).toEqual([0, 5]);
+    expect(parseBar(url("https://user:word@a.example:80/"), url("http://[::1]:80/")).roots[0]?.total).toBe(2);
+  });
+
+  it("gives a problem for a bookmark with no address, and does not count it as one that is not a web site", () => {
+    const { problems, skipped } = parseBar({ type: "url", name: "Lost" }, { type: "url", name: "Number", url: 7 });
+    expect(skipped).toBe(0);
+    expect(problems).toHaveLength(2);
+    expect(problems[0]?.path).toEqual(["Bar"]);
+  });
+
   it("gives a problem for each part that it cannot read, and reads the other parts", () => {
     const bad = parseChromeBookmarks({
       roots: { bookmark_bar: { type: "folder", name: "Bar", children: [7, { type: "separator" }, { type: "url", url: "https://ok.example/" }, { type: "folder", name: "X", children: "no" }] } },

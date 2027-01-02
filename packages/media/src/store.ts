@@ -69,8 +69,8 @@ export interface MediaStoreOptions {
 interface UploadRecord {
   readonly size: number;
   /**
-   * The ranges of the bytes on the store, in their normal form. The ref of a part has the start of the part in its name,
-   * so the record does not grow with the count of the parts. A record of an earlier version has one range for each part.
+   * The ranges of the bytes on the store, in their normal form. The ref of a part has the start of the part in its name.
+   * So the record does not grow with the count of the parts. A record of an earlier version has one range for each part.
    */
   readonly parts: readonly ByteRange[];
   /** The count of the small chunks of the upload: the chunks that `MAX_SMALL_CHUNKS` limits. */

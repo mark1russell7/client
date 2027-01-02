@@ -7,12 +7,15 @@
  * minimum width of approximately 500 px. Thus a page of 390 px had the layout of a wider page.
  */
 
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BrowserLauncher } from "./cdp.js";
-import { checkPageUrl, headlessRender, withTemporaryFolder, type CommandRunner, type HeadlessOptions, type HeadlessRender, type PageSource, type RenderResult } from "./run.js";
-import { checkScreenshotBudget, isImageFile, SCREENSHOT_EXTENSIONS, screenshotFormatOf, screenshotSizeOf, type ScreenshotFormat, type ScreenshotSize } from "./screenshot-format.js";
-import { withBrowserSession } from "./session.js";
+import { withTemporaryFolder } from "./files.js";
+import { headlessFlags } from "./flags.js";
+import { headlessRender, type CommandRunner, type HeadlessOptions, type HeadlessRender, type RenderResult } from "./run.js";
+import { checkScreenshotBudget, hasImageSignature, SCREENSHOT_EXTENSIONS, screenshotFormatOf, screenshotSizeOf, type ScreenshotFormat, type ScreenshotSize } from "./screenshot-format.js";
+import { withBrowserSession, type PageSettings } from "./session.js";
+import { sourceOf } from "./source.js";
 
 export {
   DEFAULT_SCREENSHOT_SIZE,
@@ -25,7 +28,7 @@ export {
 } from "./screenshot-format.js";
 
 /** The options of `renderScreenshot`. Give one of `url`, `html` and `file`. */
-export interface RenderScreenshotOptions extends HeadlessOptions {
+export interface RenderScreenshotOptions extends HeadlessOptions, PageSettings {
   /** The address of the page: `http`, `https` or `file`. */
   readonly url?: string | undefined;
   /** The HTML text. The function writes it to a temporary file. */
@@ -47,7 +50,7 @@ export interface RenderScreenshotOptions extends HeadlessOptions {
    * The function that runs the browser with the argv of `screenshotArgs`.
    *
    * @deprecated Give `launcher`. With `runner`, the flag `--window-size` sets the size, and a page
-   * under approximately 500 px gets the layout of a wider page.
+   * under approximately 500 px gets the layout of a wider page. The version 1.0.0, or the first version after 2027-12-31, removes it.
    */
   readonly runner?: CommandRunner | undefined;
 }
@@ -62,17 +65,11 @@ export interface RenderScreenshotResult extends RenderResult {
  * the profile folder, the window size and the time budget. The extra flags and the page follow.
  *
  * @deprecated The flag `--window-size` does not set the size of a narrow page. `renderScreenshot`
- * uses this argv only with the option `runner`.
+ * uses this argv only with the option `runner`. The version 1.0.0, or the first version after 2027-12-31, removes it.
  */
 export function screenshotArgs(page: string, output: string, profile: string, size: ScreenshotSize, budget?: number, extra: readonly string[] = []): string[] {
   return [
-    "--headless",
-    "--disable-gpu",
-    "--hide-scrollbars",
-    "--mute-audio",
-    "--no-first-run",
-    // A separate profile keeps the screenshot apart from a browser that the user has open
-    `--user-data-dir=${profile}`,
+    ...headlessFlags(profile),
     `--window-size=${size.width},${size.height}`,
     ...(budget !== undefined ? [`--virtual-time-budget=${budget}`] : []),
     `--screenshot=${output}`,
@@ -81,15 +78,8 @@ export function screenshotArgs(page: string, output: string, profile: string, si
   ];
 }
 
-/** This function gives the page of the options, and throws when they give not exactly one page. */
-function pageOf({ url, html, file }: RenderScreenshotOptions): PageSource {
-  const count = [url, html, file].filter((each) => each !== undefined).length;
-  if (count !== 1) throw new Error("renderScreenshot needs one of url, html and file");
-  if (url === undefined) return html !== undefined ? { html } : { file: file! };
-  // An address with no scheme, for example "--flag", never reaches the argv of the browser
-  checkPageUrl(url, "renderScreenshot");
-  return { url };
-}
+/** The options of a picture that the flags of the browser cannot do. */
+const PROTOCOL_ONLY = ["waitFor", "loadMs", "answer"] as const;
 
 /**
  * This function loads a page in a headless browser, and writes a picture of the page. It gives
@@ -100,39 +90,37 @@ function pageOf({ url, html, file }: RenderScreenshotOptions): PageSource {
  * own.
  */
 export async function renderScreenshot(options: RenderScreenshotOptions): Promise<RenderScreenshotResult> {
-  const source = pageOf(options);
+  const source = sourceOf(options, "renderScreenshot");
   const format = screenshotFormatOf(options.output, options.format);
   const size = screenshotSizeOf(options.size);
-  const { budget } = options;
+  const { budget, waitFor, loadMs, answer, launcher, clock } = options;
   checkScreenshotBudget(budget);
+  const alone = options.runner === undefined ? undefined : PROTOCOL_ONLY.find((name) => options[name] !== undefined);
+  if (alone !== undefined) throw new Error(`The option ${alone} of renderScreenshot does not work with the option runner`);
   const render: HeadlessRender = {
+    kind: "screenshot",
+    format,
     prefix: "procedures-screenshot-",
     file: `page${SCREENSHOT_EXTENSIONS[format]}`,
     noun: `${format.toUpperCase()} file`,
     argv: (page, output, profile, extra) => screenshotArgs(page, output, profile, size, budget, extra),
-    isValid: (path) => isImageFile(path, format),
-    drive: ({ browser, page, output, folder, args, timeout, signal }) =>
-      withBrowserSession({ executable: browser, args, timeout, signal, folder, launcher: options.launcher }, async (session) => {
+    isValid: (head) => hasImageSignature(head, format),
+    drive: ({ browser, page, output, folder, args, signal }) =>
+      withBrowserSession({ executable: browser, args, timeout: 0, signal, folder, launcher, clock }, (session) =>
         // A page that does not load gives a picture of the error page of the browser, as the flag --screenshot does
-        await session.screenshot({ url: page }, output, { format, size, budget, errorPage: true });
-      }),
+        session.screenshot({ url: page }, output, { format, size, budget, waitFor, loadMs, answer, errorPage: answer === undefined }),
+      ),
   };
   return { ...(await headlessRender(render, source, options)), format };
 }
 
 /** The options of `renderScreenshotBytes`: the options of `renderScreenshot`, with no `output`. */
-export interface RenderScreenshotBytesOptions extends Omit<RenderScreenshotOptions, "output"> {
-  /** The folder that gets the temporary folder of the picture. The default is the temporary folder of the system. */
-  readonly folder?: string | undefined;
-}
+export type RenderScreenshotBytesOptions = Omit<RenderScreenshotOptions, "output">;
 
-/** The result of `renderScreenshotBytes`: the picture, its format and the browser program. */
-export interface RenderScreenshotBytesResult {
+/** The result of `renderScreenshotBytes`: the picture in place of the path and the size, and each other field of `renderScreenshot`. */
+export interface RenderScreenshotBytesResult extends Omit<RenderScreenshotResult, "path" | "bytes"> {
   /** The bytes of the picture. In Node.js, the value is a `Buffer`. */
   readonly data: Uint8Array;
-  readonly format: ScreenshotFormat;
-  /** The browser program that made the picture. */
-  readonly browser: string;
 }
 
 /**
@@ -140,13 +128,12 @@ export interface RenderScreenshotBytesResult {
  * It has the options and the errors of `renderScreenshot`, with no `output`.
  *
  * The function writes the picture to a new temporary folder, and reads it. Then it removes the
- * folder, also after an error. A folder that the system does not let it remove stays, and gives no error.
+ * folder, also after an error. A folder that the system does not let it remove stays, and gives one log record.
  */
 export async function renderScreenshotBytes(options: RenderScreenshotBytesOptions): Promise<RenderScreenshotBytesResult> {
-  const { folder, ...rest } = options;
-  const format = rest.format ?? "png";
-  return withTemporaryFolder("procedures-screenshot-bytes-", folder, async (work) => {
-    const { path, browser } = await renderScreenshot({ ...rest, format, output: join(work, `picture${SCREENSHOT_EXTENSIONS[format]}`) });
-    return { data: readFileSync(path), format, browser };
+  const format = screenshotFormatOf(undefined, options.format);
+  return withTemporaryFolder("procedures-screenshot-bytes-", options.folder, async (work) => {
+    const { path, bytes: _bytes, ...rest } = await renderScreenshot({ ...options, format, output: join(work, `picture${SCREENSHOT_EXTENSIONS[format]}`) });
+    return { data: await readFile(path), ...rest };
   });
 }

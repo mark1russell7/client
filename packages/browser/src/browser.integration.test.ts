@@ -4,10 +4,15 @@
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { inflateSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { faultPlanOf, type Fault, type FaultAction } from "@mark1russell7/rigor-chaos";
+import { startFaultProxy } from "@mark1russell7/rigor-proxy";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { scratch } from "../test/scratch.js";
 import { findBrowser } from "./browser.js";
 import { renderPdf } from "./pdf.js";
 import { pdfPageCount } from "./pdf-pages.js";
@@ -19,6 +24,19 @@ const browser = findBrowser();
 // refuse the user namespaces of the sandbox, and the test page is static.
 const linuxCi = process.platform === "linux" && process.env["CI"] !== undefined;
 const extra = linuxCi || (process.platform !== "win32" && process.getuid?.() === 0) ? ["--no-sandbox"] : [];
+
+/** This function starts a server on this computer for one test, and gives its address. */
+async function serve(listener: RequestListener): Promise<{ address: string; port: number; server: Server; stop: () => Promise<void> }> {
+  const server = createServer(listener);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const stop = async (): Promise<void> => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  };
+  onTestFinished(stop);
+  return { address: `http://127.0.0.1:${port}/`, port, server, stop };
+}
 
 describe.skipIf(browser === undefined)("renderPdf with a real browser", () => {
   it("prints an HTML page to a PDF file", async () => {
@@ -73,7 +91,9 @@ describe.skipIf(browser === undefined)("renderScreenshot with a real browser", (
   }, 120_000);
 
   it("gives a picture of the error page of a page that does not load", async () => {
-    const { data } = await renderScreenshotBytes({ file: join(tmpdir(), "no-such-folder", "no-such-page.html"), size: { width: 390, height: 300 }, args: extra, timeout: 90_000 });
+    const { address, stop } = await serve(() => undefined);
+    await stop();
+    const { data } = await renderScreenshotBytes({ url: address, size: { width: 390, height: 300 }, args: extra, timeout: 90_000 });
     expect(readPng(Buffer.from(data))).toMatchObject({ width: 390, height: 300 });
   }, 120_000);
 
@@ -114,5 +134,123 @@ describe.skipIf(browser === undefined)("a browser session with a real browser", 
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 120_000);
+});
+
+/** A small site: each path is one case of a page of the web. */
+const site: RequestListener = (request, response) => {
+  const path = new URL(request.url ?? "/", "http://site.test").pathname;
+  const page = (html: string, status = 200, headers: Record<string, string> = {}): void => void response.writeHead(status, { "content-type": "text/html", ...headers }).end(`<!doctype html><html><body>${html}</body></html>`);
+  if (path === "/missing") return page("<h1>Not here</h1>", 404);
+  if (path === "/moved") return page("", 302, { location: "/" });
+  if (path === "/refresh") return page('<meta http-equiv="refresh" content="0;url=/two-pages">');
+  if (path === "/two-pages") return page('<p>1</p><p style="break-before: page">2</p>');
+  if (path === "/dialog") return page("<script>alert('wait'); confirm('wait')</script><p>After</p>");
+  if (path === "/broken") return page("<script>throw new Error('a broken script')</script>");
+  if (path === "/open-image") return page('<h1>Text</h1><img src="/never">');
+  // This answer does not come, so the load event does not come
+  if (path === "/never") return undefined;
+  if (path === "/cookie") return page(`<pre>${request.headers.cookie ?? "none"}</pre>`, request.headers.cookie === undefined ? 200 : 409, { "set-cookie": "visit=1" });
+  return page("<h1>Home</h1>");
+};
+
+describe.skipIf(browser === undefined)("a page of a server with a real browser", () => {
+  it("gives the status, follows the redirects, answers the dialogs and tells the errors of the scripts", async () => {
+    const { address } = await serve(site);
+    const folder = scratch();
+    await withBrowserSession({ args: extra, timeout: 30_000 }, async (session) => {
+      const print = (path: string, options = {}) => session.printPdf({ url: new URL(path, address).href }, join(folder, "a.pdf"), options);
+      expect(await print("/")).toMatchObject({ status: 200 });
+      expect(await print("/missing")).toMatchObject({ status: 404 });
+      await expect(print("/missing", { answer: "ok" })).rejects.toMatchObject({ code: "BAD_STATUS" });
+      expect(await print("/moved", { answer: "ok" })).toMatchObject({ status: 200 });
+      // The page with the refresh has 1 sheet, and its next page has 2
+      expect(await print("/refresh")).toMatchObject({ status: 200 });
+      expect(pdfPageCount(readFileSync(join(folder, "a.pdf")))).toBe(2);
+      expect(await print("/dialog")).toMatchObject({ status: 200 });
+      expect((await print("/broken")).pageErrors?.[0]).toContain("a broken script");
+    });
+  }, 120_000);
+
+  it("shows a page with a request that does not end, after loadMs", async () => {
+    const { address } = await serve(site);
+    const result = await renderPdf({ url: `${address}open-image`, loadMs: 1_000, folder: scratch(), args: extra, timeout: 60_000 });
+    expect(result).toMatchObject({ status: 200, incomplete: true });
+  }, 120_000);
+
+  it("gives each page its own cookies, and the option sharedStorage gives them one storage", async () => {
+    const { address } = await serve(site);
+    const folder = scratch();
+    for (const sharedStorage of [false, true]) {
+      const statuses = await withBrowserSession({ args: extra, timeout: 30_000, sharedStorage }, async (session) => {
+        const first = await session.printPdf({ url: `${address}cookie` }, join(folder, "1.pdf"));
+        const second = await session.printPdf({ url: `${address}cookie` }, join(folder, "2.pdf"));
+        return [first.status, second.status];
+      });
+      expect(statuses).toEqual(sharedStorage ? [200, 409] : [200, 200]);
+    }
+  }, 120_000);
+
+  it("prints a header, a footer and a sheet of the given size", async () => {
+    const folder = scratch();
+    const html = "<p>Body</p>";
+    await withBrowserSession({ args: extra, timeout: 30_000 }, async (session) => {
+      await session.printPdf({ html }, join(folder, "a.pdf"), { paper: { width: 4, height: 6 }, footer: '<span class="pageNumber" style="font-size: 10px"></span>' });
+    });
+    expect(readFileSync(join(folder, "a.pdf"), "latin1")).toMatch(/\/MediaBox\s*\[\s*0 0 288 432\s*\]/);
+  }, 120_000);
+
+  it("sends no request of the browser itself for a page with no request", async () => {
+    const hosts: string[] = [];
+    const { port, server } = await serve((request, response) => (hosts.push(request.url ?? ""), void response.writeHead(403).end()));
+    // A request over https comes as the method CONNECT
+    server.on("connect", (request, socket) => (hosts.push(request.url ?? ""), void socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")));
+    // The services of the browser start some time after its start, so the page waits 5 s
+    await renderPdf({ html: "<p>Blank</p>", waitFor: "performance.now() > 5000", folder: scratch(), args: [...extra, `--proxy-server=http://127.0.0.1:${port}`], timeout: 60_000 });
+    expect(hosts).toEqual([]);
+  }, 120_000);
+
+  it("prints 4 pages in a session in less time than 4 renders, each with a browser of its own", async () => {
+    const folder = scratch();
+    const html = "<h1>Page</h1>";
+    const timeOf = async (work: () => Promise<unknown>): Promise<number> => {
+      const started = performance.now();
+      await work();
+      return performance.now() - started;
+    };
+    const names = ["1.pdf", "2.pdf", "3.pdf", "4.pdf"].map((name) => join(folder, name));
+    const renders = await timeOf(async () => {
+      for (const output of names) await renderPdf({ html, output, args: extra, timeout: 60_000 });
+    });
+    const session = await timeOf(() =>
+      withBrowserSession({ args: extra, timeout: 60_000 }, async (open) => {
+        for (const output of names) await open.printPdf({ html }, output);
+      }),
+    );
+    expect(session).toBeLessThan(renders);
+  }, 120_000);
+});
+
+describe.skipIf(browser === undefined)("a real browser behind a network with faults", () => {
+  /** This function puts one fault on the answers of the first connections. A browser can open more than one for a page. */
+  const faulty = (action: FaultAction): Fault[] => Array.from({ length: 20 }, (_, connection) => ({ connection, direction: "down", at: { frame: 0 }, ...action }) as Fault);
+
+  it.each([
+    ["a delay", { kind: "delay", ms: 300, forMs: 60_000 }, undefined],
+    ["a cut", { kind: "cut" }, "NOT_LOADED"],
+    ["a reset", { kind: "reset" }, "NOT_LOADED"],
+    ["a stall", { kind: "stall", ms: 60_000 }, "TIMEOUT"],
+  ] as const)("gives the correct end after %s, and the session prints the next page", async (_name, action, code) => {
+    const { address, port } = await serve(site);
+    const proxy = await startFaultProxy({ target: { port }, plan: faultPlanOf(faulty(action)), protocol: "http" });
+    onTestFinished(() => proxy.close());
+    const folder = scratch();
+    await withBrowserSession({ args: extra, timeout: 30_000 }, async (session) => {
+      const print = session.printPdf({ url: `http://127.0.0.1:${proxy.port}/` }, join(folder, "a.pdf"), { timeout: 5_000 });
+      if (code === undefined) expect(await print).toMatchObject({ status: 200 });
+      else await expect(print).rejects.toMatchObject({ code });
+      expect(proxy.records.length).toBeGreaterThan(0);
+      expect(await session.printPdf({ url: address }, join(folder, "b.pdf"))).toMatchObject({ status: 200 });
+    });
   }, 120_000);
 });

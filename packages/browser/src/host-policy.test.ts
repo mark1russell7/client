@@ -13,7 +13,8 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createHostPolicy, type HostPolicy, type ProxyRefusal, type ResolvedAddress } from "@procedures/http";
 import type { CommandOptions, CommandResult } from "@procedures/shell/command";
-import { policyProxyArgs, type CommandRunner } from "./run.js";
+import { policyProxyArgs } from "./policy.js";
+import type { CommandRunner } from "./run.js";
 import { renderPdf } from "./pdf.js";
 import { renderScreenshotBytes } from "./screenshot.js";
 
@@ -229,6 +230,10 @@ describe("the option hostPolicy of a render", () => {
       await expect(renderScreenshotBytes({ url: "https://site.example/", ...BROWSER, runner, args: [conflict], hostPolicy: testPolicy() }), conflict).rejects.toThrow(
         /args cannot have the flag --/,
       );
+    }
+    // The browser removes the white space around a flag, and then it reads the flag
+    for (const arg of [" --proxy-server=http://other.example:8080", "--no-proxy-server\t", "\n--lang=en"]) {
+      await expect(renderScreenshotBytes({ url: "https://site.example/", ...BROWSER, runner, args: [arg], hostPolicy: testPolicy() }), arg).rejects.toThrow(/white space/);
     }
     expect(runs).toEqual([]);
     // A flag that only repeats a flag of the proxy is not a conflict

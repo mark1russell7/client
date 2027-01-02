@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { CommandOptions, CommandResult } from "@procedures/shell/command";
 import { createHostPolicy } from "@procedures/http";
 import { fakeLauncher } from "../test/fake-cdp.js";
+import { scratch } from "../test/scratch.js";
 import { findBrowsers } from "./browser.js";
 import { pipeLauncher, type BrowserLauncher } from "./cdp.js";
 import type { CommandRunner } from "./run.js";
@@ -41,10 +41,6 @@ function fakeBrowser(content?: Buffer | null): { runner: CommandRunner; calls: C
   return { runner, calls };
 }
 
-function scratch(): string {
-  return mkdtempSync(join(tmpdir(), "screenshot-test-"));
-}
-
 describe("screenshotFormatOf", () => {
   it("takes the format of the extension, else the option, else png", () => {
     expect(screenshotFormatOf()).toBe("png");
@@ -56,6 +52,8 @@ describe("screenshotFormatOf", () => {
   });
 
   it("refuses an unknown extension and a format that disagrees with the extension", () => {
+    expect(() => screenshotFormatOf(undefined, "gif" as ScreenshotFormat)).toThrow('is one of png, jpeg, webp, not "gif"');
+    expect(() => screenshotFormatOf("b.png", "toString" as ScreenshotFormat)).toThrow('is one of png, jpeg, webp, not "toString"');
     expect(() => screenshotFormatOf("b.gif")).toThrow(/\.png, \.jpg, \.jpeg or \.webp, not "\.gif"/);
     expect(() => screenshotFormatOf("b")).toThrow(/not ""/);
     expect(() => screenshotFormatOf("b.png", "jpeg")).toThrow(/is a png file, and the format is jpeg/);
@@ -67,9 +65,13 @@ describe("screenshotArgs", () => {
     expect(screenshotArgs("https://example.com/", "/out/a.png", "/tmp/profile", { width: 640, height: 480 }, 2000, ["--no-sandbox"])).toEqual([
       "--headless",
       "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
       "--hide-scrollbars",
       "--mute-audio",
-      "--no-first-run",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
       "--user-data-dir=/tmp/profile",
       "--window-size=640,480",
       "--virtual-time-budget=2000",
@@ -77,7 +79,7 @@ describe("screenshotArgs", () => {
       "--no-sandbox",
       "https://example.com/",
     ]);
-    expect(screenshotArgs("p", "o", "d", { width: 1, height: 2 })).not.toContain(expect.stringMatching(/^--virtual-time-budget/));
+    expect(screenshotArgs("p", "o", "d", { width: 1, height: 2 })).toSatisfy((args: string[]) => !args.some((arg) => arg.startsWith("--virtual-time-budget")));
   });
 });
 
@@ -178,7 +180,7 @@ describe("renderScreenshot", () => {
   });
 
   it("tells how to name a browser when it finds none", async () => {
-    await expect(renderScreenshot({ html: "x", env: { PATH: "" }, platform: "linux", exists: () => false })).rejects.toThrow(/No browser found.*PDF_BROWSER/);
+    await expect(renderScreenshot({ html: "x", env: { PATH: "" }, platform: "linux", exists: () => false })).rejects.toThrow(/No browser found.*BROWSER_PROGRAM/);
   });
 });
 
@@ -207,12 +209,24 @@ describe("renderScreenshot over the protocol of the browser", () => {
     expect(browsers[0]!.urls).toEqual(["https://example.com/"]);
     expect(browsers[0]!.sent.find((each) => each.method === "Emulation.setVirtualTimePolicy")!.params["budget"]).toBe(1500);
     expect(argv[0]).toContain("--no-sandbox");
+    // The profile and the page are in the folder of the option
+    expect(flag(argv[0]!, "--user-data-dir")!.startsWith(join(folder, "/"))).toBe(true);
     expect(existsSync(flag(argv[0]!, "--user-data-dir")!)).toBe(false);
     expect(readdirSync(folder)).toEqual([]);
   });
 
+  it("names the browser that made no file, next to the bytes of the second browser", async () => {
+    const good = fakeLauncher();
+    const [first, second] = ["/usr/bin/chromium", "/usr/bin/microsoft-edge"];
+    const launcher: BrowserLauncher = (program, args) => (program === first ? pipeLauncher(process.execPath, ["-e", ""]) : good.launcher(program, args));
+    const host = { platform: "linux", env: { PATH: "/usr/bin" }, exists: (path: string) => path === first || path === second, realPath: (path: string) => path } as const;
+    const { data, ...facts } = await renderScreenshotBytes({ html: "x", folder: scratch(), launcher, ...host });
+    expect(Buffer.from(data).subarray(0, 4).toString("latin1")).toBe("\x89PNG");
+    expect(facts).toMatchObject({ format: "png", browser: second, noFileFrom: first });
+  });
+
   it("gives a picture of the error page of a page that does not load", async () => {
-    const { launcher } = fakeLauncher({ navigationError: () => "net::ERR_CONNECTION_REFUSED", errorPage: true });
+    const { launcher } = fakeLauncher({ navigationError: () => "net::ERR_CONNECTION_REFUSED" });
     await expect(renderScreenshotBytes({ url: "https://example.com/", executable: BROWSER, launcher })).resolves.toMatchObject({ format: "png" });
   });
 
@@ -311,14 +325,8 @@ describe("a browser that ends with no picture", () => {
     return { launcher, tried };
   };
 
-  it("gets no second try with another exit code than 0", async () => {
-    const { launcher, tried } = exits(3);
-    await expect(renderScreenshot({ html: "x", ...twoBrowsers, launcher })).rejects.toThrow("The browser stopped (exit code 3)");
-    expect(tried).toEqual([first]);
-  });
-
-  it("gives the page to the next found browser after the exit code 0", async () => {
-    const { launcher, tried } = exits(0);
+  it.each([0, 3])("gives the page to the next found browser after the exit code %i", async (code) => {
+    const { launcher, tried } = exits(code);
     const result = await renderScreenshot({ html: "x", output: join(scratch(), "a.png"), ...twoBrowsers, launcher });
     expect(tried).toEqual([first, second]);
     expect(result).toMatchObject({ browser: second, noFileFrom: first });
