@@ -44,7 +44,8 @@ export async function gitDiff(input: GitDiffInput, ctx: GitContext = {}): Promis
   const selection: string[] = [];
   if (staged) selection.push("--cached");
   if (ref) selection.push(gitArg("ref", ref));
-  const pathspec = paths && paths.length > 0 ? ["--", ...paths] : [];
+  // Git reads each argument before "--" as a revision, and never as a path
+  const pathspec = ["--", ...(paths ?? [])];
 
   const files = parseNumstat(await git(["diff", ...selection, "--numstat", "-z", ...pathspec], run));
   const result: GitDiffOutput = {

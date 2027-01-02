@@ -61,14 +61,18 @@ export function parseNameStatus(output: string): GitNameStatusEntry[] {
   return entries;
 }
 
-/** This function gives the arguments of `git diff --name-status -z` for an input. */
+/**
+ * This function gives the arguments of `git diff --name-status -z` for an input. The separator `--`
+ * is always there: git then reads `ref` and `to` as revisions. Without it, two paths outside the
+ * working tree make a comparison of files.
+ */
 export function nameStatusArgs(input: GitNameStatusInput): string[] {
   const { ref, to, staged, renames, paths } = input;
   const selection: string[] = [];
   if (staged) selection.push("--cached");
   if (ref) selection.push(gitArg("ref", ref));
   if (to) selection.push(gitArg("to", to));
-  return ["diff", "--name-status", "-z", renames ? "--find-renames" : "--no-renames", ...selection, ...(paths && paths.length > 0 ? ["--", ...paths] : [])];
+  return ["diff", "--name-status", "-z", renames ? "--find-renames" : "--no-renames", ...selection, "--", ...(paths ?? [])];
 }
 
 /** Show the changed paths with their status. */

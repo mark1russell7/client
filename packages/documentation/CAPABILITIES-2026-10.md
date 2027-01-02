@@ -304,23 +304,26 @@ The tests of each package pin the kind of each of its procedures. They also show
 Each `git.*` procedure is confined (tracker item O35). Its handler operates in `underGitRoot()` with `ctx.fsRoot`, and each git command of the handler gets these rules:
 
 - The working folder must be in the root. `GIT_CEILING_DIRECTORIES` is the parent of the root, so git does not look for a repository above the root.
-- `GIT_CONFIG_NOSYSTEM=1` turns off the configuration of the system. `GIT_CONFIG_GLOBAL` is a file of the process with only `user.name`, `user.email` and `init.defaultBranch` of the global configuration of the host. The variables that move the repository or add configuration do not apply: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_CONFIG_PARAMETERS`, `GIT_ALLOW_PROTOCOL` and the others.
+- `GIT_CONFIG_NOSYSTEM=1` turns off the configuration of the system. `GIT_CONFIG_GLOBAL` is a file of the process with only `user.name`, `user.email` and `init.defaultBranch` of the global configuration of the host. These keys can come from a file that the global configuration includes. The variables that move the repository or add configuration do not apply: `GIT_DIR`, `GIT_WORK_TREE`, `GIT_CONFIG_PARAMETERS`, `GIT_ALLOW_PROTOCOL` and the others.
 - The `-c` options turn off what starts a program: `core.hooksPath` is an empty folder, and `core.fsmonitor` is false. Only the transports https, http, ssh and git are permitted. The transports `file` and `ext` and the remote helpers are off. Git does not go into a submodule: `diff.ignoreSubmodules=all`, `submodule.recurse=false`, and `--no-recurse-submodules` for a fetch and a pull. A checkout is quiet, so it does not examine the submodules that it brings.
-- Before the first command of a call in a folder, the procedure examines the repository. It refuses a git folder, an object folder or an alternate object folder outside the root. It also refuses a repository with submodules (a `.gitmodules` file in the working tree, the index or `HEAD`), and the configuration keys below.
+- The automatic gc and maintenance are off. The todo list of a rebase has the standard format, and `git log` examines no signature.
+- Before the first command of a call in a folder, the procedure examines the repository. It refuses a git folder, an object folder or an alternate object folder outside the root. It follows the alternates of each alternate. An alternate in quotes is refused. A link in the git folder, at each depth, must point into the root. It also refuses a repository with submodules (a `.gitmodules` file in the working tree, the index or `HEAD`), and the configuration keys below.
 - Under a root, `git.clone` and `git.remote.set` refuse a URL with `::`, because the form `<transport>::<address>` starts a program. The folder of a clone must be in the root, also when it comes from the URL.
+- A procedure does not continue a rebase whose todo file has an `exec` line, or whose merge strategy is not one of git. These start a program.
+- The refs of `git.diff` and `git.nameStatus` are refs only, and git does not read them as paths. `git.diff` refuses a folder with no repository, because git then compares files.
 
 The keys of the configuration of a repository that a root refuses. The error names each of them.
 
 | The keys | Why |
 |---|---|
 | `filter.*.clean`, `filter.*.smudge`, `filter.*.process`, `diff.external`, `diff.*.command`, `diff.*.textconv`, `merge.*.driver`, `diff.tool`, `merge.tool`, `difftool.*`, `mergetool.*` | They start a program for the files |
-| `core.sshCommand`, `core.gitProxy`, `core.askPass`, `core.editor`, `core.pager`, `pager.*`, `sequence.editor`, `core.alternateRefsCommand`, `credential.helper`, `credential.*.helper`, `remote.*.uploadpack`, `remote.*.receivepack`, `remote.*.vcs`, `hook.*`, `trailer.*.command` | They start a program |
-| `gpg.program`, `gpg.*.program`, `gpg.ssh.defaultKeyCommand`, and `commit.gpgSign`, `tag.gpgSign`, `tag.forceSignAnnotated` or `push.gpgSign` when they are not false | They start the signing program |
+| `core.sshCommand`, `core.gitProxy`, `core.askPass`, `core.editor`, `core.pager`, `pager.*`, `sequence.editor`, `core.alternateRefsCommand`, `credential.helper`, `credential.*.helper`, `remote.*.uploadpack`, `remote.*.receivepack`, `remote.*.vcs`, `hook.*`, `trailer.*.command`, `gc.recentObjectsHook`, `interactive.diffFilter`, `tar.*.command` | They start a program |
+| `gpg.program`, `gpg.*.program`, `gpg.ssh.defaultKeyCommand`, and `commit.gpgSign`, `tag.gpgSign`, `tag.forceSignAnnotated`, `push.gpgSign` or `merge.verifySignatures` when they are not false | They start the signing program |
 | `include.path`, `includeIf.*.path` | They read a configuration file outside the repository |
-| `core.worktree`, `core.excludesFile`, `core.attributesFile`, `commit.template`, `init.templateDir`, `mailmap.file`, `blame.ignoreRevsFile`, `diff.orderFile`, `gpg.ssh.allowedSignersFile`, the files of `http.*` (`sslCert`, `sslKey`, `sslCAInfo`, `cookieFile` and the others) | They name a file or a folder outside the repository |
+| `core.worktree`, `core.excludesFile`, `core.attributesFile`, `commit.template`, `init.templateDir`, `mailmap.file`, `blame.ignoreRevsFile`, `diff.orderFile`, `gpg.ssh.allowedSignersFile`, `gpg.ssh.revocationFile`, `format.signatureFile`, `gc.repackFilterTo`, the files of `http.*` (`sslCert`, `sslKey`, `sslCAInfo`, `cookieFile`, `pinnedPubkey` and the others) | They name a file or a folder outside the repository |
 | `protocol.*`, `bundle.*`, `fetch.bundleURI`, `transfer.bundleURI`, a `remote.*.url` with `::`, a `url.*.insteadOf` whose base has `::`, and a `submodule.*.update` with `!` | They let git use a transport or a local bundle, or they start a program |
 
-`core.hooksPath` and `core.fsmonitor` in the configuration of a repository are not refused: the `-c` options override them.
+`core.hooksPath`, `core.fsmonitor`, `gc.auto`, `rebase.instructionFormat` and `log.showSignature` in the configuration of a repository are not refused: the `-c` options override them. A test compares the two lists with the keys of `git help --config`. It fails when a new version of git adds a key that no list has.
 
 ### Git under a capability without `process`
 
@@ -329,6 +332,7 @@ A git procedure that does not write `process` starts only git. But git can start
 - The `-c` options of a root turn off the hooks, `core.fsmonitor`, the transport `ext`, the remote helpers and the recursion into submodules. The transport `file` stays on.
 - Before the first command of a call in a folder, the procedure examines the repository. It refuses each key of the table above that starts a program, and `protocol.*.allow`. It also examines the files that the configuration includes.
 - The procedure also refuses a repository with submodules, and a URL with `::` in `git.clone` and `git.remote.set`.
+- The procedure does not continue a rebase whose todo file or merge strategy starts a program.
 - The keys that name a file outside the repository, `protocol.*` and `bundle.*` are rules of a root only.
 - The configuration of the system and the global configuration apply. Their programs are programs of the host, for example the filter of Git LFS.
 - When the capability does not permit `network` reads and `fs` writes, git does not fetch a missing object of a partial clone (`GIT_NO_LAZY_FETCH=1`).

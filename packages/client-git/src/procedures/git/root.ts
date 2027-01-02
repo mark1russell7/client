@@ -12,23 +12,26 @@
  *   (`GIT_CONFIG_GLOBAL`). The variables that move the repository (`GIT_DIR`, `GIT_WORK_TREE` and
  *   the others) do not apply.
  * - The options of `SAFE_CONFIG` turn off the hooks, `core.fsmonitor`, the transports `file` and
- *   `ext` (and each transport other than https, http, ssh and git), and the recursion into
- *   submodules.
+ *   `ext` (and each transport other than https, http, ssh and git), the recursion into
+ *   submodules, and the automatic maintenance.
  * - Before the first git command in a folder, `examineRepository()` examines the repository: its
- *   folders must be in the root, and its configuration must not start a program
- *   (`refusedConfigKeys()`). A repository with submodules is refused.
+ *   folders, its links and its alternates must be in the root, and its configuration must not
+ *   start a program (`refusedConfigKeys()`). A repository with submodules is refused.
+ * - Before a command that continues a rebase, the todo file must have no `exec` line.
+ * - A `git diff` in a folder with no repository is refused, because it reads its refs as paths.
  *
  * A refusal is `FORBIDDEN` with the reason `outside-root`. Without a root, nothing changes.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
-import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
-import type { ProcedurePath } from "@procedures/client";
+import { InvocationError, type ProcedurePath } from "@procedures/client";
 import { inRoot, isInside, outsideRoot, realPathIsInside, resolveRoot, type ResolvedRoot } from "@procedures/fs/root";
 import { runCommand } from "@procedures/shell/command";
+import { alternateFolders, continuesRebase, linksIn, programOfOpenRebase } from "./repository-files.js";
 
 /** The root of one call of a git procedure. */
 export interface GitRoot {
@@ -36,8 +39,11 @@ export interface GitRoot {
   readonly root: ResolvedRoot;
   /** The procedure, for the errors. */
   readonly procedure: ProcedurePath;
-  /** The examinations of the repositories, by working folder. One call examines a folder one time. */
-  readonly examined: Map<string, Promise<void>>;
+  /**
+   * The examinations of the repositories, by working folder. Each gives the git folder, or `undefined`
+   * for a folder with no repository. One call examines a repository one time.
+   */
+  readonly examined: Map<string, Promise<string | undefined>>;
 }
 
 const roots = new AsyncLocalStorage<GitRoot>();
@@ -117,6 +123,13 @@ export function noProgramConfig(hooks: string, file: "always" | "never"): string
     "fetch.recurseSubmodules=false",
     "push.recurseSubmodules=no",
     "status.submoduleSummary=false",
+    // No automatic maintenance: its gc starts the program of gc.recentObjectsHook
+    "gc.auto=0",
+    "maintenance.auto=false",
+    // The default text of a line of a todo file: a line break in this format makes an exec line
+    "rebase.instructionFormat=",
+    // git log does not start the program that examines a signature
+    "log.showSignature=false",
   ].flatMap((option) => ["-c", option]);
 }
 
@@ -189,6 +202,7 @@ let setupFolder: string | undefined;
  * This function makes the files of git under a root one time for each process: a new folder in
  * the temporary folder, with an empty hooks folder and a global configuration. The configuration
  * has only the identity of the user from the global configuration of the host, so a commit works.
+ * The identity can be in a file that the global configuration includes.
  * The process deletes the folder at its end (`removeGitRootSetup()`).
  */
 export function gitRootSetup(): Promise<GitRootSetup> {
@@ -216,7 +230,7 @@ async function makeSetup(): Promise<GitRootSetup> {
     const globalConfig = join(folder, "global.gitconfig");
     await writeFile(globalConfig, "");
     for (const key of KEPT_GLOBAL_KEYS) {
-      const value = await runCommand("git", { args: ["config", "--global", "--get", key], cwd: folder });
+      const value = await runCommand("git", { args: ["config", "--global", "--includes", "--get", key], cwd: folder });
       if (!value.success) continue;
       // Git writes the value, so a special character of the value stays correct
       await runCommand("git", { args: ["config", "--file", globalConfig, key, value.stdout.replace(/\r?\n$/, "")], cwd: folder });
@@ -266,6 +280,9 @@ const PROGRAM_KEYS: ReadonlySet<string> = new Set([
   "remote.*.receivepack",
   "remote.*.vcs",
   "uploadpack.packobjectshook",
+  "gc.recentobjectshook",
+  "interactive.difffilter",
+  "tar.*.command",
   "trailer.*.command",
   "trailer.*.cmd",
   // A transport that the -c options do not name, for example the remote helper of foo://
@@ -285,10 +302,14 @@ const OUTSIDE_KEYS: ReadonlySet<string> = new Set([
   "blame.ignorerevsfile",
   "diff.orderfile",
   "gpg.ssh.allowedsignersfile",
+  "gpg.ssh.revocationfile",
+  "format.signaturefile",
+  // A folder that gets the filtered packs
+  "gc.repackfilterto",
   // A bundle URI can be a local file
   "fetch.bundleuri",
   "transfer.bundleuri",
-  ...["sslcert", "sslkey", "sslcainfo", "sslcapath", "cookiefile", "proxysslcert", "proxysslkey", "proxysslcainfo"].flatMap((name) => [
+  ...["sslcert", "sslkey", "sslcainfo", "sslcapath", "cookiefile", "proxysslcert", "proxysslkey", "proxysslcainfo", "pinnedpubkey"].flatMap((name) => [
     `http.${name}`,
     `http.*.${name}`,
   ]),
@@ -300,8 +321,8 @@ const PROGRAM_SECTIONS: ReadonlySet<string> = new Set(["pager", "hook"]);
 /** The sections that a root also refuses as a whole: `protocol.*` allows a transport again, and a bundle URI can be a local file. */
 const ROOT_SECTIONS: ReadonlySet<string> = new Set(["protocol", "bundle"]);
 
-/** The keys that start the signing program when they are not false. */
-const SIGNING_KEYS: ReadonlySet<string> = new Set(["commit.gpgsign", "tag.gpgsign", "tag.forcesignannotated", "push.gpgsign"]);
+/** The keys that start the program of the signatures when they are not false. */
+const SIGNING_KEYS: ReadonlySet<string> = new Set(["commit.gpgsign", "tag.gpgsign", "tag.forcesignannotated", "push.gpgsign", "merge.verifysignatures"]);
 
 /** The values that turn off a boolean key. */
 const FALSE_VALUES: ReadonlySet<string> = new Set(["false", "no", "off", "0"]);
@@ -430,16 +451,18 @@ async function looksLikeRepository(cwd: string, root: string): Promise<boolean> 
 }
 
 /**
- * This function examines the repository of a working folder under a root. It refuses:
+ * This function examines the repository of a working folder under a root, and it gives the git
+ * folder. It refuses:
  * - a repository whose folders are outside the root (a `.git` file can name another folder);
- * - an alternate object folder outside the root;
+ * - a symlink in the git folder that leads out of the root: git reads and writes through it;
+ * - an alternate object folder outside the root, also of an alternate (`alternateFolders()`);
  * - a configuration with a key that starts a program or names a file outside the repository;
  * - a repository with submodules: git starts git in each submodule, with its configuration.
  *
- * A folder that is not in a repository passes: the command makes one (`git init`, `git clone`),
- * or it fails.
+ * A folder that is not in a repository gives `undefined`: the command makes one (`git init`,
+ * `git clone`), or it fails.
  */
-export async function examineRepository(current: GitRoot, cwd: string, env: Record<string, string | undefined>, hooks: string): Promise<void> {
+export async function examineRepository(current: GitRoot, cwd: string, env: Record<string, string | undefined>, hooks: string): Promise<string | undefined> {
   const { root, procedure } = current;
   const refuse = (message: string) => outsideRoot(procedure, `under the root ${root.folder}, ${message}`);
 
@@ -450,19 +473,20 @@ export async function examineRepository(current: GitRoot, cwd: string, env: Reco
     if (await looksLikeRepository(cwd, root.folder)) {
       throw refuse(`git cannot examine the repository of ${cwd}: ${located.stderr.trim()}`);
     }
-    return;
+    return undefined;
   }
 
-  for (const path of [gitDir, commonDir, join(commonDir, "objects"), join(commonDir, "refs"), join(commonDir, "config"), join(gitDir, "index")]) {
+  for (const path of [gitDir, commonDir]) {
     if (!(await isInRoot(root, path))) throw refuse(`the repository of ${cwd} is outside the root: ${path}`);
   }
+  // The git folder of a linked working tree is in the common folder
+  await refuseLinksOut(root, isInside(commonDir, gitDir) ? [commonDir] : [commonDir, gitDir], refuse);
 
-  const alternates = await readFile(join(commonDir, "objects", "info", "alternates"), "utf8").catch(() => "");
-  for (const line of alternates.split(/\r?\n/)) {
-    const entry = line.trim();
-    if (entry === "" || entry.startsWith("#")) continue;
-    if (!(await isInRoot(root, resolve(commonDir, "objects", entry)))) throw refuse(`the repository ${gitDir} reads objects outside the root: ${entry}`);
-  }
+  const alternates = await alternateFolders(join(commonDir, "objects"), (path) => isInRoot(root, path)).catch((error: unknown) => {
+    throw refuse(`the alternates of the repository ${gitDir} cannot be read: ${(error as Error).message}`);
+  });
+  if (alternates.refused !== undefined) throw refuse(`the repository ${gitDir} reads objects outside the root: ${alternates.refused}`);
+  await refuseLinksOut(root, alternates.folders, refuse);
 
   const config = await examine(["config", "--list", "--no-includes", "--show-scope", "-z"], cwd, env, hooks);
   if (!config.success) throw refuse(`git cannot read the configuration of the repository ${gitDir}: ${config.stderr.trim()}`);
@@ -484,6 +508,21 @@ export async function examineRepository(current: GitRoot, cwd: string, env: Reco
   }
   if (modules) {
     throw refuse(`the repository ${gitDir} has submodules (.gitmodules), and git starts git in each submodule with the configuration of the submodule`);
+  }
+  return gitDir;
+}
+
+/** This function refuses a symlink in the folders whose real path is outside the root. A folder that the process cannot list is refused too. */
+async function refuseLinksOut(root: ResolvedRoot, folders: readonly string[], refuse: (message: string) => Error): Promise<void> {
+  for (const folder of folders) {
+    try {
+      for await (const link of linksIn(folder)) {
+        if (!(await isInRoot(root, link))) throw refuse(`a link in the repository leads out of the root: ${link}`);
+      }
+    } catch (error) {
+      if (error instanceof InvocationError) throw error;
+      throw refuse(`the files of the repository cannot be examined: ${(error as Error).message}`);
+    }
   }
 }
 
@@ -508,7 +547,17 @@ export async function confinedGitCommand(
     examined = examineRepository(current, folder, rootEnv, files.hooks);
     current.examined.set(folder, examined);
   }
-  await examined;
+  const gitDir = await examined;
+  if (gitDir === undefined) {
+    // The command can make a repository here, so the next command examines the folder again
+    current.examined.delete(folder);
+    if (args[0] === "diff") {
+      throw outsideRoot(current.procedure, `under the root ${current.root.folder}, ${folder} is in no git repository, and git diff then reads each ref as a path`);
+    }
+  } else if (continuesRebase(args)) {
+    const program = await programOfOpenRebase(gitDir);
+    if (program !== undefined) throw outsideRoot(current.procedure, `under the root ${current.root.folder}, ${program}`);
+  }
 
   const command = [...args];
   // The checkout shows the changes of the working tree, also of a submodule that it brings: quiet, it does not
