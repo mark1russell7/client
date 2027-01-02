@@ -8,6 +8,8 @@
  */
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Exchange } from "polite-crawler/api";
+import { isOnMap, numberIn } from "./service.js";
+import { zip5 } from "./zcta.js";
 
 /** The host of the Census Geocoder. */
 export const CENSUS_GEOCODER_HOST = "geocoding.geo.census.gov";
@@ -53,7 +55,8 @@ export function censusAddressExchange(address: CensusAddress, userAgent: string,
   url.searchParams.set("street", address.street);
   if (address.city) url.searchParams.set("city", address.city);
   if (address.state) url.searchParams.set("state", address.state);
-  if (address.zip) url.searchParams.set("zip", address.zip);
+  // Nine digits with no hyphen are the same ZIP code as in `zip5`. The geocoder gets the form with the hyphen
+  if (address.zip) url.searchParams.set("zip", address.zip.replace(/^(\d{5})(\d{4})$/, "$1-$2"));
   url.searchParams.set("benchmark", benchmark);
   url.searchParams.set("format", "json");
   return { method: "GET", url: url.toString(), headers: { accept: "application/json", "user-agent": userAgent }, body: null };
@@ -73,9 +76,9 @@ export function censusMatches(answer: unknown): CensusMatch[] {
   for (const match of matches) {
     if (!isRecord(match)) continue;
     const coordinates = match["coordinates"];
-    const lon = isRecord(coordinates) ? Number(coordinates["x"]) : Number.NaN;
-    const lat = isRecord(coordinates) ? Number(coordinates["y"]) : Number.NaN;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+    const lon = isRecord(coordinates) ? numberIn(coordinates["x"]) : undefined;
+    const lat = isRecord(coordinates) ? numberIn(coordinates["y"]) : undefined;
+    if (lat === undefined || lon === undefined || !isOnMap(lat, lon)) continue;
     const line = match["tigerLine"];
     const side = isRecord(line) ? line["side"] : undefined;
     const id = isRecord(line) ? line["tigerLineId"] : undefined;
@@ -90,10 +93,9 @@ export function censusMatches(answer: unknown): CensusMatch[] {
   return out;
 }
 
-/** This function gives the five digits of the ZIP code in a text, or `null` when the text has no ZIP code. */
-function zipOf(text: string): string | null {
-  const found = /(?:^|\D)(\d{5})(?:-\d{4})?\s*$/.exec(text.trim());
-  return found?.[1] ?? null;
+/** This function gives the five digits of the ZIP code at the end of an address, or `undefined` when the address has no ZIP code there. */
+function zipOf(address: string): string | undefined {
+  return zip5(address.trim().split(/[\s,]+/).at(-1) ?? "");
 }
 
 /**
@@ -103,7 +105,7 @@ function zipOf(text: string): string | null {
  * An input with no ZIP code, or a matched address with no ZIP code at its end, gives no match.
  */
 export function censusMatchesInZip(matches: readonly CensusMatch[], zip: string): CensusMatch[] {
-  const want = /^\s*(\d{5})(?:-?\d{4})?\s*$/.exec(zip)?.[1];
-  if (!want) return [];
+  const want = zip5(zip);
+  if (want === undefined) return [];
   return matches.filter((match) => zipOf(match.matchedAddress) === want);
 }

@@ -95,6 +95,10 @@ describe("imageSamples", () => {
     ]);
   });
 
+  it("refuses a value with more than one number, and a text that is not a number", () => {
+    for (const value of ["12 40 7", "high"]) expect(() => imageSamples({ samples: [{ locationId: 0, value, resolution: 1 }] }, points), value).toThrow("has a value that is not one number");
+  });
+
   it("refuses an ArcGIS error and an answer with no samples", () => {
     expect(() => imageSamples({ error: { code: 400, message: "Invalid geometry" } }, points)).toThrow(/refused the request: 400 Invalid geometry/);
     expect(() => imageSamples({}, points)).toThrow(/no list of samples/);

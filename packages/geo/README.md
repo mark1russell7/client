@@ -12,6 +12,13 @@ pnpm add @procedures/geo @procedures/client
 
 A host registers the procedures with `createRegistry(geoModule)`, or with `import "@procedures/geo/register"` for the global registry. The package root and `./module` register nothing.
 
+Two entries have only pure functions. They load no procedure and no schema library:
+
+| Entry | Contents |
+| --- | --- |
+| `@procedures/geo/mercator` | The plane of the Web Mercator tiles: `project`, `fitZoom` and `tilesFor`. |
+| `@procedures/geo/us` | The data of the US Census and the NWS: ZIP codes, the people of counties and zones, and the Census Geocoder. |
+
 ## Procedures
 
 | Procedure | Effects | What it does |
@@ -96,7 +103,7 @@ node scripts/wraps.ts generate --package geo
 
 The command writes `src/manifest.ts` and the files of `src/manifests`. It also raises the ratchet of the library in `wraps.coverage.json`. CI starts `node scripts/wraps.ts check`. The check fails when the manifest is not current, or when the count of the functions with a procedure falls. Each function with no procedure needs an entry with an item id in `wraps.unwrapped.json`.
 
-The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures `geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.places`, `geo.table` and `geo.trip` read the network. They are not in the manifest, so the gate does not examine them.
+The wrap is pure: its `wrap.json` has `"pure": true`. So the check also examines the effects of the generated procedures, the browser entries and the program `point-at-the-median-distance` of `wraps.programs.json`. The hand-written procedures with the effect `network` in the table of procedures are not in the manifest. So the gate does not examine them.
 
 ## Distance and geohash
 
@@ -112,10 +119,10 @@ decodeGeohash("u09tunq"); // { south, west, north, east, center }
 ```
 
 - `geo.distance` uses the haversine formula on a sphere with the mean radius of the Earth (`EARTH_RADIUS_KM`, 6371 km). It does not round the result. A road is longer than this distance.
-- `geo.distance` is deprecated, and it goes at a later MINOR of the client group. `geo.distanceKm` with `radiusKm: 6371` gives the same value. Its default radius is 6371.0088 km.
+- `geo.distance` is deprecated, and it goes in version 0.90.0 of this package. `geo.distanceKm` with `radiusKm: 6371` gives the same value. Its default radius is 6371.0088 km.
 - `geo.geohash` gives `precision` characters (1 to 12, default 7) and the cell of the geohash. The first bit is the longitude. A coordinate on the middle of a range goes to the upper half.
 - The procedures refuse a point off the map and a precision out of range.
-- This package also has `greatCircleKm`, `geohash`, `decodeGeohash`, `GeohashCell` and the geohash constants. They are deprecated, and they go at the next MINOR of the client group. Until then, they keep their old checks.
+- This package also has `greatCircleKm`, `geohash`, `decodeGeohash`, `GeohashCell` and the geohash constants. They are deprecated, and they go in version 0.90.0 of this package. Until then, they keep their old checks.
 
 ## The map data of a box
 
@@ -155,7 +162,9 @@ const springs = await client.exec(["geo", "ogcFeatures"], {
 `geo.arcgisFeatures` asks a layer of an ArcGIS map service for the features that intersect the box:
 
 - `where` and `outFields` select the features and their fields.
-- The procedure asks for the pages in sequence, until the last page or `maxFeatures` (default 10000). `truncated` tells if the limit stopped the pages.
+- The procedure asks for the pages in sequence, until the last page or `maxFeatures` (default 10000). `truncated` tells if a limit stopped the pages.
+- `maxRequests` (default 100) is the largest number of pages of one call. When the pages stop before the end, `stopped` tells the reason.
+- When a later page fails, the output has the features of the pages before it, with the error in `stopped`. An error of the first page is an error of the call.
 - An error of the layer, for example a bad condition or a token that it needs, is an error.
 
 `geo.ogcFeatures` asks a collection of an OGC API Features server for the items in the box:
@@ -164,7 +173,8 @@ const springs = await client.exec(["geo", "ogcFeatures"], {
 - `params` holds the other query parameters, for example a filter on a property. `filter` holds a CQL2 filter (Part 3), and `filterLang` its language.
 - `datetime` selects a time or an interval. `properties` selects the properties of each feature.
 - The procedure asks for the first page. Then it follows the `next` link of each page, until the last page or `maxFeatures` (default 10000).
-- A `next` link to another origin is an error. A page with no feature and a `next` link stops the pages, and `truncated` is `true`.
+- `maxRequests` and `stopped` are as in `geo.arcgisFeatures`.
+- A `next` link to another origin stops the pages, and `truncated` is `true`. A page with no feature and a `next` link does the same.
 - An exception of the server, for example a bad parameter, is an error.
 
 A box that crosses the antimeridian has its `west` more than its `east`. For ArcGIS and Overpass, it gives two queries. An OGC API Features server gets the box as one box, as the standard permits.
@@ -185,6 +195,9 @@ const soil = await client.exec(["geo", "soilAtPoint"], { lat: 44.9, lon: -69.2, 
 createGeoModule({ fetch: createHostFetch({ readOnlyPost: ["sdmdataaccess.sc.egov.usda.gov"] }) });
 ```
 
+- An empty list of components has two causes: no map unit at the point, or a map unit with no major component. The answer does not tell which one.
+- SSURGO is a work of the US government, in the public domain. The output has its citation in `attribution`.
+
 `geo.addressPoint` asks the Census Geocoder for the point of a street address of the United States:
 
 ```ts
@@ -196,10 +209,7 @@ const found = await client.exec(["geo", "addressPoint"], { street: "12 Main St",
 - An empty list of matches tells that no range holds the address. The input needs the city or the ZIP code.
 - The request is one GET, at the pace of the host. The address goes to the Census Bureau: send only an address that you can share.
 - The geocoder can match a similar street name in another town. `censusMatchesInZip(matches, zip)` keeps only the matches in the ZIP code of the input.
-- The current ranges do not hold some addresses. When they give no match, try the ranges of the 2020 Census: give `CENSUS_BENCHMARK_2020` to `censusAddressExchange`.
-
-- An empty list of components tells that the survey has no map unit at the point.
-- SSURGO is a work of the US government, in the public domain. The output has its citation in `attribution`.
+- The current ranges do not hold some addresses. When they give no match, try the ranges of the 2020 Census: give `CENSUS_BENCHMARK_2020` in the field `benchmark`.
 
 `geo.solarAtPoint` asks PVGIS for the monthly solar irradiation at a point, in kWh/m²:
 
@@ -237,6 +247,7 @@ const past = await client.exec(["geo", "archivedAlerts"], { lat: 39.05, lon: -95
 - The archive gets a message 24 hours after its sent time, so it is a history and not a live feed.
 - The point finds only an alert with a polygon or a circle. An alert that names its area only by codes has no shape.
 - FEMA does not examine the content of the messages. The service takes at most 100 requests in 5 minutes from one address.
+- A row of an answer that the procedure cannot read goes to `skipped`, with its index and the reason. The other rows stay. When it can read no row, the call fails.
 - Each request and each check of an answer is an `api-operation/1` document (`NWS_ALERTS_OPERATION`, `USGS_EARTHQUAKES_OPERATION`, `IPAWS_ARCHIVE_OPERATION`).
 - Do not use these procedures as your only warning of a danger.
 
@@ -290,20 +301,33 @@ const shops = await client.exec(["geo", "places"], {
 ```ts
 import { locateAddress, parseStreetAddress, townBox } from "@procedures/geo";
 
-const box = townBox(boundaries.collection.features, { name: "Exampleton", postcode: "00001" });
-// Then fetch the elements with the tag addr:housenumber and the ways with the tag highway in the box.
+const userAgent = "my-app/1.0 (me@example.org)";
+const features = async (bbox, ...selectors) => (await client.exec(["geo", "osmFeatures"], { bbox, selectors, userAgent })).collection.features;
+
+// A box that has the town. It can be much larger than the town
+const region = { west: 10.0, south: 50.0, east: 10.5, north: 50.3 };
+const town = { name: "Exampleton", postcode: "00001" };
+const boundaries = await features(region, { key: "boundary", values: ["administrative", "postal_code"], kinds: ["relation"] });
+const box = townBox(boundaries, town) ?? region;
+
 const address = parseStreetAddress("24 Elm Street");
-const found = address && locateAddress({ address, addresses: numbers.collection.features, streets: roads.collection.features });
+const addresses = await features(box, { key: "addr:housenumber" });
+const streets = await features(box, { key: "highway", kinds: ["way"] });
+const found = address && locateAddress({ address, addresses, streets, area: { town: town.name, postcode: town.postcode } });
 ```
 
 - `parseStreetAddress` reads a house number with a hyphen, as `79-01` in Queens. With the option `numberWords`, "One Main Plaza" gives the number `1`.
+- It also reads a fraction (`12 1/2`) and a unit at the end (`Apt 4B`). The unit is in the field `unit`.
 - `normalizeStreet` writes each street name in one form, so "St. Mark's Avenue" and "Saint Marks Ave" are equal. `STREET_WORDS` is the table of the street words of the United States. A caller gives a different table for a different country.
 - `townBox` gives the box of the administrative boundaries with the name of a town, and the areas with its postal code.
+- Two towns with the same name give one box that has the two. `townBoxes` gives one box for each of them.
+- A box has parts of other towns. Give `area`, so that an element of the town comes before an element of a different town. The field `area` of a match tells if its tags agree.
 - An element with the street and the number gives the point. The result has the kind `match`, the ids of the elements, and their spread in metres.
 - Else the result has the kind `interpolation`. The function joins the ways of the street with `joinLines` of `@mark1russell7/geo`, and uses the line with the most known numbers.
 - A lower and a higher number of the same parity give the distance along the line. Else a straight-line fit of the known numbers gives it, with `leastSquares` of `@mark1russell7/rigor-statistics`.
 - The known numbers of the same parity give the side of the street and the distance from the line.
 - `errorMeters` is the error of the method on the data. The function removes each known element in turn and finds its point from the other elements. The value has the median and the largest error.
+- A number can have its place past the end of the line. The point is then at the end, and `beyondMeters` is the distance past it. A large value tells that the number is possibly not on this street.
 - With no number, no street line or fewer than 2 known numbers, the result has the kind `none` and its reason.
 
 ### The pace of the requests
@@ -312,11 +336,13 @@ Each procedure that uses the network sends its requests through `polite-crawler/
 
 - The pace keeps one request in progress for each host, and a rest of at least one second between two requests.
 - A 429, 502, 503 or 504 parks the host for its `Retry-After`, or for a backoff. A 401 or a 403 stops the host for one hour.
+- A 401 or a 403 from a server that the input names does not stop the host. One key or one layer can cause it.
+- After 5 failures in sequence, the pace stops the host for one hour. Each request to it then fails at once. `pace.scheduler.reset(host)` starts the host again.
 - After a 429, 502, 503 or 504, the procedure sends the request again when the park ends. It sends a request at most `DEFAULT_ATTEMPTS` (3) times.
 - `geoPace()` gives the pace of the process. Give your own pace to `createGeoModule({ pace })` to share it with your other API clients.
 - `createGeoPace(clock)` makes a pace on a clock. The default is the real clock. A test gives a test clock.
 - A request that the host policy refuses takes no turn of the pace. Before the pace, `geoSend` starts `check` of the fetch, if the fetch has it. The fetch of `createHostFetch()` has it.
-- `geocode` and `drivingRoute` are functions that send at once, with no pace. A caller of them keeps the rest of one second.
+- `geoGeocode` and `geoRoute` are the functions of `geo.geocode` and `geo.route`, for a program with no registry. They replace `geocode`, `drivingRoute` and `getJson`, which send with no pace and go in version 0.90.0.
 - The pure parts have no network: `nominatimSearchUrl`, `nominatimFirst`, `osrmRouteUrl`, `osrmRouteResult`, `overpassQuery`, `overpassExchange`, `osmFeatures`, `arcgisExchange`, `arcgisPage`, `ogcItemsUrl`, `ogcExchange`, `ogcPage` and `bboxParts`.
 
 The public Overpass servers ask for moderate use and a `User-Agent` that names your application, so `userAgent` is necessary. Give `baseUrl` to use your own Overpass server.
@@ -361,13 +387,21 @@ const zone = zones.get("NM201"); // { read: true, low, value, high, year, counti
 
 - `countyEstimatesUrl` gives the county totals of the Census Population Estimates for a vintage from 2021 to 2029. The file is CSV in Latin-1, approximately 2 MB.
 - `parseCountyEstimates` reads the county rows. The default year is the last estimate of the file.
-- `zoneCountyUrl` gives the zone-county correlation file of the NWS. `ZONE_COUNTY_FILE` is the name of the current file. The NWS replaces it a few times each year.
+- `zoneCountyUrl` gives the zone-county correlation file of the NWS. `ZONE_COUNTY_FILE` is the name of the current file. The NWS replaces it a few times each year. `zoneCountyFileDate()` gives its date, so a program can tell that the file is old.
 - `zonePeople` gives the people of each zone as an interval. `low` is the people of the counties that touch only this zone. `high` is the people of all the counties that the zone touches.
 - `value` splits the people of each county into equal parts, one for each zone of the county. This split is an estimate. The people of a county are not spread equally over its zones.
 - A zone with a county that has no row gives a no read with the missing FIPS codes.
 - `ugcPeople` gives the same values by the UGC codes of the NWS alerts: `NMZ201` for a zone. A county, for example `NMC031`, has its exact count.
 - The county totals have no row for Puerto Rico. `parsePuertoRicoEstimates` of `puertoRicoEstimatesUrl(2025)` gives its municipios, in the same form.
 - The island areas (60, 66, 69 and 78) have no Population Estimates. `parseIslandAreaCounts` of `islandAreaCountsUrl(area)` gives the counties of each area from the 2020 Census, with the year 2020.
+- `zonePeople` refuses counties of two years. So call it one time for the islands and one time for the other counties, each with its own rows:
+
+```ts
+const island = (fips: string) => ["60", "66", "69", "78"].includes(fips.slice(0, 2));
+const mainland = zonePeople(rows.filter(({ fips }) => !island(fips)), counties);
+const islands = zonePeople(rows.filter(({ fips }) => island(fips)), islandCounties);
+```
+
 - `ISLAND_AREAS` names the four areas. The reader checks that the sum of the county rows equals the total of the area.
 - This package has no reader for the freely associated states (64, 68 and 70). Their zones give a no read.
 - Connecticut changed its 8 counties to 9 planning regions in 2022. The NWS file names the old counties, and the county totals name the regions.
@@ -411,3 +445,5 @@ if (isTile(tile)) {
 - The options `source`, `extension`, `timeoutMs`, `maxBytes` and `fetch` change the server, the file extension, the time limit, the largest tile and the fetch function.
 - An HTTP error, no answer, or a body larger than `maxBytes` throws an error, and nothing is kept. Each file is written to a temporary name and then renamed.
 - `isTile(tile, maxZoom)` tells if a tile exists at its zoom level. `tileUrl(template, tile)` fills `{z}`, `{x}` and `{y}`.
+- Two calls for the same tile at the same time send one request.
+- A kept tile has no age, and the folder has no size limit. The host deletes old files when it wants new tiles.

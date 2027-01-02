@@ -9,6 +9,7 @@
 import { isRecord } from "@mark1russell7/optional/read";
 import { mean } from "@mark1russell7/rigor-statistics";
 import type { Exchange } from "polite-crawler/api";
+import { checkPoint, serviceUrl } from "./service.js";
 
 /** The host of the PVGIS API. */
 export const PVGIS_HOST = "re.jrc.ec.europa.eu";
@@ -96,13 +97,6 @@ export interface SolarRadiation {
   readonly yearly: { readonly horizontal: number; readonly optimal: number; readonly plane: number | null };
 }
 
-/** This function tells if a latitude and a longitude are on the map. */
-function checkPoint(lat: number, lon: number): void {
-  if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
-    throw new RangeError("The point is not on the map: give a latitude from -90 to 90 and a longitude from -180 to 180");
-  }
-}
-
 /**
  * This function tells if a version of the API has a database. Version 5.2 has PVGIS-NSRDB and PVGIS-ERA5.
  * Version 5.3 has PVGIS-ERA5 and PVGIS-SARAH3, and it refuses PVGIS-NSRDB.
@@ -118,7 +112,7 @@ export function pvgisHasDatabase(version: PvgisVersion, database: PvgisDatabase)
  * only as two numbers with 6 decimals, and the angle as a number with 2 decimals.
  *
  * @throws RangeError when the point is not on the map, or when the angle is not from 0 to 90.
- * @throws RangeError when the version of the API has no such database.
+ * @throws RangeError when the version of the API has no such database, or when the base URL has a query.
  */
 export function solarExchange(lat: number, lon: number, userAgent: string, options: SolarOptions = {}, baseUrl: string = PVGIS_API_URL): Exchange {
   checkPoint(lat, lon);
@@ -134,15 +128,8 @@ export function solarExchange(lat: number, lon: number, userAgent: string, optio
     query.push("selectrad=1", `angle=${angle.toFixed(2)}`);
   }
   query.push("outputformat=json", `raddatabase=${database}`);
-  const url = `${withoutTrailingSlashes(baseUrl)}/v${version.replace(".", "_")}/MRcalc?${query.join("&")}`;
+  const url = serviceUrl(baseUrl, `v${version.replace(".", "_")}/MRcalc?${query.join("&")}`);
   return { method: "GET", url, headers: { accept: "application/json", "user-agent": userAgent }, body: null };
-}
-
-/** This function gives a URL with no slash at its end. It uses a loop, not a regular expression, so its time is linear in the length. */
-function withoutTrailingSlashes(url: string): string {
-  let end = url.length;
-  while (end > 0 && url[end - 1] === "/") end--;
-  return url.slice(0, end);
 }
 
 /** This function gives a field of an object, or undefined. */
@@ -182,6 +169,7 @@ function slopeOf(answer: unknown, name: string): number | null {
  *
  * @param plane - True when the request has an angle: then each row needs the irradiation on that plane (`H(i)_m`).
  * @throws Error when the answer is not an answer of `MRcalc`, when a field is absent or wrong, or when a month has no row.
+ * @throws Error when the years of the rows are not the years of the metadata: then a part of the rows is absent.
  */
 export function solarRadiation(answer: unknown, plane = false): SolarRadiation {
   if (!isRecord(answer)) throw new Error("The answer of PVGIS is not an object");
@@ -203,6 +191,14 @@ export function solarRadiation(answer: unknown, plane = false): SolarRadiation {
       plane: plane ? irradiation(row, "H(i)_m", index) : null,
     };
   });
+  const years = { first: Number.POSITIVE_INFINITY, last: Number.NEGATIVE_INFINITY };
+  for (const { year } of rows) {
+    years.first = Math.min(years.first, year);
+    years.last = Math.max(years.last, year);
+  }
+  if (years.first !== first || years.last !== last) {
+    throw new Error(`The rows of the answer of PVGIS are from ${years.first} to ${years.last}, and its metadata gives ${first} to ${last}`);
+  }
   const means = Array.from({ length: 12 }, (_, at): SolarMonthMean => {
     const month = at + 1;
     const ofMonth = rows.filter((row) => row.month === month);
@@ -217,7 +213,7 @@ export function solarRadiation(answer: unknown, plane = false): SolarRadiation {
   const total = (pick: (month: SolarMonthMean) => number): number => round2(means.reduce((sum, month) => sum + pick(month), 0));
   return {
     database,
-    years: { first, last },
+    years,
     optimalAngle: slopeOf(answer, "fixed_inclined_optimal"),
     planeAngle: plane ? slopeOf(answer, "fixed_inclined") : null,
     rows,

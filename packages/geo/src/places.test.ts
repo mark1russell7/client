@@ -1,38 +1,18 @@
 /**
  * The places of a kind or a brand near a point: the box of the search, the place records, and the procedure geo.places.
  */
-import { distanceKm } from "@mark1russell7/geo";
+import { destinationKm, distanceKm } from "@mark1russell7/geo";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
+import { recordingFetch, testPace } from "../test/support.js";
 import { OVERPASS_URL, osmFeatures } from "./features.js";
 import { createGeoModule } from "./module.js";
 import { MAX_PLACES_RADIUS_KM, osmPlaces, placesBox } from "./places.js";
-import type { GeoFetch } from "./polite.js";
 import { geoPlaces } from "./procedures/geo/places.js";
 
 const userAgent = "test-app/1.0 (test@example.org)";
 /** The Brandenburg Gate, Berlin. */
 const center = { lat: 52.5163, lon: 13.3777 };
-
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
-
-/** A fetch that records each request, and gives one answer. */
-function recordingFetch(body: unknown, status = 200) {
-  const requests: { url: string; headers: Record<string, string> }[] = [];
-  const fetch: GeoFetch = async (url, init) => {
-    requests.push({ url, headers: init.headers });
-    const text = typeof body === "string" ? body : JSON.stringify(body);
-    return { ok: status === 200, status, headers: { "content-type": "application/json" }, text: async () => text, json: async () => JSON.parse(text) as unknown };
-  };
-  return { fetch, requests };
-}
 
 /** A square way around a point, about 20 m on each side. */
 const square = (lat: number, lon: number) => [
@@ -75,6 +55,17 @@ describe("placesBox", () => {
     expect(() => placesBox({ lat: 95, lon: 0 }, 1)).toThrow(/not on the map/);
   });
 
+  it("holds the circle at a high latitude, and each longitude near a pole", () => {
+    // The circle is widest north of its center, so a box of the width at the center cuts it
+    const north = { lat: 80, lon: 0 };
+    const box = placesBox(north, 50);
+    for (let bearing = 0; bearing < 360; bearing += 5) {
+      const { lat, lon } = destinationKm(north, bearing, 50);
+      expect(lat >= box.south - 1e-9 && lat <= box.north + 1e-9 && lon >= box.west - 1e-9 && lon <= box.east + 1e-9, `bearing ${bearing}`).toBe(true);
+    }
+    expect(placesBox({ lat: 89.9, lon: 0 }, 50)).toMatchObject({ west: -180, east: 180, north: 90 });
+  });
+
   it("gives a box that crosses the antimeridian for a center near it", () => {
     const box = placesBox({ lat: -17.7, lon: 179.95 }, 20);
     expect(box.west).toBeGreaterThan(box.east);
@@ -111,6 +102,17 @@ describe("osmPlaces", () => {
     expect(found.places.map((place) => place.id)).toEqual(["way/7", "node/2"]);
     expect(found.truncated).toBe(true);
     expect(osmPlaces(osmFeatures(answer), center, 50).places).toHaveLength(3);
+  });
+
+  it("gives two places at one point in the order of their ids, for each order of the answer", () => {
+    const shop = (id: number) => ({ type: "node", id, lat: 52.5219, lon: 13.4132, tags: { shop: "books" } });
+    for (const ids of [[5, 3, 4], [3, 4, 5]]) {
+      expect(osmPlaces(osmFeatures({ elements: ids.map(shop) }), center, 10).places.map((place) => place.id)).toEqual(["node/3", "node/4", "node/5"]);
+    }
+  });
+
+  it("refuses a limit that is not a whole number from 1", () => {
+    for (const limit of [0, -1, 1.5, Number.NaN]) expect(() => osmPlaces(osmFeatures(answer), center, 10, limit), String(limit)).toThrow(RangeError);
   });
 
   it("gives distance 0 when the center is in the area of the place", () => {

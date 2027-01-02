@@ -3,9 +3,9 @@
  * transport of `polite-crawler/api` sends over the `fetch` of the module.
  */
 
-import { InvocationError } from "@procedures/client/browser";
 import { ApiError, fetchTransport, send, statusLine, type Exchange, type FetchLike, type Pace, type Reply, type Transport } from "polite-crawler/api";
 import { HostScheduler, realClock, type Clock } from "polite-crawler/politeness";
+import { isHostRefusal, serverText } from "./service.js";
 
 /** The headers of a response: a `Headers` of `fetch`, or a record with names in lowercase. */
 export type GeoFetchHeaders =
@@ -17,10 +17,10 @@ export interface GeoFetchResponse {
   readonly ok: boolean;
   readonly status: number;
   readonly statusText?: string | undefined;
-  /** The map data procedures read the headers, for example `Retry-After`. */
+  /** The headers of the response. A `FetchJson` has none: then the pace does not see `Retry-After`. */
   readonly headers?: GeoFetchHeaders | undefined;
   json(): Promise<unknown>;
-  /** The map data procedures read the body as text. */
+  /** The body as text. Without it, the transport reads the body with `json()`. */
   text?(): Promise<string>;
   /** A request of `geoSend` with `read: "bytes"` reads the body with this member, for example an image. */
   arrayBuffer?(): Promise<ArrayBuffer>;
@@ -29,7 +29,7 @@ export interface GeoFetchResponse {
 /**
  * The `fetch` of the module. The global `fetch` and `createHostFetch()` of `@procedures/http` have
  * each member, but `createHostFetch()` has no `arrayBuffer()`. A `FetchJson` is sufficient for
- * `geo.geocode` and `geo.route`. The map data procedures also need `text()` and the headers.
+ * each procedure. With the headers, the pace also obeys the `Retry-After` of a server.
  *
  * Only `geo.soilAtPoint` sends a `POST` with a body: a query that only reads. `createHostFetch()`
  * sends it only to a host of its option `readOnlyPost`.
@@ -156,6 +156,16 @@ export interface GeoRequest {
   readonly attempts?: number | undefined;
   /** True when the exchange is a POST that only reads, for example the query of `geo.soilAtPoint`. The default is false: a POST fails. */
   readonly readOnlyPost?: boolean | undefined;
+  /**
+   * True when the caller gives the server, for example the URL of a layer. Then a 401 or a 403 is the answer of one
+   * resource, and it does not stop the other calls to that host. The default is false: the pace stops the host for one hour.
+   */
+  readonly givenHost?: boolean | undefined;
+  /**
+   * The URL for the span of the request, when the path of the URL has the points of a person. It has the same origin
+   * as the URL of the exchange. The default is the URL of the exchange. The span never has the query.
+   */
+  readonly spanUrl?: string | undefined;
 }
 
 /** These statuses tell that the server is busy for a time: 429, 502, 503 and 504. The pace parks the host after each of them. */
@@ -179,13 +189,13 @@ export const DEFAULT_ATTEMPTS = 3;
  * @throws RangeError when `attempts` is not a whole number from 1.
  */
 export async function geoSend(context: MapDataContext, request: GeoRequest): Promise<Reply> {
-  let refusal: InvocationError | undefined;
+  let refusal: unknown;
   const fetch: GeoFetch = async (url, init) => {
     try {
       return await context.fetch(url, init);
     } catch (error) {
       // send() of polite-crawler gives a new ApiError for an error of the transport, with no cause
-      if (error instanceof InvocationError && error.code === "FORBIDDEN") refusal = error;
+      if (isHostRefusal(error)) refusal = error;
       throw error;
     }
   };
@@ -197,11 +207,15 @@ export async function geoSend(context: MapDataContext, request: GeoRequest): Pro
   const methodError = methodRefusal(exchange.method, readOnlyPost);
   if (methodError !== undefined) throw methodError;
   await context.fetch.check?.(exchange.url, { method: exchange.method === "POST" ? "POST" : "GET", signal: context.signal, timeoutMs: request.timeoutMs });
-  const transport = geoTransport(fetch, request.timeoutMs, readOnlyPost);
+  const sender = geoTransport(fetch, request.timeoutMs, readOnlyPost);
+  // send() of polite-crawler writes the URL of its exchange in the span, so it gets the URL with no points
+  const transport: Transport = request.spanUrl === undefined ? sender : (traced, signal) => sender({ ...traced, url: exchange.url }, signal);
+  const traced = request.spanUrl === undefined ? exchange : { ...exchange, url: request.spanUrl };
+  const pace: Pace = request.givenHost === true ? { ...context.pace, policy: { blockedStopMs: 0, ...context.pace.policy } } : context.pace;
   const host = new URL(exchange.url).host;
   try {
     for (let attempt = 1; ; attempt += 1) {
-      const { reply } = await send(context.pace, transport, { source, host, what, exchange }, context.signal);
+      const { reply } = await send(pace, transport, { source, host, what, exchange: traced }, context.signal);
       if (attempt >= attempts || !TRANSIENT_STATUSES.has(reply.status)) return reply;
     }
   } catch (error) {
@@ -209,13 +223,22 @@ export async function geoSend(context: MapDataContext, request: GeoRequest): Pro
   }
 }
 
+/** The options of `answerJson`. */
+export interface AnswerJsonOptions {
+  /** True when the error has the text of the server. The text can have a part of the query. The default is false. */
+  readonly withServerText?: boolean | undefined;
+}
+
 /**
  * This function gives the body of an answer as JSON.
  *
  * @throws Error when the status is not 200, or when the body is not JSON.
  */
-export function answerJson(reply: Reply, source: string): unknown {
-  if (reply.status !== 200) throw new Error(`${source} gave ${statusLine(reply)}`);
+export function answerJson(reply: Reply, source: string, options: AnswerJsonOptions = {}): unknown {
+  if (reply.status !== 200) {
+    const text = options.withServerText === true ? serverText(reply.body) : "";
+    throw new Error(`${source} gave ${statusLine(reply)}${text === "" ? "" : `: ${text}`}`);
+  }
   try {
     return JSON.parse(reply.body) as unknown;
   } catch (error) {

@@ -6,9 +6,10 @@
  * `geo.places` sends the query through `polite-crawler/api`, at the pace of the host.
  */
 
-import { bboxCenter, bboxOfGeoJson, bboxOfPoints, destinationKm, distanceToGeometryKm, type BBox } from "@mark1russell7/geo";
+import { bboxCenter, bboxGrowKm, bboxOfGeoJson, distanceToGeometryKm, type BBox } from "@mark1russell7/geo";
 import type { OsmFeature, OsmFeatures, SkippedElement } from "./features.js";
 import type { Point } from "./geo.js";
+import { checkPoint } from "./service.js";
 
 /** The largest radius of a search of places, in kilometres. A larger area makes a slow Overpass query. */
 export const MAX_PLACES_RADIUS_KM = 50;
@@ -61,25 +62,19 @@ export interface Places {
 
 /** This function examines the center and the radius of a search. */
 function checkSearch(center: Point, radiusKm: number): void {
-  const { lat, lon } = center;
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) throw new RangeError("The center is not on the map");
-  if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > MAX_PLACES_RADIUS_KM) throw new RangeError(`The radius is not more than 0 and at most ${MAX_PLACES_RADIUS_KM} km`);
+  checkPoint(center.lat, center.lon, "The center");
+  if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > MAX_PLACES_RADIUS_KM) throw new RangeError(`Give a radius of more than 0 and at most ${MAX_PLACES_RADIUS_KM} km`);
 }
 
 /**
- * This function gives the box that holds the circle of the search: the points at the radius to the north, east, south
- * and west of the center. Near a pole or across the antimeridian, the box can be wider than the circle.
+ * This function gives the box that holds the circle of the search. Near a pole, the box goes over each longitude.
+ * Across the antimeridian, its west is more than its east.
  *
  * @throws RangeError when the center is not on the map, or the radius is not more than 0 and at most `MAX_PLACES_RADIUS_KM`.
  */
 export function placesBox(center: Point, radiusKm: number): BBox {
   checkSearch(center, radiusKm);
-  const box = bboxOfPoints([0, 90, 180, 270].map((bearing) => destinationKm(center, bearing, radiusKm)));
-  if (box === undefined) throw new RangeError("The circle of the search has no box");
-  // The east point can be west of the west point across the antimeridian: the box of the four points then crosses it
-  const east = destinationKm(center, 90, radiusKm).lon;
-  const west = destinationKm(center, 270, radiusKm).lon;
-  return west > east ? { ...box, west, east } : box;
+  return bboxGrowKm({ south: center.lat, north: center.lat, west: center.lon, east: center.lon }, radiusKm);
 }
 
 /** This function gives the address of a place from its tags. */
@@ -142,9 +137,12 @@ function tagOf(tags: Readonly<Record<string, string>>, ...keys: readonly string[
  * @param features - The features of `osmFeatures`.
  * @param limit - The largest number of places. The default is no limit.
  * @throws RangeError when the center is not on the map, or the radius is not more than 0 and at most `MAX_PLACES_RADIUS_KM`.
+ * @throws RangeError when the limit is not a whole number from 1.
  */
 export function osmPlaces(features: OsmFeatures, center: Point, radiusKm: number, limit: number = Number.POSITIVE_INFINITY): Places {
   checkSearch(center, radiusKm);
+  // slice() reads a negative limit from the end, and NaN as 0
+  if (limit !== Number.POSITIVE_INFINITY && !(Number.isInteger(limit) && limit >= 1)) throw new RangeError("The limit of the places is not a whole number from 1");
   const skipped: SkippedElement[] = [...features.skipped];
   const near: Place[] = [];
   for (const feature of features.collection.features) {

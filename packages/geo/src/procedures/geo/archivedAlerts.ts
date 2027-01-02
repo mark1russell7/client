@@ -4,13 +4,12 @@
  * Give the archived public alerts of FEMA IPAWS whose area has a point
  */
 
-import { callFeed, ipawsAlert, IPAWS_ARCHIVE_OPERATION, IPAWS_ATTRIBUTION } from "../../hazards.js";
+import { DEFAULT_ARCHIVE_DAYS, DEFAULT_ARCHIVE_TIMEOUT_MS, DEFAULT_LIMIT } from "../../defaults.js";
+import { callFeedRows, ipawsAlert, IPAWS_ARCHIVE_OPERATION, IPAWS_ATTRIBUTION } from "../../hazards.js";
 import type { MapDataContext } from "../../polite.js";
 import type { GeoArchivedAlertsInput, GeoArchivedAlertsOutput } from "../../types.js";
 
-// The archive holds some million rows, and a query on an area takes longer than a query of a live feed
-const DEFAULT_TIMEOUT_MS = 60_000;
-const DEFAULT_RANGE_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** This function gives a coordinate with at most 4 decimals, about 11 metres. */
 const rounded = (degrees: number): number => Math.round(degrees * 10_000) / 10_000;
@@ -24,11 +23,11 @@ const rounded = (degrees: number): number => Math.round(degrees * 10_000) / 10_0
  * @throws RangeError when `since` is after `until`.
  */
 export async function geoArchivedAlerts(input: GeoArchivedAlertsInput, context: MapDataContext): Promise<GeoArchivedAlertsOutput> {
-  const limit = input.limit ?? 50;
+  const limit = input.limit ?? DEFAULT_LIMIT;
   const until = input.until === undefined ? context.pace.now() : Date.parse(input.until);
-  const since = input.since === undefined ? until - DEFAULT_RANGE_MS : Date.parse(input.since);
+  const since = input.since === undefined ? until - DEFAULT_ARCHIVE_DAYS * DAY_MS : Date.parse(input.since);
   if (since > until) throw new RangeError("The time since is after the time until");
-  const answer = await callFeed(
+  const { rows: alerts, skipped } = await callFeedRows(
     IPAWS_ARCHIVE_OPERATION,
     {
       point: `${rounded(input.lon)} ${rounded(input.lat)}`,
@@ -37,9 +36,15 @@ export async function geoArchivedAlerts(input: GeoArchivedAlertsInput, context: 
       status: input.status ?? "Actual",
       limit,
     },
-    { source: "OpenFEMA", userAgent: input.userAgent, timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS },
+    { source: "OpenFEMA", userAgent: input.userAgent, timeoutMs: input.timeoutMs ?? DEFAULT_ARCHIVE_TIMEOUT_MS },
     context,
+    "alerts",
+    ipawsAlert,
   );
-  const alerts = (answer["alerts"] as unknown[]).map(ipawsAlert);
-  return { alerts, limitReached: alerts.length >= limit, attribution: IPAWS_ATTRIBUTION };
+  return {
+    alerts: [...alerts],
+    limitReached: alerts.length + skipped.length >= limit,
+    attribution: IPAWS_ATTRIBUTION,
+    ...(skipped.length === 0 ? {} : { skipped: [...skipped] }),
+  };
 }

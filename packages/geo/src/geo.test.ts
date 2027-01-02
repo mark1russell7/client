@@ -1,17 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { testPace } from "../test/support.js";
 import { InvocationError, ProcedureRegistry, createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { drivingRoute, geocode, type FetchJson } from "./geo.js";
 import { createGeoModule, geoModule } from "./module.js";
 import { createGeoProcedures } from "./procedures.js";
-
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
 
 // The procedures send with the global fetch of the time of the call, so each test stubs it
 const registry = new ProcedureRegistry();
@@ -61,13 +53,15 @@ describe("geo.route", () => {
     const fetchMock = vi.fn(async (_url: string) => Response.json({ code: "Ok", routes: [{ distance: 12_345, duration: 1_234 }] }));
     vi.stubGlobal("fetch", fetchMock);
     const result = await call(["geo", "route"], { from: { lat: 1, lon: 2 }, to: { lat: 3, lon: 4 } });
-    expect(result).toEqual({ km: 12.3, minutes: 21 });
+    expect(result).toEqual({ km: 12.3, minutes: 21, meters: 12_345, seconds: 1_234 });
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/route/v1/driving/2,1;4,3?overview=false");
   });
 
   it("refuses a point off the map, and reports no route", async () => {
-    await expect(call(["geo", "route"], { from: { lat: 91, lon: 0 }, to: { lat: 0, lon: 0 } })).rejects.toThrow();
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code: "NoRoute" })));
+    const fetchMock = vi.fn(async () => Response.json({ code: "NoRoute" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(call(["geo", "route"], { from: { lat: 91, lon: 0 }, to: { lat: 0, lon: 0 } })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(fetchMock).not.toHaveBeenCalled();
     await expect(call(["geo", "route"], { from: { lat: 0, lon: 0 }, to: { lat: 1, lon: 1 } })).rejects.toThrow(/no route \(NoRoute\)/);
   });
 });
@@ -93,7 +87,7 @@ describe("the fetch option", () => {
         : { ok: true, status: 200, json: async () => ({ code: "Ok", routes: [{ distance: 2_000, duration: 120 }] }) };
     };
     expect(await geocode("x", { userAgent: "my-app/1.0", timeoutMs: 1_000, fetch: fetchJson })).toEqual({ lat: 1.5, lon: 2.5, displayName: "Made-up Place" });
-    expect(await drivingRoute({ lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { timeoutMs: 1_000, fetch: fetchJson })).toEqual({ km: 2, minutes: 2 });
+    expect(await drivingRoute({ lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { timeoutMs: 1_000, fetch: fetchJson })).toEqual({ km: 2, minutes: 2, meters: 2_000, seconds: 120 });
     expect(urls).toHaveLength(2);
   });
 
@@ -131,7 +125,7 @@ describe("the answers of the services", () => {
       urls.push(url);
       return { ok: true, status: 200, json: async () => ({ code: "Ok", routes: [{ distance: 2_000, duration: 120, geometry }] }) };
     };
-    expect(await drivingRoute({ lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { timeoutMs: 1_000, fetch: fetchJson })).toEqual({ km: 2, minutes: 2 });
+    expect(await drivingRoute({ lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { timeoutMs: 1_000, fetch: fetchJson })).toEqual({ km: 2, minutes: 2, meters: 2_000, seconds: 120 });
     const full = await drivingRoute({ lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { timeoutMs: 1_000, fetch: fetchJson, line: "full" });
     expect(full.line).toEqual([{ lat: 0, lon: 0 }, { lat: 0.4, lon: 0.5 }, { lat: 1, lon: 1 }]);
     await drivingRoute({ lat: 0, lon: 0 }, { lat: 1, lon: 1 }, { timeoutMs: 1_000, fetch: fetchJson, line: "simplified" });
@@ -154,11 +148,19 @@ describe("the answers of the services", () => {
       new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
     const request = geocode("x", { userAgent: "my-app/1.0", timeoutMs: 60_000, signal: controller.signal, fetch: fetchJson });
     controller.abort(new Error("the caller stopped"));
-    await expect(request).rejects.toThrow(/Nominatim did not answer: the request failed/);
+    // The service has no fault, so the error is the reason of the caller
+    await expect(request).rejects.toThrow("the caller stopped");
+  });
+
+  it("names the service when the body is not JSON, and when a fetch rejects with no error object", async () => {
+    const html: FetchJson = async () => ({ ok: true, status: 200, json: async () => JSON.parse("<html>") as unknown });
+    await expect(geocode("x", { userAgent: "my-app/1.0", timeoutMs: 1_000, fetch: html })).rejects.toThrow("Nominatim gave a body that is not JSON");
+    const empty: FetchJson = async () => Promise.reject(null);
+    await expect(geocode("x", { userAgent: "my-app/1.0", timeoutMs: 1_000, fetch: empty })).rejects.toThrow("Nominatim did not answer: the request failed");
   });
 });
 
-// Audit pass 2 (O55): a host gives the module the fetch of its host policy
+// A host gives the module the fetch of its host policy, so a request cannot go to a private address
 describe("createGeoModule", () => {
   const refusal = new InvocationError("FORBIDDEN", "the host of the URL is not allowed: 127.0.0.1 is a loopback address", ["geo", "route"], "host-not-allowed");
 
@@ -171,7 +173,7 @@ describe("createGeoModule", () => {
     };
     const registry = createRegistry(createGeoModule({ fetch }));
     const output = await invokePath(["geo", "route"], { from: { lat: 0, lon: 0 }, to: { lat: 1, lon: 1 }, baseUrl: "https://osrm.example.org" }, { registry });
-    expect(await outputValue(output, ["geo", "route"])).toEqual({ km: 1, minutes: 1 });
+    expect(await outputValue(output, ["geo", "route"])).toMatchObject({ km: 1, minutes: 1 });
     expect(urls[0]).toMatch(/^https:\/\/osrm\.example\.org\/route\/v1\/driving\//);
     expect(createGeoModule()).toBe(geoModule);
   });

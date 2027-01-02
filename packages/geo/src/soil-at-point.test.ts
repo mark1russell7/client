@@ -2,9 +2,8 @@
  * The procedure geo.soilAtPoint: one POST that only reads, to Soil Data Access, at the pace of its host.
  */
 import { InvocationError, createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it, vi } from "vitest";
+import { recordingFetch, testPace } from "../test/support.js";
 import { createGeoModule } from "./module.js";
 import { fetchLikeOf, type GeoFetch } from "./polite.js";
 import { geoSoilAtPoint } from "./procedures/geo/soilAtPoint.js";
@@ -13,24 +12,6 @@ import { SOIL_DATA_ACCESS_HOST, SOIL_DATA_ACCESS_URL, SSURGO_ATTRIBUTION } from 
 const userAgent = "test-app/1.0 (test@example.org)";
 const columns = ["mukey", "muname", "compname", "comppct_r", "interphrc", "interphr", "slope_l", "slope_r", "slope_h", "drainagecl", "hydricrating"];
 const answer = { Table: [columns, ["1", "Made-up loam, 0 to 3 percent slopes", "Made-up", "80", "Somewhat limited", "0.5", "0", "2", "3", "Well drained", "No"]] };
-
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
-
-/** A fetch that records each request, and gives one answer. */
-function recordingFetch(body: unknown, status = 200) {
-  const requests: { url: string; method: string | undefined; body: string | undefined; headers: Record<string, string> }[] = [];
-  const fetch: GeoFetch = async (url, init) => {
-    requests.push({ url, method: init.method, body: init.body, headers: init.headers });
-    const text = typeof body === "string" ? body : JSON.stringify(body);
-    return { ok: status === 200, status, headers: { "content-type": "application/json" }, text: async () => text, json: async () => JSON.parse(text) as unknown };
-  };
-  return { fetch, requests };
-}
 
 describe("geo.soilAtPoint", () => {
   it("sends one POST with the query in its body to Soil Data Access, and gives the components", async () => {

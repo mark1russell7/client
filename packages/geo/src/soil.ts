@@ -4,7 +4,9 @@
  * The request builder and the extractor are pure functions.
  */
 
+import { isRecord } from "@mark1russell7/optional/read";
 import type { Exchange } from "polite-crawler/api";
+import { checkPoint, numberIn } from "./service.js";
 
 /** The host of Soil Data Access, for the `readOnlyPost` option of `createHostFetch()` of `@procedures/http`. */
 export const SOIL_DATA_ACCESS_HOST = "sdmdataaccess.sc.egov.usda.gov";
@@ -41,13 +43,6 @@ export interface SoilComponent {
   readonly hydric: string | null;
 }
 
-/** This function tells if a longitude and a latitude are on the map. */
-function checkPoint(lon: number, lat: number): void {
-  if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
-    throw new RangeError("The point is not on the map: give a longitude from -180 to 180 and a latitude from -90 to 90");
-  }
-}
-
 /**
  * This function gives the SQL query of the major components of the map unit at a point. The
  * point goes into the query only as two numbers with 6 decimals, so the query has no text from the caller.
@@ -55,7 +50,7 @@ function checkPoint(lon: number, lat: number): void {
  * @throws RangeError when the point is not on the map.
  */
 export function soilQuery(lon: number, lat: number): string {
-  checkPoint(lon, lat);
+  checkPoint(lat, lon);
   const wkt = `point(${lon.toFixed(6)} ${lat.toFixed(6)})`;
   return [
     "SELECT mu.mukey, mu.muname, c.compname, c.comppct_r, ci.interphrc, ci.interphr, c.slope_l, c.slope_r, c.slope_h, c.drainagecl, c.hydricrating",
@@ -63,7 +58,8 @@ export function soilQuery(lon: number, lat: number): string {
     "INNER JOIN mapunit mu ON mu.mukey = k.mukey",
     "INNER JOIN component c ON c.mukey = mu.mukey AND c.majcompflag = 'Yes'",
     `LEFT JOIN cointerp ci ON ci.cokey = c.cokey AND ci.mrulename = '${SEPTIC_RULE}' AND ci.ruledepth = 0`,
-    "ORDER BY c.comppct_r DESC",
+    // Two components can have the same percent: the key of the component makes the order the same each time
+    "ORDER BY c.comppct_r DESC, c.cokey",
   ].join(" ");
 }
 
@@ -85,9 +81,7 @@ const RATING_CLASSES: ReadonlySet<string> = new Set(["Not limited", "Somewhat li
 
 /** This function gives the number in a cell, or null when the cell is empty or not a number. */
 function numberOf(cell: unknown): number | null {
-  if (cell === null || cell === undefined || cell === "") return null;
-  const value = Number(cell);
-  return Number.isFinite(value) ? value : null;
+  return numberIn(cell) ?? null;
 }
 
 /** This function gives the text of a cell, or null when the cell is empty. */
@@ -97,15 +91,16 @@ function textOf(cell: unknown): string | null {
 
 /**
  * This function gives the major components of the map unit at the point, from the answer of
- * `soilExchange`. An empty list tells that the survey has no map unit at the point.
+ * `soilExchange`. An empty list tells that the query found no major component: the survey has no map unit at the
+ * point, or the map unit has no major component. The answer does not tell which of the two is true.
  *
- * @throws Error when the answer is not a table of Soil Data Access, or when a column is absent.
+ * @throws Error when the answer is not a table of Soil Data Access, when a column is absent, or when a row has too few or too many cells.
  */
 export function soilComponents(answer: unknown): SoilComponent[] {
-  if (typeof answer !== "object" || answer === null || Array.isArray(answer)) throw new Error("The answer of Soil Data Access is not an object");
-  const table = (answer as Record<string, unknown>)["Table"];
-  // Soil Data Access gives `{}` when the query has no rows
-  if (table === undefined) return [];
+  if (!isRecord(answer)) throw new Error("The answer of Soil Data Access is not an object");
+  const table = answer["Table"];
+  // Soil Data Access gives `{}` when the query has no rows. An object with a different member is an error
+  if (Object.keys(answer).length === 0) return [];
   if (!Array.isArray(table) || table.length === 0 || !Array.isArray(table[0])) throw new Error("The answer of Soil Data Access has no table with column names");
   const names = (table[0] as unknown[]).map(String);
   const column = (name: string): number => {
@@ -116,6 +111,7 @@ export function soilComponents(answer: unknown): SoilComponent[] {
   const at = Object.fromEntries(["mukey", "muname", "compname", "comppct_r", "interphrc", "interphr", "slope_l", "slope_r", "slope_h", "drainagecl", "hydricrating"].map((name) => [name, column(name)]));
   return table.slice(1).map((row): SoilComponent => {
     if (!Array.isArray(row)) throw new Error("The answer of Soil Data Access has a row that is not a list");
+    if (row.length !== names.length) throw new Error(`The answer of Soil Data Access has a row with ${row.length} cells for ${names.length} columns`);
     const cell = (name: string): unknown => row[at[name]!];
     const rating = textOf(cell("interphrc"));
     return {

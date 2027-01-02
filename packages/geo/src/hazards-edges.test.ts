@@ -5,10 +5,9 @@
 import { SpanStatusCode } from "@opentelemetry/api";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { earthquakeAnswer, nwsAnswer } from "../test/fixtures/hazards.js";
+import { testPace } from "../test/support.js";
 import { callFeed, HazardFeedError, nwsAlert, NWS_ALERTS_OPERATION, usgsEarthquake } from "./hazards.js";
 import { createGeoModule } from "./module.js";
 import type { GeoProceduresOptions } from "./procedures.js";
@@ -16,13 +15,6 @@ import type { GeoFetch } from "./polite.js";
 
 const userAgent = "test-app/1.0 (test@example.org)";
 const topeka = { lat: 39.0473, lon: -95.6752, userAgent };
-
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
 
 const answer = (body: unknown, status = 200) => ({
   ok: status === 200,
@@ -118,6 +110,17 @@ describe("a call of a feed", () => {
     }
   });
 
+  it.each([
+    [200, "server", false],
+    [400, "refused", false],
+    [403, "auth", false],
+    [429, "rate-limited", true],
+    [500, "server", true],
+  ])("gives a failure with the status %i the code of its kind %s, and tells if it can pass: %s", (status, kind, retryable) => {
+    const error = new HazardFeedError("NWS API", kind as HazardFeedError["kind"], status, "a reason");
+    expect(error).toMatchObject({ code: `FEED_${kind.replace("-", "_").toUpperCase()}`, retryable, status });
+  });
+
   it("records the name of an error that is not a failure of the service", async () => {
     const capture = captureTelemetry();
     const unregister = capture.register();
@@ -128,7 +131,7 @@ describe("a call of a feed", () => {
       await expect(call("weatherAlerts", topeka, { fetch, pace: testPace() })).rejects.toThrow();
       const span = (await capture.spans()).find((each) => each.name === "GET /alerts/active");
       expect(span?.status.code).toBe(SpanStatusCode.ERROR);
-      expect(span?.attributes["error.type"]).toEqual(expect.any(String));
+      expect(span?.attributes["error.type"]).toBe("ApiError");
     } finally {
       unregister();
       await capture.shutdown();

@@ -11,6 +11,7 @@
 import { isRecord } from "@mark1russell7/optional/read";
 import type { Exchange, Reply } from "polite-crawler/api";
 import { OSRM_URL, type Point } from "./geo.js";
+import { checkPoint, osrmBody, serviceUrl } from "./service.js";
 
 /** The copyright text of the road data of the public OSRM server: OpenStreetMap, under the ODbL. A map or a list of the results shows it. */
 export const OSRM_ATTRIBUTION = "Routes © OpenStreetMap contributors (ODbL), OSRM";
@@ -90,19 +91,7 @@ export interface OsrmTripEnds {
 function checkPoints(points: readonly Point[], max: number): void {
   if (points.length < 2) throw new RangeError("Give 2 or more points");
   if (points.length > max) throw new RangeError(`Give at most ${max} points in one request`);
-  for (const [index, point] of points.entries()) {
-    const { lat, lon } = point;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-      throw new RangeError(`Point ${index} is not on the map: the latitude is from -90 to 90 and the longitude from -180 to 180`);
-    }
-  }
-}
-
-/** This function gives a URL with no slash at its end. It uses a loop, not a regular expression, so its time is linear in the length. */
-function withoutTrailingSlashes(url: string): string {
-  let end = url.length;
-  while (end > 0 && url[end - 1] === "/") end--;
-  return url.slice(0, end);
+  for (const [index, point] of points.entries()) checkPoint(point.lat, point.lon, `Point ${index}`);
 }
 
 /** This function gives the path part of the points: `lon,lat;lon,lat`, with 6 decimals (about 0.1 m). */
@@ -113,7 +102,7 @@ function coordinates(points: readonly Point[]): string {
 /** This function gives a GET exchange of OSRM. */
 function osrmExchange(service: "table" | "trip", points: readonly Point[], query: string, options: OsrmRequestOptions): Exchange {
   const profile = options.profile ?? "driving";
-  const url = `${withoutTrailingSlashes(options.baseUrl ?? OSRM_URL)}/${service}/v1/${profile}/${coordinates(points)}?${query}`;
+  const url = serviceUrl(options.baseUrl ?? OSRM_URL, `${service}/v1/${profile}/${coordinates(points)}?${query}`);
   return { method: "GET", url, headers: { accept: "application/json", "user-agent": options.userAgent }, body: null };
 }
 
@@ -151,13 +140,7 @@ export function osrmTripExchange(points: readonly Point[], options: OsrmRequestO
  * @throws Error when the status is not 200 or 400, when the body is not JSON, or when the code is not `Ok`.
  */
 export function osrmAnswer(reply: Reply): Record<string, unknown> {
-  if (reply.status !== 200 && reply.status !== 400) throw new Error(`OSRM gave HTTP ${reply.status}`);
-  let body: unknown;
-  try {
-    body = JSON.parse(reply.body) as unknown;
-  } catch (error) {
-    throw new Error(`OSRM gave HTTP ${reply.status} with a body that is not JSON`, { cause: error });
-  }
+  const body = osrmBody(reply);
   if (!isRecord(body)) throw new Error("OSRM gave a body that is not an object");
   if (body["code"] !== "Ok") {
     const code = typeof body["code"] === "string" ? body["code"] : "no code";
@@ -179,9 +162,11 @@ function readSnaps(value: unknown, count: number): { snaps: OsrmSnap[]; records:
     if (!Array.isArray(location) || typeof location[0] !== "number" || typeof location[1] !== "number" || !Number.isFinite(location[0]) || !Number.isFinite(location[1])) {
       throw new Error(`Waypoint ${index} of OSRM has no location`);
     }
+    // A missing distance is not 0: 0 tells that the point is on a road
+    if (typeof distance !== "number" || !Number.isFinite(distance)) throw new Error(`Waypoint ${index} of OSRM has no distance to the road`);
     snaps.push({
       point: { lat: location[1], lon: location[0] },
-      meters: typeof distance === "number" && Number.isFinite(distance) ? distance : 0,
+      meters: distance,
       road: typeof waypoint["name"] === "string" ? waypoint["name"] : "",
     });
     records.push(waypoint);
@@ -227,6 +212,7 @@ export function osrmTrip(reply: Reply, count: number, roundtrip: boolean): OsrmT
   const order: (number | undefined)[] = new Array<number | undefined>(count).fill(undefined);
   for (const [input, waypoint] of records.entries()) {
     const position = waypoint["waypoint_index"];
+    if (waypoint["trips_index"] === undefined) throw new Error(`Waypoint ${input} of OSRM has no trips_index`);
     if (waypoint["trips_index"] !== 0) throw new Error("OSRM gave more than one trip: a point has no route to the others");
     if (typeof position !== "number" || !Number.isInteger(position) || position < 0 || position >= count || order[position] !== undefined) {
       throw new Error(`Waypoint ${input} of OSRM has no valid place in the trip`);
@@ -234,6 +220,9 @@ export function osrmTrip(reply: Reply, count: number, roundtrip: boolean): OsrmT
     order[position] = input;
   }
   const visits = order as number[];
+  // The request fixes the start, and the end of a trip that is not a round trip
+  if (visits[0] !== 0) throw new Error(`OSRM gave a trip that starts at point ${visits[0]}, not at the first point`);
+  if (!roundtrip && visits[count - 1] !== count - 1) throw new Error(`OSRM gave a trip that ends at point ${visits[count - 1]}, not at the last point`);
   const trips = body["trips"];
   const trip = Array.isArray(trips) && trips.length === 1 ? (trips[0] as unknown) : undefined;
   if (!isRecord(trip) || !Array.isArray(trip["legs"])) throw new Error("OSRM gave no trip with legs");

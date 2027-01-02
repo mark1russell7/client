@@ -1,4 +1,6 @@
-import { ringWinding, type Polygon, type Position } from "@mark1russell7/geo";
+import { locatePoint, ringWinding, type MultiPolygon, type Polygon, type Position } from "@mark1russell7/geo";
+import { seedOf } from "@mark1russell7/rigor-generators";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   MAX_URL_LENGTH,
@@ -45,6 +47,11 @@ describe("overpassQuery", () => {
     expect(query).toContain('way["highway"](');
     expect(query).toContain('relation["highway"](');
     expect(query).not.toContain("nwr");
+  });
+
+  it("refuses an empty list of values or of kinds, so a selector does not become wider", () => {
+    expect(() => overpassQuery(box, [{ key: "amenity", values: [] }])).toThrow(/"amenity" has an empty list/);
+    expect(() => overpassQuery(box, [{ key: "amenity", kinds: [] }])).toThrow(RangeError);
   });
 
   it("escapes a quote and a backslash in a key or a value", () => {
@@ -114,6 +121,49 @@ describe("joinRings", () => {
     const { rings, open } = joinRings([[[0, 0], [1, 0]], [[1, 0], [1, 1]], [[1, 1], [0, 0]]]);
     expect(rings).toEqual([[[0, 0], [1, 0], [1, 1], [0, 0]]]);
     expect(open).toBe(0);
+  });
+
+  it("gives two rings for two rings that touch at one point", () => {
+    // The lines meet four at a time at 0, 0. The second line of the input leaves the first ring.
+    const lines: Position[][] = [[[1, 1], [0, 0]], [[0, 0], [-1, -1]], [[-1, -1], [-1, 0], [0, 0]], [[0, 0], [1, 0], [1, 1]]];
+    const { rings, open } = joinRings(lines);
+    expect(open).toBe(0);
+    expect(rings.map((ring) => ring.length).sort()).toEqual([4, 4]);
+    for (const ring of rings) expect(new Set(ring.slice(1).map(String)).size).toBe(ring.length - 1);
+  });
+
+  it("joins 40 000 lines of one ring in random order (a quadratic join goes past the time limit of the test)", () => {
+    const count = 40_000;
+    const at = (index: number): Position => [Math.cos((index / count) * 2 * Math.PI), Math.sin((index / count) * 2 * Math.PI)];
+    // 7919 has no common factor with the count, so each line comes one time
+    const lines = Array.from({ length: count }, (_, index) => (index * 7919) % count).map((index): Position[] => [at(index), at((index + 1) % count)]);
+    const { rings, open } = joinRings(lines);
+    expect([rings.length, open, rings[0]?.length]).toEqual([1, 0, count + 1]);
+  });
+
+  it("gives back each ring that a cut divides into lines, in any order and direction of the lines", () => {
+    const ringOf = (at: number, size: number): Position[] =>
+      Array.from({ length: size + 1 }, (_, step): Position => [10 * at + (step % size === 0 ? 1 : Math.cos((2 * Math.PI * step) / size)), step % size === 0 ? 0 : Math.sin((2 * Math.PI * step) / size)]);
+    const cut = fc.record({ size: fc.integer({ min: 3, max: 12 }), parts: fc.integer({ min: 1, max: 4 }), flips: fc.array(fc.boolean(), { minLength: 4, maxLength: 4 }) });
+    fc.assert(
+      fc.property(fc.array(cut, { minLength: 1, maxLength: 5 }), fc.integer({ min: 0, max: 1000 }), (cuts, turn) => {
+        const expected = cuts.map(({ size }, at) => ringOf(at, size));
+        const lines = cuts.flatMap(({ size, parts, flips }, at) => {
+          const ring = ringOf(at, size);
+          const step = Math.ceil(size / parts);
+          return Array.from({ length: Math.ceil(size / step) }, (_, part) => {
+            const line = ring.slice(part * step, part * step + step + 1);
+            return flips[part] === true ? line.reverse() : line;
+          });
+        });
+        const shift = turn % lines.length;
+        const { rings, open } = joinRings([...lines.slice(shift), ...lines.slice(0, shift)]);
+        const keys = (ring: readonly Position[]): string => [...new Set(ring.map(String))].sort().join(" ");
+        expect(open).toBe(0);
+        expect(rings.map(keys).sort()).toEqual(expected.map(keys).sort());
+      }),
+      { numRuns: 200, seed: seedOf("geo-join-rings") }
+    );
   });
 });
 
@@ -187,6 +237,27 @@ describe("osmFeatures", () => {
     expect(result.collection.features.map((feature) => feature.geometry.type)).toEqual(["MultiPolygon", "MultiLineString"]);
   });
 
+  it("puts an inner ring that touches the border of a second outer ring in its own outer ring", () => {
+    const ring = (west: number, south: number, size: number) => [point(west, south), point(west + size, south), point(west + size, south + size), point(west, south + size), point(west, south)];
+    const members = [
+      { type: "way", role: "outer", geometry: ring(0, 0, 0.02) },
+      { type: "way", role: "outer", geometry: ring(0.02, 0, 0.02) },
+      // The first point of the inner ring is on the line that the two outer rings share
+      { type: "way", role: "inner", geometry: ring(0.02, 0.005, 0.01) },
+    ];
+    const [area] = osmFeatures(answer([{ type: "relation", id: 1, tags: { type: "multipolygon", natural: "water" }, members }])).collection.features;
+    const geometry = area?.geometry as MultiPolygon;
+    expect(geometry.coordinates.map((polygon) => [polygon[0]![0]![0], polygon.length])).toEqual([[0, 1], [0.02, 2]]);
+    expect(locatePoint({ lat: 0.01, lon: 0.025 }, geometry)).toBe("outside");
+  });
+
+  it("reads a tag with the name of a member of each object", () => {
+    for (const key of ["constructor", "toString", "hasOwnProperty"]) {
+      expect(isOsmArea({ [key]: "yes" })).toBe(false);
+      expect(osmFeatures(answer([{ type: "way", id: 1, geometry: square, tags: { [key]: "yes" } }])).collection.features[0]?.geometry.type).toBe("LineString");
+    }
+  });
+
   it("puts each element with no geometry in skipped, with its reason", () => {
     const result = osmFeatures(
       answer([
@@ -212,6 +283,12 @@ describe("osmFeatures", () => {
     expect(() => osmFeatures(answer([], { remark: 'runtime error: Query timed out in "query" at line 1 after 60 seconds.' }))).toThrow(/Overpass stopped the query/);
   });
 
+  it("skips a node out of the map, for example with the latitude 91", () => {
+    const result = osmFeatures(answer([{ type: "node", id: 1, lat: 91, lon: 0, tags: { amenity: "shelter" } }, { type: "node", id: 2, lat: 0, lon: 181, tags: { amenity: "shelter" } }]));
+    expect(result.collection.features).toEqual([]);
+    expect(result.skipped.map(({ id, reason }) => [id, reason])).toEqual([["node/1", "it has no coordinates on the map"], ["node/2", "it has no coordinates on the map"]]);
+  });
+
   it("skips an element with no geometry, and tells the reason", () => {
     const line = [point(0, 0), point(0.001, 0)];
     const result = osmFeatures(
@@ -229,6 +306,7 @@ describe("osmFeatures", () => {
       ["relation/14", "MultiLineString"],
     ]);
     expect(result.skipped).toEqual([
+      { id: "element/0", reason: "it is not an element: the answer has a different value there" },
       { id: "way/10", reason: "it has no complete geometry (use out geom)" },
       { id: "way/11", reason: "it has no complete geometry (use out geom)" },
       { id: "relation/12", reason: "the feature is not complete: a member way has no geometry" },

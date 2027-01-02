@@ -4,11 +4,10 @@
  * Give the earthquakes around a point from the catalog of the U.S. Geological Survey
  */
 
-import { callFeed, usgsEarthquake, USGS_ATTRIBUTION, USGS_EARTHQUAKES_OPERATION } from "../../hazards.js";
+import { DEFAULT_EARTHQUAKE_RADIUS_KM, DEFAULT_LIMIT, DEFAULT_MIN_MAGNITUDE, DEFAULT_SHORT_TIMEOUT_MS } from "../../defaults.js";
+import { callFeedRows, usgsEarthquake, USGS_ATTRIBUTION, USGS_EARTHQUAKES_OPERATION } from "../../hazards.js";
 import type { MapDataContext } from "../../polite.js";
 import type { GeoEarthquakesInput, GeoEarthquakesOutput } from "../../types.js";
-
-const DEFAULT_TIMEOUT_MS = 20_000;
 
 /**
  * This function gives the earthquakes around a point, newest first. With no `since`, the service
@@ -17,20 +16,26 @@ const DEFAULT_TIMEOUT_MS = 20_000;
  * @throws HazardFeedError when the service gives a failure.
  */
 export async function geoEarthquakes(input: GeoEarthquakesInput, context: MapDataContext): Promise<GeoEarthquakesOutput> {
-  const limit = input.limit ?? 50;
-  const answer = await callFeed(
+  const limit = input.limit ?? DEFAULT_LIMIT;
+  const { rows: earthquakes, skipped } = await callFeedRows(
     USGS_EARTHQUAKES_OPERATION,
     {
       lat: input.lat,
       lon: input.lon,
-      radiusKm: input.radiusKm ?? 500,
-      minMagnitude: input.minMagnitude ?? 2.5,
+      radiusKm: input.radiusKm ?? DEFAULT_EARTHQUAKE_RADIUS_KM,
+      minMagnitude: input.minMagnitude ?? DEFAULT_MIN_MAGNITUDE,
       limit,
       ...(input.since === undefined ? {} : { since: input.since }),
     },
-    { source: "USGS earthquakes", userAgent: input.userAgent, timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS },
+    { source: "USGS earthquakes", userAgent: input.userAgent, timeoutMs: input.timeoutMs ?? DEFAULT_SHORT_TIMEOUT_MS },
     context,
+    "features",
+    usgsEarthquake,
   );
-  const earthquakes = (answer["features"] as unknown[]).map(usgsEarthquake);
-  return { earthquakes, limitReached: earthquakes.length >= limit, attribution: USGS_ATTRIBUTION };
+  return {
+    earthquakes: [...earthquakes],
+    limitReached: earthquakes.length + skipped.length >= limit,
+    attribution: USGS_ATTRIBUTION,
+    ...(skipped.length === 0 ? {} : { skipped: [...skipped] }),
+  };
 }

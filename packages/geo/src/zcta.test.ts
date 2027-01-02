@@ -1,3 +1,5 @@
+import { seedOf } from "@mark1russell7/rigor-generators";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FIRST_ZCTA_GAZETTEER_YEAR, parseZctaGazetteer, zctaGazetteerUrl, zctaIndex, zip5, zipCenter } from "./zcta.js";
 
@@ -54,8 +56,8 @@ describe("parseZctaGazetteer", () => {
     expect(() => parseZctaGazetteer(file(["00011\t1\t0\t0\t0\t0"]))).toThrow(/Line 2/);
   });
 
-  it("skips the empty lines and gives no record for a file with only a header", () => {
-    expect(parseZctaGazetteer(`${HEADER}\n\n   \n`)).toEqual([]);
+  it("skips the empty lines, and refuses a file with only a header: it is a cut download", () => {
+    expect(() => parseZctaGazetteer(`${HEADER}\n\n   \n`)).toThrow("The ZCTA Gazetteer file has no row");
     expect(parseZctaGazetteer(file(["", ROWS[1] as string, ""]))).toHaveLength(1);
   });
 });
@@ -64,6 +66,18 @@ describe("zip5", () => {
   it("gives the 5 digits of a ZIP code and of a ZIP+4 code", () => {
     expect(zip5("00011")).toBe("00011");
     expect(zip5(" 00011-1234 ")).toBe("00011");
+  });
+
+  it("gives the same 5 digits for each form of one ZIP code", () => {
+    const digits = (count: number) => fc.array(fc.integer({ min: 0, max: 9 }), { minLength: count, maxLength: count }).map((each) => each.join(""));
+    fc.assert(
+      fc.property(digits(5), digits(4), fc.constantFrom("", " ", "\t"), (five, four, space) => {
+        for (const form of [five, `${five}-${four}`, `${five}${four}`]) expect(zip5(`${space}${form}${space}`)).toBe(five);
+        expect(zip5(`${five}-${four}0`)).toBeUndefined();
+        expect(zip5(five.slice(1))).toBeUndefined();
+      }),
+      { seed: seedOf("geo-zip5") }
+    );
   });
 
   it("gives undefined for a text that is not a ZIP code", () => {

@@ -2,10 +2,9 @@
  * The procedure geo.solarAtPoint: one GET to the PVGIS API, at the pace of its host.
  */
 import { InvocationError, createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it, vi } from "vitest";
 import { pvgisAnswer, pvgisPlaneAnswer } from "../test/fixtures/pvgis.js";
+import { recordingFetch, testPace } from "../test/support.js";
 import { createGeoModule } from "./module.js";
 import type { GeoFetch } from "./polite.js";
 import { geoSolarAtPoint } from "./procedures/geo/solarAtPoint.js";
@@ -13,24 +12,6 @@ import { PVGIS_ATTRIBUTION, PVGIS_HOST } from "./solar.js";
 
 const userAgent = "test-app/1.0 (test@example.org)";
 const topeka = { lat: 39.05, lon: -95.68, userAgent };
-
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
-
-/** A fetch that records each request, and gives one answer. */
-function recordingFetch(body: unknown, status = 200) {
-  const requests: { url: string; method: string | undefined; headers: Record<string, string> }[] = [];
-  const fetch: GeoFetch = async (url, init) => {
-    requests.push({ url, method: init.method, headers: init.headers });
-    const text = typeof body === "string" ? body : JSON.stringify(body);
-    return { ok: status === 200, status, headers: { "content-type": "application/json" }, text: async () => text, json: async () => JSON.parse(text) as unknown };
-  };
-  return { fetch, requests };
-}
 
 describe("geo.solarAtPoint", () => {
   it("sends one GET of the point to PVGIS, and gives the rows, the means and the yearly total", async () => {

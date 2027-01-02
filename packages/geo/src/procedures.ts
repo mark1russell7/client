@@ -1,20 +1,18 @@
 /**
- * The procedures of `@procedures/geo`: `geo.geocode`, `geo.route`, `geo.osmFeatures`,
- * `geo.arcgisFeatures`, `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`,
- * `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`, `geo.distance`, `geo.geohash`,
- * `geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson` and `geo.lineReference`.
+ * The hand-written procedures of `@procedures/geo`: the functions of `src/procedures/geo` with their schemas and texts.
  *
  * The procedures that use the network send their requests with the `fetch` of the module. The default is
  * the global `fetch`, so the root stays safe for a browser. A Node host that takes calls from
  * others gives `createHostFetch()` of `@procedures/http` to `createGeoModule()`. Then the host
- * policy refuses a `baseUrl` on a loopback, private or link-local address (audit pass 2, O55).
+ * policy refuses a `baseUrl` on a loopback, private or link-local address.
  */
 
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
 import * as z from "zod";
 import type { Pace } from "polite-crawler/api";
 import type { GeocodeResult } from "./geo.js";
-import { geoPace, type GeoFetch } from "./polite.js";
+import { DEFAULT_SHORT_TIMEOUT_MS } from "./defaults.js";
+import { geoPace, type GeoFetch, type MapDataContext } from "./polite.js";
 import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
 import { geoDistance } from "./procedures/geo/distance.js";
@@ -33,59 +31,36 @@ import { geoPlaces } from "./procedures/geo/places.js";
 import { geoRoute } from "./procedures/geo/route.js";
 import { geoTable } from "./procedures/geo/table.js";
 import { geoTrip } from "./procedures/geo/trip.js";
+import { httpUrl, point, userAgent } from "./schemas.js";
 import {
   GeoPlacesInputSchema,
   GeoPlacesOutputSchema,
-  type GeoPlacesInput,
-  type GeoPlacesOutput,
   GeoTableInputSchema,
   GeoTableOutputSchema,
-  type GeoTableInput,
-  type GeoTableOutput,
   GeoTripInputSchema,
   GeoTripOutputSchema,
-  type GeoTripInput,
-  type GeoTripOutput,
   GeoAddressPointInputSchema,
   GeoAddressPointOutputSchema,
-  type GeoAddressPointInput,
-  type GeoAddressPointOutput,
   GeoArcgisFeaturesInputSchema,
   GeoArcgisFeaturesOutputSchema,
   GeoOgcFeaturesInputSchema,
   GeoOgcFeaturesOutputSchema,
   GeoOsmFeaturesInputSchema,
   GeoOsmFeaturesOutputSchema,
-  type GeoArcgisFeaturesInput,
-  type GeoArcgisFeaturesOutput,
-  type GeoOgcFeaturesInput,
-  type GeoOgcFeaturesOutput,
-  type GeoOsmFeaturesInput,
-  type GeoOsmFeaturesOutput,
   GeoDistanceInputSchema,
   GeoDistanceOutputSchema,
   GeoGeohashInputSchema,
   GeoGeohashOutputSchema,
   GeoSoilAtPointInputSchema,
   GeoSoilAtPointOutputSchema,
-  type GeoSoilAtPointInput,
-  type GeoSoilAtPointOutput,
   GeoSolarAtPointInputSchema,
   GeoWeatherAlertsInputSchema,
   GeoWeatherAlertsOutputSchema,
-  type GeoWeatherAlertsInput,
-  type GeoWeatherAlertsOutput,
   GeoEarthquakesInputSchema,
   GeoEarthquakesOutputSchema,
-  type GeoEarthquakesInput,
-  type GeoEarthquakesOutput,
   GeoArchivedAlertsInputSchema,
   GeoArchivedAlertsOutputSchema,
-  type GeoArchivedAlertsInput,
-  type GeoArchivedAlertsOutput,
   GeoSolarAtPointOutputSchema,
-  type GeoSolarAtPointInput,
-  type GeoSolarAtPointOutput,
   type GeoDistanceInput,
   type GeoDistanceOutput,
   type GeoGeohashInput,
@@ -102,22 +77,20 @@ import {
 
 const NETWORK_READ = { reads: ["network"], writes: [] };
 const PURE = { reads: [], writes: [] };
-const point = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
-const timeoutMs = z.number().int().positive().max(120_000).default(20_000).describe("The time limit, in milliseconds (default: 20000)");
+const timeoutMs = z.number().int().positive().max(120_000).default(DEFAULT_SHORT_TIMEOUT_MS).describe(`The time limit, in milliseconds (default: ${DEFAULT_SHORT_TIMEOUT_MS})`);
 
 /** The settings of the host for the procedures of this package. The procedure input cannot change them. */
 export interface GeoProceduresOptions {
   /**
    * The function that sends the requests of the procedures that use the network. The default is
    * the global `fetch`. A Node host gives `createHostFetch()` of `@procedures/http`. A
-   * `FetchJson` is sufficient for `geo.geocode` and `geo.route`: the transport reads the body with
-   * `json()` when the response has no `text()`. The map data procedures also read `text()` and the headers.
+   * `FetchJson` is sufficient for each procedure: the transport reads the body with `json()` when the response has
+   * no `text()`. With the headers of the response, the pace also obeys `Retry-After`.
    */
   readonly fetch?: GeoFetch | undefined;
   /**
-   * The pace of the procedures that use the network (`geo.geocode`, `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`,
-   * `geo.ogcFeatures`, `geo.soilAtPoint`, `geo.addressPoint`, `geo.solarAtPoint`, `geo.weatherAlerts`, `geo.earthquakes`, `geo.archivedAlerts`, `geo.places`, `geo.table`, `geo.trip`): one request in progress for each host, and a rest between two requests. The default is the pace of the process
-   * (`geoPace()`). Give the pace of your other API clients to share it.
+   * The pace of the procedures that use the network: one request in progress for each host, and a rest between
+   * two requests. The default is the pace of the process (`geoPace()`). Give the pace of your other API clients to share it.
    */
   readonly pace?: Pace | undefined;
 }
@@ -125,18 +98,36 @@ export interface GeoProceduresOptions {
 /** This function sends a request with the global `fetch` of the time of the call. */
 const globalFetch: GeoFetch = (url, init) => fetch(url, init);
 
+/** A builder of a procedure that uses the network, with the `fetch` and the pace of a host. Without them, it uses the defaults. */
+type NetworkProcedure = (fetch: GeoFetch | undefined, pace: Pace | undefined) => AnyProcedure;
+
+/** This function gives the builder of a procedure from its record: its name, its schemas, its text and the function that answers it. */
+const networkProcedure =
+  <I, O>(record: {
+    readonly name: string;
+    readonly input: z.ZodType<I>;
+    readonly output: z.ZodType<O>;
+    readonly description: string;
+    readonly run: (input: I, context: MapDataContext) => Promise<O>;
+  }): NetworkProcedure =>
+  (fetch, pace) =>
+    createProcedure()
+      .path(["geo", record.name])
+      .input(record.input)
+      .output(record.output)
+      .meta({ description: record.description, output: "json", effects: NETWORK_READ })
+      .handler(async (input: I, ctx?: ProcedureContext): Promise<O> => record.run(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal }))
+      .build();
+
 // =============================================================================
 // geo.geocode
 // =============================================================================
 
 const GeocodeInputSchema = z.object({
   query: z.string().min(1).describe("An address or a place name"),
-  userAgent: z
-    .string()
-    .min(3)
-    .describe("The User-Agent that names your application. The Nominatim policy requires it, and it limits each application by it."),
+  userAgent: userAgent.describe("The User-Agent that names your application. The Nominatim policy requires it, and it limits each application by it."),
   countryCodes: z.string().regex(/^[a-z]{2}(,[a-z]{2})*$/).optional().describe("Find only in these countries (ISO 3166-1 codes, for example us,ca)"),
-  baseUrl: z.url().optional().describe("Another Nominatim server (default: the public server)"),
+  baseUrl: httpUrl.optional().describe("Another Nominatim server (default: the public server)"),
   timeoutMs,
 });
 type GeocodeInput = z.infer<typeof GeocodeInputSchema>;
@@ -175,15 +166,17 @@ function geocodeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): 
 const RouteInputSchema = z.object({
   from: point.describe("The start"),
   to: point.describe("The destination"),
-  baseUrl: z.url().optional().describe("Another OSRM server (default: the public demonstration server)"),
+  baseUrl: httpUrl.optional().describe("Another OSRM server (default: the public demonstration server)"),
   line: z.enum(["full", "simplified"]).optional().describe("Also give the points of the route: each point of the road (full) or fewer points (simplified)"),
-  userAgent: z.string().min(3).optional().describe("The User-Agent that names your application (default: @procedures/geo). The policy of the public OSRM server asks for it."),
+  userAgent: userAgent.optional().describe("The User-Agent that names your application (default: @procedures/geo). The policy of the public OSRM server asks for it."),
   timeoutMs,
 });
 type RouteInput = z.infer<typeof RouteInputSchema>;
 const RouteOutputSchema = z.object({
-  km: z.number(),
-  minutes: z.number(),
+  km: z.number().describe("The distance, rounded to 0.1 km: a drive of less than 50 m gives 0"),
+  minutes: z.number().describe("The time of the drive, in whole minutes, 1 or more"),
+  meters: z.number().optional().describe("The distance in metres, without rounding"),
+  seconds: z.number().optional().describe("The time of the drive in seconds, without rounding"),
   line: z.array(z.object({ lat: z.number(), lon: z.number() })).optional(),
 });
 type RouteOutput = z.infer<typeof RouteOutputSchema>;
@@ -202,7 +195,8 @@ function routeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): An
       async (input: RouteInput, ctx?: ProcedureContext): Promise<RouteOutput> => {
         const route = await geoRoute(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
         // The output schema has a mutable array, so the line is a copy of the readonly line of the result.
-        return route.line ? { km: route.km, minutes: route.minutes, line: [...route.line] } : { km: route.km, minutes: route.minutes };
+        const { line, ...sums } = route;
+        return line === undefined ? sums : { ...sums, line: [...line] };
       }
     )
     .build();
@@ -212,215 +206,113 @@ function routeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): An
 // geo.osmFeatures, geo.arcgisFeatures and geo.ogcFeatures
 // =============================================================================
 
-function osmFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "osmFeatures"])
-    .input(GeoOsmFeaturesInputSchema)
-    .output(GeoOsmFeaturesOutputSchema)
-    .meta({
-      description: "Give the features of OpenStreetMap in a box as GeoJSON (the Overpass API), for example the shelters or the roads of a town",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoOsmFeaturesInput, ctx?: ProcedureContext): Promise<GeoOsmFeaturesOutput> =>
-        geoOsmFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const osmFeaturesProcedure: NetworkProcedure = networkProcedure({
+  name: "osmFeatures",
+  input: GeoOsmFeaturesInputSchema,
+  output: GeoOsmFeaturesOutputSchema,
+  description:
+    "Give the features of OpenStreetMap in a box as GeoJSON (the Overpass API), for example the shelters or the roads of a town",
+  run: geoOsmFeatures,
+});
 
-function arcgisFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "arcgisFeatures"])
-    .input(GeoArcgisFeaturesInputSchema)
-    .output(GeoArcgisFeaturesOutputSchema)
-    .meta({
-      description: "Give the features of an ArcGIS layer in a box as GeoJSON, for example the evacuation zones of an official map service",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoArcgisFeaturesInput, ctx?: ProcedureContext): Promise<GeoArcgisFeaturesOutput> =>
-        geoArcgisFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const arcgisFeaturesProcedure: NetworkProcedure = networkProcedure({
+  name: "arcgisFeatures",
+  input: GeoArcgisFeaturesInputSchema,
+  output: GeoArcgisFeaturesOutputSchema,
+  description:
+    "Give the features of an ArcGIS layer in a box as GeoJSON, for example the evacuation zones of an official map service",
+  run: geoArcgisFeatures,
+});
 
-function ogcFeaturesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "ogcFeatures"])
-    .input(GeoOgcFeaturesInputSchema)
-    .output(GeoOgcFeaturesOutputSchema)
-    .meta({
-      description: "Give the items of an OGC API Features collection in a box as GeoJSON, for example the streams or the springs of a hydrography service",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoOgcFeaturesInput, ctx?: ProcedureContext): Promise<GeoOgcFeaturesOutput> =>
-        geoOgcFeatures(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const ogcFeaturesProcedure: NetworkProcedure = networkProcedure({
+  name: "ogcFeatures",
+  input: GeoOgcFeaturesInputSchema,
+  output: GeoOgcFeaturesOutputSchema,
+  description:
+    "Give the items of an OGC API Features collection in a box as GeoJSON, for example the streams or the springs of a hydrography service",
+  run: geoOgcFeatures,
+});
 
-function soilAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "soilAtPoint"])
-    .input(GeoSoilAtPointInputSchema)
-    .output(GeoSoilAtPointOutputSchema)
-    .meta({
-      description:
-        "Give the soil at a point from USDA Soil Data Access (SSURGO): the major components of the map unit, with the septic rating, the slope, the drainage and the hydric rating",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoSoilAtPointInput, ctx?: ProcedureContext): Promise<GeoSoilAtPointOutput> =>
-        geoSoilAtPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const soilAtPointProcedure: NetworkProcedure = networkProcedure({
+  name: "soilAtPoint",
+  input: GeoSoilAtPointInputSchema,
+  output: GeoSoilAtPointOutputSchema,
+  description:
+    "Give the soil at a point from USDA Soil Data Access (SSURGO): the major components of the map unit, with the septic rating, the slope, the drainage and the hydric rating",
+  run: geoSoilAtPoint,
+});
 
-function addressPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "addressPoint"])
-    .input(GeoAddressPointInputSchema)
-    .output(GeoAddressPointOutputSchema)
-    .meta({
-      description:
-        "Find the point of a street address of the United States on its address range (the Census Geocoder). The point is on the street line, near the road, not in the lot",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoAddressPointInput, ctx?: ProcedureContext): Promise<GeoAddressPointOutput> =>
-        geoAddressPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const addressPointProcedure: NetworkProcedure = networkProcedure({
+  name: "addressPoint",
+  input: GeoAddressPointInputSchema,
+  output: GeoAddressPointOutputSchema,
+  description:
+    "Find the point of a street address of the United States on its address range (the Census Geocoder). The point is on the street line, near the road, not in the lot",
+  run: geoAddressPoint,
+});
 
-function placesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "places"])
-    .input(GeoPlacesInputSchema)
-    .output(GeoPlacesOutputSchema)
-    .meta({
-      description:
-        "Give the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap (the Overpass API): name, brand, address, opening hours and distance, for example each Pandora shop within 10 km",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoPlacesInput, ctx?: ProcedureContext): Promise<GeoPlacesOutput> =>
-        geoPlaces(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const placesProcedure: NetworkProcedure = networkProcedure({
+  name: "places",
+  input: GeoPlacesInputSchema,
+  output: GeoPlacesOutputSchema,
+  description:
+    "Give the places of a kind or a brand within a radius of a point, nearest first, from OpenStreetMap (the Overpass API): name, brand, address, opening hours and distance, for example each Pandora shop within 10 km",
+  run: geoPlaces,
+});
 
-function tableProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "table"])
-    .input(GeoTableInputSchema)
-    .output(GeoTableOutputSchema)
-    .meta({
-      description:
-        "Give the drive time and the distance between each pair of points in one request (the OSRM table service), for example the matrix of a trip of errands",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoTableInput, ctx?: ProcedureContext): Promise<GeoTableOutput> =>
-        geoTable(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const tableProcedure: NetworkProcedure = networkProcedure({
+  name: "table",
+  input: GeoTableInputSchema,
+  output: GeoTableOutputSchema,
+  description:
+    "Give the drive time and the distance between each pair of points in one request (the OSRM table service), for example the matrix of a trip of errands",
+  run: geoTable,
+});
 
-function tripProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "trip"])
-    .input(GeoTripInputSchema)
-    .output(GeoTripOutputSchema)
-    .meta({
-      description:
-        "Give the order of the points that makes the shortest drive from the first point (the OSRM trip service): a round trip, or a trip to a fixed end. It has no time windows",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoTripInput, ctx?: ProcedureContext): Promise<GeoTripOutput> =>
-        geoTrip(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const tripProcedure: NetworkProcedure = networkProcedure({
+  name: "trip",
+  input: GeoTripInputSchema,
+  output: GeoTripOutputSchema,
+  description:
+    "Give the order of the points that makes the shortest drive from the first point (the OSRM trip service): a round trip, or a trip to a fixed end. It has no time windows",
+  run: geoTrip,
+});
 
-function solarAtPointProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "solarAtPoint"])
-    .input(GeoSolarAtPointInputSchema)
-    .output(GeoSolarAtPointOutputSchema)
-    .meta({
-      description:
-        "Give the monthly solar irradiation at a point from PVGIS (kWh/m²): on a horizontal plane, on the optimal plane and on a plane at an angle, with the monthly means and the yearly total",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoSolarAtPointInput, ctx?: ProcedureContext): Promise<GeoSolarAtPointOutput> =>
-        geoSolarAtPoint(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const solarAtPointProcedure: NetworkProcedure = networkProcedure({
+  name: "solarAtPoint",
+  input: GeoSolarAtPointInputSchema,
+  output: GeoSolarAtPointOutputSchema,
+  description:
+    "Give the monthly solar irradiation at a point from PVGIS (kWh/m²): on a horizontal plane, on the optimal plane and on a plane at an angle, with the monthly means and the yearly total",
+  run: geoSolarAtPoint,
+});
 
-function weatherAlertsProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "weatherAlerts"])
-    .input(GeoWeatherAlertsInputSchema)
-    .output(GeoWeatherAlertsOutputSchema)
-    .meta({
-      description: "Give the active weather alerts of the US National Weather Service at a point",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoWeatherAlertsInput, ctx?: ProcedureContext): Promise<GeoWeatherAlertsOutput> =>
-        geoWeatherAlerts(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const weatherAlertsProcedure: NetworkProcedure = networkProcedure({
+  name: "weatherAlerts",
+  input: GeoWeatherAlertsInputSchema,
+  output: GeoWeatherAlertsOutputSchema,
+  description:
+    "Give the active weather alerts of the US National Weather Service at a point",
+  run: geoWeatherAlerts,
+});
 
-function earthquakesProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "earthquakes"])
-    .input(GeoEarthquakesInputSchema)
-    .output(GeoEarthquakesOutputSchema)
-    .meta({
-      description: "Give the earthquakes around a point from the U.S. Geological Survey, newest first",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoEarthquakesInput, ctx?: ProcedureContext): Promise<GeoEarthquakesOutput> =>
-        geoEarthquakes(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const earthquakesProcedure: NetworkProcedure = networkProcedure({
+  name: "earthquakes",
+  input: GeoEarthquakesInputSchema,
+  output: GeoEarthquakesOutputSchema,
+  description:
+    "Give the earthquakes around a point from the U.S. Geological Survey, newest first",
+  run: geoEarthquakes,
+});
 
-function archivedAlertsProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
-  return createProcedure()
-    .path(["geo", "archivedAlerts"])
-    .input(GeoArchivedAlertsInputSchema)
-    .output(GeoArchivedAlertsOutputSchema)
-    .meta({
-      description: "Give the archived public alerts of FEMA IPAWS whose area has a point, newest first",
-      output: "json",
-      effects: NETWORK_READ,
-    })
-    .handler(
-      async (input: GeoArchivedAlertsInput, ctx?: ProcedureContext): Promise<GeoArchivedAlertsOutput> =>
-        geoArchivedAlerts(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal })
-    )
-    .build();
-}
+const archivedAlertsProcedure: NetworkProcedure = networkProcedure({
+  name: "archivedAlerts",
+  input: GeoArchivedAlertsInputSchema,
+  output: GeoArchivedAlertsOutputSchema,
+  description:
+    "Give the archived public alerts of FEMA IPAWS whose area has a point, newest first",
+  run: geoArchivedAlerts,
+});
 
 export const geoWeatherAlertsProcedure: AnyProcedure = weatherAlertsProcedure(undefined, undefined);
 
@@ -458,7 +350,7 @@ export const geoTripProcedure: AnyProcedure = tripProcedure(undefined, undefined
  * The procedure `geo.distance`.
  *
  * @deprecated Use the generated procedure `geo.distanceKm` with `{ a, b, radiusKm: 6371 }`. It gives the same value.
- * The default radius of `geo.distanceKm` is 6371.0088 km. This procedure goes at a later MINOR of the client group.
+ * The default radius of `geo.distanceKm` is 6371.0088 km. This procedure goes in version 0.90.0.
  */
 export const geoDistanceProcedure: AnyProcedure = createProcedure()
   .path(["geo", "distance"])
@@ -548,23 +440,25 @@ const pureProcedures: readonly AnyProcedure[] = [
   geoLineReferenceProcedure,
 ];
 
-export const geoProcedures: AnyProcedure[] = [
-  geoGeocodeProcedure,
-  geoRouteProcedure,
-  geoOsmFeaturesProcedure,
-  geoArcgisFeaturesProcedure,
-  geoOgcFeaturesProcedure,
-  geoSoilAtPointProcedure,
-  geoAddressPointProcedure,
-  geoSolarAtPointProcedure,
-  geoWeatherAlertsProcedure,
-  geoEarthquakesProcedure,
-  geoArchivedAlertsProcedure,
-  geoPlacesProcedure,
-  geoTableProcedure,
-  geoTripProcedure,
-  ...pureProcedures,
+/** The procedures that use the network, each with its builder. A new procedure has its record above and one line here. */
+const networkProcedures: readonly (readonly [AnyProcedure, NetworkProcedure])[] = [
+  [geoGeocodeProcedure, geocodeProcedure],
+  [geoRouteProcedure, routeProcedure],
+  [geoOsmFeaturesProcedure, osmFeaturesProcedure],
+  [geoArcgisFeaturesProcedure, arcgisFeaturesProcedure],
+  [geoOgcFeaturesProcedure, ogcFeaturesProcedure],
+  [geoSoilAtPointProcedure, soilAtPointProcedure],
+  [geoAddressPointProcedure, addressPointProcedure],
+  [geoSolarAtPointProcedure, solarAtPointProcedure],
+  [geoWeatherAlertsProcedure, weatherAlertsProcedure],
+  [geoEarthquakesProcedure, earthquakesProcedure],
+  [geoArchivedAlertsProcedure, archivedAlertsProcedure],
+  [geoPlacesProcedure, placesProcedure],
+  [geoTableProcedure, tableProcedure],
+  [geoTripProcedure, tripProcedure],
 ];
+
+export const geoProcedures: AnyProcedure[] = [...networkProcedures.map(([procedure]) => procedure), ...pureProcedures];
 
 /**
  * This function gives the procedures of this package with the settings of the host. Without a
@@ -572,21 +466,5 @@ export const geoProcedures: AnyProcedure[] = [
  */
 export function createGeoProcedures(options: GeoProceduresOptions = {}): AnyProcedure[] {
   if (options.fetch === undefined && options.pace === undefined) return geoProcedures;
-  return [
-    geocodeProcedure(options.fetch, options.pace),
-    routeProcedure(options.fetch, options.pace),
-    osmFeaturesProcedure(options.fetch, options.pace),
-    arcgisFeaturesProcedure(options.fetch, options.pace),
-    ogcFeaturesProcedure(options.fetch, options.pace),
-    soilAtPointProcedure(options.fetch, options.pace),
-    addressPointProcedure(options.fetch, options.pace),
-    solarAtPointProcedure(options.fetch, options.pace),
-    weatherAlertsProcedure(options.fetch, options.pace),
-    earthquakesProcedure(options.fetch, options.pace),
-    archivedAlertsProcedure(options.fetch, options.pace),
-    placesProcedure(options.fetch, options.pace),
-    tableProcedure(options.fetch, options.pace),
-    tripProcedure(options.fetch, options.pace),
-    ...pureProcedures,
-  ];
+  return [...networkProcedures.map(([, build]) => build(options.fetch, options.pace)), ...pureProcedures];
 }

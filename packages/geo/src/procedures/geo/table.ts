@@ -4,11 +4,11 @@
  * Give the drive time and the distance between each pair of points, from the table service of OSRM
  */
 
+import { DEFAULT_TIMEOUT_MS } from "../../defaults.js";
 import { geoSend, type MapDataContext } from "../../polite.js";
 import { OSRM_ATTRIBUTION, osrmTable, osrmTableExchange } from "../../osrm.js";
+import { withoutPoints } from "../../service.js";
 import type { GeoTableInput, GeoTableOutput } from "../../types.js";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * This function gives the drive-time matrix of the points: the time in seconds and the distance in metres from each
@@ -24,6 +24,8 @@ export async function geoTable(input: GeoTableInput, context: MapDataContext): P
     what: `the drive-time matrix of ${input.points.length} points`,
     exchange,
     timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    givenHost: input.baseUrl !== undefined,
+    spanUrl: withoutPoints(exchange.url),
   });
   const table = osrmTable(reply, input.points.length);
   return {

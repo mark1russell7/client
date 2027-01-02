@@ -1,7 +1,7 @@
 import { InvocationError, createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler, realClock } from "polite-crawler/politeness";
+import { realClock } from "polite-crawler/politeness";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { scriptedFetch, testPace } from "../test/support.js";
 import { createGeoModule } from "./module.js";
 import { DEFAULT_ATTEMPTS, TRANSIENT_STATUSES, fetchLikeOf, geoPace, geoSend, type GeoFetch, type GeoFetchResponse } from "./polite.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
@@ -14,29 +14,6 @@ const box = { west: 0, south: 0, east: 0.01, north: 0.01 };
 const userAgent = "test-app/1.0 (test@example.org)";
 const layerUrl = "https://gis.example.org/arcgis/rest/services/Zones/FeatureServer/0";
 
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace & { readonly clock: { now: () => number } } {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now, clock };
-}
-
-/** A fetch that gives each answer of the list in sequence, with the headers as a record, as `createHostFetch()` does. */
-function scriptedFetch(answers: readonly { status?: number; body: unknown; headers?: Record<string, string> }[]) {
-  const urls: string[] = [];
-  const agents: (string | undefined)[] = [];
-  let next = 0;
-  const fetch: GeoFetch = async (url, init) => {
-    urls.push(url);
-    agents.push(init.headers["user-agent"]);
-    const answer = answers[Math.min(next++, answers.length - 1)]!;
-    const text = typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body);
-    const status = answer.status ?? 200;
-    return { ok: status === 200, status, headers: answer.headers ?? { "content-type": "application/json" }, text: async () => text, json: async () => JSON.parse(text) as unknown };
-  };
-  return { fetch, urls, agents };
-}
-
 const overpassAnswer = {
   osm3s: { timestamp_osm_base: "2026-01-01T00:00:00Z", copyright: "The data is from OpenStreetMap, ODbL 1.0." },
   elements: [{ type: "node", id: 1, lat: 0.001, lon: 0.002, tags: { amenity: "shelter" } }],
@@ -47,12 +24,12 @@ const page = (ids: number[], more: boolean) => ({ type: "FeatureCollection", fea
 
 describe("geo.osmFeatures", () => {
   it("sends one Overpass query with the User-Agent of the caller, and gives the features", async () => {
-    const { fetch, urls, agents } = scriptedFetch([{ body: overpassAnswer }]);
+    const { fetch, urls, requests } = scriptedFetch([{ body: overpassAnswer }]);
     const output = await geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity", values: ["shelter"] }], userAgent, baseUrl: "https://overpass.example.org/api/interpreter" }, { fetch, pace: testPace() });
     expect(urls).toHaveLength(1);
     expect(new URL(urls[0]!).host).toBe("overpass.example.org");
     expect(new URL(urls[0]!).searchParams.get("data")).toContain('nwr["amenity"="shelter"]');
-    expect(agents).toEqual([userAgent]);
+    expect(requests.map(({ headers }) => headers["user-agent"])).toEqual([userAgent]);
     expect(output.collection.features).toEqual([{ type: "Feature", id: "node/1", geometry: { type: "Point", coordinates: [0.002, 0.001] }, properties: { amenity: "shelter" } }]);
     expect(output.attribution).toBe("The data is from OpenStreetMap, ODbL 1.0.");
   });
@@ -60,10 +37,10 @@ describe("geo.osmFeatures", () => {
   it("sends the query again after a 429, when the pace ends the park of the host", async () => {
     const pace = testPace();
     const { fetch, urls } = scriptedFetch([{ status: 429, body: "busy", headers: { "retry-after": "120" } }, { body: overpassAnswer }]);
-    const before = pace.clock.now();
+    const before = pace.now();
     const output = await geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity" }], userAgent }, { fetch, pace });
     expect(urls).toHaveLength(2);
-    expect(pace.clock.now() - before).toBeGreaterThanOrEqual(120_000);
+    expect(pace.now() - before).toBeGreaterThanOrEqual(120_000);
     expect(output.collection.features).toHaveLength(1);
   });
 
@@ -75,6 +52,13 @@ describe("geo.osmFeatures", () => {
     const always = scriptedFetch([{ status: 504, body: "Gateway Timeout" }]);
     await expect(geoOsmFeatures(input, { fetch: always.fetch, pace: testPace() })).rejects.toThrow(/Overpass API gave 504/);
     expect(always.urls).toHaveLength(DEFAULT_ATTEMPTS);
+  });
+
+  it("gives the fetch a time limit with a margin over the time-out of the query", async () => {
+    const { fetch, requests } = scriptedFetch([{ body: overpassAnswer }]);
+    await geoOsmFeatures({ bbox: box, selectors: [{ key: "amenity" }], userAgent, timeoutSeconds: 60 }, { fetch, pace: testPace() });
+    expect(requests.map(({ timeoutMs }) => timeoutMs)).toEqual([90_000]);
+    expect(new URL(requests[0]!.url).searchParams.get("data")).toContain("[timeout:60]");
   });
 
   it("does not send the query again after an error that is not transient", async () => {
@@ -175,6 +159,43 @@ describe("geo.arcgisFeatures", () => {
     expect(output.collection.features).toEqual([noId, noId]);
   });
 
+  it("gives at most maxFeatures features, also when the layer gives more than the query asks for", async () => {
+    const { fetch } = scriptedFetch([{ body: page([1, 2, 3, 4], false) }]);
+    const output = await geoArcgisFeatures({ layerUrl, bbox: box, userAgent, maxFeatures: 2 }, { fetch, pace: testPace() });
+    expect(output.collection.features.map((item) => item.id)).toEqual([1, 2]);
+    expect(output).toMatchObject({ truncated: true, stopped: "the output has maxFeatures (2) features" });
+  });
+
+  it("keeps the features of the pages before a page that fails, and throws the error of the first page", async () => {
+    const later = scriptedFetch([{ body: page([1, 2], true) }, { status: 404, body: "gone" }]);
+    const output = await geoArcgisFeatures({ layerUrl, bbox: box, userAgent, pageSize: 2 }, { fetch: later.fetch, pace: testPace() });
+    expect(output.collection.features.map((item) => item.id)).toEqual([1, 2]);
+    expect(output).toMatchObject({ requests: 2, truncated: true, stopped: expect.stringMatching(/request 2 failed: .*404/) as string });
+    const first = scriptedFetch([{ status: 404, body: "gone" }]);
+    await expect(geoArcgisFeatures({ layerUrl, bbox: box, userAgent }, { fetch: first.fetch, pace: testPace() })).rejects.toThrow(/gave 404/);
+  });
+
+  it("gives the abort of the caller on a later page, not a part of the features", async () => {
+    const caller = new AbortController();
+    const pages = scriptedFetch([{ body: page([1, 2], true) }]);
+    const fetch: GeoFetch = async (url, init) => {
+      if (pages.urls.length === 1) caller.abort(new Error("the caller went away"));
+      init.signal?.throwIfAborted();
+      return pages.fetch(url, init);
+    };
+    await expect(geoArcgisFeatures({ layerUrl, bbox: box, userAgent, pageSize: 2 }, { fetch, pace: testPace(), signal: caller.signal })).rejects.toThrow("the caller went away");
+  });
+
+  it("does not stop the host for its other callers after a 401 or a 403 of one layer", async () => {
+    const pace = testPace();
+    for (const status of [401, 403]) {
+      const refused = scriptedFetch([{ status, body: "no" }]);
+      await expect(geoArcgisFeatures({ layerUrl, bbox: box, userAgent }, { fetch: refused.fetch, pace })).rejects.toThrow(new RegExp(`gave ${status}`));
+    }
+    const open = scriptedFetch([{ body: page([1], false) }]);
+    expect((await geoArcgisFeatures({ layerUrl, bbox: box, userAgent }, { fetch: open.fetch, pace })).collection.features).toHaveLength(1);
+  });
+
   it("gives the error of the layer", async () => {
     const { fetch } = scriptedFetch([{ body: { error: { code: 498, message: "Invalid token." } } }]);
     await expect(geoArcgisFeatures({ layerUrl, bbox: box, userAgent }, { fetch, pace: testPace() })).rejects.toThrow(/refused the query: 498 Invalid token/);
@@ -192,14 +213,14 @@ describe("geo.ogcFeatures", () => {
   });
 
   it("asks for the first page, follows each next link, and keeps each feature with an id one time", async () => {
-    const { fetch, urls, agents } = scriptedFetch([{ body: ogcPage([1, 2], "?offset=2&limit=2") }, { body: ogcPage([2, 3], null) }]);
+    const { fetch, urls, requests } = scriptedFetch([{ body: ogcPage([1, 2], "?offset=2&limit=2") }, { body: ogcPage([2, 3], null) }]);
     const output = await geoOgcFeatures({ itemsUrl, bbox: kansas, params: { site_type: "spring" }, properties: ["name"], userAgent, pageSize: 2 }, { fetch, pace: testPace() });
     expect(output.requests).toBe(2);
     expect(output.truncated).toBe(false);
     expect(output.collection.features.map((item) => item.id)).toEqual([1, 2, 3]);
     expect(Object.fromEntries(new URL(urls[0]!).searchParams)).toEqual({ site_type: "spring", bbox: "-97.4,38.8,-97.3,38.9", properties: "name", limit: "2" });
     expect(urls[1]).toBe(`${itemsUrl}?offset=2&limit=2`);
-    expect(agents).toEqual([userAgent, userAgent]);
+    expect(requests.map(({ headers }) => headers["user-agent"])).toEqual([userAgent, userAgent]);
   });
 
   it("stops at maxFeatures, and tells that the output is truncated", async () => {
@@ -219,15 +240,47 @@ describe("geo.ogcFeatures", () => {
     expect(await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch: loop.fetch, pace: testPace() })).toMatchObject({ requests: 2, truncated: true });
   });
 
-  it("refuses a next link to another origin", async () => {
+  it("stops at a next link to another origin, and sends nothing to it", async () => {
     const { fetch, urls } = scriptedFetch([{ body: ogcPage([1], "https://other.example.org/collections/springs/items?offset=1") }]);
-    await expect(geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch, pace: testPace() })).rejects.toThrow(/another origin: https:\/\/other.example.org/);
+    const output = await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch, pace: testPace() });
+    expect(output).toMatchObject({ requests: 1, truncated: true, stopped: expect.stringContaining("another origin: https://other.example.org") as string });
+    expect(output.collection.features).toHaveLength(1);
     expect(urls).toHaveLength(1);
+  });
+
+  it("does not follow a next link that it does not need, to another origin or to an empty page", async () => {
+    const { fetch, urls } = scriptedFetch([{ body: ogcPage([1, 2], "https://other.example.org/items?offset=2") }]);
+    const output = await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent, maxFeatures: 2 }, { fetch, pace: testPace() });
+    expect(output).toMatchObject({ requests: 1, truncated: true });
+    expect(output.collection.features).toHaveLength(2);
+    expect(urls).toHaveLength(1);
+  });
+
+  it("stops a server whose pages never end, with new links to the same features", async () => {
+    let asked = 0;
+    const fetch: GeoFetch = async () => {
+      asked += 1;
+      const body = ogcPage([1, 2], `${itemsUrl}?page=${asked}`);
+      return { ok: true, status: 200, headers: { "content-type": "application/json" }, text: async () => JSON.stringify(body), json: async () => body };
+    };
+    const output = await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch, pace: testPace() });
+    expect(output).toMatchObject({ requests: 2, truncated: true, stopped: expect.stringContaining("no new feature") as string });
+    expect(output.collection.features).toHaveLength(2);
+  });
+
+  it("stops at maxRequests, with the features of the pages that it read", async () => {
+    const { fetch, urls } = scriptedFetch([{ body: ogcPage([1], "?offset=1") }, { body: ogcPage([2], "?offset=2") }, { body: ogcPage([3], null) }]);
+    const output = await geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent, maxRequests: 2 }, { fetch, pace: testPace() });
+    expect(output).toMatchObject({ requests: 2, truncated: true, stopped: "the call sent maxRequests (2) requests" });
+    expect(output.collection.features).toHaveLength(2);
+    expect(urls).toHaveLength(2);
   });
 
   it("gives the exception of the server", async () => {
     const { fetch } = scriptedFetch([{ body: { code: "InvalidParameterValue", description: "The bbox is not valid" } }]);
     await expect(geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch, pace: testPace() })).rejects.toThrow(/refused the query: InvalidParameterValue/);
+    const withStatus = scriptedFetch([{ status: 400, body: { code: "InvalidParameterValue", description: "The bbox is not valid" } }]);
+    await expect(geoOgcFeatures({ itemsUrl, bbox: kansas, userAgent }, { fetch: withStatus.fetch, pace: testPace() })).rejects.toThrow(/gave 400.*The bbox is not valid/);
   });
 });
 

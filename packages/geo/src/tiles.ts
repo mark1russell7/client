@@ -58,10 +58,13 @@ export function isTile(tile: Tile, maxZoom = 19): boolean {
   return x >= 0 && y >= 0 && x < size && y < size;
 }
 
-/** This function fills `{z}`, `{x}` and `{y}` of a tile address. */
+/** This function fills `{z}`, `{x}` and `{y}` of a tile address, at each place where they occur. */
 export function tileUrl(template: string, tile: Tile): string {
-  return template.replace("{z}", () => String(tile.z)).replace("{x}", () => String(tile.x)).replace("{y}", () => String(tile.y));
+  return template.replaceAll("{z}", String(tile.z)).replaceAll("{x}", String(tile.x)).replaceAll("{y}", String(tile.y));
 }
+
+/** The reads and the requests in progress, by the file of the tile. */
+const inProgress = new Map<string, Promise<Uint8Array>>();
 
 /**
  * This function gives the bytes of a tile. It reads the kept file when there is one. Otherwise it
@@ -72,15 +75,38 @@ export function tileUrl(template: string, tile: Tile): string {
  *   Then the function keeps nothing.
  * - The file is written to a temporary name first, then renamed. A stop during the write never
  *   leaves a part of a tile.
+ * - Calls for the same tile at the same time share one request.
+ * - A kept tile has no end and the folder has no limit. The program that uses the folder deletes old files from it.
+ * - A folder that the process cannot read throws the error of the system. Else each view asks the server again.
  */
 export async function cachedTile(tile: Tile, options: CachedTileOptions): Promise<Uint8Array> {
   if (!isTile(tile, 30)) throw new RangeError(`cachedTile: ${JSON.stringify(tile)} is not a tile`);
   const file = join(options.dir, String(tile.z), String(tile.x), `${String(tile.y)}.${options.extension ?? "png"}`);
+  const asked = inProgress.get(file);
+  // Each caller gets its own copy, because it can change the bytes
+  if (asked !== undefined) return new Uint8Array(await asked);
+  // The read of the kept file is a part of the shared work. Else a slow read asks the server again after the end of a request.
+  const asking = keptTile(file).then((kept) => kept ?? tileOfServer(tile, file, options));
+  inProgress.set(file, asking);
+  try {
+    return await asking;
+  } finally {
+    inProgress.delete(file);
+  }
+}
+
+/** This function gives the bytes of a kept tile, or `undefined` when the folder does not have it. */
+async function keptTile(file: string): Promise<Uint8Array | undefined> {
   try {
     return new Uint8Array(await readFile(file));
-  } catch {
-    // Not kept yet: get it one time
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
   }
+}
+
+/** This function gets a tile from the server, keeps it in a file, and gives its bytes. */
+async function tileOfServer(tile: Tile, file: string, options: CachedTileOptions): Promise<Uint8Array> {
   const url = tileUrl(options.source ?? OSM_TILES, tile);
   const timeoutMs = options.timeoutMs ?? 20_000;
   const fetchBytes: FetchBytes = options.fetch ?? fetch;

@@ -4,11 +4,10 @@
  * Give the monthly solar radiation at a point, from the monthly radiation tool of PVGIS
  */
 
+import { DEFAULT_TIMEOUT_MS } from "../../defaults.js";
 import { answerJson, geoSend, type MapDataContext } from "../../polite.js";
 import { PVGIS_ATTRIBUTION, solarExchange, solarRadiation } from "../../solar.js";
 import type { GeoSolarAtPointInput, GeoSolarAtPointOutput } from "../../types.js";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * This function gives the monthly irradiation at a point, in kWh/m², on a horizontal plane and on the plane

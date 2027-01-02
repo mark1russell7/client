@@ -1,9 +1,8 @@
 /**
  * The procedures of @procedures/geo as data. Importing this file registers nothing.
  *
- * The module has two parts. The hand-written procedures call the network (`geo.geocode`,
- * `geo.route`, `geo.osmFeatures`, `geo.arcgisFeatures`, `geo.ogcFeatures`), keep an older form (`geo.distance`, `geo.geohash`), or give a JSON
- * form that the generator cannot make (`geo.parseLatLon`, `geo.parseGeometry`, `geo.parseGeoJson`, `geo.lineReference`). The generated procedures
+ * The module has two parts. The hand-written procedures of `src/procedures` call the network, keep an older form, or give a JSON
+ * form that the generator cannot make. The generated procedures
  * come from the types of `@mark1russell7/geo`: `node scripts/wraps.ts generate` writes
  * `src/manifest.ts` and `src/manifests`, so no generated procedure can drift from its function.
  */
@@ -54,7 +53,7 @@ export default geoModule;
 
 /**
  * This function gives the module with the settings of the host: the `fetch` of the procedures
- * that use the network, and the pace of the map data procedures. Without options, it gives `geoModule`. A Node host that takes calls from others
+ * that use the network, and their pace. Without options, it gives `geoModule`. A Node host that takes calls from others
  * gives `createHostFetch()` of `@procedures/http`, so the host policy examines each `baseUrl`.
  *
  * ```ts

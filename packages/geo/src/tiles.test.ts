@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -36,6 +36,7 @@ describe("isTile and tileUrl", () => {
 
   it("fills the address of a tile", () => {
     expect(tileUrl(OSM_TILES, { z: 12, x: 1205, y: 1539 })).toBe("https://tile.openstreetmap.org/12/1205/1539.png");
+    expect(tileUrl("https://tiles.example.com/{z}/{x}/{y}?tile={z}-{x}-{y}", { z: 3, x: 1, y: 2 })).toBe("https://tiles.example.com/3/1/2?tile=3-1-2");
   });
 });
 
@@ -50,6 +51,36 @@ describe("cachedTile", () => {
     expect(tiles.asked).toEqual([{ url: "https://tile.openstreetmap.org/5/9/11.png", agent: "geo-test/1.0 (a test)" }]);
     expect(new Uint8Array(await readFile(join(dir, "5", "9", "11.png")))).toEqual(png);
     expect(await readdir(join(dir, "5", "9"))).toEqual(["11.png"]);
+  });
+
+  it("sends one request for many calls of one tile at the same time, and a new request after a failure", async () => {
+    dir = await mkdtemp(join(tmpdir(), "geo-tiles-"));
+    const tiles = server(new Uint8Array([1, 2, 3]));
+    const options = { dir, userAgent: "a", fetch: tiles.fetch };
+    const [first, second] = await Promise.all([cachedTile({ z: 1, x: 0, y: 0 }, options), cachedTile({ z: 1, x: 0, y: 0 }, options)]);
+    expect(tiles.asked).toHaveLength(1);
+    // A caller can change its bytes with no effect on the other caller
+    first[0] = 9;
+    expect(second).toEqual(new Uint8Array([1, 2, 3]));
+    const failing = server(new Uint8Array([1]), 500);
+    const failed = await Promise.allSettled([1, 2].map(() => cachedTile({ z: 1, x: 1, y: 1 }, { ...options, fetch: failing.fetch })));
+    expect(failed.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+    expect(failing.asked).toHaveLength(1);
+    expect(await cachedTile({ z: 1, x: 1, y: 1 }, options)).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it("gives the error of a folder that it cannot read, and sends no request", async () => {
+    dir = await mkdtemp(join(tmpdir(), "geo-tiles-"));
+    await mkdir(join(dir, "1", "0", "0.png"), { recursive: true });
+    const tiles = server(new Uint8Array([1]));
+    await expect(cachedTile({ z: 1, x: 0, y: 0 }, { dir, userAgent: "a", fetch: tiles.fetch })).rejects.toMatchObject({ code: "EISDIR" });
+    expect(tiles.asked).toHaveLength(0);
+  });
+
+  it("stops a request at its time limit, and tells the limit", async () => {
+    dir = await mkdtemp(join(tmpdir(), "geo-tiles-"));
+    const silent: FetchBytes = (_url, init) => new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason as Error), { once: true }));
+    await expect(cachedTile({ z: 2, x: 1, y: 1 }, { dir, userAgent: "a", timeoutMs: 20, fetch: silent })).rejects.toThrow("no answer in 20 ms");
   });
 
   it("uses the source and the extension of its options", async () => {

@@ -1,36 +1,17 @@
 /**
  * The procedures geo.weatherAlerts and geo.earthquakes, with made-up answers in the form of each service.
  */
-import { SpanKind } from "@opentelemetry/api";
+import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
-import type { Pace } from "polite-crawler/api";
-import { HostScheduler } from "polite-crawler/politeness";
 import { describe, expect, it } from "vitest";
 import { earthquakeAnswer, nwsAnswer } from "../test/fixtures/hazards.js";
+import { recordingFetch, testPace } from "../test/support.js";
 import { createGeoModule } from "./module.js";
 import type { GeoFetch } from "./polite.js";
 
 const userAgent = "test-app/1.0 (test@example.org)";
 const topeka = { lat: 39.0473412, lon: -95.6751999, userAgent };
-
-/** A pace on a test clock: each rest moves the clock, and no test waits. */
-function testPace(): Pace {
-  let time = 1_000_000;
-  const clock = { now: () => time, sleep: async (ms: number) => void (time += ms) };
-  return { scheduler: new HostScheduler(clock, 4), now: clock.now };
-}
-
-/** A fetch that records each request, and gives one answer. */
-function recordingFetch(body: unknown, status = 200) {
-  const requests: { url: string; headers: Record<string, string> }[] = [];
-  const fetch: GeoFetch = async (url, init) => {
-    requests.push({ url, headers: init.headers });
-    const text = typeof body === "string" ? body : JSON.stringify(body);
-    return { ok: status === 200, status, headers: { "content-type": "application/geo+json" }, text: async () => text, json: async () => JSON.parse(text) as unknown };
-  };
-  return { fetch, requests };
-}
 
 async function call(name: string, input: unknown, fetch: GeoFetch): Promise<unknown> {
   const registry = createRegistry(createGeoModule({ fetch, pace: testPace() }));
@@ -62,6 +43,42 @@ describe("geo.weatherAlerts", () => {
       updated: "2026-05-01T21:20:00+00:00",
       attribution: "National Weather Service (weather.gov)",
     });
+  });
+
+  it("keeps the good alerts of an answer with a bad feature, tells the bad one, and records the count on the span", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const features = [{ properties: { event: "Flood Watch" } }, ...nwsAnswer.features];
+      const output = (await call("weatherAlerts", topeka, recordingFetch({ ...nwsAnswer, features }).fetch)) as { alerts: unknown[]; skipped?: unknown };
+      expect(output.alerts).toHaveLength(1);
+      expect(output.skipped).toEqual([{ index: 0, reason: "NWS API: A feature has no id or no event." }]);
+      const span = (await capture.spans()).find((each) => each.name === "GET /alerts/active");
+      expect(span?.attributes["geo.feed.rows_skipped"]).toBe(1);
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
+  });
+
+  it("records the error on the span when the reader refuses each feature", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      await expect(call("weatherAlerts", topeka, recordingFetch({ features: [{}] }).fetch)).rejects.toThrow("no id or no event");
+      const span = (await capture.spans()).find((each) => each.name === "GET /alerts/active");
+      expect(span?.status.code).toBe(SpanStatusCode.ERROR);
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
+  });
+
+  it("gives the codes of the zones and counties of an alert", async () => {
+    const [feature] = nwsAnswer.features;
+    const coded = { ...feature, properties: { ...feature!.properties, geocode: { UGC: ["KSC177", 5, "KSZ055"] } } };
+    const output = await call("weatherAlerts", topeka, recordingFetch({ features: [coded] }).fetch);
+    expect(output).toMatchObject({ alerts: [{ ugc: ["KSC177", "KSZ055"] }] });
   });
 
   it("fails with the message of the service, and for a feature that is not an alert", async () => {
@@ -106,6 +123,19 @@ describe("geo.earthquakes", () => {
       limitReached: true,
       attribution: "U.S. Geological Survey (earthquake.usgs.gov)",
     });
+  });
+
+  it("gives the reason of the plain text of the service, with no point of the request", async () => {
+    const text = "Error 400: Bad Request\n\nBad starttime value.\n\nRequest:\n/query?latitude=39.0473412";
+    const failed = call("earthquakes", topeka, recordingFetch(text, 400).fetch);
+    await expect(failed).rejects.toThrow("Bad starttime value.");
+    await expect(failed).rejects.not.toThrow("39.04");
+  });
+
+  it("refuses an earthquake with a point that is not on the map", async () => {
+    const [feature] = earthquakeAnswer.features;
+    const off = { ...feature, geometry: { type: "Point", coordinates: [-97, 200, 5] } };
+    await expect(call("earthquakes", topeka, recordingFetch({ features: [off] }).fetch)).rejects.toThrow("us7000test is not on the map");
   });
 
   it("fails for an answer with no list of features", async () => {
