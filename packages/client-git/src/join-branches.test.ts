@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
 import { JOIN_BRANCHES_ATTRIBUTES, JOIN_BRANCHES_COUNTER, JOIN_BRANCHES_SCOPE, joinBranches, type BranchJoinResult } from "./join-branches.js";
 import type { JoinCheckResult } from "./join-check.js";
+import { GitError } from "./procedures/git/run.js";
 import { GIT_STEP_ATTRIBUTES, GIT_STEP_DURATION } from "./step-duration.js";
 
 const repos = useRepos();
@@ -104,6 +105,16 @@ describe("git.join.make", () => {
     git(repo, "add", "-A");
     git(repo, "commit", "-q", "-m", "second");
     const error = await joinBranches({ base: "main", branch: "late", members: [{ head: "first" }, { head: "second" }] }, { cwd: repo }).catch((fault: unknown) => String(fault));
+    const made = /The join is the commit ([0-9a-f]{40})$/.exec(String(error))?.[1] ?? "";
+    expect(git(repo, "merge-base", "--is-ancestor", first, made)).toBe("");
+  });
+
+  it("names the join when git cannot make the branch", async () => {
+    const { repo } = repos;
+    const first = branch(repo, "first", "first.ts", lines("first"));
+    branch(repo, "release", "release.ts", lines("release"));
+    const error = await joinBranches({ base: "main", branch: "release/next", members: [{ head: "first" }] }, { cwd: repo }).catch((fault: unknown) => fault);
+    expect(error).toBeInstanceOf(GitError);
     const made = /The join is the commit ([0-9a-f]{40})$/.exec(String(error))?.[1] ?? "";
     expect(git(repo, "merge-base", "--is-ancestor", first, made)).toBe("");
   });

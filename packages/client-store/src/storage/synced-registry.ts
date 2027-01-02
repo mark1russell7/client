@@ -369,6 +369,8 @@ export class SyncedProcedureRegistry {
 
       for (const record of records) {
         const key = getSerializedKey(record);
+        // A delete that waits for the next flush: the procedure does not come back
+        if (this.pendingDeletes.has(key)) continue;
         const remote = await deserializeProcedure(record, { handlerLoader: this.options.handlerLoader });
         if (record.handlerRef) {
           this.handlerRefs.set(key, record.handlerRef);
@@ -857,12 +859,13 @@ export class SyncedProcedureRegistry {
     await this.autoSyncRun;
 
     // Flush pending changes before closing
-    await this.flushPending();
-
-    await this.adapter.close();
-    this.connected = false;
-    if (STORES.get(this.baseRegistry) === this) {
-      STORES.delete(this.baseRegistry);
+    try {
+      await this.flushPending();
+    } finally {
+      // The storage is released also when it refuses the last changes
+      this.connected = false;
+      if (STORES.get(this.baseRegistry) === this) STORES.delete(this.baseRegistry);
+      await this.adapter.close();
     }
   }
 }

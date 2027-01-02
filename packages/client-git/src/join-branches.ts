@@ -184,7 +184,13 @@ export async function joinBranches(input: BranchJoin, run: GitRunOptions = {}): 
       // With no old value, git makes the ref only when none exists
       const args = ["update-ref", "-m", `join of ${members.length} branches`, `refs/heads/${ref}`, head, ""];
       const made = await gitTry(args, run);
-      if (!made.success) throw (await hasBranch(ref, run)) ? branchExists(ref, head) : gitFailure(args, made, run.timeout);
+      if (!made.success) {
+        if (await hasBranch(ref, run).catch(() => false)) throw branchExists(ref, head);
+        const failure = gitFailure(args, made, run.timeout);
+        // The merges are done: the hash keeps the work for the caller
+        failure.message += `. The join is the commit ${head}`;
+        throw failure;
+      }
       branch = ref;
     }
     const left = members.filter((member) => member.outcome === "conflict").length + faults.length;

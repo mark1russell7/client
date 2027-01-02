@@ -15,7 +15,7 @@ import { Client, ProcedureRegistry, defineProcedure, ms, outputSchema, seconds, 
 import { ApiStorage } from "./api.js";
 import { HybridStorage, PendingWriteError, QueueStoreError } from "./hybrid.js";
 import { MemoryQueueStore, type QueueStore } from "./queue.js";
-import { SyncedProcedureRegistry } from "./synced-registry.js";
+import { getProcedureStore, SyncedProcedureRegistry } from "./synced-registry.js";
 import type { SerializedProcedure, SyncStatus } from "./types.js";
 
 type Item = { n: number };
@@ -488,6 +488,38 @@ describe("SyncedProcedureRegistry on the clock (CLI-13)", () => {
     expect(synced.getStatus().error).toBeUndefined();
     expect(await storage.has("w.a")).toBe(false);
     await synced.close();
+  });
+
+  it("a pull does not bring back a procedure whose delete waits", async () => {
+    for (const writeStrategy of ["write-through", "write-back"] as const) {
+      const storage = new InMemoryStorage<SerializedProcedure>();
+      const synced = new SyncedProcedureRegistry(new ProcedureRegistry(), storage, { writeStrategy });
+      synced.register(procedure(["w", "a"]));
+      await synced.flushPending();
+      const remove = storage.delete.bind(storage);
+      storage.delete = () => Promise.reject(new Error("the disk is full"));
+      synced.unregister(["w", "a"]);
+      await synced.flushWrites();
+      storage.delete = remove;
+      await synced.sync("both");
+      expect(synced.has(["w", "a"]), writeStrategy).toBe(false);
+      expect(await storage.has("w.a"), writeStrategy).toBe(false);
+      await synced.close();
+    }
+  });
+
+  it("close() releases the storage also when it refuses the last changes", async () => {
+    const storage = new InMemoryStorage<SerializedProcedure>();
+    const registry = new ProcedureRegistry();
+    const synced = new SyncedProcedureRegistry(registry, storage, { writeStrategy: "write-through" });
+    storage.setBatch = () => Promise.reject(new Error("the disk is full"));
+    const close = vi.spyOn(storage, "close");
+    synced.register(procedure(["w", "a"]));
+    await expect(synced.close()).rejects.toThrow("the disk is full");
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(getProcedureStore(registry)).toBeUndefined();
+    await synced.close();
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it("a failed write-through write does not come back after a later write of the same path", async () => {
