@@ -694,6 +694,7 @@ export declare const JOIN_CHECK_ATTRIBUTES: {
     readonly held: "procedure.git.join_check.held";
     readonly added: "procedure.git.join_check.added";
     readonly missing: "procedure.git.join_check.missing";
+    readonly lost: "procedure.git.join_check.lost";
     readonly errorType: "error.type";
 };
 
