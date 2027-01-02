@@ -23,6 +23,9 @@
  *   own session that ended. When the store is full and the session has no task that ended, the
  *   request of the new task gets an error, and the store keeps nothing of it. Thus a client
  *   cannot remove the results of another session. `Infinity` turns the total limit off.
+ * - The results of all the tasks have at most `maxStoredBytes` bytes of JSON (256 MiB by default). A
+ *   new result removes the oldest tasks of its session that ended. A result with no room fails its
+ *   task with a clear error.
  * - The fair share (CLI-69) keeps one client from the whole store. Refer to `McpTaskStore`.
  * - A cancel of a task (`tasks/cancel`) aborts the signal of its procedure call. The close of a
  *   session cancels its tasks, and the stop of the host cancels each task.
@@ -34,6 +37,9 @@ import { errorMessage } from "@mark1russell7/text";
 import { randomUUID } from "node:crypto";
 import type { CreateTaskOptions, TaskStore } from "@modelcontextprotocol/sdk/experimental/tasks/interfaces.js";
 import { ErrorCode, McpError, type Request, type RequestId, type Result, type Task, type Tool } from "@modelcontextprotocol/sdk/types.js";
+import { jsonText } from "./json.js";
+import { isLimit, limitOf } from "./limits.js";
+import { log, warnOf } from "./log.js";
 import { optionalMs, realClock, type Cancel, type Clock, type Duration, type Principal } from "@procedures/client";
 
 /** The limits of the tasks of one MCP host. */
@@ -64,6 +70,8 @@ export const MCP_TASK_LIMITS = {
    * a tenth, rounded down. Thus the default `reserve` is 100 slots of 1000.
    */
   reserveDivisor: 10,
+  /** The most bytes of the JSON of all the stored results: 256 MiB. */
+  maxStoredBytes: 268_435_456,
 } as const;
 
 /** A task whose work did not end, as a status page of the host shows it. */
@@ -104,7 +112,11 @@ export interface McpTaskCaller {
  */
 export function mcpTaskShareKey(context: McpTaskShareContext): string {
   const { principal, sessionId } = context;
-  if (principal !== undefined && principal.via !== "token") return `principal:${principal.via}:${principal.id}`;
+  if (principal !== undefined && principal.via !== "token") {
+    // The colon ends the part `via`, so a colon in it is encoded: two principals never get one key
+    const via = principal.via.replace(/[%:]/g, (char) => encodeURIComponent(char));
+    return `principal:${via}:${principal.id}`;
+  }
   return sessionId !== undefined ? `session:${sessionId}` : "local";
 }
 
@@ -130,9 +142,19 @@ export interface McpTaskStoreOptions {
    * principal of the request, else the session.
    */
   readonly shareKey?: ((context: McpTaskShareContext) => string) | undefined;
-  /** The time that a task and its result stay after the task ends, when the client asks for no time. The default is 1 hour. */
+  /**
+   * The most bytes of the JSON of all the stored results. The default is 256 MiB. A new result removes
+   * the oldest tasks of its session that ended. A result with no room fails its task with an error
+   * that gives its size. `Infinity` turns the limit off.
+   */
+  readonly maxStoredBytes?: number | undefined;
+  /**
+   * The time that a task and its result stay after the task ends, when the client asks for no time.
+   * The default is 1 hour. The time is more than 0. The limits of the time of a client (1 second to
+   * 1 day) do not apply to it.
+   */
   readonly ttl?: Duration | undefined;
-  /** The clock of the timers that remove the tasks. The default is the clock of the platform. A test gives a fake clock. */
+  /** The clock of the timers that remove the tasks, and of the times of a task. The default is the clock of the platform. A test gives a fake clock. */
   readonly clock?: Clock | undefined;
   /** This function runs when a task starts, changes its status or ends. An error of it does not stop a task. */
   readonly onChange?: (() => void) | undefined;
@@ -140,7 +162,10 @@ export interface McpTaskStoreOptions {
 
 /** The tasks of an MCP host (`tasks` of `createMcpHost`): a store, or the options of a new store. */
 export interface McpTasksOptions extends McpTaskStoreOptions {
-  /** The store of the tasks. Without it, the host makes a store with the other options. */
+  /**
+   * The store of the tasks. Without it, the host makes a store with the other options. A store has its
+   * own options already, so a store together with an option of a new store is a `TypeError`.
+   */
   readonly store?: McpTaskStore | undefined;
   /**
    * True: a tool with `taskSupport: "required"` also runs as a normal call, and the list gives
@@ -165,6 +190,10 @@ export function withTaskSupport<T extends object>(definition: T, support: "optio
 
 interface Entry {
   readonly task: Task;
+  /** The number of the task in the store. It only grows, and it is the cursor of a list. */
+  readonly sequence: number;
+  /** The bytes of the JSON of the result. */
+  bytes: number;
   readonly sessionId: string | undefined;
   /** The key of the client of the task, for the fair share (CLI-69). */
   readonly key: string;
@@ -180,11 +209,6 @@ interface Entry {
 }
 
 const TERMINAL = new Set<Task["status"]>(["completed", "failed", "cancelled"]);
-
-/** True for a limit: an integer of 1 or more, or no limit (`Infinity`). */
-function isLimit(value: number): boolean {
-  return value === Number.POSITIVE_INFINITY || (Number.isInteger(value) && value >= 1);
-}
 
 /**
  * The store of the tasks of an MCP host. It keeps an abort signal for each task, so a cancel of
@@ -214,18 +238,23 @@ export class McpTaskStore implements TaskStore {
   private readonly maxStored: number;
   private readonly reserve: number;
   private readonly ttlMs: number;
+  private readonly maxStoredBytes: number;
   private readonly clock: Clock;
+  /** The instant of the zero of the clock, for the times of a task */
+  private readonly epoch: number;
+  private sequence = 0;
+  private storedBytes = 0;
   private readonly shareKey: (context: McpTaskShareContext) => string;
   private closed = false;
 
   constructor(options: McpTaskStoreOptions = {}) {
     this.options = options;
     const maxRunning = options.maxRunning ?? MCP_TASK_LIMITS.maxRunning;
-    if (!Number.isInteger(maxRunning) || maxRunning < 1) throw new RangeError(`maxRunning must be an integer of 1 or more, not ${String(maxRunning)}`);
+    if (!isLimit(maxRunning) || maxRunning === Number.POSITIVE_INFINITY) throw new RangeError(`maxRunning must be an integer of 1 or more, not ${String(maxRunning)}`);
     this.maxRunning = maxRunning;
-    const maxStored = options.maxStored ?? MCP_TASK_LIMITS.maxStored;
-    if (!isLimit(maxStored)) throw new RangeError(`maxStored must be an integer of 1 or more, or Infinity, not ${String(maxStored)}`);
+    const maxStored = limitOf("maxStored", options.maxStored ?? MCP_TASK_LIMITS.maxStored);
     this.maxStored = maxStored;
+    this.maxStoredBytes = limitOf("maxStoredBytes", options.maxStoredBytes ?? MCP_TASK_LIMITS.maxStoredBytes);
     // Without a total limit the store is never full, so the fair share has nothing to keep
     const finite = maxStored !== Number.POSITIVE_INFINITY;
     const reserve = options.reserve ?? (finite ? Math.floor(maxStored / MCP_TASK_LIMITS.reserveDivisor) : 0);
@@ -234,16 +263,27 @@ export class McpTaskStore implements TaskStore {
     }
     this.reserve = finite ? reserve : 0;
     this.ttlMs = optionalMs(options.ttl, "ttl") ?? MCP_TASK_LIMITS.ttlMs;
+    if (!(this.ttlMs > 0)) throw new RangeError(`ttl must be a time of more than 0, not ${String(this.ttlMs)} ms`);
     this.clock = options.clock ?? realClock;
+    this.epoch = Date.now() - this.clock.now();
     this.shareKey = options.shareKey ?? mcpTaskShareKey;
   }
 
+  /** A listener writes a status file, for example: its error does not stop a task, and the log has it. */
   private changed(): void {
+    const report = (error: unknown): void => warnOf("The onChange function of the task store failed", error);
     try {
-      this.options.onChange?.();
-    } catch {
-      // A listener writes a status file, for example: its error does not stop a task
+      const done: unknown = this.options.onChange?.();
+      // The function can be async: its type permits it
+      if (done instanceof Promise) done.catch(report);
+    } catch (error) {
+      report(error);
     }
+  }
+
+  /** The instant of now on the clock of the store, as the text of the protocol. */
+  private instant(): string {
+    return new Date(this.epoch + this.clock.now()).toISOString();
   }
 
   /**
@@ -267,7 +307,7 @@ export class McpTaskStore implements TaskStore {
   private remove(entry: Entry): void {
     entry.cancel?.();
     entry.cancel = undefined;
-    this.entries.delete(entry.task.taskId);
+    if (this.entries.delete(entry.task.taskId)) this.storedBytes -= entry.bytes;
   }
 
   /** The time to keep a task starts when it ends, and the store removes it only when its work also ended. */
@@ -277,7 +317,7 @@ export class McpTaskStore implements TaskStore {
     if (!TERMINAL.has(entry.task.status) || !entry.settled || this.closed) return;
     const ttl = entry.task.ttl ?? this.ttlMs;
     const cancel = this.clock.after(ttl, () => {
-      if (this.entries.get(entry.task.taskId) === entry) this.entries.delete(entry.task.taskId);
+      this.remove(entry);
     });
     // The timer of a task does not keep the process alive
     cancel.unref?.();
@@ -324,21 +364,45 @@ export class McpTaskStore implements TaskStore {
    * This method removes the oldest tasks of a session that ended. It removes one task for a
    * replacement (`replace`), and enough tasks to keep the session below its limit of 100. It
    * removes only the tasks of the same session, so a client cannot remove the results of another
-   * session. A task whose work runs stays: the limit of the running tasks bounds them. The method
+   * session. A task whose work runs stays: the limit of the running tasks bounds them. A new task
+   * that the store refuses replaces only refused tasks (`refused`), so it costs no result. The method
    * gives the number of tasks that it removed.
    */
-  private makeRoom(sessionId: string | undefined, replace: boolean): number {
+  private makeRoom(sessionId: string | undefined, replace: boolean, refused: boolean): number {
     const own = [...this.entries.values()].filter((entry) => entry.sessionId === sessionId);
     let excess = Math.max(own.length + 1 - MCP_TASK_LIMITS.maxStoredPerSession, this.entries.size + 1 - this.maxStored, replace ? 1 : 0);
     let removed = 0;
     for (const entry of own) {
       if (excess <= 0) break;
-      if (!entry.settled || !TERMINAL.has(entry.task.status)) continue;
+      if (!entry.settled || !TERMINAL.has(entry.task.status) || (refused && entry.refused === undefined)) continue;
       this.remove(entry);
       excess--;
       removed++;
     }
+    if (removed > 0) log.debug("The task store replaced tasks that ended", { "mcp.tasks.removed": removed, "mcp.tasks.stored": this.entries.size });
     return removed;
+  }
+
+  /**
+   * The result of a task in the limit of the bytes. The method removes the oldest tasks of the session
+   * that ended, as `makeRoom` does. A result with no room becomes an error that gives its size.
+   */
+  private bounded(entry: Entry, result: Result): { result: Result; bytes: number; fits: boolean } {
+    const bytes = Buffer.byteLength(jsonText(result, "compact") ?? "");
+    const old = [...this.entries.values()].filter((other) => other !== entry && other.sessionId === entry.sessionId && other.settled && TERMINAL.has(other.task.status));
+    const free = old.reduce((sum, other) => sum + other.bytes, 0);
+    // Nothing leaves the store for a result that has no room also then
+    if (this.storedBytes - free + bytes <= this.maxStoredBytes) {
+      for (const other of old) {
+        if (this.storedBytes + bytes <= this.maxStoredBytes) break;
+        this.remove(other);
+      }
+    }
+    if (this.storedBytes + bytes <= this.maxStoredBytes) return { result, bytes, fits: true };
+    log.warn("The task store has no room for a result", { code: "RESULT_TOO_LARGE", "mcp.tasks.result.bytes": bytes, "mcp.tasks.stored.bytes": this.storedBytes });
+    const text = `The tool did its work, but its result has ${String(bytes)} bytes, and the host has no room for it (its limit for all results is ${String(this.maxStoredBytes)} bytes).`;
+    const error = { content: [{ type: "text", text }], isError: true, _meta: { code: "RESULT_TOO_LARGE", retryable: false } };
+    return { result: error, bytes: 0, fits: false };
   }
 
   /** The count of the tasks whose work runs. */
@@ -355,6 +419,7 @@ export class McpTaskStore implements TaskStore {
       size >= this.maxStored
         ? `The host stores ${String(size)} tasks, its limit of stored tasks.`
         : `The host stores ${String(size)} tasks, near its limit of stored tasks (${String(this.maxStored)}), and this client has its fair share of them (${String(this.holding(key).held)} tasks).`;
+    log.warn("The task store refused a task", { code: "TASKS_FULL", "mcp.tasks.stored": size });
     return new McpError(ErrorCode.InvalidRequest, `${reason} Try again when the time of a task ends.`, { code: "TASKS_FULL" });
   }
 
@@ -367,18 +432,20 @@ export class McpTaskStore implements TaskStore {
   async createTask(params: CreateTaskOptions, _requestId: RequestId, request: Request, sessionId?: string, caller: McpTaskCaller = {}): Promise<Task> {
     if (this.closed) throw new McpError(ErrorCode.InvalidRequest, "The MCP host is stopping: it starts no task");
     const key = this.keyOf({ sessionId, principal: caller.principal, request });
-    const replace = this.mustReplace(key);
-    const removed = this.makeRoom(sessionId, replace);
-    if (this.entries.size >= this.maxStored || (replace && removed === 0)) throw this.full(key);
     const running = this.runningCount();
     const refused =
       running >= this.maxRunning ? `The host runs ${String(running)} tasks, its limit. Wait for a task to end, or cancel one.` : undefined;
-    const asked = params.ttl ?? this.ttlMs;
-    const createdAt = new Date().toISOString();
+    const replace = this.mustReplace(key);
+    const removed = this.makeRoom(sessionId, replace, refused !== undefined);
+    if (this.entries.size >= this.maxStored || (replace && removed === 0)) throw this.full(key);
+    if (refused !== undefined) log.warn("The task store refused a task", { code: "RATE_LIMITED", "mcp.tasks.running": running });
+    // The limits apply to the time that a client asks for. The time of the host is its own choice
+    const ttl = params.ttl != null ? Math.min(Math.max(MCP_TASK_LIMITS.minTtlMs, params.ttl), MCP_TASK_LIMITS.maxTtlMs) : this.ttlMs;
+    const createdAt = this.instant();
     const task: Task = {
       taskId: randomUUID(),
       status: "working",
-      ttl: refused !== undefined ? MCP_TASK_LIMITS.refusedTtlMs : Math.min(Math.max(MCP_TASK_LIMITS.minTtlMs, asked), MCP_TASK_LIMITS.maxTtlMs),
+      ttl: refused !== undefined ? MCP_TASK_LIMITS.refusedTtlMs : ttl,
       createdAt,
       lastUpdatedAt: createdAt,
       pollInterval: params.pollInterval ?? MCP_TASK_LIMITS.pollMs,
@@ -386,6 +453,8 @@ export class McpTaskStore implements TaskStore {
     const name = (request.params as { name?: unknown } | undefined)?.name;
     this.entries.set(task.taskId, {
       task,
+      sequence: ++this.sequence,
+      bytes: 0,
       sessionId,
       key,
       tool: typeof name === "string" ? name : request.method,
@@ -408,9 +477,12 @@ export class McpTaskStore implements TaskStore {
     if (TERMINAL.has(entry.task.status)) {
       throw new Error(`Cannot store result for task ${taskId} in terminal status '${entry.task.status}'. Task results can only be stored once.`);
     }
-    entry.result = result;
-    entry.task.status = status;
-    entry.task.lastUpdatedAt = new Date().toISOString();
+    const stored = this.bounded(entry, result);
+    entry.result = stored.result;
+    entry.bytes = stored.bytes;
+    this.storedBytes += stored.bytes;
+    entry.task.status = stored.fits ? status : "failed";
+    entry.task.lastUpdatedAt = this.instant();
     this.expire(entry);
     this.changed();
   }
@@ -430,24 +502,24 @@ export class McpTaskStore implements TaskStore {
     }
     entry.task.status = status;
     if (statusMessage) entry.task.statusMessage = statusMessage;
-    entry.task.lastUpdatedAt = new Date().toISOString();
+    entry.task.lastUpdatedAt = this.instant();
     // A cancel aborts the work of the procedure: its requests in progress stop
     if (status === "cancelled") entry.controller.abort(new Error("The client cancelled the task"));
     this.expire(entry);
     this.changed();
   }
 
+  /**
+   * One page of the tasks of a session, the oldest first. The cursor is the number of the last task of
+   * the page before, so the list goes on also when that task left the store.
+   */
   async listTasks(cursor?: string, sessionId?: string): Promise<{ tasks: Task[]; nextCursor?: string }> {
-    const ids = [...this.entries.keys()].filter((id) => this.lookup(id, sessionId) !== undefined);
-    let start = 0;
-    if (cursor) {
-      const index = ids.indexOf(cursor);
-      if (index < 0) throw new Error(`Invalid cursor: ${cursor}`);
-      start = index + 1;
-    }
-    const page = ids.slice(start, start + MCP_TASK_LIMITS.pageSize);
-    const tasks = page.map((id) => ({ ...this.entries.get(id)!.task }));
-    return start + MCP_TASK_LIMITS.pageSize < ids.length ? { tasks, nextCursor: page[page.length - 1]! } : { tasks };
+    if (cursor && !/^\d{1,15}$/.test(cursor)) throw new Error(`Invalid cursor: ${cursor}`);
+    const after = cursor ? Number(cursor) : 0;
+    const left = [...this.entries.values()].filter((entry) => entry.sessionId === sessionId && entry.sequence > after);
+    const page = left.slice(0, MCP_TASK_LIMITS.pageSize);
+    const tasks = page.map((entry) => ({ ...entry.task }));
+    return left.length > page.length ? { tasks, nextCursor: String(page[page.length - 1]!.sequence) } : { tasks };
   }
 
   /**
@@ -508,6 +580,7 @@ export class McpTaskStore implements TaskStore {
     this.closed = true;
     for (const entry of this.entries.values()) entry.cancel?.();
     this.entries.clear();
+    this.storedBytes = 0;
     this.changed();
   }
 }
@@ -515,6 +588,11 @@ export class McpTaskStore implements TaskStore {
 /** The task store of an option: the given store, or a new store. `owned` is true for a new store. */
 export function taskStoreOf(options: McpTasksOptions | undefined): { store: McpTaskStore; owned: boolean } | undefined {
   if (options === undefined) return undefined;
-  if (options.store) return { store: options.store, owned: false };
+  if (options.store) {
+    const { store, normalCalls: _normalCalls, ...rest } = options;
+    const ignored = Object.entries(rest).flatMap(([name, value]) => (value === undefined ? [] : [name]));
+    if (ignored.length > 0) throw new TypeError(`The task store has its own options: give ${ignored.join(", ")} to the store, not next to it`);
+    return { store, owned: false };
+  }
   return { store: new McpTaskStore(options), owned: true };
 }

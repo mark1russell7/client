@@ -10,7 +10,9 @@ import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema, CreateTaskResultSchema, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
-import { createProcedure, defineModule, type Clock, type ProcedureContext } from "@procedures/client";
+import { fakeClock, seeded } from "@mark1russell7/service/testing";
+import { createProcedure, defineModule, hours, seconds, type ProcedureContext } from "@procedures/client";
+import { log } from "./log.js";
 import { createMcpHost, type McpHost, type McpHostOptions } from "./host.js";
 import { MCP_TASK_LIMITS, McpTaskStore, mcpTaskShareKey, type McpTaskCaller, type McpTaskShareContext } from "./tasks.js";
 import { cleanupAfterEach, serve, until } from "../test/support.js";
@@ -423,29 +425,204 @@ describe("McpTaskStore", () => {
   });
 });
 
-/** A clock that moves only when the test moves it: the tests do not wait for real time. */
-function manualClock(): Clock & { advance(ms: number): void } {
-  let now = 0;
-  const timers = new Set<{ at: number; run: () => void }>();
-  return {
-    now: () => now,
-    after(ms, run) {
-      const timer = { at: now + Math.max(0, ms), run };
-      timers.add(timer);
-      return () => {
-        timers.delete(timer);
-      };
-    },
-    advance(ms) {
-      now += ms;
-      for (const timer of [...timers].sort((first, second) => first.at - second.at)) {
-        if (timer.at > now || !timers.has(timer)) continue;
-        timers.delete(timer);
-        timer.run();
+describe("the rules of the task store", () => {
+  const request = { method: "tools/call", params: { name: "crawl.site" } };
+
+  /** This function creates a task with a result of `size` characters, and ends its work. */
+  async function done(store: McpTaskStore, sessionId = "s1", size = 0): Promise<string> {
+    const { taskId } = await store.createTask({}, 0, request, sessionId);
+    await store.storeTaskResult(taskId, "completed", { text: "x".repeat(size) }, sessionId);
+    store.settle(taskId);
+    return taskId;
+  }
+
+  it("writes the error of an onChange function to the log: an error that it throws, and an async one", async () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    cleanups.push(() => warn.mockRestore());
+    const functions: Array<() => void> = [
+      () => {
+        throw new Error("the disk is full");
+      },
+      async () => {
+        throw new Error("the disk is full");
+      },
+    ];
+    for (const onChange of functions) {
+      warn.mockClear();
+      const store = new McpTaskStore({ onChange });
+      expect((await store.createTask({}, 0, request)).status).toBe("working");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(warn).toHaveBeenCalledWith("The onChange function of the task store failed", { "error.message": "the disk is full" });
+      await store.close();
+    }
+  });
+
+  it("goes on with the list when the task of the cursor left the store", async () => {
+    const clock = fakeClock();
+    const store = new McpTaskStore({ clock, ttl: seconds(5) });
+    for (let count = 0; count < MCP_TASK_LIMITS.pageSize; count++) await done(store);
+    const rest: string[] = [];
+    for (let count = 0; count < 3; count++) rest.push((await store.createTask({}, 0, request, "s1")).taskId);
+    const first = await store.listTasks(undefined, "s1");
+    expect(first.tasks).toHaveLength(MCP_TASK_LIMITS.pageSize);
+    clock.tick(5_000);
+    expect(await store.getTask(first.tasks.at(-1)!.taskId, "s1")).toBeNull();
+    const second = await store.listTasks(first.nextCursor, "s1");
+    expect(second.tasks.map((task) => task.taskId)).toEqual(rest);
+    expect(second.nextCursor).toBeUndefined();
+    await expect(store.listTasks("a-wrong-cursor", "s1")).rejects.toThrow("Invalid cursor");
+    await store.close();
+  });
+
+  it("takes the times of a task from the clock of the store", async () => {
+    const clock = fakeClock();
+    const store = new McpTaskStore({ clock });
+    const task = await store.createTask({}, 0, request);
+    clock.tick(90_000);
+    await store.updateTaskStatus(task.taskId, "working", "1 done");
+    const later = (await store.getTask(task.taskId))!;
+    expect(Date.parse(later.lastUpdatedAt) - Date.parse(later.createdAt)).toBe(90_000);
+    await store.close();
+  });
+
+  it("keeps the results in the limit of the bytes: the oldest of the session goes, and a result with no room is an error", async () => {
+    const store = new McpTaskStore({ maxStoredBytes: 1_000 });
+    const other = await done(store, "s2", 300);
+    const first = await done(store, "s1", 300);
+    const second = await done(store, "s1", 200);
+    const third = await done(store, "s1", 300);
+    expect(await store.getTask(first, "s1")).toBeNull();
+    for (const [id, session] of [[second, "s1"], [third, "s1"], [other, "s2"]] as const) expect((await store.getTask(id, session))?.status).toBe("completed");
+    // No room also without the tasks of the session: they stay, and the task fails with the reason
+    const large = await done(store, "s1", 900);
+    expect((await store.getTask(large, "s1"))?.status).toBe("failed");
+    expect(JSON.stringify(await store.getTaskResult(large, "s1"))).toMatch(/The tool did its work, but its result has 911 bytes.*RESULT_TOO_LARGE/);
+    expect(await store.getTask(second, "s1")).not.toBeNull();
+    expect(() => new McpTaskStore({ maxStoredBytes: 0 })).toThrow(RangeError);
+    await store.close();
+  });
+
+  it("refuses a store together with the options of a new store", () => {
+    const store = new McpTaskStore();
+    const host = (tasks: McpHostOptions["tasks"]) => createMcpHost({ modules: [], faces: {}, tasks });
+    expect(() => host({ store, maxRunning: 2 })).toThrow(/give maxRunning to the store/);
+    expect(host({ store, normalCalls: true, ttl: undefined }).tasks).toBe(store);
+  });
+
+  it("keeps a completed result when it refuses a task at the run limit", async () => {
+    const store = new McpTaskStore({ maxRunning: 1 });
+    const first = await done(store);
+    for (let count = 1; count < MCP_TASK_LIMITS.maxStoredPerSession - 1; count++) await done(store);
+    await store.createTask({}, 0, request, "s1");
+    const refused: string[] = [];
+    for (let count = 0; count < 3; count++) refused.push((await store.createTask({}, 0, request, "s1")).taskId);
+    for (const id of refused) expect(store.refusal(id) ?? "gone").toMatch(/its limit|gone/);
+    expect(await store.getTask(first, "s1")).not.toBeNull();
+    await store.close();
+  });
+
+  it("replaces a refused task with the next one", async () => {
+    const store = new McpTaskStore({ maxRunning: 1 });
+    await store.createTask({}, 0, request, "s1");
+    const ids: string[] = [];
+    for (let count = 0; count < MCP_TASK_LIMITS.maxStoredPerSession + 5; count++) {
+      const { taskId } = await store.createTask({}, 0, request, "s1");
+      await store.storeTaskResult(taskId, "failed", {}, "s1");
+      ids.push(taskId);
+    }
+    const alive = await Promise.all(ids.map((id) => store.getTask(id, "s1")));
+    expect(alive.filter((task) => task !== null)).toHaveLength(MCP_TASK_LIMITS.maxStoredPerSession - 1);
+    await store.close();
+  });
+
+  it("keeps the ttl of the host as it is, and holds the ttl of a client between 1 second and 1 day", async () => {
+    const store = new McpTaskStore({ ttl: hours(72) });
+    expect((await store.createTask({}, 0, request)).ttl).toBe(3 * MCP_TASK_LIMITS.maxTtlMs);
+    expect((await store.createTask({ ttl: 9e12 }, 0, request)).ttl).toBe(MCP_TASK_LIMITS.maxTtlMs);
+    expect((await store.createTask({ ttl: 1 }, 0, request)).ttl).toBe(MCP_TASK_LIMITS.minTtlMs);
+    expect(() => new McpTaskStore({ ttl: seconds(0) })).toThrow(RangeError);
+    await store.close();
+  });
+
+  it("writes a warning with the code for each refusal", async () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined);
+    cleanups.push(() => warn.mockRestore());
+    const store = new McpTaskStore({ maxRunning: 1, maxStored: 2 });
+    await store.createTask({}, 0, request, "s1");
+    await store.createTask({}, 0, request, "s2");
+    await expect(store.createTask({}, 0, request, "s3")).rejects.toThrow();
+    expect(warn.mock.calls.map(([, attributes]) => attributes?.["code"])).toEqual(["RATE_LIMITED", "TASKS_FULL"]);
+    await store.close();
+  });
+
+  it("does not replace a task below the edge of the fair share, and replaces one at the edge", async () => {
+    // maxStored 12, two keys: the share is 12 / 3 = 4 tasks. The reserve is 6, so the rule applies from 6 tasks
+    const as = (id: string): McpTaskCaller => ({ principal: { id, via: "test" } });
+    const store = new McpTaskStore({ maxStored: 12, reserve: 6, maxRunning: 100 });
+    for (let count = 0; count < 3; count++) await store.createTask({}, 0, request, "b", as("b"));
+    for (let count = 0; count < 3; count++) await store.createTask({}, 0, request, `a${String(count)}`, as("a"));
+    // Client a has 3 tasks: 3 * 3 is below 12, so the fourth task needs no replacement
+    expect((await store.createTask({}, 0, request, "a3", as("a"))).status).toBe("working");
+    // 4 * 3 is equal to 12: the client has its share
+    await expect(store.createTask({}, 0, request, "a4", as("a"))).rejects.toThrow("has its fair share");
+    await store.close();
+  });
+
+  it("agrees with a model of its rules, for random sequences of steps", async () => {
+    interface ModelTask { id: string; session: string; key: string; refused: boolean; ended: boolean; settled: boolean }
+    for (let seed = 1; seed <= 40; seed++) {
+      const random = seeded(seed);
+      const pick = (count: number): number => Math.floor(random() * count);
+      const maxStored = 4 + pick(10);
+      const reserve = pick(Math.floor(maxStored / 2) + 1);
+      const maxRunning = 1 + pick(6);
+      const store = new McpTaskStore({ maxStored, reserve, maxRunning, clock: fakeClock() });
+      let model: ModelTask[] = [];
+      for (let step = 0; step < 120; step++) {
+        const live = model.filter((task) => !task.settled);
+        const kind = pick(5);
+        if (kind >= 2 || live.length === 0) {
+          const key = `k${String(pick(3))}`;
+          const session = `${key}-${String(pick(2))}`;
+          const refused = live.length >= maxRunning;
+          const keys = new Set([...model.map((task) => task.key), key]).size;
+          const held = model.filter((task) => task.key === key).length;
+          const scarce = reserve > 0 && model.length >= maxStored - reserve && held >= maxStored / (keys + 1);
+          const mustReplace = model.length >= maxStored || scarce;
+          const victim = mustReplace ? model.find((task) => task.session === session && task.settled && task.ended && (!refused || task.refused)) : undefined;
+          const created = await store.createTask({}, step, request, session, { principal: { id: key, via: "test" } }).catch(() => undefined);
+          expect(created !== undefined, `seed ${String(seed)} step ${String(step)}`).toBe(!mustReplace || victim !== undefined);
+          if (!created) continue;
+          model = model.filter((task) => task !== victim);
+          expect(store.refusal(created.taskId) !== undefined).toBe(refused);
+          if (refused) await store.storeTaskResult(created.taskId, "failed", {}, session);
+          model.push({ id: created.taskId, session, key, refused, ended: refused, settled: refused });
+        } else {
+          const task = live[pick(live.length)]!;
+          if (!task.ended) await store.storeTaskResult(task.id, "completed", {}, task.session);
+          task.ended = true;
+          if (kind === 0) {
+            store.settle(task.id);
+            task.settled = true;
+          }
+        }
+        expect(model.length).toBeLessThanOrEqual(maxStored);
+        expect(store.running().map((task) => task.id)).toEqual(model.filter((task) => !task.settled).map((task) => task.id));
       }
-    },
-  };
-}
+      for (const session of new Set(model.map((task) => task.session))) {
+        const listed: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await store.listTasks(cursor, session);
+          listed.push(...page.tasks.map((task) => task.taskId));
+          cursor = page.nextCursor;
+        } while (cursor !== undefined);
+        expect(listed).toEqual(model.filter((task) => task.session === session).map((task) => task.id));
+      }
+      await store.close();
+    }
+  });
+});
 
 describe("the fair share of the task store (CLI-69)", () => {
   const request = { method: "tools/call", params: { name: "crawl.site" } };
@@ -573,6 +750,10 @@ describe("the fair share of the task store (CLI-69)", () => {
 
   it("gives the default key of the principal, else of the session", () => {
     expect(mcpTaskShareKey({ sessionId: "s1", principal: { id: "mark", via: "x-user" }, request })).toBe("principal:x-user:mark");
+    // The colon between the two parts does not join two principals to one key
+    const keyOf = (via: string, id: string) => mcpTaskShareKey({ sessionId: "s1", principal: { id, via }, request });
+    expect(keyOf("a:b", "c")).not.toBe(keyOf("a", "b:c"));
+    expect(keyOf("a%3Ab", "c")).not.toBe(keyOf("a:b", "c"));
     // Each caller with the token of the host has the same principal: the key of the session
     expect(mcpTaskShareKey({ sessionId: "s1", principal: { id: "token", via: "token" }, request })).toBe("session:s1");
     expect(mcpTaskShareKey({ sessionId: "s1", principal: undefined, request })).toBe("session:s1");
@@ -601,15 +782,15 @@ describe("the fair share of the task store (CLI-69)", () => {
   });
 
   it("refuses a client with its share until the time of its tasks ends, on the clock of the store", async () => {
-    const clock = manualClock();
+    const clock = fakeClock();
     const store = new McpTaskStore({ maxStored: 20, reserve: 4, clock });
     // Client a has 16 tasks that ended, each in a session of its own, with a time of 1 second
     for (let session = 0; session < 16; session++) await ended(store, `a${String(session)}`, as("a"), 1000);
     // A new session of client a has no task that ended to replace: its request gets the error
     expectTasksFull(await failure(store.createTask({}, 0, request, "a16", as("a"))));
-    clock.advance(999);
+    clock.tick(999);
     expectTasksFull(await failure(store.createTask({}, 0, request, "a16", as("a"))));
-    clock.advance(1);
+    clock.tick(1);
     // The time of the tasks ended: the store removed them, and client a gets a task again
     expect((await store.createTask({}, 0, request, "a16", as("a"))).status).toBe("working");
     await store.close();
