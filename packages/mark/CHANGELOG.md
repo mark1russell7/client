@@ -1,5 +1,56 @@
 # @procedures/mark
 
+## 0.77.7
+
+### Patch Changes
+
+- Updated dependencies [cfec49f]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [26d73c9]
+- Updated dependencies [26d73c9]
+- Updated dependencies [8222ce9]
+- Updated dependencies [cfec49f]
+- Updated dependencies [f6b75ec]
+- Updated dependencies [cfec49f]
+- Updated dependencies [cfec49f]
+- Updated dependencies [7ba2059]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [a3cf3ce]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [cfec49f]
+  - @procedures/lib@0.77.5
+  - @procedures/procedure@0.77.1
+  - @procedures/conventions@0.77.2
+  - @procedures/coeval@0.78.0
+  - @procedures/files@0.78.0
+  - @procedures/fs@0.79.1
+  - @procedures/client@0.77.7
+  - @procedures/collections@0.77.2
+  - @procedures/mcp-dev-tools@0.77.5
+  - @procedures/quantity@0.78.0
+  - @procedures/peer@0.77.1
+  - @procedures/shell@0.79.0
+  - @procedures/pnpm@0.77.3
+  - @procedures/server@0.77.5
+  - @procedures/crawler@0.77.7
+  - @procedures/highways@0.77.7
+  - @procedures/ireko@0.77.7
+  - @procedures/layout-contract@0.77.7
+  - @procedures/market-sources@0.77.7
+  - @procedures/optional-schema@0.77.7
+  - @procedures/packing@0.77.7
+  - @procedures/render-dsl@0.77.7
+  - @procedures/typeset@0.77.7
+  - @procedures/vex@0.77.7
+  - @procedures/vex-compiler@0.77.7
+  - @procedures/netdiag@0.77.3
+  - @procedures/cli-run@0.77.2
+  - @procedures/vitest@0.77.3
+
 ## 0.77.6
 
 ### Patch Changes
