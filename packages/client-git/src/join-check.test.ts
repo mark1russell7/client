@@ -6,6 +6,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { seedOf } from "@mark1russell7/rigor-generators";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
@@ -66,7 +67,7 @@ describe("the lines of a patch", () => {
         const text = files.map(({ removed, added }, i) => patch(`f${i}.ts`, removed, added)).join("");
         expect([...patchLines(text)]).toEqual(files.map((content, i) => [`f${i}.ts`, content]));
       }),
-      { seed: 1223, numRuns: 200 },
+      { seed: seedOf("git join check: the lines of a patch"), numRuns: 200 },
     );
   });
 });

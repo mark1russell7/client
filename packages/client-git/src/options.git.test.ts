@@ -4,12 +4,13 @@
  * that does not depend on its option fails too.
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { ProcedurePath } from "@procedures/client";
 import { call, git, initRepo, useRepos } from "../test/repos.js";
-import type { GitBranchOutput, GitDiffOutput, GitInitOutput, GitLogOutput, GitMergeOutput, GitPullOutput, GitStashExportOutput } from "./types.js";
+import type { GitBranchOutput, GitDiffOutput, GitInitOutput, GitLogOutput, GitMergeOutput, GitNameStatusOutput, GitPullOutput, GitStashExportOutput, GitStatusOutput, GitWorktreeAddOutput } from "./types.js";
 
 const repos = useRepos();
 
@@ -84,6 +85,28 @@ const files = (output: unknown): string[] => (output as GitDiffOutput).files.map
 const stashList = (): string[] => git(repos.repo, "stash", "list", "--format=%gs").split("\n").filter(Boolean);
 
 const CASES: readonly OptionCase[] = [
+  { path: ["git", "status"], option: "short", value: true, setup: () => write("a.txt", "two\n"), see: (output) => (output as GitStatusOutput).lines, expected: [" M a.txt"], without: undefined },
+  {
+    path: ["git", "add"], option: "all", value: true, see: () => run("diff", "--cached", "--name-only"), expected: "a.txt\nsub/new.txt", without: "sub/new.txt",
+    setup: () => {
+      mkdirSync(at("sub"));
+      write("sub/new.txt", "new\n");
+      write("a.txt", "two\n");
+    },
+    get input() {
+      return { cwd: at("sub") };
+    },
+  },
+  { path: ["git", "log"], option: "oneline", value: true, see: (output) => (output as GitLogOutput).lines?.map((line) => line.replace(/^[0-9a-f]+ /, "")), expected: ["first"], without: undefined },
+  { path: ["git", "nameStatus"], option: "to", value: "HEAD~1", input: { ref: "HEAD~2" }, setup: () => (commit("b.txt", "b\n", "b"), commit("c.txt", "c\n", "c")), see: (output) => (output as GitNameStatusOutput).entries.map((entry) => entry.path), expected: ["b.txt"], without: ["b.txt", "c.txt"] },
+  { path: ["git", "nameStatus"], option: "staged", value: true, setup: () => write("a.txt", "two\n"), see: (output) => (output as GitNameStatusOutput).entries.length, expected: 0, without: 1 },
+  {
+    path: ["git", "clone"], option: "depth", value: 1, setup: () => inOrigin("main"), see: () => git(join(repos.base, "copy"), "rev-list", "--count", "HEAD").trim(), expected: "1", without: "2",
+    get input() {
+      return { cwd: repos.base, url: pathToFileURL(repos.origin).href, dest: "copy" };
+    },
+  },
+  { path: ["git", "branch"], option: "list", value: true, input: { name: "topic" }, see: (output) => [(output as GitBranchOutput).branches?.length, has(repos.repo, "refs/heads/topic")], expected: [1, false], without: [undefined, true] },
   { path: ["git", "log"], option: "ref", value: "topic", setup: topic, see: messages, expected: ["on topic", "first"], without: ["first"] },
   { path: ["git", "log"], option: "count", value: 1, setup: () => commit("a.txt", "two\n", "second"), see: messages, expected: ["second"], without: ["second", "first"] },
   { path: ["git", "diff"], option: "ref", value: "HEAD~1", setup: () => commit("a.txt", "two\n", "second"), see: files, expected: ["a.txt"], without: [] },
@@ -119,6 +142,10 @@ const CASES: readonly OptionCase[] = [
     },
   },
   { path: ["git", "checkout"], option: "create", value: true, input: { ref: "new" }, see: () => run("symbolic-ref", "--short", "HEAD"), expected: "new", without: "main" },
+  { path: ["git", "restore"], option: "worktree", value: true, input: { paths: ["a.txt"], staged: true }, setup: () => (write("a.txt", "two\n"), run("add", "a.txt")), see: () => text("a.txt"), expected: "one\n", without: "two\n" },
+  { path: ["git", "worktree", "add"], option: "ref", value: "topic", input: { path: "../tree" }, setup: topic, see: () => existsSync(join(repos.base, "tree", "topic.txt")), expected: true, without: false },
+  { path: ["git", "worktree", "add"], option: "branch", value: "other", input: { path: "../tree" }, see: (output) => (output as GitWorktreeAddOutput).branch, expected: "other", without: "tree" },
+  { path: ["git", "worktree", "add"], option: "detach", value: true, input: { path: "../tree" }, see: (output) => (output as GitWorktreeAddOutput).branch, expected: undefined, without: "tree" },
   { path: ["git", "branch"], option: "remote", value: true, see: (output) => (output as GitBranchOutput).branches?.some((one) => one.remote), expected: true, without: false },
   { path: ["git", "branch"], option: "delete", value: true, input: { name: "topic" }, setup: () => run("branch", "topic"), see: () => has(repos.repo, "refs/heads/topic"), expected: false, without: true },
   { path: ["git", "branch", "list"], option: "remote", value: true, see: (output) => (output as GitBranchOutput).branches?.some((one) => one.remote), expected: true, without: false },
