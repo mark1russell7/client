@@ -12,6 +12,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { writeWholeFile } from "./whole-file.js";
 
 export interface LockfileData {
   pid: number;
@@ -48,10 +49,26 @@ function lockfilePath(port: number): string {
   return path.join(SERVERS_DIR, `${port}.lock`);
 }
 
-/** This function writes a lockfile that only its user can read (it holds the token). */
+/**
+ * This function writes a lockfile that only its user can read, in a folder that only its user can open. The file holds the token.
+ * The write goes to a new file that then gets the name of the lockfile. Thus a reader gets no part of a file, and the rights of an
+ * older lockfile do not stay.
+ */
 export function writeLockfile(data: LockfileData): void {
-  fs.mkdirSync(SERVERS_DIR, { recursive: true });
-  fs.writeFileSync(lockfilePath(data.port), JSON.stringify(data, null, 2), { mode: 0o600 });
+  fs.mkdirSync(SERVERS_DIR, { recursive: true, mode: 0o700 });
+  // The folder of an older version can have more rights
+  fs.chmodSync(SERVERS_DIR, 0o700);
+  writeWholeFile(lockfilePath(data.port), JSON.stringify(data, null, 2), 0o600);
+}
+
+/** This function reads one lockfile. It gives `null` for no file, and for a file whose text is not a lockfile. */
+function readLockfile(file: string): LockfileData | null {
+  try {
+    const value = JSON.parse(fs.readFileSync(file, "utf-8")) as Partial<LockfileData> | null;
+    return typeof value?.port === "number" && typeof value.endpoint === "string" ? (value as LockfileData) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A lockfile as a dependency of a service: the shape of `DependencyHandle` of `@mark1russell7/service`. */
@@ -79,11 +96,7 @@ export function lockfileHandle(data: LockfileData): LockfileHandle {
 }
 
 export function readLockfileForPort(port: number): LockfileData | null {
-  try {
-    return JSON.parse(fs.readFileSync(lockfilePath(port), "utf-8")) as LockfileData;
-  } catch {
-    return null;
-  }
+  return readLockfile(lockfilePath(port));
 }
 
 export function readAllLockfiles(): LockfileData[] {
@@ -96,11 +109,9 @@ export function readAllLockfiles(): LockfileData[] {
   }
   for (const file of files) {
     if (!file.endsWith(".lock")) continue;
-    try {
-      results.push(JSON.parse(fs.readFileSync(path.join(SERVERS_DIR, file), "utf-8")) as LockfileData);
-    } catch {
-      // Skip a corrupt lockfile
-    }
+    // A file that is not a lockfile stops no command
+    const data = readLockfile(path.join(SERVERS_DIR, file));
+    if (data !== null) results.push(data);
   }
   return results;
 }

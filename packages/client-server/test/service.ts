@@ -10,6 +10,7 @@ type Stage = Parameters<ServiceBuilder["phase"]>[1];
 
 /** The stages that a test can set. */
 export interface TestStages {
+  /** The default is no wait, so a test on a fake clock gets to the next stage without a step of that clock. */
   readonly failReadiness?: Stage;
   readonly drain?: Stage;
   readonly closeTransports?: Stage;
@@ -19,11 +20,12 @@ export interface TestStages {
 
 /** This function gives a new service with the health policies and the short stages of the tests. */
 export function serviceOf(name: string, stages: TestStages = {}): ServiceBuilder {
-  return service(name)
+  const built = service(name)
     .readiness({ type: "debounce", interval: seconds(5), failAfter: 3, recoverAfter: 1 })
     .liveness({ type: "window", failAfter: seconds(45) })
-    .startup(seconds(10))
-    .phase("fail readiness", stages.failReadiness ?? ms(10))
+    .startup(seconds(10));
+  if (stages.failReadiness !== undefined) built.phase("fail readiness", stages.failReadiness);
+  return built
     .phase("stop intake", ms(500))
     .phase("drain", stages.drain ?? ms(1000))
     .phase("close transports", stages.closeTransports ?? ms(500))
