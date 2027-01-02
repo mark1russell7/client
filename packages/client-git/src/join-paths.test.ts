@@ -126,9 +126,11 @@ describe("the part that the target does not have", () => {
 
   it("is a deletion at the new path only when a commit of another side took the old path away", () => {
     const took = { commit: "1", parents: 1, changes: [{ path: "x", from: file("a"), to: undefined }] };
-    expect(keptWithNewName("x", [took])).toBe(true);
-    expect(keptWithNewName("y", [took])).toBe(false);
-    expect(keptWithNewName("x", [{ ...took, parents: 2 }, { ...took, changes: [changed] }])).toBe(false);
+    expect(keptWithNewName("x", [took], [])).toBe(true);
+    expect(keptWithNewName("x", [took], [{ ...took, commit: "2" }])).toBe(true);
+    expect(keptWithNewName("x", [took], [took])).toBe(false);
+    expect(keptWithNewName("y", [took], [])).toBe(false);
+    expect(keptWithNewName("x", [{ ...took, parents: 2 }, { ...took, changes: [changed] }], [])).toBe(false);
   });
 
   it("is no loss when a later commit changed the content that a merge made from the member and another side", () => {

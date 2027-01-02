@@ -23,6 +23,7 @@ import { isLost, keptWithNewName, mergedIds, missingParts, modeIsLost, movePaths
 import { readObjects } from "./objects.js";
 import { EACH_PARENT, FIND_RENAMES, STABLE_CONFIG, STABLE_DIFF, STABLE_ENV, STABLE_GREP, STABLE_LOG } from "./stable-options.js";
 import { tracedStep } from "./traced-step.js";
+import { isConflict } from "./procedures/git/mergeFile.js";
 import { parseNameStatus } from "./procedures/git/nameStatus.js";
 import { commitOf } from "./procedures/git/refs.js";
 import { git, gitAnswerCode, GitError, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
@@ -329,13 +330,23 @@ const limitsOf = (given: JoinCheck["limits"] = {}): JoinCheckLimits => ({
   removals: given.removals ?? JOIN_CHECK_LIMITS.removals,
 });
 
-/** The texts of objects, by name. An object that does not exist is not in the answer. */
+/**
+ * The texts of objects, by name. An object that does not exist is not in the answer. git has a limit for one output, so a group
+ * that passes it is read in two halves.
+ */
 async function objectTexts(names: readonly string[], run: GitRunOptions): Promise<Map<string, string>> {
   const texts = new Map<string, string>();
   const all = [...new Set(names)];
-  for (let at = 0; at < all.length; at += PATHS_AT_ONCE) {
-    const objects = await readObjects(all.slice(at, at + PATHS_AT_ONCE), run);
-    if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");
+  const groups: string[][] = [];
+  for (let at = 0; at < all.length; at += PATHS_AT_ONCE) groups.push(all.slice(at, at + PATHS_AT_ONCE));
+  for (let group = groups.pop(); group !== undefined; group = groups.pop()) {
+    const objects = await readObjects(group, run);
+    if (objects === null) {
+      if (group.length === 1) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");
+      const half = Math.ceil(group.length / 2);
+      groups.push(group.slice(half), group.slice(0, half));
+      continue;
+    }
     for (const [name, { body }] of objects) if (body != null) texts.set(name, body.toString("utf8"));
   }
   return texts;
@@ -373,8 +384,8 @@ function lineCountsOf(text: string, keyOf: (line: string) => string): Map<string
 
 /**
  * True when `content` has the change from the text `before` to the text `own` of the member, next to another change of the same
- * file. The counts of the lines decide, because a file can have a line before the member adds it again. A line that the member
- * took out of the file must not be there. The share of the missing lines must be below `share`. In a file with short lines
+ * file. The counts of the lines decide, because a file can have a line before the member adds it again. When a line that the
+ * member took out of the file is there, the added lines give no answer. The share of the missing lines must be below `share`. In a file with short lines
  * only, each added line must be there. When the member only took out short lines or copies of lines, `content` has no more of
  * them than the member. A change of the spaces only compares the lines with their spaces. A change of only the order of the lines
  * has no answer.
@@ -389,7 +400,6 @@ function hasChange(before: string, own: string, content: string, share: number):
       if (fewer.length === 0) continue;
       return fewer.every(([key]) => (now.get(key) ?? 0) <= (has.get(key) ?? 0));
     }
-    if (removed.some((key) => now.has(key))) return false;
     const counted = added.filter(([key]) => lineCounts(key));
     let total = 0;
     let missing = 0;
@@ -398,21 +408,38 @@ function hasChange(before: string, own: string, content: string, share: number):
       total += more;
       missing += Math.min(more, Math.max(0, count - (now.get(key) ?? 0)));
     }
-    return missing === 0 || (counted.length > 0 && missing / total < share);
+    const hasAdded = missing === 0 || (counted.length > 0 && missing / total < share);
+    if (!removed.some((key) => now.has(key))) return hasAdded;
+    // The line is there again. Another member can have added it at a different place, so the added lines give no proof
+    return hasAdded && counted.length > 0 ? undefined : false;
   }
   return undefined;
 }
 
+/** The answer to the question if a content, by its id, has a change. No answer means that the lines give no proof. */
+type HasChange = (change: PathChange, id: string | undefined) => Promise<boolean | undefined>;
+
 /**
- * This function gives the question if a content, by its id, has the change of a member (`hasChange`). It reads the contents of
- * the changes and the `others` one time. No answer means that the lines give no proof.
+ * This function gives the question if a content has the change of a member. It reads the contents of the changes and the
+ * `others` one time. The counts of the lines answer first (`hasChange`). When they do not prove the change, git merges the change
+ * into the content. A content that stays the same has the change already. A clean merge that gives a different content decides
+ * only when the counts have no answer. A git older than 2.43 has no merge of objects, and then the counts decide alone.
  */
-async function changeReader(changes: readonly PathChange[], others: readonly string[], share: number, run: GitRunOptions): Promise<(change: PathChange, id: string | undefined) => boolean | undefined> {
+async function changeReader(changes: readonly PathChange[], others: readonly string[], share: number, run: GitRunOptions): Promise<HasChange> {
   const texts = others.length === 0 ? new Map<string, string>() : await objectTexts([...others, ...changes.flatMap(({ from, to }) => [from, to].flatMap((state) => state?.id ?? []))], run);
-  return ({ from, to }, id) => {
+  return async ({ from, to }, id = "") => {
+    const before = texts.get(from?.id ?? "");
     const own = texts.get(to?.id ?? "");
-    const content = texts.get(id ?? "");
-    return own === undefined || content === undefined ? undefined : hasChange(texts.get(from?.id ?? "") ?? "", own, content, share);
+    const content = texts.get(id);
+    if (own === undefined || content === undefined) return undefined;
+    const counted = hasChange(before ?? "", own, content, share);
+    if (counted === true || before === undefined || from === undefined || to === undefined) return counted;
+    const args = [...STABLE_CONFIG, "merge-file", "-p", "-q", "--object-id", id, from.id, to.id];
+    // The exit code of a conflict is the count of the conflicts
+    const merged = await gitTry(args, { ...run, isAnswer: ({ exitCode }) => isConflict(exitCode) });
+    if (merged.aborted || merged.timedOut) throw gitFailure(args, merged, run.timeout);
+    if (!merged.success) return counted;
+    return merged.stdout === content ? true : (counted ?? false);
   };
 }
 
@@ -445,7 +472,13 @@ function linesAreMissing({ change }: Suspect, facts: PathFacts, counts: MissingC
 async function carriedIds(changes: readonly PathChange[], history: readonly PathHistory[], share: number, run: GitRunOptions): Promise<Map<string, Set<string>>> {
   const merged = new Map(changes.map((change) => [change, mergedIds(change.path, history)]));
   const has = await changeReader(changes, [...merged.values()].flat(), share, run);
-  return new Map([...merged].map(([change, ids]) => [change.path, new Set(ids.filter((id) => has(change, id) === true))]));
+  const carried = new Map<string, Set<string>>();
+  for (const [change, ids] of merged) {
+    const own = new Set<string>();
+    for (const id of ids) if ((await has(change, id)) === true) own.add(id);
+    carried.set(change.path, own);
+  }
+  return carried;
 }
 
 /**
@@ -455,12 +488,11 @@ async function carriedIds(changes: readonly PathChange[], history: readonly Path
 async function renamedFiles(dropped: readonly PathChange[], facts: PathFacts, after: ReadonlyMap<string, readonly string[]>, share: number, run: GitRunOptions): Promise<Map<string, string>> {
   const idOf = (path: string): string | undefined => facts.target.get(path)?.id;
   const has = await changeReader(dropped, dropped.flatMap(({ path }) => (after.get(path) ?? []).flatMap((to) => idOf(to) ?? [])), share, run);
-  return new Map(
-    dropped.flatMap((change) => {
-      const to = after.get(change.path)?.find((one) => has(change, idOf(one)) === true);
-      return to === undefined ? [] : [[change.path, to] as const];
-    }),
-  );
+  const found = new Map<string, string>();
+  for (const change of dropped) {
+    for (const to of after.get(change.path) ?? []) if (!found.has(change.path) && (await has(change, idOf(to))) === true) found.set(change.path, to);
+  }
+  return found;
 }
 
 /**
@@ -482,11 +514,14 @@ async function lostPaths(range: { readonly base: string; readonly head: string }
   const isCombined = ({ change, part }: Suspect): boolean => part === "content" && isText(change) && (!lines.has(change.path) || (joined && facts.join.get(change.path)?.id !== change.to?.id));
   const combined = missing.filter(isCombined).map(({ change }) => change);
   const inTarget = await changeReader(combined, combined.flatMap(({ path }) => facts.target.get(path)?.id ?? []), share, run);
-  const suspects = missing.filter((one) => {
-    if (one.part === "mode" || one.part === "deletion") return true;
-    const has = isCombined(one) ? inTarget(one.change, facts.target.get(one.change.path)?.id) : undefined;
-    return lines.has(one.change.path) ? has === false || linesAreMissing(one, facts, counts, trees.limits) : has !== true;
-  });
+  const suspects: Suspect[] = [];
+  for (const one of missing) {
+    if (one.part !== "mode" && one.part !== "deletion") {
+      const has = isCombined(one) ? await inTarget(one.change, facts.target.get(one.change.path)?.id) : undefined;
+      if (lines.has(one.change.path) ? has !== false && !linesAreMissing(one, facts, counts, trees.limits) : has === true) continue;
+    }
+    suspects.push(one);
+  }
   const history: PathHistory[] = [];
   // A path with two lost parts is one path of the log: two logs of one path give each merge two times
   const suspected = [...new Set(suspects.flatMap(({ change, part }) => [change.path, ...(after.get(change.path) ?? []), ...(part === "mode" ? [] : movePaths(change, facts))]))];
@@ -505,7 +540,7 @@ async function lostPaths(range: { readonly base: string; readonly head: string }
   }
   const lost = suspects.filter(({ change, part }) => {
     const to = after.get(change.path) ?? [];
-    if (part === "deletion" && to.length > 0) return keptWithNewName(change.path, others);
+    if (part === "deletion" && to.length > 0) return keptWithNewName(change.path, others, history);
     return isLost(change, part, facts, history, carried.get(change.path)) && (part !== "mode" || to.length === 0 || to.some((path) => modeIsLost(change, path, facts, history)));
   });
   const files = lost.filter(({ part }) => part === "file" || part === "content").map(({ change }) => change);

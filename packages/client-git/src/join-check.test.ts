@@ -466,24 +466,53 @@ describe("git.join.check", () => {
   it("holds a second equal line and a change of the spaces that a merge dropped next to another change, and holds no removal of a short line", async () => {
     const more = `${text("line")}return result;\n`;
     const list = "a\nb\nc\nd\ne\nf\ng\nh\n";
-    start({ "equal.ts": more, "space.ts": more, "order.ts": more, "list.txt": list, "kept.txt": list });
+    start({ "equal.ts": more, "space.ts": more, "order.ts": more, "back.ts": more, "list.txt": list, "kept.txt": list });
     const changed = more.replace("compute(28)", "last(28)");
     const order = `return result;\n${text("line")}`;
-    member("first", { "equal.ts": `return result;\n${more}`, "space.ts": more.replace("return", "  return"), "order.ts": order, "list.txt": list.replace("b\n", ""), "kept.txt": list.replace("b\n", "") });
-    member("last", { "equal.ts": changed, "space.ts": changed, "order.ts": changed, "list.txt": list.replace("h", "h1"), "kept.txt": list.replace("h", "h1") });
+    member("first", { "equal.ts": `return result;\n${more}`, "space.ts": more.replace("return", "  return"), "order.ts": order, "back.ts": order, "list.txt": list.replace("b\n", ""), "kept.txt": list.replace("b\n", "") });
+    member("last", { "equal.ts": changed, "space.ts": changed, "order.ts": changed, "back.ts": changed, "list.txt": list.replace("h", "h1"), "kept.txt": list.replace("h", "h1") });
     joinOf("last");
     git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first");
-    git(repos.repo, "checkout", "-q", "last", "--", "equal.ts", "space.ts", "kept.txt");
+    git(repos.repo, "checkout", "-q", "last", "--", "back.ts", "equal.ts", "space.ts", "kept.txt");
     git(repos.repo, "commit", "-q", "-m", "join first");
     squash();
     const result = await check({ members: [{ head: "first" }, { head: "last" }] });
     expect(result.members.map((one) => one.lost)).toEqual([
       [
+        { path: "back.ts", lost: "content" },
         { path: "equal.ts", lost: "content" },
         { path: "kept.txt", lost: "content" },
         { path: "space.ts", lost: "content" },
       ],
       [],
+    ]);
+  });
+
+  it("holds no line that another member added again, and no deleted file that a later commit restored with a new name", async () => {
+    start({ "code.ts": `${text("line")}return result;\n`, "old.ts": text("old") });
+    member("first", { "code.ts": `${text("line")}return other;\n`, "old.ts": null });
+    member("last", { "code.ts": `return result;\n${text("line")}return result;\n` });
+    joinOf("last", "first");
+    commit("restore", { "old.ts": text("old") });
+    git(repos.repo, "mv", "old.ts", "new.ts");
+    git(repos.repo, "commit", "-q", "-m", "rename");
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map((one) => one.lost)).toEqual([[], []]);
+  });
+
+  it("reads more objects than one group has, and a group that passes the output limit of git", async () => {
+    const many = Object.fromEntries(Array.from({ length: 205 }, (_, at) => [`many/${at}.ts`, `const many${at} = compute(${at});\n`]));
+    const large = (one: string, two: string): string => `${one}\n${"-".repeat(23 * 1024 * 1024)}\n${two}\n`;
+    start({ "large.txt": large("const one = 1;", "const two = 2;") });
+    member("first", { ...many, "large.txt": large("const first = 1;", "const two = 2;") });
+    member("last", { "large.txt": large("const one = 1;", "const last = 2;") });
+    joinOf("first", "last");
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map(({ added, missing, holds }) => ({ added, missing, holds }))).toEqual([
+      { added: 206, missing: 0, holds: [] },
+      { added: 1, missing: 0, holds: [] },
     ]);
   });
 

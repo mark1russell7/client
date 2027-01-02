@@ -194,11 +194,13 @@ export function movesByMerge(changes: readonly PathChange[], facts: PathFacts, h
 }
 
 /**
- * True when the other side gave a file, that the member deleted, a new name. `others` has the commits that are not in the member.
- * One of them took the old path away. With no such commit, the join took the deletion, and the new path is only a similar file.
+ * True when the other side gave a file, that the member deleted, a new name. `others` has the commits that are not in the member,
+ * and `later` has the commits that come after the member. A commit that is no later one took the old path away. With no such
+ * commit, the join took the deletion. Then the new path is a similar file, or a later commit restored the file on purpose.
  */
-export function keptWithNewName(path: string, others: readonly PathHistory[]): boolean {
-  return others.some(({ parents, changes }) => parents < 2 && changes.some((one) => one.path === path && one.to === undefined));
+export function keptWithNewName(path: string, others: readonly PathHistory[], later: readonly PathHistory[]): boolean {
+  const after = new Set(later.map(({ commit }) => commit));
+  return others.some(({ commit, parents, changes }) => parents < 2 && !after.has(commit) && changes.some((one) => one.path === path && one.to === undefined));
 }
 
 /**
