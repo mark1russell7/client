@@ -43,7 +43,8 @@ export function rateHold({ budgetMs = HOLD_BUDGET_MS, now = Date.now, pause = (m
       const started = limits.mark();
       const reply = await read();
       // A refusal with a wait above the rest of the budget holds nothing: the caller gets it, and each later read starts.
-      const rate = limits.note({ resource: resource ?? "core", reply, started, at: now(), mostMs: budgetMs - waited });
+      // An answer with no calls left holds nothing. The refusal of the next read does: its wait is in the budget, and it gets a line.
+      const rate = limits.note({ resource: resource ?? "core", reply, started, at: now(), mostMs: budgetMs - waited, holdEmpty: false });
       if (!rate.refused) return reply;
       // Many reads go at the same time. A read that started before the hold has the same refusal, so it waits for the same end.
       if (!rate.first) continue;

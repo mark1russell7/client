@@ -130,6 +130,35 @@ describe("the metric of a served call", () => {
     expect(await counts()).toEqual([1]);
   });
 
+  it("has the status OK, and its span has no error, for a stream that its reader stopped at a limit", async () => {
+    const streams = new ProcedureRegistry();
+    const any = outputSchema<unknown>();
+    const handler = async function* () {
+      yield 1;
+      await new Promise<never>(() => undefined);
+    };
+    streams.register(defineProcedure({ path: ["test", "silent"], input: any, output: any, handler: handler as never }) as AnyProcedure);
+    const ends: Array<{ status: unknown; error: unknown }> = [];
+    for (const name of ["ReaderStop", "Error"]) {
+      const controller = new AbortController();
+      const output = await invokePath(["test", "silent"], {}, { registry: streams, signal: controller.signal, interceptors: [tracingInterceptor({ onSpan: () => undefined })] });
+      if (output.kind !== "stream") throw new Error("expected a stream");
+      await output.items.next();
+      const end = output.items.next().catch(() => undefined);
+      controller.abort(Object.assign(new Error("stop"), { name }));
+      await end;
+      const [point] = (await capture.metricPoints()).filter((one) => one.name === CALL_DURATION);
+      const span = (await capture.spans()).at(-1)!;
+      ends.push({ status: point!.attributes["rpc.status_code"], error: span.attributes["error.type"] });
+      await capture.reset();
+    }
+    // The second stop has another reason, so it is an error
+    expect(ends).toEqual([
+      { status: "OK", error: undefined },
+      { status: "ABORTED", error: "ABORTED" },
+    ]);
+  });
+
   it("has no point for an interceptor that makes no signals of the API", async () => {
     expect(await pointsOfCall("outer", {}, [metricsInterceptor().interceptor])).toEqual([]);
   });

@@ -148,6 +148,8 @@ export interface RateAnswer {
   readonly at: number;
   /** This time is the longest wait that the caller permits. A refusal with a longer wait holds nothing. */
   readonly mostMs?: number | undefined;
+  /** With `false`, only a refusal holds the next requests. The default also holds them after an answer with no calls left. */
+  readonly holdEmpty?: boolean | undefined;
 }
 
 /** The state of the rate limits of one token. Each time is in milliseconds, on one clock of the caller. */
@@ -203,7 +205,7 @@ export function rateLimits(): RateLimits {
     mark: () => waves,
     keep,
     waitMs,
-    note({ resource, reply, started, at, mostMs = Number.POSITIVE_INFINITY }) {
+    note({ resource, reply, started, at, mostMs = Number.POSITIVE_INFINITY, holdEmpty = true }) {
       const named = header(reply, "x-ratelimit-resource") ?? resource;
       const own = laneOf(named);
       const remaining = wholeNumber(header(reply, "x-ratelimit-remaining"));
@@ -213,7 +215,7 @@ export function rateLimits(): RateLimits {
       if (!isRateRefusal(reply)) {
         // A late answer of a request from before the refusal does not tell that the refusal ended.
         for (const held of [shared, own]) if (held.refusal <= started) held.strikes = 0;
-        if (remaining === 0) own.blockedUntil = Math.max(own.blockedUntil, at + rateWaitMs(reply, 0));
+        if (holdEmpty && remaining === 0) own.blockedUntil = Math.max(own.blockedUntil, at + rateWaitMs(reply, 0));
         return { refused: false, first: false, waitMs: 0 };
       }
       // GitHub can count a path for a resource that `rateResourceOf` does not know. The refusal then holds the two names.

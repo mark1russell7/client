@@ -418,13 +418,11 @@ export function releasedAtEnd<T>(items: AsyncIterable<T>, release: () => void | 
  * The items of a handler's stream, each validated with the output schema. When the reader stops
  * early or an item is not valid, the handler's generator gets `return()`, so its `finally` runs.
  * A reader that stops a silent stream through its signal ends the stream with no error: the call
- * did its work, so its span and its counts have no error.
+ * did its work, so its span and its counts have no error. That is true only for the call of the
+ * host. A nested stream gets the same signal, and its reader is a handler that did not stop it. So
+ * the nested stream ends with the error, and the handler does not take a cut list for a complete one.
  */
-async function* validatedItems(
-  procedure: AnyProcedure,
-  source: AsyncIterable<unknown>,
-  signal: AbortSignal | undefined,
-): AsyncGenerator<unknown, void, undefined> {
+async function* validatedItems({ procedure, signal, depth }: Invocation, source: AsyncIterable<unknown>): AsyncGenerator<unknown, void, undefined> {
   const iterator = source[Symbol.asyncIterator]();
   const own = signal && streamSignal(signal);
   const untrusted = untrustedFieldsOf(procedure);
@@ -437,9 +435,10 @@ async function* validatedItems(
         step = own ? await nextOrAbort(iterator, own, procedure.path) : await iterator.next();
       } catch (error) {
         // The handler threw (its generator is done), or the signal aborted (it is not)
-        if (error instanceof InvocationError && error.code === "ABORTED") aborted = true;
-        else done = true;
-        if (stoppedByReader(own)) return;
+        if (error instanceof InvocationError && error.code === "ABORTED") {
+          aborted = true;
+          if (depth === 0 && stoppedByReader(own)) return;
+        } else done = true;
         throw error;
       }
       if (step.done) {
@@ -810,7 +809,7 @@ function streamOf<TOutput>(result: AsyncIterable<unknown>, invocation: Invocatio
   // handler runs in the context of its call, as the handler of a single value does.
   const steps = stepsIn(handlerContext(from, scope), result);
   // A reader that closes the stream before its first item closes the result of the handler too
-  const items = closableUnread(validatedItems(invocation.procedure, steps, invocation.signal), steps);
+  const items = closableUnread(validatedItems(invocation, steps), steps);
   const admit = invocation.depth === 0 ? options.admitItem : undefined;
   const admitted = (admit ? closableUnread(admittedItems(items, admit, invocation), items) : items) as AsyncGenerator<TOutput, void, undefined>;
   return scope === undefined ? admitted : releasedAtEnd(admitted, () => endScope(scope));

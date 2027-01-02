@@ -3,7 +3,8 @@
  * face reads the whole stream. A stream that can run without an end stops at the first limit.
  *
  * The time limit holds also while the stream is silent: the read does not wait for the next item.
- * It holds also while `onItem` waits, for example for a connection that takes no message.
+ * It holds also while `onItem` waits, for example for a connection that takes no message. A stream
+ * that gives its items with no pause lets no timer run, so the read also looks at the clock.
  */
 
 /** The limits of a stream that can run without an end. */
@@ -42,22 +43,21 @@ export async function readStream(
         wake();
       }, Math.min(limits.timeMs, MAX_TIMER_MS))
     : undefined;
+  const deadline = limits ? performance.now() + limits.timeMs : Number.POSITIVE_INFINITY;
   /** The result of `work`, or undefined when the time ends first. */
-  const beforeTimeUp = <T>(work: () => Promise<T>): Promise<T | undefined> =>
+  const beforeTimeUp = <T>(work: Promise<T>): Promise<T | undefined> =>
     new Promise((resolve, reject) => {
-      if (timeUp) {
-        resolve(undefined);
-        return;
-      }
       wake = () => resolve(undefined);
-      work().then(resolve, reject);
+      if (timeUp) wake();
+      work.then(resolve, reject);
     });
   const end = async (): Promise<void> => {
     await iterator.return?.();
   };
   try {
     for (let count = 0; ; count++) {
-      const next = await beforeTimeUp(() => iterator.next());
+      if (performance.now() >= deadline) timeUp = true;
+      const next = timeUp ? undefined : await beforeTimeUp(iterator.next());
       if (next === undefined) {
         void end().catch(() => undefined);
         onTimeUp();
@@ -65,12 +65,12 @@ export async function readStream(
       }
       if (next.done === true) return undefined;
       if (limits && count >= limits.items) {
-        await beforeTimeUp(end);
+        await beforeTimeUp(end());
         if (timeUp) onTimeUp();
         return "items";
       }
       try {
-        await beforeTimeUp(async () => onItem(next.value));
+        await beforeTimeUp((async () => onItem(next.value))());
       } catch (error) {
         void end().catch(() => undefined);
         throw error;

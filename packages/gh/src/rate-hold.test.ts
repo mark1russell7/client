@@ -105,6 +105,22 @@ describe("the resources of a hold", () => {
     expect(pauses).toEqual([]);
   });
 
+  it("makes no silent wait after an answer with no calls left", async () => {
+    const empty = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "3000", date: new Date(0).toUTCString() };
+    const last: RestReply = { ...OK, headers: empty };
+    const refused: RestReply = { status: 403, headers: empty, body: null };
+    const small = held(10_000);
+    expect(await small.hold(answers(last).read, "core")).toBe(last);
+    // The wait of 50 minutes is above the budget, so the caller gets the refusal at once
+    expect(await small.hold(answers(refused).read, "core")).toBe(refused);
+    expect(small.pauses).toEqual([]);
+    const large = held();
+    await large.hold(answers(last).read, "core");
+    expect(await large.hold(answers(refused, OK).read, "core")).toBe(OK);
+    expect(large.pauses).toHaveLength(1);
+    expect(large.lines).toHaveLength(1);
+  });
+
   it("knows the message of the secondary limit in an answer of GraphQL", () => {
     expect(refusedForRate({ status: 200, headers: {}, body: { errors: [{ message: "You have exceeded a secondary rate limit." }] } })).toBe(true);
     expect(refusedForRate({ status: 200, headers: {}, body: { message: "fix: the secondary rate limit" } })).toBe(false);

@@ -225,6 +225,15 @@ describe("readStream", () => {
     expect(state.ended).toBe(true);
   });
 
+  it("stops at the time limit for a stream that never pauses", async () => {
+    const state = { ended: false };
+    let items = 0;
+    // The count ends the test when the time limit does not hold
+    expect(await readStream(numbers(3_000_000, state), { items: 10_000_000, timeMs: 20 }, () => void items++)).toBe("time");
+    expect(items).toBeGreaterThan(0);
+    await expect.poll(() => state.ended).toBe(true);
+  });
+
   it("takes a time limit that is longer than the longest timer", async () => {
     const items: unknown[] = [];
     const slow = (async function* () {
