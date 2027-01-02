@@ -154,23 +154,52 @@ describe("the close of a leader", () => {
 });
 
 describe("a lock that another page takes", () => {
-  it("makes the old leader a follower, and the next tab leads and pushes its writes", async () => {
-    const browser = new FakeBrowser();
-    const remote = remoteOf();
-    let steal!: (error: unknown) => void;
+  /** The locks of a tab, and `take`: another page takes the lock that the tab holds. */
+  function stealable() {
+    const steal: { take: (error: unknown) => void } = { take: () => undefined };
     const locks = (tab: FakeTab): TabLockManagerLike => ({
       request: (name, options, callback) =>
         new Promise((resolve, reject) => {
-          steal = reject;
+          steal.take = reject;
           tab.locks.request(name, options, callback).then(resolve, reject);
         }),
     });
+    return { steal, locks };
+  }
+
+  it("during the load of the queue leaves the tab a follower, and the next tab leads", async () => {
+    const browser = new FakeBrowser();
+    const remote = remoteOf();
+    const { steal, locks } = stealable();
+    const queueStore = new MemoryQueueStore();
+    let load!: () => void;
+    const gate = new Promise<void>((resolve) => (load = resolve));
+    const loads = vi.spyOn(queueStore, "load").mockImplementationOnce(() => gate.then(() => []));
+    const a = openTab(browser, remote, { locks, queueStore });
+    await vi.waitFor(() => expect(loads).toHaveBeenCalled());
+    const b = openTab(browser, remote);
+    const roles: TabRole[] = [];
+    a.coordinator.onRole((role) => void roles.push(role));
+
+    steal.take(new DOMException("The lock was stolen", "AbortError"));
+    load();
+    await vi.waitFor(() => expect(b.coordinator.role).toBe("leader"));
+    await settle();
+    expect(a.coordinator.role).toBe("follower");
+    expect(roles).toEqual([]);
+    await Promise.all([b.coordinator.close(), a.coordinator.close()]);
+  });
+
+  it("makes the old leader a follower, and the next tab leads and pushes its writes", async () => {
+    const browser = new FakeBrowser();
+    const remote = remoteOf();
+    const { steal, locks } = stealable();
     const { a, b } = await pair(browser, remote, { locks });
     const roles: TabRole[] = [];
     a.coordinator.onRole((role) => void roles.push(role));
     const stolen = new DOMException("The lock was stolen", "AbortError");
 
-    steal(stolen);
+    steal.take(stolen);
     await vi.waitFor(() => expect(b.coordinator.role).toBe("leader"));
     expect(a.coordinator.role).toBe("follower");
     expect(a.coordinator.syncStorage).toBeUndefined();
@@ -192,6 +221,31 @@ describe("a lock that another page takes", () => {
     await vi.waitFor(() => expect(a.coordinator.role).toBe("leader"));
     await a.coordinator.close();
     expect(b.errors).toEqual([]);
+  });
+});
+
+describe("a new leader that leads before the old leader knows it", () => {
+  it("gets the writes of the old leader", async () => {
+    const browser = new FakeBrowser();
+    const remote = remoteOf();
+    let take!: (error: unknown) => void;
+    const request = vi
+      .fn<TabLockManagerLike["request"]>()
+      .mockImplementationOnce((name, _options, callback) => new Promise((resolve, reject) => ((take = reject), void Promise.resolve(callback({ name })).then(resolve, reject))))
+      .mockImplementation(() => new Promise(() => undefined)); // the other page keeps the lock
+    const a = openTab(browser, remote, { locks: () => ({ request }) });
+    await vi.waitFor(() => expect(a.coordinator.role).toBe("leader"));
+    const b = openTab(browser, remote, { locks: () => new FakeTab(new FakeBrowser()).locks });
+    await vi.waitFor(() => expect(b.coordinator.role).toBe("leader"));
+    await settle();
+
+    take(new DOMException("The lock was stolen", "AbortError"));
+    await vi.waitFor(() => expect(a.coordinator.role).toBe("follower"));
+    await a.local.set("x", 1);
+    await settle();
+    await b.coordinator.syncStorage!.flush();
+    expect(await remote.data.get("x")).toBe(1);
+    await Promise.all([a.coordinator.close(), b.coordinator.close()]);
   });
 });
 
@@ -235,6 +289,29 @@ describe("two writes of one id at the same time", () => {
     await Promise.all([a.coordinator.close(), b.coordinator.close()]);
   });
 
+  it("end with the value of a write that comes while the leader reads its copy", async () => {
+    const browser = new FakeBrowser();
+    const remote = remoteOf();
+    const now = (): number => 1000;
+    const { a, b } = await pair(browser, remote, { now }, { now });
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const read = a.local.getBatch.bind(a.local);
+    const reads = vi.spyOn(a.local, "getBatch").mockImplementationOnce(async (ids) => {
+      const values = await read(ids);
+      await gate;
+      return values;
+    });
+    await contest(a, b, browser, ["of a", "of b"]);
+    await vi.waitFor(() => expect(reads).toHaveBeenCalled());
+    await a.local.set("x", "last");
+    await settle();
+    open();
+    await settle();
+    expect([await a.local.get("x"), await b.local.get("x")]).toEqual(["last", "last"]);
+    await Promise.all([a.coordinator.close(), b.coordinator.close()]);
+  });
+
   it.each([
     { rememberedWrites: 4, value: "new" },
     { rememberedWrites: 2, value: "old" },
@@ -266,6 +343,70 @@ describe("two writes of one id at the same time", () => {
     await vi.waitFor(() => expect(a.coordinator.role).toBe("leader"));
     await a.local.set("x", 1);
     expect(browser.sent.filter((message) => message.type === "changes")).toMatchObject([{ at: 1234 }]);
+    await a.coordinator.close();
+  });
+});
+
+describe("a message that comes late or two times", () => {
+  /** A leader with the writes that wait in its queue, and a channel of a tab that the test plays. */
+  async function leaderAnd(...tabs: readonly string[]) {
+    const browser = new FakeBrowser();
+    const remote = remoteOf();
+    const a = openTab(browser, remote, { now: () => 1000 });
+    await vi.waitFor(() => expect(a.coordinator.role).toBe("leader"));
+    const channel = new FakeChannel(CHANNEL, new FakeTab(browser));
+    const batch = (seq: number, at: number, changes: unknown[], applied: unknown[] = []) => ({ seq, at, applied, changes });
+    const hello = (from: string, seq = 0, pending: unknown[] = []) => void channel.postMessage({ v: 1, type: "hello", from, seq, pending });
+    const write = (from: string, sent: ReturnType<typeof batch>) => void channel.postMessage({ v: 1, type: "changes", from, ...sent });
+    for (const tab of tabs) hello(tab);
+    await settle();
+    const push = async () => {
+      await a.coordinator.syncStorage!.flush();
+      return new Map(await remote.data.getEntries());
+    };
+    return { a, batch, hello, write, push };
+  }
+  const set = (id: string, value: unknown) => ({ type: "set", id, value });
+
+  it("loses no write when a batch comes before the hello of its tab", async () => {
+    const { a, batch, hello, write, push } = await leaderAnd();
+    const [first, second] = [batch(1, 1000, [set("x", 1)]), batch(2, 1000, [set("y", 2)])];
+    write("late", second);
+    await settle();
+    hello("late", 2, [first, second]);
+    await settle();
+    expect(await push()).toEqual(new Map([["x", 1], ["y", 2]]));
+    await a.coordinator.close();
+  });
+
+  it("queues a batch one time when the hello of its tab tells it again", async () => {
+    const { a, batch, hello, write } = await leaderAnd("late");
+    const first = batch(1, 1000, [set("x", 1)]);
+    write("late", first);
+    await settle();
+    await a.coordinator.syncStorage!.flush();
+    hello("late", 1, [first]);
+    await settle();
+    expect(a.coordinator.syncStorage!.getPendingOpsCount()).toBe(0);
+    await a.coordinator.close();
+  });
+
+  it("keeps a write whose tab had the older one, also when the clock of its tab went back", async () => {
+    const { a, batch, write, push } = await leaderAnd("first", "second");
+    write("second", batch(1, 100, [set("x", "new")], [["first", 1]]));
+    write("first", batch(1, 900, [set("x", "old")]));
+    await settle();
+    expect(await push()).toEqual(new Map([["x", "new"]]));
+    await a.coordinator.close();
+  });
+
+  it("keeps a write in the copy when an older clear comes late", async () => {
+    const { a, batch, write, push } = await leaderAnd("late");
+    await a.local.set("x", "new");
+    write("late", batch(1, 500, [{ type: "clear" }]));
+    await settle();
+    expect(await a.local.get("x")).toBe("new");
+    expect(await push()).toEqual(new Map([["x", "new"]]));
     await a.coordinator.close();
   });
 });
@@ -326,6 +467,47 @@ describe("the writes of a follower", () => {
     await settle();
     expect(b.errors).toHaveLength(4);
     await Promise.all([a.coordinator.close(), b.coordinator.close()]);
+  });
+
+  it("get an acknowledgement only when the queue store of the leader holds them", async () => {
+    const browser = new FakeBrowser();
+    const remote = remoteOf();
+    const queueStore = new MemoryQueueStore();
+    const { a, b } = await pair(browser, remote, { queueStore });
+    let store!: () => void;
+    const gate = new Promise<void>((resolve) => (store = resolve));
+    const append = vi.spyOn(queueStore, "append").mockImplementation(() => gate);
+    const acks = () => browser.sent.filter((message) => message.type === "ack");
+
+    await b.local.set("x", 1);
+    await vi.waitFor(() => expect(append).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(acks()).toEqual([]); // a leader that dies now loses the write: the follower must keep it
+
+    store();
+    await vi.waitFor(() => expect(acks()).toEqual([expect.objectContaining({ to: b.coordinator.id, seq: 1 })]));
+    append.mockRestore();
+    await Promise.all([a.coordinator.close(), b.coordinator.close()]);
+  });
+
+  it("keep a value that does not clone in a tab that has no other tabs", async () => {
+    const remote = remoteOf();
+    const errors: unknown[] = [];
+    const local = new InMemoryStorage<unknown>({ copies: false });
+    const coordinator = new TabCoordinator<unknown>({
+      name: NAME,
+      local,
+      copy: "tab",
+      remote: remote.open,
+      hybrid: { mode: "write-back", syncInterval: ms(0), queueStore: new MemoryQueueStore() },
+      locks: null,
+      onError: (error) => void errors.push(error),
+    });
+    expect(coordinator.role).toBe("single");
+    await local.set("x", () => 1);
+    await settle();
+    expect(errors).toEqual([]);
+    await coordinator.close();
   });
 
   it("wait for the next leader when the channel fails", async () => {

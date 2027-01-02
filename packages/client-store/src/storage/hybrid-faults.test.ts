@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { InMemoryStorage, type StorageChangeBatch } from "@procedures/collections";
 import { ms, seconds } from "@procedures/client";
 import { fakeClock } from "@mark1russell7/service/testing";
-import { HybridStorage, PendingWriteError, QueueStoreError, StorageClosedError, type DroppedWrite, type HybridStorageOptions, type RefusedWrite } from "./hybrid.js";
+import { HybridStorage, PendingWriteError, QueueStoreError, StorageClosedError, type DroppedWrite, type HybridStorageOptions, type QueueRefusal } from "./hybrid.js";
 import type { RemoteChangeListener } from "./feed.js";
 import { MemoryQueueStore } from "./queue.js";
 
@@ -132,7 +132,7 @@ describe("the queue and the remote", () => {
 
   it("does not take the id * for a clear", async () => {
     const remote = new FlakyRemote();
-    const refusals: RefusedWrite[] = [];
+    const refusals: QueueRefusal[] = [];
     const drops: DroppedWrite[] = [];
     const hybrid = new HybridStorage<Item>(remote, {
       ...quiet, mode: "write-back", onRefused: (refusal) => { refusals.push(refusal); }, onDropped: (drop) => { drops.push(drop); },
@@ -518,7 +518,7 @@ describe("the calls of the remote", () => {
 describe("the hooks and the clock", () => {
   it("counts an error of a hook, and tells a failed read of the remote values", async () => {
     const remote = new FlakyRemote();
-    const refusals: RefusedWrite[] = [];
+    const refusals: QueueRefusal[] = [];
     const hybrid = new HybridStorage<Item>(remote, {
       ...quiet, mode: "write-back",
       onRefused: (refusal) => {
