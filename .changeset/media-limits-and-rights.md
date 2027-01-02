@@ -13,5 +13,8 @@ New, with no change of the default:
 
 - The README gives the rule of the right to a file: the id of a file is the right to read it.
 - The option `proof: "bytes"` of `mediaStore()` asks each new owner of a stored file for its bytes.
+- A lost chunk and a damaged record give a `MediaStoreError` with the new code `DAMAGED`. Before, they gave an `Error` whose message told the folder of the store to the caller.
+- The message of each error of a procedure is private: the spans and the log records have only the code.
+- The text of a file has the value of each cell, the comments of a sheet and of a slide, and no deleted text of OpenDocument. A text that starts with `PK` is a text.
 
 MINOR: two refusals that a caller can see, before 1.0.0.

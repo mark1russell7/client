@@ -126,7 +126,9 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 - The store of `./store` is a `CheckedMediaStore`. Its method `open(name)` gives the answer of `status` with no token. It is for a host that did its own check of the access, and no procedure uses it.
 - Its method `has(id)` tells if the store has the record and each chunk of a complete file. It reads no chunk. It also operates over a byte store that only reads, for example a snapshot of a backup. No procedure uses it.
 - Each call of `has` gives a span `media.has` and a point of the histogram `procedures.media.duration`. A file that is not complete has the code `NO_FILE` or `NOT_COMPLETE`. An error of the store gives a log record with the trace context. No signal holds an id.
-- Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
+- Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE`, `BAD_RANGE` or `DAMAGED`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
+- `DAMAGED` tells that a record or a chunk of the store is missing or not correct. Its message has no path of the store. Only the `cause` in the process of the host has it.
+- The message of an error goes to the caller only. The spans and the log records of the call have only its code.
 - The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
 
 ## The text of a file

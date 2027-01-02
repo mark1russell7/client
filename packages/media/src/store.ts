@@ -38,7 +38,7 @@
  */
 
 import { wallClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { DEFAULT_CHUNK_BYTES, putChunks, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
+import { BackupError, DEFAULT_CHUNK_BYTES, putChunks, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { isRecord } from "@mark1russell7/optional/read";
 import { createSha256, sha256Hex } from "@mark1russell7/rigor-generators";
 import { decodeBase64 } from "@mark1russell7/text/base64";
@@ -163,24 +163,46 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
   const lock = lockOf(blobs);
   const refs = blobs.refs;
 
-  const readJson = async (name: string): Promise<unknown> => {
-    const bytes = await refs.get(name);
-    return bytes === undefined ? undefined : parseJson(bytes);
+  /** This function gives the error of damaged stored bytes. The message goes to a caller, so only the cause names the store. */
+  const damaged = (what: string, cause: string, options?: { readonly cause: unknown }): MediaStoreError =>
+    new MediaStoreError("DAMAGED", `${what} is missing or damaged in the store`, { cause: new Error(`${cause} on ${blobs.label}`, options) });
+
+  /** This function runs a read of the store. A wrong hash and a wrong seal give `DAMAGED`. Each other error stays as it is. */
+  const undamaged = async <T>(what: string, name: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof BackupError && (error.code === "bad-hash" || error.code === "bad-seal")) throw damaged(what, `The bytes of ${name} are not correct`, { cause: error });
+      throw error;
+    }
   };
 
+  const readJson = async (name: string, what: string): Promise<unknown> => {
+    const bytes = await undamaged(what, name, () => refs.get(name));
+    if (bytes === undefined) return undefined;
+    try {
+      return parseJson(bytes);
+    } catch (error) {
+      throw damaged(what, `The record ${name} is not JSON`, { cause: error });
+    }
+  };
+
+  const fileRecord = (id: string): string => `The record of the file ${id}`;
+
   const readFile = async (id: string): Promise<StoredBytes | undefined> => {
-    const value = await readJson(fileRef(id));
+    const value = await readJson(fileRef(id), fileRecord(id));
     if (value === undefined) return undefined;
     const record = storedBytesOf(value, id);
-    if (record === undefined) throw new Error(`The record ${fileRef(id)} on ${blobs.label} is not a record of stored bytes`);
+    if (record === undefined) throw damaged(fileRecord(id), `The record ${fileRef(id)} is not a record of stored bytes`);
     return record;
   };
 
   const readUpload = async (pool: Pool): Promise<UploadRecord | undefined> => {
-    const value = await readJson(pool.upload);
+    const what = "The record of an open upload";
+    const value = await readJson(pool.upload, what);
     if (value === undefined) return undefined;
     if (!isRecord(value) || value["format"] !== UPLOAD_FORMAT || !Number.isSafeInteger(value["size"]) || !Array.isArray(value["parts"]) || !value["parts"].every(isByteRange)) {
-      throw new Error(`The record ${pool.upload} on ${blobs.label} is not a record of an upload`);
+      throw damaged(what, `The record ${pool.upload} is not a record of an upload`);
     }
     const at = value["at"];
     return { size: value["size"] as number, parts: value["parts"] as ByteRange[], at: Number.isSafeInteger(at) ? (at as number) : undefined };
@@ -191,12 +213,13 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
 
   /** This function reads a document and its owner. A plain document is from an earlier version: it has no owner. */
   const readDocument = async (name: string): Promise<StoredDocument | undefined> => {
-    const value = await readJson(docRef(name));
+    const what = `The record of the document ${name}`;
+    const value = await readJson(docRef(name), what);
     if (value === undefined) return undefined;
     if (isRecord(value) && value["format"] === OWNED_FORMAT) {
       const owner = value["owner"];
       if (typeof owner !== "string" || !OWNER.test(owner) || !("document" in value)) {
-        throw new Error(`The record ${docRef(name)} on ${blobs.label} is not a record of a document with an owner`);
+        throw damaged(what, `The record ${docRef(name)} is not a record of a document with an owner`);
       }
       const owes = value["owes"];
       return { owner, owes: Array.isArray(owes) ? owes.filter(isMediaId) : [], value: value["document"] };
@@ -598,8 +621,9 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
         const start = at;
         at += chunk.size;
         if (at <= offset || start >= end) continue;
-        const blob = await blobs.get(chunk.id);
-        if (blob === undefined || blob.length !== chunk.size) throw new Error(`The chunk ${chunk.id} of the file ${id} is not on ${blobs.label}`);
+        const what = `A chunk of the file ${id}`;
+        const blob = await undamaged(what, `the chunk ${chunk.id}`, () => blobs.get(chunk.id));
+        if (blob === undefined || blob.length !== chunk.size) throw damaged(what, `The chunk ${chunk.id} is not complete`);
         const from = Math.max(offset, start);
         const to = Math.min(end, at);
         bytes.set(blob.subarray(from - start, to - start), from - offset);

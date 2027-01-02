@@ -591,6 +591,6 @@ describe("a document of an earlier version, with no owner", () => {
     const blobs = blobStore(memoryBytes());
     const { call } = setup(blobs);
     await blobs.refs.put("media/docs/broken", new TextEncoder().encode(JSON.stringify({ format: "media-owned/1", owner: "x", document: {} })));
-    await expect(call("media.status", { name: "broken" })).rejects.toThrow(/not a record of a document with an owner/);
+    await expect(call("media.status", { name: "broken" })).rejects.toMatchObject({ code: "DAMAGED", cause: { message: expect.stringContaining("not a record of a document with an owner") } });
   });
 });

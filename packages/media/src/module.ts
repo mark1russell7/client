@@ -40,6 +40,7 @@ import {
   type ProcedureModule,
   type ProcedureRegistry,
   createProcedure,
+  withPrivateMessage,
 } from "@procedures/client";
 import { base64Size } from "@mark1russell7/text/base64";
 import type { MediaStore } from "./media-store.js";
@@ -122,6 +123,18 @@ export interface MediaProceduresOptions {
 /** This function gives the report of the read of a text. The point has the state, and only the span has the count of the bytes. */
 const textReport = (text: FileText, size: number): MediaCallReport => ({ outcome: "ok", attributes: { [MEDIA_ATTRIBUTES.textState]: text.state }, spanAttributes: { [MEDIA_ATTRIBUTES.bytes]: size } });
 
+/**
+ * This function runs the work of a call after the hook `before`. The message of an error names the document, the file or the
+ * path of the store, so it is private: the caller gets it, and the spans and the log records get only the code.
+ */
+async function privately<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    throw withPrivateMessage(error);
+  }
+}
+
 /** This function gives the procedures of this package over the store. */
 export function mediaProcedures(store: MediaStore, options: MediaProceduresOptions = {}): AnyProcedure[] {
   const before = options.before;
@@ -139,7 +152,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .handler(async (input: MediaPutInput, ctx: ProcedureContext): Promise<MediaPutOutput> => {
       await before?.(ctx, { procedure: "put", input });
-      return mediaPut(input, store);
+      return privately(() => mediaPut(input, store));
     })
     .build();
 
@@ -156,7 +169,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .handler(async (input: MediaWantInput, ctx: ProcedureContext): Promise<MediaWantOutput> => {
       await before?.(ctx, { procedure: "want", input });
-      return mediaWant(input, store);
+      return privately(() => mediaWant(input, store));
     })
     .build();
 
@@ -174,7 +187,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .handler(async (input: MediaChunkInput, ctx: ProcedureContext): Promise<MediaChunkOutput> => {
       await before?.(ctx, { procedure: "chunk", input });
-      return mediaChunk(input, store);
+      return privately(() => mediaChunk(input, store));
     })
     .build();
 
@@ -191,7 +204,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .handler(async (input: MediaStatusInput, ctx: ProcedureContext): Promise<MediaStatusOutput> => {
       await before?.(ctx, { procedure: "status", input });
-      return mediaStatus(input, store);
+      return privately(() => mediaStatus(input, store));
     })
     .build();
 
@@ -213,7 +226,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
     })
     .handler(async (input: MediaReadInput, ctx: ProcedureContext): Promise<MediaReadOutput> => {
       await before?.(ctx, { procedure: "read", input });
-      return mediaRead(input, { read });
+      return privately(() => mediaRead(input, { read }));
     })
     .build();
 
@@ -238,7 +251,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
             {},
             async () => {
               await before?.(ctx, { procedure: "text", input });
-              return { id: input.id, ...(await storedText({ read }, texts, input.id, input.name ?? "")) };
+              return { id: input.id, ...(await privately(() => storedText({ read }, texts, input.id, input.name ?? ""))) };
             },
             ({ text, size }) => textReport(text, size),
           ),
@@ -269,7 +282,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
         { [MEDIA_ATTRIBUTES.holder]: kindOf(input.kind) },
         async () => {
           await before?.(ctx, { procedure: "ref.read", input });
-          return readMediaRef({ holders, media: { read } }, input, ctx);
+          return privately(() => readMediaRef({ holders, media: { read } }, input, ctx));
         },
         (answer) =>
           answer.ok
@@ -299,7 +312,7 @@ export function mediaProcedures(store: MediaStore, options: MediaProceduresOptio
           { [MEDIA_ATTRIBUTES.holder]: kindOf(input.kind) },
           async () => {
             await before?.(ctx, { procedure: "ref.text", input });
-            return readMediaRefText({ holders, media: { read }, texts }, input, ctx);
+            return privately(() => readMediaRefText({ holders, media: { read }, texts }, input, ctx));
           },
           (answer) => (answer.ok ? textReport(answer.text, answer.size) : { outcome: "refused", attributes: { [MEDIA_ATTRIBUTES.code]: answer.code } }),
         ),

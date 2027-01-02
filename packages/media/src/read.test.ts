@@ -154,6 +154,6 @@ describe("media.read", () => {
     await (blobs as BlobStore).delete(record.chunks[1]!.id);
     expect((await store.read(id, 0, 100)).bytes).toEqual(photo.subarray(0, 100));
     expect((await store.read(id, 200)).bytes).toEqual(photo.subarray(200));
-    await expect(store.read(id, 150, 10)).rejects.toThrow(/is not on/);
+    await expect(store.read(id, 150, 10)).rejects.toMatchObject({ code: "DAMAGED", message: `A chunk of the file ${id} is missing or damaged in the store` });
   });
 });

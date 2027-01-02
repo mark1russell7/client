@@ -228,7 +228,12 @@ export type MediaStoreErrorCode =
   /** The store waits for bytes of the file, so a read of it is not possible yet. */
   | "NOT_COMPLETE"
   /** A range of a read is not in the file, or has more than `MAX_READ_BYTES`. */
-  | "BAD_RANGE";
+  | "BAD_RANGE"
+  /**
+   * The store has a record or a chunk that is missing or damaged. The message does not name the place of the store. The
+   * `cause` has it, for the log of the host.
+   */
+  | "DAMAGED";
 
 /** The error of a media store. It has a code, so a caller can act on the kind of the fault. */
 export class MediaStoreError extends Error {
