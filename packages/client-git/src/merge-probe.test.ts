@@ -3,7 +3,7 @@
  * with `refs/pull/<n>/head`, so no test uses the network.
  */
 
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
@@ -260,6 +260,23 @@ describe("a cache that two processes use", () => {
     };
     expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "failed", why: "git init: fatal: no space left on device" });
     expect(readdirSync(join(cached().cache, "o"))).toEqual([]);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("gives the reason when the broken cache cannot move away", async () => {
+    await probeMerge(target(8), cached());
+    const steps: string[] = [];
+    const run: ProbeRun = async (_cmd, args) => {
+      steps.push(stepOf(args));
+      return { code: args.includes("merge-tree") ? 128 : 0, stdout: "", stderr: args.includes("merge-tree") ? `fatal: unable to read tree (${"a".repeat(40)})` : "" };
+    };
+    const parent = join(cached().cache, "o");
+    chmodSync(parent, 0o555);
+    try {
+      expect(await probeMerge(target(8), cached(), run)).toEqual({ outcome: "failed", why: "git init: the old cache stays in its place: EACCES" });
+    } finally {
+      chmodSync(parent, 0o755);
+    }
+    expect(steps).toEqual(["fetch", "merge-tree"]);
   });
 
   it("gets the English texts of git from each runner", async () => {

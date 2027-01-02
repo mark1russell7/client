@@ -31,6 +31,9 @@ export const STABLE_DIFF = [
   "-O/dev/null",
 ] as const;
 
+/** The options that find the files with a new name, after `STABLE_DIFF`. The configuration of the user has no effect on the limits. */
+export const FIND_RENAMES = ["--find-renames=50%", "-l5000"] as const;
+
 /** The options of each log, before the options of its diff. A log with one path does not follow a rename. */
 export const STABLE_LOG = ["--no-show-signature", "--no-follow"] as const;
 

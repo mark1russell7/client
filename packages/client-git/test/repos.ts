@@ -58,6 +58,7 @@ export function useHostileConfig(path: string): void {
     "diff.noprefix": "true",
     "diff.orderFile": "no/such/order-file",
     "diff.relative": "true",
+    "diff.renameLimit": "1",
     "diff.renames": "copies",
     "diff.submodule": "log",
     "diff.suppressBlankEmpty": "true",

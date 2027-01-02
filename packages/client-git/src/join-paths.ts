@@ -116,6 +116,24 @@ function hasMoved(change: PathChange, id: string, { targetPaths, join, base, cha
   return others.some((path) => base.get(path)?.id !== id && !changes.some((one) => one.path === path && one.to?.id === id));
 }
 
+/** This function reads the output of `git diff --name-status --diff-filter=R -z`: the new path of each file that has a new name. */
+export function renamedPaths(output: string): Map<string, string> {
+  const fields = output.split("\0");
+  const renames = new Map<string, string>();
+  for (let at = 0; at + 2 < fields.length; at += 3) renames.set(fields[at + 1]!, fields[at + 2]!);
+  return renames;
+}
+
+const folderOf = (path: string): string => path.slice(0, path.lastIndexOf("/") + 1);
+
+/** The paths that a file can have after the renames: its own new path, and its name in the new folder of a file that was next to it. */
+export function pathsAfter(path: string, renames: ReadonlyMap<string, string>): string[] {
+  const own = renames.get(path);
+  if (own !== undefined) return [own];
+  const folders = new Set([...renames].filter(([from]) => folderOf(from) === folderOf(path)).map(([, to]) => folderOf(to)));
+  return [...folders].map((folder) => `${folder}${path.slice(folderOf(path).length)}`).filter((one) => one !== path);
+}
+
 /** The paths to which a merge can have moved the content of a change. A merge does this when the other side renamed the folder. */
 export function movePaths(change: PathChange, { targetPaths, base, joined }: PathFacts): string[] {
   const id = change.to?.id;

@@ -1,7 +1,7 @@
 /** The comparison of the paths of a member with the target (`join-paths.ts`), with no git. */
 
 import { describe, expect, it } from "vitest";
-import { isLost, mergedIds, missingParts, movePaths, pathHolds, rawChanges, rawHistory, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
+import { isLost, mergedIds, missingParts, movePaths, pathHolds, pathsAfter, rawChanges, rawHistory, renamedPaths, treeStates, type PathChange, type PathFacts, type PathState } from "./join-paths.js";
 
 const id = (letter: string): string => letter.repeat(40);
 const NONE = "0".repeat(40);
@@ -45,6 +45,16 @@ describe("the output of git", () => {
     expect(history.map(({ commit }) => commit)).toEqual([id("7"), id("8"), id("9")]);
     expect(history[0]?.changes[0]).toEqual({ path: "x", from: file("a"), to: file("b") });
   });
+});
+
+it("gives the paths of a file after the renames of it, or of a file in the same folder", () => {
+  const renames = renamedPaths("R100\0old/one.ts\0next/one.ts\0R080\0top.ts\0src/top.ts\0");
+  expect([...renames]).toEqual([["old/one.ts", "next/one.ts"], ["top.ts", "src/top.ts"]]);
+  expect(renamedPaths("").size).toBe(0);
+  expect(pathsAfter("old/one.ts", renames)).toEqual(["next/one.ts"]);
+  expect(pathsAfter("old/new.ts", renames)).toEqual(["next/new.ts"]);
+  expect(pathsAfter("new.ts", renames)).toEqual(["src/new.ts"]);
+  expect(pathsAfter("old/deep/new.ts", renames)).toEqual([]);
 });
 
 describe("the part that the target does not have", () => {

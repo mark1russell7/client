@@ -377,6 +377,36 @@ describe("git.join.check", () => {
     expect(result.members.map((one) => one.holds)).toEqual([[], []]);
   });
 
+  it("holds no change that a merge put into a file with a new name, and holds the change when the merge dropped it there", async () => {
+    start({ "old.ts": text("line"), "list.txt": "a\nb\nc\nd\ne\nf\ng\nh\n", "old/one.ts": text("one"), "old/two.ts": text("two") });
+    const first = text("line").replace("compute(1)", "first(1)");
+    member("first", { "old.ts": first, "list.txt": "a1\nb\nc\nd\ne\nf\ng\nh\n", "old/new.ts": text("new") });
+    git(repos.repo, "checkout", "-q", "main");
+    git(repos.repo, "checkout", "-q", "-b", "renames");
+    for (const [from, to] of [["old.ts", "new.ts"], ["list.txt", "names.txt"], ["old", "next"]] as const) git(repos.repo, "mv", from, to);
+    commit("rename and change", { "new.ts": text("line").replace("compute(28)", "last(28)"), "names.txt": "a\nb\nc\nd\ne\nf\ng\nh1\n" });
+    git(repos.repo, "config", "merge.directoryRenames", "true");
+    joinOf("renames", "first");
+    commit("correct the new file", { "next/new.ts": text("new").replace("compute(5)", "other(5)") });
+    squash();
+    const input = { members: [{ head: "first" }, { head: "renames" }] };
+    expect((await check(input)).members.map((one) => one.holds)).toEqual([[], []]);
+
+    git(repos.repo, "checkout", "-q", "-b", "dropped", "main~1");
+    git(repos.repo, "merge", "-q", "--no-ff", "-m", "join renames", "renames");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first");
+    git(repos.repo, "checkout", "-q", "renames", "--", "new.ts", "names.txt");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    const dropped = await check({ target: "dropped", join: undefined, members: input.members.map((one) => ({ ...one, base: "main~1" })) });
+    expect(dropped.members.map((one) => one.lost)).toEqual([
+      [
+        { path: "list.txt", lost: "file" },
+        { path: "old.ts", lost: "file" },
+      ],
+      [],
+    ]);
+  });
+
   it("holds the mode of a file in which the merge combined the lines of two members", async () => {
     start({ "run.sh": text("run") });
     member("first", { "run.sh": text("run").replace("compute(1)", "first(1)") });
