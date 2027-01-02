@@ -72,6 +72,17 @@ describe("runDialog", () => {
     expect(dialog.log).not.toContain("say 2 a");
   });
 
+  it("does not speak over a second sentence when the text of the first one comes late", async () => {
+    const dialog = dialogOf();
+    await dialog.hear({ type: "speech" });
+    await dialog.hear({ type: "speech" });
+    await dialog.hear({ type: "text", text: "a" });
+    expect(dialog.log.filter((line) => line.startsWith("say"))).toEqual([]);
+    expect(dialog.log.at(-1)).toBe("hearing");
+    await dialog.hear({ type: "text", text: "b" });
+    expect(dialog.log.filter((line) => line.startsWith("say"))).toEqual(["say 1 b"]);
+  });
+
   it("says the rest after a cough", async () => {
     const dialog = dialogOf();
     await dialog.hear({ type: "text", text: "a" });

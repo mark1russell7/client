@@ -12,6 +12,7 @@ import { realClock, type Clock } from "@mark1russell7/algebra/clock";
 import { decodeBase64, encodeBase64 } from "@mark1russell7/text/base64";
 import { runDialog, type DialogState, type HeardEvent } from "./dialog.js";
 import { joinSamples, pcmBytes } from "./pcm.js";
+import { callAgain, talkEnded, voiceInterrupted, voiceStarted } from "./telemetry.js";
 
 /** The samples in one second of the sound that `speech.live.push` takes. Give this rate to the `AudioContext`. */
 export const SOUND_RATE = 16_000;
@@ -139,12 +140,13 @@ export async function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTa
       signal.addEventListener("abort", () => (cancel(), resolve()), { once: true });
     });
   /** This function does a call again after each wait of `RETRY_WAITS`. */
-  const again = async <T>(step: () => Promise<T>): Promise<T> => {
+  const again = async <T>(operation: string, step: () => Promise<T>): Promise<T> => {
     for (const wait of RETRY_WAITS) {
       try {
         return await step();
       } catch (error) {
         if (signal.aborted) throw error;
+        callAgain(operation);
         await pause(wait);
       }
     }
@@ -181,7 +183,7 @@ export async function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTa
       while (count < waiting.length && (count === 0 || samples + waiting[count]!.length <= LONGEST_CHUNK * SOUND_RATE)) samples += waiting[count++]!.length;
       const sound = encodeBase64(pcmBytes(joinSamples(waiting.splice(0, count))));
       const own = chunk;
-      ({ next: chunk } = (await again(() => client.call({ service: "speech", operation: "live.push" }, { id, chunk: own, audio: sound }, { signal }))) as { readonly next: number });
+      ({ next: chunk } = (await again("speech.live.push", () => client.call({ service: "speech", operation: "live.push" }, { id, chunk: own, audio: sound }, { signal }))) as { readonly next: number });
     }
   };
   async function* hear(): AsyncGenerator<HeardEvent, void, undefined> {
@@ -202,20 +204,27 @@ export async function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTa
       if (signal.aborted) return;
       const wait = RETRY_WAITS[failures++];
       if (wait === undefined) throw problem;
+      callAgain("speech.live.follow");
       await pause(wait);
     }
   }
+  /** The time of the text that waits for the first sound of its answer. */
+  let asked: number | undefined;
   const speak = async (text: string, mute: AbortSignal): Promise<void> => {
     const both = AbortSignal.any([mute, signal]);
     try {
       for await (const sound of client.stream({ service: "speech", operation: "say" }, { ...options.voice, text }, { signal: both }) as AsyncIterable<{ readonly audio: string }>) {
         const bytes = decodeBase64(sound.audio);
         if (bytes === undefined) throw new Error("The sound of speech.say is not base64.");
+        if (asked !== undefined && !both.aborted) voiceStarted((clock.now() - asked) / 1000);
+        asked = undefined;
         await playSound(audio, bytes.buffer, both);
         if (both.aborted) return;
       }
     } catch (error) {
       if (!both.aborted) throw error;
+    } finally {
+      if (mute.aborted) voiceInterrupted();
     }
   };
   const close = (): void => {
@@ -245,7 +254,8 @@ export async function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTa
     },
     answer: async (text) => {
       if (complete) return [];
-      const answer = (await again(() => client.call({ service: "talk", operation: "turn" }, { talk, state, text }, { signal }))) as TurnAnswer;
+      asked = clock.now();
+      const answer = (await again("talk.turn", () => client.call({ service: "talk", operation: "turn" }, { talk, state, text }, { signal }))) as TurnAnswer;
       state = answer.state;
       complete = answer.done;
       onTurn?.({ heard: text, say: answer.say, done: answer.done, ...(answer.view !== undefined && { view: answer.view }) });
@@ -257,9 +267,13 @@ export async function startVoiceTalk(options: VoiceTalkOptions): Promise<VoiceTa
   // The first part that ends also ends the other one: a microphone with no host, or a dialog with no more events
   const running = Promise.race([dialog, send()]).finally(close);
   return {
-    ended: running.catch((error: unknown) => {
-      if (!wanted) throw error;
-    }),
+    ended: running.then(
+      () => talkEnded(complete ? "done" : "stopped"),
+      (error: unknown) => {
+        talkEnded(wanted ? (complete ? "done" : "stopped") : "failed", error);
+        if (!wanted) throw error;
+      },
+    ),
     async stop() {
       wanted = true;
       close();

@@ -71,6 +71,12 @@ test("a person types an order, and the helper of the meeting answers to its name
   await say("A medium margherita and two colas");
   await say("Make the margherita a large");
   await expect(page.locator("#total")).toHaveText("$20.50");
+  // Two texts with no wait between them: the second one keeps the change of the first one
+  for (const text of ["A garlic bread", "A water"]) {
+    await page.getByLabel("Type in place of speech").fill(text);
+    await page.getByRole("button", { name: "Send" }).click();
+  }
+  await expect(page.locator("#total")).toHaveText("$26.75");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByLabel("Talk", { exact: true }).selectOption("meeting");
   await say("The price is a question that we get a lot.");

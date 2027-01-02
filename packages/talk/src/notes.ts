@@ -2,6 +2,7 @@
  * The talk of a helper in a meeting. The helper has a name and prepared notes, and it listens.
  *
  * - It stays silent until a person says its name. Then it says the note that agrees best with the question.
+ * - A question is about a note when it has a word of the title or of `words`. The text of the note only orders the notes.
  * - It says only the text of a note. No model writes a sentence, so it tells no fact that the notes do not have.
  * - After its name alone, it says "Yes?" and the next text is the question.
  */
@@ -14,7 +15,7 @@ import type { Talk, TalkTurn } from "./talk.js";
 
 /** One prepared note. */
 export interface TalkNote {
-  /** The subject of the note, for example `Price of the plan`. Its words count in the search. */
+  /** The subject of the note, for example `Price of the plan`. A question with no word of it, and of `words`, is not about the note. */
   readonly title: string;
   /** The sentences that the helper says. */
   readonly text: string;
@@ -52,6 +53,7 @@ export function createNotesTalk(options: NotesTalkOptions): Talk<NotesTalkState>
   const names = [options.name, ...(options.names ?? [])].map((name) => matchKey(name)).filter((name) => name !== "");
   if (names.length === 0) throw new RangeError("The helper of a meeting needs a name.");
   const index = bm25Index(options.notes.map((note) => subjectWords([note.title, ...(note.words ?? []), note.text].join(" "))));
+  const subjects = options.notes.map((note) => new Set(subjectWords([note.title, ...(note.words ?? [])].join(" "))));
   const turnOf = (called: boolean, say: readonly string[]): TalkTurn<NotesTalkState> => ({ state: { format: "talk-notes/1", called }, say, done: false });
   /** This function gives the text with no name, or `undefined` when the text does not have the name. */
   const question = (text: string): string | undefined => {
@@ -71,8 +73,8 @@ export function createNotesTalk(options: NotesTalkOptions): Talk<NotesTalkState>
       if (asked === undefined) return turnOf(false, []);
       const words = subjectWords(asked);
       if (words.length === 0) return turnOf(true, state.called ? [] : ["Yes?"]);
-      const [best] = bm25Rank(index, words);
-      return turnOf(false, [best !== undefined && best.score > 0 ? options.notes[best.index]!.text : "I have no note about that."]);
+      const best = bm25Rank(index, words).find(({ index: at }) => words.some((word) => subjects[at]!.has(word)));
+      return turnOf(false, [best === undefined ? "I have no note about that." : options.notes[best.index]!.text]);
     },
   };
 }

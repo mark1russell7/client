@@ -5,11 +5,12 @@
  * - The person has the right of way. When the person starts to speak, the voice stops at once.
  * - The turns go in sequence, so the state of a talk has one writer.
  * - A sound with no words, for example a cough, also stops the voice. The voice then says the rest.
+ * - A text comes after its sound, so the person can speak the next sentence already. The voice waits for the text of each sound.
  */
 
 /** One event of the ears. The events of `speech.live.follow` have this shape. */
 export type HeardEvent =
-  /** The person starts to speak */
+  /** The person starts to speak. Each such event gets one `text` or `failed` later, in the same sequence */
   | { readonly type: "speech" }
   /** The text of a sentence. An empty text is a sound with no words */
   | { readonly type: "text"; readonly text: string }
@@ -40,7 +41,8 @@ export interface DialogOptions {
 /** This function runs a dialog to the end of the stream of the ears. It resolves after the last sentence. */
 export async function runDialog(options: DialogOptions): Promise<void> {
   const { heard, answer, speak, greeting = [], missed = [], onState, onError } = options;
-  let hearing = false;
+  /** The sounds of the person that have no text yet. */
+  let open = 0;
   let voice: AbortController | undefined;
   let rest: readonly string[] = [];
   let turns: Promise<void> = Promise.resolve();
@@ -49,7 +51,7 @@ export async function runDialog(options: DialogOptions): Promise<void> {
   const say = async (sentences: readonly string[]): Promise<void> => {
     for (const [at, sentence] of sentences.entries()) {
       rest = sentences.slice(at);
-      if (hearing) return;
+      if (open > 0) return;
       const own = new AbortController();
       voice = own;
       onState?.("speaking");
@@ -64,7 +66,7 @@ export async function runDialog(options: DialogOptions): Promise<void> {
       if (own.signal.aborted) return;
     }
     rest = [];
-    if (!hearing) onState?.("listening");
+    if (open === 0) onState?.("listening");
   };
   const turn = (step: () => Promise<void>): void => {
     turns = turns.then(async () => {
@@ -82,21 +84,21 @@ export async function runDialog(options: DialogOptions): Promise<void> {
   for await (const event of heard) {
     if (failure !== undefined || event.type === "end") break;
     if (event.type === "speech") {
-      hearing = true;
+      open += 1;
       voice?.abort();
       onState?.("hearing");
       continue;
     }
-    hearing = false;
+    open = Math.max(0, open - 1);
     if (event.type === "failed") turn(() => say(missed.length > 0 ? missed : rest));
     else if (event.text.trim() === "") turn(() => say(rest));
     else
       turn(async () => {
-        onState?.("thinking");
+        if (open === 0) onState?.("thinking");
         await say(await answer(event.text));
       });
   }
-  hearing = false;
+  open = 0;
   await turns;
   if (failure !== undefined) throw failure.error;
 }

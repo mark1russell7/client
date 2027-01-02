@@ -261,6 +261,28 @@ describe("speech.live", () => {
     await expect(push("00000000-0000-0000-0000-000000000000", 0, TWO)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("gives the place of a stopped sound to a new one, also when nobody follows its last sentence", async () => {
+    const { start, push, stop } = host(LENGTHS, { maxSounds: 2 });
+    for (let index = 0; index < 5; index++) {
+      const id = await start();
+      await push(id, 0, TWO);
+      await stop(id);
+    }
+    await expect(start()).resolves.toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("keeps the place of a stopped sound while a follow reads its last sentence", async () => {
+    const { clock, start, push, stop, follow } = host(LENGTHS, { maxSounds: 1 });
+    const id = await start();
+    const events = all(follow({ id }));
+    await until(() => clock.pending === 1);
+    await push(id, 0, TWO);
+    await stop(id);
+    await expect(start()).rejects.toMatchObject({ code: "RATE_LIMITED" });
+    expect((await events).map(({ type }) => type)).toEqual(["speech", "speech", "text", "text", "end"]);
+    await expect(start()).resolves.toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it("keeps a limited number of ended sounds", async () => {
     const { start, stop, follow } = host(LENGTHS, { maxSounds: 2 });
     const ids: string[] = [];

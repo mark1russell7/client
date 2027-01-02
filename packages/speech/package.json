@@ -68,8 +68,7 @@
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
-    "@mark1russell7/rigor-statistics": "^0.2.19",
-    "fast-check": "^4.11.0"
+    "@mark1russell7/rigor-statistics": "^0.2.19"
   },
   "engines": {
     "node": ">=22"

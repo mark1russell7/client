@@ -2,8 +2,10 @@
 
 import { fakeClock } from "@mark1russell7/algebra/clock";
 import { encodeBase64 } from "@mark1russell7/text/base64";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { describe, expect, it } from "vitest";
 import { MICROPHONE_PROCESSOR, RETRY_WAITS, SOUND_RATE, startVoiceTalk, type AudioContextLike, type ClientLike, type PlayerLike, type VoiceTalkOptions, type VoiceTurn } from "./browser.js";
+import { TALK_ENDS, TALK_INTERRUPTIONS, TALK_OPERATION, TALK_OUTCOME, TALK_RETRIES, TALK_WAIT } from "./telemetry.js";
 
 const settle = async (): Promise<void> => {
   for (let at = 0; at < 4; at += 1) await new Promise((resolve) => setImmediate(resolve));
@@ -206,6 +208,38 @@ describe("startVoiceTalk", () => {
     await settle();
     await page.hear("end");
     await ended;
+  });
+
+  it("measures the wait for the voice, and counts each interruption, retry and end", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
+    try {
+      const page = pageOf({ failPushes: 1 });
+      const talk = await startVoiceTalk(page.settings);
+      await settle();
+      await page.hear("speech");
+      await page.hear("text", "zq-private");
+      await page.sound(1600);
+      await page.clock.advance(RETRY_WAITS[0]!);
+      await settle();
+      await talk.stop();
+      const failed = pageOf({ failSay: true });
+      const broken = await startVoiceTalk(failed.settings);
+      const ended = expect(broken.ended).rejects.toThrow("no voice");
+      await settle();
+      await failed.hear("end");
+      await ended;
+      const points = await capture.metricPoints();
+      const own = (name: string) => points.filter((point) => point.name === name).map(({ attributes }) => attributes);
+      expect(own(TALK_WAIT)).toEqual([{}]);
+      expect(own(TALK_INTERRUPTIONS)).toEqual([{}]);
+      expect(own(TALK_RETRIES)).toEqual([{ [TALK_OPERATION]: "speech.live.push" }]);
+      expect(own(TALK_ENDS)).toEqual(expect.arrayContaining([{ [TALK_OUTCOME]: "stopped" }, { [TALK_OUTCOME]: "failed", "error.type": "Error" }]));
+      expect(JSON.stringify(points)).not.toContain("zq-private");
+    } finally {
+      unregister();
+      await capture.shutdown();
+    }
   });
 
   it("needs the rate of the speech procedures", async () => {

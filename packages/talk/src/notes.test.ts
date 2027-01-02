@@ -24,6 +24,9 @@ describe("the helper of a meeting", () => {
       ["Aida, when can we phone the support?", [SUPPORT!]],
       ["Ada, who won the football match?", ["I have no note about that."]],
       ["Our adapter is in Canada.", []],
+      // A word of the text of a note is not its subject
+      ["Ada, who is our best customer?", ["I have no note about that."]],
+      ["Ada, who is the person at the door?", ["I have no note about that."]],
     ];
     let { state, say } = await host.start<TalkOutput>("meeting");
     expect(say).toEqual([]);

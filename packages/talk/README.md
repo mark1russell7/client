@@ -54,14 +54,15 @@ createRegistry(createSpeechModule(), createTalkModule({ talks: { cafe: createOrd
 
 `createNotesTalk()` gives a helper for a meeting. It is silent until a person says its name. Then it says the note that agrees best with the question.
 
-It says only the text of a note. With no note about the question, it says that it has none.
+A question is about a note when it has a word of its title or of its `words`. The helper says only the text of a note. With no note about the question, it says that it has none.
 
 ## The dialog
 
 - The person has the right of way: the voice stops at once when the person starts to speak.
 - A sound with no words, for example a cough, also stops the voice. The voice then says the rest.
 - A chunk of sound whose call fails goes again with the same number. A cut stream of events starts again after the last event.
-- The source of `startVoiceTalk()` is each node of Web Audio. It can be a microphone, or the stream of a person in a call of `@procedures/rtc`.
+- The voice waits while a sound of the person has no text yet.
+- `startVoiceTalk()` takes a node of Web Audio as its source. The demo and its test use a microphone. No test connects it to a call.
 
 ## The demo
 
@@ -83,4 +84,7 @@ The demo takes the order of a pizza shop that does not exist. All the names and 
 - Each call has the span and the metrics of `@procedures/client`.
 - The counter `procedures.talk.turns` counts the turns by the kind of the talk and by the outcome: `said`, `silent` or `done`.
 - The counter and the log record `procedures.talk.model.failed` tell that the rules read a text because the model failed.
+- A page has its own signals. `procedures.talk.wait` is the time from a text of the person to the first sound of the answer.
+- `procedures.talk.interruptions` counts the sentences that the person cut, and `procedures.talk.retries` counts the calls that go again.
+- `procedures.talk.ends` counts the ends of the talks of a page: `done`, `stopped` or `failed` with `error.type`.
 - No signal holds a text of the person, a state or the name of a talk.

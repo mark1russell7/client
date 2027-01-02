@@ -77,6 +77,8 @@ interface Sound {
   /** The number of the last follow. An older follow ends. */
   turn: number;
   engine: Promise<void> | undefined;
+  /** The number of the open follows. */
+  follows: number;
   /** The follow that waits for a change. */
   wake: () => void;
 }
@@ -174,10 +176,10 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
       const model = input.model ?? "base";
       requireModel(model, { env, platform, exists, modelFolders, program: requireProgram(WHISPER_CLI, { env, platform, exists, executable }) });
       sweep();
-      const ended = [...sounds].filter(([, sound]) => sound.ended);
-      // An ended sound stays for a follow that starts again. The oldest ones go first
-      for (const [old] of ended.slice(0, Math.max(0, ended.length - maxSounds + 1))) sounds.delete(old);
-      if ([...sounds.values()].filter((sound) => !sound.ended).length >= maxSounds) throw new ServerError(`The host has ${maxSounds} live sounds, its most.`, "RATE_LIMITED", true);
+      // A closed sound that nobody follows stays for a follow that starts again. The oldest ones go first, and they take no place
+      const left = [...sounds].filter(([, sound]) => sound.ended || (sound.closed !== undefined && sound.follows === 0));
+      for (const [old] of left.slice(0, Math.max(0, left.length - maxSounds + 1))) sounds.delete(old);
+      if (sounds.size - Math.min(left.length, maxSounds - 1) >= maxSounds) throw new ServerError(`The host has ${maxSounds} live sounds, its most.`, "RATE_LIMITED", true);
       const id = randomUUID();
       sounds.set(id, {
         input: { ...input, model },
@@ -192,6 +194,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
         ended: false,
         turn: 0,
         engine: undefined,
+        follows: 0,
         wake: () => undefined,
       });
       return { id, sampleRate: LIVE_SAMPLE_RATE };
@@ -217,6 +220,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
       const turn = (sound.turn += 1);
       const { signal } = ctx;
       let last = after;
+      sound.follows += 1;
       sound.wake();
       const onAbort = (): void => sound.wake();
       signal?.addEventListener("abort", onAbort);
@@ -253,6 +257,7 @@ export function createLiveSpeech(runner: SpeechRunner, host: SpeechHostOptions =
         signal?.removeEventListener("abort", onAbort);
         // The engine belongs to this call, so the call ends after it
         if (sound.turn === turn || signal?.aborted === true) await sound.engine;
+        sound.follows -= 1;
         sound.called = clock.now();
       }
     },

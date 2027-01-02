@@ -67,8 +67,8 @@ export type OrderAct =
   | ({ readonly type: "add"; readonly item: string } & Omit<LineParts, "item">)
   | { readonly type: "change"; readonly of?: LineChoice | undefined; readonly to: LineParts }
   | { readonly type: "remove"; readonly of?: LineChoice | undefined; readonly count?: number | undefined }
-  /** A size alone: the answer to a question, or a change of the last line */
-  | { readonly type: "size"; readonly size: string }
+  /** A size alone: the answer to a question, or a change of the last line. `item` tells which of the waiting items gets the size */
+  | { readonly type: "size"; readonly size: string; readonly item?: string | undefined }
   | { readonly type: "ask"; readonly about: "menu" | "total" }
   | { readonly type: "ask"; readonly about: "item" | "option"; readonly id: string }
   /** The person wants to hear the order */
@@ -86,7 +86,7 @@ export const OrderActSchema: z.ZodType<OrderAct> = z.union([
   z.object({ ...Parts, type: z.literal("add"), item: Id }),
   z.object({ type: z.literal("change"), of: Choice.optional(), to: z.object(Parts) }),
   z.object({ type: z.literal("remove"), of: Choice.optional(), count: Count.optional() }),
-  z.object({ type: z.literal("size"), size: Id }),
+  z.object({ type: z.literal("size"), size: Id, item: Id.optional() }),
   z.object({ type: z.literal("ask"), about: z.enum(["menu", "total"]) }),
   z.object({ type: z.literal("ask"), about: z.enum(["item", "option"]), id: Id }),
   z.object({ type: z.enum(["read", "yes", "no", "done"]) }),

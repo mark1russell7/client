@@ -92,21 +92,27 @@ interface Answer extends VoiceTurn {
   readonly state: unknown;
 }
 let typed: unknown;
-talk.addEventListener("change", () => {
-  typed = undefined;
-  lines.replaceChildren();
-  order.hidden = true;
-});
+// One turn at a time: each turn starts from the state of the turn before
+let turns: Promise<void> = Promise.resolve();
+const next = (step: () => Promise<void> | void): void => void (turns = turns.then(step).catch(failed));
+talk.addEventListener("change", () =>
+  next(() => {
+    typed = undefined;
+    lines.replaceChildren();
+    order.hidden = true;
+  }),
+);
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const words = text.value.trim();
   if (words === "" || voice !== undefined) return;
   text.value = "";
-  void (async () => {
-    typed ??= ((await client.call({ service: "talk", operation: "start" }, { talk: talk.value })) as Answer).state;
-    const answer = (await client.call({ service: "talk", operation: "turn" }, { talk: talk.value, state: typed, text: words })) as Answer;
+  const name = talk.value;
+  next(async () => {
+    typed ??= ((await client.call({ service: "talk", operation: "start" }, { talk: name })) as Answer).state;
+    const answer = (await client.call({ service: "talk", operation: "turn" }, { talk: name, state: typed, text: words })) as Answer;
     show({ ...answer, heard: words });
     typed = answer.done ? undefined : answer.state;
     state.textContent = answer.done ? "The order is complete" : "Ready";
-  })().catch(failed);
+  });
 });

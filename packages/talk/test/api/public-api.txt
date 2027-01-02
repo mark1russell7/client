@@ -32,9 +32,14 @@ type OrderViewLine: .#OrderViewLine
 type Receipt: .#Receipt
 type ReceiptLine: .#ReceiptLine
 type Refusal: .#Refusal
+TALK_ENDS: .#TALK_ENDS
+TALK_INTERRUPTIONS: .#TALK_INTERRUPTIONS
 TALK_KIND: .#TALK_KIND
+TALK_OPERATION: .#TALK_OPERATION
 TALK_OUTCOME: .#TALK_OUTCOME
+TALK_RETRIES: .#TALK_RETRIES
 TALK_TURNS: .#TALK_TURNS
+TALK_WAIT: .#TALK_WAIT
 type Talk: .#Talk
 type TalkContext: .#TalkContext
 TalkHostOptions: .#TalkHostOptions
@@ -218,6 +223,7 @@ export type OrderAct = ({
  | {
     readonly type: "size";
     readonly size: string;
+    readonly item?: string | undefined;
 } | {
     readonly type: "ask";
     readonly about: "menu" | "total";
@@ -337,14 +343,29 @@ export type Refusal = {
     readonly reason: "no-more";
 };
 
+### .#TALK_ENDS
+export declare const TALK_ENDS = "procedures.talk.ends";
+
+### .#TALK_INTERRUPTIONS
+export declare const TALK_INTERRUPTIONS = "procedures.talk.interruptions";
+
 ### .#TALK_KIND
 export declare const TALK_KIND = "procedures.talk.kind";
+
+### .#TALK_OPERATION
+export declare const TALK_OPERATION = "procedures.talk.operation";
 
 ### .#TALK_OUTCOME
 export declare const TALK_OUTCOME = "procedures.talk.outcome";
 
+### .#TALK_RETRIES
+export declare const TALK_RETRIES = "procedures.talk.retries";
+
 ### .#TALK_TURNS
 export declare const TALK_TURNS = "procedures.talk.turns";
+
+### .#TALK_WAIT
+export declare const TALK_WAIT = "procedures.talk.wait";
 
 ### .#Talk
 export interface Talk<State = unknown> {

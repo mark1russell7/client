@@ -39,7 +39,7 @@ export function actsSchema(menu: Menu): Record<string, unknown> {
     z.object({ type: z.literal("add"), item, ...parts }),
     z.object({ type: z.literal("change"), of: z.object({ line }), to: z.object({ item: item.optional(), ...parts }) }),
     z.object({ type: z.literal("remove"), of: z.object({ line }), count: count.optional() }),
-    ...("size" in parts ? [z.object({ type: z.literal("size"), size })] : []),
+    ...("size" in parts ? [z.object({ type: z.literal("size"), size, item: item.optional() })] : []),
     z.object({ type: z.literal("ask"), about: z.enum(["menu", "total"]) }),
     z.object({ type: z.literal("ask"), about: z.literal("item"), id: item }),
     ...(menu.options.length > 0 ? [z.object({ type: z.literal("ask"), about: z.literal("option"), id: option })] : []),
@@ -53,7 +53,7 @@ export function actsSchema(menu: Menu): Record<string, unknown> {
 export function actsInstruction({ menu, state }: OrderScene): string {
   const named = (list: readonly { readonly id: string; readonly name: string; readonly words?: readonly string[] | undefined }[]): string => list.map((each) => `${each.id} (${[each.name, ...(each.words ?? [])].join(", ")})`).join("; ");
   const items = menu.items.map((item) => `- ${named([item])}. Sizes: ${item.sizes === undefined ? "none" : named(item.sizes)}. Options: ${(item.options ?? []).join(", ") || "none"}. Comes with: ${(item.has ?? []).join(", ") || "nothing"}.`);
-  const waits = state.waiting.length > 0 ? "The person must now choose a size." : state.phase === "check" ? "The person heard the order, and must now say yes or no." : "The person can add to the order and change it.";
+  const waits = state.waiting.length > 0 ? "The person must now choose a size. An answer has the type size, and it adds no item." : state.phase === "check" ? "The person heard the order, and must now say yes or no." : "The person can add to the order and change it.";
   return [
     "You read what a person says on the phone to a shop. Change it into acts on the order.",
     "Use only the ids below. When the person wants something that is not on the menu, or when you are not sure, give no act.",

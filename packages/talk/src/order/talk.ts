@@ -78,10 +78,11 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
       let changed = false;
       const change = (act: WaitingAct | Extract<OrderAct, { type: "remove" }>): void => {
         const result = changeOrder(menu, order, act);
-        if (result.type === "size" && act.type !== "remove") waiting = [...waiting, act].slice(0, MOST_WAITING);
+        const full = waiting.length === MOST_WAITING;
+        if (result.type === "size" && act.type !== "remove" && !full) waiting = [...waiting, act];
         changed ||= result.order !== order;
         order = result.order;
-        const sentence = resultSentence(menu, result);
+        const sentence = resultSentence(menu, result.type === "size" && full ? { type: "refused", order, reason: "no-more" } : result);
         if (sentence !== undefined) say.push(sentence);
       };
       for (const act of acts) {
@@ -92,15 +93,15 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
             change(act);
             break;
           case "size": {
-            const [first, ...rest] = waiting;
+            const first = act.item === undefined ? waiting[0] : waiting.find((each) => waitingItem(order, each, menu) === act.item);
             if (first === undefined) {
-              change({ type: "change", to: { size: act.size } });
+              change({ type: "change", of: { item: act.item }, to: { size: act.size } });
               break;
             }
             const sized: WaitingAct = first.type === "add" ? { ...first, size: act.size } : { ...first, to: { ...first.to, size: act.size } };
             const result = changeOrder(menu, order, sized);
             // With a wrong size, the question comes again
-            if (result.type !== "refused") waiting = rest;
+            if (result.type !== "refused") waiting = waiting.filter((each) => each !== first);
             change(sized);
             break;
           }
@@ -111,7 +112,6 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
             say.push(...(order.lines.length === 0 ? ["Your order is empty."] : readBack(menu, order)));
             break;
           case "yes":
-            if (phase === "check" && !changed && waiting.length === 0) phase = "done";
             break;
           case "no":
             // "No" to the question for a size drops the act that waits
@@ -126,6 +126,8 @@ export function createOrderTalk({ menu, understand = understandOrder }: OrderTal
             break;
         }
       }
+      // A yes completes only the order that the person heard: a wish in the same text comes first, also a refused one
+      if (state.phase === "check" && acts.some((act) => act.type === "yes") && acts.every((act) => act.type === "yes" || act.type === "done")) phase = "done";
       // A removed line takes its waiting change with it
       waiting = waiting.filter((act) => waitingItem(order, act, menu) !== undefined);
       if (phase === "done") return turnOf({ ...state, order, phase, waiting }, [totalSentence(menu, order), "Your order is complete. Thank you."]);
