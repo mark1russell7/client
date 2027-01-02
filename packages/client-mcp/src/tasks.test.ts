@@ -309,6 +309,30 @@ describe("McpTaskStore", () => {
     }
   });
 
+  it("removes the tasks of a closed session: the ended ones at once, and a running one when its work ends", async () => {
+    const store = new McpTaskStore({ maxStored: 2, reserve: 0 });
+    for (let session = 0; session < 5; session++) {
+      const id = `s${String(session)}`;
+      const ended = await store.createTask({}, 1, request, id);
+      await store.storeTaskResult(ended.taskId, "completed", { content: [] }, id);
+      store.settle(ended.taskId);
+      await store.cancelSession(id);
+    }
+
+    const running = await store.createTask({}, 1, request, "busy");
+    const other = await store.createTask({}, 1, request, "other");
+    const signal = store.signal(running.taskId);
+    await store.cancelSession("busy");
+    expect(signal.aborted).toBe(true);
+    // The work did not end, so the task keeps its slot and its place
+    expect(store.running().map((task) => task.id)).toEqual([running.taskId, other.taskId]);
+    await expect(store.createTask({}, 1, request, "new")).rejects.toMatchObject({ data: { code: "TASKS_FULL" } });
+    store.settle(running.taskId);
+    expect((await store.createTask({}, 1, request, "new")).status).toBe("working");
+    expect(await store.getTask(other.taskId, "other")).not.toBeNull();
+    await store.close();
+  });
+
   // Audit pass 2 (O55): before, a task without a session was visible to each HTTP session, and a
   // request without a session saw the tasks of each HTTP session
   it("keeps a task without a session apart from the HTTP sessions, both ways", async () => {
