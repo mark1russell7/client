@@ -7,8 +7,10 @@
 ## . (dist/index.d.ts): names
 
 type Answer: .#Answer
+type AskOptions: .#AskOptions
 type Asked: .#Asked
 type Asker: .#Asker
+type AskerOptions: .#AskerOptions
 type CLIMeta: .#CLIMeta
 type CliArgvInput: .#CliArgvInput
 type CliArgvOutput: .#CliArgvOutput
@@ -30,12 +32,18 @@ type CommandSource: .#CommandSource
 type Converted: .#Converted
 type FieldKind: .#FieldKind
 type FieldType: .#FieldType
+type FlagSpec: .#FlagSpec
 type FormatContext: .#FormatContext
 type FormatHook: .#FormatHook
+type FormatOutputOptions: .#FormatOutputOptions
 type GlobalFlag: .#GlobalFlag
 type GlobalFlagInput: .#GlobalFlagInput
 type Globals: .#Globals
 type HelpOptions: .#HelpOptions
+METADATA_PROBLEM_CODES: .#METADATA_PROBLEM_CODES
+type MetadataProblem: .#MetadataProblem
+type MetadataProblemCode: .#MetadataProblemCode
+OUTPUT_FORMATS: .#OUTPUT_FORMATS
 type OutputFormat: .#OutputFormat
 PARSE_PROBLEM_CODES: .#PARSE_PROBLEM_CODES
 type ParseOptions: .#ParseOptions
@@ -46,6 +54,7 @@ type Print: .#Print
 type ProcedureCli: .#ProcedureCli
 type ProcedureCliOptions: .#ProcedureCliOptions
 type ProcedureCliRunOptions: .#ProcedureCliRunOptions
+type ProcedureFlags: .#ProcedureFlags
 type ProgramHelpOptions: .#ProgramHelpOptions
 type RootHelpOptions: .#RootHelpOptions
 STANDARD_GLOBAL_FLAGS: .#STANDARD_GLOBAL_FLAGS
@@ -68,6 +77,7 @@ formatOutput: .#formatOutput
 generateHelp: .#generateHelp
 groupHelp: .#groupHelp
 mergeValue: .#mergeValue
+metadataProblems: .#metadataProblems
 missingFields: .#missingFields
 parseCommandLine: .#parseCommandLine
 parseLeadingGlobals: .#parseLeadingGlobals
@@ -75,6 +85,7 @@ plainPrint: .#plainPrint
 procedureFlags: .#procedureFlags
 processTerminal: .#processTerminal
 programHelp: .#programHelp
+programTitle: .#programTitle
 questionOf: .#questionOf
 resultFieldsOf: .#resultFieldsOf
 resultFieldsOfSchema: .#resultFieldsOfSchema
@@ -109,6 +120,13 @@ export type Answer = {
     cancelled: true;
 };
 
+### .#AskOptions
+export interface AskOptions {
+    tries?: number | undefined;
+    onWrong?: ((error: string) => void) | undefined;
+    signal?: AbortSignal | undefined;
+}
+
 ### .#Asked
 export type Asked = {
     ok: true;
@@ -120,7 +138,12 @@ export type Asked = {
 };
 
 ### .#Asker
-export type Asker = (field: SchemaFieldInfo, message: string) => Promise<Answer>;
+export type Asker = (field: SchemaFieldInfo, message: string, options?: AskerOptions) => Promise<Answer>;
+
+### .#AskerOptions
+export interface AskerOptions {
+    signal?: AbortSignal | undefined;
+}
 
 ### .#CLIMeta
 export interface CLIMeta {
@@ -129,7 +152,7 @@ export interface CLIMeta {
     shorts?: Record<string, string>;
     aliases?: Record<string, string[]>;
     separators?: Record<string, string>;
-    output?: "text" | "json" | "table" | "streaming";
+    output?: OutputFormat;
     interactive?: boolean;
 }
 
@@ -157,6 +180,7 @@ export interface CliCallOptions {
 export interface CliClient {
     stream?(method: Method, payload: unknown, options?: CliCallOptions): AsyncIterable<unknown>;
     call?(method: Method, payload: unknown, options?: CliCallOptions): Promise<unknown>;
+    close?(): Promise<void> | void;
 }
 
 ### .#CliHelpInput
@@ -224,6 +248,7 @@ export interface CommandLike {
     metadata?: unknown;
     input?: unknown;
     output?: unknown;
+    streaming?: boolean | undefined;
     fields?: readonly SchemaFieldInfo[];
     resultFields?: readonly SchemaFieldInfo[];
 }
@@ -258,7 +283,7 @@ export interface CommandMetaInput {
     shorts?: Record<string, string> | undefined;
     aliases?: Record<string, string[]> | undefined;
     separators?: Record<string, string> | undefined;
-    output?: "text" | "json" | "table" | "streaming" | undefined;
+    output?: OutputFormat | undefined;
 }
 
 ### .#CommandSource
@@ -282,10 +307,20 @@ export type FieldKind = "string" | "number" | "bigint" | "boolean" | "enum" | "l
 export interface FieldType {
     kind: FieldKind;
     item?: FieldType;
+    places?: readonly FieldType[];
     value?: FieldType;
     options?: FieldType[];
     values?: readonly string[];
     literal?: unknown;
+    nullable?: boolean;
+    instance?: boolean;
+}
+
+### .#FlagSpec
+export interface FlagSpec {
+    field: string;
+    type: FieldType;
+    separator?: string | undefined;
 }
 
 ### .#FormatContext
@@ -298,6 +333,11 @@ export interface FormatContext {
 
 ### .#FormatHook
 export type FormatHook = (result: unknown, context: FormatContext) => string | readonly string[] | undefined | void;
+
+### .#FormatOutputOptions
+export interface FormatOutputOptions {
+    compact?: boolean | undefined;
+}
 
 ### .#GlobalFlag
 export interface GlobalFlag {
@@ -328,11 +368,28 @@ export interface HelpOptions {
     globals?: readonly GlobalFlag[] | undefined;
 }
 
+### .#METADATA_PROBLEM_CODES
+export declare const METADATA_PROBLEM_CODES: readonly ["UNKNOWN_FIELD", "BAD_SHORT", "SHORT_TWICE", "ALIAS_TAKEN", "NAME_TWICE", "SEPARATOR_NO_LIST", "ARGUMENT_TWICE"];
+
+### .#MetadataProblem
+export interface MetadataProblem {
+    code: MetadataProblemCode;
+    path: readonly string[];
+    field: string;
+    message: string;
+}
+
+### .#MetadataProblemCode
+export type MetadataProblemCode = (typeof METADATA_PROBLEM_CODES)[number];
+
+### .#OUTPUT_FORMATS
+export declare const OUTPUT_FORMATS: readonly ["text", "json", "table", "streaming"];
+
 ### .#OutputFormat
-export type OutputFormat = "text" | "json" | "table" | "streaming";
+export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
 ### .#PARSE_PROBLEM_CODES
-export declare const PARSE_PROBLEM_CODES: readonly ["UNKNOWN_GLOBAL", "UNKNOWN_FLAG", "NEEDS_VALUE", "TAKES_NO_VALUE", "BAD_VALUE", "FILE_NOT_READ", "GIVEN_TWICE", "EXTRA_ARGUMENTS"];
+export declare const PARSE_PROBLEM_CODES: readonly ["UNKNOWN_GLOBAL", "UNKNOWN_FLAG", "NEEDS_VALUE", "TAKES_NO_VALUE", "BAD_VALUE", "FILE_NOT_READ", "GIVEN_TWICE", "EXTRA_ARGUMENTS", "UNKNOWN_COMMAND", "BAD_FORMAT", "BAD_DATA", "INVALID_INPUT"];
 
 ### .#ParseOptions
 export interface ParseOptions {
@@ -409,10 +466,17 @@ export interface ProcedureCliRunOptions {
     signal?: AbortSignal | undefined;
 }
 
-### .#ProgramHelpOptions
-export interface ProgramHelpOptions extends RootHelpOptions {
-    globals?: readonly GlobalFlag[] | undefined;
+### .#ProcedureFlags
+export interface ProcedureFlags {
+    long: Map<string, FlagSpec>;
+    short: Map<string, FlagSpec>;
+    fields: Map<string, FieldType>;
+    typed: boolean;
+    meta: CLIMeta;
 }
+
+### .#ProgramHelpOptions
+export type ProgramHelpOptions = RootHelpOptions;
 
 ### .#RootHelpOptions
 export interface RootHelpOptions {
@@ -420,6 +484,7 @@ export interface RootHelpOptions {
     title?: string | undefined;
     footer?: readonly string[] | undefined;
     defaultCommand?: readonly string[] | undefined;
+    globals?: readonly GlobalFlag[] | undefined;
 }
 
 ### .#STANDARD_GLOBAL_FLAGS
@@ -452,7 +517,7 @@ export interface Terminal {
 }
 
 ### .#askMissing
-export declare function askMissing(missing: readonly SchemaFieldInfo[], input: Record<string, unknown>, ask: Asker): Promise<Asked>;
+export declare function askMissing(missing: readonly SchemaFieldInfo[], input: Record<string, unknown>, ask: Asker, options?: AskOptions): Promise<Asked>;
 
 ### .#canAsk
 export declare function canAsk(noInput: boolean, meta: CLIMeta, terminal: Terminal): boolean;
@@ -461,7 +526,7 @@ export declare function canAsk(noInput: boolean, meta: CLIMeta, terminal: Termin
 export declare function commandLineOf(command: CommandLike, input: Readonly<Record<string, unknown>>, options?: CommandLineOptions): string[];
 
 ### .#convertValue
-export declare function convertValue(text: string, type: FieldType, label: string): Converted;
+export declare function convertValue(text: string, type: FieldType, label: string, place?: number): Converted;
 
 ### .#createProcedureCli
 export declare function createProcedureCli(options: ProcedureCliOptions): ProcedureCli;
@@ -488,7 +553,7 @@ export declare function findGlobalFlag(globals: readonly GlobalFlag[], name: str
 export declare function findProcedure<T extends CommandLike>(procedures: readonly T[], path: readonly string[]): T | undefined;
 
 ### .#formatOutput
-export declare function formatOutput(print: Print, result: unknown, format?: OutputFormat): void;
+export declare function formatOutput(print: Print, result: unknown, format?: OutputFormat, options?: FormatOutputOptions): void;
 
 ### .#generateHelp
 export declare function generateHelp(path: readonly string[], meta: CLIMeta, schema: unknown, result: readonly SchemaFieldInfo[], options: HelpOptions): string;
@@ -498,6 +563,9 @@ export declare function groupHelp(name: string, commands: readonly CommandLike[]
 
 ### .#mergeValue
 export declare function mergeValue(previous: unknown, next: unknown, type: FieldType): unknown;
+
+### .#metadataProblems
+export declare function metadataProblems(command: CommandLike): MetadataProblem[];
 
 ### .#missingFields
 export declare function missingFields(fields: readonly SchemaFieldInfo[], input: Record<string, unknown>): SchemaFieldInfo[];
@@ -525,6 +593,13 @@ export declare function processTerminal(): Terminal;
 ### .#programHelp
 export declare function programHelp(commands: readonly CommandLike[], options: ProgramHelpOptions): string[];
 
+### .#programTitle
+export declare function programTitle(program: {
+    name: string;
+    version?: string | undefined;
+    description?: string | undefined;
+}): string;
+
 ### .#questionOf
 export declare function questionOf(field: SchemaFieldInfo): string;
 
@@ -547,7 +622,7 @@ export declare function toCamel(str: string): string;
 export declare function toKebab(str: string): string;
 
 ### .#validationMessage
-export declare function validationMessage(error: unknown): string;
+export declare function validationMessage(error: unknown, command?: CommandLike): string;
 
 ### ./module#cliKitModule
 export declare const cliKitModule: ProcedureModule;
