@@ -68,7 +68,7 @@ export function metadataProblems(command: CommandLike): MetadataProblem[] {
     else names.set(toKebab(field), field);
   }
   for (const field of fields.keys()) names.set(field, field);
-  const fieldOf = (name: string): string => names.get(name) ?? name;
+  const exactNameOf = (name: string): string => names.get(name) ?? name;
   const known = (field: string, where: string): void => {
     if (fields.size > 0 && !fields.has(field)) add("UNKNOWN_FIELD", field, `${where} names the field "${field}", and the input has no such field`);
   };
@@ -82,7 +82,7 @@ export function metadataProblems(command: CommandLike): MetadataProblem[] {
 
   const letters = new Map<string, string>();
   for (const [field, letter] of Object.entries(meta.shorts ?? {})) {
-    known(fieldOf(field), "shorts");
+    known(exactNameOf(field), "shorts");
     if (letter.length !== 1 || letter === "-" || letter === "=") add("BAD_SHORT", field, `the short flag "${letter}" of "${field}" is not one letter`);
     const first = letters.get(letter);
     if (first !== undefined) add("SHORT_TWICE", field, `"${first}" and "${field}" have the same short flag -${letter}`);
@@ -90,7 +90,7 @@ export function metadataProblems(command: CommandLike): MetadataProblem[] {
   }
 
   for (const [name, aliases] of Object.entries(meta.aliases ?? {})) {
-    const field = fieldOf(name);
+    const field = exactNameOf(name);
     known(field, "aliases");
     for (const alias of aliases) {
       const owner = names.get(alias);
