@@ -6,7 +6,7 @@
  * path in two fields.
  */
 
-import { gitArg } from "./args.js";
+import { gitArg, revisionsAndPaths } from "./args.js";
 import { git, zFields, type GitContext } from "./run.js";
 import type { GitNameStatusEntry, GitNameStatusInput, GitNameStatusKind, GitNameStatusOutput } from "../../types.js";
 
@@ -65,10 +65,9 @@ export function parseNameStatus(output: string): GitNameStatusEntry[] {
 export function nameStatusArgs(input: GitNameStatusInput): string[] {
   const { ref, to, staged, renames, paths } = input;
   const selection: string[] = [];
-  if (staged) selection.push("--cached");
   if (ref) selection.push(gitArg("ref", ref));
   if (to) selection.push(gitArg("to", to));
-  return ["diff", "--name-status", "-z", renames ? "--find-renames" : "--no-renames", ...selection, ...(paths && paths.length > 0 ? ["--", ...paths] : [])];
+  return ["diff", "--name-status", "-z", renames ? "--find-renames" : "--no-renames", ...(staged ? ["--cached"] : []), ...revisionsAndPaths(selection, paths)];
 }
 
 /** Show the changed paths with their status. */

@@ -365,7 +365,7 @@ Stage files for commit.
 
 ```typescript
 interface GitAddInput {
-  /** Paths to stage (default: []) */
+  /** Paths to stage (default: the working folder). An empty list is an error */
   paths?: string[];
   /** Stage all changes (default: false) */
   all?: boolean;
@@ -485,7 +485,7 @@ Push commits to remote repository.
 interface GitPushInput {
   /** Remote name (default: origin) */
   remote?: string;
-  /** Branch to push (default: current branch) */
+  /** Branch to push (default: current branch). A refspec, for example +main, is an error */
   branch?: string;
   /** Force push (default: false) */
   force?: boolean;
@@ -528,7 +528,7 @@ Pull changes from remote repository.
 interface GitPullInput {
   /** Remote name (default: origin) */
   remote?: string;
-  /** Branch to pull (default: current branch) */
+  /** Branch to pull (default: current branch). A refspec is an error */
   branch?: string;
   /** Rebase instead of merge (default: false) */
   rebase?: boolean;
@@ -554,7 +554,7 @@ Fetch from remote without merging.
 interface GitFetchInput {
   /** Remote name (default: origin) */
   remote?: string;
-  /** Specific branch to fetch (default: all) */
+  /** Specific branch to fetch (default: all). A refspec, for example main:other, is an error */
   branch?: string;
   /** Fetch all remotes (default: false) */
   all?: boolean;
@@ -837,7 +837,7 @@ interface GitStashDropOutput {
 
 #### `git.stash.export`
 
-Export stash as patch for snapshot storage.
+Export a stash as patches for a backup. The patches hold binary files, and `untrackedPatch` holds the content of the untracked files. Which changes were staged is not in the export.
 
 **Path:** `["git", "stash", "export"]`
 
@@ -859,24 +859,32 @@ interface GitStashExportOutput {
   patch: string;
   /** Whether stash includes untracked files */
   hasUntracked: boolean;
-  /** Untracked files patch if present */
+  /** The patch of the untracked files, if present */
   untrackedPatch?: string;
+  /** `base64` when a patch has bytes that are not UTF-8. Then the two patches are base64 texts */
+  encoding?: "base64";
 }
 ```
 
 #### `git.stash.import`
 
-Import stash from patch.
+Import a stash from the fields of an export. The import makes the stash in a temporary index, so your working tree and your index do not change.
 
 **Path:** `["git", "stash", "import"]`
 
 ```typescript
 interface GitStashImportInput {
-  /** Patch content to apply and stash */
+  /** The patch of the tracked changes */
   patch: string;
   /** Message for the new stash */
   message?: string;
-  /** Include untracked files (default: false) */
+  /** The field of the export. True without untrackedPatch is an error */
+  hasUntracked?: boolean;
+  /** The patch of the untracked files */
+  untrackedPatch?: string;
+  /** The field of the export */
+  encoding?: "base64";
+  /** No effect: the import does not read the files of the working tree */
   includeUntracked?: boolean;
   cwd?: string;
 }
@@ -908,7 +916,11 @@ await client.exec(["git", "stash", "apply"], { index: 0 });
 
 // Export stash for backup
 const exported = await client.exec(["git", "stash", "export"], { index: 0 });
-fs.writeFileSync("backup.patch", exported.patch);
+fs.writeFileSync("backup.json", JSON.stringify(exported));
+
+// Import the backup as a new stash
+const backup = JSON.parse(fs.readFileSync("backup.json", "utf8"));
+await client.exec(["git", "stash", "import"], backup);
 ```
 
 ### History, tags, merges, rebases and working trees (roadmap R40)

@@ -8,7 +8,7 @@
  * line at whitespace: a path with a space lost its end, and a rename gave its old path only.
  */
 
-import { gitArg } from "./args.js";
+import { gitArg, revisionsAndPaths } from "./args.js";
 import { git, zFields, type GitContext } from "./run.js";
 import type { GitDiffInput, GitDiffOutput, GitDiffFile } from "../../types.js";
 
@@ -41,12 +41,10 @@ export async function gitDiff(input: GitDiffInput, ctx: GitContext = {}): Promis
   const { staged, ref, paths, stat, cwd } = input;
   const run = { cwd, signal: ctx.signal };
 
-  const selection: string[] = [];
-  if (staged) selection.push("--cached");
-  if (ref) selection.push(gitArg("ref", ref));
-  const pathspec = paths && paths.length > 0 ? ["--", ...paths] : [];
+  const cached = staged ? ["--cached"] : [];
+  const selection = revisionsAndPaths(ref ? [gitArg("ref", ref)] : [], paths);
 
-  const files = parseNumstat(await git(["diff", ...selection, "--numstat", "-z", ...pathspec], run));
+  const files = parseNumstat(await git(["diff", ...cached, "--numstat", "-z", ...selection], run));
   const result: GitDiffOutput = {
     files,
     additions: files.reduce((sum, file) => sum + file.additions, 0),
@@ -55,7 +53,7 @@ export async function gitDiff(input: GitDiffInput, ctx: GitContext = {}): Promis
 
   // Include full diff if not stat-only
   if (!stat) {
-    result.diff = await git(["diff", ...selection, ...pathspec], run);
+    result.diff = await git(["diff", ...cached, ...selection], run);
   }
 
   return result;

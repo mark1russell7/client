@@ -59,8 +59,8 @@ export const GitAddInputSchema: z.ZodObject<{
   all: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  /** Paths to stage (default: []) */
-  paths: z.array(z.string()).optional().default([]).describe("Paths to stage (default: [])"),
+  /** Paths to stage (default: the working folder). An empty list is an error */
+  paths: z.array(z.string()).optional().default(["."]).describe("Paths to stage (default: the working folder). An empty list is an error"),
   /** Stage all changes (default: false) */
   all: z.boolean().optional().default(false).describe("Stage all changes (default: false)"),
   /** Working directory */
@@ -127,7 +127,7 @@ export const GitPushInputSchema: z.ZodObject<{
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
   /** Branch to push (default: current branch) */
-  branch: z.string().optional().describe("Branch to push (default: current branch)"),
+  branch: z.string().optional().describe("Branch to push (default: current branch). A refspec, for example +main, is an error"),
   /** Force push (default: false) */
   force: z.boolean().optional().default(false).describe("Force push (default: false)"),
   /** Set upstream tracking (default: false) */
@@ -156,8 +156,8 @@ export const GitPullInputSchema: z.ZodObject<{
 }> = z.object({
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
-  /** Branch to pull (default: current branch) */
-  branch: z.string().optional().describe("Branch to pull (default: current branch)"),
+  /** Branch to pull (default: current branch). A refspec is an error */
+  branch: z.string().optional().describe("Branch to pull (default: current branch). A refspec is an error"),
   /** Rebase instead of merge (default: false) */
   rebase: z.boolean().optional().default(false).describe("Rebase instead of merge (default: false)"),
   /** Working directory */
@@ -474,7 +474,7 @@ export const GitFetchInputSchema: z.ZodObject<{
   /** Remote name (default: origin) */
   remote: z.string().optional().default("origin").describe("Remote name (default: origin)"),
   /** Specific branch to fetch (default: all) */
-  branch: z.string().optional().describe("Specific branch to fetch (default: all)"),
+  branch: z.string().optional().describe("Specific branch to fetch (default: all). A refspec, for example main:other, is an error"),
   /** Fetch all remotes (default: false) */
   all: z.boolean().optional().default(false).describe("Fetch all remotes (default: false)"),
   /** Prune deleted branches (default: false) */
@@ -666,6 +666,8 @@ export interface GitStashExportOutput {
   hasUntracked: boolean;
   /** Untracked files patch if present */
   untrackedPatch?: string | undefined;
+  /** `base64` when a patch has bytes that are not UTF-8. Then the two patches are base64 texts. Without it, they are plain texts */
+  encoding?: "base64" | undefined;
 }
 
 // git.stash.import - Import stash from patch
@@ -673,14 +675,23 @@ export const GitStashImportInputSchema: z.ZodObject<{
   patch: z.ZodString;
   message: z.ZodOptional<z.ZodString>;
   includeUntracked: z.ZodOptional<z.ZodBoolean>;
+  hasUntracked: z.ZodOptional<z.ZodBoolean>;
+  untrackedPatch: z.ZodOptional<z.ZodString>;
+  encoding: z.ZodOptional<z.ZodLiteral<"base64">>;
   cwd: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  /** Patch content to apply and stash */
-  patch: z.string().describe("Patch content to apply and stash"),
+  /** Patch content to stash */
+  patch: z.string().describe("The patch of the tracked changes, as git.stash.export gives it"),
   /** Message for the new stash */
   message: z.string().optional().describe("Message for the new stash"),
-  /** Include untracked files (default: false) */
-  includeUntracked: z.boolean().optional().describe("Include untracked files (default: false)"),
+  /** No effect: the import does not read the files of the working tree */
+  includeUntracked: z.boolean().optional().describe("No effect: the import does not read the files of the working tree. Give untrackedPatch"),
+  /** The field hasUntracked of the export. True without untrackedPatch is an error */
+  hasUntracked: z.boolean().optional().describe("The field hasUntracked of the export. True without untrackedPatch is an error"),
+  /** The patch of the untracked files, as git.stash.export gives it */
+  untrackedPatch: z.string().optional().describe("The patch of the untracked files, as git.stash.export gives it"),
+  /** `base64` when the two patches are base64 texts */
+  encoding: z.literal("base64").optional().describe("base64 when the two patches are base64 texts, as git.stash.export gives it"),
   /** Working directory */
   cwd: z.string().optional().describe("Working directory"),
 });
@@ -883,6 +894,7 @@ export const GitStashExportOutputSchema: z.ZodType<GitStashExportOutput> = z.loo
   patch: z.string().describe("The patch of the tracked changes"),
   hasUntracked: z.boolean().describe("True when the stash has untracked files"),
   untrackedPatch: z.string().optional().describe("The patch of the untracked files"),
+  encoding: z.literal("base64").optional().describe("base64 when a patch has bytes that are not UTF-8: then the two patches are base64 texts"),
 });
 
 export const GitStashImportOutputSchema: z.ZodType<GitStashImportOutput> = z.looseObject({

@@ -4,8 +4,8 @@
  * Push to remote
  */
 
-import { gitArg } from "./args.js";
-import { git, GitError, type GitContext } from "./run.js";
+import { branchArg, gitArg } from "./args.js";
+import { git, GitError, gitTry, type GitContext } from "./run.js";
 import { currentBranch } from "./refs.js";
 import type { GitPushInput, GitPushOutput } from "../../types.js";
 
@@ -17,7 +17,7 @@ export async function gitPush(input: GitPushInput, ctx: GitContext = {}): Promis
   // The guards run before the first git call: `git rev-list` reads the range too, and a remote
   // or a branch that starts with "-" is an option there.
   const remoteName = gitArg("remote", input.remote ?? "origin");
-  if (branch) gitArg("branch", branch);
+  if (branch) branchArg("branch", branch);
   const run = { cwd, signal: ctx.signal };
 
   // The current branch if not specified. `git symbolic-ref` reads it in a repository without
@@ -39,7 +39,10 @@ export async function gitPush(input: GitPushInput, ctx: GitContext = {}): Promis
   const args: string[] = ["push"];
   if (setUpstream) args.push("-u");
   if (force) args.push("--force");
-  args.push(remoteName, branchName);
+  // The full name of a branch is not a tag, and no first `+` of it forces the push. A different name, for example a tag, stays as it is
+  const full = `refs/heads/${branchName}`;
+  const isBranch = (await gitTry(["show-ref", "--verify", "--quiet", full], { ...run, isAnswer: ({ exitCode }) => exitCode === 1 })).success;
+  args.push(remoteName, isBranch ? `${full}:${full}` : branchName);
 
   await git(args, run);
 

@@ -4,7 +4,7 @@
  * Pull from remote
  */
 
-import { gitArg } from "./args.js";
+import { branchArg, gitArg } from "./args.js";
 import { git, type GitContext } from "./run.js";
 import type { GitPullInput, GitPullOutput } from "../../types.js";
 
@@ -15,6 +15,8 @@ export async function gitPull(input: GitPullInput, ctx: GitContext = {}): Promis
   const { branch, rebase, cwd } = input;
   const remoteName = input.remote ?? "origin";
   const run = { cwd, signal: ctx.signal };
+  // A refspec writes a different local branch
+  if (branch) branchArg("branch", branch);
 
   // Get current branch if not specified
   const branchName = branch || (await git(["rev-parse", "--abbrev-ref", "HEAD"], run)).trim();

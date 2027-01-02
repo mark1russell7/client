@@ -4,7 +4,7 @@
  * Show commit log
  */
 
-import { gitArg } from "./args.js";
+import { gitArg, revisionsAndPaths } from "./args.js";
 import { git, type GitContext } from "./run.js";
 import type { GitLogInput, GitLogOutput, GitLogCommit } from "../../types.js";
 
@@ -20,7 +20,7 @@ export async function gitLog(input: GitLogInput, ctx: GitContext = {}): Promise<
 
   const format = `--format=${["%H", "%h", "%an", "%ae", "%ci", "%s"].join("%x1f")}%x1e`;
   const args = ["log", `-n${count}`, format];
-  if (ref) args.push(gitArg("ref", ref));
+  args.push(...revisionsAndPaths(ref ? [gitArg("ref", ref)] : []));
 
   const output = await git(args, { cwd, signal: ctx.signal });
   const commits: GitLogCommit[] = output

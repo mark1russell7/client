@@ -837,7 +837,7 @@ const gitStashImportProcedure = createProcedure()
     args: ["patch"],
     shorts: { message: "m", includeUntracked: "u", cwd: "C" },
     output: "json",
-    // It applies the patch to the working tree, then stashes all the changes of the working tree
+    // It writes commits and the ref of the stash. It does not read or change the working tree and the index
     effects: CHANGES_REPOSITORY,
   })
   .handler(async (input: GitStashImportInput, ctx): Promise<GitStashImportOutput> => {

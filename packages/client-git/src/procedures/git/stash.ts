@@ -5,8 +5,12 @@
  * Includes export/import for snapshot storage.
  */
 
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { gitArg } from "./args.js";
-import { git, GitError, type GitContext } from "./run.js";
+import { currentBranch, headHash } from "./refs.js";
+import { git, GitError, type GitContext, type GitRunOptions } from "./run.js";
 import type {
   GitStashListInput,
   GitStashListOutput,
@@ -183,6 +187,15 @@ export async function gitStashDrop(input: GitStashDropInput, ctx: GitContext = {
   }
 }
 
+/** The options of the patch of a stash. The plumbing command reads no colors and prefixes of the user, and it starts no program for a diff. */
+const PATCH = ["diff-tree", "-p", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-renames"];
+
+/** This function gives the bytes of a patch as a text, or undefined when they are not UTF-8. */
+function asText(bytes: Buffer): string | undefined {
+  const text = bytes.toString("utf8");
+  return Buffer.from(text, "utf8").equals(bytes) ? text : undefined;
+}
+
 /**
  * Export a stash as a patch (for snapshot storage)
  */
@@ -190,66 +203,93 @@ export async function gitStashExport(input: GitStashExportInput, ctx: GitContext
   const cwd = input.cwd || process.cwd();
   const run = { cwd, signal: ctx.signal };
   const ref = stashRef(input.index);
+  // One character of latin1 is one byte
+  const patchOf = async (args: readonly string[]) => Buffer.from(await git([...PATCH, ...args], { ...run, encoding: "latin1" }), "latin1");
 
   try {
-    // Get the stash as a patch
-    const patch = await git(["stash", "show", "-p", gitArg("ref", ref)], run);
+    // One read gives the hash and the message. A stash of another process then does not move the index
+    const [hash = "", message = ""] = (await git(["stash", "list", "-1", "--format=%H%x00%gs", ref], run)).trim().split("\0");
+    if (hash === "") throw new GitError(["stash", "list"], 1, "", "the repository has no stash");
 
-    // Get metadata
-    const metadata = (await git(["stash", "list", "-1", "--format=%H%x00%gs", ref], run)).trim();
-    const metaParts = metadata.split("\0");
-    const hash = metaParts[0] || "";
-    const message = metaParts[1] || "";
+    const patch = await patchOf([`${hash}^1`, hash]);
+    // The third parent is a commit with only the untracked files. A stash without them has two parents
+    const parents = (await git(["rev-parse", `${hash}^@`], run)).split("\n").filter(Boolean);
+    const untracked = parents[2] === undefined ? Buffer.alloc(0) : await patchOf(["--root", "--no-commit-id", parents[2]]);
 
-    // Get untracked files if present (stash^3 contains untracked files if any)
-    let untrackedPatch = "";
-    try {
-      untrackedPatch = await git(["show", `${ref}^3`, "--format=", "--name-only"], run);
-    } catch (error) {
-      // No untracked files in this stash
-      failure(error);
-    }
-
+    const texts = [asText(patch), asText(untracked)];
+    const [patchText, untrackedText] = texts.includes(undefined) ? [patch.toString("base64"), untracked.toString("base64")] : texts;
     return {
       ref,
       hash,
       message,
-      patch,
-      hasUntracked: untrackedPatch.length > 0,
-      untrackedPatch: untrackedPatch || undefined,
+      patch: patchText ?? "",
+      hasUntracked: untracked.length > 0,
+      untrackedPatch: untrackedText || undefined,
+      ...(texts.includes(undefined) ? { encoding: "base64" as const } : {}),
     };
   } catch (error) {
     throw new Error(`Failed to export stash ${ref}: ${failure(error)}`);
   }
 }
 
+/** The message of a stash has the branch first. This function adds it to a message that does not have it. */
+async function stashMessage(message: string, run: GitRunOptions): Promise<string> {
+  if (/^(?:On|WIP on) [^:]+: /.test(message)) return message;
+  const branch = await currentBranch(run);
+  return `On ${branch === "HEAD" ? "(no branch)" : branch}: ${message}`;
+}
+
 /**
- * Import a stash from a patch (for snapshot restore)
- * Note: This creates a new stash, it doesn't recreate the exact stash state
+ * Import a stash from a patch (for snapshot restore). The function makes the commits of the stash with a temporary index. Thus
+ * it does not read or change the working tree and the index, and a patch that does not apply changes nothing. The new stash
+ * has all the changes as changes of the working tree: a patch does not tell which of them were staged.
  */
 export async function gitStashImport(input: GitStashImportInput, ctx: GitContext = {}): Promise<GitStashImportOutput> {
-  const cwd = input.cwd || process.cwd();
-  const run = { cwd, signal: ctx.signal };
+  const start = { cwd: input.cwd || process.cwd(), signal: ctx.signal };
+  const encoding = input.encoding ?? "utf8";
+  const untracked = Buffer.from(input.untrackedPatch ?? "", encoding);
+  if (input.hasUntracked === true && untracked.length === 0) {
+    return { imported: false, error: "The stash has untracked files, and the input has no untrackedPatch with their content" };
+  }
+  // An export of an old version has the names of the files in this field, with no content
+  if (untracked.length > 0 && !untracked.subarray(0, 11).equals(Buffer.from("diff --git "))) {
+    return { imported: false, error: "The field untrackedPatch is not a patch. An old version of git.stash.export gave only the names of the untracked files, so their content is not in the export" };
+  }
 
+  const folder = await mkdtemp(join(tmpdir(), "procedures-git-stash-"));
   try {
-    // Apply the patch to working directory
-    await git(["apply", "--3way"], { ...run, input: input.patch });
+    const head = await headHash(start);
+    // In a subfolder, git apply ignores each file outside of it with no error
+    const run = { ...start, cwd: resolve(start.cwd, (await git(["rev-parse", "--show-cdup"], start)).trim()) };
 
-    // Stash the changes with the original message
-    const message = input.message || "Imported stash";
-    const args = ["stash", "push", "-m", message];
+    /** This function gives the tree of a base (or of no file) with a patch on it. */
+    const treeWith = async (name: string, base: string, patch: Buffer): Promise<string> => {
+      const temporary = { ...run, env: { GIT_INDEX_FILE: join(folder, `${name}.index`) } };
+      await git(["read-tree", base], temporary);
+      if (patch.length > 0) {
+        const file = join(folder, `${name}.patch`);
+        await writeFile(file, patch);
+        // The patch keeps its bytes, also when the configuration repairs white space
+        await git(["apply", "--cached", "--3way", "--whitespace=nowarn", "--no-ignore-whitespace", file], temporary);
+      }
+      return (await git(["write-tree"], temporary)).trim();
+    };
+    const commit = async (tree: string, parents: readonly string[], message: string): Promise<string> =>
+      (await git(["commit-tree", tree, ...parents.flatMap((parent) => ["-p", parent]), "-m", message], run)).trim();
 
-    if (input.includeUntracked) {
-      args.push("--include-untracked");
-    }
+    const tree = await treeWith("tracked", head, Buffer.from(input.patch, encoding));
+    const headTree = (await git(["rev-parse", "--verify", `${head}^{tree}`], run)).trim();
+    if (tree === headTree && untracked.length === 0) return { imported: false, error: "The patch has no change, so there is nothing to stash" };
 
-    await git(args, run);
-
-    // Get the new stash ref
-    const ref = (await git(["stash", "list", "-1", "--format=%gd"], run)).trim();
-
-    return { imported: true, ref: ref || "stash@{0}" };
+    const message = await stashMessage(input.message || "Imported stash", run);
+    // A stash is a commit with the parents HEAD, the index and, for untracked files, a commit with only these files
+    const parents = [head, await commit(headTree, [head], `index ${message}`)];
+    if (untracked.length > 0) parents.push(await commit(await treeWith("untracked", "--empty", untracked), [], `untracked files ${message}`));
+    await git(["stash", "store", "-m", message, await commit(tree, parents, message)], run);
+    return { imported: true, ref: "stash@{0}" };
   } catch (error) {
     return { imported: false, error: failure(error) || "Failed to import stash" };
+  } finally {
+    await rm(folder, { recursive: true, force: true });
   }
 }

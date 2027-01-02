@@ -110,7 +110,7 @@ describe("nameStatusArgs", () => {
   const input = (more: Partial<GitNameStatusInput> = {}): GitNameStatusInput => ({ staged: false, renames: true, ...more });
 
   it("asks for renames or not, with -z", () => {
-    expect(nameStatusArgs(input())).toEqual(["diff", "--name-status", "-z", "--find-renames"]);
+    expect(nameStatusArgs(input())).toEqual(["diff", "--name-status", "-z", "--find-renames", "--"]);
     expect(nameStatusArgs(input({ renames: false, ref: "main", to: "HEAD", paths: ["a b"] }))).toEqual(["diff", "--name-status", "-z", "--no-renames", "main", "HEAD", "--", "a b"]);
     expect(nameStatusArgs(input({ staged: true }))).toContain("--cached");
   });
