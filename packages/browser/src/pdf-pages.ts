@@ -215,7 +215,7 @@ function note(values: Map<number, number[]>, num: number, value: number): void {
   else known.push(value);
 }
 
-/** This function gives the start of the data of the stream after a dictionary that ends at `dictEnd`, or `undefined` for an object with no stream. */
+/** This function gives the start of the data of a stream from the end of its dictionary. It gives `undefined` for an object with no stream. */
 function streamStart(bytes: Buffer, dictEnd: number, budget: Budget): number | undefined {
   const after = skipSpace(bytes, dictEnd, budget);
   if (!startsWith(bytes, "stream", after)) return undefined;
