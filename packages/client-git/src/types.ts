@@ -1851,8 +1851,12 @@ export const GitMergeFileOutputSchema: z.ZodType<GitMergeFileOutput> = z.discrim
 
 export const GitSharedTreeCheckInputSchema: z.ZodObject<{
   args: z.ZodArray<z.ZodString>;
+  ownPaths: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  strict: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   args: z.array(z.string()).describe("The arguments after git, for example reset and --hard. The command does not run"),
+  ownPaths: z.array(z.string()).optional().describe("The paths that the caller owns. A checkout of another path is not safe"),
+  strict: z.boolean().optional().describe("True also refuses a checkout of paths without ownPaths, and a merge without --no-autostash (default: false)"),
 });
 
 export type GitSharedTreeCheckInput = z.infer<typeof GitSharedTreeCheckInputSchema>;

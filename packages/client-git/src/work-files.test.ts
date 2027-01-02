@@ -1,6 +1,6 @@
 /** The base of a work file and its merge on `HEAD` (`work-files.ts`), and the procedure `git.mergeFile`. */
 
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
@@ -9,7 +9,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
 import { mergeFileOutcome } from "./procedures/git/mergeFile.js";
 import { GitError } from "./procedures/git/run.js";
-import { headBlobs, mergeTextsSync, runGitSync, setAside, WORK_FILES_ATTRIBUTES, WORK_FILES_SCOPE, workOntoHead, type GitSyncRunner, type WorkBases, type WorkMergeRules } from "./work-files.js";
+import { headBlobs, mergeTextsSync, runGitSync, setAside, WORK_FILES_ATTRIBUTES, WORK_FILES_SCOPE, WorkFilesError, workOntoHead, type GitSyncRunner, type WorkBases, type WorkMergeRules } from "./work-files.js";
+import { writeAll } from "./work-tree/write-all.js";
 
 const repos = useRepos();
 const LINES = "1\n2\n3\n4\n5\n6\n7\n";
@@ -41,7 +42,7 @@ const blob = (path: string): string => git(repos.repo, "rev-parse", `HEAD:${path
 const failing =
   (command: string): GitSyncRunner =>
   (root, args, input) =>
-    args[0] === command ? { exitCode: 255, stdout: Buffer.alloc(0), stderr: "git is broken" } : runGitSync(root, args, input);
+    args.includes(command) ? { exitCode: 255, stdout: Buffer.alloc(0), stderr: "git is broken" } : runGitSync(root, args, input);
 
 describe("headBlobs", () => {
   it("gives the blob of each path, null for a path that HEAD does not have, and null when git cannot tell", () => {
@@ -132,7 +133,7 @@ describe("workOntoHead", () => {
 
   it("throws a GitError when git fails, and changes no file", () => {
     const bases = diverge("n.txt", LINES, LINES.replace("1\n", "one\n"), LINES.replace("7\n", "seven\n"));
-    for (const command of ["cat-file", "merge-file"]) expect(() => onto(bases, {}, failing(command)), command).toThrow(GitError);
+    for (const command of ["cat-file", "ls-tree", "hash-object", "merge-file"]) expect(() => onto(bases, {}, failing(command)), command).toThrow(GitError);
     expect(read("n.txt")).toBe(LINES.replace("7\n", "seven\n"));
   });
 });
@@ -163,8 +164,8 @@ describe("the span of workOntoHead", () => {
     expect(span?.name).toBe("git.work_files.onto_head");
     expect(span?.attributes).toEqual({ [WORK_FILES_ATTRIBUTES.merged]: 1, [WORK_FILES_ATTRIBUTES.conflicts]: 1, [WORK_FILES_ATTRIBUTES.errorType]: "conflict" });
     const children = (await capture.spans()).filter((child) => child.parentSpanContext?.spanId === span?.spanContext().spanId);
-    // One read of the objects, and one merge for each of the two files
-    expect(children).toHaveLength(3);
+    // One read of the objects, one read of the modes, one question for the ids, and one merge for each of the two files
+    expect(children.map((child) => child.name).sort()).toEqual(["git cat-file", "git hash-object", "git ls-tree", "git merge-file", "git merge-file"]);
   });
 
   it("has an error with no text for a failure of git", async () => {
@@ -173,6 +174,21 @@ describe("the span of workOntoHead", () => {
     const span = await spanOf();
     expect(span?.attributes[WORK_FILES_ATTRIBUTES.errorType]).toBe("git");
     expect(span?.status).toEqual({ code: SpanStatusCode.ERROR });
+  });
+
+  it("has the class files for a failure that is not of git", async () => {
+    mkdirSync(join(repos.repo, "folder"));
+    expect(() => setAside(repos.repo, ["folder"], join(repos.base, "archive"))).toThrow(/folder/);
+    const span = await spanOf();
+    expect(span?.name).toBe("git.work_files.set_aside");
+    expect(span?.attributes).toEqual({ [WORK_FILES_ATTRIBUTES.errorType]: "files" });
+    expect(span?.status).toEqual({ code: SpanStatusCode.ERROR });
+  });
+
+  it("has the count of the copies of setAside", async () => {
+    write("a.txt", "work\n");
+    setAside(repos.repo, ["a.txt"], join(repos.base, "archive"));
+    expect((await spanOf())?.attributes).toEqual({ [WORK_FILES_ATTRIBUTES.copied]: 1 });
   });
 
   it("does not come for a call with no path to check", async () => {
@@ -212,6 +228,201 @@ describe("setAside", () => {
     write("a.txt", "work\n");
     expect(() => setAside(repos.repo, ["a.txt"], join(repos.base, "archive"), now, failing("cat-file"))).toThrow(GitError);
     expect(read("a.txt")).toBe("work\n");
+  });
+});
+
+/** Windows makes a link only with a special right, and it has no execute bit */
+const posix = describe.skipIf(process.platform === "win32");
+
+posix("links and modes of work files", () => {
+  const link = (path: string, target: string): void => symlinkSync(target, join(repos.repo, path));
+  const commitAll = (): void => {
+    git(repos.repo, "add", "-A");
+    git(repos.repo, "commit", "-q", "-m", "a state");
+  };
+  const secret = (): string => {
+    const outside = join(repos.base, "outside.txt");
+    writeFileSync(outside, "outside\n");
+    return outside;
+  };
+
+  it("replaces a link and does not write the file that it names", () => {
+    const outside = secret();
+    rmSync(join(repos.repo, "a.txt"));
+    link("a.txt", outside);
+    const [aside] = setAside(repos.repo, ["a.txt"], join(repos.base, "archive"));
+    expect(readFileSync(outside, "utf8")).toBe("outside\n");
+    expect(lstatSync(join(repos.repo, "a.txt")).isFile()).toBe(true);
+    expect(read("a.txt")).toBe("one\n");
+    expect(readlinkSync(aside?.copy ?? "")).toBe(outside);
+  });
+
+  it("puts a link of HEAD back as a link", () => {
+    link("l", "a.txt");
+    commitAll();
+    rmSync(join(repos.repo, "l"));
+    write("l", "text\n");
+    setAside(repos.repo, ["l"], join(repos.base, "archive"));
+    expect(readlinkSync(join(repos.repo, "l"))).toBe("a.txt");
+  });
+
+  it("follows a new target of a link, and gives a conflict for two new targets", () => {
+    link("l", "a.txt");
+    link("m", "a.txt");
+    commitAll();
+    const bases = headBlobs(repos.repo, ["l", "m"]) ?? new Map();
+    for (const name of ["l", "m"]) {
+      rmSync(join(repos.repo, name));
+      link(name, "head.txt");
+    }
+    commitAll();
+    for (const [name, target] of [["l", "a.txt"], ["m", "work.txt"]] as const) {
+      rmSync(join(repos.repo, name));
+      link(name, target);
+    }
+    expect(onto(bases)).toEqual({ merged: ["l"], conflicts: ["m"] });
+    expect(readlinkSync(join(repos.repo, "l"))).toBe("head.txt");
+    expect(readlinkSync(join(repos.repo, "m"))).toBe("work.txt");
+    expect(read("a.txt")).toBe("one\n");
+  });
+
+  it("does not write behind a linked folder", () => {
+    mkdirSync(join(repos.repo, "d"));
+    const bases = diverge("d/n.txt", "a\n", "b\n", "a\n");
+    const outside = join(repos.base, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "n.txt"), "a\n");
+    rmSync(join(repos.repo, "d"), { recursive: true });
+    link("d", outside);
+    expect(onto(bases)).toEqual({ merged: [], conflicts: ["d/n.txt"] });
+    expect(() => setAside(repos.repo, ["d/n.txt"], join(repos.base, "archive"))).toThrow(/d\/n\.txt/);
+    expect(readFileSync(join(outside, "n.txt"), "utf8")).toBe("a\n");
+  });
+
+  it("gives a deleted file its execute bit of HEAD", () => {
+    write("run.sh", "#!/bin/sh\n");
+    chmodSync(join(repos.repo, "run.sh"), 0o755);
+    commitAll();
+    rmSync(join(repos.repo, "run.sh"));
+    setAside(repos.repo, ["run.sh"], join(repos.base, "archive"));
+    expect(statSync(join(repos.repo, "run.sh")).mode & 0o100).toBe(0o100);
+    expect(git(repos.repo, "status", "--porcelain")).toBe("");
+  });
+
+  it("puts each file back when one file cannot change", () => {
+    mkdirSync(join(repos.repo, "locked"));
+    const bases = new Map([...diverge("locked/n.txt", "a\n", "b\n", "a\n")]);
+    bases.set("a.txt", blob("a.txt"));
+    commit("a.txt", "two\n");
+    write("a.txt", "one\n");
+    write("locked/n.txt", "a\n");
+    const before = [...bases];
+    chmodSync(join(repos.repo, "locked"), 0o555);
+    try {
+      const paths = ["a.txt", "locked/n.txt"];
+      expect(() => workOntoHead(repos.repo, join(repos.repo, ".git"), paths, bases)).toThrow(/EACCES|EPERM/);
+      expect(() => setAside(repos.repo, paths, join(repos.base, "archive"))).toThrow(/EACCES|EPERM/);
+    } finally {
+      chmodSync(join(repos.repo, "locked"), 0o755);
+    }
+    expect([read("a.txt"), read("locked/n.txt")]).toEqual(["one\n", "a\n"]);
+    expect([...bases]).toEqual(before);
+  });
+});
+
+describe("the filters of a work file", () => {
+  const crlf = (text: string): string => text.replaceAll("\n", "\r\n");
+
+  it.each([
+    ["core.autocrlf", () => git(repos.repo, "config", "core.autocrlf", "true")],
+    [".gitattributes", () => commit(".gitattributes", "*.txt text eol=crlf\n")],
+  ])("merges a file with CRLF line ends of %s", (_, set) => {
+    set();
+    const bases = diverge("n.txt", crlf(LINES), crlf(LINES.replace("1\n", "one\n")), crlf(LINES.replace("7\n", "seven\n")));
+    expect(onto(bases)).toEqual({ merged: ["n.txt"], conflicts: [] });
+    expect(read("n.txt")).toBe(crlf("one\n2\n3\n4\n5\n6\nseven\n"));
+    expect(git(repos.repo, "cat-file", "-p", "HEAD:n.txt")).not.toContain("\r");
+  });
+
+  it("does not read CRLF line ends as a change, and keeps them", () => {
+    git(repos.repo, "config", "core.autocrlf", "true");
+    const bases = diverge("n.txt", crlf("a\n"), crlf("b\n"), crlf("a\n"));
+    expect(onto(bases)).toEqual({ merged: ["n.txt"], conflicts: [] });
+    expect(read("n.txt")).toBe(crlf("b\n"));
+    // The text of HEAD with CRLF line ends gets no copy
+    expect(setAside(repos.repo, ["n.txt"], join(repos.base, "archive"))).toEqual([]);
+    write("n.txt", crlf("c\n"));
+    expect(setAside(repos.repo, ["n.txt"], join(repos.base, "archive"))).toHaveLength(1);
+    expect(read("n.txt")).toBe(crlf("b\n"));
+  });
+
+  it("keeps the LF line ends of a file that a tool wrote with them", () => {
+    git(repos.repo, "config", "core.autocrlf", "true");
+    const bases = diverge("n.txt", LINES, LINES.replace("1\n", "one\n"), LINES.replace("7\n", "seven\n"));
+    expect(onto(bases).merged).toEqual(["n.txt"]);
+    expect(read("n.txt")).toBe("one\n2\n3\n4\n5\n6\nseven\n");
+  });
+});
+
+describe("a call that cannot finish", () => {
+  it("gives a conflict for a binary file with changes on both sides, and the other files get their merge", () => {
+    const bases = diverge("b.bin", "a\0", "b\0", "c\0");
+    bases.set("a.txt", blob("a.txt"));
+    commit("a.txt", "two\n");
+    write("a.txt", "one\n");
+    write("b.bin", "c\0");
+    expect(onto(bases)).toEqual({ merged: ["a.txt"], conflicts: ["b.bin"] });
+    expect(read("b.bin")).toBe("c\0");
+  });
+
+  it("changes no file when the merge of a later file fails", () => {
+    const bases = new Map([...diverge("m.txt", "a\n", "b\n", "a\n"), ...diverge("n.txt", LINES, LINES.replace("1", "one"), LINES.replace("7", "seven"))]);
+    write("m.txt", "a\n");
+    const before = [...bases];
+    expect(() => onto(bases, {}, failing("merge-file"))).toThrow(GitError);
+    expect(read("m.txt")).toBe("a\n");
+    expect([...bases]).toEqual(before);
+  });
+
+  it("keeps the text that another process writes during the call", () => {
+    const bases = diverge("n.txt", LINES, LINES.replace("1", "one"), LINES.replace("7", "seven"));
+    const old = bases.get("n.txt");
+    const run: GitSyncRunner = (root, args, ...rest) => {
+      if (args.includes("merge-file")) write("n.txt", "newer\n");
+      return runGitSync(root, args, ...rest);
+    };
+    expect(onto(bases, {}, run)).toEqual({ merged: [], conflicts: ["n.txt"] });
+    expect(read("n.txt")).toBe("newer\n");
+    expect(bases.get("n.txt")).toBe(old);
+  });
+
+  it("puts the written files back, and names a file that it cannot put back", () => {
+    const entry = (text: string) => ({ kind: "file", bytes: Buffer.from(text) }) as const;
+    // Bytes that the file system refuses
+    const broken = { kind: "file", bytes: { equals: () => false } as unknown as Buffer } as const;
+    write("m.txt", "m\n");
+    const first = { path: "a.txt", before: entry("one\n"), after: entry("two\n") };
+    const last = { path: "m.txt", before: entry("m\n"), after: broken };
+    expect(() => writeAll(repos.repo, [first, last], "throw")).toThrow(TypeError);
+    expect(read("a.txt")).toBe("one\n");
+    // The old text of the first file is good for the check, and the file system refuses it at the way back
+    let reads = 0;
+    const unsafe = {
+      ...first,
+      get before() {
+        return reads++ === 0 ? entry("one\n") : broken;
+      },
+    };
+    let error: unknown;
+    try {
+      writeAll(repos.repo, [unsafe, last], "throw");
+    } catch (thrown) {
+      error = thrown;
+    }
+    expect(error).toBeInstanceOf(WorkFilesError);
+    expect((error as WorkFilesError).changed).toEqual(["a.txt"]);
+    expect((error as WorkFilesError).cause).toBeInstanceOf(TypeError);
+    expect(read("a.txt")).toBe("two\n");
   });
 });
 

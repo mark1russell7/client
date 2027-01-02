@@ -230,7 +230,9 @@ pushRepo: ./push-remote#pushRepo
 
 ## ./shared-tree (dist/shared-tree.d.ts): names
 
+PERMITTED_COMMANDS: ./shared-tree#PERMITTED_COMMANDS
 REFUSED_COMMANDS: ./shared-tree#REFUSED_COMMANDS
+SharedTreeOptions: ./shared-tree#SharedTreeOptions
 gitSubcommand: ./network#gitSubcommand
 sharedTreeRefusal: ./shared-tree#sharedTreeRefusal
 
@@ -244,6 +246,7 @@ SetAside: ./work-files#SetAside
 WORK_FILES_ATTRIBUTES: ./work-files#WORK_FILES_ATTRIBUTES
 WORK_FILES_SCOPE: ./work-files#WORK_FILES_SCOPE
 WorkBases: ./work-files#WorkBases
+WorkFilesError: ./work-files#WorkFilesError
 WorkMergeRules: ./work-files#WorkMergeRules
 headBlobs: ./work-files#headBlobs
 mergeTextsSync: ./work-files#mergeTextsSync
@@ -1125,11 +1128,20 @@ export declare function parseIndex(data: Buffer, hashLength?: number): GitIndex 
 ### ./repo-files#worktreesFromFiles
 export declare function worktreesFromFiles(main: string, repo: GitRepoFiles, files: GitFileAccess): GitWorktreeEntry[] | null;
 
+### ./shared-tree#PERMITTED_COMMANDS
+export declare const PERMITTED_COMMANDS: readonly string[];
+
 ### ./shared-tree#REFUSED_COMMANDS
 export declare const REFUSED_COMMANDS: readonly string[];
 
+### ./shared-tree#SharedTreeOptions
+export interface SharedTreeOptions {
+    readonly ownPaths?: readonly string[] | undefined;
+    readonly strict?: boolean | undefined;
+}
+
 ### ./shared-tree#sharedTreeRefusal
-export declare function sharedTreeRefusal(args: readonly string[]): string | null;
+export declare function sharedTreeRefusal(args: readonly string[], options?: SharedTreeOptions): string | null;
 
 ### ./work-files#OntoHead
 export interface OntoHead {
@@ -1147,6 +1159,7 @@ export interface SetAside {
 export declare const WORK_FILES_ATTRIBUTES: {
     readonly merged: "procedure.git.work_files.merged";
     readonly conflicts: "procedure.git.work_files.conflicts";
+    readonly copied: "procedure.git.work_files.copied";
     readonly errorType: "error.type";
 };
 
@@ -1155,6 +1168,12 @@ export declare const WORK_FILES_SCOPE = "@procedures/git/work-files";
 
 ### ./work-files#WorkBases
 export type WorkBases = Map<string, string | null>;
+
+### ./work-files#WorkFilesError
+export declare class WorkFilesError extends Error {
+    readonly changed: readonly string[];
+    constructor(changed: readonly string[], options?: ErrorOptions);
+}
 
 ### ./work-files#WorkMergeRules
 export interface WorkMergeRules {
