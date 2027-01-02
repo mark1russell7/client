@@ -58,6 +58,9 @@
         "!src/index.ts",
         "!src/register.ts"
       ],
+      "notRead": {
+        "src/command/host-signal.test.ts": "it starts the source in a new process, so it finds no mutant"
+      },
       "gate": 68.8,
       "gateOver": "package",
       "cuts": {
