@@ -350,7 +350,7 @@ export interface HybridStorageOptions {
 
   /**
    * The push feed of the remote changes, for example `EventsChangeFeed` (roadmap CLI-21, CLI-15).
-   * The storage subscribes in the modes `write-through` and `write-back`.
+   * The storage subscribes in the modes `write-through`, `write-back` and `read-only`.
    *
    * - A delta whose `since` is the cursor applies without a read of the remote.
    * - A delta of the version of the cursor changes nothing: a pull read it already.

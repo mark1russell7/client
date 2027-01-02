@@ -654,11 +654,16 @@ describe("TabCoordinator: a new try after a failed setup (CLI-67)", () => {
     const b = openTab(browser, remote, "B", { copy: "tab", queueStore });
     await vi.waitFor(() => expect(queueStore.loads).toBe(1));
     expect(browser.holder(b.coordinator.lockName)).toBe(b.tab);
+    const next = openTab(browser, remote, "C", { copy: "tab", queueStore: new MemoryQueueStore() });
 
-    // The close of the storage waits for its load
+    // The close of the storage waits for its load. Until then, the tab holds the lock: no second tab leads.
     const closing = b.coordinator.close();
+    await settle();
+    expect(browser.holder(b.coordinator.lockName)).toBe(b.tab);
+    expect(next.coordinator.role).toBe("follower");
+    const closed = next.coordinator.close();
     queueStore.open();
-    await closing;
+    await Promise.all([closing, closed]);
     await settle();
     expect(b.coordinator.role).toBe("closed");
     expect(browser.sent.some((message) => message.type === "leader")).toBe(false);
