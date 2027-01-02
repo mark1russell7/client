@@ -459,7 +459,9 @@ describe.each(
                   // A switch to a remote mode empties the queue first
                   if (from !== step.mode && step.mode !== "local-only") expect(hybrid.getPendingOpsCount()).toBe(0);
                   // A switch from a mode without a fresh local copy syncs it
-                  if (from !== step.mode && step.mode !== "remote-only" && (from === "local-only" || from === "remote-only")) complete = true;
+                  // Without the remote, the switch to local-only goes on, and the local copy has only the queued writes
+                  if (from === "remote-only" && step.mode === "local-only") complete = !remote.down;
+                  else if (from !== step.mode && step.mode !== "remote-only" && (from === "local-only" || from === "remote-only")) complete = true;
                 } catch (error) {
                   expect(error).toBeInstanceOf(ModeSwitchError);
                   expect(remote.down).toBe(true);

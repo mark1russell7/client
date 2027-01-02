@@ -163,6 +163,55 @@ describe("ApiStorage against the core collection procedures (deep dive CORE-9, D
     await expect(api.size()).rejects.toThrow("down");
     expect(sends).toBe(1);
   });
+
+  it("sends a patch with positions one time, and sends another patch again after a lost answer", async () => {
+    const storage = new InMemoryStorage<{ list: string[] }>();
+    await storage.set("a", { list: ["x"] });
+    const repository = { getStorage: () => storage, hasCollection: () => true } as unknown as RepositoryProvider;
+    const patch = createCollectionProcedures("x").find((procedure) => procedure.path[2] === "patch")!;
+    let sends = 0;
+    // The server applies each patch, and the first answer is lost
+    const lossy: Transport = {
+      name: "lossy",
+      async *send<TReq, TRes>(message: Message<TReq>): AsyncIterable<ResponseItem<TRes>> {
+        const payload = outputValue(await invokeProcedure(patch, message.payload, { repository }), patch.path) as TRes;
+        const status = ++sends === 1 ? { type: "error", code: "UNAVAILABLE", message: "lost", retryable: true } : { type: "success", code: 200 };
+        yield { id: message.id, status, payload, metadata: {} } as ResponseItem<TRes>;
+      },
+      close: async () => {},
+    } as Transport;
+    const api = new ApiStorage<{ list: string[] }>(new Client(lossy), { collection: "x", retry: 3, retryDelay: ms(0) });
+    await expect(api.patch("a", { $insert: { "list.0": "y" } })).rejects.toThrow("lost");
+    expect(await storage.get("a")).toEqual({ list: ["y", "x"] });
+    expect(sends).toBe(1);
+    sends = 0;
+    await expect(api.patch("a", { $remove: ["list.0"] })).rejects.toThrow("lost");
+    expect(await storage.get("a")).toEqual({ list: ["x"] });
+    sends = 0;
+    expect(await api.patch("a", { list: ["z"] })).toEqual({ list: ["z"] });
+    expect(sends).toBe(2);
+  });
+
+  it("a query without a limit gives each match, also above the limit of the server", async () => {
+    const storage = new InMemoryStorage<{ n: number }>();
+    await storage.setBatch(Array.from({ length: 1500 }, (_, n): [string, { n: number }] => [`i${n}`, { n }]));
+    const repository = { getStorage: () => storage, hasCollection: () => true } as unknown as RepositoryProvider;
+    const find = createCollectionProcedures("x").find((procedure) => procedure.path[2] === "find")!;
+    let calls = 0;
+    const handler = async (payload: unknown): Promise<unknown> => {
+      calls++;
+      return outputValue(await invokeProcedure(find, payload, { repository }), find.path);
+    };
+    const client = new Client(new LocalTransport({ handlers: { "collections.x.find": handler } }));
+    const api = new ApiStorage<{ n: number }>(client, { collection: "x", retry: false });
+    expect(await api.query({})).toEqual(await storage.getEntries());
+    expect((await api.query({ n: { $gte: 300 } }, { sort: { n: -1 }, skip: 100 })).map(([, { n }]) => n)).toEqual(Array.from({ length: 1100 }, (_, index) => 1399 - index));
+    calls = 0;
+    expect(await api.query({}, { limit: 2 })).toHaveLength(2);
+    expect(calls).toBe(1);
+    const small = new ApiStorage<{ n: number }>(client, { collection: "x", retry: false, queryPolicy: { maxLimit: 1200 } });
+    expect(await small.query({})).toHaveLength(1200);
+  });
 });
 
 describe("HybridStorage (deep dive CORE-9, DATA-9)", () => {

@@ -15,14 +15,15 @@ import { describe, it } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { InMemoryStorage, type CollectionStorage } from "@procedures/collections";
 import { describeCollectionStorageContract, type ContractItem } from "@procedures/collections/testing";
-import { Client, LocalTransport, createCollectionProcedures, invokeProcedure, ms, outputValue, type RepositoryProvider, type StorageQueryPolicy } from "@procedures/client";
+import { Client, LocalTransport, QUERY_OPERATORS, createCollectionProcedures, invokeProcedure, ms, outputValue, type RepositoryProvider, type StorageQueryPolicy } from "@procedures/client";
 import { ApiStorage } from "./api.js";
 import { HybridStorage, type HybridMode } from "./hybrid.js";
 import { IndexedDbQueueStore } from "../indexeddb/queue-store.js";
 
 /**
  * An ApiStorage whose server has the core collection procedures over a storage. The query policy
- * is the policy of the server: the procedure `find` gives it to the storage.
+ * is the policy of the server: the procedure `find` gives it to the storage. The client has only its `maxLimit`: a query
+ * without a limit reads all pages of the server, up to the limit of the client.
  */
 function apiStorage(storage: CollectionStorage<ContractItem>, queryPolicy?: StorageQueryPolicy): ApiStorage<ContractItem> {
   const repository = {
@@ -33,7 +34,11 @@ function apiStorage(storage: CollectionStorage<ContractItem>, queryPolicy?: Stor
   for (const procedure of createCollectionProcedures("items", { queryPolicy })) {
     handlers[procedure.path.join(".")] = async (payload) => outputValue(await invokeProcedure(procedure, payload, { repository }), procedure.path);
   }
-  return new ApiStorage<ContractItem>(new Client(new LocalTransport({ handlers })), { collection: "items", retry: false });
+  return new ApiStorage<ContractItem>(new Client(new LocalTransport({ handlers })), {
+    collection: "items",
+    retry: false,
+    ...(queryPolicy?.maxLimit !== undefined && { queryPolicy: { operators: QUERY_OPERATORS, maxLimit: queryPolicy.maxLimit } }),
+  });
 }
 
 // ApiStorage asks the procedure collections.<name>.get for { found, value }: a stored null reads

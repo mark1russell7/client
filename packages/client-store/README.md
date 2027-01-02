@@ -157,7 +157,8 @@ The contract suite of `@procedures/collections/testing` tests `ApiStorage`, and 
 
 - **The queries.** `query(selector, { sort, skip, limit })` gives the result of `queryEntries()` of `@procedures/collections`. `ApiStorage.query()` sends the JSON selector to the procedure `collections.<name>.find`, so the server applies it.
 - **The patches.** `ApiStorage.patch(id, fields)` sends a patch to the procedure `collections.<name>.patch`. The server changes the item in one step. A patch is a JSON Merge Patch, or the operations `{ $set, $unset, $remove, $insert }`. An index of `$remove` or `$insert` is a position at the time of the patch. A client that works from an older read uses the version check of the collection, where the collection has one.
-- **The query policy.** The server applies the policy of its host to each `find`. The default policy does not permit `$regex`, and a `find` gets at most 1000 items.
+- **The query policy.** The server applies the policy of its host to each `find`. The default policy does not permit `$regex`, and one answer of `find` has at most 1000 items.
+- **A query without a limit.** `ApiStorage.query()` reads the next pages until it has each match. The pages are not one snapshot, so a change between two pages can hide an entry. A `maxLimit` in the option `queryPolicy` is the largest result.
 - **The preconditions.** `set`, `delete` and `setBatch` take an expected version of the current item (roadmap CLI-16). `ApiStorage` sends it to the collection procedures, and the storage of the server tests it. A conflict rejects with `VersionConflictError`, with the current items. A storage that cannot test it rejects the write.
 
 Notes:
@@ -248,12 +249,12 @@ import { FileQueueStore } from "@procedures/store/file-queue";
 const users = new HybridStorage(new ApiStorage(client, { collection: "users" }), {
   mode: "write-back",
   queueStore: new FileQueueStore("./users.queue.jsonl"),
-  versionOf: (user) => user.etag,
+  versionOf: (user) => user.rev, // The writer sets a new rev before each write
   conflictResolution: "remote",
   pullInterval: minutes(1),
 });
 
-await users.setMode("local-only"); // No remote call. The writes wait in the queue.
+await users.setMode("local-only"); // Sends nothing. The writes wait in the queue.
 await users.setMode("write-through"); // The switch sends the queue, then syncs the local copy.
 ```
 
@@ -261,7 +262,8 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 
 - A switch waits for the operations that run. An operation that starts during the switch waits for the switch.
 - A switch to a remote mode sends the queue first. When the remote fails, the mode stays, and `setMode()` throws `ModeSwitchError`.
-- A switch to `local-only` makes no remote call. The queue stays until the next switch to a remote mode.
+- A switch to `local-only` sends nothing. The queue stays until the next switch to a remote mode.
+- A switch from `remote-only` to `local-only` reads the remote one time to fill the local copy. When the remote is not available, the switch goes on. The local copy then has only the queued writes, until the next remote mode reads all items.
 - A switch to `remote-only` drops the local copy after the queue arrives at the remote.
 - A switch from `local-only` or `remote-only` to a mode with a local copy syncs the local copy. The reads wait for the sync.
 - The switches and the syncs run one at a time.
@@ -316,7 +318,9 @@ const users = new HybridStorage(new ApiStorage(client, { collection: "users" }),
 
 - A sync asks the remote for the changes since the version of the last sync. `ApiStorage` uses the procedure `collections.<name>.changes`.
 - A remote without a change log gives all its entries.
-- The option `versionOf` gives the version of an item, for example its ETag.
+- The option `versionOf` gives the version of an item, for example a revision field.
+- The writer of an item must set its version before the write, for example `rev: crypto.randomUUID()`. After a send, the storage takes the version of the sent value as the version of the remote.
+- A version that the server puts on the item, for example an ETag, gives a false conflict at the next write of the id. Do not use such a field in `versionOf`.
 - With versions, a conflict is a queued local write of an id whose remote version changed. The option `conflictResolution` gives the result.
 - The values of `conflictResolution` are `local`, `remote`, `merge` with `mergeFn`, and `error`. With `error`, the sync throws `ConflictError`.
 
@@ -371,6 +375,8 @@ With `versionOf`, the push of a queued write sends its base version as the expec
 
 With `versionOf` and the policy `merge`, a queued write also keeps its base value (roadmap CLI-109). The base value is the remote item at the base version.
 
+Without `versionOf`, the policy `merge` merges each local item that is not equal to its remote item, and it queues the merged value. So a `mergeFn` without a version must give the same result when it merges again. The mode `read-only` sends nothing, so it takes the remote item.
+
 - `mergeFn(local, remote, base)` gets the base value as its third argument. Thus a merge can keep the changes of both sides.
 - `base` is `null` when the remote had no item at the base version.
 - `base` is undefined when the storage does not know the item at the base version. An example is a write after a restart, before a sync reads the item.
@@ -381,6 +387,7 @@ With `versionOf` and the policy `merge`, a queued write also keeps its base valu
 - A write of the storage reads its base value from the local copy before the write.
 - A captured change of `capture: "observe"` has no value before it. Thus with capture, the storage keeps in memory the remote value of each id that a sync reads.
 - The option `sendBaseVersions: false` stops the expected versions. Then a queued write replaces the remote item, as before CLI-16.
+- A write with an expected version that waits in the queue keeps it as its base version. With `sendBaseVersions: false`, the queue cannot send it. Then the write does not wait, and the error of the remote passes through.
 - A write of the mode `write-through` goes to the remote directly. It sends only the expected version of its caller.
 
 ### The overlaps of a merge

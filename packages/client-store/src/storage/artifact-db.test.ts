@@ -130,7 +130,7 @@ describe("ArtifactDbStorage: the ids, the documents and the errors", () => {
     expect(await storage.getEntries()).toEqual([["a/b c", { n: 1 }]]);
   });
 
-  it("a document of another writer is not an item, and the storage does not delete it", async () => {
+  it("a document of another writer is not an item, and the storage does not delete it or write over it", async () => {
     const db = new MemoryArtifactDb();
     db.files.set("notes/other", JSON.stringify({ text: "by hand" }));
     const storage = new ArtifactDbStorage<{ n: number }>(db, { collection: "notes" });
@@ -139,6 +139,10 @@ describe("ArtifactDbStorage: the ids, the documents and the errors", () => {
     expect(await storage.get("other")).toBeUndefined();
     expect(await storage.has("other")).toBe(false);
     expect(await storage.delete("other")).toBe(false);
+    for (const write of [storage.set("other", { n: 2 }), storage.setBatch([["other", { n: 2 }]])]) {
+      await expect(write).rejects.toMatchObject({ name: "ArtifactDbError", code: "FOREIGN_DOCUMENT", retryable: false });
+    }
+    expect(db.files.get("notes/other")).toBe(JSON.stringify({ text: "by hand" }));
     await storage.clear();
     expect([...db.files.keys()]).toEqual(["notes/other"]);
   });
