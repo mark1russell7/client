@@ -63,7 +63,9 @@ function put(target: Record<string, unknown>, key: string, value: unknown): void
 
 /** The fields of a copy without the fields of the overlay. */
 function withoutOverlayFields(copy: LayerCopy, fields: OverlayFields): Record<string, unknown> {
-  const { [fields.deleted ?? DELETED_FIELD]: _deleted, [fields.layer ?? LAYER_FIELD]: _layer, ...rest } = copy;
+  const deleted = fields.deleted ?? DELETED_FIELD;
+  const layer = fields.layer ?? LAYER_FIELD;
+  const { [deleted]: _deleted, [layer]: _layer, ...rest } = copy;
   return rest;
 }
 

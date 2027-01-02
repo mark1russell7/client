@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isMainThread } from "node:worker_threads";
 import { createRegistry, InvocationError, invokePath, outputItems, outputValue, type ProcedureRegistry } from "@procedures/client";
 import { confineFsProcedures, createFsModule, fsModule } from "./module.js";
 import { rm } from "./procedures/fs/rm.js";
@@ -100,7 +101,9 @@ describe("fs.mkdir", () => {
 });
 
 describe("fs.rm with no root", () => {
-  it.each([true, false])("removes nothing for an empty path, with force: %s", async (force) => {
+  // A worker thread has no `chdir`, and the mutation lane starts the tests in one. A false `cwd` is no answer here:
+  // a fault then removes the real working folder.
+  it.skipIf(!isMainThread).each([true, false])("removes nothing for an empty path, with force: %s", async (force) => {
     const before = process.cwd();
     process.chdir(root);
     try {

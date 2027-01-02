@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { describe, expect, it } from "vitest";
 import { FORM_COPIES, formCopiesOf } from "./tenant-form-copies.js";
 
-const source = readFileSync(new URL("../src/storage/document-storage.ts", import.meta.url), "utf8");
+const source = readFileSync(join(import.meta.dirname, "../src/storage/document-storage.ts"), "utf8");
 
 describe("the copies of the store for the forms of the numbers", () => {
   const copies = formCopiesOf(source);

@@ -19,11 +19,11 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 /** The bin of `mark`, from the workspace. `@procedures/mark` depends on this package, not the reverse. */
-const MARK_BIN = fileURLToPath(new URL("../../mark/dist/bin.js", import.meta.url));
+// A mutation lane refuses an address that leaves the package, so the path has its parts
+const MARK_BIN = join(import.meta.dirname, "..", "..", "mark", "dist", "bin.js");
 /** The idle time of the host of the test. It is long enough for the second command on a slow runner. */
 const IDLE_MS = 8_000;
 

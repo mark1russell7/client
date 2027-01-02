@@ -6,7 +6,6 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   BASE_MARKER,
   convertMarkdown,
@@ -19,7 +18,7 @@ import {
   SITE_URL,
 } from "../../scripts/docs-data.ts";
 
-const PACKAGES = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+const PACKAGES = resolve(import.meta.dirname, "..", "..", "..");
 const REPO = resolve(PACKAGES, "..");
 
 function html(markdown: string, options?: Parameters<typeof convertMarkdown>[1]): string {
