@@ -2,14 +2,15 @@
  * `@procedures/gh/read-fault`: the kind of the fault of a read of GitHub. A read through `gh` or `git` can pass its time limit,
  * find no link, end with a 5xx status or a rate limit, or give a cut answer. A program that knows the kind can wait, read again or stop.
  *
- * - `commandFault` reads the result of a command, and it gives null for a pass.
+ * - `commandFault` reads the result of a command, and it gives null for a pass. It reads the error output. It reads the standard
+ *   output only when the error output has no text, because a list or a body can hold the words of a fault.
  * - The field `away` of a fault tells that GitHub or the link to it is away. Such a fault is not a fault of the program that reads.
  * - `answerFault` reads the error of a parse of an answer that ended cut or has the wrong shape.
  *
  * The functions are pure: they start no process and write no record. This entry point registers no procedures.
  */
 
-/** The kinds of a read fault, in the order that the classifier tests them. */
+/** The kinds of a read fault. */
 export const READ_FAULT_KINDS = ["timeout", "rate-limit", "server-error", "client-error", "no-link", "cut-answer", "failed"] as const;
 
 /** The kind of a read fault. */
@@ -39,16 +40,62 @@ const RATE_LIMIT = /rate limit|abuse detection|secondary rate|HTTP 429|returned 
 /** The words of `gh` (`HTTP 502`) and of `git` (`The requested URL returned error: 502`) for a 5xx status. */
 const SERVER_ERROR = /HTTP 5\d\d|returned error: 5\d\d|\b50[0-4] (?:bad gateway|service unavailable|gateway time-?out|internal server error)/i;
 const CLIENT_ERROR = /HTTP 4\d\d|returned error: 4\d\d/i;
-/** The words of `gh`, `git` and `fetch` for a host that they do not reach. */
-const NO_LINK = /error connecting to|fetch failed|could not resolve (?:host|proxy)|no such host|network is unreachable|failed to connect to|dial tcp/i;
-/** The words of `gh` for a body that ends in the middle of its JSON. */
-const CUT_ANSWER = /unexpected end of JSON input|unexpected EOF/i;
-/** The kinds of a command with an exit code, by their words. The first match gives the kind. */
+/** One pattern from a list of texts of a program, each one a part of a regular expression. */
+const anyOf = (texts: readonly string[]): RegExp => new RegExp(texts.join("|"), "im");
+/** The words of `gh` (Go), `git` (curl, its TLS library and ssh) and `fetch` for a host that they do not reach, or for a link that ends. */
+const NO_LINK = anyOf([
+  // No connection
+  "error connecting to",
+  "fetch failed",
+  "could not resolve (?:host|proxy)",
+  "no such host",
+  "temporary failure in name resolution",
+  "network is (?:unreachable|down)",
+  "no route to host",
+  "failed to connect to",
+  "couldn't connect to server",
+  "connect to host \\S+ port \\d+",
+  "connection refused",
+  "dial tcp",
+  // The connection ends before the whole answer. A broken pipe with no "tcp" is the pipe to a program of this computer
+  "connection (?:was )?reset",
+  "connection closed by remote host",
+  "write tcp .*broken pipe",
+  "server closed idle connection",
+  "http2: client connection (?:lost|force closed)",
+  "http2: server sent GOAWAY",
+  "stream error: stream ID \\d+",
+  "HTTP/2 stream \\d+ was not closed cleanly",
+  "empty reply from server",
+  "remote end hung up unexpectedly",
+  "TLS connection was non-properly terminated",
+  "SSL_ERROR_SYSCALL",
+  // Go gives the bare word when the server closes the connection with no answer
+  "^(?:.*: )?EOF$",
+]);
+/** The words of `gh` and `git` for a time limit of their own: the command then ends with an exit code. */
+const TIME_LIMIT = anyOf([
+  "TLS handshake timeout",
+  "SSL connection timeout",
+  "i/o timeout",
+  "timeout awaiting response headers",
+  "Client\\.Timeout",
+  "context deadline exceeded",
+  "(?:operation|connection|resolving) timed out",
+  "operation too slow",
+]);
+/** The words of `gh` for a body that ends in the middle of its JSON, and of `git` for a pack that ends early. */
+const CUT_ANSWER = /unexpected end of JSON input|unexpected EOF|early EOF/i;
+/**
+ * The kinds of a command with an exit code, by their words. The first match gives the kind. A time-out of the connection itself
+ * (`dial tcp: i/o timeout`) is no link, so these words come before the words of a time limit.
+ */
 const KIND_WORDS: readonly (readonly [ReadFaultKind, RegExp])[] = [
   ["rate-limit", RATE_LIMIT],
   ["server-error", SERVER_ERROR],
   ["client-error", CLIENT_ERROR],
   ["no-link", NO_LINK],
+  ["timeout", TIME_LIMIT],
   ["cut-answer", CUT_ANSWER],
 ];
 /** The kinds of a fault that is a state of GitHub or of the link to it. */
@@ -56,9 +103,15 @@ const AWAY_KINDS: ReadonlySet<ReadFaultKind> = new Set<ReadFaultKind>(["timeout"
 /** The words of a program that did not start. Such a fault is on this computer. */
 const NO_START = /\bE(?:NOENT|ACCES|PERM|AGAIN|MFILE)\b|spawn/;
 
-/** This function gives the last line of the output of a failed command, cut to a short text. */
-function lastLine(r: ReadResult): string {
-  const line = `${r.stderr}\n${r.stdout}`.trim().split("\n").at(-1) ?? "";
+/** This function gives the output that tells the fault: the error output, or the standard output when the error output has no text. */
+function saidOf(r: ReadResult): string {
+  const stderr = r.stderr.trim();
+  return stderr === "" ? r.stdout.trim() : stderr;
+}
+
+/** This function gives the last line of a text, cut to a short text. */
+function lastLine(text: string): string {
+  const line = text.split("\n").at(-1) ?? "";
   return line.length > TEXT_LIMIT ? `${line.slice(0, TEXT_LIMIT - 3)}...` : line;
 }
 
@@ -69,9 +122,10 @@ function lastLine(r: ReadResult): string {
  */
 export function commandFault(r: ReadResult): ReadFault | null {
   if (r.code === 0) return null;
-  const said = lastLine(r);
+  const output = saidOf(r);
+  const said = lastLine(output);
   if (r.code === null) return { kind: "timeout", text: said || "the command ended with no exit code", away: !NO_START.test(said) };
-  const kind = KIND_WORDS.find(([, words]) => words.test(`${r.stderr}\n${r.stdout}`))?.[0] ?? "failed";
+  const kind = KIND_WORDS.find(([, words]) => words.test(output))?.[0] ?? "failed";
   return { kind, text: said || `exit ${r.code}`, away: AWAY_KINDS.has(kind) };
 }
 
