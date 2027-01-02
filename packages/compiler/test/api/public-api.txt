@@ -137,6 +137,7 @@ coreProcedureOf: .#coreProcedureOf
 diagramProgram: .#diagramProgram
 emitText: .#emitText
 entryTakesRawInput: .#entryTakesRawInput
+examineShape: .#examineShape
 explainProgram: .#explainProgram
 exportInputSchema: .#exportInputSchema
 exportOutputSchema: .#exportOutputSchema
@@ -474,6 +475,7 @@ export interface Definition {
     readonly entry: ProcedureEntry;
     readonly body: unknown;
     readonly pointer: string;
+    readonly earlier?: readonly Definition[] | undefined;
 }
 
 ### .#Diagnostic
@@ -491,6 +493,7 @@ export type DiagnosticCode =
  | "unknown-procedure"
  | "not-exposed"
  | "capability-refused"
+ | "code-procedure"
  | "effects-unknown"
  | "unknown-name"
  | "use-before-definition"
@@ -820,6 +823,8 @@ export interface ProcedureFacts {
     exposed(path: ProcedurePath): boolean;
     rawInput(path: ProcedurePath): boolean;
     body(path: ProcedurePath): unknown;
+    bodies?(path: ProcedurePath): readonly unknown[] | undefined;
+    accepts?(path: ProcedurePath, input: unknown): boolean | undefined;
     core(path: ProcedurePath): AnyProcedure | undefined;
 }
 
@@ -988,6 +993,7 @@ export interface SchemaIssue {
     readonly pointer: Pointer;
     readonly path: string;
     readonly message: string;
+    readonly inexact?: boolean;
 }
 
 ### .#ScopeFrame
@@ -1138,6 +1144,9 @@ export declare function emitText(ir: ProgramIR, options: TextOptions): ProgramTe
 
 ### .#entryTakesRawInput
 export declare function entryTakesRawInput(entry: ProcedureEntry): boolean;
+
+### .#examineShape
+export declare function examineShape(shape: Shape, schema: unknown, options?: ShapeOptions): ShapeReport;
 
 ### .#explainProgram
 export declare function explainProgram(program: unknown, options: CheckOptions): ProgramExplanation;

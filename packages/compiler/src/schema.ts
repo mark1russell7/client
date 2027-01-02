@@ -432,9 +432,9 @@ class Validator {
 }
 
 /**
- * This function examines a partial input against a JSON Schema. It gives the definite problems of the input, and
- * each rule of the schema that it did not apply: a `$ref` with no target, a pattern that is not valid, or a check
- * that is too long.
+ * This function examines a partial input against a JSON Schema. It gives the definite problems of the input. It also
+ * gives each rule of the schema that it did not apply. Such a rule is a `$ref` with no target, a pattern that is not
+ * valid, or a check that is too long.
  */
 export function examineShape(shape: Shape, schema: unknown, options: ShapeOptions = {}): ShapeReport {
   if (schema === undefined || schema === null || (typeof schema !== "object" && typeof schema !== "boolean")) return { issues: [], problems: [] };
