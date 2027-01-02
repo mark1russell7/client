@@ -94,6 +94,14 @@ describe("explainProgram", () => {
     expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(["not-exposed", "unknown-procedure"]);
   });
 
+  it("names three calls at most, and gives the number of the others", () => {
+    const harness = makeHarness();
+    const writes = (count: number) => call("client.chain", { steps: Array.from({ length: count }, (_, index) => call("t.write", { key: String(index), value: 1 })) });
+    const summary = (count: number) => explainProgram(writes(count), { facts: harness.facts(), capability: { effects: { writes: [] } } }).summary;
+    expect(summary(3)).toContain("t.write at /input/steps/0, t.write at /input/steps/1 and t.write at /input/steps/2");
+    expect(summary(5)).toContain("t.write at /input/steps/0, t.write at /input/steps/1, t.write at /input/steps/2 and 2 more");
+  });
+
   it("works from a manifest, as in a browser, and tells unknown effects", () => {
     const harness = makeHarness();
     const manifest = describeRegistry(harness.registry);

@@ -35,6 +35,15 @@ describe("the compiled program operates as the interpreter when its calls take t
     expect(runs.text).toEqual(runs.interpreter);
   });
 
+  it("starts each task at once without a concurrency, and gives the errors in the order of the tasks", async () => {
+    const { runAll } = makeTimedHarness();
+    const runs = await runAll(call("client.parallel", { tasks: [call("slow.fail", { ms: 30 }), call("slow.value", { ms: 20 }), call("slow.fail", { ms: 10 })] }));
+    expect(runs.interpreter.trace.every((text) => text.startsWith("0 "))).toBe(true);
+    expect(runs.interpreter.outcome).toMatchObject({ ok: true, value: { errors: [{ index: 0 }, { index: 2 }] } });
+    expect(runs.closure).toEqual(runs.interpreter);
+    expect(runs.text).toEqual(runs.interpreter);
+  });
+
   it("gives a late task the values of its own iteration", async () => {
     const { runAll } = makeTimedHarness();
     const late = call("client.chain", { steps: [call("slow.value", { ms: 12, value: ref("item") }), call("slow.write", { ms: 1, value: { now: ref("item"), slow: ref("$last") } })] });

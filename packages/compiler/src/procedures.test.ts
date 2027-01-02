@@ -5,8 +5,9 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { Client, LocalTransport, createRegistry, effectsOf, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
+import { Client, LocalTransport, createRegistry, describeRegistry, effectsOf, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
 import { compilerModule, programModule, registerCompilerProcedures } from "./module.js";
+import { compileProgram } from "./program.js";
 import { makeHarness, stubTransport } from "../test/harness.js";
 import type { ProgramCheckOutput, ProgramCompileOutput, ProgramDiagramOutput } from "./types.js";
 
@@ -73,6 +74,21 @@ describe("program.compile", () => {
     expect(result.folded).toEqual(["/input/value/input/a", "/input/value"]);
     // The object stays a new object for each run, as the interpreter makes it
     expect(result.code).toContain('rt.call(ctx, ["t", "num"], rt.object([["value", 7]]))');
+  });
+
+  it("folds no call whose value is an object, because each run makes a new object", async () => {
+    const harness = makeHarness();
+    const list = { $proc: ["client", "range"], input: { start: 0, end: 3 } };
+    const result = await harness.compile({ $proc: ["t", "num"], input: { value: list } }, { fold: true });
+    expect(result.folded).toEqual([]);
+  });
+
+  it("folds no call of another procedure at a core path", async () => {
+    const sum = { $proc: ["client", "add"], input: { a: 1, b: 2 } };
+    const core = describeRegistry(makeHarness().registry);
+    const other = { ...core, procedures: core.procedures.map((entry) => (entry.key === "client.add" ? { ...entry, description: "The add of another host" } : entry)) };
+    expect((await compileProgram(sum, { manifest: core, fold: true })).folded).toEqual([""]);
+    expect((await compileProgram(sum, { manifest: other, fold: true })).folded).toEqual([]);
   });
 });
 

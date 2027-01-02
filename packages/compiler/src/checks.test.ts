@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { Client, PURE_EFFECTS, RUNS_REFS_TAG, anySchema, defineProcedure, describeRegistry, type AnyProcedure, type Effects } from "@procedures/client/browser";
 import { either, type EffectSummary } from "./effects.js";
+import { registryFacts } from "./facts.js";
 import { checkProgram, type CheckResult } from "./program.js";
 import { makeHarness, READ_EFFECTS, stubTransport } from "../test/harness.js";
 import type { DiagnosticCode } from "./diagnostics.js";
@@ -273,6 +274,22 @@ describe("effects: may and must", () => {
     expect(checkProgram(programs[0], { manifest }).diagnostics).toEqual(check(programs[0]).diagnostics);
   });
 
+  it("warns for a path that no procedure has in a call that waits", () => {
+    const late = (path: string) => call(path, { value: call("t.num", { value: 1 }) }, { $when: "$parent" });
+    const waits = call("t.echo", { value: late("t.nope"), known: late("t.num") });
+    expect(codes(checkProgram(waits, { registry: harness.registry }), "warning")).toEqual([["unknown-procedure", "/input/value"]]);
+    expect(checkProgram(waits, { registry: harness.registry }).ok).toBe(true);
+  });
+
+  it("does not use the deadline of the capability, because the check does not know the time of the run", () => {
+    expect(checkProgram(write("a"), { registry: harness.registry, capability: { deadline: 1 } }).diagnostics).toEqual([]);
+  });
+
+  it("gives the problems in the order of the program, also for more than ten steps", () => {
+    const steps = Array.from({ length: 12 }, (_, index) => (index === 2 || index === 10 ? call("t.nope", {}) : call("t.num", { value: index })));
+    expect(codes(checkProgram(chain(...steps), { registry: harness.registry })).map(([, pointer]) => pointer)).toEqual(["/input/steps/2", "/input/steps/10"]);
+  });
+
   it("gives the same answer for a define at a hidden path, with a procedure there or not", () => {
     const expose = (path: readonly string[]) => path[0] !== "t";
     const answers = ["t.write", "t.nothing"].map((path) => {
@@ -318,6 +335,19 @@ describe("the manifest of a browser", () => {
     expect(fromManifest.effects).toEqual(fromRegistry.effects);
     expect(fromManifest.registryHash).toBe(fromRegistry.registryHash);
     expect(fromManifest.ok).toBe(false);
+  });
+
+  it("obeys the expose rule", () => {
+    const manifest = describeRegistry(makeHarness().registry);
+    const expose = (path: readonly string[]): boolean => path.join(".") !== "t.write";
+    expect(codes(checkProgram(write("a"), { manifest, expose }))).toEqual([["not-exposed", ""]]);
+  });
+
+  it("gives the hash of the manifest that the host shows, without the hidden procedures", () => {
+    const secret = makeHarness([procedure(["secret", "drop"], {})]).registry;
+    const shown = describeRegistry(makeHarness().registry).hash;
+    expect(registryFacts(secret, { expose: (path) => path[0] !== "secret" }).hash).toBe(shown);
+    expect(registryFacts(secret).hash).not.toBe(shown);
   });
 
   it("knows the read-only procedures of the test registry", () => {
