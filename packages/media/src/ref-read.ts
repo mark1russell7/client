@@ -39,7 +39,7 @@ export interface MediaRefHost {
 
 const NOT_FOUND = { ok: false, code: "NOT_FOUND" } as const;
 
-/** The codes of the store that have one answer. `NOT_COMPLETE` tells that an owner sends the file now, so it does not go to the caller. */
+/** The codes of the store that have one answer. `NOT_COMPLETE` tells that an owner sends the file, so it does not go to the caller. */
 const HIDDEN_CODES: ReadonlySet<MediaStoreErrorCode> = new Set(["NO_FILE", "NOT_OWNER", "NOT_COMPLETE"]);
 
 /** This function gives the holder of a kind, or `undefined` for a kind that the host does not have. */

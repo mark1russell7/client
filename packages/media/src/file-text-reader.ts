@@ -1,9 +1,9 @@
 /**
- * The reader of the texts of files: it gives each file to the worker of `file-text-worker.ts`, one at a time.
+ * The reader of the texts of files. It gives each file to the worker of `file-text-worker.ts`, one at a time.
  *
  * - A file that takes more than `limitMs` stops the worker, and its text has the state `failed`. The next file gets a new worker.
  * - The heap of the worker has a limit (`memoryMb`). A file that needs more stops only the worker. The limit does not hold for
- *   the bytes outside the heap: for them, `file-text.ts` limits each part of an office document and the sum of the parts.
+ *   the bytes outside the heap. For them, `file-text.ts` limits each part of an office document and the sum of the parts.
  * - A worker that does not start, and bytes that do not go to it, give `failed`. The next file gets a new worker.
  * - The queue has limits (`maxWaiting` and `maxWaitingBytes`). A file over a limit gives `failed` at once.
  * - The worker ends after `idleMs` with no file, so a host with no work has no worker.

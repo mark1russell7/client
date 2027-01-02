@@ -72,7 +72,7 @@ function isZip(bytes: Uint8Array): boolean {
   return startsWith(bytes, "PK\u0003\u0004") || startsWith(bytes, "PK\u0005\u0006");
 }
 
-/** The elements with words that are not in the text: deleted text, field codes, and the names of the persons who wrote the comments of a sheet. */
+/** The elements with words that are not in the text: deleted text, field codes, and the authors of the comments of a sheet. */
 const SKIPPED: ReadonlySet<string> = new Set(["w:delText", "w:instrText", "w:delInstrText", "text:tracked-changes", "authors"]);
 
 /** The elements whose end gives a new line: a paragraph, a cell, a string or a comment. */

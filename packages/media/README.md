@@ -90,7 +90,7 @@ The rule is this: the id of a file is the right to read the file. The id is the 
 A host with a stronger rule does these two steps:
 
 1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
-2. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`, or when the author can read another document with it.
+2. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`. Or accept it when the author can read another document with it.
 
 ## The procedures
 

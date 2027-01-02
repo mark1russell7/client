@@ -125,7 +125,7 @@ const textReport = (text: FileText, size: number): MediaCallReport => ({ outcome
 
 /**
  * This function runs the work of a call after the hook `before`. The message of an error names the document, the file or the
- * path of the store, so it is private: the caller gets it, and the spans and the log records get only the code.
+ * path of the store, so it is private. The caller gets the message, and the spans and the log records get only the code.
  */
 async function privately<T>(run: () => Promise<T>): Promise<T> {
   try {
