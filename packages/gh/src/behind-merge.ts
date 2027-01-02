@@ -18,6 +18,7 @@ import type { Backoff } from "@mark1russell7/service/backoff";
 import type { Clock } from "@mark1russell7/service/clock";
 import { fieldOf, numberOf, recordOf, textOf } from "@mark1russell7/optional/read";
 import { readMergeable } from "./late-reads.js";
+import { tracedMergeRule } from "./request-signals.js";
 import type { RestClient } from "./rest.js";
 
 /** The policy of the merge of a pull request that is behind its base branch. */
@@ -228,8 +229,15 @@ function filesOf(body: unknown): string[] | null {
   return names;
 }
 
-/** This function reads the facts of the rule in order, and it gives the decision. It stops at the first fact that stops the merge. */
-export async function readBehindMerge(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict> {
+/**
+ * This function reads the facts of the rule in order, and it gives the decision. It stops at the first fact that stops the merge.
+ * The reads are in one span with the code of the decision, and the counter `gh.merge.decisions` has the code.
+ */
+export function readBehindMerge(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict> {
+  return tracedMergeRule(() => decide(policy, io, t));
+}
+
+async function decide(policy: BehindMergePolicy, io: BehindMergeIo, t: BehindMergeTarget): Promise<BehindMergeVerdict> {
   const early = behindMergeNoRead(policy, t);
   if (early) return early;
   const compare = await io.get(`${t.repoPath}/compare/${t.mergeBase ?? ""}...${t.mainHead ?? ""}`);

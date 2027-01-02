@@ -37,6 +37,7 @@ import { HandleScope, LOCAL_CREDENTIALS, NARROWING_METADATA_KEY, PROCEDURE_REGIS
 import {
   proceduresToMcpTools,
   toToolDefinition,
+  type McpToolDefinition,
   type McpTool,
 } from "@procedures/mcp";
 import { errorMessage } from "@mark1russell7/text";
@@ -258,6 +259,8 @@ export class McpServerTransport implements ServerTransport {
   private httpUrl: string | undefined;
   /** A pending list_changed notification: a burst of registrations sends one */
   private listChangedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The signature of the tool list at the start, or at the last list_changed notification */
+  private announcedTools: string | undefined;
   /** The limits of a stream that can run without an end, the time in milliseconds (R15) */
   private readonly streamLimits: { items: number; timeMs: number };
   /** This function removes the listener of the end of the stdio input */
@@ -332,8 +335,7 @@ export class McpServerTransport implements ServerTransport {
       // The search listing gives three tools, and the model finds the others by a search
       if (this.options.listing === "search") return { tools: [...SEARCH_LISTING_TOOLS] };
 
-      // Without a task store, no tool runs as a task: the list does not say that it can
-      const tools = Array.from(this.tools.values(), (tool) => withTaskSupport(toToolDefinition(tool), taskSupportOn(tool, this.options.tasks)));
+      const tools = this.toolDefinitions();
 
       this.log(`Returning ${tools.length} tools`);
 
@@ -793,7 +795,6 @@ export class McpServerTransport implements ServerTransport {
   private refreshTools(): void {
     const procedures = this.registry.getAll();
     const mcpTools = proceduresToMcpTools(procedures, this.options.toolFilter);
-    const before = this.toolSignature();
 
     this.tools.clear();
     // A tool name names one procedure: the transport leaves out each name of two procedures (CLI-28)
@@ -813,21 +814,37 @@ export class McpServerTransport implements ServerTransport {
 
     this.log(`Refreshed tools: ${this.tools.size} available`);
     // The search listing does not change: its three tools find the new tools
-    if (this.running && this.options.listing !== "search" && this.toolSignature() !== before) this.scheduleListChanged();
+    if (this.running && this.options.listing !== "search") this.scheduleListChanged();
   }
 
-  /** The tool names and descriptions: a change of this text is a change of the tool list. */
+  /** The tools as the list gives them: the names, the descriptions, the schemas, the hints and the task support. */
+  private toolDefinitions(): McpToolDefinition[] {
+    // Without a task store, no tool runs as a task: the list does not say that it can
+    return Array.from(this.tools.values(), (tool) => withTaskSupport(toToolDefinition(tool), taskSupportOn(tool, this.options.tasks)));
+  }
+
+  /**
+   * The text of the whole tool list, in the order of the names. A change of this text is a change
+   * of the list. It holds all that a client keeps of a tool: with an old schema, the model sends
+   * arguments that the server refuses.
+   */
   private toolSignature(): string {
-    const entries = Array.from(this.tools.values(), (tool) => [tool.name, tool.description ?? ""]);
-    return JSON.stringify(entries.sort((a, b) => (a[0]! < b[0]! ? -1 : a[0]! > b[0]! ? 1 : 0)));
+    return JSON.stringify(this.toolDefinitions().sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)));
   }
 
-  /** Send one notifications/tools/list_changed for a burst of registry events. */
+  /**
+   * Send one notifications/tools/list_changed for a burst of registry events, when the list is not
+   * the list of the last notification. The comparison reads each schema, so it runs one time for a
+   * burst and not at each event.
+   */
   private scheduleListChanged(): void {
     if (this.listChangedTimer) return;
     this.listChangedTimer = setTimeout(() => {
       this.listChangedTimer = undefined;
       if (!this.running) return;
+      const signature = this.toolSignature();
+      if (signature === this.announcedTools) return;
+      this.announcedTools = signature;
       for (const sessionServer of this.sessionServers) sessionServer.sendToolListChanged().catch(() => undefined);
       this.mcpServer.sendToolListChanged().catch((error: unknown) => {
         this.log(`list_changed failed: ${errorMessage(error)}`);
@@ -860,6 +877,7 @@ export class McpServerTransport implements ServerTransport {
 
     // Refresh tools before starting, and keep them current while running
     this.refreshTools();
+    if (this.options.listing !== "search") this.announcedTools = this.toolSignature();
     this.setupRegistryListeners();
 
     try {

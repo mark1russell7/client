@@ -161,6 +161,7 @@ mediaStore: ./store#mediaStore
 ## ./copy (dist/copy.d.ts): names
 
 COPY_BROKEN: ./copy#COPY_BROKEN
+type LoopOptions: @mark1russell7/service/loop#LoopOptions (external)
 MAX_COPY_PROBLEMS: ./copy#MAX_COPY_PROBLEMS
 MediaCopyCall: ./copy#MediaCopyCall
 MediaCopyError: ./copy#MediaCopyError
@@ -229,8 +230,10 @@ uploadMedia: ./upload#uploadMedia
 
 DEFAULT_UPLOAD_AGE_MS: ./resume#DEFAULT_UPLOAD_AGE_MS
 DEFAULT_UPLOAD_DATABASE: ./resume#DEFAULT_UPLOAD_DATABASE
+type IndexedDbOptions: @procedures/store/indexeddb#IndexedDbOptions (external)
 IndexedDbUploadJournalOptions: ./resume#IndexedDbUploadJournalOptions
 KeepUploadsOptions: ./resume#KeepUploadsOptions
+KeptOptions: ./resume#KeptOptions
 KeptUploadResult: ./resume#KeptUploadResult
 KeptUploads: ./resume#KeptUploads
 type MediaBlob: ./resume#MediaBlob
@@ -1151,6 +1154,13 @@ export interface KeepUploadsOptions extends ResumeUploadsOptions {
     readonly againMs?: number | undefined;
     readonly onResumed?: ((states: readonly ResumedUpload[]) => void) | undefined;
     readonly onError?: ((error: unknown) => void) | undefined;
+}
+
+### ./resume#KeptOptions
+export interface KeptOptions extends Omit<UploadMediaOptions, "name" | "document" | "bytesOf" | "start" | "token" | "onStored"> {
+    readonly journal: MediaUploadJournal;
+    readonly locks?: MediaUploadLocks | undefined;
+    readonly wall?: WallClock | undefined;
 }
 
 ### ./resume#KeptUploadResult

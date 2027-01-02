@@ -10,21 +10,26 @@
 
 import { readdirSync } from "node:fs";
 import { posix, win32 } from "node:path";
+import { errorMessage } from "@mark1russell7/text";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
-import { findBrowser, type FindBrowserOptions } from "./browser.js";
+import { findBrowsers, type FindBrowsersOptions } from "./browser.js";
+import { envFolder } from "./env-folder.js";
+import { BROWSER_TRACER_NAME, errorType } from "./signals.js";
 
-/** The name of the tracer of the launch spans. */
-export const BROWSER_TRACER_NAME = "@procedures/browser";
+export { BROWSER_TRACER_NAME } from "./signals.js";
 
 /** The names of the attributes of a launch span. The span has no path and no error text. */
 export const LAUNCH_SPAN_ATTRIBUTES = {
-  /** The browser that started: `bundled` or `system`. */
+  /** The browser that started: `bundled`, `requested` or `system`. */
   source: "browser.launch.source",
   /** The count of the browsers that the helper tried to start. */
   attempts: "browser.launch.attempts",
   /** `no_browser` when no browser started. */
   errorType: "error.type",
 } as const;
+
+/** The name of the span event of a browser that did not start, when the helper then tries the next one. It has the source and the type of the error. */
+export const LAUNCH_FALLBACK_EVENT = "browser.launch.fallback";
 
 /** The two kinds of Chromium builds that Playwright installs. */
 export type ChromiumBuildKind = "chromium" | "chromium_headless_shell";
@@ -82,12 +87,12 @@ export function playwrightBrowsersFolder(options: PlaywrightFolderOptions = {}):
   if (named !== undefined && named !== "") return named;
   const platform = options.platform ?? process.platform;
   if (platform === "win32") {
-    const local = env["LOCALAPPDATA"];
+    const local = envFolder(env, "LOCALAPPDATA", platform);
     return local === undefined ? undefined : win32.join(local, "ms-playwright");
   }
-  const home = env["HOME"];
+  const home = envFolder(env, "HOME", platform);
   if (platform === "darwin") return home === undefined ? undefined : posix.join(home, "Library", "Caches", "ms-playwright");
-  const cache = env["XDG_CACHE_HOME"] ?? (home === undefined ? undefined : posix.join(home, ".cache"));
+  const cache = envFolder(env, "XDG_CACHE_HOME", platform) ?? (home === undefined ? undefined : posix.join(home, ".cache"));
   return cache === undefined ? undefined : posix.join(cache, "ms-playwright");
 }
 
@@ -100,16 +105,23 @@ export interface ChromiumLauncher<LaunchOptions extends object, Browser> {
 }
 
 /** The options of `launchChromium`. Each one has a default from the host. */
-export interface LaunchChromiumOptions<LaunchOptions extends object> extends FindBrowserOptions {
-  /** The options for `chromium.launch`. The start of the system browser replaces `executablePath` and `channel`. */
+export interface LaunchChromiumOptions<LaunchOptions extends object> extends FindBrowsersOptions {
+  /** The options for `chromium.launch`. The start of a system browser replaces `executablePath` and `channel`. */
   readonly launch?: LaunchOptions | undefined;
+  /** This function gets each browser that did not start, before the helper tries the next one. An error of the function has no effect. */
+  readonly onFallback?: ((failure: LaunchFailure) => void) | undefined;
   /** The function that lists the names in a folder (default: `readdirSync`). */
   readonly list?: ((folder: string) => readonly string[]) | undefined;
 }
 
 /** One browser that did not start. */
 export interface LaunchFailure {
+  /** The try: `bundled` is the first one, with the launch options of the caller. `system` is a browser that `findBrowsers` found. */
   readonly source: "bundled" | "system";
+  /** `true` when `channel` or `executablePath` of the launch options names the browser of the first try. */
+  readonly requested?: boolean | undefined;
+  /** The path of a system browser. */
+  readonly program?: string | undefined;
   readonly error: unknown;
 }
 
@@ -121,30 +133,39 @@ export interface BrowserLaunchFacts {
   readonly folder: string | undefined;
   /** The Chromium builds in that folder. */
   readonly installed: readonly ChromiumBuild[];
-  /** The path of the system browser, or `undefined` when the search found none. */
+  /** The path of the first system browser, or `undefined` when the search found none. */
   readonly system: string | undefined;
+  /** The path of each system browser, in the order of the search. */
+  readonly systems?: readonly string[] | undefined;
   /** Each browser that did not start, in order. */
   readonly failures: readonly LaunchFailure[];
 }
 
 /** This function gives the line of an error that tells the cause. Playwright puts the text of the browser after `[err]`. */
 function causeLine(error: unknown): string {
-  const lines = (error instanceof Error ? error.message : String(error)).split("\n").map((line) => line.trim());
+  const lines = errorMessage(error).split("\n").map((line) => line.trim());
   return lines.find((line) => line.includes("[err]")) ?? lines.find((line) => line !== "") ?? "no message";
 }
 
+/** This function gives the name of the origin of a browser, for the error and for the signals. */
+const originOf = ({ source, requested }: Pick<LaunchFailure, "source" | "requested">): string => (requested === true ? "requested" : source);
+
 function launchMessage(facts: BrowserLaunchFacts): string {
+  const systems = facts.systems ?? (facts.system === undefined ? [] : [facts.system]);
   const builds = facts.installed.map((build) => build.folder).join(", ");
   return [
     "No Chromium browser started.",
     `Playwright wants: ${facts.wanted ?? "an unknown build"}.`,
     `Installed builds in ${facts.folder ?? "an unknown folder"}: ${builds === "" ? "none" : builds}.`,
-    `System browser: ${facts.system ?? "none found"}.`,
-    ...facts.failures.map((failure) => `The ${failure.source} browser did not start: ${causeLine(failure.error)}`),
+    `System browser: ${systems.length === 0 ? "none found" : systems.join(", ")}.`,
+    ...facts.failures.map((failure) => `The ${originOf(failure)} browser ${failure.program === undefined ? "" : `${failure.program} `}did not start: ${causeLine(failure.error)}`),
   ].join("\n");
 }
 
-/** The error of `launchChromium` when no browser started. Its message names each browser of the computer. */
+/**
+ * The error of `launchChromium` when no browser started. Its message names each browser of the computer. Its cause is the error of
+ * the first browser. `facts.failures` has the error of each browser, in order.
+ */
 export class BrowserLaunchError extends Error {
   override readonly name: string = "BrowserLaunchError";
   readonly facts: BrowserLaunchFacts;
@@ -164,9 +185,17 @@ function attempt<T>(read: () => T): T | undefined {
   }
 }
 
+/** This function gives the browser that the launch options name, or `undefined` when Playwright selects its bundled build. */
+function requestedBrowser(launch: object | undefined): { readonly program: string | undefined } | undefined {
+  const { channel, executablePath } = (launch ?? {}) as { channel?: unknown; executablePath?: unknown };
+  const isNamed = (value: unknown): value is string => typeof value === "string" && value !== "";
+  if (isNamed(executablePath)) return { program: executablePath };
+  return isNamed(channel) ? { program: undefined } : undefined;
+}
+
 /**
- * This function starts the bundled Chromium of Playwright. When it does not start, the function starts the
- * browser of the system. When no browser starts, it throws a `BrowserLaunchError`. With an SDK of
+ * This function starts the bundled Chromium of Playwright, or the browser that the launch options name. When it does not start,
+ * the function tries each browser of the system, in the order of `findBrowsers`. When no browser starts, it throws a `BrowserLaunchError`. With an SDK of
  * OpenTelemetry, each call is one span.
  *
  * @example
@@ -183,23 +212,31 @@ export async function launchChromium<LaunchOptions extends object, Browser>(
 ): Promise<Browser> {
   const span = trace.getTracer(BROWSER_TRACER_NAME).startSpan("browser launch", { kind: SpanKind.INTERNAL });
   const failures: LaunchFailure[] = [];
-  const started = (source: LaunchFailure["source"], browser: Browser): Browser => {
-    span.setAttributes({ [LAUNCH_SPAN_ATTRIBUTES.source]: source, [LAUNCH_SPAN_ATTRIBUTES.attempts]: failures.length + 1 });
-    return browser;
+  const fallBack = (failure: LaunchFailure): void => {
+    span.addEvent(LAUNCH_FALLBACK_EVENT, { [LAUNCH_SPAN_ATTRIBUTES.source]: originOf(failure), [LAUNCH_SPAN_ATTRIBUTES.errorType]: errorType(failure.error) });
+    attempt(() => options.onFallback?.(failure));
   };
+  const requested = requestedBrowser(options.launch);
+  const first = { source: "bundled", ...(requested === undefined ? {} : { requested: true }) } as const;
   try {
     try {
-      return started("bundled", await chromium.launch(options.launch));
+      const browser = await chromium.launch(options.launch);
+      span.setAttributes({ [LAUNCH_SPAN_ATTRIBUTES.source]: originOf(first), [LAUNCH_SPAN_ATTRIBUTES.attempts]: 1 });
+      return browser;
     } catch (error) {
-      failures.push({ source: "bundled", error });
+      failures.push({ ...first, error });
     }
-    const system = findBrowser(options);
-    if (system !== undefined) {
+    const systems = findBrowsers(options);
+    for (const program of systems) {
+      if (program === requested?.program) continue;
+      fallBack(failures.at(-1)!);
       try {
-        const launch = { ...options.launch, channel: undefined, executablePath: system } as unknown as LaunchOptions;
-        return started("system", await chromium.launch(launch));
+        const launch = { ...options.launch, channel: undefined, executablePath: program } as unknown as LaunchOptions;
+        const browser = await chromium.launch(launch);
+        span.setAttributes({ [LAUNCH_SPAN_ATTRIBUTES.source]: "system", [LAUNCH_SPAN_ATTRIBUTES.attempts]: failures.length + 1 });
+        return browser;
       } catch (error) {
-        failures.push({ source: "system", error });
+        failures.push({ source: "system", program, error });
       }
     }
     const executable = attempt(() => chromium.executablePath());
@@ -209,7 +246,7 @@ export async function launchChromium<LaunchOptions extends object, Browser>(
     span.setAttributes({ [LAUNCH_SPAN_ATTRIBUTES.attempts]: failures.length, [LAUNCH_SPAN_ATTRIBUTES.errorType]: "no_browser" });
     span.setStatus({ code: SpanStatusCode.ERROR });
     const wanted = executable === undefined ? undefined : (splitAtBuild(executable)?.folder ?? executable);
-    throw new BrowserLaunchError({ wanted, folder, installed: chromiumBuilds(names ?? []), system, failures });
+    throw new BrowserLaunchError({ wanted, folder, installed: chromiumBuilds(names ?? []), system: systems[0], systems, failures });
   } finally {
     span.end();
   }

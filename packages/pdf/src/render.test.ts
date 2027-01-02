@@ -6,6 +6,8 @@ import type { CommandOptions, CommandResult } from "@procedures/shell/command";
 import type { CommandRunner } from "@procedures/browser";
 import { pdfProcedures } from "./module.js";
 import { pdfRender } from "./procedures/pdf/index.js";
+import { outputOf } from "./procedures/pdf/render.js";
+import { PdfRenderInputSchema, PdfRenderOutputSchema } from "./types.js";
 
 // The tests of renderPdf are in @procedures/browser. These tests examine the procedure pdf.render.
 
@@ -41,6 +43,26 @@ describe("pdfRender", () => {
     expect(calls[0]!.options.signal).toBe(controller.signal);
     expect(calls[0]!.options.timeout).toBe(5000);
   });
+
+  it.each([
+    ["header", "<b>Top</b>"],
+    ["footer", '<span class="pageNumber"></span>'],
+    ["paper", { width: 8.27, height: 11.69 }],
+    ["waitFor", "document.fonts.status === 'loaded'"],
+    ["loadMs", 500],
+  ])("takes the option %s and gives it to renderPdf", async (name, value) => {
+    const input = PdfRenderInputSchema.parse({ html: "x", executable: "/opt/browser", [name]: value });
+    expect(input).toHaveProperty(name, value);
+    // A runner cannot do these options, so renderPdf names the one that it got
+    await expect(pdfRender(input, {}, fakeBrowser().runner)).rejects.toThrow(`The option ${name} of renderPdf`);
+  });
+
+  it("tells that the page did not finish, and the errors of its scripts", () => {
+    const file = { path: "/a.pdf", bytes: 4, browser: "/opt/browser" };
+    const page = { incomplete: true, pageErrors: ["TypeError: a is undefined"] } as const;
+    expect(PdfRenderOutputSchema.parse(outputOf({ ...file, ...page, status: 200 }))).toEqual({ ...file, ...page });
+    expect(outputOf(file)).toEqual(file);
+  });
 });
 
 describe("pdf.render", () => {
@@ -57,8 +79,12 @@ describe("pdf.render", () => {
     await expect(call({ html: "x", file: "y.html", executable: "/opt/browser" })).rejects.toThrow(/html or file/);
   });
 
+  it("refuses a sheet with no size", async () => {
+    await expect(call({ html: "x", paper: { width: 0, height: 11 }, executable: "/opt/browser" })).rejects.toThrow(/width/);
+  });
+
   it("reports a program that is not a browser", async () => {
     // Node refuses the flags of the browser and makes no file
-    await expect(call({ html: "<p>x</p>", executable: process.execPath, timeout: 20_000 })).rejects.toThrow(/made no PDF file \(exit code [1-9]/);
+    await expect(call({ html: "<p>x</p>", executable: process.execPath, timeout: 20_000 })).rejects.toThrow(/browser stopped \(exit code [1-9]/);
   });
 });

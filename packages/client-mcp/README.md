@@ -409,7 +409,7 @@ server.addTransport(new McpServerTransport(server, { registry, transport: "stdio
 await server.start();
 ```
 
-- The tools follow the registry. When the list of tools changes, the transport sends `notifications/tools/list_changed`.
+- The tools follow the registry. When the list of tools changes, the transport sends `notifications/tools/list_changed`. A change of a schema, a hint, the title or the task support of a tool is also a change of the list.
 - The options `instructions`, `stdio`, `elicitation`, `untrusted` and `content` are the same as the options of the host.
 - `toolFilter` selects the tools: `include` (a function of the path), `pathPrefix`, `includeTags`, `excludeTags` and `excludeInternal`.
 - `transport: "http"` with `httpOptions` gives Streamable HTTP. The endpoint has no listener: mount `handleHttp` on a listener. `sdkTransport` connects an MCP SDK transport.

@@ -147,6 +147,24 @@ const answer = await github.request({ method: "GET", path: "/repos/owner/name/ac
 - No error text of the client has the token or the body of an answer.
 - `state()` gives the counts of the client: the requests, the answers 304, the refusals for the rate and the wait.
 
+#### The signals of the requests
+
+`createRestClient`, `createConditionalGet`, `createGraphqlMeter` and `rateHold` record their requests and their waits with the API of OpenTelemetry. With no SDK, they record nothing. `REQUEST_METRICS` and `REQUEST_ATTRIBUTES` have the names.
+
+| Signal | What it has |
+|---|---|
+| The span `GET /repos/{owner}/{repo}/pulls/{number}` | One request: the method, the template of the path, the host, the status and `error.type` |
+| The span `gh wait refusal` (or `points`, `writes`) | One wait for a limit, next to the span of its request |
+| `gh.request.duration` | The time of each request, by the client, the method, the status and the outcome |
+| `gh.request.wait.duration` | The time of each wait, by the cause and the resource of the limit |
+| `gh.request.not_modified`, `gh.request.refusals`, `gh.request.held` | The answers 304, the refusals for the rate, and the requests that a limit held back |
+| `gh.store.faults` | The failed reads and writes of an ETag store or a count file |
+| `gh.token.requests`, `gh.merge.decisions` | The requests of `createInstallationToken`, and the decisions of `readBehindMerge` |
+
+- A block writes one WARN record with its time: a refusal, a budget with no call left, or a floor. The next requests of the block only count.
+- A request with no answer, a fault of a store and a token request with no token also write a WARN record.
+- No signal has a token, a query, a body or the message of an error. An error gives its code or its name.
+
 ### The conditional GET client of a script
 
 `createConditionalGet` is a client for a script that reads the REST API in many calls. The entry `@procedures/gh/conditional-get` holds it.

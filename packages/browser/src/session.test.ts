@@ -1,14 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fakeLauncher, FakeBrowser, PNG } from "../test/fake-cdp.js";
+import { scratch } from "../test/scratch.js";
 import type { BrowserLauncher } from "./cdp.js";
 import { openBrowserSession, sessionArgs, withBrowserSession, type BrowserSessionOptions } from "./session.js";
-
-function scratch(): string {
-  return mkdtempSync(join(tmpdir(), "session-test-"));
-}
 
 function options(launcher: BrowserLauncher, more: Partial<BrowserSessionOptions> = {}): BrowserSessionOptions {
   return { executable: "/opt/browser", launcher, folder: scratch(), ...more };
@@ -19,11 +16,14 @@ describe("sessionArgs", () => {
     expect(sessionArgs("/tmp/profile", ["--no-sandbox"])).toEqual([
       "--headless",
       "--disable-gpu",
-      "--remote-debugging-pipe",
       "--no-first-run",
       "--no-default-browser-check",
       "--hide-scrollbars",
       "--mute-audio",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
+      "--remote-debugging-pipe",
       "--user-data-dir=/tmp/profile",
       "--no-sandbox",
       "about:blank",
@@ -101,7 +101,10 @@ describe("a browser session", () => {
     const dir = scratch();
     const { launcher, browsers } = fakeLauncher({ navigationError: () => "net::ERR_FILE_NOT_FOUND" });
     await withBrowserSession(options(launcher), async (session) => {
-      await expect(session.printPdf({ file: join(dir, "missing.html") }, join(dir, "a.pdf"))).rejects.toThrow(/did not load: net::ERR_FILE_NOT_FOUND/);
+      await expect(session.printPdf({ url: "file:///missing.html" }, join(dir, "a.pdf"))).rejects.toThrow(/did not load: net::ERR_FILE_NOT_FOUND/);
+      expect(browsers[0]!.closedTargets).toHaveLength(1);
+      // A missing file needs no target, and the error has its path
+      await expect(session.printPdf({ file: join(dir, "missing.html") }, join(dir, "a.pdf"))).rejects.toThrow(`The page file ${join(dir, "missing.html")} is missing`);
     });
     expect(browsers[0]!.closedTargets).toHaveLength(1);
     expect(existsSync(join(dir, "a.pdf"))).toBe(false);
@@ -113,7 +116,9 @@ describe("a browser session", () => {
     await withBrowserSession(options(launcher), async (session) => {
       await expect(session.printPdf({ url: "--disable-web-security" }, join(dir, "a.pdf"))).rejects.toThrow(/printPdf needs an http, https or file address/);
       await expect(session.printPdf({ url: "javascript:alert(1)" }, join(dir, "a.pdf"))).rejects.toThrow(/printPdf needs an http, https or file address/);
-      await expect(session.printPdf({ html: "x", url: "https://example.com/" } as never, join(dir, "a.pdf"))).rejects.toThrow(/one of file, html and url/);
+      // The text of the error has no address, because its query can have a secret
+      await expect(session.printPdf({ url: "ws://example.com/a?token=abc" }, join(dir, "a.pdf"))).rejects.toThrow(/^printPdf needs an http, https or file address, not an address with ws:$/);
+      await expect(session.printPdf({ html: "x", url: "https://example.com/" } as never, join(dir, "a.pdf"))).rejects.toThrow(/one of url, html and file/);
     });
     expect(browsers[0]!.methods()).not.toContain("Target.createTarget");
   });
@@ -143,7 +148,15 @@ describe("a browser session", () => {
       await new Promise((resolve) => setTimeout(resolve, 200));
     });
     expect(browsers[0]!.methods()).not.toContain("Target.attachToTarget");
-    expect(browsers[0]!.closedTargets).toHaveLength(1);
+    expect([browsers[0]!.targets.size, browsers[0]!.contexts.size]).toEqual([0, 0]);
+    // A target of the shared profile comes after the limit, and then closes
+    const shared = fakeLauncher({ delay: new Map([["Target.createTarget", 100]]) });
+    await withBrowserSession(options(shared.launcher, { sharedStorage: true }), async (session) => {
+      await expect(session.printPdf({ html: "x" }, join(dir, "a.pdf"), { timeout: 30 })).rejects.toThrow(/did not finish in 30 ms/);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(shared.browsers[0]!.methods()).not.toContain("Target.attachToTarget");
+    expect(shared.browsers[0]!.closedTargets).toHaveLength(1);
   });
 
   it("refuses a page whose signal aborted before the start", async () => {
@@ -217,7 +230,7 @@ describe("a browser session", () => {
     const session = await openBrowserSession(options(launcher));
     try {
       const print = session.printPdf({ html: "x" }, join(dir, "a.pdf"));
-      setTimeout(() => browsers[0]!.stop("The browser stopped (exit code 3): FATAL: out of memory"), 20);
+      setTimeout(() => browsers[0]!.stop("The browser stopped (exit code 3): FATAL: out of memory", 3), 20);
       await expect(print).rejects.toThrow("The browser stopped (exit code 3): FATAL: out of memory");
       await expect(session.printPdf({ html: "x" }, join(dir, "b.pdf"))).rejects.toThrow("The browser stopped (exit code 3)");
     } finally {
@@ -232,7 +245,7 @@ describe("a browser session", () => {
     try {
       const started = Date.now();
       const print = session.printPdf({ html: "x" }, join(dir, "a.pdf"));
-      setTimeout(() => browsers[0]!.stop("The browser stopped (exit code 9)"), 20);
+      setTimeout(() => browsers[0]!.stop("The browser stopped (exit code 9)", 9), 20);
       await expect(print).rejects.toThrow("The browser stopped (exit code 9)");
       expect(Date.now() - started).toBeLessThan(5_000);
     } finally {
@@ -310,7 +323,7 @@ describe("a browser session", () => {
 
   it("tells how to name a browser when it finds none, and starts nothing", async () => {
     const { launcher, browsers } = fakeLauncher();
-    await expect(openBrowserSession({ launcher, env: { PATH: "" }, platform: "linux", exists: () => false })).rejects.toThrow(/No browser found.*PDF_BROWSER/);
+    await expect(openBrowserSession({ launcher, env: { PATH: "" }, platform: "linux", exists: () => false })).rejects.toThrow(/No browser found.*BROWSER_PROGRAM/);
     expect(browsers).toHaveLength(0);
   });
 
@@ -346,14 +359,14 @@ describe("a browser session", () => {
     const { launcher, browsers } = fakeLauncher({ noBudgetEnd: true });
     await withBrowserSession(options(launcher), async (session) => {
       await expect(session.screenshot({ html: "x" }, join(dir, "a.png"), { budget: 100, timeout: 50 })).rejects.toThrow(/did not finish in 50 ms/);
-      setTimeout(() => browsers[0]!.stop("The browser stopped (exit code 9)"), 20);
+      setTimeout(() => browsers[0]!.stop("The browser stopped (exit code 9)", 9), 20);
       await expect(session.screenshot({ html: "x" }, join(dir, "a.png"), { budget: 100 })).rejects.toThrow("The browser stopped (exit code 9)");
     });
   });
 
   it("gives an error for a page that does not load, and a picture of its error page with errorPage", async () => {
     const dir = scratch();
-    const { launcher } = fakeLauncher({ navigationError: () => "net::ERR_CONNECTION_REFUSED", errorPage: true });
+    const { launcher } = fakeLauncher({ navigationError: () => "net::ERR_CONNECTION_REFUSED" });
     await withBrowserSession(options(launcher, { timeout: 2000 }), async (session) => {
       await expect(session.screenshot({ url: "https://example.com/" }, join(dir, "a.png"))).rejects.toThrow(/did not load: net::ERR_CONNECTION_REFUSED/);
       await expect(session.screenshot({ url: "https://example.com/" }, join(dir, "a.png"), { errorPage: true })).resolves.toMatchObject({ format: "png" });

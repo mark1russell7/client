@@ -8,6 +8,8 @@
  * - Before the first GraphQL request, it reads `GET /rate_limit`. GitHub does not count that read.
  * - Under the floor, the next GraphQL request throws `GraphqlFloorError` before its call.
  * - Each other request passes through with no count.
+ * - The REST client gives each request its span. The meter gives the span of its read of `GET /rate_limit`, the counter of the
+ *   holds and one WARN record for each window with a hold.
  *
  * No record and no error text of this module has the token, the query or the body of an answer.
  */
@@ -24,6 +26,7 @@ import {
 } from "./conditional-get.js";
 import { header } from "./header.js";
 import { iso } from "./iso.js";
+import { blockStarted, heldRequest, onceForEach, storeFault, tracedRequest, type LimitSignal } from "./request-signals.js";
 import { httpTransport, type RestExchange, type RestReply, type RestTransport } from "./rest.js";
 
 /** The default floor: under 1,000 points left in the window, the meter sends no more GraphQL requests. */
@@ -78,6 +81,7 @@ export interface GraphqlMeter {
 }
 
 const GRAPHQL_PATH = /\/graphql$/;
+const FLOOR: LimitSignal = { client: "graphql-meter", cause: "floor", resource: "graphql" };
 
 /** This function gives the budget in the headers of an answer to a GraphQL request, or `null`. */
 function graphqlBudget(reply: RestReply): RateBudget | null {
@@ -104,6 +108,7 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
   const now = options.now ?? Date.now;
   let budget: RateBudget | null = null;
   let firstRead: Promise<void> | undefined;
+  const newHold = onceForEach();
   let calls = 0;
   let holds = 0;
   let span = { from: now(), calls: 0 };
@@ -123,8 +128,9 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
     const record: CallCountRecord = { from: iso(open.from), at: iso(at), by, calls: open.calls, notModified: 0 };
     try {
       await options.sink?.(record);
-    } catch {
+    } catch (error) {
       // A failed count write does not stop a request.
+      storeFault("count", error);
     }
     return record;
   };
@@ -134,7 +140,7 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
     url.pathname = url.pathname.replace(GRAPHQL_PATH, "/rate_limit");
     url.search = "";
     try {
-      const reply = await send({ method: "GET", url: url.href, headers: exchange.headers, body: undefined }, signal);
+      const reply = await tracedRequest({ client: "graphql-meter", method: "GET", path: "/rate_limit", host: url.host }, () => send({ method: "GET", url: url.href, headers: exchange.headers, body: undefined }, signal));
       if (reply.status === 200) note(rateLimitResources(reply.body)["graphql"]);
     } catch {
       // With no read of the budget, the first answer of a GraphQL request gives it.
@@ -144,6 +150,8 @@ export function createGraphqlMeter(options: GraphqlMeterOptions): GraphqlMeter {
   const guard = (): void => {
     if (floor === 0 || budget === null || !floorHolds(budget, floor, now())) return;
     holds += 1;
+    heldRequest(FLOOR);
+    if (newHold(budget.reset)) blockStarted(FLOOR, budget.reset * 1000 - now());
     const hold: FloorHold = { at: iso(now()), by, what: "The next GraphQL request", remaining: budget.remaining, limit: budget.limit, reset: iso(budget.reset * 1000), floor, cost: 0 };
     try {
       options.onHold?.(hold);

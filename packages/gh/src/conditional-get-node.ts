@@ -11,6 +11,10 @@ import { appendFile, mkdir, readdir, readFile, rm, stat, utimes } from "node:fs/
 import { dirname, join } from "node:path";
 import { writeFileAtomic } from "@procedures/fs/files";
 import { parseCallCounts, type CallCountRecord, type CallCountSink, type EtagEntry, type EtagStore } from "./conditional-get.js";
+import { storeFault } from "./request-signals.js";
+
+/** This function tells if an error is of a file that is not there. Such a file is a normal miss: no fault. */
+const isMissing = (error: unknown): boolean => (error as { readonly code?: unknown } | null)?.code === "ENOENT";
 
 /** The options of `fileEtagStore`. */
 export interface FileEtagStoreOptions {
@@ -59,7 +63,8 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
     let names: string[];
     try {
       names = await readdir(dir);
-    } catch {
+    } catch (error) {
+      if (!isMissing(error)) storeFault("prune", error);
       return;
     }
     const files: { path: string; size: number; at: number }[] = [];
@@ -79,8 +84,9 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
       if (i < maxEntries && bytes <= maxBytes) continue;
       try {
         await rm(f.path, { force: true });
-      } catch {
+      } catch (error) {
         // Another process holds the file open. The next prune removes it.
+        storeFault("prune", error);
       }
     }
   };
@@ -89,7 +95,8 @@ export function fileEtagStore(options: FileEtagStoreOptions): EtagStore {
     async get(key) {
       try {
         return parseEtagFile(await readFile(file(key), "utf8"));
-      } catch {
+      } catch (error) {
+        if (!isMissing(error)) storeFault("get", error);
         return undefined;
       }
     },
@@ -135,7 +142,8 @@ export function fileCountSink(file: string, options: FileCountSinkOptions = {}):
 export async function readCallCountFile(file: string): Promise<CallCountRecord[]> {
   try {
     return parseCallCounts(await readFile(file, "utf8"));
-  } catch {
+  } catch (error) {
+    if (!isMissing(error)) storeFault("count", error);
     return [];
   }
 }

@@ -3,8 +3,8 @@ import { basename } from "node:path";
 import { context, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { CdpConnection, CdpError, pipeLauncher, type CdpTransport } from "./cdp.js";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { BrowserExitError, CdpConnection, CdpError, pipeLauncher, type CdpTransport } from "./cdp.js";
 
 /** The fake browser program: Node.js starts it with the pipe of the protocol on the descriptors 3 and 4. */
 const FIXTURE = fileURLToPath(new URL("../test/fixtures/fake-browser.ts", import.meta.url));
@@ -49,6 +49,42 @@ describe("pipeLauncher with a fake browser program", () => {
     } finally {
       await connection.transport.close(1_000);
     }
+  }, 30_000);
+
+  it("keeps only the end of a large error output", async () => {
+    const connection = new CdpConnection(pipeLauncher(process.execPath, [FIXTURE]));
+    try {
+      await expect(connection.send("Noise", { first: "the early words\n", bytes: 1_000_000 })).resolves.toEqual({ bytes: 1_000_000 });
+      const error = await connection.send("Exit", { stderr: "\nthe last words", code: 4 }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(BrowserExitError);
+      expect(error).toMatchObject({ code: "EXITED", exitCode: 4 });
+      expect((error as Error).message).toMatch(/the last words$/);
+      // The connection keeps only the tail of the error output, so the early words are gone
+      expect((error as Error).message).not.toContain("the early words");
+      expect((error as Error).message.length).toBeLessThan(10_000);
+    } finally {
+      await connection.transport.close(1_000);
+    }
+  }, 30_000);
+
+  // Windows has no process groups: taskkill stops the tree there
+  it.skipIf(process.platform === "win32")("leaves no child process after the close, and after a browser that ended by itself", async () => {
+    const gone = async (pid: number): Promise<boolean> => {
+      for (let tries = 0; tries < 100 && alive(pid); tries += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+      const left = alive(pid);
+      if (left) process.kill(pid, "SIGKILL");
+      return !left;
+    };
+    const stays = new CdpConnection(pipeLauncher(process.execPath, [FIXTURE, "--stay"]));
+    const first = ((await stays.send("Child")) as { pid: number }).pid;
+    expect(alive(first)).toBe(true);
+    await stays.transport.close(100);
+    expect(await gone(first)).toBe(true);
+    const crashes = new CdpConnection(pipeLauncher(process.execPath, [FIXTURE]));
+    const second = ((await crashes.send("Child")) as { pid: number }).pid;
+    await expect(crashes.send("Exit", { code: 1 })).rejects.toThrow("exit code 1");
+    expect(await gone(second)).toBe(true);
+    await crashes.transport.close(100);
   }, 30_000);
 
   it("gives a clear error when the program does not start", async () => {
@@ -187,6 +223,44 @@ describe("CdpConnection", () => {
     memory.receive(JSON.stringify({ id: 3, result: { ok: 3 } }));
     await expect(other).resolves.toEqual({ ok: 2 });
     await expect(browser).resolves.toEqual({ ok: 3 });
+  });
+
+  it("gives an event to each listener when one throws, then ends the connection with the error of that listener as the cause", async () => {
+    const memory = memoryTransport();
+    const connection = new CdpConnection(memory.transport);
+    const pending = connection.send("Browser.getVersion");
+    const fault = new Error("a broken listener");
+    const seen: string[] = [];
+    connection.on("A.event", () => {
+      throw fault;
+    });
+    connection.on("A.event", () => seen.push("second"));
+    connection.onClosed(() => {
+      throw new Error("a broken end listener");
+    });
+    connection.onClosed((reason) => seen.push(reason.message));
+    expect(() => memory.receive(JSON.stringify({ method: "A.event" }))).not.toThrow();
+    expect(seen).toEqual(["second", "A listener of A.event failed: a broken listener"]);
+    const error = await pending.catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: "CLOSED", cause: fault });
+    expect(connection.closed).toBe(error);
+  });
+
+  it("keeps no call that the transport did not send", async () => {
+    const memory = memoryTransport();
+    const connection = new CdpConnection({
+      ...memory.transport,
+      send: () => {
+        throw new Error("the pipe is gone");
+      },
+    });
+    // The list of the calls is private, so the test sees it at the one write to a map
+    const write = vi.spyOn(Map.prototype, "set");
+    const call = connection.send("A.one");
+    const [pending] = write.mock.contexts as Map<unknown, unknown>[];
+    write.mockRestore();
+    await expect(call).rejects.toThrow("the pipe is gone");
+    expect(pending?.size).toBe(0);
   });
 
   it("gives the end of the connection to each pending call and each close listener, one time", async () => {

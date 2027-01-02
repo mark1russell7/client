@@ -37,6 +37,7 @@ export {
   type OpenMediaFile,
   type OpenMediaUpload,
 } from "./open-uploads.js";
+export type { IndexedDbOptions } from "@procedures/store/indexeddb";
 
 /** The default name of the IndexedDB database of the open uploads. */
 export const DEFAULT_UPLOAD_DATABASE = "procedures-media-uploads";
@@ -120,8 +121,8 @@ export function uploadLocks(): MediaUploadLocks {
   };
 }
 
-/** The options that a new upload and the start of the old uploads share. */
-interface KeptOptions extends Omit<UploadMediaOptions, "name" | "document" | "bytesOf" | "start" | "token" | "onStored"> {
+/** The options that `uploadKept()`, `resumeUploads()` and `keepUploadsGoing()` share. */
+export interface KeptOptions extends Omit<UploadMediaOptions, "name" | "document" | "bytesOf" | "start" | "token" | "onStored"> {
   /** The journal of the open uploads. */
   readonly journal: MediaUploadJournal;
   /** The locks of the uploads. The default is `uploadLocks()`. */

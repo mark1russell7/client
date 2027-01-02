@@ -133,6 +133,7 @@ findInPath: .#findInPath
 findProgram: .#findProgram
 isProgram: .#isProgram
 killTree: .#killTree
+lastWords: .#lastWords
 limitError: .#limitError
 nodeScript: .#nodeScript
 outcomeOf: .#outcomeOf
@@ -162,6 +163,7 @@ startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
 stripAnsi: .#stripAnsi
+timeLimitFault: .#timeLimitFault
 whichProgram: .#whichProgram
 withinLimit: .#withinLimit
 
@@ -232,6 +234,7 @@ execProgram: .#execProgram
 execProgramSync: .#execProgramSync
 isProgram: .#isProgram
 killTree: .#killTree
+lastWords: .#lastWords
 limitError: .#limitError
 outcomeOf: .#outcomeOf
 pathFolders: .#pathFolders
@@ -246,6 +249,7 @@ startCommandSpan: .#startCommandSpan
 stopWords: .#stopWords
 streamCommand: .#streamCommand
 stripAnsi: .#stripAnsi
+timeLimitFault: .#timeLimitFault
 whichProgram: .#whichProgram
 withinLimit: .#withinLimit
 
@@ -1166,6 +1170,9 @@ export declare function isProgram(path: string): boolean;
 ### .#killTree
 export declare function killTree(child: ChildProcess, signal?: NodeJS.Signals | number): void;
 
+### .#lastWords
+export declare function lastWords(output: string, sources?: CommandSecrets, count?: number): string | undefined;
+
 ### .#limitError
 export declare function limitError(error: unknown, command: string, maxBuffer: number): OutputLimitError | undefined;
 
@@ -1266,6 +1273,9 @@ export declare function streamCommand(command: string, options?: StreamCommandOp
 
 ### .#stripAnsi
 export declare function stripAnsi(text: string): string;
+
+### .#timeLimitFault
+export declare function timeLimitFault(name: string, ms: number | undefined): string | undefined;
 
 ### .#whichProgram
 export declare function whichProgram(command: string, options?: WhichOptions): string | undefined;

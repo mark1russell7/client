@@ -34,7 +34,8 @@ export type { SpawnOptions } from "./spawn.js";
 export { spawnProgram, spawnProgramSync, type ProgramSpanOption, type ProgramSpawnOptions, type ProgramSpawnSyncOptions } from "./spawn.js";
 export { isProgram, pathFolders, whichProgram, type WhichOptions } from "./program.js";
 export { DEFAULT_MAX_OUTPUT_BYTES } from "./output.js";
-export type { CommandSecrets } from "./failure-words.js";
+export { lastWords, type CommandSecrets } from "./failure-words.js";
+export { timeLimitFault } from "./time-limit.js";
 export { SHELL_TRACER_NAME, COMMAND_DURATION, COMMAND_SPAN_ATTRIBUTES, TRACE_ENV, startCommandSpan, type CommandEnd, type CommandSpan } from "./trace.js";
 export {
   execProgram,

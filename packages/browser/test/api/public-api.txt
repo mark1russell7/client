@@ -8,7 +8,9 @@
 
 BOOKMARK_FILES: .#BOOKMARK_FILES
 BROWSER_ENV: .#BROWSER_ENV
+BROWSER_ERROR_CODES: .#BROWSER_ERROR_CODES
 BROWSER_NAMES: .#BROWSER_NAMES
+BROWSER_PROGRAM_ENV: .#BROWSER_PROGRAM_ENV
 BROWSER_TRACER_NAME: .#BROWSER_TRACER_NAME
 Bookmark: .#Bookmark
 BookmarkFile: .#BookmarkFile
@@ -17,6 +19,11 @@ BookmarkFolder: .#BookmarkFolder
 BookmarkProblem: .#BookmarkProblem
 BookmarkSource: .#BookmarkSource
 BrowserDataFolder: .#BrowserDataFolder
+BrowserError: .#BrowserError
+type BrowserErrorCode: .#BrowserErrorCode
+type BrowserErrorOptions: .#BrowserErrorOptions
+BrowserExitError: .#BrowserExitError
+type BrowserKey: .#BrowserKey
 BrowserLaunchError: .#BrowserLaunchError
 BrowserLaunchFacts: .#BrowserLaunchFacts
 type BrowserLauncher: .#BrowserLauncher
@@ -32,11 +39,15 @@ ChromiumBuild: .#ChromiumBuild
 ChromiumBuildKind: .#ChromiumBuildKind
 ChromiumLauncher: .#ChromiumLauncher
 type CommandRunner: .#CommandRunner
+DEFAULT_MAX_INFLATED_BYTES: .#DEFAULT_MAX_INFLATED_BYTES
 DEFAULT_SCREENSHOT_SIZE: .#DEFAULT_SCREENSHOT_SIZE
 DEFAULT_TIMEOUT_MS: .#DEFAULT_TIMEOUT_MS
 FileAccess: .#FileAccess
 FindBrowserOptions: .#FindBrowserOptions
+FindBrowsersOptions: .#FindBrowsersOptions
 type HeadlessOptions: .#HeadlessOptions
+type HostPolicyOptions: .#HostPolicyOptions
+LAUNCH_FALLBACK_EVENT: .#LAUNCH_FALLBACK_EVENT
 LAUNCH_SPAN_ATTRIBUTES: .#LAUNCH_SPAN_ATTRIBUTES
 LaunchChromiumOptions: .#LaunchChromiumOptions
 LaunchFailure: .#LaunchFailure
@@ -45,14 +56,21 @@ MAX_BOOKMARK_DEPTH: .#MAX_BOOKMARK_DEPTH
 MAX_SCREENSHOT_SIDE: .#MAX_SCREENSHOT_SIDE
 NetworkWatch: .#NetworkWatch
 PROFILE_BROWSERS: .#PROFILE_BROWSERS
+type PageFacts: .#PageFacts
+type PageSettings: .#PageSettings
 PageShot: .#PageShot
 type PageSource: .#PageSource
+type PaperSize: .#PaperSize
 ParseChromeBookmarksOptions: .#ParseChromeBookmarksOptions
+type PdfPageCountOptions: .#PdfPageCountOptions
 PlaywrightFolderOptions: .#PlaywrightFolderOptions
+type PrintSettings: .#PrintSettings
 ProfileBrowser: .#ProfileBrowser
 QUIET_MS: .#QUIET_MS
 QuietPage: .#QuietPage
 QuietRequest: .#QuietRequest
+RENDER_ATTRIBUTES: .#RENDER_ATTRIBUTES
+RENDER_METRICS: .#RENDER_METRICS
 type RenderPdfOptions: .#RenderPdfOptions
 type RenderPdfResult: .#RenderPdfResult
 type RenderResult: .#RenderResult
@@ -61,12 +79,14 @@ RenderScreenshotBytesResult: .#RenderScreenshotBytesResult
 RenderScreenshotOptions: .#RenderScreenshotOptions
 RenderScreenshotResult: .#RenderScreenshotResult
 SCREENSHOT_EXTENSIONS: .#SCREENSHOT_EXTENSIONS
+SHOT_EVENTS: .#SHOT_EVENTS
 SHOT_IDLE_MS: .#SHOT_IDLE_MS
 SHOT_LOAD_MS: .#SHOT_LOAD_MS
 SHOT_SPAN_ATTRIBUTES: .#SHOT_SPAN_ATTRIBUTES
 type ScreenshotFormat: .#ScreenshotFormat
 type ScreenshotSize: .#ScreenshotSize
 type SessionPageOptions: .#SessionPageOptions
+type SessionPrintOptions: .#SessionPrintOptions
 type SessionScreenshotOptions: .#SessionScreenshotOptions
 ShotBrowser: .#ShotBrowser
 ShotFailure: .#ShotFailure
@@ -108,6 +128,21 @@ takeShots: .#takeShots
 watchNetwork: .#watchNetwork
 withBrowserSession: .#withBrowserSession
 
+## ./find (dist/browser.d.ts): names
+
+BROWSER_ENV: .#BROWSER_ENV
+BROWSER_NAMES: .#BROWSER_NAMES
+BROWSER_PROGRAM_ENV: .#BROWSER_PROGRAM_ENV
+type BrowserKey: .#BrowserKey
+CHROME_PATH_ENV: .#CHROME_PATH_ENV
+FindBrowserOptions: .#FindBrowserOptions
+FindBrowsersOptions: .#FindBrowsersOptions
+WINDOWS_BROWSER_NAMES: .#WINDOWS_BROWSER_NAMES
+browserCandidates: .#browserCandidates
+findBrowser: .#findBrowser
+findBrowsers: .#findBrowsers
+findEdge: .#findEdge
+
 ## ./bookmarks (dist/bookmarks.d.ts): names
 
 BOOKMARK_FILES: .#BOOKMARK_FILES
@@ -132,8 +167,25 @@ export declare const BOOKMARK_FILES: Readonly<Record<string, BookmarkFileKind>>;
 ### .#BROWSER_ENV
 export declare const BROWSER_ENV = "PDF_BROWSER";
 
+### .#BROWSER_ERROR_CODES
+export declare const BROWSER_ERROR_CODES: readonly [
+"NO_BROWSER",
+"NOT_STARTED",
+"TIMEOUT",
+"CANCELLED",
+"EXITED",
+"NO_FILE",
+"BAD_FILE",
+"NOT_LOADED",
+"BAD_STATUS",
+"POLICY_BYPASSED",
+"CLOSED"];
+
 ### .#BROWSER_NAMES
 export declare const BROWSER_NAMES: readonly string[];
+
+### .#BROWSER_PROGRAM_ENV
+export declare const BROWSER_PROGRAM_ENV = "BROWSER_PROGRAM";
 
 ### .#BROWSER_TRACER_NAME
 export declare const BROWSER_TRACER_NAME = "@procedures/browser";
@@ -186,6 +238,30 @@ export interface BrowserDataFolder {
     readonly folder: string;
 }
 
+### .#BrowserError
+export declare class BrowserError extends Error {
+    readonly code: BrowserErrorCode;
+    readonly address?: string;
+    constructor(code: BrowserErrorCode, message: string, options?: BrowserErrorOptions);
+}
+
+### .#BrowserErrorCode
+export type BrowserErrorCode = (typeof BROWSER_ERROR_CODES)[number];
+
+### .#BrowserErrorOptions
+export interface BrowserErrorOptions extends ErrorOptions {
+    readonly address?: string | undefined;
+}
+
+### .#BrowserExitError
+export declare class BrowserExitError extends BrowserError {
+    readonly exitCode: number | null;
+    constructor(message: string, exitCode: number | null);
+}
+
+### .#BrowserKey
+export type BrowserKey = "chrome" | "edge" | "chromium";
+
 ### .#BrowserLaunchError
 export declare class BrowserLaunchError extends Error {
     readonly name: string;
@@ -199,6 +275,7 @@ export interface BrowserLaunchFacts {
     readonly folder: string | undefined;
     readonly installed: readonly ChromiumBuild[];
     readonly system: string | undefined;
+    readonly systems?: readonly string[] | undefined;
     readonly failures: readonly LaunchFailure[];
 }
 
@@ -209,17 +286,19 @@ export type BrowserLauncher = (program: string, args: readonly string[]) => CdpT
 export interface BrowserSession {
     readonly browser: string;
     readonly launches: number;
-    printPdf(source: PageSource, output: string, options?: SessionPageOptions): Promise<RenderResult>;
+    printPdf(source: PageSource, output: string, options?: SessionPrintOptions): Promise<RenderResult>;
     screenshot(source: PageSource, output: string, options?: SessionScreenshotOptions): Promise<RenderScreenshotResult>;
     close(): Promise<void>;
 }
 
 ### .#BrowserSessionOptions
-export interface BrowserSessionOptions extends FindBrowserOptions {
+export interface BrowserSessionOptions extends FindBrowserOptions, HostPolicyOptions {
     readonly args?: readonly string[] | undefined;
     readonly timeout?: number | undefined;
     readonly signal?: AbortSignal | undefined;
+    readonly clock?: Clock | undefined;
     readonly folder?: string | undefined;
+    readonly sharedStorage?: boolean | undefined;
     readonly launcher?: BrowserLauncher | undefined;
 }
 
@@ -281,6 +360,9 @@ export interface ChromiumLauncher<LaunchOptions extends object, Browser> {
 ### .#CommandRunner
 export type CommandRunner = (command: string, options: CommandOptions) => Promise<CommandResult>;
 
+### .#DEFAULT_MAX_INFLATED_BYTES
+export declare const DEFAULT_MAX_INFLATED_BYTES: number;
+
 ### .#DEFAULT_SCREENSHOT_SIZE
 export declare const DEFAULT_SCREENSHOT_SIZE: ScreenshotSize;
 
@@ -297,22 +379,37 @@ export interface FileAccess {
 ### .#FindBrowserOptions
 export interface FindBrowserOptions {
     readonly executable?: string | undefined;
+    readonly only?: readonly BrowserKey[] | undefined;
     readonly env?: Readonly<Record<string, string | undefined>> | undefined;
     readonly platform?: NodeJS.Platform | undefined;
     readonly exists?: ((path: string) => boolean) | undefined;
     readonly realPath?: ((path: string) => string) | undefined;
 }
 
+### .#FindBrowsersOptions
+export interface FindBrowsersOptions extends FindBrowserOptions {
+    readonly realPath?: ((path: string) => string) | undefined;
+}
+
 ### .#HeadlessOptions
-export interface HeadlessOptions extends FindBrowserOptions {
+export interface HeadlessOptions extends FindBrowsersOptions, HostPolicyOptions {
     readonly output?: string | undefined;
+    readonly folder?: string | undefined;
     readonly args?: readonly string[] | undefined;
     readonly timeout?: number | undefined;
     readonly signal?: AbortSignal | undefined;
+    readonly clock?: Clock | undefined;
     readonly runner?: CommandRunner | undefined;
+}
+
+### .#HostPolicyOptions
+export interface HostPolicyOptions {
     readonly hostPolicy?: HostPolicy | undefined;
     readonly onHostRefusal?: ((refusal: ProxyRefusal) => void) | undefined;
 }
+
+### .#LAUNCH_FALLBACK_EVENT
+export declare const LAUNCH_FALLBACK_EVENT = "browser.launch.fallback";
 
 ### .#LAUNCH_SPAN_ATTRIBUTES
 export declare const LAUNCH_SPAN_ATTRIBUTES: {
@@ -322,14 +419,17 @@ export declare const LAUNCH_SPAN_ATTRIBUTES: {
 };
 
 ### .#LaunchChromiumOptions
-export interface LaunchChromiumOptions<LaunchOptions extends object> extends FindBrowserOptions {
+export interface LaunchChromiumOptions<LaunchOptions extends object> extends FindBrowsersOptions {
     readonly launch?: LaunchOptions | undefined;
+    readonly onFallback?: ((failure: LaunchFailure) => void) | undefined;
     readonly list?: ((folder: string) => readonly string[]) | undefined;
 }
 
 ### .#LaunchFailure
 export interface LaunchFailure {
     readonly source: "bundled" | "system";
+    readonly requested?: boolean | undefined;
+    readonly program?: string | undefined;
     readonly error: unknown;
 }
 
@@ -346,10 +446,25 @@ export declare const MAX_SCREENSHOT_SIDE = 16384;
 export interface NetworkWatch {
     quiet(limitMs: number): Promise<boolean>;
     open(): string[];
+    close(): void;
 }
 
 ### .#PROFILE_BROWSERS
 export declare const PROFILE_BROWSERS: readonly ProfileBrowser[];
+
+### .#PageFacts
+export interface PageFacts {
+    readonly status?: number | undefined;
+    readonly incomplete?: true | undefined;
+    readonly pageErrors?: readonly string[] | undefined;
+}
+
+### .#PageSettings
+export interface PageSettings {
+    readonly answer?: "ok" | undefined;
+    readonly loadMs?: number | undefined;
+    readonly waitFor?: string | undefined;
+}
 
 ### .#PageShot
 export interface PageShot {
@@ -370,9 +485,20 @@ export type PageSource = {
     readonly file: string;
 };
 
+### .#PaperSize
+export interface PaperSize {
+    readonly width: number;
+    readonly height: number;
+}
+
 ### .#ParseChromeBookmarksOptions
 export interface ParseChromeBookmarksOptions {
     readonly prefix?: string | undefined;
+}
+
+### .#PdfPageCountOptions
+export interface PdfPageCountOptions {
+    readonly maxInflatedBytes?: number | undefined;
 }
 
 ### .#PlaywrightFolderOptions
@@ -382,8 +508,15 @@ export interface PlaywrightFolderOptions {
     readonly platform?: NodeJS.Platform | undefined;
 }
 
+### .#PrintSettings
+export interface PrintSettings extends PageSettings {
+    readonly header?: string | undefined;
+    readonly footer?: string | undefined;
+    readonly paper?: PaperSize | undefined;
+}
+
 ### .#ProfileBrowser
-export type ProfileBrowser = "chrome" | "edge" | "chromium";
+export type ProfileBrowser = BrowserKey;
 
 ### .#QUIET_MS
 export declare const QUIET_MS = 500;
@@ -391,6 +524,7 @@ export declare const QUIET_MS = 500;
 ### .#QuietPage
 export interface QuietPage {
     on(event: "request" | "requestfinished" | "requestfailed", listener: (request: QuietRequest) => void): unknown;
+    off?(event: "request" | "requestfinished" | "requestfailed", listener: (request: QuietRequest) => void): unknown;
 }
 
 ### .#QuietRequest
@@ -398,17 +532,34 @@ export interface QuietRequest {
     url(): string;
 }
 
+### .#RENDER_ATTRIBUTES
+export declare const RENDER_ATTRIBUTES: {
+    readonly kind: "browser.render.kind";
+    readonly format: "browser.render.format";
+    readonly bytes: "browser.render.bytes";
+    readonly errorType: "error.type";
+};
+
+### .#RENDER_METRICS
+export declare const RENDER_METRICS: {
+    readonly render: "browser.render.duration";
+    readonly page: "browser.page.duration";
+    readonly noFile: "browser.render.no_file";
+};
+
 ### .#RenderPdfOptions
-export interface RenderPdfOptions extends HeadlessOptions {
+export interface RenderPdfOptions extends HeadlessOptions, PrintSettings {
     readonly html?: string | undefined;
     readonly file?: string | undefined;
+    readonly url?: string | undefined;
+    readonly launcher?: BrowserLauncher | undefined;
 }
 
 ### .#RenderPdfResult
 export type RenderPdfResult = RenderResult;
 
 ### .#RenderResult
-export interface RenderResult {
+export interface RenderResult extends PageFacts {
     readonly path: string;
     readonly bytes: number;
     readonly browser: string;
@@ -416,19 +567,15 @@ export interface RenderResult {
 }
 
 ### .#RenderScreenshotBytesOptions
-export interface RenderScreenshotBytesOptions extends Omit<RenderScreenshotOptions, "output"> {
-    readonly folder?: string | undefined;
-}
+export type RenderScreenshotBytesOptions = Omit<RenderScreenshotOptions, "output">;
 
 ### .#RenderScreenshotBytesResult
-export interface RenderScreenshotBytesResult {
+export interface RenderScreenshotBytesResult extends Omit<RenderScreenshotResult, "path" | "bytes"> {
     readonly data: Uint8Array;
-    readonly format: ScreenshotFormat;
-    readonly browser: string;
 }
 
 ### .#RenderScreenshotOptions
-export interface RenderScreenshotOptions extends HeadlessOptions {
+export interface RenderScreenshotOptions extends HeadlessOptions, PageSettings {
     readonly url?: string | undefined;
     readonly html?: string | undefined;
     readonly file?: string | undefined;
@@ -446,6 +593,13 @@ export interface RenderScreenshotResult extends RenderResult {
 
 ### .#SCREENSHOT_EXTENSIONS
 export declare const SCREENSHOT_EXTENSIONS: Readonly<Record<ScreenshotFormat, string>>;
+
+### .#SHOT_EVENTS
+export declare const SHOT_EVENTS: {
+    readonly callbackFailed: "browser.shots.callback_failed";
+    readonly closeFailed: "browser.shots.close_failed";
+    readonly streamsIgnored: "browser.shots.streams_ignored";
+};
 
 ### .#SHOT_IDLE_MS
 export declare const SHOT_IDLE_MS = 6000;
@@ -471,9 +625,13 @@ export interface ScreenshotSize {
 }
 
 ### .#SessionPageOptions
-export interface SessionPageOptions {
+export interface SessionPageOptions extends PageSettings {
     readonly timeout?: number | undefined;
     readonly signal?: AbortSignal | undefined;
+}
+
+### .#SessionPrintOptions
+export interface SessionPrintOptions extends SessionPageOptions, PrintSettings {
 }
 
 ### .#SessionScreenshotOptions
@@ -524,8 +682,10 @@ export interface ShotPage {
         timeout: number;
     }): Promise<void>;
     readonly on?: QuietPage["on"];
+    readonly off?: QuietPage["off"];
     screenshot(options: {
         path: string;
+        type: "png" | "jpeg";
         animations: "disabled";
     }): Promise<unknown>;
 }
@@ -543,6 +703,7 @@ export type StreamRule = (url: URL) => boolean;
 ### .#TakeShotsOptions
 export interface TakeShotsOptions {
     readonly site: string;
+    readonly keepBasePath?: boolean | undefined;
     readonly launch: () => Promise<ShotBrowser>;
     readonly colorScheme?: "light" | "dark" | undefined;
     readonly loadMs?: number | undefined;
@@ -562,7 +723,7 @@ export interface WatchNetworkOptions {
 }
 
 ### .#browserCandidates
-export declare function browserCandidates(platform: NodeJS.Platform, env: Readonly<Record<string, string | undefined>>): string[];
+export declare function browserCandidates(platform: NodeJS.Platform, env: Readonly<Record<string, string | undefined>>, only?: readonly BrowserKey[]): string[];
 
 ### .#browserDataFolders
 export declare function browserDataFolders(platform: NodeJS.Platform, env: Readonly<Record<string, string | undefined>>, home: string, browsers?: readonly ProfileBrowser[]): BrowserDataFolder[];
@@ -583,10 +744,10 @@ export declare function findBookmarkFiles(folders: readonly BrowserDataFolder[],
 export declare function findBrowser(options?: FindBrowserOptions): string | undefined;
 
 ### .#findBrowsers
-export declare function findBrowsers(options?: FindBrowserOptions): string[];
+export declare function findBrowsers(options?: FindBrowsersOptions): string[];
 
 ### .#findEdge
-export declare function findEdge(options?: Omit<FindBrowserOptions, "executable" | "realPath">): string | undefined;
+export declare function findEdge(options?: Omit<FindBrowserOptions, "executable" | "only" | "realPath">): string | undefined;
 
 ### .#isImageFile
 export declare function isImageFile(path: string, format: ScreenshotFormat): boolean;
@@ -607,7 +768,7 @@ export declare function parseChromeBookmarks(value: unknown, options?: ParseChro
 export declare function pdfArgs(page: string, output: string, profile: string, extra?: readonly string[]): string[];
 
 ### .#pdfPageCount
-export declare function pdfPageCount(pdf: Uint8Array): number;
+export declare function pdfPageCount(pdf: Uint8Array, options?: PdfPageCountOptions): number;
 
 ### .#pipeLauncher
 export declare const pipeLauncher: BrowserLauncher;

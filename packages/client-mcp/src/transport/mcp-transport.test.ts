@@ -8,7 +8,9 @@ import { describe, it, expect, afterEach } from "vitest";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
-import { ProcedureRegistry, ProcedureServer, defineProcedure, outputSchema } from "@procedures/client";
+import * as z from "zod";
+import { ProcedureRegistry, ProcedureServer, defineProcedure, outputSchema, type Effects } from "@procedures/client";
+import type { McpServerTransportOptions } from "../types.js";
 import { McpServerTransport } from "./mcp-transport.js";
 
 function echo(path: string[], tag: string) {
@@ -27,10 +29,28 @@ afterEach(async () => {
   cleanups = [];
 });
 
-async function start(registry: ProcedureRegistry): Promise<{ client: McpClient; changes: () => number }> {
+/** The parts of a tool that a client keeps, next to its name and its description. */
+interface ToolParts {
+  input?: z.ZodTypeAny;
+  output?: z.ZodTypeAny;
+  metadata?: { title?: string; effects?: Effects; taskSupport?: "optional" | "required" };
+}
+
+/** This function gives the procedure `notes.save` with other parts and always the same description. */
+function save({ input = z.object({ a: z.string() }), output = z.object({ id: z.string() }), metadata = {} }: ToolParts = {}) {
+  return defineProcedure({
+    path: ["notes", "save"],
+    input,
+    output,
+    metadata: { description: "Save a note", effects: { reads: [], writes: [] }, ...metadata },
+    handler: () => ({ id: "1" }),
+  });
+}
+
+async function start(registry: ProcedureRegistry, options: McpServerTransportOptions = {}): Promise<{ client: McpClient; changes: () => number }> {
   const server = new ProcedureServer({ registry, autoRegister: true });
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
-  const transport = new McpServerTransport(server, { registry, sdkTransport: serverSide });
+  const transport = new McpServerTransport(server, { registry, sdkTransport: serverSide, ...options });
   server.addTransport(transport);
   await server.start();
   const client = new McpClient({ name: "test", version: "0" });
@@ -92,5 +112,37 @@ describe("McpServerTransport", () => {
     const result = (await client.callTool({ name, arguments: {} })) as { content: Array<{ text: string }>; isError?: boolean };
     expect(result.isError).toBeFalsy();
     expect(JSON.parse(result.content[0]!.text)).toEqual({ tag: "late", input: {} });
+  });
+
+  it.each<[part: string, parts: ToolParts, listed: Record<string, unknown>]>([
+    ["input schema", { input: z.object({ b: z.string() }) }, { inputSchema: { required: ["b"] } }],
+    ["output schema", { output: z.object({ key: z.string() }) }, { outputSchema: { required: ["key"] } }],
+    ["hints", { metadata: { effects: { reads: [], writes: ["fs"] } } }, { annotations: { readOnlyHint: false } }],
+    ["title", { metadata: { title: "Keep a note" } }, { title: "Keep a note" }],
+    ["task support", { metadata: { taskSupport: "optional" } }, { execution: { taskSupport: "optional" } }],
+  ])("sends list_changed when only the %s of a tool changes", async (_part, parts, listed) => {
+    const registry = new ProcedureRegistry();
+    registry.register(save());
+    const { client, changes } = await start(registry, { tasks: {} });
+    expect((await client.listTools()).tools[0]).not.toMatchObject(listed);
+
+    registry.register(save(parts), { override: true });
+    await waitFor(() => changes() === 1);
+    expect((await client.listTools()).tools[0]).toMatchObject(listed);
+  });
+
+  it("sends no list_changed when the list stays the same", async () => {
+    const registry = new ProcedureRegistry();
+    registry.register(save());
+    const { client, changes } = await start(registry);
+    // The same tool again, a tool that comes and goes, and a part that the list does not give:
+    // this transport has no task store, so the list has no task support
+    registry.register(save(), { override: true });
+    registry.register(echo(["conf", "short"], "short"));
+    registry.unregister(["conf", "short"]);
+    registry.register(save({ metadata: { taskSupport: "optional" } }), { override: true });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(changes()).toBe(0);
+    expect((await client.listTools()).tools).toHaveLength(1);
   });
 });

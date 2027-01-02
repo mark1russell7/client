@@ -96,12 +96,43 @@ describe("pdfPageCount", () => {
     ["a header that is not numbers", "/N 2 /First 9", (body: Buffer): Buffer => Buffer.from(body.toString("latin1").replace("1 0 2", "a 0 b"), "latin1")],
     ["an array of filters that does not end", "/N 2 /First 9 /Filter [/FlateDecode", deflateSync],
     ["a filter that is not a name", "/N 2 /First 9 /Filter 5", deflateSync],
-    // A megabyte of spaces deflates to about one kilobyte: much more than 64 bytes for each byte of the file.
-    ["data that inflates past 64 bytes for each byte of the file", "/N 2 /First 9 /Filter /FlateDecode", (): Buffer => deflateSync(Buffer.alloc(1 << 20, " "))],
   ])("does not read an object stream with %s", (_case, dict, encode) => {
     const body = Buffer.from("1 0 2 34 << /Type /Catalog /Pages 2 0 R >> << /Type /Pages /Kids [] /Count 3 >>", "latin1");
     const file = pdf(stream(5, `/Type /ObjStm ${dict}`, encode(body)), trailer(6));
     expect(() => pdfPageCount(file)).toThrow(/cannot read/);
+  });
+
+  /** A file whose catalog is in an object stream with `padding` spaces after it. A parser with no limit reads its count. */
+  const padded = (padding: number): Uint8Array => {
+    const body = "1 0 2 34 << /Type /Catalog /Pages 2 0 R >> << /Type /Pages /Kids [] /Count 3 >>";
+    return pdf(stream(5, "/Type /ObjStm /N 2 /First 9 /Filter /FlateDecode", deflateSync(Buffer.from(body + " ".repeat(padding), "latin1"))), trailer(6));
+  };
+
+  it("does not read an object stream that inflates past 64 bytes for each byte of the file, or past maxInflatedBytes", () => {
+    expect(pdfPageCount(padded(1000))).toBe(3);
+    // A megabyte of spaces deflates to about one kilobyte: much more than 64 bytes for each byte of the file
+    expect(() => pdfPageCount(padded(1 << 20))).toThrow(/inflate to more than the limit/);
+    expect(() => pdfPageCount(padded(1000), { maxInflatedBytes: 500 })).toThrow(/maxInflatedBytes/);
+    // The option replaces the two default limits, so a caller can read a file that the error refuses
+    expect(pdfPageCount(padded(1 << 20), { maxInflatedBytes: 2 << 20 })).toBe(3);
+    for (const maxInflatedBytes of [Infinity, 2 ** 60, (2 << 20) + 0.5]) expect(pdfPageCount(padded(1 << 20), { maxInflatedBytes })).toBe(3);
+    for (const maxInflatedBytes of [0, -1, Number.NaN]) expect(() => pdfPageCount(padded(1000), { maxInflatedBytes })).toThrow(RangeError);
+  });
+
+  it.each([
+    ["the parameters null", "/DecodeParms null"],
+    ["a predictor of 1", "/DecodeParms << /Predictor 1 /Columns 4 >>"],
+    ["an empty dictionary of parameters", "/DecodeParms << >>"],
+    ["a list with null", "/DecodeParms [null]"],
+  ])("reads an object stream with %s", (_case, parms) => {
+    const body = Buffer.from("1 0 2 34 << /Type /Catalog /Pages 2 0 R >> << /Type /Pages /Kids [] /Count 3 >>", "latin1");
+    expect(pdfPageCount(pdf(stream(5, `/Type /ObjStm /N 2 /First 9 /Filter /FlateDecode ${parms}`, deflateSync(body)), trailer(6)))).toBe(3);
+  });
+
+  it("follows an indirect count, and reads the names with # escapes", () => {
+    expect(pdfPageCount(pdf(catalog, "2 0 obj\n<< /Type /Pages /Kids [] /Count 4 0 R >>\nendobj", "4 0 obj\n12\nendobj", trailer(5)))).toBe(12);
+    expect(pdfPageCount(pdf("1 0 obj\n<< /Type /C#61talog /P#61ges 2 0 R >>\nendobj", "2 0 obj\n<< /Type /#50ages /Kids [] /Co#75nt 7 >>\nendobj", trailer(3)))).toBe(7);
+    expect(() => pdfPageCount(pdf(catalog, "2 0 obj\n<< /Type /Pages /Kids [] /Count 9 0 R >>\nendobj", trailer(3)))).toThrow(/page tree/);
   });
 
   it("ignores a key in a nested dictionary, in a string and in a comment", () => {

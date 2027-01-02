@@ -10,6 +10,7 @@
  */
 
 import { isRecord } from "@mark1russell7/optional/read";
+import { tokenRequest } from "./request-signals.js";
 import type { RestAnswer, RestClient, RestRequest } from "./rest.js";
 
 /** The access of one permission of a token. */
@@ -110,14 +111,17 @@ export function extractInstallationToken(answer: RestAnswer): InstallationToken 
 }
 
 /**
- * This function gets an installation token. It gives `undefined` when it cannot read the answer.
+ * This function gets an installation token. It gives `undefined` when it cannot read the answer, and then a WARN record has the status.
  *
  * @param client - The REST client, with the JWT of the App as its token
  * @param input - The installation, the repositories and the permissions
  * @param signal - The signal that stops the request
  */
 export async function createInstallationToken(client: RestClient, input: InstallationTokenInput, signal: AbortSignal): Promise<InstallationToken | undefined> {
-  return extractInstallationToken(await client.request(installationTokenRequest(input), signal));
+  const answer = await client.request(installationTokenRequest(input), signal);
+  const token = extractInstallationToken(answer);
+  tokenRequest(answer.status, token !== undefined);
+  return token;
 }
 
 /**

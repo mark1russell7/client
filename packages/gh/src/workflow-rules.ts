@@ -140,7 +140,8 @@ export function lockFilterFaults(text: string, parse: WorkflowYaml, lock: string
       const action = PATH_ACTIONS.find((name) => uses.includes(name));
       const input = isRecord(step["with"]) ? step["with"]["paths"] : undefined;
       if (action === undefined || typeof input !== "string") continue;
-      const patterns = input.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+      // The action leaves out an empty line and a line that starts with `#`
+      const patterns = input.split("\n").map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#"));
       if (patterns.length > 0 && !filterMatches(patterns, lock))
         faults.push(`a dependency update passes by skip: the input paths of the action ${action.slice("/.github/actions/".length, -1)} in the job ${id} does not have ${lock}`);
     }

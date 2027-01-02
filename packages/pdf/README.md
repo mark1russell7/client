@@ -22,6 +22,8 @@ The section [The join](#the-join) tells about `pdf.join`.
 ### `pdf.render`
 
 - The input has `html` or `file`, not the two. It also has `output`, `executable`, `args` and `timeout`.
+- `header`, `footer` and `paper` set the sheet, in inches. `waitFor` is an expression that the print waits for, and `loadMs` limits the wait for the load.
+- The input has no address of a page. A caller of a network could then read a page of the local network. Use `renderPdf` with a `hostPolicy` for an address.
 - Without `output`, the PDF file goes into a new temporary folder. The caller moves or deletes it.
 - An existing output file is replaced. So the procedure is destructive.
 - The page can load images, fonts and scripts from the network. So the procedure reads `network`.
@@ -51,24 +53,21 @@ The package root also gives the functions without a registry. Their home is [`@p
 The search uses the first of these:
 
 1. The input `executable`.
-2. The environment variable `PDF_BROWSER`, then `CHROME_PATH`.
-3. On Windows: Edge, then Chrome, in `Program Files`, `Program Files (x86)` and `LOCALAPPDATA`.
+2. The environment variable `BROWSER_PROGRAM`, then its old name `PDF_BROWSER`, then `CHROME_PATH`.
+3. On Windows: Chrome and Chromium, then Edge, in `Program Files`, `Program Files (x86)` and `LOCALAPPDATA`.
 4. On macOS: the app bundles of Chrome, Edge and Chromium in `/Applications` and `~/Applications`.
-5. The `PATH`: `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`, `microsoft-edge` and `microsoft-edge-stable`. On Windows, `msedge.exe` and `chrome.exe`.
+5. The `PATH`: `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`, `microsoft-edge` and `microsoft-edge-stable`. On Windows, `chrome.exe` and `msedge.exe`.
 
-When the search finds no browser, the procedure gives an error that names `PDF_BROWSER`.
+When the search finds no browser, the procedure gives an error that names `BROWSER_PROGRAM`.
 
 ## The print
 
-The browser starts with argv through `runCommand` of `@procedures/shell`, not through a shell:
-
-```sh
-<browser> --headless --disable-gpu --no-pdf-header-footer --user-data-dir=<temporary folder> --print-to-pdf=<output> [args] <file URL of the page>
-```
+The print is `renderPdf` of [`@procedures/browser`](../browser). The browser starts with argv, not through a shell, and it prints over the Chrome DevTools Protocol.
 
 - An HTML text goes into a temporary file first.
 - The temporary profile keeps the print apart from a browser that the user has open.
-- The default time limit is 60 seconds. At the limit, or when the signal of the call aborts, `runCommand` stops the process tree of the browser.
+- The default time limit is 60 seconds. At the limit, or when the signal of the call aborts, the process tree of the browser stops.
+- The output has `incomplete: true` when the page did not finish its load, and `pageErrors` when its scripts had errors.
 - After the print, the procedure examines the file. A missing file, an empty file or a file that does not start with `%PDF` gives an error.
 - A browser that runs as root, for example in a container, needs `args: ["--no-sandbox"]`.
 

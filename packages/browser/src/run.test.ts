@@ -1,12 +1,9 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { withTemporaryFolder } from "./run.js";
-
-function scratch(): string {
-  return mkdtempSync(join(tmpdir(), "run-test-"));
-}
+import { scratch } from "../test/scratch.js";
+import { withTemporaryFolder } from "./files.js";
 
 describe("withTemporaryFolder", () => {
   it("gives a new folder in the given folder to use, gives the value of use, and then removes the folder", async () => {

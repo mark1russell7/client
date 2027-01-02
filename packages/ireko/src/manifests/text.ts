@@ -1,10 +1,10 @@
-// The manifest of ireko 0.2.11, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
+// The manifest of ireko 0.4.3, made from its types by `node scripts/wraps.ts generate`. Do not edit it.
 import type { ExportsManifest } from "@procedures/compiler";
 
 export const manifest: ExportsManifest = {
   "format": "procedures-exports/1",
   "package": "ireko",
-  "version": "0.2.11",
+  "version": "0.4.3",
   "entry": "./text",
   "namespace": [
     "ireko",
@@ -118,7 +118,7 @@ export const manifest: ExportsManifest = {
           }
         },
         "data": {
-          "description": "Data of the user. The engine copies it to the output and does not read it."
+          "description": "Data of the user. The engine copies it to the output. A strategy reads only a field that an option names (`lanes`)."
         }
       },
       "required": [

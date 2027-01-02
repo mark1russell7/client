@@ -25,6 +25,8 @@ export {
   type MediaVerifyOptions,
   type MediaVerifyResult,
 } from "./store-copy.js";
+
+export type { LoopOptions } from "@mark1russell7/service/loop";
 export * from "./copy-module.js";
 
 /** The options of `mediaCopyLoop()`. */

@@ -196,6 +196,8 @@ PushRun: .#PushRun
 PushRunFilter: .#PushRunFilter
 PushRunRead: .#PushRunRead
 RATE_WAIT_MS: .#RATE_WAIT_MS
+REQUEST_ATTRIBUTES: .#REQUEST_ATTRIBUTES
+REQUEST_METRICS: .#REQUEST_METRICS
 REST_MOST_PAGES: .#REST_MOST_PAGES
 REST_PAGE_SIZE: .#REST_PAGE_SIZE
 RETRY_ATTRIBUTES: .#RETRY_ATTRIBUTES
@@ -2008,6 +2010,31 @@ export interface PushRunRead extends LateReads {
 export declare const RATE_WAIT_MS: {
     readonly first: number;
     readonly last: number;
+};
+
+### .#REQUEST_ATTRIBUTES
+export declare const REQUEST_ATTRIBUTES: {
+    readonly client: "gh.client";
+    readonly outcome: "gh.outcome";
+    readonly resource: "gh.rate.resource";
+    readonly cause: "gh.wait.cause";
+    readonly blockMs: "gh.block.ms";
+    readonly operation: "gh.store.operation";
+    readonly mergeCode: "gh.merge.code";
+    readonly status: "http.response.status_code";
+    readonly errorType: "error.type";
+};
+
+### .#REQUEST_METRICS
+export declare const REQUEST_METRICS: {
+    readonly duration: "gh.request.duration";
+    readonly notModified: "gh.request.not_modified";
+    readonly refusals: "gh.request.refusals";
+    readonly waits: "gh.request.wait.duration";
+    readonly held: "gh.request.held";
+    readonly storeFaults: "gh.store.faults";
+    readonly tokens: "gh.token.requests";
+    readonly mergeDecisions: "gh.merge.decisions";
 };
 
 ### .#REST_MOST_PAGES

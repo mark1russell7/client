@@ -21,6 +21,8 @@ export interface QuietRequest {
 export interface QuietPage {
   /** This function adds a listener for the start or the end of a request. */
   on(event: "request" | "requestfinished" | "requestfailed", listener: (request: QuietRequest) => void): unknown;
+  /** This function removes a listener. A page of Playwright has it. `NetworkWatch.close` uses it. */
+  off?(event: "request" | "requestfinished" | "requestfailed", listener: (request: QuietRequest) => void): unknown;
 }
 
 /** The rule that tells the streams of a site. A stream does not count as an open request. */
@@ -38,10 +40,18 @@ export interface WatchNetworkOptions {
 
 /** The watch of the network of one page. */
 export interface NetworkWatch {
-  /** This function waits until the network is quiet. It gives `false` when `limitMs` ends first. */
+  /**
+   * This function waits until the network is quiet. It gives `false` when `limitMs` ends first. When `isStream` threw for a
+   * request, the wait fails with that error, because the watch does not know if the request is a stream.
+   */
   quiet(limitMs: number): Promise<boolean>;
   /** This function gives the addresses of the open requests, with no stream. */
   open(): string[];
+  /**
+   * This function ends the watch: it removes the listeners from the page, and `open` then gives no address. A page with no `off`
+   * keeps the listeners, and they do nothing. A wait of `quiet` that is open then ends after the quiet time.
+   */
+  close(): void;
 }
 
 /**
@@ -56,33 +66,43 @@ export interface NetworkWatch {
  */
 export function watchNetwork(page: QuietPage, options: WatchNetworkOptions = {}): NetworkWatch {
   const { isStream, quietMs = QUIET_MS, clock = unrefClock(realClock) } = options;
+  let closed = false;
+  // The first error of the rule. It must not go into the event of the page, where it ends the process of the host.
+  let fault: { readonly error: unknown } | undefined;
   const open = new Set<QuietRequest>();
   const changed = new Set<() => void>();
   const tell = (): void => {
     for (const listener of [...changed]) listener();
   };
-  page.on("request", (request) => {
-    if (isStream?.(new URL(request.url())) === true) return;
+  const started = (request: QuietRequest): void => {
+    if (closed) return;
+    try {
+      if (isStream?.(new URL(request.url())) === true) return;
+    } catch (error) {
+      fault ??= { error };
+    }
     open.add(request);
     tell();
-  });
+  };
   const ended = (request: QuietRequest): void => {
     if (open.delete(request)) tell();
   };
-  page.on("requestfinished", ended);
-  page.on("requestfailed", ended);
+  const listeners = [["request", started], ["requestfinished", ended], ["requestfailed", ended]] as const;
+  for (const [event, listener] of listeners) page.on(event, listener);
   return {
     open: () => [...open].map((request) => request.url()),
     quiet: (limitMs) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         let calm: Cancel | undefined;
         const end = (value: boolean): void => {
           calm?.();
           limit();
           changed.delete(look);
-          resolve(value);
+          if (fault === undefined) resolve(value);
+          else reject(fault.error);
         };
         const look = (): void => {
+          if (fault !== undefined) return end(false);
           calm?.();
           calm = open.size === 0 ? clock.after(quietMs, () => end(true)) : undefined;
         };
@@ -90,5 +110,12 @@ export function watchNetwork(page: QuietPage, options: WatchNetworkOptions = {})
         changed.add(look);
         look();
       }),
+    close: () => {
+      if (closed) return;
+      closed = true;
+      for (const [event, listener] of listeners) page.off?.(event, listener);
+      open.clear();
+      tell();
+    },
   };
 }

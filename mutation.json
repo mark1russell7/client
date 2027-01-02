@@ -538,6 +538,9 @@
         "!src/**/*.test.ts",
         "!src/index.ts"
       ],
+      "notRead": {
+        "src/api-report.test.ts": "it reads the report of the public API, and it loads no source of the lane"
+      },
       "stryker": {
         "ignoreStatic": true
       }
@@ -625,6 +628,9 @@
         "!src/**/*.test.ts",
         "!src/index.ts"
       ],
+      "notRead": {
+        "src/entries.test.ts": "it reads the text of the sources and of the README, and it loads no source of the lane"
+      },
       "stryker": {
         "ignoreStatic": true
       },
