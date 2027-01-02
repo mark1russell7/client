@@ -1,9 +1,10 @@
 /**
  * A browser in memory for the tests of the tabs: its lock manager, its broadcast channels and its IndexedDB. A test can
- * hold the locks, lose a message and kill a tab.
+ * hold the locks, lose a message and kill a tab. It can also do what the browser itself does to a page: take the lock
+ * away (`steal`), stop the page for some time (`suspend`) and close the connections of IndexedDB (`closeConnections`).
  */
 
-import { IDBFactory } from "fake-indexeddb";
+import { forceCloseDatabase, IDBFactory } from "fake-indexeddb";
 import type { TabChannelFactory, TabChannelLike, TabLockManagerLike } from "../src/storage/tab-coordinator.js";
 
 /** A lock request of a tab that waits for the lock or holds it. */
@@ -40,6 +41,8 @@ export class FakeBrowser {
   held: (() => void)[] | undefined;
   /** True: the lock manager grants no lock until `resume()` */
   paused = false;
+  /** The tabs that opened in this browser */
+  readonly tabs: FakeTab[] = [];
   private readonly channels = new Map<string, Set<FakeChannel>>();
   private readonly holders = new Map<string, LockRequest>();
   private readonly queues = new Map<string, LockRequest[]>();
@@ -106,8 +109,33 @@ export class FakeBrowser {
     return this.holders.get(name)?.tab;
   }
 
-  /** A tab dies: the browser releases its lock and drops its requests, and its channels get and send nothing. */
+  /**
+   * The browser takes the lock of a name from its holder, as the option `steal` of the Web Locks API does: the request of
+   * the holder rejects with an `AbortError`, and the next request gets the lock. The code of the old holder runs on.
+   */
+  steal(name: string): void {
+    const request = this.holders.get(name);
+    if (!request) throw new Error(`No tab holds the lock ${name}`);
+    request.reject(new DOMException("The lock was stolen", "AbortError"));
+    this.release(name, request);
+  }
+
+  /**
+   * The browser closes the connections of IndexedDB, as at a delete of the data of the site: each connection gets the
+   * event `close`. Only the connections that the tabs opened through `FakeTab.indexedDB` close.
+   */
+  closeConnections(): void {
+    for (const tab of this.tabs) {
+      for (const connection of tab.connections.splice(0)) forceCloseDatabase(connection as never);
+    }
+  }
+
+  /**
+   * A tab dies: the browser releases its lock and drops its requests, and its channels get and send nothing. Its
+   * connections of `FakeTab.indexedDB` close.
+   */
   kill(tab: FakeTab): void {
+    for (const connection of tab.connections.splice(0)) connection.close();
     for (const [name, holder] of [...this.holders]) if (holder.tab === tab) this.release(name, holder);
     for (const queue of this.queues.values()) {
       for (let at = queue.length - 1; at >= 0; at--) if (queue[at]!.tab === tab) queue.splice(at, 1);
@@ -133,19 +161,47 @@ export class FakeBrowser {
   }
 }
 
-/** A tab of the browser: its lock manager and its channel factory. */
+/** An open of a database. */
+interface OpenRequest {
+  readonly result: { close(): void };
+  addEventListener(type: "success", listener: (event: { stopImmediatePropagation(): void }) => void): void;
+}
+
+/** A tab of the browser: its lock manager, its channel factory and its IndexedDB. */
 export class FakeTab {
   readonly browser: FakeBrowser;
 
   dead = false;
+  /** True: the browser stopped the page. Its channels get no message until `wake()`. */
+  suspended = false;
   /** The number of the lock requests of the tab */
   requests = 0;
   readonly channels: FakeChannel[] = [];
+  /** The open connections of `indexedDB` */
+  readonly connections: { close(): void }[] = [];
   readonly locks: TabLockManagerLike;
   readonly channel: TabChannelFactory;
+  /** The IndexedDB of the browser for this tab. After the death of the tab, an open never answers. */
+  readonly indexedDB: InstanceType<typeof IDBFactory>;
+  /** The messages for a tab that is suspended */
+  private waiting: (() => void)[] = [];
 
   constructor(browser: FakeBrowser) {
     this.browser = browser;
+    browser.tabs.push(this);
+    this.indexedDB = new Proxy(browser.indexedDB, {
+      get: (factory, property) => {
+        const value: unknown = Reflect.get(factory, property, factory);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          // A request without an answer
+          if (this.dead) return new EventTarget();
+          const request: unknown = (value as (...a: unknown[]) => unknown).apply(factory, args);
+          if (property === "open") this.keep(request as OpenRequest);
+          return request;
+        };
+      },
+    });
     this.locks = {
       request: (name, options, callback) => {
         this.requests++;
@@ -161,7 +217,62 @@ export class FakeTab {
 
   kill(): void {
     this.dead = true;
+    this.waiting = [];
     this.browser.kill(this);
+  }
+
+  /** The browser stops the page, and the tab keeps its locks. The messages wait. The timers of the test run on. */
+  suspend(): void {
+    this.suspended = true;
+  }
+
+  /** The page runs again and gets each message that waited, in the order of the messages. */
+  wake(): void {
+    this.suspended = false;
+    for (const give of this.waiting.splice(0)) give();
+  }
+
+  /** This method gives a message to the code of the tab: now, after `wake()`, or never to a dead tab. */
+  run(give: () => void): void {
+    if (this.dead) return;
+    if (this.suspended) this.waiting.push(give);
+    else give();
+  }
+
+  /**
+   * An object of the tab, for example its view of the server. After the death of the tab, a call never starts, and an
+   * answer never comes. `target` gives the object for each call.
+   */
+  whileAlive<S extends object>(target: () => S): S {
+    const never = new Promise<never>(() => undefined);
+    return new Proxy(target(), {
+      get: (_, property) => {
+        const object = target();
+        const value: unknown = Reflect.get(object, property, object);
+        if (typeof value !== "function") return value;
+        return (...args: unknown[]) => {
+          if (this.dead) return never;
+          const result = (value as (...a: unknown[]) => unknown).apply(object, args);
+          if (!(result instanceof Promise)) return result;
+          return result.then(
+            (answer: unknown) => (this.dead ? never : answer),
+            (error: unknown) => (this.dead ? never : Promise.reject(error as Error)),
+          );
+        };
+      },
+    });
+  }
+
+  /** This method keeps the connection of an open, so the browser can close it. */
+  private keep(request: OpenRequest): void {
+    request.addEventListener("success", (event) => {
+      if (!this.dead) {
+        this.connections.push(request.result);
+        return;
+      }
+      request.result.close();
+      event.stopImmediatePropagation();
+    });
   }
 }
 
@@ -188,7 +299,9 @@ export class FakeChannel implements TabChannelLike {
   }
 
   receive(data: unknown): void {
-    if (!this.closed && !this.tab.dead) this.onmessage?.({ data });
+    this.tab.run(() => {
+      if (!this.closed) this.onmessage?.({ data });
+    });
   }
 
   close(): void {
