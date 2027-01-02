@@ -1,11 +1,12 @@
 ---
 "@procedures/geo": patch
 "@procedures/bundle-assistant": patch
+"@procedures/mcp-dev-tools": patch
 ---
 
 The shapes of a map, the people of a zone and the elevation at a point.
 
-- `geo.elevation` is a new procedure: the elevation in metres at points of the United States, from the USGS 3D Elevation Program. A point with no sample in the answer has `noSample: true`. It is a tool of `@procedures/bundle-assistant`.
+- `geo.elevation` is a new procedure: the elevation in metres at points of the United States, from the USGS 3D Elevation Program. A point with no sample in the answer has `noSample: true`. It is a tool of `@procedures/bundle-assistant`, and of the server of `@procedures/mcp-dev-tools`.
 - `osmFeatures` puts an inner ring in the smallest outer ring that has it, for example a pond on an island in a lake.
 - `geo.arcgisFeatures` and `geo.ogcFeatures` give the features of a page also when one geometry is not valid. That feature is in the new field `skipped`. Before, the call failed.
 - `fitZoom` uses the smallest arc of longitudes, so points on the two sides of the antimeridian give a close view. The new function `fitCenter` gives the middle of that arc. Use it for the corner of the view.
