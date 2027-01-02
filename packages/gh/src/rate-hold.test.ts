@@ -86,3 +86,27 @@ describe("rateHold", () => {
     expect(pauses).toEqual([60_000, 120_000, 60_000]);
   });
 });
+
+describe("the resources of a hold", () => {
+  const refusal: RestReply = { status: 200, headers: {}, body: { errors: [{ type: "RATE_LIMITED" }] } };
+
+  it("holds the reads of GraphQL, and not a read of another resource", async () => {
+    const { hold, pauses } = held();
+    const graphql = hold(answers(refusal, OK).read, "graphql");
+    expect(await hold(answers(OK).read, "core")).toBe(OK);
+    expect(await graphql).toBe(OK);
+    expect(pauses).toEqual([60_000]);
+  });
+
+  it("gives a later read its own answer after a refusal above the budget, with no wait", async () => {
+    const { hold, pauses } = held(10_000);
+    expect(await hold(answers(REFUSED).read)).toBe(REFUSED);
+    expect(await hold(answers(OK).read)).toBe(OK);
+    expect(pauses).toEqual([]);
+  });
+
+  it("knows the message of the secondary limit in an answer of GraphQL", () => {
+    expect(refusedForRate({ status: 200, headers: {}, body: { errors: [{ message: "You have exceeded a secondary rate limit." }] } })).toBe(true);
+    expect(refusedForRate({ status: 200, headers: {}, body: { message: "fix: the secondary rate limit" } })).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@
  * - Each GET sends `If-None-Match` with the stored ETag of its URL. GitHub does not count an answer 304 for the primary limit.
  * - The ETag store is an interface. `memoryEtagStore` keeps the answers in memory. The entry `./conditional-get/node` has a file store.
  * - The floor guard reads `x-ratelimit-remaining` from each answer. Under the floor, the next GET throws before its call.
+ * - After a refusal for the rate, the next GET throws before its call until the time that GitHub gives.
  * - The client counts the calls of its caller name and writes them as records for a meter.
  *
  * The caller gives the fetch and the token. This module starts no process and prints nothing.
@@ -11,11 +12,10 @@
  */
 
 import { iso } from "./iso.js";
+import { floorHolds, rateBudgetOf, rateLimits, rateResourceOf, type HeaderReader, type RateBudget } from "./rate-limit.js";
+import type { RestReply } from "./rest.js";
 
-/** The headers of a response: the part of the `Headers` class that this module reads. */
-export interface HeaderReader {
-  get(name: string): string | null;
-}
+export { floorHolds, rateBudgetOf, type HeaderReader, type RateBudget } from "./rate-limit.js";
 
 /** The response of a fetch: the part of the `Response` class that this module reads. */
 export interface FetchGetResponse {
@@ -53,18 +53,6 @@ export interface EtagStore {
   touch?(key: string): void | Promise<void>;
   /** This method ends a batch of reads, for example with a prune of old entries. The client calls it in `flush`. */
   flush?(): void | Promise<void>;
-}
-
-/** The budget of one resource of the rate limit, from the headers of an answer or from `rate_limit`. */
-export interface RateBudget {
-  /** This text is the resource, for example `core` or `graphql`. */
-  readonly resource: string;
-  readonly remaining: number;
-  readonly limit: number;
-  /** This count is the calls that the window used, or `null` when the answer does not give it. */
-  readonly used: number | null;
-  /** This time is the end of the window, in epoch seconds. */
-  readonly reset: number;
 }
 
 /** The record of a GET that the floor held back. */
@@ -110,12 +98,6 @@ export const TEXT_MAX: number = 512 * 1024;
 const DEFAULT_BASE_URL = "https://api.github.com";
 const DEFAULT_API_VERSION = "2022-11-28";
 const DEFAULT_USER_AGENT = "procedures-gh";
-
-/** This function reads a whole number of 0 or more from a header, or gives `null`. */
-function count(text: string | null | undefined): number | null {
-  if (typeof text !== "string" || !/^\s*\d{1,15}\s*$/.test(text)) return null;
-  return Number(text.trim());
-}
 
 /** The input of `conditionalGetRequest`. */
 export interface ConditionalGetInput {
@@ -175,18 +157,6 @@ export function conditionalGetRequest(input: ConditionalGetInput): ConditionalGe
   return { url: url.href, headers };
 }
 
-/**
- * This function reads the budget from the headers of an answer, or gives `null`. It needs `x-ratelimit-remaining`,
- * `x-ratelimit-limit` and `x-ratelimit-reset`. With no `x-ratelimit-resource`, the resource is `core`.
- */
-export function rateBudgetOf(headers: HeaderReader): RateBudget | null {
-  const remaining = count(headers.get("x-ratelimit-remaining"));
-  const limit = count(headers.get("x-ratelimit-limit"));
-  const reset = count(headers.get("x-ratelimit-reset"));
-  if (remaining === null || limit === null || reset === null) return null;
-  return { resource: headers.get("x-ratelimit-resource") ?? "core", remaining, limit, used: count(headers.get("x-ratelimit-used")), reset };
-}
-
 /** The resources of the body of `rate_limit`, by name. */
 export type RateLimitResources = Readonly<Record<string, RateBudget>>;
 
@@ -225,14 +195,6 @@ export function readConditionalReply(status: number, headers: HeaderReader, text
   return { status, notModified: false, text, etag: keep ? etag : null, budget };
 }
 
-/**
- * This function tells if the floor holds back a call of `cost` calls. It holds when the budget has a window that is
- * still open at `nowMs`, and fewer than `floor + cost` calls are left. With no budget, it does not hold.
- */
-export function floorHolds(budget: RateBudget | null, floor: number, nowMs: number, cost = 0): boolean {
-  return budget !== null && budget.reset * 1000 > nowMs && budget.remaining - cost < floor;
-}
-
 /** This function gives the text of a hold: the calls left, the floor and the GET that waits. */
 export function floorText(hold: FloorHold): string {
   const why = hold.remaining < hold.floor ? `under the floor of ${hold.floor}` : `and a read of up to ${hold.cost} calls goes under the floor of ${hold.floor}`;
@@ -249,14 +211,36 @@ export class RestFloorError extends Error {
   }
 }
 
-/** This error tells that a GET got an answer with a status that is not 2xx, or no answer. The status of no answer is 0. */
+/**
+ * This error tells that a GET got an answer with a status that is not 2xx, or no answer. The status of no answer is 0. A GET that the
+ * client held back after a refusal for the rate has the status of that refusal.
+ */
 export class RestGetError extends Error {
   override readonly name = "RestGetError";
   readonly status: number;
-  constructor(message: string, status: number) {
+  /** This time is the wait until the next GET after a refusal for the rate, in milliseconds. It is absent for each other error. */
+  readonly waitMs?: number;
+  constructor(message: string, status: number, waitMs?: number) {
     super(message);
     this.status = status;
+    if (waitMs !== undefined) this.waitMs = waitMs;
   }
+}
+
+/** The headers that the rules of the rate read. */
+const RATE_HEADERS = ["date", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset", "x-ratelimit-resource", "x-ratelimit-used"] as const;
+
+/** This function gives an answer of a fetch in the form of the rules of the rate. A body that is not JSON has no message. */
+function rateReply(status: number, headers: HeaderReader, text: string): RestReply {
+  let body: unknown = null;
+  if (status === 403) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+  }
+  return { status, headers: Object.fromEntries(RATE_HEADERS.flatMap((name) => [[name, headers.get(name)]].filter((entry): entry is [string, string] => typeof entry[1] === "string"))), body };
 }
 
 /** This function parses the lines of a count file: one JSON record on each line. It skips each line that is not a record. */
@@ -353,13 +337,15 @@ export interface ConditionalGetStats {
   readonly notModified: number;
   /** This count is the GETs that the floor held back. */
   readonly holds: number;
+  /** This count is the GETs that a refusal for the rate held back. `createConditionalGet` always gives it. */
+  readonly rateHolds?: number | undefined;
   /** This value is the last budget of the core resource, or `null`. */
   readonly budget: RateBudget | null;
 }
 
 /** A conditional GET client of the REST API of GitHub. */
 export interface ConditionalGetClient {
-  /** This method gives the parsed JSON body of a path. It throws `RestFloorError` under the floor and `RestGetError` for a status that is not 2xx. */
+  /** This method gives the parsed JSON body of a path. It throws `RestFloorError` under the floor and `RestGetError` for a status that is not 2xx. After a refusal for the rate, the error has `waitMs`. */
   get(path: string, options?: GetOptions): Promise<unknown>;
   /** This method gives the text of a path with no ETag, for example a job log. It keeps the last `maxChars` characters. */
   text(path: string, options?: GetOptions & { readonly maxChars?: number | undefined }): Promise<string>;
@@ -391,7 +377,9 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
   const store = options.store ?? memoryEtagStore();
   const now = options.now ?? Date.now;
   const shape = { baseUrl: options.baseUrl, apiVersion: options.apiVersion, userAgent: options.userAgent };
-  let budget: RateBudget | null = null;
+  const limits = rateLimits();
+  let refusedWith = 429;
+  let rateHolds = 0;
   let calls = 0;
   let notModified = 0;
   let holds = 0;
@@ -412,9 +400,10 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
 
   const note = (b: RateBudget | null): void => {
     if (b === null || b.resource !== "core") return;
-    budget = b;
+    // A late answer has an old budget. The host gets the budget that the floor uses.
+    const budget = limits.keep(b);
     try {
-      options.onBudget?.(b, now());
+      options.onBudget?.(budget, now());
     } catch {
       // A failed record of the budget does not stop a read.
     }
@@ -457,10 +446,29 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
     }
   };
 
+  /** This function throws when a refusal for the rate still holds the GETs of the resource of a path. */
+  const unblocked = (path: string): void => {
+    const wait = limits.waitMs(rateResourceOf(path), now());
+    if (wait === 0) return;
+    rateHolds += 1;
+    throw new RestGetError(`GitHub refused a request for the rate. The GET of ${pathName(path)} waits ${wait} ms.`, refusedWith, wait);
+  };
+
+  /** This function reads the rate of an answer, and throws for a status that is not 2xx. An answer 304 with a stored answer is not for it. */
+  const checked = (path: string, response: FetchGetResponse, text: string, started: number): void => {
+    const rate = limits.note({ resource: rateResourceOf(path), reply: rateReply(response.status, response.headers, text), started, at: now() });
+    if (rate.refused) refusedWith = response.status;
+    if (rate.refused || response.status < 200 || response.status > 299) {
+      throw new RestGetError(`The GET of ${pathName(path)} got HTTP ${response.status}.`, response.status, rate.refused ? rate.waitMs : undefined);
+    }
+  };
+
   const readBudget = async (signal?: AbortSignal): Promise<RateLimitResources> => {
+    unblocked("rate_limit");
+    const started = limits.mark();
     const response = await send("rate_limit", signal ? { signal } : undefined, undefined);
     const text = await response.text();
-    if (response.status !== 200) throw new RestGetError(`The GET of rate_limit got HTTP ${response.status}.`, response.status);
+    checked("rate_limit", response, text, started);
     let resources: RateLimitResources;
     try {
       resources = rateLimitResources(JSON.parse(text));
@@ -472,7 +480,9 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
   };
 
   const check = (path: string): void => {
+    const budget = limits.budget("core");
     if (floor > 0 && budget !== null && floorHolds(budget, floor, now())) throw hold(`The GET of ${pathName(path)}`, budget, 0);
+    unblocked(path);
   };
 
   return {
@@ -485,18 +495,22 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       } catch {
         stored = undefined;
       }
+      const started = limits.mark();
       const response = await send(path, opts, stored?.etag);
-      const reply = readConditionalReply(response.status, response.headers, await response.text(), stored);
+      const text = await response.text();
+      const reply = readConditionalReply(response.status, response.headers, text, stored);
       note(reply.budget);
       await counted(reply.notModified);
       if (reply.notModified) {
+        // The answer 304 tells that a refusal ended.
+        limits.note({ resource: rateResourceOf(path), reply: rateReply(response.status, response.headers, text), started, at: now() });
         try {
           await store.touch?.(key);
         } catch {
           // The entry stays, with its old time.
         }
-      } else if (reply.status < 200 || reply.status > 299) {
-        throw new RestGetError(`The GET of ${pathName(path)} got HTTP ${reply.status}.`, reply.status);
+      } else {
+        checked(path, response, text, started);
       }
       let body: unknown;
       try {
@@ -516,11 +530,12 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
     async text(path, opts) {
       check(path);
       const maxChars = opts?.maxChars ?? TEXT_MAX;
+      const started = limits.mark();
       const response = await send(path, opts, undefined);
       const text = await response.text();
       note(rateBudgetOf(response.headers));
       await counted(false);
-      if (response.status < 200 || response.status > 299) throw new RestGetError(`The GET of ${pathName(path)} got HTTP ${response.status}.`, response.status);
+      checked(path, response, text, started);
       return text.length > maxChars ? text.slice(-maxChars) : text;
     },
     budget: readBudget,
@@ -530,7 +545,7 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       if (floorHolds(core, floor, now(), cost)) throw hold(what, core, cost);
       return core;
     },
-    stats: () => ({ calls, notModified, holds, budget }),
+    stats: () => ({ calls, notModified, holds, rateHolds, budget: limits.budget("core") }),
     async flush() {
       const record = await write();
       try {

@@ -11,6 +11,7 @@ import {
   isRateRefusal,
   LONGEST_RATE_WAIT_MS,
   rateWaitMs,
+  RestBodyError,
   RestRateError,
   type RestClientOptions,
   type RestExchange,
@@ -61,7 +62,7 @@ describe("the requests", () => {
   it("keeps the path of a base URL, and sends the body of a request that changes data", async () => {
     const at = fake([reply(201, { id: 7 })], { baseUrl: "https://ghe.example/api/v3/", userAgent: "rd", apiVersion: "2026-03-10" });
     const answer = await at.client.request({ method: "POST", path: "/repos/o/r/actions/runners/generate-jitconfig", body: { name: "n", labels: ["a"] } }, signal);
-    expect(answer).toEqual({ status: 201, body: { id: 7 }, cached: false });
+    expect(answer).toMatchObject({ status: 201, body: { id: 7 }, cached: false });
     expect(at.exchanges[0]?.url).toBe("https://ghe.example/api/v3/repos/o/r/actions/runners/generate-jitconfig");
     expect(at.exchanges[0]?.body).toEqual({ name: "n", labels: ["a"] });
     expect(at.exchanges[0]?.headers["user-agent"]).toBe("rd");
@@ -78,7 +79,7 @@ describe("the requests", () => {
 
   it("gives an empty body as null, sends no body for null, and gives each status as an answer", async () => {
     const at = fake([{ status: 204, body: undefined, headers: {} }, reply(404, { message: "Not Found" }), reply(500, null)]);
-    expect(await at.client.request({ method: "DELETE", path: "/x", body: null }, signal)).toEqual({ status: 204, body: null, cached: false });
+    expect(await at.client.request({ method: "DELETE", path: "/x", body: null }, signal)).toMatchObject({ status: 204, body: null, cached: false });
     expect((await at.client.request({ method: "GET", path: "/y", query: {}, body: null }, signal)).status).toBe(404);
     expect(at.exchanges.map((exchange) => exchange.body)).toEqual([undefined, undefined]);
     expect((await at.client.request(get("/z"), signal)).status).toBe(500);
@@ -88,7 +89,7 @@ describe("the requests", () => {
     const { httpRequest } = await import("@procedures/http");
     const client = createRestClient({ token: TOKEN, clock: fakeClock(0) });
     const answer = await client.request({ method: "POST", path: "/p", body: { a: 1 } }, signal);
-    expect(answer).toEqual({ status: 201, body: { id: 1 }, cached: false });
+    expect(answer).toMatchObject({ status: 201, body: { id: 1 }, cached: false });
     expect(vi.mocked(httpRequest).mock.calls[0]?.[0]).toMatchObject({ method: "POST", url: "https://api.github.com/p", json: { a: 1 }, responseType: "text" });
     expect(vi.mocked(httpRequest).mock.calls[0]?.[1]).toEqual({ signal });
   });
@@ -98,7 +99,7 @@ describe("the requests", () => {
     const answer = (body: string) => ({ status: 200, statusText: "", ok: true, url: "", redirected: false, headers: {}, body, bytes: body.length });
     const client = createRestClient({ token: TOKEN, clock: fakeClock(0) });
     vi.mocked(httpRequest).mockResolvedValueOnce(answer(" \n"));
-    expect(await client.request(get("/empty"), signal)).toEqual({ status: 200, body: null, cached: false });
+    expect(await client.request(get("/empty"), signal)).toMatchObject({ status: 200, body: null, cached: false });
     vi.mocked(httpRequest).mockResolvedValueOnce(answer('{"runner":{"id":1},"encoded_jit_config":"JIT-SECRET'));
     const error = await client.request(get("/cut"), signal).catch((caught: unknown) => caught);
     expect((error as Error).message).toBe("The answer 200 to GET /cut is not JSON.");
@@ -110,8 +111,8 @@ describe("the conditional requests", () => {
     const at = fake([reply(200, { total_count: 1 }, { ETag: 'W/"abc"' }), reply(304, null)]);
     const first = await at.client.request(get("/runs", { status: "queued" }), signal);
     const second = await at.client.request(get("/runs", { status: "queued" }), signal);
-    expect(first).toEqual({ status: 200, body: { total_count: 1 }, cached: false });
-    expect(second).toEqual({ status: 200, body: { total_count: 1 }, cached: true });
+    expect(first).toMatchObject({ status: 200, body: { total_count: 1 }, cached: false });
+    expect(second).toMatchObject({ status: 200, body: { total_count: 1 }, cached: true });
     expect(at.exchanges.map((exchange) => exchange.headers["if-none-match"])).toEqual([undefined, 'W/"abc"']);
     expect(at.client.state()).toMatchObject({ sent: 2, notModified: 1, cacheEntries: 1 });
   });
@@ -141,7 +142,7 @@ describe("the conditional requests", () => {
 
   it("gives an answer 304 with no stored answer as it is", async () => {
     const at = fake([reply(304, null)]);
-    expect(await at.client.request(get("/a"), signal)).toEqual({ status: 304, body: null, cached: false });
+    expect(await at.client.request(get("/a"), signal)).toMatchObject({ status: 304, body: null, cached: false });
   });
 
   it("keeps the most recent answers to its limit, and stores none with the limit 0", async () => {
@@ -292,6 +293,101 @@ describe("the limits of the rate", () => {
     const at = fake([reply(200, {}, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(SECONDS + 9), date: DATE })]);
     await at.client.request(get("/a"), signal);
     expect(at.client.state()).toMatchObject({ rateRefusals: 0, blockedForMs: 10_000 });
+  });
+});
+
+describe("the limits of each resource", () => {
+  const empty = (resource: string, status = 200): RestReply =>
+    reply(status, {}, { "x-ratelimit-resource": resource, "x-ratelimit-limit": "30", "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(SECONDS + 50), date: DATE });
+
+  it("holds only the searches when the budget of the searches is empty", async () => {
+    for (const status of [200, 403]) {
+      const at = fake([empty("search", status)]);
+      await at.client.request(get("/search/issues"), signal);
+      await at.client.request(get("/repos/o/r"), signal);
+      await at.client.request({ method: "POST", path: "/graphql", body: {} }, signal);
+      expect(at.exchanges).toHaveLength(3);
+      expect(at.client.state()).toMatchObject({ remaining: null, blockedForMs: 0, resources: { search: { remaining: 0, blockedForMs: 51_000 } } });
+      const next = at.client.request(get("/search/issues"), signal);
+      await at.clock.advance(50_999);
+      expect(at.exchanges).toHaveLength(3);
+      await at.clock.advance(1);
+      await next;
+      expect(at.exchanges).toHaveLength(4);
+    }
+  });
+
+  it("holds GraphQL after its error with the status 200, and not the core requests", async () => {
+    const at = fake([reply(200, { errors: [{ type: "RATE_LIMITED" }] }, { "x-ratelimit-resource": "graphql", "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(SECONDS + 9), date: DATE })]);
+    expect((await at.client.request({ method: "POST", path: "/graphql", body: {} }, signal)).retryAfterMs).toBe(10_000);
+    expect(at.client.state()).toMatchObject({ rateRefusals: 1, blockedForMs: 0, resources: { graphql: { blockedForMs: 10_000 } } });
+  });
+
+  it("holds each resource after a secondary refusal", async () => {
+    const at = fake([reply(403, { message: "You have exceeded a secondary rate limit." }, { "x-ratelimit-resource": "search", "x-ratelimit-remaining": "12" })], { maxWaitMs: 0 });
+    await at.client.request(get("/search/issues"), signal);
+    for (const path of ["/search/issues", "/repos/o/r"]) await expect(at.client.request(get(path), signal)).rejects.toThrow(RestRateError);
+    expect(at.exchanges).toHaveLength(1);
+  });
+
+  it("holds the path of a resource that it does not know after a refusal of that resource", async () => {
+    const at = fake([empty("dependency_snapshots", 403)], { maxWaitMs: 0 });
+    await at.client.request(get("/repos/o/r/dependency-graph/snapshots"), signal);
+    await expect(at.client.request(get("/repos/o/r/dependency-graph/snapshots"), signal)).rejects.toThrow(RestRateError);
+  });
+
+  it("takes one wave of refusals as one strike", async () => {
+    const secondary = reply(429);
+    const at = fake([secondary, secondary, secondary, secondary], { maxWaitMs: 1_000_000 });
+    await Promise.all(["/a", "/b", "/c"].map((path) => at.client.request(get(path), signal)));
+    expect(at.client.state()).toMatchObject({ rateRefusals: 3, blockedForMs: 60_000 });
+    const next = at.client.request(get("/d"), signal);
+    await at.clock.advance(60_000);
+    expect((await next).retryAfterMs).toBe(120_000);
+  });
+});
+
+describe("the headers of an answer", () => {
+  it("gives the next page, the scopes and the budget, and no header that can hold a secret", async () => {
+    const link = '<https://api.github.com/x?page=2>; rel="next"';
+    const at = fake([reply(200, [], { Link: link, "X-OAuth-Scopes": "repo", "x-ratelimit-remaining": "9", "set-cookie": "SECRET", "x-github-sso": "required; url=SECRET", location: "https://x.example/?sig=SECRET" })]);
+    const { headers } = await at.client.request(get("/x"), signal);
+    expect(headers).toEqual({ link, "x-oauth-scopes": "repo", "x-ratelimit-remaining": "9" });
+  });
+
+  it("keeps the next page of a stored answer when the answer 304 does not repeat it", async () => {
+    const at = fake([reply(200, [], { etag: '"a"', link: "<p2>", "x-ratelimit-remaining": "9" }), reply(304, null, { "x-ratelimit-remaining": "8" })]);
+    await at.client.request(get("/x"), signal);
+    expect(await at.client.request(get("/x"), signal)).toMatchObject({ cached: true, headers: { etag: '"a"', link: "<p2>", "x-ratelimit-remaining": "8" } });
+  });
+
+  it("gives the wait of a refusal, and no wait for another answer", async () => {
+    const at = fake([reply(404), reply(429, {}, { "retry-after": "7" })]);
+    expect(await at.client.request(get("/a"), signal)).not.toHaveProperty("retryAfterMs");
+    expect(await at.client.request(get("/a"), signal)).toMatchObject({ status: 429, retryAfterMs: 7000, headers: { "retry-after": "7" } });
+  });
+});
+
+describe("an answer that is not JSON", () => {
+  const html = (status: number, headers: Record<string, string> = {}) => ({ status, statusText: "", ok: status < 300, url: "", redirected: false, headers, body: "<html>PAGE</html>", bytes: 17 });
+
+  it("keeps its status and its wait when it is not 2xx", async () => {
+    const { httpRequest } = await import("@procedures/http");
+    const client = createRestClient({ token: TOKEN, clock: fakeClock(0) });
+    vi.mocked(httpRequest).mockResolvedValueOnce(html(502));
+    expect(await client.request(get("/a"), signal)).toMatchObject({ status: 502, body: "<html>PAGE</html>" });
+    vi.mocked(httpRequest).mockResolvedValueOnce(html(429, { "retry-after": "30" }));
+    expect(await client.request(get("/a"), signal)).toMatchObject({ status: 429, retryAfterMs: 30_000 });
+    expect(client.state()).toMatchObject({ rateRefusals: 1, blockedForMs: 30_000 });
+  });
+
+  it("throws an error with the status and no part of the body when it is 2xx", async () => {
+    const { httpRequest } = await import("@procedures/http");
+    const client = createRestClient({ token: TOKEN, clock: fakeClock(0) });
+    vi.mocked(httpRequest).mockResolvedValueOnce(html(200));
+    const error = await client.request(get("/a"), signal).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(RestBodyError);
+    expect(error).toMatchObject({ status: 200, message: "The answer 200 to GET /a is not JSON." });
   });
 });
 

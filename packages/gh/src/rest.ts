@@ -8,7 +8,8 @@
  * - A sliding window of `@mark1russell7/service/limiter` holds the secondary limit: 900 points in
  *   each minute. A GET costs 1 point, and a POST, a PUT, a PATCH or a DELETE costs 5 points.
  * - A request that changes data waits one second after the request before it.
- * - After a refusal for the rate, the client sends no request until the time that GitHub gives.
+ * - After a refusal for the rate, the client sends no request until the time that GitHub gives. An empty budget of one resource, for
+ *   example `search`, holds the requests of that resource only.
  */
 
 import type { Cancel, Clock } from "@mark1russell7/service/clock";
@@ -16,6 +17,9 @@ import { platformClock, realClock } from "@mark1russell7/service/clock";
 import { keyedLimiter, memoryStore, retryAfterSeconds, type LocalLimiter } from "@mark1russell7/service/limiter";
 import { httpRequest } from "@procedures/http";
 import { header } from "./header.js";
+import { rateLimits, rateResourceOf, type RatePlace } from "./rate-limit.js";
+
+export { isRateRefusal, LONGEST_RATE_WAIT_MS, RATE_WAIT_MS, rateWaitMs, type RatePlace } from "./rate-limit.js";
 
 /** The methods of a REST request. */
 export type RestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -35,10 +39,17 @@ export interface RestRequest {
 export interface RestAnswer {
   /** This number is the status of the answer. A 304 with a stored answer gives 200. */
   readonly status: number;
-  /** This value is the JSON body, or `null` for an empty body. */
+  /** This value is the JSON body, or `null` for an empty body. An answer that is not 2xx and not JSON gives its text. */
   readonly body: unknown;
   /** This field is `true` when the body is the stored answer of an answer 304. */
   readonly cached: boolean;
+  /**
+   * These texts are the headers of the answer that a caller can use, with their names in lowercase (`ANSWER_HEADERS`): `link`, the
+   * budget, `retry-after`, the scopes and the id of the request. No header with a secret is here. `createRestClient` always gives them.
+   */
+  readonly headers?: Readonly<Record<string, string>> | undefined;
+  /** This time is the wait of a refusal for the rate, in milliseconds. It is absent for each other answer. */
+  readonly retryAfterMs?: number | undefined;
 }
 
 /** One exchange that a transport sends. */
@@ -50,7 +61,7 @@ export interface RestExchange {
   readonly body: unknown;
 }
 
-/** The reply of a transport: the status, the headers and the JSON body. */
+/** The reply of a transport: the status, the headers and the JSON body. An answer that is not 2xx can have a text that is not JSON. */
 export interface RestReply {
   readonly status: number;
   readonly headers: Readonly<Record<string, string | readonly string[]>>;
@@ -92,10 +103,12 @@ export interface RestClientState {
   readonly rateRefusals: number;
   /** This count is the stored answers. */
   readonly cacheEntries: number;
-  /** This number is the last `x-ratelimit-remaining` of GitHub, or `null` before it. */
+  /** This number is the calls left of the resource `core`, or `null` before its first answer. */
   readonly remaining: number | null;
-  /** This time is the wait until the client sends again after a refusal for the rate, in milliseconds. */
+  /** This time is the wait until the client sends a request of `core` after a refusal for the rate, in milliseconds. */
   readonly blockedForMs: number;
+  /** These fields are the calls left and the wait of each resource that GitHub named. `createRestClient` always gives them. */
+  readonly resources?: Readonly<Record<string, RatePlace>> | undefined;
 }
 
 /** A client of the REST API of GitHub. */
@@ -117,6 +130,46 @@ export class RestRateError extends Error {
   }
 }
 
+/** This error tells that an answer 2xx is not JSON. Its text has no part of the body. */
+export class RestBodyError extends Error {
+  override readonly name = "RestBodyError";
+  /** This number is the status of the answer. */
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** The names of the headers that an answer of the client has. Each other header of GitHub stays out, because it can hold a secret. */
+export const ANSWER_HEADERS: readonly string[] = [
+  "date",
+  "etag",
+  "last-modified",
+  "link",
+  "retry-after",
+  "x-accepted-github-permissions",
+  "x-accepted-oauth-scopes",
+  "x-github-request-id",
+  "x-oauth-scopes",
+  "x-poll-interval",
+  "x-ratelimit-limit",
+  "x-ratelimit-remaining",
+  "x-ratelimit-reset",
+  "x-ratelimit-resource",
+  "x-ratelimit-used",
+];
+
+/** This function gives the headers of a reply that are in `ANSWER_HEADERS`. */
+function answerHeaders(reply: RestReply): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of ANSWER_HEADERS) {
+    const value = header(reply, name);
+    if (value !== undefined) out[name] = value;
+  }
+  return out;
+}
+
 /** The base URL of the REST API of GitHub. */
 export const GITHUB_API_URL: string = "https://api.github.com";
 /** The version of the REST API that the client asks for. */
@@ -125,19 +178,8 @@ export const GITHUB_API_VERSION: string = "2022-11-28";
 export const GITHUB_POINTS_PER_MINUTE: number = 900;
 /** The points of a GET, and of a request that changes data. */
 export const GITHUB_POINTS: { readonly read: number; readonly write: number } = { read: 1, write: 5 };
-/** The wait after a refusal for the rate with no time in its headers: one minute, then two times longer, to 16 minutes. */
-export const RATE_WAIT_MS: { readonly first: number; readonly last: number } = { first: 60_000, last: 960_000 };
-/** The longest wait that the headers of an answer can set: one hour and one minute. */
-export const LONGEST_RATE_WAIT_MS: number = 3_660_000;
-
 const METHODS: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-
-/** This function reads a whole number of 0 or more from a header, or gives `null`. */
-function wholeNumber(text: string | undefined): number | null {
-  if (text === undefined || !/^\s*\d{1,15}\s*$/.test(text)) return null;
-  return Number(text.trim());
-}
 
 /** This function examines the path of a request. A path that can leave its endpoint is refused. */
 function checkedPath(path: unknown): string {
@@ -152,39 +194,11 @@ function checkedPath(path: unknown): string {
 }
 
 /**
- * This function decides the wait after a refusal for the rate, in milliseconds, by the rules of
- * GitHub. A `retry-after` header gives the wait. With `x-ratelimit-remaining` 0, the wait ends at
- * `x-ratelimit-reset`, on the time of the `date` header. Else the wait is one minute, two times
- * longer for each refusal in a sequence, to 16 minutes.
- */
-export function rateWaitMs(reply: RestReply, strikes: number): number {
-  const retryAfter = wholeNumber(header(reply, "retry-after"));
-  if (retryAfter !== null) return Math.min(retryAfter * 1000, LONGEST_RATE_WAIT_MS);
-  const remaining = wholeNumber(header(reply, "x-ratelimit-remaining"));
-  const reset = wholeNumber(header(reply, "x-ratelimit-reset"));
-  const date = Date.parse(header(reply, "date") ?? "");
-  if (remaining === 0 && reset !== null && Number.isFinite(date)) {
-    return Math.min(Math.max(reset * 1000 - date, 0) + 1000, LONGEST_RATE_WAIT_MS);
-  }
-  return Math.min(RATE_WAIT_MS.first * 2 ** Math.max(strikes, 0), RATE_WAIT_MS.last);
-}
-
-/**
- * This function tells if a reply is a refusal for the rate. GitHub refuses with 429, or with 403
- * and one of these: `x-ratelimit-remaining` 0, a `retry-after` header, or a message about a rate limit.
- */
-export function isRateRefusal(reply: RestReply): boolean {
-  if (reply.status === 429) return true;
-  if (reply.status !== 403) return false;
-  if (wholeNumber(header(reply, "x-ratelimit-remaining")) === 0) return true;
-  if (header(reply, "retry-after") !== undefined) return true;
-  const message = typeof reply.body === "object" && reply.body !== null ? (reply.body as { message?: unknown }).message : undefined;
-  return typeof message === "string" && /rate limit/i.test(message);
-}
-
-/**
  * The default transport: `httpRequest` of `@procedures/http`, with its host policy and its limits of size and time.
  * A redirect to another origin does not send the token. The transport parses the JSON itself, so an error text has no part of the body.
+ *
+ * An answer that is not 2xx is a reply also when it is not JSON, for example the HTML page of a proxy: the body is then its text. So the
+ * status and `retry-after` stay. An answer 2xx that is not JSON throws a `RestBodyError`.
  */
 export const httpTransport: RestTransport = async (exchange, signal) => {
   const reply = await httpRequest(
@@ -197,7 +211,10 @@ export const httpTransport: RestTransport = async (exchange, signal) => {
     try {
       body = JSON.parse(text);
     } catch {
-      throw new Error(`The answer ${reply.status} to ${exchange.method} ${new URL(exchange.url).pathname.slice(0, 200)} is not JSON.`);
+      if (reply.status >= 200 && reply.status <= 299) {
+        throw new RestBodyError(`The answer ${reply.status} to ${exchange.method} ${new URL(exchange.url).pathname.slice(0, 200)} is not JSON.`, reply.status);
+      }
+      body = text;
     }
   }
   return { status: reply.status, headers: reply.headers, body };
@@ -226,6 +243,7 @@ function pause(clock: Clock, ms: number, signal: AbortSignal, what: string): Pro
 interface Stored {
   readonly etag: string;
   readonly body: unknown;
+  readonly headers: Readonly<Record<string, string>>;
 }
 
 /**
@@ -273,9 +291,7 @@ export function createRestClient(options: RestClientOptions): RestClient {
     store,
   );
   const cache = new Map<string, Stored>();
-  let blockedUntil = Number.NEGATIVE_INFINITY;
-  let strikes = 0;
-  let remaining: number | null = null;
+  const limits = rateLimits();
   let sent = 0;
   let notModified = 0;
   let rateRefusals = 0;
@@ -301,9 +317,9 @@ export function createRestClient(options: RestClientOptions): RestClient {
   };
 
   /** This function waits until the block of a refusal for the rate ends, or throws when the block passes the deadline. */
-  const unblocked = async (deadline: number, signal: AbortSignal, what: string): Promise<void> => {
+  const unblocked = async (resource: string, deadline: number, signal: AbortSignal, what: string): Promise<void> => {
     for (;;) {
-      const blocked = Math.ceil(blockedUntil - clock.now());
+      const blocked = limits.waitMs(resource, clock.now());
       if (blocked <= 0) return;
       if (clock.now() + blocked > deadline) {
         throw new RestRateError(`GitHub refused a request for the rate. The request ${what} waits ${blocked} ms, more than its longest wait.`, blocked);
@@ -337,11 +353,12 @@ export function createRestClient(options: RestClientOptions): RestClient {
       if (read && body !== undefined) throw new TypeError(`The request ${what} is a GET with a body.`);
       if (signal.aborted) throw new Error(`The signal stopped the request ${what}.`);
       const deadline = clock.now() + maxWaitMs;
-      await unblocked(deadline, signal, what);
+      const resource = rateResourceOf(request.path);
+      await unblocked(resource, deadline, signal, what);
       if (!read) await admit(writes, 1, deadline, signal, what);
       await admit(points, read ? GITHUB_POINTS.read : GITHUB_POINTS.write, deadline, signal, what);
       // A refusal for the rate can come during the waits for the limiters, so the client examines the block again.
-      await unblocked(deadline, signal, what);
+      await unblocked(resource, deadline, signal, what);
 
       const headers: Record<string, string> = {
         accept: "application/vnd.github+json",
@@ -352,40 +369,39 @@ export function createRestClient(options: RestClientOptions): RestClient {
       const stored = read && cacheEntries > 0 ? cache.get(url) : undefined;
       if (stored !== undefined) headers["if-none-match"] = stored.etag;
       sent += 1;
+      const started = limits.mark();
       const reply = await transport({ method: request.method, url, headers, body }, signal);
       if (!isCount(reply.status)) throw new Error(`The transport gave the request ${what} a status that is not a number.`);
 
-      const left = wholeNumber(header(reply, "x-ratelimit-remaining"));
-      if (left !== null) remaining = left;
-      if (isRateRefusal(reply)) {
+      const answered = answerHeaders(reply);
+      const rate = limits.note({ resource, reply, started, at: clock.now() });
+      if (rate.refused) {
         rateRefusals += 1;
-        blockedUntil = Math.max(blockedUntil, clock.now() + rateWaitMs(reply, strikes));
-        strikes += 1;
-        return { status: reply.status, body: reply.body ?? null, cached: false };
+        return { status: reply.status, body: reply.body ?? null, cached: false, headers: answered, retryAfterMs: rate.waitMs };
       }
-      strikes = 0;
-      if (left === 0) blockedUntil = Math.max(blockedUntil, clock.now() + rateWaitMs(reply, 0));
 
       if (read && reply.status === 304 && stored !== undefined) {
         notModified += 1;
         cache.delete(url);
         cache.set(url, stored);
-        return { status: 200, body: structuredClone(stored.body), cached: true };
+        // An answer 304 does not repeat each header, so the headers of the stored answer stay below it.
+        return { status: 200, body: structuredClone(stored.body), cached: true, headers: { ...stored.headers, ...answered } };
       }
       if (read && cacheEntries > 0) {
         const etag = header(reply, "etag");
         if (reply.status === 200 && etag !== undefined && etag.length > 0) {
           cache.delete(url);
-          cache.set(url, { etag, body: structuredClone(reply.body ?? null) });
+          cache.set(url, { etag, body: structuredClone(reply.body ?? null), headers: answered });
           while (cache.size > cacheEntries) cache.delete(cache.keys().next().value!);
         } else {
           cache.delete(url);
         }
       }
-      return { status: reply.status, body: reply.body ?? null, cached: false };
+      return { status: reply.status, body: reply.body ?? null, cached: false, headers: answered };
     },
     state() {
-      return { sent, notModified, rateRefusals, cacheEntries: cache.size, remaining, blockedForMs: Math.max(0, blockedUntil - clock.now()) };
+      const resources = limits.places(clock.now());
+      return { sent, notModified, rateRefusals, cacheEntries: cache.size, remaining: resources["core"]?.remaining ?? null, blockedForMs: limits.waitMs("core", clock.now()), resources };
     },
   };
 }

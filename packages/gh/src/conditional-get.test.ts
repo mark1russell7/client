@@ -202,7 +202,7 @@ describe("createConditionalGet", () => {
     expect(await a.get("/repos/o/r/actions/runs", { query: { per_page: "5" } })).toEqual({ url });
     expect(sent[1]!.init.headers["if-none-match"]).toBe(`W/"${url}"`);
     expect(sent[0]!.init.headers["authorization"]).toBe(`Bearer ${TOKEN}`);
-    expect(a.stats()).toEqual({ calls: 1, notModified: 1, holds: 0, budget: { resource: "core", remaining: 4000, limit: 5000, used: null, reset: RESET } });
+    expect(a.stats()).toEqual({ calls: 1, notModified: 1, holds: 0, rateHolds: 0, budget: { resource: "core", remaining: 4000, limit: 5000, used: null, reset: RESET } });
     const b = client(fakeFetch([etagged]).fetch, { store }).c;
     await b.get("repos/o/r/actions/runs?per_page=5");
     expect(b.stats().calls).toBe(0);
@@ -360,5 +360,47 @@ describe("createConditionalGet", () => {
     const { fetch } = fakeFetch([answer(200, "{}")]);
     const { c } = client(fetch, { sink: () => Promise.reject(new Error("disk full")), countEveryMs: 0 });
     expect(await c.get("a")).toEqual({});
+  });
+});
+
+describe("a refusal for the rate", () => {
+  it("keeps the wait, and sends no GET before its end", async () => {
+    for (const refusal of [answer(429, "", { "retry-after": "30" }), answer(403, '{"message":"You have exceeded a secondary rate limit."}', { ...limits(4000), "retry-after": "30" })]) {
+      const at = fakeFetch([refusal, answer(200, "{}", limits(4000))]);
+      const { c, tick } = client(at.fetch);
+      await expect(c.get("repos/o/r")).rejects.toMatchObject({ name: "RestGetError", status: refusal.status, waitMs: 30_000 });
+      tick(10_000);
+      for (const read of [() => c.get("repos/o/r"), () => c.text("repos/o/r/logs"), () => c.guard("a read"), () => c.get("search/issues?q=x")]) await expect(read()).rejects.toMatchObject({ status: refusal.status, waitMs: 20_000 });
+      expect(at.sent).toHaveLength(1);
+      expect(c.stats()).toMatchObject({ calls: 1, holds: 0, rateHolds: 4 });
+      tick(20_000);
+      expect(await c.get("repos/o/r")).toEqual({});
+      expect(at.sent).toHaveLength(2);
+    }
+  });
+
+  it("gives no wait for a status that is not a refusal for the rate", async () => {
+    const at = fakeFetch([answer(404, "", limits(4000)), answer(403, '{"message":"Forbidden"}', limits(4000)), answer(200, "{}", limits(4000))]);
+    const { c } = client(at.fetch);
+    for (const status of [404, 403]) await expect(c.get("repos/o/r")).rejects.toSatisfy((e) => e instanceof RestGetError && e.status === status && e.waitMs === undefined);
+    expect(await c.get("repos/o/r")).toEqual({});
+  });
+
+  it("does not hold the core GETs when the budget of the searches is empty", async () => {
+    const date = new Date(START).toUTCString();
+    const at = fakeFetch([answer(403, "{}", { ...limits(0), "x-ratelimit-resource": "search", date }), answer(200, "{}", limits(4000))]);
+    const { c } = client(at.fetch);
+    await expect(c.get("search/issues?q=x")).rejects.toMatchObject({ status: 403, waitMs: expect.any(Number) });
+    expect(await c.get("repos/o/r")).toEqual({});
+    await expect(c.get("search/issues?q=x")).rejects.toThrow(/refused a request for the rate/);
+  });
+
+  it("does not raise the known budget from an answer that comes late", async () => {
+    const at = fakeFetch([answer(200, "{}", limits(900)), answer(200, "{}", limits(1100))]);
+    const seen: number[] = [];
+    const { c } = client(at.fetch, { onBudget: (b) => seen.push(b.remaining) });
+    await Promise.all([c.get("a"), c.get("b")]);
+    expect(seen).toEqual([900, 900]);
+    await expect(c.get("c")).rejects.toThrow(RestFloorError);
   });
 });

@@ -135,17 +135,20 @@ const answer = await github.request({ method: "GET", path: "/repos/owner/name/ac
 
 - The client sends each request with `httpRequest` of `@procedures/http`, with its host policy and its limits of size and time.
 - The token is a text, or a function that gives it before each request. A token of a GitHub App changes each hour.
-- Each status is an answer: `{ status, body, cached }`. The client throws only when it gets no answer, or when a wait is too long.
+- Each status is an answer: `{ status, body, cached, headers }`. The client throws only when it gets no answer, or when a wait is too long.
+- `headers` has the next page (`link`), the budget, the scopes and the id of the request. A header that can hold a secret is not in it.
+- An error page that is not JSON keeps its status, and `body` is its text. An answer 2xx that is not JSON throws a `RestBodyError`.
 - A GET with a stored answer is a conditional request. For an answer 304, the client gives the stored answer with the status 200 and `cached: true`.
 - GitHub does not count an answer 304 for the primary limit. The client keeps 1,000 answers. The option `cacheEntries` changes the count.
 - A sliding window of `@mark1russell7/service/limiter` holds the secondary limit: 900 points in each minute.
 - A GET costs 1 point. A POST, a PUT, a PATCH or a DELETE costs 5 points, and it waits one second after the write before it.
-- After a refusal for the rate (429, or 403 with a sign of the rate), the client waits the time of `retry-after` or until `x-ratelimit-reset`.
+- After a refusal for the rate (429, or 403 with a sign of the rate), the client waits the time of `retry-after` or until `x-ratelimit-reset`. The answer has this wait in `retryAfterMs`.
+- GitHub counts `core`, `search`, `graphql` and other resources apart. An empty budget of one resource holds only the requests of that resource. A secondary refusal holds all.
 - With no time in the headers, the wait is one minute. Each refusal in a sequence doubles it, to 16 minutes.
 - A request whose wait is longer than `maxWaitMs` (60 seconds) throws a `RestRateError` at once, and sends nothing.
 - The client refuses a path with a query, a segment `.` or `..`, a backslash or a space. Thus a request stays on its endpoint.
 - No error text of the client has the token or the body of an answer.
-- `state()` gives the counts of the client: the requests, the answers 304, the refusals for the rate and the wait.
+- `state()` gives the counts of the client: the requests, the answers 304, the refusals for the rate and the wait. `resources` has the calls left and the wait of each resource.
 
 ### The conditional GET client of a script
 
@@ -170,6 +173,7 @@ await github.flush();
 - The store is the interface `EtagStore`. `memoryEtagStore` is the default. `fileEtagStore` keeps one file for each URL in a folder.
 - Processes can share one folder. A prune keeps the newest 3,000 files and 128 MiB.
 - Each answer gives the budget in `x-ratelimit-remaining`. Under the floor (1,000 calls), the next GET throws `RestFloorError` before its call.
+- After a refusal for the rate, `RestGetError` has the wait in `waitMs`. Until its end, each GET throws the same error before its call.
 - The hold goes to `onHold` first, so a host can record it. After the reset of the window, the GETs start again.
 - `guard(what, cost)` reads `rate_limit`, which does not count. It throws `RestFloorError` when fewer than `floor + cost` calls are left.
 - The client counts its calls and its answers 304 for its caller name `by`. Each minute, it gives a `CallCountRecord` to the sink.
@@ -445,7 +449,7 @@ These entries hold the rules of the procedures above. They have pure functions o
 | `@procedures/gh/green-skips` | `greenSkipOf` finds the skipped jobs of a green run. `countGreenSkips` and `longestSkipStreak` count them over many runs. |
 | `@procedures/gh/hot-spots` | `rankHotSpots` ranks the files that many pull requests change. `prCommitsOf` reads the log of git in `PR_LOG_FORMAT`. |
 | `@procedures/gh/run-reads` | `runRead` gives the REST path of a `gh run list` or a `gh run view`. `readRuns` gives the answer in the form of `gh --json`. |
-| `@procedures/gh/rate-hold` | `rateHold` holds the reads of a process after a refusal for the rate, and sends them again. |
+| `@procedures/gh/rate-hold` | `rateHold` holds the reads of a process after a refusal for the rate, and sends them again. Give it the resource of a read, for example `graphql`, and that read waits only for its own budget. |
 | `@procedures/gh/api-words` | `ghApiArgs` and `ghApiMethod` read the words of a `gh api` command, for a guard that decides about it. |
 
 ```typescript
