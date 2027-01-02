@@ -56,6 +56,7 @@ describe("the versions of Node.js that take a list to exclude", () => {
     ["v23.7.0", true],
     ["v24.0.0", true],
     ["v26.1.0", true],
+    ["another", true],
   ])("%s: %s", (one, takes) => {
     expect(takesIgnoreList(one)).toBe(takes);
   });

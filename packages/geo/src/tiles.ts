@@ -101,13 +101,9 @@ function tileFetch(fetchBytes: FetchBytes, onSend: () => void): GeoFetch {
   const send: GeoFetch = async (url, init) => {
     onSend();
     const response = await fetchBytes(url, { headers: init.headers, signal: init.signal });
-    return {
-      ok: response.ok,
-      status: response.status,
-      headers: response.headers,
-      json: async () => Promise.reject(new TypeError("A tile has no JSON")),
-      arrayBuffer: async () => response.arrayBuffer(),
-    };
+    const arrayBuffer = async (): Promise<ArrayBuffer> => response.arrayBuffer();
+    // The request of a tile reads only bytes. The type of the shared fetch also has json(), and nothing calls it here.
+    return { ok: response.ok, status: response.status, headers: response.headers, json: arrayBuffer, arrayBuffer };
   };
   const { check } = fetchBytes;
   return check === undefined ? send : Object.assign(send, { check });

@@ -10,7 +10,9 @@ import { matchesGlob } from "@mark1russell7/files";
 
 /** This function tells if `glob()` of a version of Node.js, for example `v22.14.0`, takes a list of patterns to exclude. */
 export function takesIgnoreList(version: string = process.version): boolean {
-  const [major = 0, minor = 0] = version.replace(/^v/, "").split(".").map(Number);
+  const [, major, minor] = (/^v?(\d+)\.(\d+)/.exec(version) ?? []).map(Number) as [number?, number?, number?];
+  // A version with another form is not an early one
+  if (major === undefined || minor === undefined) return true;
   return major > 23 || (major === 23 && minor >= 7) || (major === 22 && minor >= 14);
 }
 
