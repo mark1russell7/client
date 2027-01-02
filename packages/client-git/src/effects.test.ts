@@ -6,7 +6,7 @@
 
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { Effects } from "@procedures/client";
 import { gitModule } from "./module.js";
@@ -118,6 +118,12 @@ function snapshot(): Record<string, string> {
 }
 
 /**
+ * The reads that start `git diff`. It writes the new times of the files into the index, and no option stops that without a
+ * change of its output: with `diff.autoRefreshIndex=false`, the output has files with no change. The state stays the same.
+ */
+const REFRESHES_INDEX: ReadonlySet<string> = new Set(["git.diff", "git.nameStatus", "git.hasUnstagedChanges"]);
+
+/**
  * The hash of each file in the git folders: the index, the refs, the logs and the objects. A procedure that reads changes
  * none of them. The snapshot does not have them, because a second call of a write can change the bytes and not the state.
  */
@@ -137,7 +143,7 @@ function gitFiles(): Record<string, string> {
 
 /**
  * This function makes the state of the effects tests in a copy of the template: a new commit of
- * origin from another clone, a stash, a change of a tracked file and an untracked file.
+ * origin from another clone, a stash, a change of a tracked file, an untracked file and a tracked file with no change.
  */
 function prepareEffects(folder: string): void {
   const prepared = join(folder, "repo");
@@ -150,6 +156,10 @@ function prepareEffects(folder: string): void {
   git(other, "add", "z.txt");
   git(other, "commit", "-q", "-m", "from other");
   git(other, "push", "-q", "origin", "main");
+  // git writes the index again only for a file with a new time and the same content
+  writeFileSync(join(prepared, "same.txt"), "same\n");
+  git(prepared, "add", "same.txt");
+  git(prepared, "commit", "-q", "-m", "same");
   writeFileSync(join(prepared, "s.txt"), "stashed\n");
   git(prepared, "add", "s.txt");
   git(prepared, "stash", "push", "-q", "-m", "kept");
@@ -298,13 +308,15 @@ describe("the effects of the git procedures", () => {
       const path = key.split(".");
       const before = snapshot();
       const input = effectsInput(key);
+      if (reader) utimesSync(join(repo, "same.txt"), new Date(0), new Date(0));
       const filesBefore = gitFiles();
       await call(path, input);
       const filesAfter = gitFiles();
       const after = snapshot();
       if (reader) {
         expect(after).toEqual(before);
-        expect(filesAfter).toEqual(filesBefore);
+        const written = Object.keys({ ...filesBefore, ...filesAfter }).filter((file) => filesAfter[file] !== filesBefore[file]);
+        expect(written).toEqual(REFRESHES_INDEX.has(key) ? ["repo/.git/index"] : []);
       } else expect(after).not.toEqual(before);
       if (effects.idempotent) {
         // A second call can fail (the clone folder exists now), but it changes nothing
