@@ -207,14 +207,19 @@ export function typeName(type: FieldType): string {
   }
 }
 
+/** The JSON Schema of the object of a schema: the schema itself, or the first member of a union that has fields. */
+function objectNodeOf(schema: unknown): JsonNode | undefined {
+  const json = asJsonSchema(schema);
+  return json && !json.properties ? unionMembers(json)?.find((member) => member.properties) : json;
+}
+
 /**
  * Extract field information from a schema: a procedure schema or its JSON Schema. A schema that
  * is not an object (or that has no JSON Schema) gives no fields: the CLI then passes its flags
  * through.
  */
 export function extractSchemaFields(schema: unknown): SchemaFieldInfo[] {
-  const json = asJsonSchema(schema);
-  const object = json && !json.properties ? unionMembers(json)?.find((member) => member.properties) : json;
+  const object = objectNodeOf(schema);
   if (!object?.properties) {
     return [];
   }
@@ -266,6 +271,31 @@ function jsonOrText(text: string): unknown {
     return JSON.parse(trimmed);
   } catch {
     return text;
+  }
+}
+
+/** This function tells if a JSON value is a value of the type. It reads the items of a list, and not the fields of an object. */
+function isOfType(value: unknown, type: FieldType): boolean {
+  switch (type.kind) {
+    case "string":
+    case "date":
+      return typeof value === "string";
+    case "enum":
+      return typeof value === "string" && type.values?.includes(value) !== false;
+    case "number":
+    case "boolean":
+      return typeof value === type.kind;
+    case "literal":
+      return value === type.literal;
+    case "array":
+      return Array.isArray(value) && value.every((item) => isOfType(item, type.item ?? { kind: "any" }));
+    case "union":
+      return (type.options ?? []).some((option) => isOfType(value, option));
+    case "record":
+    case "object":
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+    default:
+      return true;
   }
 }
 
@@ -336,6 +366,11 @@ export function convertValue(text: string, type: FieldType, label: string): Conv
     }
     case "union": {
       const options = type.options ?? [];
+      // A JSON list is for the member that is a list, when the items are of its type
+      if (text.trimStart().startsWith("[")) {
+        const parsed = jsonOrText(text);
+        if (Array.isArray(parsed) && options.some((option) => option.kind === "array" && isOfType(parsed, option))) return { ok: true, value: parsed };
+      }
       // Zod tries the members in order: a member that takes text takes the text as it is
       for (const option of options) {
         if (option.kind === "string" || option.kind === "date") return { ok: true, value: text };
@@ -409,7 +444,8 @@ export function listedProblem(value: unknown, type: FieldType, label: string): s
 
 /**
  * Add a converted value to a field that already has one. Arrays collect and records merge,
- * so a repeated flag adds to the field. Other fields take the last value.
+ * so a repeated flag adds to the field. A field that takes one value or a list gets a list from
+ * its second value on. Other fields take the last value.
  */
 export function mergeValue(previous: unknown, next: unknown, type: FieldType): unknown {
   if (previous === undefined) {
@@ -417,6 +453,9 @@ export function mergeValue(previous: unknown, next: unknown, type: FieldType): u
   }
   if (type.kind === "array" && Array.isArray(previous) && Array.isArray(next)) {
     return [...previous, ...next];
+  }
+  if (type.kind === "union" && type.options?.some((option) => option.kind === "array")) {
+    return [previous, next].flatMap((value) => (Array.isArray(value) ? (value as unknown[]) : [value]));
   }
   if (
     type.kind === "record" &&
@@ -453,8 +492,10 @@ export interface CommandLike {
   input?: unknown;
   /** The output schema of a procedure of the registry */
   output?: unknown;
-  /** The fields of the input of a description */
+  /** The fields of the input of a description. An empty list tells that the input has no field. */
   fields?: readonly SchemaFieldInfo[];
+  /** The JSON Schema of the input of a description. With it, an empty list of `fields` can also be a schema that gives no list. */
+  inputSchema?: unknown;
   /** The fields of the result of a description */
   resultFields?: readonly SchemaFieldInfo[];
 }
@@ -462,6 +503,19 @@ export interface CommandLike {
 /** This function gives the fields of the input of a command: from its description, or read from its schema. */
 export function fieldsOf(command: CommandLike): SchemaFieldInfo[] {
   return command.fields ? [...command.fields] : extractSchemaFields(command.input);
+}
+
+/**
+ * This function tells if the fields of the input of a command are known, also when there is none.
+ * Then a flag of no field is an error. A schema that is not an object gives no list of fields. An object
+ * that has no field and takes each key gives none either.
+ */
+export function hasFieldList(command: CommandLike): boolean {
+  if (fieldsOf(command).length > 0) return true;
+  const schema = command.input ?? command.inputSchema;
+  if (schema === undefined) return command.fields !== undefined;
+  const object = objectNodeOf(schema);
+  return object?.properties !== undefined && !object.additionalProperties;
 }
 
 /**

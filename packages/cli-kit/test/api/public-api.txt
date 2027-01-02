@@ -225,6 +225,7 @@ export interface CommandLike {
     input?: unknown;
     output?: unknown;
     fields?: readonly SchemaFieldInfo[];
+    inputSchema?: unknown;
     resultFields?: readonly SchemaFieldInfo[];
 }
 
