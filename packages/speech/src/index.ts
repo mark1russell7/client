@@ -22,4 +22,7 @@ export * from "./say-types.js";
 export { createSpeechVoice, DEFAULT_SAY_TIMEOUT_MS, type SayRun, type SpeechVoice, type VoiceHostOptions } from "./say.js";
 export { SAY_DELAY } from "./say-telemetry.js";
 export { findVoiceEngine, VoiceMissingError, VOICE_FOLDER_ENV, type FindVoiceEngineOptions, type VoiceEngineFiles } from "./voices.js";
+export * from "./live-types.js";
+export { createLiveSpeech, type LiveSpeech, type LiveSpeechOptions } from "./live.js";
+export { LIVE_DELAY, LIVE_FAILED, LIVE_OUTCOME } from "./live-telemetry.js";
 export { speechTranscribe, DEFAULT_MODEL } from "./procedures/speech/transcribe.js";

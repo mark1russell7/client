@@ -5,6 +5,7 @@
 
 import type { Transcript, TranscriptSegment } from "./transcript.js";
 
+export { createSentenceCutter, LIVE_SAMPLE_RATE, wavOfSamples, type SentenceCutter, type SentenceEvent, type SentenceOptions } from "./sentence.js";
 export { mergeTracks, transcriptText, type Transcript, type TranscriptSegment } from "./transcript.js";
 
 /** The options of the parser. */
