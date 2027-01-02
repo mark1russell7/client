@@ -179,6 +179,18 @@ describe("the failures and the answers of a pnpm command", () => {
   });
 });
 
+describe("the error document of pnpm outdated", () => {
+  it("is an error of the command in its span and its log record", async () => {
+    useShell({ exitCode: 1, stdout: '{"error":{"code":"ERR_PNPM_OUTDATED_REGISTRY_ERROR","message":"no registry"}}' });
+    const out = (await call(pnpmModule, ["pnpm", "outdated"], {})) as { success: boolean };
+    expect(out.success).toBe(false);
+    const [span] = await pnpmSpans();
+    expect(span?.attributes[CLI_TOOL_ATTRIBUTES.errorType]).toBe("1");
+    expect(span?.status.code).toBe(SpanStatusCode.ERROR);
+    expect((await capture.logRecords()).filter((record) => record.instrumentationScope.name === CLI_TOOL_SCOPE)).toHaveLength(1);
+  });
+});
+
 describe("the metric of the pnpm commands", () => {
   it("counts the commands by operation, by lease and by error: the rate, the errors and the installs with no lease", async () => {
     useShell([{}, {}, { exitCode: 1 }, {}]);

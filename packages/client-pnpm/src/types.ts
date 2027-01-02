@@ -16,8 +16,10 @@ export interface PnpmCommandOutput extends CliToolOutput {}
 
 /** The result of a pnpm command that writes JSON: `data` is its parsed standard output. */
 export interface PnpmJsonOutput extends PnpmCommandOutput {
-  /** The parsed JSON of the standard output. It is absent when the output is not JSON. */
+  /** The JSON document at the end of the standard output. It is absent when there is none, and for an error document of pnpm. */
   data?: unknown;
+  /** The reason that `data` is absent: the error document of pnpm, or a success with no JSON. */
+  dataError?: string;
 }
 
 // =============================================================================

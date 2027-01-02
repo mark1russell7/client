@@ -160,7 +160,56 @@ describe("pnpm.outdated", () => {
   });
 });
 
+describe("the error document of pnpm", () => {
+  // The output of pnpm 12.25.1 for a pnpm-workspace.yaml that is broken, with exit code 1
+  const broken = `{
+  "error": {
+    "code": "ERR_PNPM_INVALID_SETTING",
+    "message": "load configuration: Failed to parse pnpm-workspace.yaml"
+  }
+}
+`;
+
+  it("is a failure of outdated with its text, and no data", async () => {
+    const result = await pnpmOutdated({}, fakeShell({ exitCode: 1, stdout: broken }).ctx);
+    expect(result).toMatchObject({ success: false, exitCode: 1, dataError: "ERR_PNPM_INVALID_SETTING: load configuration: Failed to parse pnpm-workspace.yaml" });
+    expect(result).not.toHaveProperty("data");
+  });
+
+  it("is not a list that has a package with the name error", async () => {
+    const outdated = { error: { current: "7.0.0", latest: "7.0.2", wanted: "7.0.2" } };
+    expect(await pnpmOutdated({}, fakeShell({ exitCode: 1, stdout: JSON.stringify(outdated) }).ctx)).toMatchObject({ success: true, data: outdated });
+  });
+
+  it("is a failure with the real pnpm in a project with a broken workspace file", async () => {
+    const project = mkdtempSync(join(tmpdir(), "pnpm-broken-"));
+    try {
+      writeFileSync(join(project, "package.json"), JSON.stringify({ name: "fixture", version: "1.0.0" }));
+      writeFileSync(join(project, "pnpm-workspace.yaml"), "packages: 5\n");
+      const registry = createRegistry(pnpmModule);
+      const result = await outputValue(await invokePath<PnpmJsonOutput>(["pnpm", "outdated"], { cwd: project, timeout: 60_000 }, { registry }), ["pnpm", "outdated"]);
+      expect(result.success).toBe(false);
+      expect(result.data).toBeUndefined();
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 90_000);
+});
+
 describe("pnpm.update and pnpm.pack", () => {
+  it("pack gives the data after the output of the scripts of the package", async () => {
+    const packed = { name: "app", version: "1.0.0", filename: "app-1.0.0.tgz", files: [{ path: "package.json" }] };
+    const script = '$ node build.mjs\n[build] 3 files\n{"done":true}\n{ not json\n';
+    const result = await pnpmPack({}, fakeShell({ exitCode: 0, stdout: `${script}${JSON.stringify(packed, null, 2)}\n` }).ctx);
+    expect(result).toMatchObject({ success: true, data: packed });
+    expect(result).not.toHaveProperty("dataError");
+  });
+
+  it("pack tells that a success has no JSON", async () => {
+    const result = await pnpmPack({}, fakeShell({ exitCode: 0, stdout: "building\n" }).ctx);
+    expect(result).toMatchObject({ success: true, dataError: "The output of pnpm has no JSON document" });
+  });
+
   it("update passes latest, the kind and the packages", async () => {
     const shell = fakeShell();
     await pnpmUpdate({ packages: ["vitest"], latest: true, dev: true, filter: ["app"] }, shell.ctx);

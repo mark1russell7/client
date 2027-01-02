@@ -22,6 +22,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { jobLeaseOf, type ProcedureContext } from "@procedures/client";
 import { defineCliTool, execPathProgram, findInPath, nodeScript, parseJsonDocument, type CliProgram, type CliTool } from "@procedures/shell/cli";
+import { z } from "zod";
 import type { PnpmCommandOutput, PnpmJsonOutput } from "../../types.js";
 
 /**
@@ -178,11 +179,12 @@ export function pnpmOperation(args: readonly string[]): PnpmOperation | undefine
   return (PNPM_OPERATIONS as readonly string[]).includes(word ?? "") ? (word as PnpmOperation) : undefined;
 }
 
-/** The parts of the definition of the pnpm runner for its telemetry. `pnpm outdated` exits with 1 when a package is outdated: that is an answer. */
+/** The parts of the definition of the pnpm runner for its telemetry. `pnpm outdated` exits with 1 when a package is outdated: that is an answer. An error document is none. */
 const PNPM_TELEMETRY = {
   name: "pnpm",
   operation: pnpmOperation,
-  answerExitCode: (exitCode: number, args: readonly string[]): boolean => exitCode === 1 && pnpmOperation(args) === "outdated",
+  answerExitCode: (exitCode: number, args: readonly string[], stdout?: string): boolean =>
+    exitCode === 1 && pnpmOperation(args) === "outdated" && (stdout === undefined || pnpmErrorOf(lastJsonDocument(stdout)) === undefined),
 } as const;
 
 /** The runner of pnpm. It finds pnpm at each command. */
@@ -239,20 +241,54 @@ export async function runPnpm(
   return pnpmTool(options.lease ?? jobLeaseOf(ctx.metadata)).run(args, { cwd: input.cwd, timeout: input.timeout }, { client: ctx.client });
 }
 
-/** The JSON of a pnpm output: a document that starts with "{" or "[". Other output gives undefined. */
-function parsePnpmJson(stdout: string): unknown {
-  const text = stdout.trim();
-  return text.startsWith("{") || text.startsWith("[") ? parseJsonDocument(text) : undefined;
+/**
+ * This function gives the JSON document at the end of a pnpm output. `pnpm pack` first writes the
+ * output of the scripts of the package, so the document starts at the first line with "{" or "["
+ * from which the rest is JSON. Output with no such line gives undefined.
+ */
+function lastJsonDocument(stdout: string): unknown {
+  const text = stdout.trimEnd();
+  for (const { index } of text.matchAll(/^[{[]/gm)) {
+    const data = parseJsonDocument(text.slice(index));
+    if (data !== undefined) return data;
+  }
+  return undefined;
+}
+
+/** The error document of pnpm. A package with the name `error` in a list has no text `code`. */
+const ERROR_DOCUMENT = z.object({ error: z.object({ code: z.string(), message: z.string().optional() }) });
+
+/**
+ * This function gives the text of an error document of pnpm, or undefined for another document.
+ * When a command asks for JSON, pnpm 12 writes its own failure as JSON to the standard output:
+ * `{"error":{"code":"ERR_PNPM_...","message":"..."}}`.
+ */
+function pnpmErrorOf(data: unknown): string | undefined {
+  const read = ERROR_DOCUMENT.safeParse(data);
+  if (!read.success) return undefined;
+  const { code, message } = read.data.error;
+  return message === undefined ? code : `${code}: ${message}`;
 }
 
 /**
- * This function runs `pnpm <args>` for a command that writes JSON, and gives `data`: the parsed
- * standard output. Output that is not JSON gives no `data`. It does not throw.
+ * This function runs `pnpm <args>` for a command that writes JSON, and gives `data`: the JSON
+ * document at the end of the standard output. It does not throw.
+ *
+ * An error document of pnpm is no `data`: the result is a failure, and `dataError` has the text of
+ * the error. A success with no JSON document also has a `dataError`, so the loss of the data shows.
  */
 export async function runPnpmJson(
   args: string[],
   input: { cwd?: string | undefined; timeout?: number | undefined },
   ctx: ProcedureContext
 ): Promise<PnpmJsonOutput> {
-  return pnpm.runJson(args, { cwd: input.cwd, timeout: input.timeout }, ctx, parsePnpmJson);
+  let error: string | undefined;
+  const result = await pnpm.runJson(args, { cwd: input.cwd, timeout: input.timeout }, ctx, (stdout) => {
+    const data = lastJsonDocument(stdout);
+    error = pnpmErrorOf(data);
+    return error === undefined ? data : undefined;
+  });
+  if (error !== undefined) return { ...result, success: false, dataError: error };
+  if (result.success && result.data === undefined) return { ...result, dataError: "The output of pnpm has no JSON document" };
+  return result;
 }

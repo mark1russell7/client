@@ -393,7 +393,9 @@ console.log(`Platform: ${store.platform}`);
 - A package, a script, a program and a path must have text. Without this rule, `pnpm add` with an empty name has no end.
 - The commands have no time limit of their own. Give `timeout` for a command that must end.
 - `pnpm.exec` puts `--` before the program. pnpm reads no option after it, and no shell reads the arguments.
-- `pnpm.outdated` gives `success: true` for exit code 1 when the output is JSON and nothing stopped pnpm. pnpm exits with 1 when a package is outdated.
+- `pnpm.outdated` gives `success: true` for exit code 1 when the output is a list and nothing stopped pnpm. pnpm exits with 1 when a package is outdated.
+- pnpm 12 writes its own failure as a JSON error document. The result then has `success: false`, no `data`, and the text of the error in `dataError`.
+- `data` is the JSON document at the end of the output, so a script of `pnpm.pack` can write text before it. A success with no JSON has a `dataError`.
 - `pnpm.pack` runs the `prepack`, `prepare` and `postpack` scripts of the package. With `dryRun`, pnpm writes no tarball.
 
 ```typescript
