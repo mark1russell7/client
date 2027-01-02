@@ -3,7 +3,8 @@
  * with `refs/pull/<n>/head`, so no test uses the network.
  */
 
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
@@ -11,6 +12,7 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { call, git, useRepos } from "../test/repos.js";
 import { badTarget, cacheDir, conflictedPaths, conflictNext, fetchCache, MERGE_PROBE_ATTRIBUTES, MERGE_PROBE_SCOPE, NO_PROMPT_ENV, pathsText, probeMerge, pullRef, reasonOf, type ProbeRun } from "./merge-probe.js";
+import { GIT_STEP_ATTRIBUTES, GIT_STEP_DURATION } from "./step-duration.js";
 
 const repos = useRepos();
 const heads: Record<number, string> = {};
@@ -63,6 +65,7 @@ describe("probeMerge", () => {
 
   it("borrows the objects of a local clone", async () => {
     const seen: (string | undefined)[] = [];
+    const own = join(cacheDir(cached().cache, target(7)), "objects");
     const objects = join(repos.repo, ".git", "objects");
     const run: ProbeRun = async (_cmd, args, options) => {
       seen.push(options?.env?.["GIT_ALTERNATE_OBJECT_DIRECTORIES"]);
@@ -70,7 +73,7 @@ describe("probeMerge", () => {
       return { code: 0, stdout: "", stderr: args.join(" ") };
     };
     await probeMerge(target(7), { ...cached(), objects }, run);
-    expect(seen).toEqual([undefined, objects, objects]);
+    expect(seen).toEqual([undefined, objects, `${own}:${objects}`]);
     // The fetch brings no object into the cache, because the clone has them all
     expect(await fetchCache(target(7), [7], { ...cached(), objects })).toHaveProperty("dir");
     expect(git(cacheDir(cached().cache, target(7)), "count-objects").startsWith("0 objects")).toBe(true);
@@ -81,6 +84,64 @@ describe("probeMerge", () => {
     const missing = await probeMerge({ ...target(7), head: "0123456789abcdef0123456789abcdef01234567" }, cached());
     expect(missing).toMatchObject({ outcome: "failed", why: expect.stringMatching(/^git merge-tree: /) });
     expect(await probeMerge(target(7), { ...cached(), url: join(repos.base, "none") })).toMatchObject({ outcome: "failed", why: expect.stringMatching(/^git fetch: fatal: /) });
+  });
+
+  it("tests the branches with the names that GitHub permits, also a base below the name of a base that is gone", async () => {
+    for (const base of ["rel", "fix-#1+2@x,y", "größe"]) git(repos.repo, "push", "-q", "origin", `main:refs/heads/${base}`);
+    for (const base of ["rel", "fix-#1+2@x,y", "größe"]) expect([base, await probeMerge({ ...target(7), repo: ".github", base }, cached())]).toEqual([base, { outcome: "conflict", paths: ["a.txt"] }]);
+    git(repos.repo, "push", "-q", "origin", ":refs/heads/rel", "main:refs/heads/rel/1");
+    expect(await probeMerge({ ...target(7), repo: ".github", base: "rel/1" }, cached())).toEqual({ outcome: "conflict", paths: ["a.txt"] });
+    const good = { owner: "o", repo: "r", n: 1, base: "main", head: "a".repeat(40) };
+    for (const base of ["", "@", "a b", "a:b", "a*", "a?", "a[b", "a~1", "a^", "a\\b", "a@{1}", "a//b", "/a", ".a", "a/.b", "a.", "a.lock/b", "a\u0007"]) expect([base, badTarget({ ...good, base })]).toEqual([base, expect.stringContaining("is not plain")]);
+  });
+
+  it("names a conflicting path with its own characters, also a quote, a tab and a line end", async () => {
+    const path = 'q "é"\t\n.txt';
+    commit("pr7", path, "on the branch\n");
+    heads[7] = commit("pr7", "z.txt", "new\n");
+    commit("main", path, "on main\n");
+    git(repos.repo, "push", "-q", "origin", "main", "pr7:refs/pull/7/head");
+    expect(await probeMerge(target(7), cached())).toEqual({ outcome: "conflict", paths: ["a.txt", path] });
+  });
+
+  it("makes the cache in an empty folder, for example after an init that something stopped", async () => {
+    mkdirSync(cacheDir(cached().cache, target(8)), { recursive: true });
+    expect(await probeMerge(target(8), cached())).toEqual({ outcome: "clean" });
+  });
+
+  it("leaves no object of a merge in the cache, and no temporary folder", async () => {
+    const count = (): string => git(cacheDir(cached().cache, target(7)), "count-objects", "-v");
+    const folders = (): string[] => readdirSync(tmpdir()).filter((name) => name.startsWith("git-merge-probe-"));
+    const before = folders();
+    await fetchCache(target(7), [7, 8], cached());
+    const fetched = count();
+    await probeMerge(target(7), cached());
+    await probeMerge(target(8), cached());
+    expect(count()).toBe(fetched);
+    expect(folders()).toEqual(before);
+  });
+
+  it("tells the new head of a pull request that moved", async () => {
+    const old = target(7);
+    const now = commit("pr7", "z.txt", "one more commit\n");
+    git(repos.repo, "push", "-q", "origin", "pr7:refs/pull/7/head");
+    expect(await probeMerge(old, cached())).toEqual({ outcome: "conflict", paths: ["a.txt"], movedTo: now });
+    expect(await probeMerge({ ...old, head: now.toUpperCase() }, cached())).toEqual({ outcome: "conflict", paths: ["a.txt"] });
+  });
+
+  it("starts no maintenance in the cache, and uses the time limits and the signal of the caller", async () => {
+    const calls: (readonly [string, number | undefined, boolean])[] = [];
+    const stop = new AbortController();
+    const run: ProbeRun = async (_cmd, args, options) => {
+      calls.push([args.join(" "), options?.timeoutMs, options?.signal === stop.signal]);
+      return { code: 0, stdout: "", stderr: "" };
+    };
+    await probeMerge(target(7), { ...cached(), exists: () => false, fetchMs: 7, gitMs: 5, signal: stop.signal }, run);
+    await probeMerge(target(7), cached(), run);
+    expect(calls.map(([, limit, signal]) => [limit, signal])).toEqual([[5, true], [7, true], [5, true], [30_000, false], [120_000, false], [30_000, false]]);
+    expect(calls[1]?.[0]).toMatch(/^-c maintenance\.auto=false -c gc\.auto=0 -c fetch\.writeCommitGraph=false /);
+    stop.abort();
+    expect(await probeMerge(target(7), { ...cached(), signal: stop.signal })).toMatchObject({ outcome: "failed" });
   });
 
   it("refuses a target that is not plain for argv, with no git", async () => {
@@ -111,7 +172,7 @@ describe("probeMerge", () => {
     };
     expect(await fetchCache(target(7), [7, 8], { ...cached(), exists: () => false }, run)).toEqual({ why: "git init: did not end" });
     expect(await fetchCache(target(7), [7, 8], { cache: "c", exists: () => true }, run)).toEqual({ why: "git fetch: did not end" });
-    expect(calls[1]?.slice(-4)).toEqual(["https://github.com/o/r.git", "+refs/heads/main:refs/remotes/origin/main", `+refs/pull/7/head:${pullRef(7)}`, `+refs/pull/8/head:${pullRef(8)}`]);
+    expect(calls[1]?.slice(-4)).toEqual(["https://github.com/o/r.git", expect.stringMatching(/^\+refs\/heads\/main:refs\/remotes\/base\/[0-9a-f]{64}$/), `+refs/pull/7/head:${pullRef(7)}`, `+refs/pull/8/head:${pullRef(8)}`]);
   });
 });
 
@@ -164,13 +225,19 @@ describe("the span of a merge test", () => {
   });
 
   it("has the step of git as the error of a failed test", async () => {
+    await probeMerge(target(7), cached(), () => Promise.reject(new Error("no git")));
     await probeMerge(target(7), { ...cached(), url: join(repos.base, "none") });
     await probeMerge({ ...target(7), head: "x" }, cached());
     const spans = (await capture.spans()).filter((each) => each.instrumentationScope.name === MERGE_PROBE_SCOPE);
     expect(spans.map((span) => [span.attributes[MERGE_PROBE_ATTRIBUTES.errorType], span.status])).toEqual([
+      ["init", { code: SpanStatusCode.ERROR }],
       ["fetch", { code: SpanStatusCode.ERROR }],
       ["target", { code: SpanStatusCode.ERROR }],
     ]);
+    const points = (await capture.metricPoints()).filter((point) => point.name === GIT_STEP_DURATION);
+    expect(points.map((point) => point.attributes)).toEqual(
+      ["init", "fetch", "target"].map((step) => ({ [GIT_STEP_ATTRIBUTES.step]: "git.merge_probe", [GIT_STEP_ATTRIBUTES.outcome]: "failed", [GIT_STEP_ATTRIBUTES.errorType]: step })),
+    );
   });
 });
 
