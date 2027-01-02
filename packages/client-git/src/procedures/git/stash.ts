@@ -205,8 +205,8 @@ export async function gitStashExport(input: GitStashExportInput, ctx: GitContext
     // Get the stash as a patch
     const patch = await git(["stash", "show", "-p", gitArg("ref", ref)], run);
 
-    // Get metadata
-    const metadata = (await git(["stash", "list", "-1", "--format=%H%x00%gs", ref], run)).trim();
+    // The hash and the message of this entry. `git stash list` with a ref also walks from the newest stash, and gives that one
+    const metadata = (await git(["log", "-g", "-1", "--format=%H%x00%gs", gitArg("ref", ref), "--"], run)).trim();
     const metaParts = metadata.split("\0");
     const hash = metaParts[0] || "";
     const message = metaParts[1] || "";
