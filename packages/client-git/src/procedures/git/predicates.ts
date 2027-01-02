@@ -67,7 +67,8 @@ export async function gitHasUntrackedFiles(input: GitPredicateInput, ctx: GitCon
 }
 
 /**
- * Check if there are local commits that haven't been pushed
+ * Check if there are local commits that haven't been pushed. With an upstream, these are the commits that the upstream does not
+ * have. With no upstream, these are the commits that no remote-tracking branch has.
  */
 export async function gitHasLocalCommits(input: GitPredicateInput, ctx: GitContext = {}): Promise<GitPredicateOutput> {
   // Get the upstream tracking branch
@@ -77,9 +78,9 @@ export async function gitHasLocalCommits(input: GitPredicateInput, ctx: GitConte
     const count = await gitOrNull(["rev-list", "--count", `${upstream}..HEAD`], input.cwd, ctx);
     if (count !== null) return { value: parseInt(count, 10) > 0 };
   }
-  // No upstream or error - HEAD exists but no upstream: treat as having local commits
-  const head = await gitOrNull(["rev-parse", "HEAD"], input.cwd, ctx);
-  return { value: head !== null };
+  // No upstream: one commit that no remote has is enough. A repository with no remote has only local commits
+  const local = await gitOrNull(["rev-list", "--max-count=1", "HEAD", "--not", "--remotes"], input.cwd, ctx);
+  return { value: local !== null && local !== "" };
 }
 
 /**

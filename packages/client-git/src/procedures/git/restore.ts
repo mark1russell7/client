@@ -21,7 +21,8 @@ export async function gitRestore(input: GitRestoreInput, ctx: GitContext = {}): 
   if (worktree) args.push("--worktree");
   // After "--", a path that starts with "-" stays a path
   args.push("--", ...paths);
-  await git(args, { cwd, signal: ctx.signal });
+  // Each path is the name of a file or a folder. As a pattern, page-[id].ts also names page-i.ts, and its changes are then lost
+  await git(args, { cwd, signal: ctx.signal, env: { GIT_LITERAL_PATHSPECS: "1" } });
 
   return { restored: paths };
 }

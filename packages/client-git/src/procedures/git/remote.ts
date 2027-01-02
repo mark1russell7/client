@@ -6,7 +6,7 @@
  */
 
 import { gitArg } from "./args.js";
-import { git, GitError, type GitContext } from "./run.js";
+import { git, gitAnswerCode, gitFailure, gitTry, zFields, type GitContext, type GitRunOptions } from "./run.js";
 import { remoteUrlUnderGitLimits } from "./limits.js";
 import { remoteUrlInGitRoot } from "./root.js";
 import type { GitRemoteInput, GitRemoteOutput, GitRemoteSetInput } from "../../types.js";
@@ -18,18 +18,34 @@ export async function gitRemote(input: GitRemoteInput, ctx: GitContext = {}): Pr
   return { name, url };
 }
 
-/** This function sets the URL of a remote, and adds the remote when it is missing. */
+/** This function gives the push URLs that the configuration holds for a remote. With none, a push goes to the URL of the remote. */
+async function pushUrlsOf(key: string, run: GitRunOptions): Promise<string[]> {
+  const args = ["config", "--null", "--get-all", key];
+  const result = await gitTry(args, { ...run, isAnswer: ({ exitCode }) => exitCode === 1 });
+  if (!result.success && gitAnswerCode(result) !== 1) throw gitFailure(args, result);
+  return zFields(result.stdout);
+}
+
+/**
+ * This function sets the URL of a remote, and adds the remote when it is missing. A push URL of the remote stays, and the
+ * result names it, because a push goes to it and not to the new URL. `pushUrl` replaces the push URLs, and null removes them.
+ */
 export async function gitRemoteSet(input: GitRemoteSetInput, ctx: GitContext = {}): Promise<GitRemoteOutput> {
-  const { name, url, cwd } = input;
+  const { url, pushUrl, cwd } = input;
+  const name = gitArg("name", input.name);
   const run = { cwd, signal: ctx.signal };
   // Under a root, a URL that starts a remote helper is refused
-  remoteUrlUnderGitLimits(remoteUrlInGitRoot(url));
-  try {
-    await git(["remote", "set-url", gitArg("name", name), gitArg("url", url)], run);
-  } catch (error) {
-    // The remote is missing: add it
-    if (!(error instanceof GitError)) throw error;
-    await git(["remote", "add", gitArg("name", name), gitArg("url", url)], run);
+  for (const address of [url, pushUrl]) if (address != null) remoteUrlUnderGitLimits(remoteUrlInGitRoot(gitArg("url", address)));
+  // The list of the remotes decides: a failure of set-url has other causes too, for example a remote with two URLs
+  const known = (await git(["remote"], run)).split("\n").includes(name);
+  await git(["remote", known ? "set-url" : "add", name, url], run);
+
+  const key = `remote.${name}.pushurl`;
+  if (pushUrl != null) await git(["config", "--replace-all", key, pushUrl], run);
+  let pushUrls = known ? await pushUrlsOf(key, run) : pushUrl == null ? [] : [pushUrl];
+  if (pushUrl === null && pushUrls.length > 0) {
+    await git(["config", "--unset-all", key], run);
+    pushUrls = [];
   }
-  return { name, url };
+  return { name, url, ...(pushUrls.length > 0 && { pushUrls }) };
 }

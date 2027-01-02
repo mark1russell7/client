@@ -20,5 +20,7 @@ export async function gitRevParse(input: GitRevParseInput, ctx: GitContext = {})
   args.push(gitArg("ref", ref));
 
   const value = (await git(args, { cwd: input.cwd, signal: ctx.signal })).trim();
+  // Git gives an empty line for the short name of a hash, a tree or HEAD~1
+  if (value === "") throw new Error(`git.revParse: ${ref} has no short name, because it is no branch, tag or other ref`);
   return { ref, value };
 }

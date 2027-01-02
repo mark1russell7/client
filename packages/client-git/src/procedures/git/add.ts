@@ -22,7 +22,7 @@ export async function gitAdd(input: GitAddInput, ctx: GitContext = {}): Promise<
     await git(["add", "."], run);
   }
 
-  // Get list of staged files (with -z, a path with a space or a quote stays exact)
+  // All the staged files, also the files that were staged before (with -z, a path with a space or a quote stays exact)
   const staged = (await git(["diff", "--cached", "--name-only", "-z"], run)).split("\0").filter(Boolean);
 
   return { staged };

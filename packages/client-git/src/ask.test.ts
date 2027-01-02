@@ -78,8 +78,9 @@ describe("isGitAnswer", () => {
 
 describe("the predicates", () => {
   it("give no failed span for a branch with no upstream and for a folder that is no checkout", async () => {
+    // The remote has each commit of the new branch, so none of them is only local
     git(repos.repo, "checkout", "-q", "-b", "alone");
-    expect(await call<GitPredicateOutput>(["git", "hasLocalCommits"], { cwd: repos.repo })).toEqual({ value: true });
+    expect(await call<GitPredicateOutput>(["git", "hasLocalCommits"], { cwd: repos.repo })).toEqual({ value: false });
     expect(await call<GitPredicateOutput>(["git", "hasLocalCommits"], { cwd: repos.base })).toEqual({ value: false });
     expect(await call<GitPredicateOutput>(["git", "hasChanges"], { cwd: repos.base })).toEqual({ value: false });
     expect(await statuses()).toEqual(Array.from({ length: 5 }, () => SpanStatusCode.UNSET));

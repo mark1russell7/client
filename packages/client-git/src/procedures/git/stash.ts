@@ -6,7 +6,8 @@
  */
 
 import { gitArg } from "./args.js";
-import { git, GitError, type GitContext } from "./run.js";
+import { conflictedFiles } from "./refs.js";
+import { git, GitError, type GitContext, type GitRunOptions } from "./run.js";
 import type {
   GitStashListInput,
   GitStashListOutput,
@@ -26,12 +27,19 @@ import type {
 } from "../../types.js";
 
 /**
- * True when git stopped on a merge conflict. Git writes "CONFLICT (content): ..." to stdout,
- * so the message alone (which has stderr) does not show it. (Before, the procedures examined
- * only the message, and never reported a conflict.)
+ * True when the command stopped on a conflict of the stash: the index has files with conflicts, and it had none before. The
+ * words of git do not tell it, because a file name can hold the word "conflict" and the language of git can be another one.
  */
-function isConflict(error: unknown): boolean {
-  return error instanceof GitError && /conflict/i.test(`${error.stdout}\n${error.stderr}`);
+async function isConflict(error: unknown, before: readonly string[], run: GitRunOptions): Promise<boolean> {
+  return error instanceof GitError && before.length === 0 && (await conflictedFiles(run)).length > 0;
+}
+
+/** The files with conflicts before the command. Outside a repository there are none, and the command itself gives the error. */
+async function conflictsBefore(run: GitRunOptions): Promise<readonly string[]> {
+  return conflictedFiles(run).catch((error: unknown) => {
+    failure(error);
+    return [];
+  });
 }
 
 /** The message of a git failure. An abort is not a git failure: it throws again. */
@@ -132,15 +140,16 @@ export async function gitStashPush(input: GitStashPushInput, ctx: GitContext = {
  * Pop stash (apply and remove)
  */
 export async function gitStashPop(input: GitStashPopInput, ctx: GitContext = {}): Promise<GitStashPopOutput> {
-  const cwd = input.cwd || process.cwd();
+  const run = { cwd: input.cwd || process.cwd(), signal: ctx.signal };
   const ref = stashRef(input.index);
+  const before = await conflictsBefore(run);
 
   try {
-    await git(["stash", "pop", gitArg("ref", ref)], { cwd, signal: ctx.signal });
+    await git(["stash", "pop", gitArg("ref", ref)], run);
     return { applied: true, ref, dropped: true };
   } catch (error) {
     // Check if it's a conflict
-    if (isConflict(error)) {
+    if (await isConflict(error, before, run)) {
       return { applied: false, ref, dropped: false, conflict: true };
     }
     failure(error);
@@ -152,14 +161,15 @@ export async function gitStashPop(input: GitStashPopInput, ctx: GitContext = {})
  * Apply stash without removing
  */
 export async function gitStashApply(input: GitStashApplyInput, ctx: GitContext = {}): Promise<GitStashApplyOutput> {
-  const cwd = input.cwd || process.cwd();
+  const run = { cwd: input.cwd || process.cwd(), signal: ctx.signal };
   const ref = stashRef(input.index);
+  const before = await conflictsBefore(run);
 
   try {
-    await git(["stash", "apply", gitArg("ref", ref)], { cwd, signal: ctx.signal });
+    await git(["stash", "apply", gitArg("ref", ref)], run);
     return { applied: true, ref };
   } catch (error) {
-    if (isConflict(error)) {
+    if (await isConflict(error, before, run)) {
       return { applied: false, ref, conflict: true };
     }
     failure(error);
