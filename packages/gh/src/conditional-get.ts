@@ -6,11 +6,15 @@
  * - The floor guard reads `x-ratelimit-remaining` from each answer. Under the floor, the next GET throws before its call.
  * - The client counts the calls of its caller name and writes them as records for a meter.
  *
+ * Each GET has a span and a point of `gh.request.duration`. The counters have the answers 304, the refusals, the holds and the
+ * faults of the store, and a hold or a refusal writes one WARN record for each window.
+ *
  * The caller gives the fetch and the token. This module starts no process and prints nothing.
  * No error text of this module has the token or the body of an answer.
  */
 
 import { iso } from "./iso.js";
+import { blockStarted, errorName, heldRequest, notModifiedAnswer, onceForEach, rateRefusal, resourceOf, storeFault, tracedRequest, type LimitSignal } from "./request-signals.js";
 
 /** The headers of a response: the part of the `Headers` class that this module reads. */
 export interface HeaderReader {
@@ -397,10 +401,17 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
   let holds = 0;
   let span = { from: now(), calls: 0, notModified: 0 };
 
+  const host = new URL(options.baseUrl ?? DEFAULT_BASE_URL).host;
+  const newHold = onceForEach();
+  const newRefusal = onceForEach();
+
   const token = async (): Promise<string> => (typeof options.token === "string" ? options.token : await options.token());
 
   const hold = (what: string, b: RateBudget, cost: number): RestFloorError => {
     holds += 1;
+    const limit: LimitSignal = { client: "conditional-get", cause: "floor", resource: resourceOf(b.resource) };
+    heldRequest(limit);
+    if (newHold(b.reset)) blockStarted(limit, b.reset * 1000 - now());
     const record: FloorHold = { at: iso(now()), by, what, remaining: b.remaining, limit: b.limit, reset: iso(b.reset * 1000), floor, cost };
     try {
       options.onHold?.(record);
@@ -428,8 +439,9 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
     const record: CallCountRecord = { from: iso(open.from), at: iso(at), by, calls: open.calls, notModified: open.notModified };
     try {
       await options.sink?.(record);
-    } catch {
+    } catch (e) {
       // A failed count write does not stop a read.
+      storeFault("count", e);
     }
     return record;
   };
@@ -445,21 +457,41 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
     if (options.sink && now() - span.from >= countEveryMs) await write();
   };
 
-  /** This function sends one GET and gives the answer. It throws a `RestGetError` with status 0 when it gets no answer. */
-  const send = async (path: string, opts: GetOptions | undefined, etag: string | undefined): Promise<FetchGetResponse> => {
+  /**
+   * This function sends one GET and gives the answer with its whole text. It throws a `RestGetError` with status 0 when it gets
+   * no answer. The span of the GET has the time of the text too.
+   */
+  const send = async (path: string, opts: GetOptions | undefined, etag: string | undefined): Promise<{ readonly status: number; readonly headers: HeaderReader; readonly text: string }> => {
     const request = conditionalGetRequest({ ...shape, path, query: opts?.query, token: await token(), etag });
     const timeout = AbortSignal.timeout(timeoutMs);
     const signal = opts?.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
-    try {
-      return await fetchGet(request.url, { method: "GET", headers: { ...request.headers }, signal });
-    } catch (e) {
+    let answered = false;
+    const answer = await tracedRequest({ client: "conditional-get", method: "GET", path, host }, async () => {
+      const response = await fetchGet(request.url, { method: "GET", headers: { ...request.headers }, signal });
+      answered = true;
+      return { status: response.status, headers: response.headers, text: await response.text() };
+    }).catch((e: unknown) => {
+      if (answered) throw e;
       throw new RestGetError(`The GET of ${pathName(path)} got no answer: ${(e as { name?: unknown } | null)?.name ?? "error"}.`, 0);
-    }
+    });
+    refusal(answer.status, answer.headers);
+    return answer;
+  };
+
+  /** This function records a refusal for the rate: 429, or 403 with no call left or with a time to wait. */
+  const refusal = (status: number, headers: HeaderReader): void => {
+    const retryAfter = count(headers.get("retry-after"));
+    if (status !== 429 && !(status === 403 && (retryAfter !== null || count(headers.get("x-ratelimit-remaining")) === 0))) return;
+    const resource = resourceOf(headers.get("x-ratelimit-resource"));
+    const reset = count(headers.get("x-ratelimit-reset"));
+    rateRefusal("conditional-get", resource, status);
+    const waitMs = retryAfter !== null ? retryAfter * 1000 : reset === null ? 0 : reset * 1000 - now();
+    if (newRefusal(`${resource} ${String(reset)}`)) blockStarted({ client: "conditional-get", cause: "refusal", resource }, waitMs);
   };
 
   const readBudget = async (signal?: AbortSignal): Promise<RateLimitResources> => {
     const response = await send("rate_limit", signal ? { signal } : undefined, undefined);
-    const text = await response.text();
+    const text = response.text;
     if (response.status !== 200) throw new RestGetError(`The GET of rate_limit got HTTP ${response.status}.`, response.status);
     let resources: RateLimitResources;
     try {
@@ -482,18 +514,21 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       let stored: EtagEntry | undefined;
       try {
         stored = await store.get(key);
-      } catch {
+      } catch (e) {
         stored = undefined;
+        storeFault("get", e);
       }
       const response = await send(path, opts, stored?.etag);
-      const reply = readConditionalReply(response.status, response.headers, await response.text(), stored);
+      const reply = readConditionalReply(response.status, response.headers, response.text, stored);
       note(reply.budget);
       await counted(reply.notModified);
       if (reply.notModified) {
+        notModifiedAnswer("conditional-get", resourceOf(response.headers.get("x-ratelimit-resource")));
         try {
           await store.touch?.(key);
-        } catch {
-          // The entry stays, with its old time.
+        } catch (e) {
+          // The entry stays, with its old time. An entry that another process removed is no fault.
+          if (errorName(e) !== "ENOENT") storeFault("touch", e);
         }
       } else if (reply.status < 200 || reply.status > 299) {
         throw new RestGetError(`The GET of ${pathName(path)} got HTTP ${reply.status}.`, reply.status);
@@ -507,8 +542,9 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       if (reply.etag !== null && !reply.notModified) {
         try {
           await store.set(key, { etag: reply.etag, text: reply.text });
-        } catch {
+        } catch (e) {
           // The next read asks with no ETag.
+          storeFault("set", e);
         }
       }
       return body;
@@ -517,7 +553,7 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       check(path);
       const maxChars = opts?.maxChars ?? TEXT_MAX;
       const response = await send(path, opts, undefined);
-      const text = await response.text();
+      const text = response.text;
       note(rateBudgetOf(response.headers));
       await counted(false);
       if (response.status < 200 || response.status > 299) throw new RestGetError(`The GET of ${pathName(path)} got HTTP ${response.status}.`, response.status);
@@ -535,8 +571,9 @@ export function createConditionalGet(options: ConditionalGetOptions): Conditiona
       const record = await write();
       try {
         await store.flush?.();
-      } catch {
+      } catch (e) {
         // The next flush tries again.
+        storeFault("flush", e);
       }
       return record;
     },

@@ -3,6 +3,8 @@ export * from "./module.js";
 export * from "./types.js";
 // The REST client: conditional requests and the limits of the rate, with no process for each request
 export * from "./rest.js";
+// The names of the metrics and the attributes of the requests of the REST client, the conditional GET client, the meter and the hold
+export { REQUEST_ATTRIBUTES, REQUEST_METRICS } from "./request-signals.js";
 // The billing reads: the usage report of an account and the budgets of an organization
 export * from "./billing.js";
 // The lists of the REST API: all the pages of a list, the login of a token and the repositories of an account

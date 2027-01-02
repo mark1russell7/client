@@ -9,6 +9,8 @@
  *   each minute. A GET costs 1 point, and a POST, a PUT, a PATCH or a DELETE costs 5 points.
  * - A request that changes data waits one second after the request before it.
  * - After a refusal for the rate, the client sends no request until the time that GitHub gives.
+ * - Each request has a span and a point of `gh.request.duration`, each wait for a limit has a span, and each block has a WARN
+ *   record. `REQUEST_METRICS` has the names.
  */
 
 import type { Cancel, Clock } from "@mark1russell7/service/clock";
@@ -16,6 +18,7 @@ import { platformClock, realClock } from "@mark1russell7/service/clock";
 import { keyedLimiter, memoryStore, retryAfterSeconds, type LocalLimiter } from "@mark1russell7/service/limiter";
 import { httpRequest } from "@procedures/http";
 import { header } from "./header.js";
+import { blockStarted, heldRequest, notModifiedAnswer, rateRefusal, resourceOf, SECONDARY, tracedRequest, tracedWait, type LimitSignal } from "./request-signals.js";
 
 /** The methods of a REST request. */
 export type RestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -274,6 +277,7 @@ export function createRestClient(options: RestClientOptions): RestClient {
   );
   const cache = new Map<string, Stored>();
   let blockedUntil = Number.NEGATIVE_INFINITY;
+  let blockedResource = "core";
   let strikes = 0;
   let remaining: number | null = null;
   let sent = 0;
@@ -289,14 +293,18 @@ export function createRestClient(options: RestClientOptions): RestClient {
   };
 
   /** This function waits until the limiter permits a take, or throws when the wait passes the deadline. */
-  const admit = async (limiter: LocalLimiter, units: number, deadline: number, signal: AbortSignal, what: string): Promise<void> => {
+  const admit = async (limiter: LocalLimiter, cause: "points" | "writes", units: number, deadline: number, signal: AbortSignal, what: string): Promise<void> => {
+    const limit: LimitSignal = { client: "rest", cause, resource: SECONDARY };
     for (;;) {
       const decision = limiter.tryTakeSync("token", units);
       if (decision.allowed) return;
       if (decision.cause === "capacity") throw new RangeError(`The request ${what} costs more points than a minute has.`);
       const wait = Math.max(1, retryAfterSeconds(decision.retryAfter)) * 1000;
-      if (clock.now() + wait > deadline) throw new RestRateError(`The request ${what} waits ${wait} ms for the limit of the rate, more than its longest wait.`, wait);
-      await pause(waitClock, wait, signal, what);
+      if (clock.now() + wait > deadline) {
+        heldRequest(limit);
+        throw new RestRateError(`The request ${what} waits ${wait} ms for the limit of the rate, more than its longest wait.`, wait);
+      }
+      await tracedWait(limit, () => clock.now(), () => pause(waitClock, wait, signal, what));
     }
   };
 
@@ -305,11 +313,22 @@ export function createRestClient(options: RestClientOptions): RestClient {
     for (;;) {
       const blocked = Math.ceil(blockedUntil - clock.now());
       if (blocked <= 0) return;
+      const limit: LimitSignal = { client: "rest", cause: "refusal", resource: blockedResource };
       if (clock.now() + blocked > deadline) {
+        heldRequest(limit);
         throw new RestRateError(`GitHub refused a request for the rate. The request ${what} waits ${blocked} ms, more than its longest wait.`, blocked);
       }
-      await pause(waitClock, blocked, signal, what);
+      await tracedWait(limit, () => clock.now(), () => pause(waitClock, blocked, signal, what));
     }
+  };
+
+  /** This function stops the next requests for a time. Many refusals at the same time are one block, so only the first one writes a record. */
+  const block = (waitMs: number, resource: string): void => {
+    const now = clock.now();
+    if (blockedUntil <= now) blockStarted({ client: "rest", cause: "refusal", resource }, waitMs);
+    if (now + waitMs <= blockedUntil) return;
+    blockedUntil = now + waitMs;
+    blockedResource = resource;
   };
 
   const urlOf = (request: RestRequest): string => {
@@ -338,8 +357,8 @@ export function createRestClient(options: RestClientOptions): RestClient {
       if (signal.aborted) throw new Error(`The signal stopped the request ${what}.`);
       const deadline = clock.now() + maxWaitMs;
       await unblocked(deadline, signal, what);
-      if (!read) await admit(writes, 1, deadline, signal, what);
-      await admit(points, read ? GITHUB_POINTS.read : GITHUB_POINTS.write, deadline, signal, what);
+      if (!read) await admit(writes, "writes", 1, deadline, signal, what);
+      await admit(points, "points", read ? GITHUB_POINTS.read : GITHUB_POINTS.write, deadline, signal, what);
       // A refusal for the rate can come during the waits for the limiters, so the client examines the block again.
       await unblocked(deadline, signal, what);
 
@@ -352,22 +371,25 @@ export function createRestClient(options: RestClientOptions): RestClient {
       const stored = read && cacheEntries > 0 ? cache.get(url) : undefined;
       if (stored !== undefined) headers["if-none-match"] = stored.etag;
       sent += 1;
-      const reply = await transport({ method: request.method, url, headers, body }, signal);
+      const reply = await tracedRequest({ client: "rest", method: request.method, path: request.path, host: base.host }, () => transport({ method: request.method, url, headers, body }, signal));
       if (!isCount(reply.status)) throw new Error(`The transport gave the request ${what} a status that is not a number.`);
 
       const left = wholeNumber(header(reply, "x-ratelimit-remaining"));
       if (left !== null) remaining = left;
+      const resource = resourceOf(header(reply, "x-ratelimit-resource"));
       if (isRateRefusal(reply)) {
         rateRefusals += 1;
-        blockedUntil = Math.max(blockedUntil, clock.now() + rateWaitMs(reply, strikes));
+        rateRefusal("rest", resource, reply.status);
+        block(rateWaitMs(reply, strikes), resource);
         strikes += 1;
         return { status: reply.status, body: reply.body ?? null, cached: false };
       }
       strikes = 0;
-      if (left === 0) blockedUntil = Math.max(blockedUntil, clock.now() + rateWaitMs(reply, 0));
+      if (left === 0) block(rateWaitMs(reply, 0), resource);
 
       if (read && reply.status === 304 && stored !== undefined) {
         notModified += 1;
+        notModifiedAnswer("rest", resource);
         cache.delete(url);
         cache.set(url, stored);
         return { status: 200, body: structuredClone(stored.body), cached: true };
