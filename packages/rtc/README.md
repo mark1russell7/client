@@ -45,6 +45,7 @@ A connection that loses its path does not find a new path alone, for example aft
 - In the state `disconnected`, a side waits for `DISCONNECTED_WAIT` first. A short loss of packets thus causes no restart.
 - In the state `failed`, the impolite side restarts at once.
 - The polite side waits for `POLITE_RESTART_WAIT` more. Thus the two sides do not restart at the same time.
+- When the offer of a restart is lost, the next restart makes a new offer in its place.
 - With no path after a restart, the next restart comes after the waits of `RESTART_WAITS`. The last wait repeats while the member is in the call.
 
 ## The relay

@@ -259,6 +259,18 @@ export function startCall(options: CallOptions): Call {
     send(link.member.peer, { kind: "description", description: { type: local.type, sdp: local.sdp } });
   };
 
+  /** This function makes an offer and sends it. In the state `have-local-offer`, it takes the place of the open offer. */
+  const offer = (link: Link): void =>
+    step(link, async () => {
+      link.negotiation = offerStarted(link.negotiation);
+      try {
+        await link.pc.setLocalDescription();
+        sendLocal(link);
+      } finally {
+        link.negotiation = offerEnded(link.negotiation);
+      }
+    });
+
   /** This function does the decision about a restart. */
   const restart = (link: Link, { state: next, decision }: RestartStep): void => {
     link.restart = next;
@@ -271,20 +283,11 @@ export function startCall(options: CallOptions): Call {
       restart(link, restartDue(link.restart, link.polite));
     });
     // The browser then gives the event `negotiationneeded`, and the offer goes to the member as each other offer.
-    if (decision.action === "restart") link.pc.restartIce?.();
+    if (decision.action !== "restart" || link.pc.restartIce === undefined) return;
+    link.pc.restartIce();
+    // With an open offer, the browser gives no event. That offer or its answer is lost, when the relay has each signal of this side.
+    if (link.pc.signalingState === "have-local-offer" && link.unsent === 0) offer(link);
   };
-
-  /** This function makes an offer and sends it. In the state `have-local-offer`, it takes the place of the open offer. */
-  const offer = (link: Link): void =>
-    step(link, async () => {
-      link.negotiation = offerStarted(link.negotiation);
-      try {
-        await link.pc.setLocalDescription();
-        sendLocal(link);
-      } finally {
-        link.negotiation = offerEnded(link.negotiation);
-      }
-    });
 
   /** This function starts the wait of a connection in the state `new`. At its end, a lost offer or a lost answer gets a new offer. */
   const watchNew = (link: Link): void => {

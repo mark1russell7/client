@@ -50,7 +50,11 @@ export class FakeConnection implements ConnectionLike {
       this.negotiated();
       this.#offerAgain();
     } else {
-      if (this.#newIce) this.#ice += 1;
+      // An offer with a new ICE name ends the need for a restart.
+      if (this.#newIce) {
+        this.#ice += 1;
+        this.#restartNeeded = false;
+      }
       this.#newIce = false;
       this.localDescription = { type: "offer", sdp: `offer-${++this.#offers}-from-${this.owner} ${this.localIce}` };
       this.signalingState = "have-local-offer";
