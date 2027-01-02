@@ -7,8 +7,11 @@
  * A part that the compiler does not know agrees with each schema.
  */
 
+import { isOk } from "@mark1russell7/optional";
+import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
 import { isPlainObject } from "@procedures/client/browser";
 import { childPointer, type IRNode, type Pointer } from "./ir.js";
+import { isCostlyPattern } from "./pattern-cost.js";
 
 /** A partial value: what the compiler knows of a value before the run. */
 export type Shape =
@@ -58,6 +61,8 @@ export interface SchemaIssue {
   /** The path in the input: `filter.status` or `items[2]`. */
   readonly path: string;
   readonly message: string;
+  /** True: a pattern refuses the value. The schema of the procedure can accept it, because a JSON Schema has no flags. */
+  readonly inexact?: boolean;
 }
 
 type Schema = boolean | Record<string, unknown>;
@@ -134,25 +139,85 @@ function typeMatches(actual: string, expected: unknown, value: unknown): boolean
   return types.some((type) => type === actual || (type === "integer" && actual === "number" && Number.isInteger(value)) || (type === "number" && actual === "integer"));
 }
 
+/** A rule of a schema that the check did not apply. A verdict with such a rule is not complete. */
+export interface SchemaProblem {
+  /** The keyword of the rule, for example `$ref`. An empty text is the limit of the whole check. */
+  readonly keyword: string;
+  readonly message: string;
+}
+
+/** The result of `examineShape()`. */
+export interface ShapeReport {
+  /** The definite problems of the value. */
+  readonly issues: SchemaIssue[];
+  /** The rules that the check did not apply. */
+  readonly problems: SchemaProblem[];
+}
+
+/** The options of `examineShape()`. */
+export interface ShapeOptions {
+  /** True: the schema comes from a caller. The check then does not run a pattern that can take long on its text. */
+  readonly untrustedSchema?: boolean | undefined;
+}
+
+/** The deepest nesting of schemas that the check goes into: a deeper one is a problem and no stack overflow. */
+const MAX_DEPTH = 500;
+/** The largest count of steps: one schema on one value is a step. */
+const MAX_STEPS = 2_000_000;
+
+/** The keywords that apply more schemas to the same value. Only these can repeat the same work. */
+const SAME_VALUE = ["$ref", "allOf", "anyOf", "oneOf"];
+
+type Verdict = { readonly ok: boolean; readonly issues: readonly SchemaIssue[] };
+
 class Validator {
   private readonly root: Schema;
+  private readonly untrusted: boolean;
 
-  readonly issues: SchemaIssue[] = [];
+  /** The problems of the value. A failed branch has a set of its own, and the check forgets it. */
+  issues = new Set<SchemaIssue>();
+  readonly problems = new Map<string, SchemaProblem>();
   private depth = 0;
+  private steps = 0;
+  /** The verdicts of the schemas that apply more schemas: `undefined` while the check is in the schema. */
+  private readonly verdicts = new Map<object, Map<Shape, Verdict | undefined>>();
+  private readonly expanded = new Map<Shape, Shape>();
+  /** The checkers of the home for the rules of one text or one number. */
+  private readonly rules = new Map<string, SchemaChecker | undefined>();
 
-  constructor(root: Schema) {
+  constructor(root: Schema, options: ShapeOptions) {
     this.root = root;
+    this.untrusted = options.untrustedSchema === true;
   }
 
-  private issue(shape: Shape, path: readonly (string | number)[], message: string): void {
-    this.issues.push({ pointer: shape.pointer, path: pathText(path), message });
+  private issue(shape: Shape, path: readonly (string | number)[], message: string, inexact = false): false {
+    this.issues.add({ pointer: shape.pointer, path: pathText(path), message, ...(inexact ? { inexact } : {}) });
+    return false;
+  }
+
+  private problem(keyword: string, message: string): void {
+    this.problems.set(`${keyword} ${message}`, { keyword, message });
+  }
+
+  /** True when the check can do more steps. After the last one, each rest agrees, and the report has a problem. */
+  private spend(steps: number): boolean {
+    this.steps += steps;
+    if (this.steps <= MAX_STEPS) return true;
+    this.problem("", `the check stopped after ${MAX_STEPS} steps`);
+    return false;
   }
 
   private resolve(ref: string): Schema | undefined {
     if (!ref.startsWith("#")) return undefined;
+    let pointer = ref.slice(1);
+    try {
+      pointer = decodeURIComponent(pointer);
+    } catch {
+      // A bad escape stays as it is, so the pointer finds a key with this text or nothing
+    }
     let current: unknown = this.root;
-    for (const part of ref.slice(1).split("/").filter((segment) => segment !== "")) {
-      const key = decodeURIComponent(part).replace(/~1/g, "/").replace(/~0/g, "~");
+    for (const part of pointer.split("/").filter((segment) => segment !== "")) {
+      const key = part.replace(/~1/g, "/").replace(/~0/g, "~");
       if (current === null || typeof current !== "object" || !Object.hasOwn(current, key)) return undefined;
       current = (current as Record<string, unknown>)[key];
     }
@@ -162,161 +227,243 @@ class Validator {
   /** True when the shape agrees with the schema (no definite problem). The problems go to `issues`. */
   validate(shape: Shape, schema: Schema | undefined, path: readonly (string | number)[]): boolean {
     if (schema === undefined || schema === true) return true;
-    if (schema === false) {
-      if (shape.kind === "unknown") return true;
-      this.issue(shape, path, "no value is valid here");
-      return false;
-    }
+    if (schema === false) return shape.kind === "unknown" || this.issue(shape, path, "no value is valid here");
     if (shape.kind === "unknown") return true;
-    if (this.depth > 50) return true;
+    if (!isPlainObject(schema) || !this.spend(1)) return true;
+    if (this.depth >= MAX_DEPTH) {
+      this.problem("", `the check stopped at ${MAX_DEPTH} levels of schemas`);
+      return true;
+    }
     this.depth++;
     try {
-      return this.validateObject(shape, schema, path);
+      return SAME_VALUE.some((keyword) => schema[keyword] !== undefined) ? this.remembered(shape, schema, path) : this.validateObject(shape, schema, path);
     } finally {
       this.depth--;
     }
   }
 
-  private branches(shape: Shape, schemas: unknown, path: readonly (string | number)[]): boolean {
-    if (!Array.isArray(schemas)) return true;
-    for (const branch of schemas) {
-      const probe = new Validator(this.root);
-      if (probe.validate(shape, branch as Schema, path)) return true;
+  /** The verdict of a schema that applies more schemas. The check does the work one time for a schema and a value. */
+  private remembered(shape: Shape, schema: Record<string, unknown>, path: readonly (string | number)[]): boolean {
+    let verdicts = this.verdicts.get(schema);
+    if (!verdicts) this.verdicts.set(schema, (verdicts = new Map()));
+    if (verdicts.has(shape)) {
+      const known = verdicts.get(shape);
+      if (!known) this.problem("$ref", "the schema refers to itself with no step into the value");
+      for (const issue of known?.issues ?? []) this.issues.add(issue);
+      return known?.ok ?? true;
     }
-    return false;
+    verdicts.set(shape, undefined);
+    const outer = this.issues;
+    this.issues = new Set();
+    const ok = this.validateObject(shape, schema, path);
+    const issues = [...this.issues];
+    this.issues = outer;
+    for (const issue of issues) outer.add(issue);
+    verdicts.set(shape, { ok, issues });
+    return ok;
+  }
+
+  /** The result of a list of forms: one agrees, or none agrees. `inexact` tells that only an inexact rule refused a form. */
+  private branches(shape: Shape, schemas: unknown, path: readonly (string | number)[]): "one" | "none" | "inexact" {
+    if (!Array.isArray(schemas)) return "one";
+    const outer = this.issues;
+    let result: "none" | "inexact" = "none";
+    try {
+      for (const branch of schemas) {
+        this.issues = new Set();
+        if (this.validate(shape, branch as Schema, path)) return "one";
+        if ([...this.issues].every((issue) => issue.inexact)) result = "inexact";
+      }
+    } finally {
+      this.issues = outer;
+    }
+    return result;
   }
 
   private validateObject(shape: Shape, schema: Record<string, unknown>, path: readonly (string | number)[]): boolean {
-    const before = this.issues.length;
+    let ok = true;
     const ref = schema["$ref"];
     if (typeof ref === "string") {
       const target = this.resolve(ref);
-      if (target !== undefined) this.validate(shape, target, path);
+      if (target === undefined) this.problem("$ref", `no schema is at ${ref}`);
+      else ok = this.validate(shape, target, path) && ok;
     }
-    if (Array.isArray(schema["allOf"])) for (const part of schema["allOf"]) this.validate(shape, part as Schema, path);
+    if (Array.isArray(schema["allOf"])) for (const part of schema["allOf"]) ok = this.validate(shape, part as Schema, path) && ok;
     for (const key of ["anyOf", "oneOf"]) {
-      if (schema[key] !== undefined && !this.branches(shape, schema[key], path)) {
-        this.issue(shape, path, "the value agrees with none of the allowed forms");
-      }
+      if (schema[key] === undefined) continue;
+      const result = this.branches(shape, schema[key], path);
+      if (result !== "one") ok = this.issue(shape, path, "the value agrees with none of the allowed forms", result === "inexact");
     }
 
     const actual = typeOfShape(shape);
     const value = shape.kind === "known" ? shape.value : undefined;
-    if (actual === undefined) return this.issues.length === before;
+    if (actual === undefined) return ok;
     if (schema["type"] !== undefined && !typeMatches(actual, schema["type"], value)) {
       const expected = Array.isArray(schema["type"]) ? schema["type"].join(" or ") : String(schema["type"]);
-      this.issue(shape, path, `expected ${expected}, got ${actual}`);
-      return false;
+      return this.issue(shape, path, `expected ${expected}, got ${actual}`);
     }
+    const options = Array.isArray(schema["enum"]) ? (schema["enum"] as unknown[]) : undefined;
+    if (options && !this.spend(options.length)) return ok;
     if (shape.kind === "known" && actual !== "object" && actual !== "array") {
-      if (Array.isArray(schema["enum"]) && !schema["enum"].some((option) => deepEqual(option, value))) {
-        this.issue(shape, path, `expected one of ${schema["enum"].map((option) => JSON.stringify(option)).join(", ")}`);
+      if (options && !options.some((option) => deepEqual(option, value))) {
+        ok = this.issue(shape, path, `expected one of ${options.map((option) => JSON.stringify(option)).join(", ")}`);
       }
       if (Object.hasOwn(schema, "const") && !deepEqual(schema["const"], value)) {
-        this.issue(shape, path, `expected ${JSON.stringify(schema["const"])}`);
+        ok = this.issue(shape, path, `expected ${JSON.stringify(schema["const"])}`);
       }
-      if (actual === "string") this.string(shape, value as string, schema, path);
-      if (actual === "number" || actual === "integer") this.number(shape, value as number, schema, path);
-      return this.issues.length === before;
+      if (actual === "string") ok = this.string(shape, value as string, schema, path) && ok;
+      if (actual === "number" || actual === "integer") ok = this.number(shape, value as number, schema, path) && ok;
+      return ok;
     }
-    const expanded = expand(shape);
-    if (expanded.kind === "object") this.properties(expanded, schema, path);
-    if (expanded.kind === "array") this.items(expanded, schema, path);
-    if (shape.kind === "known" && (Array.isArray(schema["enum"]) || Object.hasOwn(schema, "const"))) {
-      const options = Array.isArray(schema["enum"]) ? schema["enum"] : [schema["const"]];
-      if (!options.some((option) => deepEqual(option, value))) this.issue(shape, path, "the value is not one of the allowed values");
+    const expanded = this.expand(shape);
+    if (expanded.kind === "object") ok = this.properties(expanded, schema, path) && ok;
+    if (expanded.kind === "array") ok = this.items(expanded, schema, path) && ok;
+    if (shape.kind === "known" && (options || Object.hasOwn(schema, "const"))) {
+      if (!(options ?? [schema["const"]]).some((option) => deepEqual(option, value))) ok = this.issue(shape, path, "the value is not one of the allowed values");
     }
-    return this.issues.length === before;
+    return ok;
   }
 
-  private string(shape: Shape, value: string, schema: Record<string, unknown>, path: readonly (string | number)[]): void {
-    const min = schema["minLength"];
-    const max = schema["maxLength"];
-    if (typeof min === "number" && value.length < min) this.issue(shape, path, `expected a string of ${min} characters or more`);
-    if (typeof max === "number" && value.length > max) this.issue(shape, path, `expected a string of ${max} characters or fewer`);
-    const pattern = schema["pattern"];
-    if (typeof pattern === "string") {
-      let regex: RegExp | undefined;
-      try {
-        regex = new RegExp(pattern);
-      } catch {
-        regex = undefined;
-      }
-      if (regex && !regex.test(value)) this.issue(shape, path, `expected a string that matches ${pattern}`);
-    }
+  /** The parts of a value: the same parts for each schema, so a remembered verdict finds them. */
+  private expand(shape: Shape): Shape {
+    if (shape.kind !== "known") return shape;
+    let expanded = this.expanded.get(shape);
+    if (!expanded) this.expanded.set(shape, (expanded = expand(shape)));
+    return expanded;
   }
 
-  private number(shape: Shape, value: number, schema: Record<string, unknown>, path: readonly (string | number)[]): void {
-    const minimum = schema["minimum"];
-    const maximum = schema["maximum"];
-    const exclusiveMinimum = schema["exclusiveMinimum"];
-    const exclusiveMaximum = schema["exclusiveMaximum"];
+  /**
+   * True when a text or a number agrees with one rule. The home of the schema check gives the rule: a length counts
+   * code points, and a multiple is exact on the decimal text. `undefined`: the check did not apply the rule.
+   */
+  private agrees(keyword: "minLength" | "maxLength" | "pattern" | "multipleOf", rule: unknown, value: string | number, holder: string = keyword): boolean | undefined {
+    const key = `${keyword} ${String(rule)}`;
+    if (!this.rules.has(key)) {
+      const checker = schemaChecker({ [keyword]: rule });
+      this.rules.set(key, isOk(checker) ? checker.value : undefined);
+    }
+    const checker = this.rules.get(key);
+    if (!checker) {
+      this.problem(holder, `the rule ${JSON.stringify(rule)} is not valid`);
+      return undefined;
+    }
+    if (keyword === "pattern" && this.untrusted && isCostlyPattern(rule as string, (value as string).length)) {
+      this.problem(holder, `the pattern ${JSON.stringify(rule)} can take too long on a text of ${(value as string).length} characters`);
+      return undefined;
+    }
+    return isOk(checker(value));
+  }
+
+  private string(shape: Shape, value: string, schema: Record<string, unknown>, path: readonly (string | number)[]): boolean {
+    const { minLength, maxLength, pattern } = schema;
+    let ok = true;
+    if (minLength !== undefined && this.agrees("minLength", minLength, value) === false) ok = this.issue(shape, path, `expected a string of ${minLength} characters or more`);
+    if (maxLength !== undefined && this.agrees("maxLength", maxLength, value) === false) ok = this.issue(shape, path, `expected a string of ${maxLength} characters or fewer`);
+    // A JSON Schema has no flags, so the pattern of the procedure can accept more texts than its text tells
+    if (pattern !== undefined && this.agrees("pattern", pattern, value) === false) ok = this.issue(shape, path, `expected a string that matches ${pattern}`, true);
+    return ok;
+  }
+
+  private number(shape: Shape, value: number, schema: Record<string, unknown>, path: readonly (string | number)[]): boolean {
+    const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf } = schema;
+    let ok = true;
     if (typeof minimum === "number" && (exclusiveMinimum === true ? value <= minimum : value < minimum)) {
-      this.issue(shape, path, `expected a number ${exclusiveMinimum === true ? "greater than" : "of"} ${minimum}${exclusiveMinimum === true ? "" : " or more"}`);
+      ok = this.issue(shape, path, `expected a number ${exclusiveMinimum === true ? "greater than" : "of"} ${minimum}${exclusiveMinimum === true ? "" : " or more"}`);
     }
     if (typeof maximum === "number" && (exclusiveMaximum === true ? value >= maximum : value > maximum)) {
-      this.issue(shape, path, `expected a number ${exclusiveMaximum === true ? "less than" : "of"} ${maximum}${exclusiveMaximum === true ? "" : " or less"}`);
+      ok = this.issue(shape, path, `expected a number ${exclusiveMaximum === true ? "less than" : "of"} ${maximum}${exclusiveMaximum === true ? "" : " or less"}`);
     }
-    if (typeof exclusiveMinimum === "number" && value <= exclusiveMinimum) this.issue(shape, path, `expected a number greater than ${exclusiveMinimum}`);
-    if (typeof exclusiveMaximum === "number" && value >= exclusiveMaximum) this.issue(shape, path, `expected a number less than ${exclusiveMaximum}`);
-    const multipleOf = schema["multipleOf"];
-    if (typeof multipleOf === "number" && multipleOf > 0) {
-      const quotient = value / multipleOf;
-      if (Math.abs(quotient - Math.round(quotient)) > 1e-9) this.issue(shape, path, `expected a multiple of ${multipleOf}`);
-    }
+    if (typeof exclusiveMinimum === "number" && value <= exclusiveMinimum) ok = this.issue(shape, path, `expected a number greater than ${exclusiveMinimum}`);
+    if (typeof exclusiveMaximum === "number" && value >= exclusiveMaximum) ok = this.issue(shape, path, `expected a number less than ${exclusiveMaximum}`);
+    if (multipleOf !== undefined && this.agrees("multipleOf", multipleOf, value) === false) ok = this.issue(shape, path, `expected a multiple of ${multipleOf}`);
+    return ok;
   }
 
-  private properties(shape: Extract<Shape, { kind: "object" }>, schema: Record<string, unknown>, path: readonly (string | number)[]): void {
+  private properties(shape: Extract<Shape, { kind: "object" }>, schema: Record<string, unknown>, path: readonly (string | number)[]): boolean {
+    let ok = true;
     const properties = isPlainObject(schema["properties"]) ? schema["properties"] : {};
     const present = (key: string): boolean => {
       const entry = shape.entries.get(key);
       return entry !== undefined && !(entry.kind === "known" && entry.value === undefined);
     };
-    if (Array.isArray(schema["required"])) {
+    if (Array.isArray(schema["required"]) && this.spend(schema["required"].length)) {
       for (const key of schema["required"]) {
-        if (typeof key === "string" && !present(key)) this.issue(shape, [...path, key], "the input has no value for this required key");
+        if (typeof key === "string" && !present(key)) ok = this.issue(shape, [...path, key], "the input has no value for this required key");
       }
     }
-    const patterns = isPlainObject(schema["patternProperties"]) ? Object.keys(schema["patternProperties"]) : [];
+    const patterns = isPlainObject(schema["patternProperties"]) ? Object.entries(schema["patternProperties"]) : [];
     const additional = schema["additionalProperties"];
     for (const [key, entry] of shape.entries) {
       if (entry.kind === "known" && entry.value === undefined) continue;
+      if (!this.spend(1 + patterns.length)) return ok;
+      const place = [...path, key];
+      let examined = false;
       if (Object.hasOwn(properties, key)) {
-        this.validate(entry, properties[key] as Schema, [...path, key]);
-        continue;
+        examined = true;
+        ok = this.validate(entry, properties[key] as Schema, place) && ok;
       }
-      if (patterns.some((pattern) => safeTest(pattern, key))) continue;
-      if (additional === false) this.issue(entry, [...path, key], "the schema does not allow this key");
-      else if (typeof additional === "object" && additional !== null) this.validate(entry, additional as Schema, [...path, key]);
+      for (const [pattern, value] of patterns) {
+        const agrees = this.agrees("pattern", pattern, key, "patternProperties");
+        // A pattern that did not run can have this key, so `additionalProperties` cannot refuse it
+        if (agrees !== false) examined = true;
+        if (agrees) ok = this.validate(entry, value as Schema, place) && ok;
+      }
+      if (examined) continue;
+      if (additional === false) ok = this.issue(entry, place, "the schema does not allow this key");
+      else if (typeof additional === "object" && additional !== null) ok = this.validate(entry, additional as Schema, place) && ok;
     }
+    return ok;
   }
 
-  private items(shape: Extract<Shape, { kind: "array" }>, schema: Record<string, unknown>, path: readonly (string | number)[]): void {
+  private items(shape: Extract<Shape, { kind: "array" }>, schema: Record<string, unknown>, path: readonly (string | number)[]): boolean {
+    let ok = true;
     const minItems = schema["minItems"];
     const maxItems = schema["maxItems"];
-    if (typeof minItems === "number" && shape.items.length < minItems) this.issue(shape, path, `expected ${minItems} items or more`);
-    if (typeof maxItems === "number" && shape.items.length > maxItems) this.issue(shape, path, `expected ${maxItems} items or fewer`);
+    if (typeof minItems === "number" && shape.items.length < minItems) ok = this.issue(shape, path, `expected ${minItems} items or more`);
+    if (typeof maxItems === "number" && shape.items.length > maxItems) ok = this.issue(shape, path, `expected ${maxItems} items or fewer`);
     const prefix = Array.isArray(schema["prefixItems"]) ? schema["prefixItems"] : Array.isArray(schema["items"]) ? schema["items"] : undefined;
     const rest = prefix ? (Array.isArray(schema["items"]) ? schema["additionalItems"] : schema["items"]) : schema["items"];
     shape.items.forEach((item, index) => {
       const itemSchema = prefix && index < prefix.length ? prefix[index] : rest;
-      if (itemSchema !== undefined) this.validate(item, itemSchema as Schema, [...path, index]);
+      if (itemSchema !== undefined) ok = this.validate(item, itemSchema as Schema, [...path, index]) && ok;
     });
+    return ok;
   }
 }
 
-function safeTest(pattern: string, value: string): boolean {
-  try {
-    return new RegExp(pattern).test(value);
-  } catch {
-    return false;
-  }
+/**
+ * This function examines a partial input against a JSON Schema. It gives the definite problems of the input, and
+ * each rule of the schema that it did not apply: a `$ref` with no target, a pattern that is not valid, or a check
+ * that is too long.
+ */
+export function examineShape(shape: Shape, schema: unknown, options: ShapeOptions = {}): ShapeReport {
+  if (schema === undefined || schema === null || (typeof schema !== "object" && typeof schema !== "boolean")) return { issues: [], problems: [] };
+  const validator = new Validator(schema as Schema, options);
+  validator.validate(shape, schema as Schema, []);
+  // Two schemas can refuse one value for the same reason
+  const issues = new Map([...validator.issues].map((issue) => [`${issue.pointer} ${issue.path} ${issue.message}`, issue]));
+  return { issues: [...issues.values()], problems: [...validator.problems.values()] };
 }
 
 /** This function gives the definite problems of a partial input against a JSON Schema. */
 export function checkShape(shape: Shape, schema: unknown): SchemaIssue[] {
-  if (schema === undefined || schema === null || (typeof schema !== "object" && typeof schema !== "boolean")) return [];
-  const validator = new Validator(schema as Schema);
-  validator.validate(shape, schema as Schema, []);
-  return validator.issues;
+  return examineShape(shape, schema).issues;
+}
+
+/** The value of a shape that the compiler knows fully, or undefined. */
+export function knownValue(shape: Shape): { readonly value: unknown } | undefined {
+  switch (shape.kind) {
+    case "known":
+      return { value: shape.value };
+    case "unknown":
+      return undefined;
+    case "array": {
+      const items = shape.items.map(knownValue);
+      return items.every((item) => item !== undefined) ? { value: items.map((item) => item.value) } : undefined;
+    }
+    case "object": {
+      const entries = [...shape.entries].map(([key, entry]) => [key, knownValue(entry)] as const);
+      return entries.every(([, entry]) => entry !== undefined) ? { value: Object.fromEntries(entries.map(([key, entry]) => [key, entry!.value])) } : undefined;
+    }
+  }
 }

@@ -1,7 +1,7 @@
 /**
  * The check of a JSON value against a JSON Schema (`json.validate`).
  *
- * The check uses the validator of `@procedures/compiler` (`checkShape`), the validator that
+ * The check uses the validator of `@procedures/compiler` (`examineShape`), the validator that
  * `program.check` uses for the inputs of a program. It is a subset of JSON Schema:
  *
  * - Examined: `type`, `enum`, `const`, `$ref` to the same schema (`#/...`), `allOf`, `anyOf`,
@@ -15,10 +15,14 @@
  *   `$ref` to another document, and the others of `NOT_EXAMINED`. The output lists them in
  *   `unchecked`, so a caller knows that the verdict is not complete.
  *
- * `minLength` and `maxLength` count UTF-16 code units, not code points.
+ * `minLength` and `maxLength` count code points. `multipleOf` is exact on the decimal text of the numbers.
+ *
+ * The output also lists each rule that the check did not apply in `unchecked`. Such a rule is a `$ref` with no
+ * target, a pattern that is not valid, or a pattern that can take too long on its text. A check of more than
+ * 2,000,000 steps stops, and `unchecked` tells it.
  */
 
-import { checkShape } from "@procedures/compiler";
+import { examineShape } from "@procedures/compiler";
 import { isPlainObject, JsonError, type JsonInput } from "./value.js";
 
 /** One problem of a value. */
@@ -98,7 +102,7 @@ export function validateJson(value: JsonInput, schema: unknown): ValidationResul
   if (typeof schema !== "boolean" && !isPlainObject(schema)) {
     throw new JsonError("INVALID_SCHEMA", "json.validate: the schema is not an object or a boolean");
   }
-  const issues = checkShape({ kind: "known", value, pointer: "" }, schema);
+  const { issues, problems } = examineShape({ kind: "known", value, pointer: "" }, schema, { untrustedSchema: true });
   const errors = issues.map((issue) => ({ pointer: issue.pointer, message: issue.message }));
-  return { valid: errors.length === 0, errors, unchecked: uncheckedKeywords(schema) };
+  return { valid: errors.length === 0, errors, unchecked: [...new Set([...uncheckedKeywords(schema), ...problems.map(({ keyword, message }) => (keyword ? `${keyword} (${message})` : message))])].sort() };
 }

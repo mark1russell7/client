@@ -8,10 +8,10 @@
 
 import { pathToKey, type Capability, type Effects, type ProcedureManifest, type ProcedurePath } from "@procedures/client/browser";
 import type { ProgramIR } from "./ir.js";
-import { manifestFacts, registryFacts, withDefinitions, type ProcedureFacts, type RegistryLike } from "./facts.js";
+import { isCodeProcedure, manifestFacts, registryFacts, withDefinitions, type ProcedureFacts, type RegistryLike } from "./facts.js";
 import { findDefinitions, normalize } from "./normalize.js";
 import { bindScopes, resolveScopes } from "./scopes.js";
-import { inferEffects, toEffects, type EffectSummary } from "./effects.js";
+import { either, inferEffects, toEffects, UNKNOWN_EFFECTS, type EffectSummary } from "./effects.js";
 import { checkCalls } from "./checks.js";
 import { hasErrors, sortDiagnostics, type Diagnostic } from "./diagnostics.js";
 import { foldProgram } from "./fold.js";
@@ -98,28 +98,41 @@ interface Analysis {
 
 function analyze(program: unknown, options: CheckOptions): Analysis {
   const definitions = findDefinitions(program);
-  const facts = withDefinitions(baseFacts(options), definitions);
+  const base = baseFacts(options);
+  const facts = withDefinitions(base, definitions);
   const diagnostics: Diagnostic[] = [];
 
   // The effects of a defined body: a recursive definition gives unknown effects
   const bodies = new Map<string, EffectSummary | "pending">();
+  const effectsOfBody = (body: unknown): EffectSummary => {
+    if (body === undefined) return UNKNOWN_EFFECTS;
+    const { ir } = normalize(body, facts, { mode: "body" });
+    bindScopes(ir);
+    return inferEffects(ir.root, facts, bodyEffects).program;
+  };
   const bodyEffects = (path: ProcedurePath): EffectSummary | undefined => {
     const key = pathToKey(path);
     const cached = bodies.get(key);
     if (cached === "pending") return undefined;
     if (cached) return cached;
-    const body = facts.body(path);
-    if (body === undefined) return undefined;
+    const programs = facts.bodies?.(path) ?? [facts.body(path)];
+    if (programs.every((body) => body === undefined)) return undefined;
     bodies.set(key, "pending");
-    const { ir } = normalize(body, facts, { mode: "body" });
-    bindScopes(ir);
-    const summary = inferEffects(ir.root, facts, bodyEffects).program;
+    const summary = programs.map(effectsOfBody).reduce(either);
     bodies.set(key, summary);
     return summary;
   };
 
   // The bodies that the program defines are a part of the program: their problems have pointers in it
-  for (const definition of definitions.values()) {
+  for (const definition of [...definitions.values()].flatMap((last) => [...(last.earlier ?? []), last])) {
+    const { path, key } = definition.entry;
+    const pointer = definition.pointer.replace(/aggregation$/, "path");
+    // The expose rule comes first, as in the run: the answer does not tell if the host has a procedure at a hidden path
+    if (!base.exposed(path)) {
+      diagnostics.push({ severity: "error", code: "not-exposed", message: `The host does not expose ${key}. procedure.define makes a procedure only at a path that the host exposes.`, pointer });
+    } else if (isCodeProcedure(base, path)) {
+      diagnostics.push({ severity: "error", code: "code-procedure", message: `procedure.define cannot replace the code procedure "${key}": this call fails at each run.`, pointer });
+    }
     const body = normalize(definition.body, facts, { mode: "body", base: definition.pointer });
     diagnostics.push(...body.diagnostics, ...resolveScopes(body.ir, facts));
     diagnostics.push(...checkCalls(body.ir.root, facts, inferEffects(body.ir.root, facts, bodyEffects)));
