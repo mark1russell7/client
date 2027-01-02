@@ -61,9 +61,9 @@ export async function renderPdf(options: RenderPdfOptions): Promise<RenderPdfRes
     noun: "PDF file",
     argv: pdfArgs,
     isValid: hasPdfHeader,
-    drive: ({ browser, page, output, folder, args, signal }) =>
+    drive: ({ browser, page, output, folder, args, signal, done }) =>
       withBrowserSession({ executable: browser, args, timeout: 0, signal, folder, launcher, clock }, (session) =>
-        session.printPdf({ url: page }, output, { header, footer, paper, waitFor, loadMs, answer }),
+        session.printPdf({ url: page }, output, { header, footer, paper, waitFor, loadMs, answer }).finally(done),
       ),
   };
   return headlessRender(render, source, options);

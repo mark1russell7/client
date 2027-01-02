@@ -89,6 +89,8 @@ export interface HeadlessDrive {
   readonly args: readonly string[];
   /** The signal that aborts at the time limit, and when the signal of the caller aborts. */
   readonly signal: AbortSignal;
+  /** The drive calls this function at the end of the work of the page, before the close of the browser. The time limit then ends. */
+  done(): void;
 }
 
 /** One kind of render: its flags, the name of its file and the check of the file. */
@@ -179,13 +181,19 @@ export async function headlessRender(render: HeadlessRender, source: PageSource,
   });
 }
 
-/** This function does the work of `drive` with one time limit, and waits for its end. At the limit and after a cancel, the error tells that cause. */
-async function driveOnce(render: HeadlessRender, run: Omit<HeadlessDrive, "signal">, options: HeadlessOptions): Promise<PageFacts> {
+/** The facts of a run that the time limit does not give. */
+type DriveInput = Omit<HeadlessDrive, "signal" | "done">;
+
+/**
+ * This function does the work of `drive` with one time limit, and waits for its end. At the limit and after a cancel, the error tells
+ * that cause. The limit ends before the close of the browser, so a slow close does not replace the error of the page.
+ */
+async function driveOnce(render: HeadlessRender, run: DriveInput, options: HeadlessOptions): Promise<PageFacts> {
   const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
   const { signal, stop } = startDeadline({ timeout, signal: options.signal, clock: options.clock, late: `The browser did not finish in ${timeout} ms` });
   try {
     signal.throwIfAborted();
-    return await render.drive({ ...run, signal });
+    return await render.drive({ ...run, signal, done: stop });
   } catch (error) {
     throw signal.aborted ? signal.reason : error;
   } finally {
@@ -194,7 +202,7 @@ async function driveOnce(render: HeadlessRender, run: Omit<HeadlessDrive, "signa
 }
 
 /** This function runs the browser with the argv of the render. It gives the last words of the browser for the error of a missing file. */
-async function runOnce(runner: CommandRunner, render: HeadlessRender, run: Omit<HeadlessDrive, "signal">, options: HeadlessOptions): Promise<string> {
+async function runOnce(runner: CommandRunner, render: HeadlessRender, run: DriveInput, options: HeadlessOptions): Promise<string> {
   const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
   const args = render.argv(run.page, run.output, join(run.folder, "profile"), run.args);
   const result = await runner(run.browser, { args, timeout, signal: options.signal, maxOutputBytes: 64 * 1024, keep: "tail" });

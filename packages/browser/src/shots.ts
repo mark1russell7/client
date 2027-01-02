@@ -35,6 +35,8 @@ export const SHOT_EVENTS = {
   callbackFailed: "browser.shots.callback_failed",
   /** A close of the browser or of a context threw. The files stay. */
   closeFailed: "browser.shots.close_failed",
+  /** The plan has `isStream`, and the page has no function `on`. The wait is then the state `networkidle`. */
+  streamsIgnored: "browser.shots.streams_ignored",
 } as const;
 
 /** The default time limit for the load of a page, in milliseconds. */
@@ -60,7 +62,7 @@ export interface PageShot {
 export interface ShotPage {
   goto(url: string, options: { waitUntil: "load"; timeout: number }): Promise<{ ok(): boolean; status(): number } | null>;
   waitForLoadState(state: "networkidle", options: { timeout: number }): Promise<void>;
-  /** The listener of the requests. A plan with `isStream` needs it. */
+  /** The listener of the requests. Without it, a plan does not use `isStream`. */
   readonly on?: QuietPage["on"];
   readonly off?: QuietPage["off"];
   /** This method writes the picture to `path` in the format `type`. */
@@ -109,7 +111,8 @@ export interface TakeShotsOptions {
   /**
    * This function tells if a request of the page is a stream that stays open. The wait after the load then does not count
    * it. A page with a stream gets its picture as soon as each other request ended. With no value, the wait is the state
-   * `networkidle` of Playwright, which counts each request. A page with no function `on` then gives an error.
+   * `networkidle` of Playwright, which counts each request. A page with no function `on` keeps that wait, and the span of the shot
+   * has an event.
    */
   readonly isStream?: StreamRule | undefined;
   /** This function gets each failure when it occurs. An error of the function does not stop the plan. */
@@ -149,9 +152,6 @@ function shotUrl(page: string, { site, keepBasePath }: TakeShotsOptions): string
   return url.href;
 }
 
-/** An error of the caller: each shot of the plan has it, so it ends the plan. */
-class NoListenerError extends Error {}
-
 /** This function takes one shot. It gives the failure, or `undefined` for a shot with a file. The file stays as it is until the new picture is complete. */
 async function takeShot(span: Span, browser: ShotBrowser, shot: PageShot, options: TakeShotsOptions): Promise<ShotFailure | undefined> {
   const context = await browser.newContext({
@@ -165,8 +165,8 @@ async function takeShot(span: Span, browser: ShotBrowser, shot: PageShot, option
     const page = await context.newPage();
     // The watch starts before the load, so that it sees each request.
     if (options.isStream !== undefined) {
-      if (page.on === undefined) throw new NoListenerError("The option isStream needs a page with the function on");
-      network = watchNetwork(page as QuietPage, { isStream: options.isStream });
+      if (page.on === undefined) span.addEvent(SHOT_EVENTS.streamsIgnored);
+      else network = watchNetwork(page as QuietPage, { isStream: options.isStream });
     }
     const answer = await page.goto(shotUrl(shot.page, options), { waitUntil: "load", timeout: options.loadMs ?? SHOT_LOAD_MS });
     if (shot.answer === "ok" && answer?.ok() !== true) return { shot, kind: "status", reason: `the site gave the status ${answer?.status() ?? "none"}` };
@@ -184,7 +184,6 @@ async function takeShot(span: Span, browser: ShotBrowser, shot: PageShot, option
     });
     return undefined;
   } catch (error) {
-    if (error instanceof NoListenerError) throw error;
     const reason = firstLine(error);
     return { shot, kind: /ERR_CONNECTION_REFUSED|ECONNREFUSED/.test(reason) ? "away" : "failed", reason };
   } finally {

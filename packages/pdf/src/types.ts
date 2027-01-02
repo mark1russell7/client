@@ -16,6 +16,11 @@ export interface PdfRenderInput {
   executable?: string | undefined;
   args?: string[] | undefined;
   timeout?: number | undefined;
+  header?: string | undefined;
+  footer?: string | undefined;
+  paper?: { width: number; height: number } | undefined;
+  waitFor?: string | undefined;
+  loadMs?: number | undefined;
 }
 
 export const PdfRenderInputSchema: z.ZodType<PdfRenderInput> = z
@@ -26,6 +31,11 @@ export const PdfRenderInputSchema: z.ZodType<PdfRenderInput> = z
     executable: z.string().min(1).optional().describe("The browser program (default: BROWSER_PROGRAM, PDF_BROWSER, CHROME_PATH, then a search)"),
     args: z.array(z.string()).optional().describe("More flags for the browser, for example --no-sandbox"),
     timeout: z.number().int().positive().optional().describe("The time limit, in milliseconds (default: 60000)"),
+    header: z.string().optional().describe("The HTML text of the header of each sheet. An element with the class pageNumber or totalPages gets that number"),
+    footer: z.string().optional().describe("The HTML text of the footer of each sheet, with the rules of header"),
+    paper: z.object({ width: z.number().positive(), height: z.number().positive() }).optional().describe("The size of a sheet, in inches (default: the size of the CSS of the page)"),
+    waitFor: z.string().min(1).optional().describe("A JavaScript expression of the page. The print waits until its value is true"),
+    loadMs: z.number().nonnegative().optional().describe("The longest wait for the load of the page, in milliseconds. The print then shows the page as it is"),
   })
   .refine((input) => (input.html !== undefined) !== (input.file !== undefined), { message: "Give html or file, and not the two" });
 

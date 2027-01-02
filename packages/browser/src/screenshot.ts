@@ -105,10 +105,10 @@ export async function renderScreenshot(options: RenderScreenshotOptions): Promis
     noun: `${format.toUpperCase()} file`,
     argv: (page, output, profile, extra) => screenshotArgs(page, output, profile, size, budget, extra),
     isValid: (head) => hasImageSignature(head, format),
-    drive: ({ browser, page, output, folder, args, signal }) =>
+    drive: ({ browser, page, output, folder, args, signal, done }) =>
       withBrowserSession({ executable: browser, args, timeout: 0, signal, folder, launcher, clock }, (session) =>
         // A page that does not load gives a picture of the error page of the browser, as the flag --screenshot does
-        session.screenshot({ url: page }, output, { format, size, budget, waitFor, loadMs, answer, errorPage: answer === undefined }),
+        session.screenshot({ url: page }, output, { format, size, budget, waitFor, loadMs, answer, errorPage: answer === undefined }).finally(done),
       ),
   };
   return { ...(await headlessRender(render, source, options)), format };

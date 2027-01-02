@@ -22,6 +22,8 @@ The section [The join](#the-join) tells about `pdf.join`.
 ### `pdf.render`
 
 - The input has `html` or `file`, not the two. It also has `output`, `executable`, `args` and `timeout`.
+- `header`, `footer` and `paper` set the sheet, in inches. `waitFor` is an expression that the print waits for, and `loadMs` limits the wait for the load.
+- The input has no address of a page. A caller of a network could then read a page of the local network. Use `renderPdf` with a `hostPolicy` for an address.
 - Without `output`, the PDF file goes into a new temporary folder. The caller moves or deletes it.
 - An existing output file is replaced. So the procedure is destructive.
 - The page can load images, fonts and scripts from the network. So the procedure reads `network`.

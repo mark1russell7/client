@@ -16,6 +16,7 @@
  *   different limit.
  */
 
+import { kMaxLength } from "node:buffer";
 import { constants, inflateSync } from "node:zlib";
 import { HEAD_BYTES, readHead } from "./files.js";
 
@@ -79,7 +80,7 @@ export function isPdfFile(path: string): boolean {
 export interface PdfPageCountOptions {
   /**
    * The most bytes that all the object streams of the file inflate to together. The default is 64 bytes for each byte of the
-   * file, and 64 MB at most. A value replaces the two default limits. A file that passes the limit gives an
+   * file, and 64 MB at most. A value replaces the two default limits, and `Infinity` is no limit. A file that passes the limit gives an
    * error, because its page tree can be in a stream that the function did not read.
    */
   readonly maxInflatedBytes?: number | undefined;
@@ -92,7 +93,9 @@ export interface PdfPageCountOptions {
 export function pdfPageCount(pdf: Uint8Array, options: PdfPageCountOptions = {}): number {
   const bytes = Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength);
   if (!hasPdfHeader(bytes)) throw new Error("pdfPageCount: the data is not a PDF file (it has no %PDF- header)");
-  const inflate = options.maxInflatedBytes ?? Math.min(INFLATE_PER_BYTE * bytes.length, DEFAULT_MAX_INFLATED_BYTES);
+  const { maxInflatedBytes } = options;
+  if (maxInflatedBytes !== undefined && !(maxInflatedBytes > 0)) throw new RangeError("pdfPageCount: maxInflatedBytes is a positive number of bytes, or Infinity");
+  const inflate = maxInflatedBytes ?? Math.min(INFLATE_PER_BYTE * bytes.length, DEFAULT_MAX_INFLATED_BYTES);
   const budget: Budget = { steps: STEPS_PER_BYTE * bytes.length, inflate };
   const { objects, roots } = readObjects(bytes, budget);
   const root = roots.at(-1);
@@ -260,7 +263,7 @@ function decode(raw: Buffer, dict: string, budget: Budget): Buffer | undefined {
   if (names === undefined || names.length > 1 || names[0] !== "FlateDecode" || hasPredictor(dict)) return undefined;
   try {
     // The limit of the output stops a small stream that inflates to a very large one.
-    const data = inflateSync(raw, { finishFlush: constants.Z_SYNC_FLUSH, maxOutputLength: Math.max(1, budget.inflate) });
+    const data = inflateSync(raw, { finishFlush: constants.Z_SYNC_FLUSH, maxOutputLength: Math.min(Math.max(1, Math.floor(budget.inflate)), kMaxLength) });
     budget.inflate -= data.length;
     return data;
   } catch (error) {

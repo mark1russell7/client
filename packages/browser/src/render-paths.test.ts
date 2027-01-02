@@ -166,6 +166,14 @@ describe.each(PATHS)("a render of a $name", ({ kind, wire }) => {
   });
 });
 
+describe("the end of the time limit", () => {
+  it.each(KINDS)("keeps the error of the page when the close of the browser is slow: $noun", async ({ render }) => {
+    const { launcher } = fakeLauncher({ status: () => 404, delay: new Map([["Browser.close", 1_200]]) });
+    const input = { url: "http://site.example/", answer: "ok", timeout: 1_000, launcher, folder: scratch(), ...HOST };
+    await expect(render(input)).rejects.toMatchObject({ code: "BAD_STATUS" });
+  });
+});
+
 describe("the options of a render that a browser with flags cannot do", () => {
   const { options } = withRunner(KINDS[0]!, () => "good");
 

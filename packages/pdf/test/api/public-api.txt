@@ -111,6 +111,14 @@ export interface PdfRenderInput {
     executable?: string | undefined;
     args?: string[] | undefined;
     timeout?: number | undefined;
+    header?: string | undefined;
+    footer?: string | undefined;
+    paper?: {
+        width: number;
+        height: number;
+    } | undefined;
+    waitFor?: string | undefined;
+    loadMs?: number | undefined;
 }
 
 ### .#PdfRenderInputSchema

@@ -70,7 +70,7 @@ const pages = pdfPageCount(readFileSync(path));
 
 - `pdfPageCount(bytes)` reads the page tree of the last trailer. The count of a file with incremental updates is the count of its last version.
 - It reads the plain objects, and the object streams with no filter or with the filter `/FlateDecode`. It does not decrypt.
-- The object streams of a file have a limit after their filters: 64 bytes for each byte of the file, and 64 MB at most (`DEFAULT_MAX_INFLATED_BYTES`). The option `maxInflatedBytes` replaces the two limits. Over the limit, the function gives an error.
+- The object streams of a file have a limit after their filters: 64 bytes for each byte of the file, and 64 MB at most (`DEFAULT_MAX_INFLATED_BYTES`). The option `maxInflatedBytes` replaces the two limits, and `Infinity` is no limit. Over the limit, the function gives an error.
 - A damaged object does not stop the read.
 - The time and the memory of the read grow linearly with the size of the file. A damaged file that needs a longer scan gives an error.
 - Data that is not a PDF file, or a file with no page tree that it can read, gives an error.
@@ -270,9 +270,9 @@ const browser = await launchChromium(chromium, { launch: { headless: true } });
 2. When that build does not start, the helper tries each browser that `findBrowsers` gives, in order.
 3. When no browser starts, it throws a `BrowserLaunchError`. The message names the wanted build, each installed build and the system browsers. The field `facts` has the same data, and `facts.failures` has the error of each browser in order. The cause is the first of them.
 
-With `channel` or `executablePath` in `launch`, the first try is the browser of the caller, and its failure has `requested: true`. The function `onFallback` gets each start that failed.
+With `channel` or `executablePath` in `launch`, the first try is the browser of the caller, and its failure has `requested: true`. The function `onFallback` gets each start that failed before a next try. The last failure has no next try, so only the error and its `facts.failures` have it.
 
-`chromiumBuilds(names)` gives the Chromium builds of a folder listing. `playwrightBrowsersFolder(options)` gives the folder of the builds. With an SDK of OpenTelemetry, each launch is one span, `browser launch`. The span names the browser that started, and it has no path. Each failed start is one event of the span, `browser.launch.fallback`.
+`chromiumBuilds(names)` gives the Chromium builds of a folder listing. `playwrightBrowsersFolder(options)` gives the folder of the builds. With an SDK of OpenTelemetry, each launch is one span, `browser launch`. The span names the browser that started, and it has no path. Each failed start before a next try is one event of the span, `browser.launch.fallback`. When no browser starts, the span has the status of an error.
 
 ### The screenshots of a plan with Playwright
 

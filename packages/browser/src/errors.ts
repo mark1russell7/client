@@ -68,8 +68,12 @@ export class BrowserExitError extends BrowserError {
   }
 }
 
-/** This function gives the error of a work that a signal ended. The reason of the signal is its cause. */
+/**
+ * This function gives the error of a work that a signal ended. The reason of the signal is its cause. The signal of a time limit of
+ * this package has a `BrowserError` as its reason, and that error stays as it is. Thus each part of the work gives the same code.
+ */
 export function cancelledError(signal?: AbortSignal): BrowserError {
+  if (signal?.reason instanceof BrowserError) return signal.reason;
   return new BrowserError("CANCELLED", "The render was cancelled", signal?.aborted === true ? { cause: signal.reason as unknown } : {});
 }
 

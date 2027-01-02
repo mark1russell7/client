@@ -44,6 +44,15 @@ describe("the signals of the renders", () => {
     expect(JSON.stringify(spans.map(({ name, attributes, events, status }) => ({ name, attributes, events, status })))).not.toContain(SECRET);
   });
 
+  it("gives the page the code TIMEOUT when the time limit of its render ends it", async () => {
+    const { launcher } = fakeLauncher({ hang: new Set(["Page.navigate"]) });
+    await expect(renderPdf({ url: URL_WITH_SECRET, executable: "/browser", launcher, folder: scratch(), timeout: 150 })).rejects.toMatchObject({ code: "TIMEOUT" });
+    const codes = (await ours()).filter(({ name }) => name === "browser render" || name === "browser page").map(({ attributes }) => attributes[RENDER_ATTRIBUTES.errorType]);
+    expect(codes).toEqual(["TIMEOUT", "TIMEOUT"]);
+    const points = (await capture.metricPoints()).filter(({ name }) => name === RENDER_METRICS.page);
+    expect(points.map(({ attributes }) => attributes[RENDER_ATTRIBUTES.errorType])).toEqual(["TIMEOUT"]);
+  });
+
   it("gives the time of each render and of each page, with the code of the error of a render that failed", async () => {
     const good = fakeLauncher().launcher;
     const bad = fakeLauncher({ navigationError: () => "net::ERR_NAME_NOT_RESOLVED" }).launcher;

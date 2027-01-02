@@ -29,6 +29,11 @@ export async function pdfRender(
     executable: input.executable,
     args: input.args,
     timeout: input.timeout,
+    header: input.header,
+    footer: input.footer,
+    paper: input.paper,
+    waitFor: input.waitFor,
+    loadMs: input.loadMs,
     signal: ctx?.signal,
     runner,
   });

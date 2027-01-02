@@ -130,10 +130,11 @@ describe("takeShots", () => {
     expect(old.idle()).toBe(1);
   });
 
-  it("refuses a rule for the streams when the page has no listener, and closes the browser", async () => {
-    const { seen, launch } = falseBrowser(() => 200);
-    await expect(takeShots([shot("a"), shot("b")], { site: SITE, launch, isStream: () => false })).rejects.toThrow("The option isStream needs a page with the function on");
-    expect([seen.closed, seen.openContexts, seen.pages]).toEqual([1, 0, []]);
+  it("takes the shots of a page with no listener, and the span tells that the plan did not use the rule for the streams", async () => {
+    const { launch } = falseBrowser(() => 200);
+    expect((await takeShots([shot("a")], { site: SITE, launch, isStream: () => false })).taken).toBe(1);
+    const spans = (await capture.spans()).filter((span) => span.name === "browser shot");
+    expect(spans.flatMap((span) => span.events.map((event) => event.name))).toEqual(["browser.shots.streams_ignored"]);
   });
 
   it("writes a JPEG picture for .jpg and .jpeg, and a PNG picture for each other extension", async () => {

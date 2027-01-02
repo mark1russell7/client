@@ -144,6 +144,11 @@ const site: RequestListener = (request, response) => {
   if (path === "/missing") return page("<h1>Not here</h1>", 404);
   if (path === "/moved") return page("", 302, { location: "/" });
   if (path === "/refresh") return page('<meta http-equiv="refresh" content="0;url=/two-pages">');
+  // A script opens the next page: during the parse, in the load event, and with a slow answer
+  if (path === "/script") return page("<script>location.href = '/two-pages'</script>");
+  if (path === "/script-load") return page("<script>onload = () => { location.href = '/two-pages' }</script>");
+  if (path === "/script-slow") return page("<script>onload = () => { location.href = '/slow' }</script>");
+  if (path === "/slow") return void setTimeout(() => page('<p>1</p><p style="break-before: page">2</p>'), 1_000);
   if (path === "/two-pages") return page('<p>1</p><p style="break-before: page">2</p>');
   if (path === "/dialog") return page("<script>alert('wait'); confirm('wait')</script><p>After</p>");
   if (path === "/broken") return page("<script>throw new Error('a broken script')</script>");
@@ -164,9 +169,11 @@ describe.skipIf(browser === undefined)("a page of a server with a real browser",
       expect(await print("/missing")).toMatchObject({ status: 404 });
       await expect(print("/missing", { answer: "ok" })).rejects.toMatchObject({ code: "BAD_STATUS" });
       expect(await print("/moved", { answer: "ok" })).toMatchObject({ status: 200 });
-      // The page with the refresh has 1 sheet, and its next page has 2
-      expect(await print("/refresh")).toMatchObject({ status: 200 });
-      expect(pdfPageCount(readFileSync(join(folder, "a.pdf")))).toBe(2);
+      // The page with the redirect has 1 sheet, and its next page has 2
+      for (const path of ["/refresh", "/script", "/script-load", "/script-slow"]) {
+        expect(await print(path), path).toMatchObject({ status: 200 });
+        expect(pdfPageCount(readFileSync(join(folder, "a.pdf"))), path).toBe(2);
+      }
       expect(await print("/dialog")).toMatchObject({ status: 200 });
       expect((await print("/broken")).pageErrors?.[0]).toContain("a broken script");
     });

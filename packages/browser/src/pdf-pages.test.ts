@@ -115,6 +115,8 @@ describe("pdfPageCount", () => {
     expect(() => pdfPageCount(padded(1000), { maxInflatedBytes: 500 })).toThrow(/maxInflatedBytes/);
     // The option replaces the two default limits, so a caller can read a file that the error refuses
     expect(pdfPageCount(padded(1 << 20), { maxInflatedBytes: 2 << 20 })).toBe(3);
+    for (const maxInflatedBytes of [Infinity, 2 ** 60, (2 << 20) + 0.5]) expect(pdfPageCount(padded(1 << 20), { maxInflatedBytes })).toBe(3);
+    for (const maxInflatedBytes of [0, -1, Number.NaN]) expect(() => pdfPageCount(padded(1000), { maxInflatedBytes })).toThrow(RangeError);
   });
 
   it.each([
