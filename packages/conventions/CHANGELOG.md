@@ -1,5 +1,17 @@
 # @procedures/conventions
 
+## 0.77.2
+
+### Patch Changes
+
+- 8222ce9: The functions of the entry `/select` of the home are procedures: `conventions.select.selectWork` gives the jobs, the scripts and the test files of a change, each with its reason.
+- 8222ce9: The new procedure `conventions.fixRepository` repairs a repository by rule. Its input is the folder, the rules and a dry run. Its output has the changed files and the breaks that stay. Each rule has a span in the trace of the call, and a rule that throws has an error record.
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+  - @procedures/client@0.77.7
+
 ## 0.77.1
 
 ### Patch Changes

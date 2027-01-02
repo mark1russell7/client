@@ -1,5 +1,28 @@
 # @procedures/cue
 
+## 0.77.4
+
+### Patch Changes
+
+- cfec49f: The procedures read a file that can be missing in one call, and they make a new file with the mode `create`. Thus a file of another writer is never replaced. A path that the system does not let them examine is an error, and not a missing file.
+- cfec49f: The calls of `fs.*` use the types of `@procedures/fs/types` in place of local copies.
+  
+  `lib.audit` gives the field `error` for a package that it cannot examine, and it audits the other packages.
+- Updated dependencies [cfec49f]
+- Updated dependencies [f6b75ec]
+- Updated dependencies [cfec49f]
+- Updated dependencies [cfec49f]
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [a3cf3ce]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [cfec49f]
+  - @procedures/fs@0.79.1
+  - @procedures/client@0.77.7
+  - @procedures/shell@0.79.0
+
 ## 0.77.3
 
 ### Patch Changes

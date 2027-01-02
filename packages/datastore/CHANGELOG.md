@@ -1,5 +1,36 @@
 # @procedures/datastore
 
+## 0.79.3
+
+### Patch Changes
+
+- 8222ce9: A GraphQL request reads the collections of documents of a store, next to its tables.
+  
+  - The host gives the part `collections` of `GraphqlStore`: the documents and the right on each collection and each field. Without it, the schema has the tables only, as before.
+  - A collection has a type with its nested objects and its lists. Its field of `Query` has `where`, `order` and `limit`.
+  - The documents are one `document-query/1`, and each list in them is one more query for 256 documents at most. Each item counts for the limit of the rows.
+  - `datastore.graphql.schema` and `datastore.graphql.query` have the collections with no change of their input.
+  - A request writes no document.
+  
+  PATCH: a new optional part, before 1.0.0. Each store of today gives the same schema and the same answers.
+- Updated dependencies [cfec49f]
+- Updated dependencies [f6b75ec]
+- Updated dependencies [cfec49f]
+- Updated dependencies [cfec49f]
+- Updated dependencies [7ba2059]
+- Updated dependencies [8584090]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+  - @procedures/fs@0.79.1
+  - @procedures/client@0.77.7
+  - @procedures/collections@0.77.2
+  - @procedures/media@0.77.5
+  - @procedures/mongo@0.77.2
+  - @procedures/access@0.77.3
+  - @procedures/eventlog@0.77.2
+
 ## 0.79.2
 
 ### Patch Changes

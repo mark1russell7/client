@@ -1,5 +1,18 @@
 # @procedures/llm
 
+## 0.77.2
+
+### Patch Changes
+
+- Updated dependencies [8222ce9]
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+  - @procedures/http@0.77.4
+  - @procedures/json@0.78.0
+  - @procedures/client@0.77.7
+
 ## 0.77.1
 
 ### Patch Changes
