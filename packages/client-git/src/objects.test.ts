@@ -141,6 +141,8 @@ describe("the reads of objects", () => {
     expect([...sync].map(([name, object]) => [name, object.type])).toEqual([["HEAD:none\nhere", "missing"], ["HEAD:a.txt", "blob"]]);
     expect(await readObjectsOrThrow(names, { cwd: repos.repo })).toEqual(sync);
     expect(() => readObjectsOrThrowSync(repos.base, ["HEAD"])).toThrow(/not a git repository/);
+    // Git ends before it reads this input, and its own text stays the reason
+    expect(() => readObjectsOrThrowSync(repos.base, ["HEAD", "x".repeat(4_000_000)])).toThrow(/not a git repository/);
     await expect(readObjectsOrThrow(["HEAD"], { cwd: repos.base })).rejects.toThrow(/not a git repository/);
     await expect(readObjectsOrThrow(["HEAD"], { cwd: repos.repo, signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
     expect(() => readObjectsOrThrowSync(repos.repo, ["HEAD"], () => ({ exitCode: 0, stdout: Buffer.from("x"), stderr: "" }))).toThrow(/not complete/);

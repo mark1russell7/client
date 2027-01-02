@@ -10,7 +10,7 @@ export interface GitSyncResult {
   /** The exit code of git, or null when git ended on a signal or did not start */
   readonly exitCode: number | null;
   readonly stdout: Buffer;
-  /** The standard error, or the text of the start error */
+  /** The standard error. For a git that did not start or ended on a signal, the text of that error */
   readonly stderr: string;
 }
 
@@ -38,8 +38,11 @@ export const runGitSync: GitSyncRunner = (root, args, input, isAnswer) => {
     env: { ...process.env, LC_ALL: "C" },
     span,
   });
+  // Git can end before it reads the whole input, for example outside a repository. Then Node gives an EPIPE, and git itself
+  // tells the reason. Only a git with no exit code has an error of its start
+  const startError = result.status === null ? result.error : undefined;
   span.started(result.pid);
   span.stderr(result.stderr ?? NO_BYTES);
-  span.end({ code: result.status, signal: result.signal, startError: result.error, answer: result.status !== null && isAnswer?.(result.status) === true });
-  return { exitCode: result.status, stdout: result.stdout ?? NO_BYTES, stderr: result.error?.message ?? String(result.stderr ?? "") };
+  span.end({ code: result.status, signal: result.signal, startError, answer: result.status !== null && isAnswer?.(result.status) === true });
+  return { exitCode: result.status, stdout: result.stdout ?? NO_BYTES, stderr: startError?.message ?? String(result.stderr ?? "") };
 };
