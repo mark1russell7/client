@@ -1,6 +1,9 @@
 /**
  * The cost of the copies of `InMemoryStorage` (the contract of `CollectionStorage`): the storage
  * with copies (`structuredClone` at each write and each read) against the option `copies: false`.
+ * A second group has the work that the apps do most. It has a query with a limit, a patch and a set
+ * with observers. It also has the first item of an iterator, a small delta and the record of an undo.
+ * Each one has two sizes, so a cost that grows with the size of the storage shows.
  * The nightly workflow runs these benchmarks with `vitest bench`, and each one writes its result to
  * `bench/results/`. Run them in CI, not on a shared machine.
  *
@@ -9,6 +12,7 @@
 
 import { test } from "vitest";
 import { InMemoryStorage } from "../src/storage/memory.js";
+import { UndoLog, type UndoEntry } from "../src/undo/index.js";
 
 /** An item of the size of a procedure record: a path, metadata with lists, and a time. */
 interface Item {
@@ -84,4 +88,62 @@ test("the copies of InMemoryStorage", async ({ bench }) => {
       await deltaWithout.storage.getChangesSince(deltaWithout.version);
     }),
   );
+});
+
+/** The two sizes of the second group: the work of each benchmark stays the same. */
+const SIZES = [100, 10_000] as const;
+
+/** A storage with `count` items, and a version with ten changes after it. */
+async function ofSize(count: number): Promise<{ storage: InMemoryStorage<Item>; version: string }> {
+  const storage = new InMemoryStorage<Item>();
+  await storage.setBatch(Array.from({ length: count }, (_, n): [string, Item] => [`item${n}`, item(n)]));
+  const { version } = await storage.getChangesSince();
+  for (let index = 0; index < 10; index++) await storage.set(`item${index}`, item(index + count));
+  return { storage, version };
+}
+
+/** An undo log that holds `cap` entries, so each record also removes the oldest one. */
+async function fullLog(cap: number): Promise<UndoLog> {
+  const notes = new InMemoryStorage<unknown>();
+  const log = new UndoLog(new InMemoryStorage<UndoEntry>(), () => notes, { cap });
+  for (let n = 0; n < cap; n++) await log.record({ collection: "items", id: "a", before: { n }, patch: { n: n + 1 } });
+  return log;
+}
+
+test("the work of InMemoryStorage and UndoLog at two sizes", async ({ bench }) => {
+  const arms = [];
+  for (const size of SIZES) {
+    const { storage, version } = await ofSize(size);
+    const { storage: observed } = await ofSize(size);
+    for (let n = 0; n < 10; n++) observed.observe(() => undefined);
+    const { storage: patched } = await ofSize(size);
+    let n = 0;
+    arms.push(
+      bench(`memory-query-limit-10-of-${size}`, result(`storage-memory-query-limit-10-of-${size}`), async () => {
+        await storage.query({ "metadata.tags": "n3" }, { limit: 10 });
+      }),
+      bench(`memory-first-of-${size}`, result(`storage-memory-first-of-${size}`), () => {
+        storage.values().next();
+      }),
+      bench(`memory-delta-10-of-${size}`, result(`storage-memory-delta-10-of-${size}`), async () => {
+        await storage.getChangesSince(version);
+      }),
+      bench(`memory-set-10-observers-of-${size}`, result(`storage-memory-set-10-observers-of-${size}`), async () => {
+        await observed.set("item1", item(1));
+      }),
+      bench(`memory-patch-of-${size}`, result(`storage-memory-patch-of-${size}`), async () => {
+        await patched.patch("item1", { storedAt: n++ });
+      }),
+    );
+  }
+  for (const cap of [50, 1000]) {
+    const log = await fullLog(cap);
+    let n = 0;
+    arms.push(
+      bench(`undo-record-cap-${cap}`, result(`undo-record-cap-${cap}`), async () => {
+        await log.record({ collection: "items", id: "a", before: { n }, patch: { n: ++n } });
+      }),
+    );
+  }
+  await bench.compare(...arms);
 });

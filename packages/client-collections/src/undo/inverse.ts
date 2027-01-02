@@ -1,5 +1,6 @@
 import { applyPatch, isPatchOperations, patchProblems, type StoragePatch, type StoragePatchOperations } from "@procedures/client/query";
 import { isRecord } from "@mark1russell7/optional/read";
+import { setOwnField } from "../own-field.js";
 import { valuesEqual } from "../values.js";
 
 const INDEX = /^(?:0|[1-9][0-9]*)$/;
@@ -25,11 +26,6 @@ function valueAt(value: unknown, path: readonly string[]): { found: boolean; val
     if (!current.found) return current;
   }
   return current;
-}
-
-/** This function sets a key as an own property, also the key `__proto__`. */
-function define(target: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
 }
 
 /** The paths that a patch touches. */
@@ -61,10 +57,10 @@ export function touchedValues(after: unknown, patch: StoragePatch): Record<strin
       const child = childOf(source, key);
       if (!child.found) break;
       if (n === path.length - 1 || !isRecord(child.value)) {
-        define(target, key, child.value);
+        setOwnField(target, key, child.value);
         break;
       }
-      if (!Object.hasOwn(target, key)) define(target, key, {});
+      if (!Object.hasOwn(target, key)) setOwnField(target, key, {});
       target = target[key] as Record<string, unknown>;
       source = child.value;
     }
@@ -116,7 +112,7 @@ function inverseOfMerge(before: Record<string, unknown>, patch: StoragePatch): S
   for (const key of definedKeys(patch)) {
     // A field name with a dot is a path for the operations, so the operations cannot name it
     if (key.includes(".") || key.startsWith("$")) return undefined;
-    if (Object.hasOwn(before, key)) define(set, key, before[key]);
+    if (Object.hasOwn(before, key)) setOwnField(set, key, before[key]);
     else remove.push(key);
   }
   return operations(set, remove, {});
@@ -158,7 +154,7 @@ function inverseOfOperations(before: Record<string, unknown>, patch: StoragePatc
   const insert: Record<string, unknown> = {};
   const put = (target: Record<string, unknown>, key: string, value: unknown): boolean => {
     if (Object.hasOwn(target, key)) return false;
-    define(target, key, value);
+    setOwnField(target, key, value);
     return true;
   };
 

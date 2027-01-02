@@ -14,7 +14,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "initialCapacity": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "Initial capacity of the underlying array. This value must be a power of 2 for efficient modulo operations."
         },
         "eq": {
@@ -56,7 +68,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "initialCapacity": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "Initial capacity of the underlying array."
         },
         "eq": {
@@ -98,11 +122,35 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "capacity": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The maximum number of elements: a whole number of 0 or more, or `Infinity` for no bound. Any other value gives a `RangeError`."
         },
         "timeout": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "Timeout for put/take operations in milliseconds."
         }
       }
@@ -237,11 +285,35 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "initialCapacity": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "Initial capacity (number of buckets). This value must be a power of 2."
         },
         "loadFactor": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "This option is the load factor threshold for a resize, from 0 to 1. When size > capacity * loadFactor, the map resizes."
         },
         "eq": {
@@ -304,7 +376,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -368,7 +452,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -411,11 +507,35 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "initialCapacity": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "Initial capacity."
         },
         "loadFactor": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "This option is the load factor threshold for a resize."
         },
         "eq": {
@@ -478,7 +598,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         }
@@ -488,10 +620,34 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "start": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "end": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "required": [
@@ -503,7 +659,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "maxLength": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The longest key that the check accepts. The default is 1024 characters."
         }
       }
@@ -527,7 +695,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "max": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "The maximum sum of the sizes of the entries, a positive whole number in the unit of `of`."
         },
         "of": {
@@ -559,7 +739,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         }
@@ -573,11 +765,35 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "initialCapacity": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "Initial capacity of the hash table."
         },
         "loadFactor": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "This option is the load factor before a resize."
         },
         "eq": {
@@ -640,7 +856,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -727,7 +955,19 @@ export const manifest: ExportsManifest = {
           "type": "object",
           "properties": {
             "count": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           },
           "required": [
@@ -738,10 +978,34 @@ export const manifest: ExportsManifest = {
           "type": "object",
           "properties": {
             "count": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             },
             "bytes": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             },
             "bytesOf": {
               "type": "object",
@@ -770,7 +1034,19 @@ export const manifest: ExportsManifest = {
                   {}
                 ],
                 "output": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               }
             }
@@ -786,10 +1062,34 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "x": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         },
         "y": {
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ]
         }
       },
       "required": [
@@ -801,7 +1101,19 @@ export const manifest: ExportsManifest = {
       "type": "object",
       "properties": {
         "initialCapacity": {
-          "type": "number",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "enum": [
+                "Infinity",
+                "-Infinity",
+                "NaN"
+              ],
+              "x-procedures-codec": "non-finite"
+            }
+          ],
           "description": "Initial capacity of the heap."
         },
         "compare": {
@@ -833,7 +1145,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -913,7 +1237,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -1017,7 +1353,19 @@ export const manifest: ExportsManifest = {
               {}
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
@@ -1088,14 +1436,50 @@ export const manifest: ExportsManifest = {
             ],
             "inputs": [
               {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               },
               {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             ],
             "output": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         }
@@ -1331,7 +1715,19 @@ export const manifest: ExportsManifest = {
               {
                 "type": "array",
                 "items": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 },
                 "x-procedures-codec": "iterable"
               }
@@ -1346,7 +1742,19 @@ export const manifest: ExportsManifest = {
       "output": {
         "anyOf": [
           {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           {
             "type": "null"
@@ -1400,7 +1808,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -1464,7 +1884,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -1521,7 +1953,19 @@ export const manifest: ExportsManifest = {
             ]
           },
           "size": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -1880,14 +2324,38 @@ export const manifest: ExportsManifest = {
           "hashes": {
             "type": "array",
             "items": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             }
           }
         },
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -1922,7 +2390,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -2005,7 +2485,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           },
@@ -2020,7 +2512,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T",
@@ -2107,7 +2611,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           },
@@ -2122,7 +2638,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T",
@@ -2257,7 +2785,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T"
@@ -2379,7 +2919,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -2441,7 +2993,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -2500,7 +3064,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -2779,7 +3355,19 @@ export const manifest: ExportsManifest = {
             }
           },
           "rowTolerance": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -2789,7 +3377,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -2856,7 +3456,19 @@ export const manifest: ExportsManifest = {
           "type": "array",
           "prefixItems": [
             {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "enum": [
+                    "Infinity",
+                    "-Infinity",
+                    "NaN"
+                  ],
+                  "x-procedures-codec": "non-finite"
+                }
+              ]
             },
             {}
           ],
@@ -3120,7 +3732,19 @@ export const manifest: ExportsManifest = {
               "inputs": [
                 {},
                 {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               ],
               "output": {
@@ -3469,7 +4093,19 @@ export const manifest: ExportsManifest = {
               "inputs": [
                 {},
                 {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               ],
               "output": {
@@ -4021,7 +4657,19 @@ export const manifest: ExportsManifest = {
                 "type": "string"
               },
               {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             ],
             "description": "The procedure does not take the members of the type that are not JSON: symbol."
@@ -4101,7 +4749,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T"
@@ -4188,7 +4848,19 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "num": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -4197,7 +4869,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -4281,7 +4965,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -4671,7 +5367,19 @@ export const manifest: ExportsManifest = {
             ]
           },
           "count": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -4714,7 +5422,19 @@ export const manifest: ExportsManifest = {
             }
           },
           "index": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "movingId": {
             "type": "string"
@@ -4971,10 +5691,30 @@ export const manifest: ExportsManifest = {
                 "type": "number"
               },
               {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              },
+              {
                 "type": "object",
                 "properties": {
                   "capacity": {
-                    "type": "number",
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "enum": [
+                          "Infinity",
+                          "-Infinity",
+                          "NaN"
+                        ],
+                        "x-procedures-codec": "non-finite"
+                      }
+                    ],
                     "description": "The maximum number of entries, a positive whole number. With no `capacity`, only `size` bounds the cache."
                   },
                   "size": {
@@ -5100,7 +5840,19 @@ export const manifest: ExportsManifest = {
               "inputs": [
                 {},
                 {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               ],
               "output": {}
@@ -5366,7 +6118,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -5429,7 +6193,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -5543,7 +6319,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -5606,7 +6394,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -5865,7 +6665,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           },
@@ -5880,7 +6692,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T"
@@ -5936,7 +6760,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           },
@@ -5951,7 +6787,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T"
@@ -5976,10 +6824,34 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "a": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "b": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -5989,7 +6861,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -6341,7 +7225,19 @@ export const manifest: ExportsManifest = {
             "$ref": "#/$defs/IntegerRange"
           },
           "chunkSize": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "received": {
             "type": "array",
@@ -6416,7 +7312,19 @@ export const manifest: ExportsManifest = {
                     {}
                   ],
                   "output": {
-                    "type": "number"
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "enum": [
+                          "Infinity",
+                          "-Infinity",
+                          "NaN"
+                        ],
+                        "x-procedures-codec": "non-finite"
+                      }
+                    ]
                   }
                 }
               },
@@ -6515,13 +7423,49 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "start": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "end": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "step": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -6579,7 +7523,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -6600,7 +7556,19 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "n": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -6783,7 +7751,19 @@ export const manifest: ExportsManifest = {
                 {},
                 {},
                 {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               ],
               "output": {}
@@ -7185,7 +8165,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           },
@@ -7200,7 +8192,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T"
@@ -7398,7 +8402,19 @@ export const manifest: ExportsManifest = {
             ]
           },
           "n": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -7704,7 +8720,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -7758,7 +8786,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -7793,7 +8833,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [],
@@ -7878,7 +8930,19 @@ export const manifest: ExportsManifest = {
               {
                 "type": "array",
                 "items": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 },
                 "x-procedures-codec": "iterable"
               }
@@ -7891,7 +8955,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "effects": {
         "reads": [
@@ -7940,7 +9016,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -8016,7 +9104,19 @@ export const manifest: ExportsManifest = {
                 {}
               ],
               "output": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             }
           }
@@ -8272,7 +9372,19 @@ export const manifest: ExportsManifest = {
             ]
           },
           "n": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [
@@ -8580,7 +9692,19 @@ export const manifest: ExportsManifest = {
                   {}
                 ],
                 "output": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "enum": [
+                        "Infinity",
+                        "-Infinity",
+                        "NaN"
+                      ],
+                      "x-procedures-codec": "non-finite"
+                    }
+                  ]
                 }
               }
             }
@@ -8595,7 +9719,19 @@ export const manifest: ExportsManifest = {
         "additionalProperties": false
       },
       "output": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "enum": [
+              "Infinity",
+              "-Infinity",
+              "NaN"
+            ],
+            "x-procedures-codec": "non-finite"
+          }
+        ]
       },
       "generics": [
         "T"
@@ -9059,13 +10195,37 @@ export const manifest: ExportsManifest = {
         "type": "object",
         "properties": {
           "ttl": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           },
           "options": {
             "type": "object",
             "properties": {
               "checkInterval": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "enum": [
+                      "Infinity",
+                      "-Infinity",
+                      "NaN"
+                    ],
+                    "x-procedures-codec": "non-finite"
+                  }
+                ]
               }
             },
             "additionalProperties": false,
@@ -9243,7 +10403,19 @@ export const manifest: ExportsManifest = {
             ]
           },
           "size": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "enum": [
+                  "Infinity",
+                  "-Infinity",
+                  "NaN"
+                ],
+                "x-procedures-codec": "non-finite"
+              }
+            ]
           }
         },
         "required": [

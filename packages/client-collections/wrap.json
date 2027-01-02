@@ -6,6 +6,7 @@
   ],
   "manifest": "src/manifest.ts",
   "overlay": {
+    "nonFinite": true,
     "effects": {
       "reads": [],
       "writes": []

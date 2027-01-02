@@ -28,7 +28,7 @@ A part that needs no query language goes to the general package.
 ┌─────────────────────────────────▼───────────────────────────────────────────┐
 │                          Behavior Decorators                                 │
 │                                                                              │
-│   Bounded    LRU    TTL    Evented    Synchronized    ReadOnly    Safe      │
+│   bounded    lru    ttl    evented    synchronized    readonly    safe      │
 └─────────────────────────────────┬───────────────────────────────────────────┘
                                   │
 ┌─────────────────────────────────▼───────────────────────────────────────────┐
@@ -41,7 +41,7 @@ A part that needs no query language goes to the general package.
           │                       │                       │
           ▼                       ▼                       ▼
 ┌─────────────────┐   ┌─────────────────┐   ┌─────────────────┐
-│  MemoryStorage  │   │   ApiStorage    │   │  HybridStorage  │
+│ InMemoryStorage │   │   ApiStorage    │   │  HybridStorage  │
 │                 │   │                 │   │                 │
 │  In-memory Map  │   │  Remote via RPC │   │ Local + Remote  │
 │  Fast, volatile │   │  Persistent     │   │ With sync       │
@@ -52,32 +52,32 @@ A part that needs no query language goes to the general package.
 
 ### Transport Agnosticism
 
-All storage methods return `Promise<T>`, ensuring client code cannot distinguish between local and remote storage:
+Each storage method gives a promise, except `observe()`, which gives the function that stops the observer. Thus the same code works with a local and with a remote storage:
 
 ```typescript
-// This code works identically whether storage is local or remote
-const user = await storage.get("user-123");
-await storage.set("user-456", { name: "Alice" });
-const active = await storage.find(u => u.status === "active");
+import { InMemoryStorage } from "@procedures/collections";
+
+const storage = new InMemoryStorage<{ name: string; status: string }>();
+await storage.set("user-456", { name: "Alice", status: "active" });
+await storage.get("user-456"); // gives { name: "Alice", status: "active" }
+(await storage.find((user) => user.status === "active")).length; // gives 1
 ```
 
 ### Composable Behaviors
 
-Behaviors can be stacked to add functionality:
+A behavior is a layer over a collection. `compose` puts the layers on a collection, the outer layer first:
 
 ```typescript
-import { ArrayList, withBounded, withLRU, withEvented } from "@procedures/collections";
+import { arrayList, boundedList, compose, eventedList, toArray } from "@procedures/collections";
 
-// Create a bounded, LRU-evicting, event-emitting list
-const list = withEvented(
-  withLRU(
-    withBounded(new ArrayList<User>(), { maxSize: 1000 }),
-    { maxAge: 3600000 }
-  )
-);
+// A list of at most 2 numbers that gives events
+const list = compose(eventedList<number>(), boundedList<number>({ capacity: 2, policy: "drop-oldest" }))(arrayList<number>());
+const added: number[] = [];
+list.on("add", ({ value }) => added.push(value));
+for (const value of [1, 2, 3]) list.add(value);
 
-list.on("add", (item) => console.log("Added:", item));
-list.on("evict", (item) => console.log("Evicted:", item));
+toArray(list); // gives [2, 3]
+added; // gives [1, 2, 3]
 ```
 
 ## Installation
@@ -91,12 +91,20 @@ pnpm add @procedures/collections
 The functions of the root entry of `@mark1russell7/collections` are procedures in the namespace `collections`. Each procedure is a typed call, an MCP tool and a CLI command. No procedure is written by hand: the generator of `@procedures/compiler` reads the types of the home and writes `src/manifest.ts`.
 
 - The keys of an ordered list: `keyBetween`, `keysBetween`, `compareKeys`, `isValidKey` and `keysForDrop`.
-- The integer range sets: `normalizeRanges`, `unionRanges`, `intersectRanges`, `subtractRanges`, `addRange`, `removeRange`, `rangeLength`, `missingRanges` and `planChunks`.
+- The integer range sets: `isIntegerRange`, `normalizeRanges`, `unionRanges`, `intersectRanges`, `subtractRanges`, `addRange`, `removeRange`, `rangeLength`, `missingRanges` and `planChunks`.
 - The hashes and the compare functions, for example `hashString` and `numberCompare`.
 - A class of the home is a handle kind. For example, `range` gives a handle of an `ArrayList`. `joining` gives a handle of a `Collector`, and `collect` takes it.
 - The functions of a lazy sequence, for example `map`, `filter`, `take`, `chunk`, `window` and `zip`. Each one gives a list of its items. A sequence with more than 100,000 items is an error.
-- `toMap` takes a key extractor and a value extractor. `ttlCache` and `lruCache` give a cache, and they take no callback of an expired or a removed entry.
+- `toMap` takes a key extractor and a value extractor, and it needs the two. The general function also has a form with no value extractor, and that form has no procedure. `ttlCache` and `lruCache` give a cache, and they take no callback of an expired or a removed entry.
 - An iterable input takes a JSON array or a handle of a list.
+- JSON has no number that is not finite. So `Infinity`, `-Infinity` and `NaN` are the strings `"Infinity"`, `"-Infinity"` and `"NaN"` in each number of an input and an output. The field `nonFinite` of `wrap.json` sets this codec.
+- JSON has no `undefined`. `find`, `min` and `max` give `null` when they have no item, and also for an item that is `null`. Use `some` to see the difference. Leave an optional input out to give no value.
+- The functions with an optional `compare`, for example `sort`, `min` and `max`, use `defaultCompare` without it. It gives an order to numbers, texts, booleans and dates, and it gives no useful order to objects. Give `compare` for a list of objects.
+- A size or a count is a whole number. `chunk` and `window` need a size of 1 or more, and the schema does not test it.
+- In code, give the options `eq` and `hash` to `hashMap`. The general package deprecates `keyEq` and `keyHash`.
+- No procedure reads or writes a handle of an `LRUCache`, a `TTLCache`, an `AsyncQueue` or an `Emitter`. Use these classes in code.
+- `synchronized`, its four kinds, `readWriteLock`, `readonly` and `delegate` have an effect only in code. As procedures, they give their input back.
+- The general package deprecates two names of this namespace. For a new call of `summarizingNumber`, use `RunningSummary` of `@mark1russell7/rigor-statistics`. For a new call of `dropIndex`, use the function of `@mark1russell7/layout-contract`.
 
 A host registers the procedures with `createRegistry(collectionsModule)` from `@procedures/collections/module`, or with `import "@procedures/collections/register"` for the global registry. The package root registers nothing.
 
@@ -105,7 +113,24 @@ import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { collectionsModule } from "@procedures/collections/module";
 
 const registry = createRegistry(collectionsModule);
-await outputValue(await invokePath(["collections", "keyBetween"], { prev: "a0", next: "a1" }, { registry })); // a key after a0 and before a1
+await outputValue(await invokePath(["collections", "keyBetween"], { prev: "a0", next: "a1" }, { registry })); // gives "a0V"
+```
+
+A function parameter takes one call of a pure procedure, as data. The call reads the parameter of the function with `{ "$ref": "value" }`, and the schema names each parameter. `"$when": "$never"` tells the host not to run the call before the procedure:
+
+```ts
+import { createRegistry, HandleScope, invokePath, outputValue } from "@procedures/client";
+import { collectionsModule } from "@procedures/collections/module";
+
+const registry = createRegistry(collectionsModule);
+const isTwo = { $proc: ["collections", "defaultEq"], input: { a: { $ref: "value" }, b: 2 }, $when: "$never" };
+await outputValue(await invokePath(["collections", "filter"], { iterable: [1, 2, 3, 2], predicate: isTwo }, { registry })); // gives [2, 2]
+
+// A handle stays open until its scope ends
+const handles = new HandleScope();
+const list = await outputValue(await invokePath(["collections", "range"], { start: 0, end: 3 }, { registry, handles }));
+await outputValue(await invokePath(["collections", "toArray"], { iterable: list }, { registry, handles })); // gives [0, 1, 2]
+await handles.end();
 ```
 
 The other entries of the home:
@@ -130,7 +155,7 @@ interface CollectionStorage<T> {
   getIds?(): Promise<string[]>;
   getChangesSince?(since?: string): Promise<StorageChanges<T>>;
   find(predicate: (item: T) => boolean): Promise<T[]>;
-  query?(selector: StorageSelector, options?: StorageQueryOptions): Promise<Array<[string, T]>>;
+  query?(selector: StorageSelector, options?: StorageQueryOptions, policy?: StorageQueryPolicy): Promise<Array<[string, T]>>;
   observe?(observer: StorageObserver<T>): () => void;
   has(id: string): Promise<boolean>;
   size(): Promise<number>;
@@ -148,6 +173,7 @@ interface CollectionStorage<T> {
   getBatch(ids: string[]): Promise<Map<string, T>>;
 
   // Lifecycle
+  flush?(): Promise<void>;
   close(): Promise<void>;
   getMetadata?(): Promise<StorageMetadata>;
 }
@@ -161,18 +187,21 @@ Each storage agrees on these points:
 - A delta of `getChangesSince` follows the order of the last change of each id. A full result follows the order of the entries.
 - `getIds()` gives the ids in the order of the entries, and it does not read or copy the values. A storage that cannot give the ids cheaply does not have it. `HybridStorage` uses it for a full sync.
 - After `close()`, each operation rejects with an error whose message says "closed". A second `close()` does nothing.
+- `flush()` sends the writes that wait in a storage to their destination. A storage that keeps no writes does not have it.
 - `query()` gives the result of `queryEntries()` for the entries of the storage. Refer to "The query language".
-- `observe()` gives one batch of changes for each write that changes the storage, before the write resolves. Each change has the `origin` of its write.
+- `observe()` gives one batch of changes for each write that changes the storage, before the write resolves. Each change has the `origin` of its write. A `set()` or a `patch()` is a change also when the value stays the same.
 - `patch()` merges fields into one item in one step, as a JSON Merge Patch (RFC 7396). Two patches of one item at the same time keep each field.
 - A write with an expected version tests the version of the current item and writes in one step. A storage that cannot test it rejects the write. Refer to "The precondition of a write".
 - The optional methods are features. A caller tests for each one before it uses it.
 
 ### The precondition of a write
 
-`set`, `delete` and `setBatch` take an expected version of the current item (roadmap CLI-16, decision D11). It is optimistic concurrency: two writers cannot write over the changes of each other without a notice.
+`set`, `delete` and `setBatch` take an expected version of the current item. It is optimistic concurrency: two writers cannot write over the changes of each other without a notice.
 
 ```typescript
-const notes = new InMemoryStorage<Note>({ versionOf: (note) => note.rev });
+import { InMemoryStorage } from "@procedures/collections";
+
+const notes = new InMemoryStorage<{ text: string; rev: string }>({ versionOf: (note) => note.rev });
 
 await notes.set("n1", { text: "a", rev: "1" }, { expectedVersion: null }); // only when "n1" has no item
 await notes.set("n1", { text: "b", rev: "2" }, { expectedVersion: "1" }); // only when "n1" has the version "1"
@@ -205,7 +234,9 @@ A selector is JSON: a subset of the query selectors of MongoDB. The same selecto
 The language is a part of the wire contract of the core, so its one copy is in `@procedures/client/query`, an entry that imports nothing else. This package depends on `@procedures/client` for it, and it exports the same names again.
 
 ```typescript
-const storage = new InMemoryStorage<Task>();
+import { InMemoryStorage } from "@procedures/collections";
+
+const storage = new InMemoryStorage<object>();
 const open = await storage.query(
   { done: false, "owner.team": "core", tags: { $in: ["bug", "urgent"] }, $or: [{ due: { $lt: "2026-11-01" } }, { due: null }] },
   { sort: { due: 1, title: 1 }, skip: 0, limit: 20 },
@@ -236,11 +267,12 @@ A query policy limits the queries of a caller. The default policy does not permi
 | `maxLimit` | No limit for a storage. 1000 (`DEFAULT_FIND_LIMIT`) for the procedure `find`. | A larger `limit` is an error. A query without a limit gets `maxLimit`. |
 
 ```typescript
-import { QUERY_OPERATORS } from "@procedures/collections";
+import { InMemoryStorage, QUERY_OPERATORS } from "@procedures/collections";
 
 // A storage of trusted data turns $regex on
-const notes = new InMemoryStorage<Note>({ queryPolicy: { operators: QUERY_OPERATORS, maxRegexLength: 64 } });
-await notes.query({ title: { $regex: "^draft", $options: "i" } });
+const notes = new InMemoryStorage<{ title: string }>({ queryPolicy: { operators: QUERY_OPERATORS, maxRegexLength: 64 } });
+await notes.set("n1", { title: "Draft 1" });
+await notes.query({ title: { $regex: "^draft", $options: "i" } }); // gives [["n1", { title: "Draft 1" }]]
 ```
 
 - The option `queryPolicy` of a storage applies to each call without a policy. The third argument of `query()` gives the policy of one call.
@@ -275,10 +307,12 @@ An app can keep copies of one logical document in layers, for example a space, a
 ```ts
 import { mergeCopies, resolveStacks, stackOf, UNSET } from "@procedures/collections";
 
-mergeCopies([{ _id: "card", top: 99 }, undefined, { _id: "card", top: 10, left: 20 }]);
-// { _id: "card", top: 99, left: 20 }
-mergeCopies([{ _id: "card", left: UNSET }, { _id: "card", top: 10, left: 20 }]);
-// { _id: "card", top: 10 }
+mergeCopies([{ _id: "card", top: 99 }, undefined, { _id: "card", top: 10, left: 20 }]); // gives { _id: "card", top: 99, left: 20 }
+mergeCopies([{ _id: "card", left: UNSET }, { _id: "card", top: 10, left: 20 }]); // gives { _id: "card", top: 10 }
+
+const rules = [{ collection: "cards", read: ["$user", "$space"], write: "$user" }];
+const stacks = resolveStacks(rules, (name) => ({ $user: "user:1", $space: "space:1" })[name]);
+stackOf(stacks, "cards", "card")?.layers; // gives ["user:1", "space:1"]
 ```
 
 | Mode | What a read gives |
@@ -287,8 +321,12 @@ mergeCopies([{ _id: "card", left: UNSET }, { _id: "card", top: 10, left: 20 }]);
 | `doc` | The highest copy, whole. |
 
 - A copy with `_deleted: true` hides the whole document. In the mode `field`, it also hides the copies under it.
+- A field with the value `undefined` is the same as a missing field: the lower copy gives the value.
 - The merge removes `_scope` and `_deleted`. The option `fields` gives other names.
 - A copy is the operations form of a patch over the copies under it: `applyPatch(lower, copyAsPatch(copy))` gives the same result for field names without a dot. It is not a JSON Merge Patch: in a copy, `null` is a value, and an object field replaces the lower object whole.
+- `copyAsPatch` gives a `TypeError` for a copy that no patch can say. Such a copy is deleted, or it has an empty field name, or a name with a dot or with `$` at its start. Use `mergeCopies` for it.
+- `stackRuleProblems(rules)` gives the mistakes of a list of rules, one text for each. `resolveStacks` skips a wrong rule without a word, so test the rules of a file or of a person first.
+- A stack whose write target resolves to no layer writes to the top layer. Its field `unresolvedWrite` then has the names of those targets.
 - `resolveStacks(rules, resolve)` gives the read stack, the write targets and the mode of each collection. The rules name layers with variables, and `resolve` gives each layer. `stackOf(stacks, collection, id)` gives the stack of one document. A rule for some documents goes before the rule of their collection.
 
 ### The order of a list as data
@@ -296,14 +334,16 @@ mergeCopies([{ _id: "card", left: UNSET }, { _id: "card", top: 10, left: 20 }]);
 Each item of an ordered list keeps a string key, and the list sorts by it. An item that moves between two others gets a key between theirs. Thus a move writes one item and no other. The keys use fractional indexing with 62 digits, so they do not run out, and the list needs no rebalance.
 
 ```ts
-import { compareKeys, dropIndex, isValidKey, keyBetween, keysBetween, keysForDrop } from "@procedures/collections";
+import { keyBetween, keysBetween, keysForDrop } from "@procedures/collections";
 
-keyBetween(undefined, undefined); // "a0": the first key of a list
-keyBetween("a0", undefined); // "a1": after a0
-keyBetween("a0", "a1"); // "a0V"
-keysBetween(undefined, undefined, 3); // ["a0", "a1", "a2"]: keys for a list without keys
-const index = dropIndex(pointer, others.map(centerOf));
-for (const { id, key } of keysForDrop(others, index, dragged.id)) await save(id, { rank: key });
+keyBetween(undefined, undefined); // gives "a0"
+keyBetween("a0", undefined); // gives "a1"
+keyBetween("a0", "a1"); // gives "a0V"
+keysBetween(undefined, undefined, 3); // gives ["a0", "a1", "a2"]
+
+// The item "c" moves to the index 1 of the list of the others
+const others = [{ id: "a", key: "a0" }, { id: "b", key: "a1" }];
+keysForDrop(others, 1, "c"); // gives [{ id: "c", key: "a0V" }]
 ```
 
 - `keyBetween(prev, next)` gives a key between two neighbors. Without `prev`, the key comes before `next`. Without `next`, it comes after `prev`. A key that is not valid, or a `prev` that is not before `next`, gives a `RangeError`.
@@ -311,7 +351,7 @@ for (const { id, key } of keysForDrop(others, index, dragged.id)) await save(id,
 - Two writers that move items into one gap at the same time can get the same key. Sort by the key, then by the id of the item, so each reader sees one order.
 - `keysForDrop(others, index, movingId)` gives the writes of a move, `{ id, key }` each. Give it the other items in order, without the item that moves. A drop between two items with the same key has no key between them. Thus the helper first gives new keys to those items, and the key of the moving item comes last. A UI that uses it does not call `keyBetween` itself.
 - `isValidKey(key, { maxLength })` examines a key that a client writes. The default longest key is 1024 characters.
-- `dropIndex(point, centers, rowTolerance)` gives the index of a point among the items on the screen, from 0 to the number of items. Give the centers in reading order (the rows from top to bottom, and each row from left to right). They are in the order of the keys, without the item that moves.
+- `dropIndex(point, centers, rowTolerance)` of `@mark1russell7/layout-contract` gives the index of a point among the items on the screen, from 0 to the number of items. Give the centers in reading order (the rows from top to bottom, and each row from left to right). They are in the order of the keys, without the item that moves. This package still exports the function, and the general package deprecates that copy.
 
 ### The undo of a change
 
@@ -320,12 +360,18 @@ for (const { id, key } of keysForDrop(others, index, dragged.id)) await save(id,
 ```ts
 import { InMemoryStorage, inversePatch, UndoLog, type UndoEntry } from "@procedures/collections";
 
-inversePatch({ tags: ["a", "b"] }, { $remove: ["tags.0"] }); // { $insert: { "tags.0": "a" } }
+inversePatch({ tags: ["a", "b"] }, { $remove: ["tags.0"] }); // gives { $insert: { "tags.0": "a" } }
 
-const log = new UndoLog(new InMemoryStorage<UndoEntry>(), (name) => storages[name], { cap: 50 });
-const after = await notes.patch!("n1", patch);
+const notes = new InMemoryStorage<unknown>();
+const log = new UndoLog(new InMemoryStorage<UndoEntry>(), () => notes, { cap: 50 });
+
+const before = { text: "a" };
+await notes.set("n1", before);
+const patch = { text: "b" };
+const after = await notes.patch("n1", patch);
 await log.record({ collection: "notes", id: "n1", before, patch, after });
 await log.undo(); // one write to "notes", or an UndoConflictError
+await notes.get("n1"); // gives { text: "a" }
 ```
 
 The option `keepAfter` keeps the values after each change at the paths it touched (`afterValues`). A caller can then merge a later write with the undo: the base is `afterValues`, and the other side is `applyPatch(afterValues, inverse)`. An entry without `inverse` keeps the whole item.
@@ -337,7 +383,11 @@ The option `keepAfter` keeps the values after each change at the paths it touche
 - Each entry keeps the fingerprint of the item after the change (`fingerprintOf`, a hash of its JSON text with the keys in order). With a patch, the default `after` is `applyPatch(before, patch)`. Give the result of `patch` of the storage when the storage changes the value.
 - The changes with the same `group` undo together, the newest first, for example the two items of a move. Give each action a new group id.
 - `undo()` reads each item of the group before the first write. When another writer changed an item after its recorded change, the undo writes nothing. It gives an `UndoConflictError`, and the entries stay in the log. Otherwise each item gets one `set` or `delete`.
-- The log removes the oldest entries past the cap.
+- The log removes the oldest entries past the cap. The option `cap` is a whole number of 1 or more, or `Infinity`. Another value is a `RangeError`.
+- Each write of `undo()` has the origin `"undo"`. The option `origin` gives another one. An observer that records each change reads it, so it does not record an undo as a new change.
+- `before: null` means that the item did not exist. When the storage kept a `null`, give also `storedNull: true`.
+- The fingerprint follows the JSON text. So two items with the same JSON text have one fingerprint, for example `{ a: 1, b: undefined }` and `{ a: 1 }`, or `[NaN]` and `[null]`.
+- An item with no canonical text has no fingerprint, and `record()` rejects it with a `TypeError`. Examples are an item with a function, a symbol, a cycle, an `Error`, a `WeakMap` or a `Promise`.
 
 ### The contract suite: `@procedures/collections/testing`
 
@@ -353,6 +403,8 @@ describeCollectionStorageContract(
     create: () => new MyStorage<ContractItem>(),
     createWithMaxTombstones: (max) => new MyStorage<ContractItem>({ maxTombstones: max }),
     createWithVersions: (versionOf) => new MyStorage<ContractItem>({ versionOf }),
+    createWithQueryPolicy: (queryPolicy) => new MyStorage<ContractItem>({ queryPolicy }),
+    createWithObserverErrors: (onObserverError) => new MyStorage<ContractItem>({ onObserverError }),
   },
   { describe, it },
 );
@@ -363,7 +415,7 @@ describeCollectionStorageContract(
 - It tests `getChangesSince` with its versions and its order, `flush`, `getMetadata`, `close` and the errors.
 - It tests `query()` with fixed and random selectors against `queryEntries()`, `patch()` with patches at the same time, and the batches and origins of `observe()`.
 - It tests the preconditions of the writes. A storage of `create()` must reject a write with an expected version. With `createWithVersions`, the suite tests the conflicts, the current items, `null`, the batches, and two writes at the same time.
-- A case for an optional method skips a storage without the method.
+- A case for an optional method skips a storage without the method. A case for a factory skips when the caller does not give the factory. The note of the skip names the method or the factory.
 - A random sequence of writes runs against a `Map`. Each saved version must give the right changes, in the order of the last change of each id.
 - The suite imports no test framework. The caller gives `describe` and `it`, and a failed check throws the `AssertionError` of `node:assert`. The `rejects` check comes from `@mark1russell7/rigor-testkit`, an optional peer dependency that this entry needs. The runtime entries do not import this entry.
 - The suite has no option that hides a difference of a storage. Before, the options `copies` and `nullValues` declared the differences, and the suite sorted each delta.
@@ -372,6 +424,9 @@ describeCollectionStorageContract(
 |---|---|---|
 | `InMemoryStorage` | `@procedures/collections` | It copies with `structuredClone`. The run with `copies: false` skips only the case of the copies. It has `query`, `observe` and `patch`. |
 | `SqliteStorage` (each engine, in memory and in a file) | `@procedures/sqlite` | It keeps JSON text, so it gives copies. Its `patch` runs in one transaction. |
+| `MongoDocumentStorage` | `@procedures/mongo` | The suite needs a MongoDB server, so it runs in CI. It has no `observe`. |
+| `SignalDbStorage` | `@procedures/signaldb` | It also runs as the local copy of a `HybridStorage`. |
+| `ArtifactDbStorage`, `IndexedDbStorage` and the storage with a key map | `@procedures/store` | A list of `ArtifactDbStorage` has the order of the ids. |
 | `ApiStorage` | `@procedures/store` | It reads `{ found, value }` from the procedure `get`, so a stored `null` stays `null`. Its `getIds` uses the procedure `ids`, its `query` the procedure `find`, and its `patch` the procedure `patch`. |
 | `HybridStorage` (each mode, and a queue in IndexedDB) | `@procedures/store` | It has no `getChangesSince`. Its `query` reads the local copy, or the remote in `remote-only` mode. |
 
@@ -384,9 +439,9 @@ Fast, in-memory storage using JavaScript Map:
 ```typescript
 import { InMemoryStorage } from "@procedures/collections";
 
-const storage = new InMemoryStorage<User>();
+const storage = new InMemoryStorage<{ name: string; age: number }>();
 await storage.set("user-1", { name: "Alice", age: 30 });
-const user = await storage.get("user-1");
+await storage.get("user-1"); // gives { name: "Alice", age: 30 }
 ```
 
 - The storage keeps a copy of each written value, and each read gives a new copy (`structuredClone`). A `Date` stays a `Date`. A function in a value makes the write reject.
@@ -428,9 +483,9 @@ const linkedList = new LinkedList<number>(); // O(1) insertions
 ```typescript
 import { HashMap, TreeMap, LinkedHashMap } from "@procedures/collections";
 
-const hashMap = new HashMap<string, User>();       // O(1) access
-const treeMap = new TreeMap<string, User>();       // Sorted keys
-const linkedHashMap = new LinkedHashMap<string, User>(); // Insertion order
+const hashMap = new HashMap<string, number>();       // O(1) access
+const treeMap = new TreeMap<string, number>();       // Sorted keys
+const linkedHashMap = new LinkedHashMap<string, number>(); // Insertion order
 ```
 
 ### Sets
@@ -445,10 +500,15 @@ const treeSet = new TreeSet<number>();  // Sorted, O(log n)
 ### Queues
 
 ```typescript
-import { PriorityQueue, ArrayDeque } from "@procedures/collections";
+import { ArrayDeque, priorityQueue } from "@procedures/collections";
 
-const pq = new PriorityQueue<Task>((a, b) => a.priority - b.priority);
-const deque = new ArrayDeque<Message>(); // Double-ended queue
+// The constructor of `PriorityQueue` takes an object of options, and `priorityQueue` also takes the compare function
+const tasks = priorityQueue<{ name: string; priority: number }>((a, b) => a.priority - b.priority);
+tasks.add({ name: "later", priority: 2 });
+tasks.add({ name: "first", priority: 1 });
+tasks.peek().name; // gives "first"
+
+const deque = new ArrayDeque<string>(); // Double-ended queue
 ```
 
 ### Sequences with a summary: `SummaryTree`
@@ -481,58 +541,85 @@ Use the same `spec` object for each tree that `concat` or `splice` joins. A tree
 
 ## Behavior Decorators
 
+Each decorator is a function that takes a collection and gives it back with the behavior. `boundedMap`, `eventedMap` and the other kinds have the same form as the lists below.
+
 ### Bounded Collections
 
 ```typescript
-import { withBounded } from "@procedures/collections";
+import { arrayList, boundedList, toArray } from "@procedures/collections";
 
-const bounded = withBounded(new ArrayList<Log>(), {
-  maxSize: 10000,
-  evictionPolicy: "oldest" // or "newest", "random"
-});
+const recent = boundedList<string>({
+  capacity: 2,
+  policy: "drop-oldest", // or "drop-newest", "reject", "throw", "grow"
+})(arrayList<string>());
+for (const line of ["a", "b", "c"]) recent.add(line);
+
+toArray(recent); // gives ["b", "c"]
 ```
 
 ### LRU Cache
 
-```typescript
-import { withLRU } from "@procedures/collections";
+`lruCache` is a cache of its own. `lruMap` gives the same rule to a map that you have.
 
-const lru = withLRU(new HashMap<string, Session>(), {
-  maxSize: 1000,
-  maxAge: 3600000 // 1 hour TTL
-});
+```typescript
+import { hashMap, lruCache, lruMap } from "@procedures/collections";
+
+const sessions = lruCache<string, number>(2);
+sessions.set("a", 1);
+sessions.set("b", 2);
+sessions.get("a"); // "a" is now the newest
+sessions.set("c", 3); // removes "b"
+sessions.has("b"); // gives false
+
+const users = lruMap<string, number>({ capacity: 1000 })(hashMap<string, number>());
+users.set("a", 1);
+users.get("a"); // gives 1
 ```
 
 ### TTL (Time-To-Live)
 
 ```typescript
-import { withTTL } from "@procedures/collections";
+import { hashMap, ttlCache, ttlMap } from "@procedures/collections";
 
-const ttl = withTTL(new HashMap<string, Token>(), {
-  defaultTTL: 300000, // 5 minutes
-  checkInterval: 60000 // Check every minute
-});
+const tokens = ttlCache<string, string>(300_000); // 5 minutes
+tokens.set("a", "token");
+tokens.get("a"); // gives "token"
+
+// The same rule for a map that you have, with a check each minute
+const codes = ttlMap<string, string>({ ttl: 300_000, checkInterval: 60_000 })(hashMap<string, string>());
+codes.set("a", "code");
+codes.dispose(); // stops the checks
 ```
 
 ### Event Emission
 
+Each listener gets one object with the fields of the event.
+
 ```typescript
-import { withEvented } from "@procedures/collections";
+import { arrayList, eventedList } from "@procedures/collections";
 
-const evented = withEvented(new ArrayList<Order>());
+const orders = eventedList<string>()(arrayList<string>());
+const audit: string[] = [];
+orders.on("add", ({ value }) => audit.push(`added ${value}`));
+orders.on("remove", ({ value }) => audit.push(`removed ${value}`));
+orders.on("clear", () => audit.push("cleared"));
 
-evented.on("add", (item, index) => audit.log("order_added", item));
-evented.on("remove", (item) => audit.log("order_removed", item));
-evented.on("clear", () => audit.log("orders_cleared"));
+orders.add("order-1");
+orders.remove("order-1");
+orders.clear();
+audit; // gives ["added order-1", "removed order-1", "cleared"]
 ```
 
-### Thread Safety (Synchronized)
+### Locks for asynchronous methods
+
+`synchronized` runs the methods of an object one at a time. `readWriteLock` lets the reads run at the same time. Each method then gives a promise.
 
 ```typescript
-import { withSynchronized } from "@procedures/collections";
+import { hashMap, synchronized, type HashMap } from "@procedures/collections";
 
-const sync = withSynchronized(new HashMap<string, Counter>());
-// All operations are automatically locked
+const counters = synchronized<HashMap<string, number>>()(hashMap());
+await counters.set("a", 1);
+await counters.get("a"); // gives 1
 ```
 
 ## Async Utilities
@@ -542,59 +629,56 @@ const sync = withSynchronized(new HashMap<string, Counter>());
 ```typescript
 import { AsyncQueue } from "@procedures/collections";
 
-const queue = new AsyncQueue<Job>();
+const queue = new AsyncQueue<string>({ capacity: 10 });
 
-// Producer
-await queue.enqueue({ id: 1, task: "process" });
+// The producer: `put` waits while the queue is full
+await queue.put("job-1");
 
-// Consumer (blocks until item available)
-const job = await queue.dequeue();
+// The consumer: `take` waits while the queue is empty
+await queue.take(); // gives "job-1"
 ```
 
 ### Channels (Go-style)
 
 The channels are in `@mark1russell7/service/channel`. This package does not export them.
 
-```typescript
-import { Channel } from "@mark1russell7/service/channel";
-
-const ch = new Channel<Message>(10); // Buffered channel
-
-// Send (blocks if buffer full)
-await ch.send({ type: "hello" });
-
-// Receive (blocks if empty)
-const msg = await ch.receive();
-
-// Close channel
-ch.close();
-```
-
 ## Functional Utilities
 
 ### Iteration
 
-```typescript
-import { iter } from "@procedures/collections";
+The lazy functions take an iterable first. `pipe` gives a value to one function after the other.
 
-const result = iter([1, 2, 3, 4, 5])
-  .filter(n => n % 2 === 0)
-  .map(n => n * 2)
-  .take(2)
-  .collect();
-// [4, 8]
+```typescript
+import { filter, map, pipe, take, toArray } from "@procedures/collections";
+
+const evens = filter([1, 2, 3, 4, 5], (n) => n % 2 === 0);
+toArray(take(map(evens, (n) => n * 2), 2)); // gives [4, 8]
+
+pipe(3, (n) => n + 1, String); // gives "4"
 ```
 
 ### Collectors
 
+`collect` takes a collector. The functions `toMap`, `groupBy` and `partition` are no collectors: they take an iterable and give the result.
+
 ```typescript
-import { collect, toMap, groupBy, partition } from "@procedures/collections";
+import { collect, collectToMap, groupingBy, partitioningBy, toArray } from "@procedures/collections";
 
-const users = [/* ... */];
+const users = [
+  { id: "a", role: "admin" },
+  { id: "b", role: "guest" },
+  { id: "c", role: "guest" },
+];
 
-const byId = collect(users, toMap(u => u.id));
-const byRole = collect(users, groupBy(u => u.role));
-const [admins, others] = collect(users, partition(u => u.isAdmin));
+const byId = collect(users, collectToMap((user) => user.id, (user) => user.role));
+byId.get("a"); // gives "admin"
+
+const byRole = collect(users, groupingBy((user) => user.role));
+byRole.get("guest")?.size; // gives 2
+
+const parts = collect(users, partitioningBy((user) => user.role === "admin"));
+toArray(parts.get(true) ?? []).map((user) => user.id); // gives ["a"]
+toArray(parts.get(false) ?? []).map((user) => user.id); // gives ["b", "c"]
 ```
 
 ## Data Flow Diagram
@@ -614,7 +698,7 @@ const [admins, others] = collect(users, partition(u => u.isAdmin));
 │              ┌───────────────────────┐                            │
 │              │   HybridStorage<T>    │                            │
 │              │  ┌─────────────────┐  │                            │
-│              │  │  MemoryStorage  │◄─┼── Fast reads               │
+│              │  │ InMemoryStorage │◄─┼── Fast reads               │
 │              │  │    (L1 Cache)   │  │                            │
 │              │  └────────┬────────┘  │                            │
 │              │           │ sync      │                            │
@@ -646,20 +730,17 @@ const [admins, others] = collect(users, partition(u => u.isAdmin));
 
 ## Integration with MongoDB
 
-The `client-mongo` package provides `MongoStorage<T>` implementing `CollectionStorage<T>`:
+The package `@procedures/mongo` has storages for MongoDB. A `HybridStorage` from `@procedures/store` keeps a local copy of one of them:
 
 ```typescript
 import { MongoStorage } from "@procedures/mongo";
-import { HybridStorage, MemoryStorage } from "@procedures/collections";
+import { HybridStorage } from "@procedures/store";
 
-// MongoDB-backed storage
-const mongoStorage = new MongoStorage<User>({ collection: "users" });
+// A storage in MongoDB
+const remote = new MongoStorage<User>({ collection: "users" });
 
-// Or hybrid with local cache
-const hybrid = new HybridStorage<User>({
-  local: new MemoryStorage<User>(),
-  remote: mongoStorage
-});
+// The same storage with a local copy
+const users = new HybridStorage<User>(remote, { mode: "write-through" });
 ```
 
 ## API Reference
@@ -674,10 +755,13 @@ interface StorageMetadata {
     hitRate?: number;      // Cache hit rate
     lastSync?: number;     // Last sync timestamp
     pendingOps?: number;   // Pending sync operations
-    memoryUsage?: number;  // Memory in bytes
+    memoryUsage?: number;  // Memory in bytes, when a storage can measure it
+    [key: string]: unknown;
   };
 }
 ```
+
+`InMemoryStorage` gives only `type` and `size`: it cannot measure its memory.
 
 ## License
 

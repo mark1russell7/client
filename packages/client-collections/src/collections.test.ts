@@ -10,6 +10,7 @@ describeCollectionStorageContract(
     createWithMaxTombstones: (max) => new InMemoryStorage<ContractItem>({ maxTombstones: max }),
     createWithQueryPolicy: (policy) => new InMemoryStorage<ContractItem>({ queryPolicy: policy }),
     createWithVersions: (versionOf) => new InMemoryStorage<ContractItem>({ versionOf }),
+    createWithObserverErrors: (onObserverError) => new InMemoryStorage<ContractItem>({ onObserverError }),
   },
   { describe, it },
 );
@@ -21,6 +22,7 @@ describeCollectionStorageContract(
     createWithMaxTombstones: (max) => new InMemoryStorage<ContractItem>({ maxTombstones: max, copies: false }),
     createWithQueryPolicy: (policy) => new InMemoryStorage<ContractItem>({ queryPolicy: policy, copies: false }),
     createWithVersions: (versionOf) => new InMemoryStorage<ContractItem>({ versionOf, copies: false }),
+    createWithObserverErrors: (onObserverError) => new InMemoryStorage<ContractItem>({ onObserverError, copies: false }),
   },
   {
     describe,
