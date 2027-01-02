@@ -13,7 +13,9 @@
 import { createProcedure, type AnyProcedure, type ProcedureContext } from "@procedures/client/browser";
 import * as z from "zod";
 import type { Pace } from "polite-crawler/api";
+import { OSM_ATTRIBUTION } from "./features.js";
 import type { GeocodeResult } from "./geo.js";
+import { OSRM_ATTRIBUTION } from "./osrm.js";
 import { geoPace, type GeoFetch } from "./polite.js";
 import { geoAddressPoint } from "./procedures/geo/addressPoint.js";
 import { geoArcgisFeatures } from "./procedures/geo/arcgisFeatures.js";
@@ -144,10 +146,12 @@ type GeocodeInput = z.infer<typeof GeocodeInputSchema>;
 interface GeocodeOutput {
   found: boolean;
   result?: GeocodeResult | undefined;
+  attribution?: string | undefined;
 }
 const GeocodeOutputSchema = z.object({
   found: z.boolean(),
   result: z.object({ lat: z.number(), lon: z.number(), displayName: z.string() }).optional(),
+  attribution: z.string().optional().describe("The copyright text of the data, when there is a result. A map or a list of the results shows it"),
 });
 
 function geocodeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): AnyProcedure {
@@ -163,7 +167,7 @@ function geocodeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): 
     })
     .handler(async (input: GeocodeInput, ctx?: ProcedureContext): Promise<GeocodeOutput> => {
       const result = await geoGeocode(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
-      return result === undefined ? { found: false } : { found: true, result };
+      return result === undefined ? { found: false } : { found: true, result, attribution: OSM_ATTRIBUTION };
     })
     .build();
 }
@@ -185,6 +189,7 @@ const RouteOutputSchema = z.object({
   km: z.number(),
   minutes: z.number(),
   line: z.array(z.object({ lat: z.number(), lon: z.number() })).optional(),
+  attribution: z.string().describe("The copyright text of the road data. A map or a list of the results shows it"),
 });
 type RouteOutput = z.infer<typeof RouteOutputSchema>;
 
@@ -202,7 +207,8 @@ function routeProcedure(fetch: GeoFetch | undefined, pace: Pace | undefined): An
       async (input: RouteInput, ctx?: ProcedureContext): Promise<RouteOutput> => {
         const route = await geoRoute(input, { fetch: fetch ?? globalFetch, pace: pace ?? geoPace(), signal: ctx?.signal });
         // The output schema has a mutable array, so the line is a copy of the readonly line of the result.
-        return route.line ? { km: route.km, minutes: route.minutes, line: [...route.line] } : { km: route.km, minutes: route.minutes };
+        const output = { km: route.km, minutes: route.minutes, attribution: OSRM_ATTRIBUTION };
+        return route.line ? { ...output, line: [...route.line] } : output;
       }
     )
     .build();

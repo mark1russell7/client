@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { InvocationError, ProcedureRegistry, createRegistry, invokePath, outputValue } from "@procedures/client";
 import type { Pace } from "polite-crawler/api";
 import { HostScheduler } from "polite-crawler/politeness";
+import { OSM_ATTRIBUTION } from "./features.js";
 import { drivingRoute, geocode, type FetchJson } from "./geo.js";
+import { OSRM_ATTRIBUTION } from "./osrm.js";
 import { createGeoModule, geoModule } from "./module.js";
 import { createGeoProcedures } from "./procedures.js";
 
@@ -28,7 +30,7 @@ describe("geo.geocode", () => {
     const fetchMock = vi.fn(async () => Response.json([{ lat: "10.5", lon: "-20.25", display_name: "Somewhere" }]));
     vi.stubGlobal("fetch", fetchMock);
     const result = await call(["geo", "geocode"], { query: "1 Test Road", userAgent: "my-app/1.0 (me@example.org)", countryCodes: "us" });
-    expect(result).toEqual({ found: true, result: { lat: 10.5, lon: -20.25, displayName: "Somewhere" } });
+    expect(result).toEqual({ found: true, result: { lat: 10.5, lon: -20.25, displayName: "Somewhere" }, attribution: OSM_ATTRIBUTION });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("q=1+Test+Road");
     expect(url).toContain("countrycodes=us");
@@ -61,7 +63,7 @@ describe("geo.route", () => {
     const fetchMock = vi.fn(async (_url: string) => Response.json({ code: "Ok", routes: [{ distance: 12_345, duration: 1_234 }] }));
     vi.stubGlobal("fetch", fetchMock);
     const result = await call(["geo", "route"], { from: { lat: 1, lon: 2 }, to: { lat: 3, lon: 4 } });
-    expect(result).toEqual({ km: 12.3, minutes: 21 });
+    expect(result).toEqual({ km: 12.3, minutes: 21, attribution: OSRM_ATTRIBUTION });
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/route/v1/driving/2,1;4,3?overview=false");
   });
 
@@ -171,7 +173,7 @@ describe("createGeoModule", () => {
     };
     const registry = createRegistry(createGeoModule({ fetch }));
     const output = await invokePath(["geo", "route"], { from: { lat: 0, lon: 0 }, to: { lat: 1, lon: 1 }, baseUrl: "https://osrm.example.org" }, { registry });
-    expect(await outputValue(output, ["geo", "route"])).toEqual({ km: 1, minutes: 1 });
+    expect(await outputValue(output, ["geo", "route"])).toEqual({ km: 1, minutes: 1, attribution: OSRM_ATTRIBUTION });
     expect(urls[0]).toMatch(/^https:\/\/osrm\.example\.org\/route\/v1\/driving\//);
     expect(createGeoModule()).toBe(geoModule);
   });

@@ -408,8 +408,12 @@ if (isTile(tile)) {
 }
 ```
 
-- `cachedTile` gets a tile from the server one time and keeps it as `<dir>/<z>/<x>/<y>.png`. After that, it gives the kept file without a request.
+- `cachedTile` gets a tile from the server one time and keeps it. After that, it gives the kept file without a request.
+- Each source has its own folder: `<dir>/<server>-<hash of the source>/<z>/<x>/<y>.png`. The path and the errors do not show the query of the address, because a query can have a key.
+- The requests go at the pace of the host: one request at a time, with a rest of at least one second. After a 403 the host gets no request for one hour.
+- Your own tile server can be faster. Give its pace with the option `pace`. The option `signal` stops the wait and the request.
 - The default server is `OSM_TILES`, the standard tiles of OpenStreetMap. Their policy asks for a real `User-Agent` and for a cache, so `userAgent` is necessary.
 - The options `source`, `extension`, `timeoutMs`, `maxBytes` and `fetch` change the server, the file extension, the time limit, the largest tile and the fetch function.
-- An HTTP error, no answer, or a body larger than `maxBytes` throws an error, and nothing is kept. Each file is written to a temporary name and then renamed.
+- An HTTP error, no answer, an empty body, or a body larger than `maxBytes` throws an error, and nothing is kept.
+- A body that is not an image also throws, for example the login page of a network. With the extension `mvt` or `pbf`, a tile is a vector tile. Each file is written to a temporary name and then renamed.
 - `isTile(tile, maxZoom)` tells if a tile exists at its zoom level. `tileUrl(template, tile)` fills `{z}`, `{x}` and `{y}`.
