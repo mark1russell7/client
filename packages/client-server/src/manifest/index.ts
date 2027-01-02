@@ -5,4 +5,4 @@
  */
 
 export { generateTypeScript } from "./typescript.js";
-export { generateJson, generateJsonString, type ProcedureManifest } from "./json.js";
+export { generateJson, generateJsonString, type ManifestOptions, type ProcedureManifest } from "./json.js";
