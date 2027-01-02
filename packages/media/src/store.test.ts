@@ -104,6 +104,17 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
   return "no error";
 }
 
+describe("a deep document", () => {
+  it("is refused by media.put as BAD_DOCUMENT, and the store keeps nothing", async () => {
+    const blobs = blobStore(memoryBytes());
+    const { call } = setup(blobs);
+    const depth = 100_000;
+    const document = JSON.parse(`{"$media":{},"$data":${"[".repeat(depth)}${"]".repeat(depth)}}`) as unknown;
+    expect(await codeOf(call("media.put", { name: "deep", document }))).toBe("BAD_DOCUMENT");
+    expect(await blobs.refs.get("media/docs/deep")).toBeUndefined();
+  });
+});
+
 describe("the module", () => {
   it("has no procedure without a store, so an import or a register registers nothing", () => {
     expect(mediaModule.procedures).toHaveLength(0);
@@ -462,6 +473,25 @@ describe("the open of a host", () => {
     expect(createMediaModule({ store }).procedures.map(({ path }) => path.join("."))).not.toContain("media.open");
   });
 
+  it("gives a document of an earlier version with more levels than a new put can have", async () => {
+    const blobs = blobStore(memoryBytes());
+    const store = mediaStore(blobs);
+    const bytes = bytesOf(10, 5);
+    const id = sha256Hex(bytes);
+    const document = documentWith([{ path: "/photos/0", bytes }]);
+    const { token } = await store.putDocument("deep", document);
+    let levels: unknown = 0;
+    for (let level = 0; level < 1_200; level += 1) levels = [levels];
+    const deep = { ...document, $data: { ...(document.$data as object), levels } } as MediaDocument;
+    expect(await store.putDocument("new", deep).catch((error: unknown) => error)).toMatchObject({ code: "BAD_DOCUMENT" });
+    const record = JSON.parse(new TextDecoder().decode(await blobs.refs.get("media/docs/deep"))) as object;
+    await blobs.refs.put("media/docs/deep", new TextEncoder().encode(JSON.stringify({ ...record, document: deep })));
+    expect(await store.status("deep", token)).toMatchObject({ missing: [id] });
+    await store.putChunk(id, 0, bytes, token);
+    expect((await store.open("deep"))?.document.$data).toEqual(deep.$data);
+    expect((await store.dropDocument("deep", token)).name).toBe("deep");
+  });
+
   it("gives undefined for an unknown name, and refuses a name that is not a name of a document", async () => {
     const store = mediaStore(await folderStore());
     expect(await store.open("nothing")).toBeUndefined();
@@ -580,6 +610,6 @@ describe("a document of an earlier version, with no owner", () => {
     const blobs = blobStore(memoryBytes());
     const { call } = setup(blobs);
     await blobs.refs.put("media/docs/broken", new TextEncoder().encode(JSON.stringify({ format: "media-owned/1", owner: "x", document: {} })));
-    await expect(call("media.status", { name: "broken" })).rejects.toThrow(/not a record of a document with an owner/);
+    await expect(call("media.status", { name: "broken" })).rejects.toMatchObject({ code: "DAMAGED", cause: { message: expect.stringContaining("not a record of a document with an owner") } });
   });
 });

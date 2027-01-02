@@ -40,6 +40,8 @@ A small file can stay in the document (`embedMedia`), or it can be at a URL (`li
 
 `checkMediaDocument` examines an unknown value. It gives `ok(document)`, or `err(issues)` with each problem and its JSON Pointer. `assertMediaDocument` throws a `MediaDocumentError` instead.
 
+`$data` has at most 1000 levels of arrays and objects (`MAX_DOCUMENT_DEPTH`). A deeper document gives the issue `TOO_DEEP`. Thus one small request cannot use the memory of the host. A store still gives a deeper document of an earlier version to its owner, but a new put of it needs a flatter document.
+
 ## File references in other documents
 
 A document of any type can hold a stored file: a page, a board, a comment, a table row or a message. It holds a reference value at any place of its JSON:
@@ -71,11 +73,29 @@ createMediaModule({
 
 - With `holders`, the module has the procedure `media.ref.read` and no `media.read`. A reader gets the bytes of a file only through a document that references the file.
 - `media.ref.read` takes the kind and the id of the document, the JSON Pointer of the reference, and an optional range. The option `file` names the file that the caller expects.
-- Each reason with no bytes gives the one answer `NOT_FOUND`. The reasons are an unknown kind, no document, no right, no reference at the path, another file there, or no file in the store.
-- Thus the answer does not tell if a file or a document exists.
-- A file that the store waits for gives `NOT_COMPLETE`. A range outside the file gives `BAD_RANGE`.
+- Each reason with no bytes gives the one answer `NOT_FOUND`. The reasons are an unknown kind, no document, no right, no reference at the path, another file there, or no complete file in the store.
+- Thus the answer does not tell if a document exists, or if another person sends the file at this time. An app shows the progress of an upload from `media.status`, with the owner token.
+- A range outside the file gives `BAD_RANGE`.
 - `media.ref.read` is a read procedure with the flag `page`, so a page can start it.
 - Each call gives a span `media.ref.read` and a point of the histogram `procedures.media.duration`, with the kind of the document and the outcome. A failure gives a log record with the trace context. No signal holds an id, a path or a byte.
+
+### The right to a file
+
+The rule is this: the id of a file is the right to read the file. The id is the SHA-256 of the bytes, so a person gets it only from a document or from the bytes.
+
+- A caller who reads a document with the id gets the bytes, also when another person sent them.
+- A new document with the id of a stored file gets the file at once, and its owner sends no byte.
+- Thus keep the ids out of logs and public links. A person who lost the right to a page can still use an id from it.
+
+A host with a stronger rule does these three steps:
+
+1. Give `mediaStore()` the option `proof: "bytes"`. Then each new owner sends all the bytes of a stored file one time. Until then, the file is not complete for that owner.
+   - A linked file gives no proof, because nobody showed its bytes.
+   - The first call with the option reads each document one time. An owner keeps its right to the files that are complete then, also for its later documents.
+   - A document with an error in that step asks its owner for the bytes again. The span `media.proof` and a log record have the error.
+   - `sweep()` removes the proof of an owner that has no document with the file. A document with an error stops this step, and the span `media.proof.sweep` has the error.
+2. Give `createMediaModule()` the option `holders`. Without it, `media.read` and `media.text` give a file to each caller with its id, also with the proof.
+3. At the write of a holding document, compare `referencedIds` of the old and the new document. Accept a new id only when `media.status` of the author gives it as `complete`. Or accept it when the author can read another document with it.
 
 ## The procedures
 
@@ -111,7 +131,9 @@ const registry = createRegistry(createMediaModule({ store: mediaStore(blobStore(
 - The store of `./store` is a `CheckedMediaStore`. Its method `open(name)` gives the answer of `status` with no token. It is for a host that did its own check of the access, and no procedure uses it.
 - Its method `has(id)` tells if the store has the record and each chunk of a complete file. It reads no chunk. It also operates over a byte store that only reads, for example a snapshot of a backup. No procedure uses it.
 - Each call of `has` gives a span `media.has` and a point of the histogram `procedures.media.duration`. A file that is not complete has the code `NO_FILE` or `NOT_COMPLETE`. An error of the store gives a log record with the trace context. No signal holds an id.
-- Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE` or `BAD_RANGE`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
+- Each error of the store is a `MediaStoreError` with a code: `NOT_OWNER`, `BAD_DOCUMENT`, `BAD_HASH`, `BAD_CHUNK`, `SIZE_CONFLICT`, `NO_FILE`, `NOT_COMPLETE`, `BAD_RANGE` or `DAMAGED`. A host with its own store can also give `NO_DOCUMENT` and `NO_UPLOAD`.
+- `DAMAGED` tells that a record or a chunk of the store is missing or not correct. Its message has no path of the store. Only the `cause` in the process of the host has it.
+- The message of an error goes to the caller only. The spans and the log records of the call have only its code.
 - The procedures are not MCP tools. `mediaModule` has no store, so it has no procedures.
 
 ## The text of a file
@@ -127,14 +149,17 @@ createMediaModule({ store, texts: { read: fileTextReader() } });
 | File | Text |
 | --- | --- |
 | PDF | The text layer, with the optional peer `unpdf`. A scan has no text layer: use `@procedures/ocr` |
-| Word, PowerPoint, Excel, OpenDocument | The paragraphs, slides, notes, cells and comments, with no deleted text |
+| Word, PowerPoint, Excel, OpenDocument | The paragraphs, slides, notes, cells and comments, with no deleted text. A cell gives its stored value, so a date of Excel is a number |
 | Web page, SVG | The text with no tags |
 | Other text | UTF-8, UTF-16 with a mark, or windows-1252 for `.txt`, `.csv`, `.tsv`, `.md` and `.log` |
 
 - The state of a text is `ready`, `none` (no text to read) or `failed`. The states `none` and `failed` have the cause in `why`.
 - The name of the file gives the kind of an office document. A file with no extension shows its kind by its parts.
-- `fileTextReader()` reads one file at a time in a worker thread. A file over the limit of time (60 seconds) or memory (768 MiB) stops only the worker.
-- The worker ends after 15 seconds with no file. The options `limitMs`, `idleMs`, `memoryMb` and `maxChars` change the limits.
+- `fileTextReader()` reads one file at a time in a worker thread. A file over the limit of time (60 seconds) or heap (768 MiB) stops only the worker.
+- The limit of the heap does not hold for the bytes outside the heap, for example the large streams of a PDF file. For a hard limit, run the host of the reader in its own process.
+- A part of an office document has at most 64 MiB, and all the parts together have at most 128 MiB. A document over a limit gives `failed`.
+- At most 100 files and 256 MiB wait for the worker. One more file gives `failed` at once, so the caller can try again later.
+- The worker ends after 15 seconds with no file. The options `limitMs`, `idleMs`, `memoryMb`, `maxWaiting`, `maxWaitingBytes` and `maxChars` change the limits.
 - `texts.maxBytes` is the most bytes of a file that a call reads. The default is 64 MiB.
 - A text has the same read rule as the bytes of its file. With `holders`, only `media.ref.text` gives a text.
 - Each call gives a span and a point of `procedures.media.duration` with the state of the text. No signal holds a name or a word of a file.
@@ -148,7 +173,7 @@ The owner token binds each upload to its owner. A name of a document is not a se
 - A wrong or missing token gives `NOT_OWNER`. An unknown name gives the same error, so the answer does not tell if a name exists.
 - The store keeps only the SHA-256 of a token. The compare of two hashes takes the same time for each value.
 - Each owner has its own upload of a file. A bad chunk of one owner drops only the parts of that owner.
-- The first complete upload of a file makes the file for each document that names it.
+- The first complete upload of a file makes the file for each document that names it. With `proof: "bytes"`, each owner sends its own bytes.
 - `media.read` needs no token. The host guards `media.read`, for example with the access rules of its documents.
 - A document of an earlier version has no owner. It takes calls with no token until its next put, which gives it an owner.
 
@@ -180,7 +205,7 @@ The entry `./upload` has `uploadMedia(call, options)`. It operates in a browser 
 ```ts
 import { uploadMedia } from "@procedures/media/upload";
 
-const call = (path: readonly string[], input: unknown) => client.call([...path], input);
+const call = (path: readonly string[], input: unknown, signal?: AbortSignal) => client.call([...path], input, { signal });
 const bytesOf = async (id: string, range: { start: number; end: number }) =>
   new Uint8Array(await fileOf(id).slice(range.start, range.end).arrayBuffer());
 const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, parallel: 3, signal });
@@ -194,7 +219,10 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 
 - A step has 5 tries in a row (`tries`). An accepted chunk starts the count again.
 - `isRetryableUploadError` tells which errors get a new try. A refusal, for example `SIZE_CONFLICT` or `FORBIDDEN`, gets no new try.
-- `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk.
+- `signal` stops the upload at once, also in a wait and while a call has no answer. `call` gets the signal as its third argument, so `fetch` can stop too.
+- An answer with a wrong form, for example a cut body, gets a new try.
+- When the store swept the upload in the middle, the helper puts the document again one time and goes on.
+- `onProgress` gets the state of a file after each chunk.
 - The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
 - While the browser has no network, a failed step waits for the network and does not count as a try. The option `network` replaces the network state of the browser.
 - Each upload gives a span `media.upload`, a point of the histogram `procedures.media.upload.duration` and a count of `procedures.media.upload.bytes`. A failure gives a log record with the trace context. No signal holds a name, an id or a token.
@@ -232,16 +260,17 @@ await uploadKept(call, { journal, name: "shelf-3", document, files: [{ id, sourc
 ```
 
 1. `uploadKept` writes the upload in the journal before its first call. It removes the upload from the journal at the end.
-2. `keepUploadsGoing` goes on with the open uploads when the page loads and when the network is back. While an upload stays open, it tries again after 60 seconds (`againMs`).
+2. `keepUploadsGoing` goes on with the open uploads when the page loads and when the network is back. While an upload stays open, it tries again after 60 seconds (`againMs`). It also does this for an `uploadKept` of the page with the same `journal` object.
 3. A new page asks `media.status` for the ranges of the store, and sends only the missing chunks. It does not send the document again, so a newer document stays.
 
 - `source` is a `File`, a `Blob` or a file handle of the browser. IndexedDB keeps a copy of a `File`, and only a reference with a handle.
 - After a reload, a browser can ask for the permission of a file handle again. The upload then has the state `open` with the code `NO_BYTES`. Call `resume()` after the permission.
 - Two tabs do not send one upload at the same time. The lock is the Web Locks API, and `uploadKept` gives the code `BUSY` when another tab has it.
+- A second `uploadKept` with the name of an open upload takes the owner token of that upload. Another `token` gives the code `OPEN_UPLOAD`, and the record stays.
 - A refusal that stays, for example `NOT_OWNER`, removes the upload from the journal. A cut or an ended session keeps it. An upload that is older than 7 days (`maxAgeMs`) goes away.
 - A chunk that is on its way at the instant of the reload can go again. The store takes it one time.
 - When the journal fails, the upload goes on, and its result has `kept: false`.
-- The journal holds owner tokens. Call `journal.clear()` at a sign-out, and use one `database` name for each person.
+- The journal holds owner tokens. Stop the signal of the uploads and call `journal.clear()` at a sign-out, and use one `database` name for each person.
 
 ### The open uploads of a host with its own protocol
 
@@ -300,19 +329,23 @@ loop.start();
 | `media.repair` | `repairMedia` | writes the lost and bad files of one copy (`first` or `second`) from the other copy |
 
 - The copy writes the chunks of a file first, then its record. After a stop, the next round goes on.
-- The check gives each problem with its copy, its file, its chunk and its state: `missing` or `bad`.
+- The check gives each problem with its copy, its file or document, its chunk and its state: `missing`, `bad` or `unreadable`.
+- An error of the store for one file, for example `EIO`, gives the state `unreadable`. The round goes on with the other files and documents.
+- A damaged record of a document in the first store does not go to the second copy. The good record stays there, and the round has a problem.
 - A copy does not repair a file that the second store has a record of. Thus each round fails until a person starts `media.repair`.
 - `mediaCopyLoop` starts one round each 24 hours (`interval`), with a time limit of 6 hours (`timeout`). A round with a problem fails with a `MediaCopyError` with the code `COPY_BROKEN`.
 - With `strict: true`, `media.copy` and `media.verify` give the same error. A scheduled program uses it. Without it, the answer has `ok: false` and the first 100 problems.
 - `media.verify` also finds a file that completed after the last copy. The check of a round examines only the files that its copy saw.
 - The procedures are for the operator of the store. `createMediaModule()` does not have them, and the hook `before` refuses each other caller.
 - To restore, give the second store to `mediaStore()`, or copy it to a new empty store with `copyMedia(second, empty)`.
+- The copy has the proofs of a store with `proof: "bytes"`. Thus each owner keeps its right after a restore.
 - Each step gives a span, a point of the histogram `procedures.media.copy.duration` and, for a problem, a log record. No signal holds an id or a name.
 
 The copy has these limits:
 
 - It does not copy the bytes of an open upload. The document of that upload has the state `pending` in the second copy, and the client sends the bytes again.
 - A document that goes from the first store stays in the second copy.
+- `media.verify` does not examine the proofs of a store with `proof: "bytes"`. Without its proof, an owner sends the bytes again.
 - When the two stores lose the record of a file, the check does not know the file.
 
 ## Limits of this version

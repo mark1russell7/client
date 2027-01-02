@@ -47,12 +47,28 @@ export interface IndexedDbUploadJournalOptions extends IndexedDbOptions {
   readonly database?: string | undefined;
 }
 
+/** The object store of the records in a transaction. */
+type UploadRecords = Parameters<Parameters<IdbStoreConnection["run"]>[1]>[0];
+
 /**
  * This function gives a journal in IndexedDB. The browser keeps the files of a record with it, also after the page
  * closes. A write is durable when its promise resolves.
  */
 export function indexedDbUploadJournal(options: IndexedDbUploadJournalOptions = {}): MediaUploadJournal & { close(): Promise<void> } {
   const store = new IdbStoreConnection(options.database ?? DEFAULT_UPLOAD_DATABASE, "uploads", { keyPath: "name" }, options.indexedDB);
+  /** This function runs a step in one transaction, when the record of the name has the token. */
+  const change = (name: string, token: string, step: (uploads: UploadRecords) => unknown): Promise<void> =>
+    store.run("readwrite", (uploads, fail) => {
+      const found = uploads.get(name);
+      found.onsuccess = () => {
+        try {
+          if (isOpenMediaUpload(found.result) && found.result.token === token) step(uploads);
+        } catch (error) {
+          fail(error);
+        }
+      };
+      return () => undefined;
+    });
   return {
     put: (upload) =>
       store.run("readwrite", (uploads) => {
@@ -64,18 +80,8 @@ export function indexedDbUploadJournal(options: IndexedDbUploadJournalOptions = 
         const all = uploads.getAll();
         return () => openUploadsOf(all.result);
       }),
-    remove: (name, token) =>
-      store.run("readwrite", (uploads, fail) => {
-        const found = uploads.get(name);
-        found.onsuccess = () => {
-          try {
-            if (isOpenMediaUpload(found.result) && found.result.token === token) uploads.delete(name);
-          } catch (error) {
-            fail(error);
-          }
-        };
-        return () => undefined;
-      }),
+    update: (upload) => change(upload.name, upload.token, (uploads) => uploads.put(upload)),
+    remove: (name, token) => change(name, token, (uploads) => uploads.delete(name)),
     clear: () =>
       store.run("readwrite", (uploads) => {
         uploads.clear();
@@ -138,7 +144,7 @@ export interface UploadKeptOptions extends KeptOptions {
   readonly document: MediaDocument;
   /** The files of the document whose bytes the store can ask for. */
   readonly files: readonly OpenMediaFile[];
-  /** The owner token of the document. The default is a new token. */
+  /** The owner token of the document. The default is the token of the open upload with this name in the journal, or a new token. */
   readonly token?: string | undefined;
 }
 
@@ -167,6 +173,26 @@ async function noted(step: "put" | "stored" | "remove", run: () => Promise<void>
   }
 }
 
+/** This function gives the records of the journal. A journal that does not give them is a log record, and the error goes to the caller. */
+async function listed(journal: MediaUploadJournal): Promise<readonly OpenMediaUpload[]> {
+  try {
+    return await journal.list();
+  } catch (error) {
+    noteJournalFailure("list", error);
+    throw error;
+  }
+}
+
+/** This function writes that the store has the document, when the journal still has the record of this upload. */
+async function markStored(journal: MediaUploadJournal, upload: OpenMediaUpload): Promise<void> {
+  const stored = { ...upload, stored: true };
+  if (journal.update !== undefined) return journal.update(stored);
+  if ((await journal.list()).some(({ name, token }) => name === upload.name && token === upload.token)) await journal.put(stored);
+}
+
+/** The loops of `keepUploadsGoing()` of this page, by their journal. */
+const loops = new WeakMap<MediaUploadJournal, Set<() => void>>();
+
 /** This function sends one open upload, and removes its record when the upload ended. */
 async function sendOpen(call: MediaCall, upload: OpenMediaUpload, options: KeptOptions): Promise<MediaUploadResult> {
   const { journal, locks: _locks, wall: _wall, ...rest } = options;
@@ -178,7 +204,7 @@ async function sendOpen(call: MediaCall, upload: OpenMediaUpload, options: KeptO
       bytesOf: bytesOfFiles(upload.files),
       token: upload.token,
       start: upload.stored ? "status" : "put",
-      onStored: async () => void (await noted("stored", () => journal.put({ ...upload, stored: true }))),
+      onStored: async () => void (await noted("stored", () => markStored(journal, upload))),
     });
     // The store has each byte. A record that stays only asks the store again at the next load.
     await noted("remove", () => journal.remove(upload.name, upload.token));
@@ -193,14 +219,39 @@ async function sendOpen(call: MediaCall, upload: OpenMediaUpload, options: KeptO
  * This function uploads a document as `uploadMedia()` does, and keeps the upload in the journal until it ends. After a
  * reload of the page, `resumeUploads()` goes on with it.
  *
- * It throws a `MediaUploadError` with the code `BUSY` when another tab or call sends a document with the same name.
+ * The journal can have an open upload with the same name, for example when the person starts a failed upload again. With
+ * no `token`, the new upload takes the token of that record, because the store gives the document only to its owner.
+ *
+ * It throws a `MediaUploadError`:
+ *
+ * - `BUSY`: another tab or call sends a document with the same name.
+ * - `OPEN_UPLOAD`: the journal has an open upload with the same name and another token. The record stays, because it can have the
+ *   only copy of its token. `journal.remove(name, token)` removes it.
+ *
+ * When the journal does not give its records, the upload runs and the function writes no record: `kept` is false.
  */
 export async function uploadKept(call: MediaCall, options: UploadKeptOptions): Promise<KeptUploadResult> {
   const { name, document, files, token, ...rest } = options;
-  const upload: OpenMediaUpload = { name, document, files, token: token ?? createOwnerToken(), stored: false, at: (options.wall ?? wallClock()).now() };
+  const { journal, signal } = options;
+  const isStopped = (): boolean => signal?.aborted === true;
   const done = await (options.locks ?? uploadLocks()).run(name, async () => {
-    const kept = await noted("put", () => options.journal.put(upload));
-    return { ...(await sendOpen(call, upload, rest)), kept };
+    // With no list, the journal can have a record of this name with the only copy of its token: a put must not replace it
+    const records = await listed(journal).catch(() => undefined);
+    const before = records?.find((open) => open.name === name);
+    if (before !== undefined && token !== undefined && before.token !== token) {
+      throw new MediaUploadError("OPEN_UPLOAD", `The journal has an open upload of the document ${name} with another token`);
+    }
+    // A stopped upload writes no record: a sign-out can have removed the records
+    if (isStopped()) throw signal?.reason ?? new MediaUploadError("ABORTED", `The signal stopped the upload of ${name}`);
+    const upload: OpenMediaUpload = { name, document, files, token: token ?? before?.token ?? createOwnerToken(), stored: false, at: (options.wall ?? wallClock()).now() };
+    const kept = records !== undefined && (await noted("put", () => journal.put(upload)));
+    try {
+      return { ...(await sendOpen(call, upload, rest)), kept };
+    } catch (error) {
+      // The upload stays open, so the loop of this page tries it again. A person who stopped it does not want that now.
+      if (kept && !isEnded(error) && !isStopped()) for (const tryLater of loops.get(journal) ?? []) tryLater();
+      throw error;
+    }
   });
   if (done === undefined) throw new MediaUploadError("BUSY", `Another tab or call sends the document ${name} now`);
   return done.value;
@@ -236,14 +287,14 @@ export async function resumeUploads(call: MediaCall, options: ResumeUploadsOptio
   const locks = options.locks ?? uploadLocks();
   const now = (options.wall ?? wallClock()).now();
   const states: ResumedUpload[] = [];
-  for (const { name } of await journal.list()) {
+  for (const { name } of await listed(journal)) {
     if (options.signal?.aborted === true) break;
     const state = await locks.run(name, async (): Promise<ResumedUpload | undefined> => {
       // The lock is ours now: another tab can have ended the upload after the list
-      const upload = (await journal.list()).find((open) => open.name === name);
+      const upload = (await listed(journal)).find((open) => open.name === name);
       if (upload === undefined) return undefined;
       if (now - upload.at > maxAgeMs) {
-        await journal.remove(name, upload.token);
+        await noted("remove", () => journal.remove(name, upload.token));
         return { name, state: "ended" };
       }
       try {
@@ -264,7 +315,7 @@ export interface KeepUploadsOptions extends ResumeUploadsOptions {
   readonly againMs?: number | undefined;
   /** This function gets the state of each upload after each start. */
   readonly onResumed?: ((states: readonly ResumedUpload[]) => void) | undefined;
-  /** This function gets the error of a journal that does not open. */
+  /** This function gets the error of a journal that does not open. The function tries again after `againMs`. */
   readonly onError?: ((error: unknown) => void) | undefined;
 }
 
@@ -278,7 +329,8 @@ export interface KeptUploads {
 
 /**
  * This function goes on with the open uploads, at once and when the network is back. While an upload stays open or
- * another tab has it, the function tries again after `againMs`. A page starts it one time when it loads.
+ * another tab has it, the function tries again after `againMs`. An `uploadKept()` of this page with the same journal object
+ * that stays open also gets this new try. A page starts the function one time when it loads.
  */
 export function keepUploadsGoing(call: MediaCall, options: KeepUploadsOptions): KeptUploads {
   const { againMs = 60_000, onResumed, onError, signal, ...rest } = options;
@@ -287,18 +339,26 @@ export function keepUploadsGoing(call: MediaCall, options: KeepUploadsOptions): 
   let cancel: (() => void) | undefined;
   let running: Promise<void> | undefined;
 
+  /** This function starts the open uploads after `againMs`, when no start waits. */
+  const later = (): void => {
+    if (!stopper.signal.aborted) cancel ??= clock.after(againMs, () => {
+      cancel = undefined;
+      // A start that runs now can have read the journal before the record of the upload
+      if (running === undefined) void resume();
+      else later();
+    });
+  };
   const run = async (): Promise<void> => {
     cancel?.();
     cancel = undefined;
-    let again = false;
     try {
       const states = await resumeUploads(call, { ...rest, signal: stopper.signal });
-      again = states.some(({ state }) => state === "open" || state === "busy");
+      if (states.some(({ state }) => state === "open" || state === "busy")) later();
       if (!stopper.signal.aborted) onResumed?.(states);
     } catch (error) {
+      later();
       onError?.(error);
     }
-    if (again && !stopper.signal.aborted) cancel = clock.after(againMs, () => void resume());
   };
   const resume = (): Promise<void> => {
     if (stopper.signal.aborted) return Promise.resolve();
@@ -306,9 +366,12 @@ export function keepUploadsGoing(call: MediaCall, options: KeepUploadsOptions): 
   };
 
   const forget = (options.network ?? browserNetwork())?.onOnline(() => void resume());
+  const waiting = loops.get(options.journal) ?? new Set();
+  loops.set(options.journal, waiting.add(later));
   const stop = (): void => {
     cancel?.();
     forget?.();
+    waiting.delete(later);
     signal?.removeEventListener("abort", stop);
     stopper.abort(signal?.reason);
   };

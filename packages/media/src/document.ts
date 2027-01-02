@@ -19,7 +19,7 @@
 
 import { ok, err, type Result } from "@mark1russell7/optional";
 import { isRecord } from "@mark1russell7/optional/read";
-import { assertJson, formatPointer, lookup, parsePointer, type JsonValue } from "@procedures/json";
+import { assertJson, formatPointer, JsonError, lookup, parsePointer, type JsonValue } from "@procedures/json";
 import { errorMessage } from "@mark1russell7/text";
 import { base64Size, decodeBase64 } from "@mark1russell7/text/base64";
 import { urlProtocol } from "./web.js";
@@ -65,6 +65,7 @@ export type MediaIssueCode =
   | "MISSING_FIELD"
   | "UNKNOWN_FIELD"
   | "NOT_JSON"
+  | "TOO_DEEP"
   | "BAD_ID"
   | "ID_MISMATCH"
   | "BAD_TYPE"
@@ -85,6 +86,12 @@ export interface MediaIssue {
   readonly code: MediaIssueCode;
   readonly message: string;
 }
+
+/**
+ * The most levels of arrays and objects in `$data`. A deeper document gives the issue `TOO_DEEP`. The limit keeps the
+ * work and the stack of each later step in bounds: the JSON text, the copy and the compare of a document.
+ */
+export const MAX_DOCUMENT_DEPTH = 1000;
 
 const ID = /^[0-9a-f]{64}$/;
 
@@ -158,10 +165,10 @@ export function checkMediaDocument(value: unknown): Result<MediaDocument, readon
   let dataIsJson = Object.hasOwn(value, "$data");
   if (dataIsJson) {
     try {
-      assertJson(data, "$data");
+      assertJson(data, "$data", MAX_DOCUMENT_DEPTH);
     } catch (error) {
       dataIsJson = false;
-      add(["$data"], "NOT_JSON", errorMessage(error));
+      add(["$data"], error instanceof JsonError && error.code === "LIMIT" ? "TOO_DEEP" : "NOT_JSON", errorMessage(error));
     }
   }
   const media = value["$media"];

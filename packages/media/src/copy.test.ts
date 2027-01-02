@@ -55,7 +55,7 @@ describe("the copy and the verify check", () => {
     await add(first, "b", B);
     const { copied, verified } = await runMediaCopy(first, second);
     // Three chunks for each file, and the first chunk is the same blob
-    expect(copied).toEqual({ ids: [idA, idB].sort(), files: 2, chunks: 5, bytes: 16, documents: 2, problems: [] });
+    expect(copied).toEqual({ ids: [idA, idB].sort(), files: 2, chunks: 5, bytes: 16, documents: 2, documentNames: ["a", "b"], problems: [] });
     expect(verified).toEqual({ ok: true, files: 2, chunks: 12, problems: [] });
     const restored = mediaStore(second);
     expect((await restored.read!(idA)).bytes).toEqual(A);
@@ -111,10 +111,14 @@ describe("the copy and the verify check", () => {
 
   it("gives no problem for a file that completes after the copy", async () => {
     await add(first, "a", A);
-    const { ids } = await copyMedia(first, second);
+    const { ids, documentNames: documents } = await copyMedia(first, second);
     await add(first, "b", B);
     expect((await verifyMedia(first, second, { ids })).ok).toBe(true);
-    expect((await verifyMedia(first, second)).problems).toEqual([{ copy: "second", file: idB, state: "missing" }]);
+    expect((await verifyMedia(first, second, { ids, documents })).ok).toBe(true);
+    expect((await verifyMedia(first, second)).problems).toEqual([
+      { copy: "second", file: idB, state: "missing" },
+      { copy: "second", document: "b", state: "missing" },
+    ]);
   });
 
   it("copies a changed document, and leaves the bytes of an open upload", async () => {
@@ -144,11 +148,76 @@ describe("the copy and the verify check", () => {
     expect([copied.files, copied.chunks, verified.ok]).toEqual([1, 2, true]);
   });
 
-  it("throws an error of the store, and does not take it for a lost blob", async () => {
+  it("gives an error of the store as an unreadable file, and does not take it for a lost blob", async () => {
     await add(first, "a", A);
     await runMediaCopy(first, second);
     const down: BlobStore = { ...second, get: () => Promise.reject(new Error("the disk is away")) };
-    await expect(verifyMedia(first, down)).rejects.toThrow("the disk is away");
+    const { ok, problems } = await verifyMedia(first, down);
+    expect([ok, [...new Set(problems.map(({ copy, file, state, error }) => `${copy} ${file} ${state} ${error}`))]]).toEqual([false, [`second ${idA} unreadable Error`]]);
+  });
+
+  it("goes on with the other files and documents after an error of one file, in each round", async () => {
+    await add(first, "a", A);
+    await add(first, "b", B);
+    const eio = Object.assign(new Error("EIO: i/o error, read"), { code: "EIO" });
+    const sick: BlobStore = { ...first, get: (id) => (id === lastChunk(A) ? Promise.reject(eio) : first.get(id)) };
+    for (const documents of [2, 0]) {
+      const copied = await copyMedia(sick, second);
+      expect(copied).toMatchObject({ documents, problems: [{ copy: "first", file: idA, chunk: lastChunk(A), state: "unreadable", error: "EIO" }] });
+    }
+    expect((await mediaStore(second).read!(idB)).bytes).toEqual(B);
+    expect(await second.refs.get(`media/files/${idA}`)).toBeUndefined();
+    await expect(runMediaCopy(sick, second, { strict: true })).rejects.toMatchObject({ code: COPY_BROKEN });
+    // A record with an error does not stop the others too
+    const refs = { ...first.refs, get: (name: string) => (name.endsWith(idB) || name === "media/docs/a" ? Promise.reject(eio) : first.refs.get(name)) };
+    const third = blobStore(memoryBytes());
+    expect(await copyMedia({ ...first, refs }, third)).toMatchObject({
+      files: 1,
+      documents: 1,
+      problems: [
+        { copy: "first", file: idB, state: "unreadable", error: "EIO" },
+        { copy: "first", document: "a", state: "unreadable", error: "EIO" },
+      ],
+    });
+  });
+
+  it("tells an error of a write as a problem of the second copy, and goes on", async () => {
+    await add(first, "a", A);
+    const full = Object.assign(new Error("no space"), { code: "ENOSPC" });
+    const refs = { ...second.refs, put: () => Promise.reject(full) };
+    const { problems, files, documents } = await copyMedia(first, { ...second, refs });
+    expect([files, documents, problems]).toEqual([0, 0, [
+      { copy: "second", file: idA, state: "unreadable", error: "ENOSPC" },
+      { copy: "second", document: "a", state: "unreadable", error: "ENOSPC" },
+    ]]);
+  });
+
+  it.each(["{", "", '{"format":"media-owned/1","owner":"x"}', "{}", '{"$media":{"x":1},"$data":{}}'])("keeps the good document of the second copy when the record of the first is damaged: %s", async (text) => {
+    const token = await add(first, "a", A);
+    await add(first, "b", B);
+    await runMediaCopy(first, second, { strict: true });
+    const good = await second.refs.get("media/docs/a");
+    await first.refs.put("media/docs/a", new TextEncoder().encode(text));
+    const problems = [{ copy: "first", document: "a", state: "bad" }];
+    expect(await copyMedia(first, second)).toMatchObject({ documents: 0, problems });
+    expect(await second.refs.get("media/docs/a")).toEqual(good);
+    expect((await mediaStore(second).status("a", token)).missing).toEqual([]);
+    expect(await verifyMedia(first, second)).toMatchObject({ ok: false, problems });
+    await expect(runMediaCopy(first, second, { strict: true })).rejects.toMatchObject({ code: COPY_BROKEN, problems });
+  });
+
+  it("writes a good document over a damaged record of the second copy, and finds a lost one", async () => {
+    await add(first, "a", A);
+    await runMediaCopy(first, second);
+    await second.refs.put("media/docs/a", new TextEncoder().encode("{"));
+    expect((await verifyMedia(first, second)).problems).toEqual([{ copy: "second", document: "a", state: "bad" }]);
+    expect((await runMediaCopy(first, second, { strict: true })).copied.documents).toBe(1);
+    await second.refs.delete("media/docs/a");
+    expect((await verifyMedia(first, second)).problems).toEqual([{ copy: "second", document: "a", state: "missing" }]);
+    // A document that goes from the first store stays in the second copy, and it is no problem
+    await runMediaCopy(first, second);
+    await first.refs.delete("media/docs/a");
+    expect((await verifyMedia(first, second)).ok).toBe(true);
   });
 
   it("refuses one store as the two copies", async () => {

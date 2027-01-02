@@ -15,11 +15,16 @@ DEFAULT_TIMEOUT_MS: @procedures/browser#DEFAULT_TIMEOUT_MS (external)
 type FindBrowserOptions: @procedures/browser#FindBrowserOptions (external)
 type JoinPdfOptions: .#JoinPdfOptions
 type JoinPdfResult: .#JoinPdfResult
+MAX_PDF_PAGES_BYTES: .#MAX_PDF_PAGES_BYTES
 PDFUNITE: .#PDFUNITE
 PdfJoinInput: .#PdfJoinInput
 PdfJoinInputSchema: .#PdfJoinInputSchema
 PdfJoinOutput: .#PdfJoinOutput
 PdfJoinOutputSchema: .#PdfJoinOutputSchema
+PdfPagesInput: .#PdfPagesInput
+PdfPagesInputSchema: .#PdfPagesInputSchema
+PdfPagesOutput: .#PdfPagesOutput
+PdfPagesOutputSchema: .#PdfPagesOutputSchema
 PdfRenderInput: .#PdfRenderInput
 PdfRenderInputSchema: .#PdfRenderInputSchema
 PdfRenderOutput: .#PdfRenderOutput
@@ -37,6 +42,8 @@ pdfJoin: .#pdfJoin
 pdfJoinArgs: .#pdfJoinArgs
 pdfJoinProcedure: .#pdfJoinProcedure
 pdfModule: .#pdfModule
+pdfPages: .#pdfPages
+pdfPagesProcedure: .#pdfPagesProcedure
 pdfProcedures: .#pdfProcedures
 pdfRender: .#pdfRender
 pdfRenderProcedure: .#pdfRenderProcedure
@@ -48,6 +55,7 @@ renderPdf: @procedures/browser#renderPdf (external)
 default: .#pdfModule
 pdfJoinProcedure: .#pdfJoinProcedure
 pdfModule: .#pdfModule
+pdfPagesProcedure: .#pdfPagesProcedure
 pdfProcedures: .#pdfProcedures
 pdfRenderProcedure: .#pdfRenderProcedure
 registerPdfProcedures: .#registerPdfProcedures
@@ -56,6 +64,7 @@ registerPdfProcedures: .#registerPdfProcedures
 
 pdfJoinProcedure: .#pdfJoinProcedure
 pdfModule: .#pdfModule
+pdfPagesProcedure: .#pdfPagesProcedure
 pdfProcedures: .#pdfProcedures
 pdfRenderProcedure: .#pdfRenderProcedure
 registerPdfProcedures: .#registerPdfProcedures
@@ -80,6 +89,9 @@ export interface JoinPdfResult {
     files: number;
 }
 
+### .#MAX_PDF_PAGES_BYTES
+export declare const MAX_PDF_PAGES_BYTES: number;
+
 ### .#PDFUNITE
 export declare const PDFUNITE = "pdfunite";
 
@@ -102,6 +114,24 @@ export interface PdfJoinOutput {
 
 ### .#PdfJoinOutputSchema
 export declare const PdfJoinOutputSchema: z.ZodType<PdfJoinOutput>;
+
+### .#PdfPagesInput
+export interface PdfPagesInput {
+    file: string;
+}
+
+### .#PdfPagesInputSchema
+export declare const PdfPagesInputSchema: z.ZodType<PdfPagesInput>;
+
+### .#PdfPagesOutput
+export interface PdfPagesOutput {
+    path: string;
+    bytes: number;
+    pages: number;
+}
+
+### .#PdfPagesOutputSchema
+export declare const PdfPagesOutputSchema: z.ZodType<PdfPagesOutput>;
 
 ### .#PdfRenderInput
 export interface PdfRenderInput {
@@ -148,6 +178,14 @@ export declare const pdfJoinProcedure: AnyProcedure;
 
 ### .#pdfModule
 export declare const pdfModule: ProcedureModule;
+
+### .#pdfPages
+export declare function pdfPages(input: PdfPagesInput, ctx?: {
+    signal?: AbortSignal | undefined;
+}): Promise<PdfPagesOutput>;
+
+### .#pdfPagesProcedure
+export declare const pdfPagesProcedure: AnyProcedure;
 
 ### .#pdfProcedures
 export declare const pdfProcedures: AnyProcedure[];

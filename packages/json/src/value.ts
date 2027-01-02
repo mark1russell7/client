@@ -40,7 +40,9 @@ export type JsonErrorCode =
   /** The JSON Schema is not a schema. */
   | "INVALID_SCHEMA"
   /** The CSV text is not valid, or a row or an option of the CSV writer is not valid. */
-  | "INVALID_CSV";
+  | "INVALID_CSV"
+  /** The value has more levels than the limit of the call. */
+  | "LIMIT";
 
 /** An error of a procedure of this package. A server sends it with its own code, for example `NOT_JSON`. */
 export class JsonError extends Error {
@@ -119,51 +121,89 @@ function notJson(value: unknown): string | undefined {
 /** The most values that the shared parts of a value can add to its copy. */
 const MAX_SHARED_VALUES = 1_000_000;
 
+/** A part of a value: its last token, and the array or the object that holds it. Thus the memory of a path does not grow with its depth. */
+interface Part {
+  readonly value: unknown;
+  readonly up: Part | undefined;
+  readonly token: string | number;
+  /** The level of the part. The level of the root is 1. */
+  readonly depth: number;
+  /** The levels of arrays and objects in the part. The count is full when all its parts had their check. */
+  levels: number;
+  /** The count of the values before the part, when the check of its parts started. */
+  before: number | undefined;
+}
+
+/** The JSON Pointer of a part. */
+function pointerOf(part: Part): string {
+  const tokens: (string | number)[] = [];
+  for (let at = part; at.up !== undefined; at = at.up) tokens.push(at.token);
+  return formatPointer(tokens.reverse());
+}
+
 /**
  * This function throws `NOT_JSON` when a part of the value is not JSON. The message has the JSON
- * Pointer of the part. `label` starts the message: the procedure and the field.
+ * Pointer of the part. `label` starts the message: the procedure and the field. Its memory grows
+ * with the count of the values, not with their depth.
  *
  * One object can be at more than one place of the value. JSON has no such part, so a copy has the object
  * at each place. A small value can thus have a very large copy, and this function refuses more than
  * 1,000,000 such values. A value that refers to itself is refused too.
+ *
+ * `maxDepth` is the most levels of arrays and objects. A deeper value throws `LIMIT`. The default is no limit.
  */
-export function assertJson(value: unknown, label: string): asserts value is JsonValue {
-  // An entry with `leave` comes after the parts of its object. An object that is still open holds itself
-  const stack: Array<{ value: unknown; tokens: (string | number)[]; leave?: number }> = [{ value, tokens: [] }];
+export function assertJson(value: unknown, label: string, maxDepth: number = Infinity): asserts value is JsonValue {
+  const part = (of: unknown, up: Part | undefined, token: string | number): Part => ({ value: of, up, token, depth: up === undefined ? 1 : up.depth + 1, levels: 0, before: undefined });
+  const root = part(value, undefined, "");
+  const stack: Part[] = [root];
   const open = new Set<object>();
-  /** The objects with a full check, and the count of the values in a copy of each one. */
-  const done = new Map<object, number>();
+  /** The objects with a full check: the count of the values in a copy of each one, and its levels. */
+  const done = new Map<object, { readonly size: number; readonly levels: number }>();
   /** The count of the values in a copy of the parts before this one, and the count of the values from shared parts in it. */
   let count = 0;
   let shared = 0;
+  const grow = (up: Part | undefined, levels: number): void => {
+    if (up !== undefined && up.levels <= levels) up.levels = levels + 1;
+  };
+  const tooDeep = (): JsonError => new JsonError("LIMIT", `${label}: the value has more than ${maxDepth} levels of arrays and objects`);
   while (stack.length > 0) {
-    const { value: current, tokens, leave } = stack.pop()!;
-    if (leave !== undefined) {
+    const at = stack.pop()!;
+    const { value: current, before } = at;
+    if (before !== undefined) {
+      // The second look at an object comes after its parts. Until then the object is open, so it cannot hold itself
       open.delete(current as object);
-      done.set(current as object, count - leave);
+      done.set(current as object, { size: count - before, levels: at.levels });
+      grow(at.up, at.levels);
       continue;
     }
     const problem = notJson(current);
     if (problem !== undefined) {
-      throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" is ${problem}, which JSON does not have`);
+      throw new JsonError("NOT_JSON", `${label}: the value at "${pointerOf(at)}" is ${problem}, which JSON does not have`);
     }
     count += 1;
     if (current === null || typeof current !== "object") continue;
     // One object can be at more than one place. Its parts are JSON already
-    const size = done.get(current);
-    if (size !== undefined) {
-      count += size - 1;
-      shared += size;
-      if (shared <= MAX_SHARED_VALUES) continue;
-      throw new JsonError("NOT_JSON", `${label}: the shared parts of the value have more than ${MAX_SHARED_VALUES} values at "${formatPointer(tokens)}"`);
+    const known = done.get(current);
+    if (known !== undefined) {
+      count += known.size - 1;
+      shared += known.size;
+      if (shared > MAX_SHARED_VALUES) {
+        throw new JsonError("NOT_JSON", `${label}: the shared parts of the value have more than ${MAX_SHARED_VALUES} values at "${pointerOf(at)}"`);
+      }
+      if (at.depth + known.levels - 1 > maxDepth) throw tooDeep();
+      grow(at.up, known.levels);
+      continue;
     }
-    if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${formatPointer(tokens)}" refers to itself`);
+    if (open.has(current)) throw new JsonError("NOT_JSON", `${label}: the value at "${pointerOf(at)}" refers to itself`);
+    if (at.depth > maxDepth) throw tooDeep();
     open.add(current);
-    stack.push({ value: current, tokens, leave: count - 1 });
+    at.before = count - 1;
+    at.levels = 1;
+    stack.push(at);
     if (Array.isArray(current)) {
-      for (let index = current.length - 1; index >= 0; index--) stack.push({ value: current[index], tokens: [...tokens, index] });
+      for (let index = current.length - 1; index >= 0; index--) stack.push(part(current[index], at, index));
     } else {
-      for (const key of Object.keys(current)) stack.push({ value: (current as Record<string, unknown>)[key], tokens: [...tokens, key] });
+      for (const key of Object.keys(current)) stack.push(part((current as Record<string, unknown>)[key], at, key));
     }
   }
 }

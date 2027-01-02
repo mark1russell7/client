@@ -46,6 +46,55 @@ describe("assertJson", () => {
   });
 });
 
+/** A value with `levels` arrays, one in the other, and `inner` in the last one. */
+function deep(levels: number, inner: unknown = 0): unknown {
+  let value: unknown = inner;
+  for (let level = 0; level < levels; level++) value = [value];
+  return value;
+}
+
+describe("assertJson on a deep value", () => {
+  it("accepts 100,000 levels, so its memory does not grow with the square of the depth", () => {
+    // A copy of the path for each level has 5,000,000,000 tokens here, more than the memory of a test process
+    expect(() => {
+      assertJson(deep(100_000), "test");
+    }).not.toThrow();
+  });
+
+  it("gives the pointer of a bad part in a deep value", () => {
+    expect(() => {
+      assertJson({ a: deep(3, [1, { "b/c": Number.NaN }]) }, "test");
+    }).toThrow(expect.objectContaining({ code: "NOT_JSON", message: 'test: the value at "/a/0/0/0/1/b~1c" is the number NaN, which JSON does not have' }));
+  });
+
+  it("refuses a value with more levels than maxDepth", () => {
+    const check = (value: unknown, maxDepth: number) => () => {
+      assertJson(value, "test", maxDepth);
+    };
+    expect(check(deep(5), 5)).not.toThrow();
+    expect(check(1, 1)).not.toThrow();
+    expect(check(deep(6), 5)).toThrow(expect.objectContaining({ code: "LIMIT", message: "test: the value has more than 5 levels of arrays and objects" }));
+  });
+
+  it("counts the levels of a shared part at each of its places", () => {
+    const shared = deep(3);
+    const check = (levels: number, maxDepth: number) => () => {
+      // The check sees the part at level 2 first, then the same part in `levels` more arrays
+      assertJson([shared, deep(levels, shared), [shared]], "test", maxDepth);
+    };
+    expect(check(4, 8)).not.toThrow();
+    expect(check(5, 8)).toThrow(expect.objectContaining({ code: "LIMIT" }));
+    // The levels of a shared part go up to each part that holds it
+    const holder = [shared];
+    expect(() => {
+      assertJson([shared, holder, deep(3, holder)], "test", 7);
+    }).toThrow(expect.objectContaining({ code: "LIMIT" }));
+    expect(() => {
+      assertJson([shared, holder, deep(3, holder)], "test", 8);
+    }).not.toThrow();
+  });
+});
+
 describe("assertJson on a value with many shared parts", () => {
   it("refuses a small value that has a very large copy", () => {
     const nested = (levels: number): JsonInput => {

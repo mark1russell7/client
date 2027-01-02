@@ -14,6 +14,7 @@ type FileText: .#FileText
 type FileTextRead: .#FileTextRead
 type HostMediaStore: .#HostMediaStore
 MAX_CHUNK_BYTES: .#MAX_CHUNK_BYTES
+MAX_DOCUMENT_DEPTH: .#MAX_DOCUMENT_DEPTH
 MAX_READ_BYTES: .#MAX_READ_BYTES
 MAX_REF_DEPTH: .#MAX_REF_DEPTH
 MAX_REF_NAME: .#MAX_REF_NAME
@@ -313,6 +314,9 @@ export interface HostMediaStore extends ManagedMediaStore {
 ### .#MAX_CHUNK_BYTES
 export declare const MAX_CHUNK_BYTES: number;
 
+### .#MAX_DOCUMENT_DEPTH
+export declare const MAX_DOCUMENT_DEPTH = 1000;
+
 ### .#MAX_READ_BYTES
 export declare const MAX_READ_BYTES: number;
 
@@ -524,7 +528,7 @@ export interface MediaIssue {
 }
 
 ### .#MediaIssueCode
-export type MediaIssueCode = "NOT_OBJECT" | "MISSING_FIELD" | "UNKNOWN_FIELD" | "NOT_JSON" | "BAD_ID" | "ID_MISMATCH" | "BAD_TYPE" | "BAD_SIZE" | "BAD_STATE" | "BAD_PATH" | "PATH_NOT_FOUND" | "PATH_NOT_ID" | "PATH_SHARED" | "BAD_RECEIVED" | "BAD_BASE64" | "SIZE_MISMATCH" | "BAD_URL";
+export type MediaIssueCode = "NOT_OBJECT" | "MISSING_FIELD" | "UNKNOWN_FIELD" | "NOT_JSON" | "TOO_DEEP" | "BAD_ID" | "ID_MISMATCH" | "BAD_TYPE" | "BAD_SIZE" | "BAD_STATE" | "BAD_PATH" | "PATH_NOT_FOUND" | "PATH_NOT_ID" | "PATH_SHARED" | "BAD_RECEIVED" | "BAD_BASE64" | "SIZE_MISMATCH" | "BAD_URL";
 
 ### .#MediaModuleOptions
 export interface MediaModuleOptions extends MediaProceduresOptions {
@@ -758,7 +762,8 @@ export type MediaStoreErrorCode =
  | "SIZE_CONFLICT"
  | "NO_FILE"
  | "NOT_COMPLETE"
- | "BAD_RANGE";
+ | "BAD_RANGE"
+ | "DAMAGED";
 
 ### .#MediaSweepResult
 export interface MediaSweepResult {
@@ -1023,17 +1028,21 @@ export declare const MediaCopyOutputSchema: z.ZodType<MediaCopyOutput>;
 ### ./copy#MediaCopyProblem
 export interface MediaCopyProblem {
     readonly copy: MediaCopyName;
-    readonly file: string;
+    readonly file?: string | undefined;
+    readonly document?: string | undefined;
     readonly chunk?: string | undefined;
-    readonly state: "missing" | "bad";
+    readonly state: "missing" | "bad" | "unreadable";
+    readonly error?: string | undefined;
 }
 
 ### ./copy#MediaCopyProblemOutput
 export interface MediaCopyProblemOutput {
     copy: MediaCopyName;
-    file: string;
+    file?: string | undefined;
+    document?: string | undefined;
     chunk?: string | undefined;
-    state: "missing" | "bad";
+    state: "missing" | "bad" | "unreadable";
+    error?: string | undefined;
 }
 
 ### ./copy#MediaCopyResult
@@ -1043,6 +1052,7 @@ export interface MediaCopyResult {
     readonly chunks: number;
     readonly bytes: number;
     readonly documents: number;
+    readonly documentNames: readonly string[];
     readonly problems: readonly MediaCopyProblem[];
 }
 
@@ -1050,6 +1060,7 @@ export interface MediaCopyResult {
 export interface MediaCopyRun {
     readonly copied: MediaCopyResult;
     readonly verified: MediaVerifyResult;
+    readonly problems: readonly MediaCopyProblem[];
 }
 
 ### ./copy#MediaCopyRunOptions
@@ -1092,6 +1103,7 @@ export declare const MediaVerifyInputSchema: z.ZodType<MediaVerifyInput>;
 ### ./copy#MediaVerifyOptions
 export interface MediaVerifyOptions extends MediaCopyOptions {
     readonly ids?: Iterable<string> | undefined;
+    readonly documents?: Iterable<string> | undefined;
 }
 
 ### ./copy#MediaVerifyOutput
@@ -1183,6 +1195,7 @@ export type MediaFileSource = MediaBlob | MediaFileHandle;
 ### ./resume#MediaUploadJournal
 export interface MediaUploadJournal {
     put(upload: OpenMediaUpload): Promise<void>;
+    update?(upload: OpenMediaUpload): Promise<void>;
     list(): Promise<readonly OpenMediaUpload[]>;
     remove(name: string, token: string): Promise<void>;
     clear(): Promise<void>;
@@ -1327,6 +1340,7 @@ export declare function uploadShelf({ database, env }: UploadShelfOptions): Uplo
 ### ./store#MediaStoreOptions
 export interface MediaStoreOptions {
     readonly chunkBytes?: number | undefined;
+    readonly proof?: "id" | "bytes" | undefined;
     readonly clock?: WallClock | undefined;
 }
 
@@ -1343,6 +1357,8 @@ export interface FileTextReaderOptions extends FileTextOptions {
     readonly limitMs?: number | undefined;
     readonly idleMs?: number | undefined;
     readonly memoryMb?: number | undefined;
+    readonly maxWaiting?: number | undefined;
+    readonly maxWaitingBytes?: number | undefined;
 }
 
 ### ./text#MAX_TEXT_CHARS
@@ -1387,7 +1403,9 @@ export declare const DEFAULT_UPLOAD_CHUNK_BYTES: number;
 export type MediaBytesOf = (id: string, range: ByteRange) => Uint8Array | Promise<Uint8Array>;
 
 ### ./upload#MediaCall
-export type MediaCall = (path: readonly string[], input: unknown) => Promise<unknown>;
+export type MediaCall = {
+    call(path: readonly string[], input: unknown, signal?: MediaUploadSignal): Promise<unknown>;
+}["call"];
 
 ### ./upload#MediaCallTimeout
 export declare class MediaCallTimeout extends Error {
@@ -1437,6 +1455,7 @@ export type MediaUploadErrorCode =
  | "BAD_BYTES"
  | "NO_BYTES"
  | "BUSY"
+ | "OPEN_UPLOAD"
  | "NO_FILE"
  | "ABORTED";
 

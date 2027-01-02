@@ -47,7 +47,7 @@ export class MediaCallTimeout extends Error {
   }
 }
 
-/** This function starts a procedure, as a `MediaCall` does. The signal ends the call at its limit: give it to `fetch`. */
+/** This function starts a procedure, as a `MediaCall` does. The signal ends the call at its limit and at a stop of the upload: give it to `fetch`. */
 export type MediaSend<S extends MediaUploadSignal = MediaUploadSignal> = (path: readonly string[], input: unknown, signal: S) => Promise<unknown>;
 
 /** This function gives the length of the bytes of a chunk, as text. Another input has 0. */
@@ -80,7 +80,7 @@ export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send
   let openChunks = 0;
   /** The length of the largest chunk that got no answer after the last quick chunk. */
   let lostLength = 0;
-  return async (path, input) => {
+  return async (path, input, signal) => {
     const step = path.length === 2 && path[0] === "media" ? path[1] : undefined;
     const chunk = step === "chunk";
     const adapts = chunk || step === "status";
@@ -90,8 +90,14 @@ export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send
     const start = clock.now();
     const started = context.active();
     let cancel: () => void = () => undefined;
+    let onAbort: () => void = () => undefined;
     // A call that takes no signal ends for the upload too: the first of the two promises counts.
     const late = new Promise<never>((_, reject) => {
+      // The signal of the upload ends the request and this call, also when the function of the host takes no signal.
+      onAbort = () => {
+        reject(signal?.reason);
+        stop.abort(signal?.reason);
+      };
       cancel = clock.after(most, () => {
         // The new limit comes from the limit of this call. Thus three calls that lose one network double it one time.
         if (adapts) limit = Math.max(limit, Math.min(most * 2, maxMs * Math.max(1, openChunks)));
@@ -102,6 +108,8 @@ export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send
         stop.abort(error);
       });
     });
+    if (signal?.aborted === true) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
     if (chunk) openChunks += 1;
     try {
       const answer = await Promise.race([send(path, input, stop.signal as S), late]);
@@ -112,6 +120,7 @@ export function limitCalls<S extends MediaUploadSignal = MediaUploadSignal>(send
       return answer;
     } finally {
       cancel();
+      signal?.removeEventListener("abort", onAbort);
       if (chunk) openChunks -= 1;
     }
   };

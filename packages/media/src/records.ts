@@ -6,13 +6,17 @@
 import type { BlobStore, ChunkRef, StoredBytes } from "@mark1russell7/backup";
 import { isRecord } from "@mark1russell7/optional/read";
 import { KeyedLock } from "@procedures/fs/files";
-import { isMediaId } from "./document.js";
+import { checkMediaDocument, isMediaId, type MediaDocument } from "./document.js";
 import { utf8Bytes, utf8Text } from "./web.js";
 
 /** The prefix of the refs of the documents. */
 export const DOC_PREFIX = "media/docs/";
 /** The prefix of the refs of the complete files. */
 export const FILE_PREFIX = "media/files/";
+/** The prefix of the refs of the proofs of a store with `proof: "bytes"`: `<id>/<owner>`. */
+export const PROVED_PREFIX = "media/proved/";
+/** The ref that tells that a store with `proof: "bytes"` examined each document from before that option. */
+export const PROOF_MARK = "media/proof";
 
 export const docRef = (name: string): string => `${DOC_PREFIX}${name}`;
 export const fileRef = (id: string): string => `${FILE_PREFIX}${id}`;
@@ -48,6 +52,52 @@ export function storedBytesOf(value: unknown, id: string): StoredBytes | undefin
   if (!Array.isArray(chunks) || !chunks.every(isChunk)) return undefined;
   const size = chunks.reduce((sum, chunk) => sum + chunk.size, 0);
   return size === value["size"] ? { id, size, chunks } : undefined;
+}
+
+/** The format of the JSON of a document with an owner. */
+export const OWNED_FORMAT = "media-owned/1";
+
+/** The SHA-256 of an owner token. */
+const OWNER = /^[0-9a-f]{64}$/;
+
+/** A document of the store, with the SHA-256 of its owner token. A document of an earlier version has no owner. */
+export interface StoredDocument {
+  readonly owner: string | undefined;
+  /**
+   * The ids of the files whose bytes the owner did not send before the put. Only a store with `proof: "bytes"` writes
+   * them, also an empty list. Without the list, such a store asks for the bytes of each file.
+   */
+  readonly owes: readonly string[] | undefined;
+  readonly value: unknown;
+}
+
+/** This function gives a document from its record, or `undefined` for a broken record. A plain document is from an earlier version: it has no owner. */
+export function storedDocumentOf(value: unknown): StoredDocument | undefined {
+  if (!isRecord(value) || value["format"] !== OWNED_FORMAT) return { owner: undefined, owes: undefined, value };
+  const { owner, owes } = value;
+  if (typeof owner !== "string" || !OWNER.test(owner) || !("document" in value)) return undefined;
+  return { owner, owes: Array.isArray(owes) ? owes.filter(isMediaId) : undefined, value: value["document"] };
+}
+
+/**
+ * This function gives the media document of a record, or `undefined` for a value that is not correct. A document over the
+ * limit of the levels of `$data` is from an earlier version of the store, so it is correct.
+ */
+export function storedMediaOf(value: unknown): MediaDocument | undefined {
+  const checked = checkMediaDocument(value);
+  if (checked.tag === "ok") return checked.value;
+  return checked.error.every(({ code }) => code === "TOO_DEEP") ? (value as MediaDocument) : undefined;
+}
+
+/** This function tells if the bytes are a correct record of a document. */
+export function isDocumentRecord(bytes: Uint8Array): boolean {
+  try {
+    const stored = storedDocumentOf(parseJson(bytes));
+    return stored !== undefined && storedMediaOf(stored.value) !== undefined;
+  } catch {
+    // The bytes are not UTF-8 or not JSON.
+    return false;
+  }
 }
 
 /** This function gives the record of a file, or the state of a record that is not there or not correct. */

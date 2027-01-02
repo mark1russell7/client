@@ -71,6 +71,7 @@
     "@procedures/bench": "workspace:*",
     "@procedures/boundaries": "workspace:*",
     "@procedures/chaos": "workspace:*",
+    "@procedures/browser": "workspace:*",
     "@procedures/cli-kit": "workspace:*",
     "@procedures/cli-run": "workspace:*",
     "@procedures/client": "workspace:*",

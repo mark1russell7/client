@@ -4,12 +4,10 @@
  * position. The test runs only when the search finds a browser. The ubuntu runner of CI has google-chrome.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CdpConnection, findBrowser, pipeLauncher, sessionArgs } from "@procedures/browser";
+import { findBrowser, openBrowserSession, type BrowserSession } from "@procedures/browser";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { liveAnswer, memoryLiveSource } from "./source.js";
@@ -40,13 +38,11 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
   const reads: { input: LiveReadInput; messages: LiveMessage[] }[] = [];
   let refused = 0;
   let online = true;
-  let dir: string;
   let server: Server;
   let origin: string;
-  let connection: CdpConnection;
+  let session: BrowserSession;
 
   beforeAll(async () => {
-    dir = mkdtempSync(join(tmpdir(), "live-copy-"));
     const script = await bundle();
     server = createServer((request, response) => {
       void (async () => {
@@ -65,46 +61,43 @@ describe.skipIf(browser === undefined)("the saved copy of a live query in a real
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    connection = new CdpConnection(pipeLauncher(browser!, sessionArgs(join(dir, "profile"), extra)));
+    session = await openBrowserSession({ args: extra, timeout: 110_000 });
   }, 60_000);
 
   afterAll(async () => {
-    await connection?.send("Browser.close").catch(() => undefined);
-    await connection?.transport.close(10_000);
+    await session?.close();
     server?.closeAllConnections();
     await new Promise((resolve) => server?.close(resolve) ?? resolve(undefined));
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }, 60_000);
 
   it("opens offline with its last rows, and then gets only the changes after its position", async () => {
     for (const id of ["a", "b", "c"]) set(id, 1);
-    const { targetId } = (await connection.send("Target.createTarget", { url: origin })) as { targetId: string };
-    const { sessionId } = (await connection.send("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
-    const value = async (expression: string): Promise<unknown> => ((await connection.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true }, sessionId)) as { result: { value?: unknown } }).result.value;
-    const shows = (text: string) => expect.poll(() => value("document.querySelector('#rows')?.textContent"), { timeout: 20_000 }).toBe(text);
-    await shows("a=1 b=1 c=1");
-    set("a", 2);
-    await shows("a=2 b=1 c=1");
-    // The page saves its position after the rows. The reload reads it from IndexedDB, so the test waits for it there.
-    await expect.poll(() => value("globalThis.savedPosition()"), { timeout: 20_000 }).toBe("4");
+    await session.page({ url: origin }, async (page) => {
+      const shows = (text: string) => expect.poll(() => page.evaluate("document.querySelector('#rows')?.textContent"), { timeout: 20_000 }).toBe(text);
+      await shows("a=1 b=1 c=1");
+      set("a", 2);
+      await shows("a=2 b=1 c=1");
+      // The page saves its position after the rows. The reload reads it from IndexedDB, so the test waits for it there.
+      await expect.poll(() => page.evaluate("globalThis.savedPosition()"), { timeout: 20_000 }).toBe("4");
 
-    online = false;
-    // The cut ends the long poll of the old page too
-    server.closeAllConnections();
-    await value("globalThis.old = true");
-    await connection.send("Page.reload", {}, sessionId);
-    await expect.poll(() => value("globalThis.old === undefined && document.readyState"), { timeout: 20_000 }).toBe("complete");
-    await shows("a=2 b=1 c=1");
-    await expect.poll(() => refused, { timeout: 20_000 }).toBeGreaterThan(0);
+      online = false;
+      // The cut ends the long poll of the old page too
+      server.closeAllConnections();
+      await page.evaluate("globalThis.old = true");
+      await page.send("Page.reload");
+      await page.waitFor("globalThis.old === undefined && document.readyState === 'complete'", { timeout: 20_000 });
+      await shows("a=2 b=1 c=1");
+      await expect.poll(() => refused, { timeout: 20_000 }).toBeGreaterThan(0);
 
-    set("b", 5);
-    source.write({ type: "delete", id: "c" });
-    const before = reads.length;
-    online = true;
-    await shows("a=2 b=5");
-    const later = reads.slice(before);
-    expect(later.filter(({ input }) => input.since === 4)).toHaveLength(1);
-    expect(later[0]!.input.since).toBe(4);
-    expect(later.flatMap(({ messages }) => messages).flatMap((message) => (message.type === "changes" ? [...message.rows, ...message.out].map(({ id }) => id) : message.type === "caught-up" ? [] : [message.type]))).toEqual(["b", "c"]);
+      set("b", 5);
+      source.write({ type: "delete", id: "c" });
+      const before = reads.length;
+      online = true;
+      await shows("a=2 b=5");
+      const later = reads.slice(before);
+      expect(later.filter(({ input }) => input.since === 4)).toHaveLength(1);
+      expect(later[0]!.input.since).toBe(4);
+      expect(later.flatMap(({ messages }) => messages).flatMap((message) => (message.type === "changes" ? [...message.rows, ...message.out].map(({ id }) => id) : message.type === "caught-up" ? [] : [message.type]))).toEqual(["b", "c"]);
+    });
   }, 120_000);
 });

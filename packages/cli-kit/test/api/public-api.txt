@@ -10,6 +10,10 @@ type Answer: .#Answer
 type Asked: .#Asked
 type Asker: .#Asker
 type CLIMeta: .#CLIMeta
+CLI_KIT_SCOPE: .#CLI_KIT_SCOPE
+CLI_RUN_ATTRIBUTES: .#CLI_RUN_ATTRIBUTES
+CLI_RUN_DURATION: .#CLI_RUN_DURATION
+CLI_RUN_FAILED: .#CLI_RUN_FAILED
 type CliArgvInput: .#CliArgvInput
 type CliArgvOutput: .#CliArgvOutput
 type CliCallOptions: .#CliCallOptions
@@ -28,6 +32,9 @@ type CommandLineOptions: .#CommandLineOptions
 type CommandMetaInput: .#CommandMetaInput
 type CommandSource: .#CommandSource
 type Converted: .#Converted
+DEFAULT_CLOSE_MS: .#DEFAULT_CLOSE_MS
+DEFAULT_STOP_MS: .#DEFAULT_STOP_MS
+FAILED_RESULT_TYPE: .#FAILED_RESULT_TYPE
 type FieldKind: .#FieldKind
 type FieldType: .#FieldType
 type FormatContext: .#FormatContext
@@ -36,6 +43,7 @@ type GlobalFlag: .#GlobalFlag
 type GlobalFlagInput: .#GlobalFlagInput
 type Globals: .#Globals
 type HelpOptions: .#HelpOptions
+type MainProcess: .#MainProcess
 type OutputFormat: .#OutputFormat
 PARSE_PROBLEM_CODES: .#PARSE_PROBLEM_CODES
 type ParseOptions: .#ParseOptions
@@ -48,15 +56,20 @@ type ProcedureCliOptions: .#ProcedureCliOptions
 type ProcedureCliRunOptions: .#ProcedureCliRunOptions
 type ProgramHelpOptions: .#ProgramHelpOptions
 type RootHelpOptions: .#RootHelpOptions
+type RunMainOptions: .#RunMainOptions
 STANDARD_GLOBAL_FLAGS: .#STANDARD_GLOBAL_FLAGS
 type SchemaFieldInfo: .#SchemaFieldInfo
 type Spinner: .#Spinner
+type StopSignal: .#StopSignal
+StopSignalError: .#StopSignalError
 type Terminal: .#Terminal
+USAGE_ERROR_TYPE: .#USAGE_ERROR_TYPE
 askMissing: .#askMissing
 canAsk: .#canAsk
 commandLineOf: .#commandLineOf
 convertValue: .#convertValue
 createProcedureCli: .#createProcedureCli
+errorText: .#errorText
 extractSchemaFields: .#extractSchemaFields
 failureOf: .#failureOf
 fieldTypeOf: .#fieldTypeOf
@@ -79,6 +92,7 @@ questionOf: .#questionOf
 resultFieldsOf: .#resultFieldsOf
 resultFieldsOfSchema: .#resultFieldsOfSchema
 rootHelp: .#rootHelp
+runMain: .#runMain
 terminalAsker: .#terminalAsker
 toCamel: .#toCamel
 toKebab: .#toKebab
@@ -132,6 +146,22 @@ export interface CLIMeta {
     output?: "text" | "json" | "table" | "streaming";
     interactive?: boolean;
 }
+
+### .#CLI_KIT_SCOPE
+export declare const CLI_KIT_SCOPE = "@procedures/cli-kit";
+
+### .#CLI_RUN_ATTRIBUTES
+export declare const CLI_RUN_ATTRIBUTES: {
+    readonly program: "process.executable.name";
+    readonly command: "cli.command";
+    readonly exitCode: "process.exit.code";
+};
+
+### .#CLI_RUN_DURATION
+export declare const CLI_RUN_DURATION = "cli.run.duration";
+
+### .#CLI_RUN_FAILED
+export declare const CLI_RUN_FAILED = "cli.run.failed";
 
 ### .#CliArgvInput
 export interface CliArgvInput {
@@ -275,6 +305,15 @@ export type Converted = {
     error: string;
 };
 
+### .#DEFAULT_CLOSE_MS
+export declare const DEFAULT_CLOSE_MS = 5000;
+
+### .#DEFAULT_STOP_MS
+export declare const DEFAULT_STOP_MS = 10000;
+
+### .#FAILED_RESULT_TYPE
+export declare const FAILED_RESULT_TYPE = "FAILED_RESULT";
+
 ### .#FieldKind
 export type FieldKind = "string" | "number" | "bigint" | "boolean" | "enum" | "literal" | "date" | "array" | "record" | "object" | "union" | "any";
 
@@ -326,6 +365,16 @@ export type Globals = Record<string, string | boolean | undefined>;
 export interface HelpOptions {
     name: string;
     globals?: readonly GlobalFlag[] | undefined;
+}
+
+### .#MainProcess
+export interface MainProcess {
+    readonly argv: readonly string[];
+    readonly pid: number;
+    exitCode?: number | string | null | undefined;
+    on(signal: StopSignal, listener: () => void): unknown;
+    off(signal: StopSignal, listener: () => void): unknown;
+    kill(pid: number, signal: StopSignal): unknown;
 }
 
 ### .#OutputFormat
@@ -407,6 +456,7 @@ export interface ProcedureCliOptions {
 ### .#ProcedureCliRunOptions
 export interface ProcedureCliRunOptions {
     signal?: AbortSignal | undefined;
+    telemetry?: boolean | undefined;
 }
 
 ### .#ProgramHelpOptions
@@ -420,6 +470,19 @@ export interface RootHelpOptions {
     title?: string | undefined;
     footer?: readonly string[] | undefined;
     defaultCommand?: readonly string[] | undefined;
+}
+
+### .#RunMainOptions
+export interface RunMainOptions {
+    argv?: readonly string[] | undefined;
+    signal?: AbortSignal | undefined;
+    telemetry?: boolean | undefined;
+    close?: (() => void | Promise<void>) | undefined;
+    closeMs?: number | undefined;
+    stopMs?: number | undefined;
+    print?: Print | undefined;
+    process?: MainProcess | undefined;
+    clock?: BudgetClock | undefined;
 }
 
 ### .#STANDARD_GLOBAL_FLAGS
@@ -444,12 +507,26 @@ export interface Spinner {
     text: string;
 }
 
+### .#StopSignal
+export type StopSignal = "SIGINT" | "SIGTERM";
+
+### .#StopSignalError
+export declare class StopSignalError extends Error {
+    readonly name = "StopSignalError";
+    readonly signal: StopSignal;
+    readonly exitCode: number;
+    constructor(signal: StopSignal);
+}
+
 ### .#Terminal
 export interface Terminal {
     stdinIsTTY: boolean;
     stdoutIsTTY: boolean;
     env: Record<string, string | undefined>;
 }
+
+### .#USAGE_ERROR_TYPE
+export declare const USAGE_ERROR_TYPE = "USAGE";
 
 ### .#askMissing
 export declare function askMissing(missing: readonly SchemaFieldInfo[], input: Record<string, unknown>, ask: Asker): Promise<Asked>;
@@ -465,6 +542,9 @@ export declare function convertValue(text: string, type: FieldType, label: strin
 
 ### .#createProcedureCli
 export declare function createProcedureCli(options: ProcedureCliOptions): ProcedureCli;
+
+### .#errorText
+export declare function errorText(error: unknown): string;
 
 ### .#extractSchemaFields
 export declare function extractSchemaFields(schema: unknown): SchemaFieldInfo[];
@@ -536,6 +616,9 @@ export declare function resultFieldsOfSchema(output: unknown): SchemaFieldInfo[]
 
 ### .#rootHelp
 export declare function rootHelp(commands: readonly CommandLike[], options: RootHelpOptions): string[];
+
+### .#runMain
+export declare function runMain(cli: Pick<ProcedureCli, "run">, options?: RunMainOptions): Promise<number>;
 
 ### .#terminalAsker
 export declare const terminalAsker: Asker;

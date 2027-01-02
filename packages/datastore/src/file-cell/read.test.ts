@@ -107,6 +107,19 @@ describe("the files of a cell", () => {
     expect(await ada(READ, { ...cellOf("r1"), document: "cell-part" })).toEqual({ ok: false, code: "NOT_COMPLETE" });
   });
 
+  it("give no bytes of another person while the store waits for the bytes of the owner", async () => {
+    const host = garden({ proof: "bytes" });
+    const ada = host.as("ada");
+    await drop(host, "r1", ["a.txt", "branch"]);
+    // A different owner names the same bytes and sends none
+    await ada(["media", "put"], { name: "cell-claim", document: await cellDocument(cellOf("open"), sourceFile("b.txt", "text/plain", "branch")) });
+    await host.save("open", ["cell-claim"]);
+    expect(await ada(LIST, cellOf("open"))).toMatchObject({ files: [{ state: "pending", received: 0 }] });
+    host.touched.length = 0;
+    expect(await ada(READ, { ...cellOf("open"), document: "cell-claim" })).toEqual({ ok: false, code: "NOT_COMPLETE" });
+    expect(host.touched).not.toContain("read");
+  });
+
   it("can be in the document or at a URL", async () => {
     const host = garden();
     const ada = host.as("ada");
@@ -146,8 +159,8 @@ describe("the files of a cell", () => {
     }
     const context = { metadata: {} } as unknown as ProcedureContext;
 
-    it("gives the one answer of a missing file when the store has no bytes of it", async () => {
-      const { files, name } = await failing(new MediaStoreError("NO_FILE", "The store has no bytes of the file."));
+    it.each(["NO_FILE", "NOT_COMPLETE"] as const)("gives the one answer of a missing file when the store gives %s after the state", async (code) => {
+      const { files, name } = await failing(new MediaStoreError(code, "The store has no bytes of the file."));
       expect(await readFile(files, { ...cellOf("r1"), document: name }, context)).toEqual(NOT_FOUND);
     });
 

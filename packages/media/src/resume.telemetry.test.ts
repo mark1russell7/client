@@ -107,13 +107,15 @@ it("has no error for a stop", async () => {
   expect((await capture.logRecords()).filter(({ eventName }) => eventName === MEDIA_FAILURE_EVENT)).toEqual([]);
 });
 
-it("has a log record in the trace of the caller for each failed step of the journal", async () => {
+it.each(["list", "put"])("has a log record in the trace of the caller for each failed step of the journal, from the step %s", async (first) => {
   const full = (): Promise<never> => Promise.reject(new Error("full9c4e"));
+  let reads = first === "put" ? 1 : 0;
+  const list = async () => (reads-- > 0 ? [] : full());
   await trace.getTracer("test").startActiveSpan("page", async (parent) => {
-    await uploadKept(host(), { journal: { put: full, list: full, remove: full, clear: full }, name: OPEN.name, document: DOCUMENT, files: FILES });
+    await uploadKept(host(), { journal: { put: full, list, remove: full, clear: full }, name: OPEN.name, document: DOCUMENT, files: FILES });
     parent.end();
     const records = (await capture.logRecords()).filter(({ eventName }) => eventName === MEDIA_JOURNAL_EVENT);
-    expect(records.map(({ attributes }) => attributes?.[MEDIA_ATTRIBUTES.journalStep])).toEqual(["put", "stored", "remove"]);
+    expect(records.map(({ attributes }) => attributes?.[MEDIA_ATTRIBUTES.journalStep])).toEqual([first, "stored", "remove"]);
     expect(new Set(records.map(({ spanContext }) => spanContext?.traceId))).toEqual(new Set([parent.spanContext().traceId]));
     expect(await everyText(await readPoints())).not.toContain("9c4e");
   });

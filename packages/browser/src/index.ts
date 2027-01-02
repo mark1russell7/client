@@ -1,4 +1,8 @@
-// The package has no procedures. It gives functions only: the search, the run and the renders.
+// The root registers nothing: import "<package>/register", or give the module to createRegistry()
+export * from "./module.js";
+export * from "./types.js";
+export { BookmarksNotFoundError } from "./procedures/browser/bookmarks.js";
+// The functions of the package: the search, the run and the renders
 export * from "./browser.js";
 // The start of the Chromium of Playwright, or of the system browser
 export * from "./launch.js";
@@ -17,8 +21,11 @@ export {
   withBrowserSession,
   type BrowserSession,
   type BrowserSessionOptions,
+  type PageWaitOptions,
+  type SessionPage,
   type SessionPageOptions,
   type SessionScreenshotOptions,
+  type SessionUseOptions,
 } from "./session.js";
 export { CdpConnection, CdpError, pipeLauncher, type BrowserLauncher, type CdpListener, type CdpTransport } from "./cdp.js";
 // The bookmarks files of Chrome, Edge and Chromium: the parse (also on the browser entry ./bookmarks) and the search on the disk

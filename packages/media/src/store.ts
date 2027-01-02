@@ -24,6 +24,19 @@
  * backup. A part is a ref, not a blob, so a drop after a bad hash removes no blob of another file. This workaround
  * ends when backup has a resumable write: then the parts go to it, and this file keeps only the records.
  *
+ * With the option `proof: "bytes"`, two more records keep the right of an owner to a file:
+ *
+ * - The record of a document has the field `owes`: the ids of the files whose bytes its owner did not send.
+ * - `media/proved/<id>/<owner>`: an empty ref. The owner sent all the bytes of the file.
+ *
+ * `copyMedia()` copies both records, so the right stays after a restore. `sweep()` removes the proof of an owner that has
+ * no document with the file.
+ *
+ * A document from before the option has no `owes`. The first call of a store with the option writes the field in each
+ * such document: the files that are not complete at that time. Then the ref `media/proof` tells that this step is done.
+ * A put of a store without the option removes that ref, because its documents have no `owes`. A document that the step
+ * cannot read keeps no right: its owner sends the bytes.
+ *
  * A lock in the process for each id keeps the parts of parallel chunks. Two processes on one store do not share it.
  *
  * `dropDocument()` removes a document and the uploads of its owner. `sweep()` removes each upload with no write for a
@@ -31,7 +44,7 @@
  */
 
 import { wallClock, type WallClock } from "@mark1russell7/algebra/clock";
-import { DEFAULT_CHUNK_BYTES, putChunks, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
+import { BackupError, DEFAULT_CHUNK_BYTES, putChunks, type BlobStore, type StoredBytes } from "@mark1russell7/backup";
 import { isRecord } from "@mark1russell7/optional/read";
 import { createSha256, sha256Hex } from "@mark1russell7/rigor-generators";
 import { decodeBase64 } from "@mark1russell7/text/base64";
@@ -52,14 +65,36 @@ import {
   type MediaSweepResult,
 } from "./media-store.js";
 import { isByteRange, normalizeRanges, rangeBytes, type ByteRange } from "./ranges.js";
-import { docRef, fileRef, jsonBytes, lockOf, parseJson, readStoredBytes, storedBytesOf, writeStoredBytes } from "./records.js";
-import { MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
+import {
+  DOC_PREFIX,
+  docRef,
+  fileRef,
+  jsonBytes,
+  lockOf,
+  OWNED_FORMAT,
+  parseJson,
+  PROOF_MARK,
+  PROVED_PREFIX,
+  readStoredBytes,
+  storedBytesOf,
+  storedDocumentOf,
+  storedMediaOf,
+  writeStoredBytes,
+  type StoredDocument,
+} from "./records.js";
+import { errorTypeOf, MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
 import { isStored, mediaIds, withReceived } from "./transfer.js";
 
 /** The options of `mediaStore()`. */
 export interface MediaStoreOptions {
   /** The size of the chunks of a complete file in the blob store. The default is `DEFAULT_CHUNK_BYTES` of backup, 8 MiB. */
   readonly chunkBytes?: number | undefined;
+  /**
+   * The proof that a new owner of a stored file gives. With `"id"`, the id of the file is enough: a new document gets the
+   * file, and its owner sends no byte. With `"bytes"`, each new owner sends all the bytes one time. Until then, the file is
+   * not complete for that owner. The default is `"id"`.
+   */
+  readonly proof?: "id" | "bytes" | undefined;
   /** The clock of the instant of each write of an upload, for `sweep()`. The default is `wallClock()` of algebra. A test gives a fake clock. */
   readonly clock?: WallClock | undefined;
 }
@@ -75,9 +110,6 @@ interface UploadRecord {
 
 /** The format of the JSON of an upload record. */
 const UPLOAD_FORMAT = "media-upload/1";
-
-/** The format of the JSON of a document with an owner. */
-const OWNED_FORMAT = "media-owned/1";
 
 /** The refs of the upload of one file: the ref of its record, and the prefix of the refs of its parts. */
 interface Pool {
@@ -102,8 +134,6 @@ const ownedPool = (id: string, owner: string): Pool => ({ upload: `${ownedPrefix
 const poolOf = (id: string, owner: string | undefined): Pool => (owner === undefined ? legacyPool(id) : ownedPool(id, owner));
 const partRef = (pool: Pool, start: number): string => `${pool.parts}${start}`;
 
-const OWNER = /^[0-9a-f]{64}$/;
-
 /** This function gives the SHA-256 of an owner token in hex: the owner of a document in the store. */
 const ownerOf = (token: string): string => sha256Hex(token);
 
@@ -120,11 +150,8 @@ function sameOwner(a: string, b: string): boolean {
   return difference === 0;
 }
 
-/** A document of the store, with the SHA-256 of its owner token. A document of an earlier version has no owner. */
-interface StoredDocument {
-  readonly owner: string | undefined;
-  readonly value: unknown;
-}
+/** The ref of the proof that an owner sent all the bytes of a file. */
+const provedRef = (id: string, owner: string): string => `${PROVED_PREFIX}${id}/${owner}`;
 
 /** The id of the file of 0 bytes. */
 const EMPTY_ID = sha256Hex(new Uint8Array(0));
@@ -141,27 +168,50 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
   const chunkBytes = options.chunkBytes ?? DEFAULT_CHUNK_BYTES;
   if (!Number.isSafeInteger(chunkBytes) || chunkBytes < 1) throw new RangeError(`mediaStore: chunkBytes is a safe integer of 1 or more, not ${String(chunkBytes)}`);
   const clock = options.clock ?? wallClock();
+  const needsBytes = options.proof === "bytes";
   const lock = lockOf(blobs);
   const refs = blobs.refs;
 
-  const readJson = async (name: string): Promise<unknown> => {
-    const bytes = await refs.get(name);
-    return bytes === undefined ? undefined : parseJson(bytes);
+  /** This function gives the error of damaged stored bytes. The message goes to a caller, so only the cause names the store. */
+  const damaged = (what: string, cause: string, options?: { readonly cause: unknown }): MediaStoreError =>
+    new MediaStoreError("DAMAGED", `${what} is missing or damaged in the store`, { cause: new Error(`${cause} on ${blobs.label}`, options) });
+
+  /** This function runs a read of the store. A wrong hash and a wrong seal give `DAMAGED`. Each other error stays as it is. */
+  const undamaged = async <T>(what: string, name: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof BackupError && (error.code === "bad-hash" || error.code === "bad-seal")) throw damaged(what, `The bytes of ${name} are not correct`, { cause: error });
+      throw error;
+    }
   };
 
+  const readJson = async (name: string, what: string): Promise<unknown> => {
+    const bytes = await undamaged(what, name, () => refs.get(name));
+    if (bytes === undefined) return undefined;
+    try {
+      return parseJson(bytes);
+    } catch (error) {
+      throw damaged(what, `The record ${name} is not JSON`, { cause: error });
+    }
+  };
+
+  const fileRecord = (id: string): string => `The record of the file ${id}`;
+
   const readFile = async (id: string): Promise<StoredBytes | undefined> => {
-    const value = await readJson(fileRef(id));
+    const value = await readJson(fileRef(id), fileRecord(id));
     if (value === undefined) return undefined;
     const record = storedBytesOf(value, id);
-    if (record === undefined) throw new Error(`The record ${fileRef(id)} on ${blobs.label} is not a record of stored bytes`);
+    if (record === undefined) throw damaged(fileRecord(id), `The record ${fileRef(id)} is not a record of stored bytes`);
     return record;
   };
 
   const readUpload = async (pool: Pool): Promise<UploadRecord | undefined> => {
-    const value = await readJson(pool.upload);
+    const what = "The record of an open upload";
+    const value = await readJson(pool.upload, what);
     if (value === undefined) return undefined;
     if (!isRecord(value) || value["format"] !== UPLOAD_FORMAT || !Number.isSafeInteger(value["size"]) || !Array.isArray(value["parts"]) || !value["parts"].every(isByteRange)) {
-      throw new Error(`The record ${pool.upload} on ${blobs.label} is not a record of an upload`);
+      throw damaged(what, `The record ${pool.upload} is not a record of an upload`);
     }
     const at = value["at"];
     return { size: value["size"] as number, parts: value["parts"] as ByteRange[], at: Number.isSafeInteger(at) ? (at as number) : undefined };
@@ -172,16 +222,102 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
 
   /** This function reads a document and its owner. A plain document is from an earlier version: it has no owner. */
   const readDocument = async (name: string): Promise<StoredDocument | undefined> => {
-    const value = await readJson(docRef(name));
+    const what = `The record of the document ${name}`;
+    const value = await readJson(docRef(name), what);
     if (value === undefined) return undefined;
-    if (isRecord(value) && value["format"] === OWNED_FORMAT) {
-      const owner = value["owner"];
-      if (typeof owner !== "string" || !OWNER.test(owner) || !("document" in value)) {
-        throw new Error(`The record ${docRef(name)} on ${blobs.label} is not a record of a document with an owner`);
-      }
-      return { owner, value: value["document"] };
+    const stored = storedDocumentOf(value);
+    if (stored === undefined) throw damaged(what, `The record ${docRef(name)} is not a record of a document with an owner`);
+    return stored;
+  };
+
+  /** This function tells if the store has a ref, also a ref with damaged bytes. */
+  const isThere = async (ref: string): Promise<boolean> => {
+    try {
+      return (await undamaged("The record", ref, () => refs.get(ref))) !== undefined;
+    } catch (error) {
+      if (error instanceof MediaStoreError) return true;
+      throw error;
     }
-    return { owner: undefined, value };
+  };
+
+  /** This function tells if an owner gave the proof of the bytes of a file. The file of 0 bytes needs no proof. */
+  const isProved = async (id: string, owner: string): Promise<boolean> => id === EMPTY_ID || isThere(provedRef(id, owner));
+
+  /** This function tells if the document still waits for the bytes of its own owner. Another owner can have the file complete. */
+  const owesBytes = async (id: string, stored: StoredDocument): Promise<boolean> =>
+    needsBytes && stored.owner !== undefined && stored.owes?.includes(id) !== false && !(await isProved(id, stored.owner));
+
+  /** This function writes a document and its owner in one record, so a crash leaves the old record or the new record. */
+  const writeDocument = (name: string, owner: string, owes: readonly string[], document: unknown): Promise<void> =>
+    refs.put(docRef(name), jsonBytes({ format: OWNED_FORMAT, owner, ...(needsBytes ? { owes } : {}), document }));
+
+  /** This function gives the names of all documents. */
+  const documentNames = async (): Promise<readonly string[]> => {
+    const names: string[] = [];
+    for await (const ref of refs.names(DOC_PREFIX)) names.push(ref.slice(DOC_PREFIX.length));
+    return names;
+  };
+
+  const checkedDocument = (value: unknown): MediaDocument => {
+    const checked = checkMediaDocument(value);
+    if (checked.tag === "err") {
+      const cause = new MediaDocumentError(checked.error);
+      throw new MediaStoreError("BAD_DOCUMENT", cause.message, { cause });
+    }
+    return checked.value;
+  };
+
+  /** This function gives the media document of a record. A document that is not correct gives `BAD_DOCUMENT`. */
+  const mediaOf = ({ value }: StoredDocument): MediaDocument => storedMediaOf(value) ?? checkedDocument(value);
+
+  /**
+   * This function writes the field `owes` in each document from before the option: the files that the store still waits
+   * for. It does this one time. An error of one document does not stop the others: that document stays as it is, so its
+   * owner sends the bytes. The function gives the first such error.
+   */
+  const recordDebts = async (): Promise<{ readonly error?: unknown }> => {
+    if (await isThere(PROOF_MARK)) return {};
+    const errors: unknown[] = [];
+    for (const name of await documentNames()) {
+      const run = lock.run(`doc/${name}`, async () => {
+        const stored = await readDocument(name);
+        if (stored?.owner === undefined || stored.owes !== undefined) return;
+        const document = mediaOf(stored);
+        const owes: string[] = [];
+        for (const id of mediaIds(document)) {
+          if (!isStored(document.$media[id]!) || id === EMPTY_ID) continue;
+          if ((await isThere(ownedPool(id, stored.owner).upload)) || !(await isThere(fileRef(id)))) owes.push(id);
+          // The right is of the owner, so each later document of that owner has it too
+          else await refs.put(provedRef(id, stored.owner), new Uint8Array(0));
+        }
+        await writeDocument(name, stored.owner, owes, stored.value);
+      });
+      await run.catch((error: unknown) => errors.push(error));
+    }
+    await refs.put(PROOF_MARK, new Uint8Array(0));
+    return errors.length === 0 ? {} : { error: errors[0] };
+  };
+
+  /** This function gives a span to a step over all documents. The error of one document is a failure of the span, and the store goes on. */
+  const observedProof = (method: string, run: () => Promise<{ readonly error?: unknown }>): Promise<unknown> =>
+    observedMediaCall(method, {}, run, ({ error }) => (error === undefined ? { outcome: "ok" } : { outcome: "error", errorType: errorTypeOf(error) }));
+
+  let prepared: Promise<void> | undefined;
+  /** This function makes the records correct for the option `proof` of this store, one time. After an error, the next call tries again. */
+  const prepare = (): Promise<void> => {
+    const step = async (): Promise<void> => {
+      if (!needsBytes) return void (await refs.delete(PROOF_MARK));
+      await observedProof("media.proof", recordDebts);
+    };
+    prepared ??= step().catch((error: unknown) => {
+      prepared = undefined;
+      throw error;
+    });
+    return prepared;
+  };
+  /** Only a store with the option reads the field `owes`, so only its calls wait for the step. A put waits in each store. */
+  const prepareProof = async (): Promise<void> => {
+    if (needsBytes) await prepare();
   };
 
   /**
@@ -273,7 +409,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
    * This function ends an upload with all its bytes. It checks the SHA-256 of the parts before a write of a blob.
    * A bad hash drops the parts, and the file is `pending` again.
    */
-  const finish = async (id: string, pool: Pool, upload: UploadRecord): Promise<MediaChunkResult> => {
+  const finish = async (id: string, pool: Pool, upload: UploadRecord, owner: string | undefined): Promise<MediaChunkResult> => {
     const parts = [...upload.parts].sort(byStart);
     const hash = createSha256();
     const lost: ByteRange[] = [];
@@ -301,6 +437,19 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
         yield bytes;
       }
     }
+    if (needsBytes) {
+      // The other owners keep their uploads: each one sends the bytes
+      if ((await readFile(id)) === undefined) {
+        const stored = await putChunks(blobs, source(), chunkBytes);
+        if (stored.id !== id || stored.size !== upload.size) return reject();
+        await writeFile(stored);
+      }
+      // A document from an earlier version has no owner, so it needs no proof
+      if (owner !== undefined) await refs.put(provedRef(id, owner), new Uint8Array(0));
+      await dropParts(pool);
+      await refs.delete(pool.upload);
+      return complete(id, upload.size);
+    }
     const stored = await putChunks(blobs, source(), chunkBytes);
     // A part that changed between the two reads gives a different hash: the blobs stay, and no record names them.
     if (stored.id !== id || stored.size !== upload.size) return reject();
@@ -309,13 +458,36 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
     return complete(id, upload.size);
   };
 
-  const checkedDocument = (value: unknown): MediaDocument => {
-    const checked = checkMediaDocument(value);
-    if (checked.tag === "err") {
-      const cause = new MediaDocumentError(checked.error);
-      throw new MediaStoreError("BAD_DOCUMENT", cause.message, { cause });
+  /**
+   * This function gives the ids of the files whose bytes the store checks: the files of the store and the embedded files.
+   * A linked file is not one of them, because no person showed its bytes.
+   */
+  const shownIds = (document: MediaDocument): readonly string[] => mediaIds(document).filter((id) => document.$media[id]!.state !== "linked");
+  /** This function gives the same ids for a record. A document that is not correct has none. */
+  const shownIdsOf = ({ value }: StoredDocument): readonly string[] => {
+    const document = storedMediaOf(value);
+    return document === undefined ? [] : shownIds(document);
+  };
+
+  /**
+   * This function removes each proof of an owner that has no document with the file. It reads the documents only when
+   * there is a proof. A document that gives an error can have any file, so no proof goes then. The next sweep tries again.
+   * The function gives that error.
+   */
+  const dropProofs = async (): Promise<{ readonly error?: unknown }> => {
+    const unused = new Set<string>();
+    for await (const ref of refs.names(PROVED_PREFIX)) unused.add(ref);
+    if (unused.size === 0) return {};
+    for (const name of await documentNames()) {
+      try {
+        const stored = await readDocument(name);
+        if (stored?.owner !== undefined) for (const id of shownIds(mediaOf(stored))) unused.delete(provedRef(id, stored.owner));
+      } catch (error) {
+        return { error };
+      }
     }
-    return checked.value;
+    for (const ref of unused) await refs.delete(ref);
+    return {};
   };
 
   const requireName = (name: string): void => {
@@ -324,14 +496,14 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
 
   /** This function gives a document with the state of each file in the store. The caller did the check of the access. */
   const statusOf = async (name: string, stored: StoredDocument): Promise<MediaStatusResult> => {
-    let document = checkedDocument(stored.value);
+    let document = mediaOf(stored);
     const files: MediaFileStatus[] = [];
     const missing: string[] = [];
     for (const id of mediaIds(document)) {
       const entry: MediaEntry = document.$media[id]!;
       let ranges: ByteRange[] = [];
       if (isStored(entry)) {
-        const file = await readFile(id);
+        const file = (await owesBytes(id, stored)) ? undefined : await readFile(id);
         if (file !== undefined) {
           ranges = file.size === 0 ? [] : [{ start: 0, end: file.size }];
           // A record of the file makes it complete, also with 0 bytes: withReceived gives pending for a count of 0.
@@ -358,6 +530,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
       if (token !== undefined && !isOwnerToken(token)) throw new RangeError("An owner token has 22 to 128 characters of A-Z a-z 0-9 _ -");
       const document = checkedDocument(value);
       const ids = mediaIds(document);
+      await prepare();
       // The lock of the name keeps the owner of a new document: two puts of one name in one process go in turn.
       return lock.run(`doc/${name}`, async () => {
         const before = await readDocument(name);
@@ -381,6 +554,9 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
             }
           }
         }
+        // The owner of the last put of this name keeps its rights, so a new put of it asks for no byte again.
+        const hadBefore = new Set(before?.owner === owner && needsBytes ? shownIdsOf(before) : []);
+        const owes: string[] = [];
         const missing: string[] = [];
         let stored = document;
         for (const id of ids) {
@@ -389,35 +565,40 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
           stored = withReceived(stored, id, 0);
           const pool = ownedPool(id, owner);
           const has = await lock.run(id, async () => {
-            if ((await readFile(id)) !== undefined) return true;
+            const file = await readFile(id);
+            const hasRight = async () => (hadBefore.has(id) ? !(await owesBytes(id, before!)) : isProved(id, owner));
+            // With no file, nobody sent the bytes. The record says so, because another owner can send them later.
+            const owing = needsBytes && id !== EMPTY_ID && (file === undefined || !(await hasRight()));
+            if (owing) owes.push(id);
+            if (file !== undefined && !owing) return true;
             if (entry.size === 0) {
               await writeFile(await putChunks(blobs, [], chunkBytes));
               return true;
             }
             const upload = await readUpload(pool);
-            if (upload === undefined) await writeUpload(pool, { size: entry.size, parts: [] });
-            else if (upload.size !== entry.size) throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
+            if (upload !== undefined && upload.size !== entry.size) throw new MediaStoreError("SIZE_CONFLICT", `The store waits for ${upload.size} bytes of the file ${id}, not ${entry.size}`);
+            // The write gives an open upload the time of now, so a sweep does not drop an upload that starts again.
+            await writeUpload(pool, upload ?? { size: entry.size, parts: [] });
             return false;
           });
           if (!has) missing.push(id);
         }
-        // One write keeps the document and its owner, so a crash leaves the old record or the new record.
-        await refs.put(docRef(name), jsonBytes({ format: OWNED_FORMAT, owner, document: stored }));
+        await writeDocument(name, owner, owes, stored);
         return { name, missing, token: kept } satisfies MediaPutResult;
       });
     },
 
     async dropDocument(name, token) {
       requireName(name);
+      await prepareProof();
       return lock.run(`doc/${name}`, async () => {
         const stored = await readDocument(name);
         if (!ownedBy(stored, token)) throw notOwner(name);
         const dropped: string[] = [];
         // A document with no owner shares its uploads with each other document with no owner: they stay for the sweep.
         const owner = stored.owner;
-        const checked = owner === undefined ? undefined : checkMediaDocument(stored.value);
-        if (owner !== undefined && checked?.tag === "ok") {
-          const document = checked.value;
+        const document = storedMediaOf(stored.value);
+        if (owner !== undefined && document !== undefined) {
           for (const id of mediaIds(document)) {
             if (!isStored(document.$media[id]!)) continue;
             const pool = ownedPool(id, owner);
@@ -437,6 +618,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
 
     async sweep(olderThanMs) {
       if (!Number.isSafeInteger(olderThanMs) || olderThanMs < 0) throw new RangeError(`sweep: olderThanMs is a safe integer of 0 or more, not ${String(olderThanMs)}`);
+      await prepareProof();
       const cutoff = clock.now() - olderThanMs;
       let uploads = 0;
       let parts = 0;
@@ -459,16 +641,19 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
           }
         });
       }
+      if (needsBytes) await observedProof("media.proof.sweep", dropProofs);
       return { uploads, parts, stamped } satisfies MediaSweepResult;
     },
 
     async putChunk(id, offset, bytes, token) {
       if (!isMediaId(id)) throw new RangeError(`The id ${JSON.stringify(id)} is not a SHA-256 in 64 lowercase hex characters`);
+      await prepareProof();
       return lock.run(id, async () => {
-        const file = await readFile(id);
+        const owner = token === undefined ? undefined : ownerOf(token);
+        const file = needsBytes && (owner === undefined || !(await isProved(id, owner))) ? undefined : await readFile(id);
         if (file !== undefined) return complete(id, file.size);
         // The token selects the upload of its owner. A call with no token goes to the upload of a document with no owner.
-        const pool = poolOf(id, token === undefined ? undefined : ownerOf(token));
+        const pool = poolOf(id, owner);
         const upload = await readUpload(pool);
         if (upload === undefined) {
           throw new MediaStoreError("NOT_OWNER", `The store takes the bytes of the file ${id} only with the owner token of a document that waits for them`);
@@ -491,12 +676,13 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
           next = { size: upload.size, parts: [...upload.parts, range] };
           await writeUpload(pool, next);
         }
-        return rangeBytes(next.parts) === next.size ? finish(id, pool, next) : partial(id, next);
+        return rangeBytes(next.parts) === next.size ? finish(id, pool, next, owner) : partial(id, next);
       });
     },
 
     async status(name, token) {
       requireName(name);
+      await prepareProof();
       const stored = await readDocument(name);
       // A missing document and a wrong token give the same error, so the answer does not tell if the name exists.
       if (!ownedBy(stored, token)) throw notOwner(name);
@@ -505,6 +691,7 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
 
     async open(name) {
       requireName(name);
+      await prepareProof();
       const stored = await readDocument(name);
       return stored === undefined ? undefined : statusOf(name, stored);
     },
@@ -546,8 +733,9 @@ export function mediaStore(blobs: BlobStore, options: MediaStoreOptions = {}): C
         const start = at;
         at += chunk.size;
         if (at <= offset || start >= end) continue;
-        const blob = await blobs.get(chunk.id);
-        if (blob === undefined || blob.length !== chunk.size) throw new Error(`The chunk ${chunk.id} of the file ${id} is not on ${blobs.label}`);
+        const what = `A chunk of the file ${id}`;
+        const blob = await undamaged(what, `the chunk ${chunk.id}`, () => blobs.get(chunk.id));
+        if (blob === undefined || blob.length !== chunk.size) throw damaged(what, `The chunk ${chunk.id} is not complete`);
         const from = Math.max(offset, start);
         const to = Math.min(end, at);
         bytes.set(blob.subarray(from - start, to - start), from - offset);

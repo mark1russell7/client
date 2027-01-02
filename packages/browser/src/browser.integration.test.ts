@@ -116,3 +116,24 @@ describe.skipIf(browser === undefined)("a browser session with a real browser", 
     }
   }, 120_000);
 });
+
+describe.skipIf(browser === undefined)("a page of a session with a real browser", () => {
+  it("runs scripts, waits across a navigation, and reads the text that a reader sees", async () => {
+    await withBrowserSession({ args: extra, timeout: 90_000 }, async (session) => {
+      const html = `<!doctype html><title>First</title><p>Seen</p><p style="display:none">Hidden</p><p id="later"></p>
+        <script>setTimeout(() => { document.querySelector("#later").textContent = "Later"; }, 100);</script>`;
+      const seen = await session.page({ html }, async (page) => {
+        const width = await page.evaluate<number>("Promise.resolve(innerWidth)");
+        await page.waitFor("document.querySelector('#later').textContent");
+        const text = await page.text();
+        const failure = await page.evaluate("missing.call()").catch((error: unknown) => String(error));
+        await page.evaluate("void setTimeout(() => location.reload(), 50), void (globalThis.old = true)");
+        await page.waitFor("globalThis.old === undefined && document.readyState === 'complete'", { timeout: 20_000 });
+        return { width, text, failure, title: await page.evaluate("document.title") };
+      }, { size: { width: 390, height: 600 } });
+      expect(seen).toMatchObject({ width: 390, title: "First" });
+      expect(seen.text).toMatch(/^Seen\s+Later$/);
+      expect(seen.failure).toContain("ReferenceError: missing is not defined");
+    });
+  }, 120_000);
+});

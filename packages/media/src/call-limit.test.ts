@@ -112,6 +112,24 @@ describe("limitCalls", () => {
     expect(clock.pending).toBe(0);
   });
 
+  it("ends the call and its request at the signal of the upload", async () => {
+    const clock = fakeClock();
+    const reasons: unknown[] = [];
+    const call = limitCalls((_path, _input, signal: AbortSignal) => {
+      if (signal.aborted) reasons.push(signal.reason);
+      signal.addEventListener("abort", () => reasons.push(signal.reason));
+      return new Promise(() => undefined);
+    }, { clock });
+    const controller = new AbortController();
+    const stop = new Error("stop");
+    const open = call(CHUNK, LARGE, controller.signal);
+    controller.abort(stop);
+    await expect(open).rejects.toBe(stop);
+    await expect(call(CHUNK, LARGE, controller.signal)).rejects.toBe(stop);
+    expect(reasons).toEqual([stop, stop]);
+    expect(clock.pending).toBe(0);
+  });
+
   it("takes other limits, and refuses a limit that is not above 0", async () => {
     const { lostMs } = limits({ firstMs: 10, maxMs: 15, otherMs: 5 });
     expect([await lostMs(CHUNK), await lostMs(CHUNK), await lostMs(["media", "put"])]).toEqual([10, 15, 15]);
