@@ -190,6 +190,29 @@ function hybridOver(db: ArtifactDb, queue = new MemoryQueueStore()): HybridStora
 }
 
 describe("ArtifactDbStorage as the remote of a HybridStorage", () => {
+  it("a write on the document of another writer leaves the queue, and the next write goes on", async () => {
+    const db = new MemoryArtifactDb();
+    const byHand = JSON.stringify({ text: "by hand" });
+    db.files.set("ticks/other", byHand);
+    const refused: unknown[] = [];
+    const storage = new HybridStorage<Tick>(new ArtifactDbStorage<Tick>(db, { collection: "ticks" }), {
+      mode: "write-back",
+      syncInterval: ms(0),
+      local: new InMemoryStorage<Tick>(),
+      onRefused: ({ ids, error }) => {
+        refused.push([ids, (error as { code?: string }).code]);
+      },
+    });
+    await storage.set("other", { id: "other", at: 1 });
+    await storage.set("mine", { id: "mine", at: 2 });
+    await storage.flush();
+    expect(refused).toEqual([[["other"], "FOREIGN_DOCUMENT"]]);
+    expect(storage.getPendingOpsCount()).toBe(0);
+    expect(db.files.get("ticks/other")).toBe(byHand);
+    expect(db.files.has("ticks/mine")).toBe(true);
+    await storage.close();
+  });
+
   it("offline, the writes stay local and wait in the queue. Online, the queue drains and the db has the same items", async () => {
     const db = new MemoryArtifactDb();
     db.down = true;

@@ -14,6 +14,6 @@ The compiled program and the check agree with the interpreter in more cases.
 - With a registry, the check accepts a complete input that the schema of the procedure accepts. A `pattern` that the check cannot decide gives a warning.
 - The work of a check is in proportion to the schema and the value, and it has a limit.
 - `examineShape` is a new export. It gives the problems of a value, and each rule that the check did not apply.
-- `json.validate` lists each such rule in `unchecked`: a `$ref` with no target, a bad pattern, and a pattern that can take too long.
+- `json.validate` lists each such rule in `unchecked`: a `$ref` with no target, a bad pattern, and a pattern that can take too long. The check counts the ways of a pattern on the text before it runs the pattern.
 
 PATCH: repairs and additions, before 1.0.0.

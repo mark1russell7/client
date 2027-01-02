@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { InMemoryStorage, type CollectionStorage } from "@procedures/collections";
 import { Client, LocalTransport, createCollectionProcedures, invokeProcedure, ms, outputValue, type RepositoryProvider } from "@procedures/client";
 import { ApiStorage } from "./api.js";
+import { MemoryQueueStore } from "./queue.js";
 import { HybridStorage, PendingWriteError, type DroppedWrite, type HybridStorageOptions } from "./hybrid.js";
 
 type Item = { id: string; n: number; rev: string };
@@ -72,6 +73,16 @@ class PickyRemote extends InMemoryStorage<Item> {
   override async clear() {
     this.guard(["*"]);
     return super.clear();
+  }
+}
+
+/** A remote that no request reaches. */
+class OfflineRemote extends InMemoryStorage<Item> {
+  override async set(): Promise<void> {
+    throw Object.assign(new Error("down"), { code: "UNAVAILABLE", retryable: true });
+  }
+  override async setBatch(): Promise<void> {
+    await this.set();
   }
 }
 
@@ -356,6 +367,42 @@ describe("a hook of onDropped does not stop the sync", () => {
     await hybrid.syncToRemote();
     await vi.waitFor(() => expect(hybrid.getMode()).toBe("local-only"));
     await hybrid.close();
+  }, 5_000);
+
+  /** A storage that starts with a refused write in its queue, and the hook of the first sync runs `work`. */
+  async function refusedAtStart(work: (hybrid: HybridStorage<Item>) => Promise<unknown>): Promise<{ hybrid: HybridStorage<Item>; ended: Promise<unknown> }> {
+    const queueStore = new MemoryQueueStore();
+    const remote = new PickyRemote();
+    remote.refused.add("bad");
+    const first = new HybridStorage<Item>(new OfflineRemote(), { queueStore, syncOnInit: false, mode: "write-back", syncInterval: ms(0) });
+    await first.set("bad", item("bad", 9, "L"));
+    await first.close();
+    let end!: (value: unknown) => void;
+    const ended = new Promise<unknown>((resolve) => (end = resolve));
+    const hybrid: HybridStorage<Item> = new HybridStorage<Item>(remote, {
+      queueStore,
+      mode: "write-back",
+      syncInterval: ms(0),
+      onRefused: async () => {
+        end(await work(hybrid));
+      },
+    });
+    return { hybrid, ended };
+  }
+
+  it("a hook of the first sync that reads does not stop that sync", async () => {
+    const { hybrid, ended } = await refusedAtStart((storage) => storage.getIds());
+    await hybrid.getIds();
+    expect(await ended).toEqual(expect.any(Array));
+    expect(hybrid.getPendingOpsCount()).toBe(0);
+    await hybrid.close();
+  }, 5_000);
+
+  it("a hook that closes the storage does not stop the close", async () => {
+    const { hybrid, ended } = await refusedAtStart((storage) => storage.close().then(() => "closed"));
+    expect(await ended).toBe("closed");
+    await hybrid.close();
+    await expect(hybrid.getIds()).rejects.toThrow(/closed/);
   }, 5_000);
 
   it("goes on after an error of the hook", async () => {

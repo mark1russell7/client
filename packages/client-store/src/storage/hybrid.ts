@@ -252,7 +252,7 @@ export interface HybridStorageOptions {
    * refusal (roadmap O67). Such a write leaves the queue, and the push goes on with the next write.
    * An error for which `isUnavailable` gives true is never a refusal. Another error keeps the write
    * at the head of the queue, and the next push sends it again. The default: the codes
-   * `FORBIDDEN`, `VALIDATION_ERROR`, `INVALID_REQUEST`, `NOT_EXPOSED` and `NOT_DECLARED`. A
+   * `FORBIDDEN`, `VALIDATION_ERROR`, `INVALID_REQUEST`, `NOT_EXPOSED`, `NOT_DECLARED` and `FOREIGN_DOCUMENT`. A
    * `TIMEOUT` or an `INTERNAL_ERROR` is not a refusal, because the remote can take a new send.
    * `UNAUTHORIZED` is not a refusal by default, because a new token can let the write through.
    */
@@ -832,7 +832,7 @@ const defaultIsUnavailable = (error: unknown): boolean => {
 };
 
 /** The codes of the protocol that refuse a queued write for good: a new send gets the same refusal (roadmap O67). */
-const REFUSAL_CODES: ReadonlySet<string> = new Set(["FORBIDDEN", "VALIDATION_ERROR", "INVALID_REQUEST", "NOT_EXPOSED", "NOT_DECLARED"]);
+const REFUSAL_CODES: ReadonlySet<string> = new Set(["FORBIDDEN", "VALIDATION_ERROR", "INVALID_REQUEST", "NOT_EXPOSED", "NOT_DECLARED", "FOREIGN_DOCUMENT"]);
 
 /** The default of `isRefusal`: an error with a code of `REFUSAL_CODES`. */
 const defaultIsRefusal = (error: unknown): boolean => {
@@ -1196,6 +1196,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private storeMisses = false;
   /** The hooks of the application that a sync waits for. A call stops the wait of one hook. */
   private readonly hookWaits = new Set<() => void>();
+  /** True after the first sync. Before it, each read waits for that sync. */
+  private firstSyncEnded = false;
   /** The count of the mode switches that run or wait */
   private switches = 0;
   /** The calls of the queue store, one at a time */
@@ -1428,7 +1430,9 @@ export class HybridStorage<T> implements CollectionStorage<T> {
 
     // The queue first, then the first sync. The reads wait for both (roadmap R2, R28).
     this.loaded = this.loadQueue();
-    this.ready = this.loaded.then(() => this.initialSync());
+    this.ready = this.loaded.then(() => this.initialSync()).finally(() => {
+      this.firstSyncEnded = true;
+    });
     this.updateTimers();
   }
 
@@ -2622,6 +2626,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    *   the first one, without its error.
    */
   close(): Promise<void> {
+    // The close waits for the sync that runs, and that sync can wait for a hook that made this call
+    this.releaseHooks();
     if (this.closing) return this.closing.catch(() => undefined);
     this.closed = true;
     this.closing = this.shutDown();
@@ -2707,6 +2713,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    */
   private async run<R>(read: boolean, work: () => Promise<R>): Promise<R> {
     if (this.closed) throw this.closedError();
+    // The first sync can wait for a hook that made this call
+    if (read && !this.firstSyncEnded) this.releaseHooks();
     await (read ? this.ready : this.loaded);
     // The operation waits for the switch, and the push of the switch can wait for a hook that made this call
     if (this.switches > 0) this.releaseHooks();

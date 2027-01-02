@@ -45,6 +45,13 @@ describe("the work of a check", () => {
     expect(validateJson("x", { $ref: "#/$defs/l0", $defs })).toEqual({ valid: false, errors: [{ pointer: "", message: "expected number, got string" }], unchecked: [] });
   });
 
+  it("counts the patterns on all texts together", () => {
+    const texts = Array.from({ length: 200 }, () => `${"a".repeat(17)}!`);
+    const pattern = "^(a+)+$";
+    expect(validateJson(texts.slice(0, 2), { items: { pattern } })).toMatchObject({ valid: false, unchecked: [] });
+    expect(validateJson(texts, { items: { pattern } }).unchecked).toEqual(["pattern (the check of the patterns stopped after 5000000 steps)"]);
+  });
+
   it("stops at the limit of the steps and tells it", () => {
     const wide = { enum: Array.from({ length: 2000 }, (_, index) => index) };
     const verdict = validateJson(Array.from({ length: 1100 }, () => 0), { items: wide });

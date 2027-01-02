@@ -11,7 +11,7 @@ import { isOk } from "@mark1russell7/optional";
 import { schemaChecker, type SchemaChecker } from "@mark1russell7/optional/schema";
 import { isPlainObject } from "@procedures/client/browser";
 import { childPointer, type IRNode, type Pointer } from "./ir.js";
-import { isCostlyPattern } from "./pattern-cost.js";
+import { MAX_PATTERN_STEPS, patternSteps } from "./pattern-cost.js";
 
 /** A partial value: what the compiler knows of a value before the run. */
 export type Shape =
@@ -164,6 +164,8 @@ export interface ShapeOptions {
 const MAX_DEPTH = 500;
 /** The largest count of steps: one schema on one value is a step. */
 const MAX_STEPS = 2_000_000;
+/** The largest count of steps for all the patterns of an untrusted schema on all the texts of the value. */
+const MAX_STEPS_OF_PATTERNS = 5_000_000;
 
 /** The keywords that apply more schemas to the same value. Only these can repeat the same work. */
 const SAME_VALUE = ["$ref", "allOf", "anyOf", "oneOf"];
@@ -179,6 +181,7 @@ class Validator {
   readonly problems = new Map<string, SchemaProblem>();
   private depth = 0;
   private steps = 0;
+  private stepsOfPatterns = 0;
   /** The verdicts of the schemas that apply more schemas: `undefined` while the check is in the schema. */
   private readonly verdicts = new Map<object, Map<Shape, Verdict | undefined>>();
   private readonly expanded = new Map<Shape, Shape>();
@@ -347,11 +350,23 @@ class Validator {
       this.problem(holder, `the rule ${JSON.stringify(rule)} is not valid`);
       return undefined;
     }
-    if (keyword === "pattern" && this.untrusted && isCostlyPattern(rule as string, (value as string).length)) {
-      this.problem(holder, `the pattern ${JSON.stringify(rule)} can take too long on a text of ${(value as string).length} characters`);
-      return undefined;
-    }
+    if (keyword === "pattern" && this.untrusted && !this.canRun(rule as string, value as string, holder)) return undefined;
     return isOk(checker(value));
+  }
+
+  /** True when a pattern of a caller has a small count of steps on a text, and all the patterns together also. */
+  private canRun(pattern: string, text: string, holder: string): boolean {
+    if (this.stepsOfPatterns <= MAX_STEPS_OF_PATTERNS) {
+      const steps = patternSteps(pattern, text);
+      this.stepsOfPatterns += steps;
+      if (steps > MAX_PATTERN_STEPS) {
+        this.problem(holder, `the pattern ${JSON.stringify(pattern)} can take too long on a text of ${text.length} characters`);
+        return false;
+      }
+      if (this.stepsOfPatterns <= MAX_STEPS_OF_PATTERNS) return true;
+    }
+    this.problem(holder, `the check of the patterns stopped after ${MAX_STEPS_OF_PATTERNS} steps`);
+    return false;
   }
 
   private string(shape: Shape, value: string, schema: Record<string, unknown>, path: readonly (string | number)[]): boolean {

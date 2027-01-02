@@ -19,7 +19,7 @@
  *
  * The output also lists each rule that the check did not apply in `unchecked`. Such a rule is a `$ref` with no
  * target, a pattern that is not valid, or a pattern that can take too long on its text. A check of more than
- * 2,000,000 steps stops, and `unchecked` tells it.
+ * 2,000,000 steps stops, and `unchecked` tells it. The patterns have their own limit: 5,000,000 steps together.
  */
 
 import { examineShape } from "@procedures/compiler";
