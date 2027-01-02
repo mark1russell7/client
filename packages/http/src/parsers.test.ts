@@ -183,10 +183,10 @@ describe("the parsers at each cut and at the limit", () => {
 
   const cuts = fc.array(fc.nat(), { maxLength: 8 });
   const limit = fc.integer({ min: 1, max: 12 });
-  const textOf = (...pieces: string[]) => fc.array(fc.constantFrom(...pieces), { maxLength: 30 }).map((list) => list.join(""));
+  const joinedPieces = (...pieces: string[]) => fc.array(fc.constantFrom(...pieces), { maxLength: 30 }).map((list) => list.join(""));
 
   it("gives the same events and the same error for each list of cuts", async () => {
-    const text = textOf("data: ", "data", ":", "id:", "event: ", "retry: 12", "\n", "\r", "\r\n", "\n\n", "é", "🎉", "a", " ", "\uFEFF", "other");
+    const text = joinedPieces("data: ", "data", ":", "id:", "event: ", "retry: 12", "\n", "\r", "\r\n", "\n\n", "é", "🎉", "a", " ", "\uFEFF", "other");
     await fc.assert(
       fc.asyncProperty(text, cuts, limit, async (stream, at, max) => {
         const whole = await outcome(sseEvents(chunksOf(stream), max));
@@ -197,7 +197,7 @@ describe("the parsers at each cut and at the limit", () => {
   });
 
   it("gives the same lines and the same error for each list of cuts", async () => {
-    const text = textOf("[1]", "\n", "\r\n", "\r", "é", "🎉", "a", " ", "\uFEFF", "12345");
+    const text = joinedPieces("[1]", "\n", "\r\n", "\r", "é", "🎉", "a", " ", "\uFEFF", "12345");
     await fc.assert(
       fc.asyncProperty(text, cuts, limit, async (stream, at, max) => {
         const whole = await outcome(ndjsonLines(chunksOf(stream), max));
