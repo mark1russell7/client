@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@procedures/structures",
-  "version": "0.77.6",
+  "version": "0.77.7",
   "private": true,
   "description": "The operations of a finite set of names of @mark1russell7/structures as procedures: the order, the first and the second of two names, the next name and the name before.",
   "keywords": [

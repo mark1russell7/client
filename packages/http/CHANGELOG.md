@@ -1,5 +1,16 @@
 # @procedures/http
 
+## 0.77.4
+
+### Patch Changes
+
+- 8222ce9: The new lookups after a loopback answer come from `polite-crawler/lookup`, the one home of this code. The counter, the event and the records keep their names and their scope. The event and the records get the attribute `http.host.lookup.fault`.
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [cfec49f]
+  - @procedures/client@0.77.7
+
 ## 0.77.3
 
 ### Patch Changes

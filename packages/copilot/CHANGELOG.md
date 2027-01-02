@@ -1,5 +1,20 @@
 # @procedures/copilot
 
+## 0.77.7
+
+### Patch Changes
+
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [a3cf3ce]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [cfec49f]
+  - @procedures/client@0.77.7
+  - @procedures/mcp-server@0.77.3
+  - @procedures/shell@0.79.0
+
 ## 0.77.6
 
 ### Patch Changes

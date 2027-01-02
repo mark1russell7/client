@@ -1,5 +1,36 @@
 # @procedures/git
 
+## 0.78.4
+
+### Patch Changes
+
+- cfec49f: The packages use the shared functions of `@procedures/shell` for the start of a program and for a lock file.
+  
+  - schtasks and tailscale read the error code of a start, and not its text. An output with the same words is no failed start.
+  - PowerShell and pdf use `programNotFound` of `@procedures/shell/cli`. It reads the error code of a start first.
+  - The schedule store uses the lock of `@procedures/shell/lock`. It takes over at once the lock of a process that stopped. Before, it waited for the age of the lock. A change whose lock another process took gives the error `LOCKED` and does not write.
+  - The browser search uses only the absolute folders of `PATH`.
+  - The span of a git push or fetch has the code of the start error.
+  - `@procedures/client/observed` has the function `createDurationHistograms`.
+  
+  One point is deprecated: each value of the `env` of a `NetworkGitCommand` is a text. In a later version, a value can be undefined, which removes the variable of the host.
+  
+  PATCH: repairs and one new optional export, before 1.0.0.
+- Updated dependencies [cfec49f]
+- Updated dependencies [f6b75ec]
+- Updated dependencies [cfec49f]
+- Updated dependencies [cfec49f]
+- Updated dependencies [7ba2059]
+- Updated dependencies [cfec49f]
+- Updated dependencies [57bdf50]
+- Updated dependencies [a3cf3ce]
+- Updated dependencies [cfec49f]
+- Updated dependencies [8222ce9]
+- Updated dependencies [cfec49f]
+  - @procedures/fs@0.79.1
+  - @procedures/client@0.77.7
+  - @procedures/shell@0.79.0
+
 ## 0.78.3
 
 ### Patch Changes
