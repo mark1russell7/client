@@ -47,7 +47,7 @@ export class IndexedDbProgramStore implements ProgramStore {
    * @param options - The IndexedDB factory. The default is the `indexedDB` of the global scope.
    */
   constructor(name: string = DEFAULT_PROGRAM_DATABASE, options: IndexedDbOptions = {}) {
-    this.connection = new IdbStoreConnection(name, "programs", { keyPath: "key" }, options.indexedDB);
+    this.connection = new IdbStoreConnection(name, "programs", { keyPath: "key" }, options.indexedDB, options);
   }
 
   /** The name of the database. */

@@ -307,7 +307,7 @@ export class IndexedDbStorage<T> implements CollectionStorage<T> {
     this.connection = new IdbConnection(name, STORES, options.indexedDB, (store) => {
       const counter: Counter = { epoch: newEpoch(), seq: 0, floor: 0, tombstones: 0 };
       store(LOG).put(counter, COUNTER);
-    });
+    }, options);
     this.maxTombstones = Math.max(0, options.maxTombstones ?? 10_000);
     this.queryPolicy = options.queryPolicy;
     this.versionOf = options.versionOf;

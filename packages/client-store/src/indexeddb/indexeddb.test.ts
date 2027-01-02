@@ -6,11 +6,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { IDBFactory, IDBDatabase } from "fake-indexeddb";
-
-/** The instances of the classes of fake-indexeddb: the package exports the classes as values. */
-type FakeFactory = InstanceType<typeof IDBFactory>;
-type FakeDatabase = InstanceType<typeof IDBDatabase>;
+import { IDBFactory, IDBDatabase, forceCloseDatabase } from "fake-indexeddb";
+import { fakeClock } from "@mark1russell7/service/testing";
 import { InMemoryStorage, type CollectionStorage } from "@procedures/collections";
 import { ms } from "@procedures/client";
 import { HybridStorage } from "../storage/hybrid.js";
@@ -27,6 +24,10 @@ import {
   hasIndexedDb,
   type IdbFactoryLike,
 } from "../indexeddb.js";
+
+/** The instances of the classes of fake-indexeddb: the package exports the classes as values. */
+type FakeFactory = InstanceType<typeof IDBFactory>;
+type FakeDatabase = InstanceType<typeof IDBDatabase>;
 
 /**
  * A connection to a remote that outlives the storage: its `close()` leaves the remote open, as the
@@ -161,6 +162,66 @@ describe("IndexedDbProgramStore", () => {
     const queue = new MemoryQueueStore();
     await queue.append(operation("a", 1));
     expect(await queue.load()).toHaveLength(1);
+  });
+});
+
+describe("the connection to a database", () => {
+  /** A factory that keeps each database that it opens. */
+  function watched() {
+    const indexedDB = new IDBFactory();
+    const opened: FakeDatabase[] = [];
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (...args: Parameters<FakeFactory["open"]>) => {
+      const request = open(...args);
+      request.addEventListener("success", () => void opened.push(request.result));
+      return request;
+    };
+    return { indexedDB, opened };
+  }
+
+  it("opens again after the browser closed the connection, with and without the event close", async () => {
+    const { indexedDB, opened } = watched();
+    const store = new IndexedDbQueueStore("queue", { indexedDB });
+    await store.append(operation("a", 1));
+    forceCloseDatabase(opened[0] as never);
+    await store.append(operation("b", 2));
+    expect(await store.load()).toHaveLength(2);
+    expect(opened).toHaveLength(2);
+    // The database is closed, and no event came
+    opened[1]!.close();
+    await store.append(operation("c", 3));
+    expect(await store.load()).toHaveLength(3);
+    expect(opened).toHaveLength(3);
+    await store.close();
+  });
+
+  it("gives an error that names the database when the open waits too long, and close() does not wait for it", async () => {
+    const indexedDB = new IDBFactory();
+    const clock = fakeClock();
+    const other = await new Promise<FakeDatabase>((resolve) => {
+      const request = indexedDB.open("queue", 1);
+      request.onupgradeneeded = () => void request.result.createObjectStore("operations", { autoIncrement: true });
+      request.onsuccess = () => resolve(request.result);
+    });
+    // The delete waits for the other connection, and each open waits for the delete
+    indexedDB.deleteDatabase("queue");
+    const store = new IndexedDbQueueStore("queue", { indexedDB, clock, openTimeoutMs: 5000 });
+    const load = store.load().catch((error: unknown) => error);
+    await clock.advance(4999);
+    expect(await Promise.race([load, Promise.resolve("waits")])).toBe("waits");
+    await clock.advance(1);
+    expect(String(await load)).toMatch(/queue in 5000 ms/);
+
+    const second = store.append(operation("a", 1));
+    await store.close();
+    await expect(store.load()).rejects.toThrow(/closed/);
+    // The write that waited ends when the database opens
+    other.close();
+    await second;
+    const next = new IndexedDbQueueStore("queue", { indexedDB });
+    expect(await next.load()).toHaveLength(1);
+    await next.close();
+    expect(() => new IndexedDbQueueStore("queue", { indexedDB, openTimeoutMs: -1 })).toThrow(RangeError);
   });
 });
 

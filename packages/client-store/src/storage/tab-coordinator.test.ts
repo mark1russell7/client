@@ -458,7 +458,9 @@ describe("TabCoordinator: close() and the single mode (CLI-25)", () => {
       locks: null,
       channel,
     });
-    expect(coordinator.role).toBe("single");
+    // The tab runs the sync after the load of its queue
+    expect(coordinator.role).toBe("follower");
+    await vi.waitFor(() => expect(coordinator.role).toBe("single"));
     expect(coordinator.isLeader).toBe(true);
     expect(channel).not.toHaveBeenCalled();
     const batches: StorageChangeBatch<Item>[] = [];
@@ -823,8 +825,10 @@ describe("TabCoordinator: the status of the sync in each tab (CLI-65)", () => {
 
     // A write of C reaches the queue of B, and the status of C shows it
     await c.local.set("y", { n: 2 });
-    await vi.waitFor(() => expect(c.coordinator.getStatus()?.pendingChanges).toBe(1));
-    expect(b.coordinator.getStatus()?.pendingChanges).toBe(1);
+    await vi.waitFor(() => expect(b.coordinator.getStatus()?.pendingChanges).toBe(1));
+    // The status of C counts the write one time: before the status of B has it, and after it
+    await settle();
+    expect(c.coordinator.getStatus()?.pendingChanges).toBe(1);
     expect([...a.errors, ...b.errors, ...c.errors]).toEqual([]);
     await b.coordinator.close();
     await c.coordinator.close();
@@ -1112,7 +1116,8 @@ describe("TabGroup: many collections with one lock and one channel (CLI-64)", ()
     const b = openGroupTab(browser, remotes, "B", { copy: "tab" });
     const roles: TabRole[] = [];
     a.handle("tasks").onRole((role) => void roles.push(role));
-    await groupReady(browser, a, 2);
+    // B says hello for notes only: tasks tells the other tabs when it leads
+    await groupReady(browser, a, 1);
 
     // The tab keeps the lock: notes leads, and tasks waits for its next try
     expect(a.errors).toEqual([refused]);
@@ -1260,9 +1265,10 @@ describe("TabGroup: many collections with one lock and one channel (CLI-64)", ()
     await vi.waitFor(() => expect(b.handle("notes").role).toBe("leader"));
     expect(slow.loads).toBe(1);
     expect(b.handle("files").role).toBe("follower");
-    expect(b.group.role).toBe("follower");
+    // The group leads with its first collection
+    await vi.waitFor(() => expect(b.group.role).toBe("leader"));
     const fromB = () => browser.sent.filter((message) => message.from === b.group.id && message.type === "leader");
-    expect(fromB().map((message) => message.collection)).toEqual(["notes"]);
+    expect(fromB().map((message) => message.collection)).toEqual(["notes", undefined]);
 
     // C said hello to notes of B: B captures the write of C and acknowledges it before files loads
     await c.local("notes").set("x", { n: 1 });
@@ -1271,15 +1277,15 @@ describe("TabGroup: many collections with one lock and one channel (CLI-64)", ()
     );
     expect(b.handle("notes").syncStorage!.getPendingOpsCount()).toBe(1);
     expect(b.handle("files").role).toBe("follower");
-    expect(fromB().map((message) => message.collection)).toEqual(["notes"]);
+    expect(fromB().map((message) => message.collection)).toEqual(["notes", undefined]);
 
-    // files loads: the group leads. Each collection of C said hello one time, to the message of its collection.
+    // files loads. Each collection of C said hello one time, to the message of its collection.
     await c.local("files").set("f", { n: 2 });
     slow.open();
-    await vi.waitFor(() => expect(b.group.role).toBe("leader"));
+    await vi.waitFor(() => expect(b.handle("files").role).toBe("leader"));
     await vi.waitFor(() => expect(b.handle("files").syncStorage!.getPendingOpsCount()).toBe(1));
     await settle();
-    expect(fromB().map((message) => message.collection)).toEqual(["notes", "files", undefined]);
+    expect(fromB().map((message) => message.collection)).toEqual(["notes", undefined, "files"]);
     const first = browser.sent.indexOf(fromB()[0]!);
     const hellos = browser.sent.slice(first).filter((message) => message.type === "hello" && message.from === c.group.id);
     expect(hellos.map((message) => message.collection).sort()).toEqual(["files", "notes"]);
@@ -1364,7 +1370,7 @@ describe("TabGroup: many collections with one lock and one channel (CLI-64)", ()
     // The second use gives the same collection
     expect(group.collection<Item>("notes")).toBe(notes);
     expect(notes.name).toBe("notes");
-    expect(notes.role).toBe("single");
+    await vi.waitFor(() => expect(notes.role).toBe("single"));
     await group.close();
     expect(notes.role).toBe("closed");
     expect(() => group.collection<Item>("tasks", options())).toThrow(/closed/);
@@ -1567,7 +1573,8 @@ describe("TabCoordinator: the snapshot for a new tab (CLI-66)", () => {
     expect(a.errors).toHaveLength(1);
     expect(String(a.errors[0])).toMatch(/did not lead in time/);
     expect(a.batches).toEqual([[{ type: "set", id: "x", value: { n: 1 } }]]);
-    expect(clock.pending).toBe(0);
+    // The time limit of the load stays, and the backoff of the next request of the snapshot
+    expect(clock.pending).toBe(2);
 
     // The load ends: A leads, and captures the write of B
     queueStore.open();

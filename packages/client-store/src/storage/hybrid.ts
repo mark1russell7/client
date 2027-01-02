@@ -2728,7 +2728,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    * This method resolves when the queue store holds the operations that the queue has at the call
    * (roadmap CLI-25): the loaded queue, the captured changes and the queued writes. It sends
    * nothing to the remote. A failed write of the store resolves it too, and the status keeps the
-   * failure. A `TabCoordinator` acknowledges the batches of another tab after it.
+   * failure. `whenStored()` rejects then.
    *
    * @throws The error of the load, when the storage could not load its queue
    */
@@ -2736,6 +2736,22 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     await this.loaded;
     if (this.loadError) throw this.loadError;
     await this.storeChain;
+  }
+
+  /**
+   * This method resolves when the queue store holds the operations that the queue has at the call, as
+   * `whenQueued()`, and it rejects when the store does not hold them. After a failed write of the
+   * store, it tries to write the queue again. A `TabCoordinator` acknowledges the batches of another
+   * tab after it: that tab then drops its own copy of them.
+   *
+   * @throws The error of the load, when the storage could not load its queue
+   * @throws QueueStoreError when the store did not take the queue
+   */
+  async whenStored(): Promise<void> {
+    await this.whenQueued();
+    if (!this.storeDirty && this.unpersisted.size === 0) return;
+    await this.persistAll();
+    if (this.abandoned && this.offlineOps.length > 0) throw new QueueStoreError("write", this.closedError());
   }
 
   /**
@@ -2808,6 +2824,15 @@ export class HybridStorage<T> implements CollectionStorage<T> {
 
   /** The work of `close()` with a grace time. */
   private async closeWithin(grace: number): Promise<void> {
+    if (grace === 0) {
+      // No time at all: the storage writes nothing more, also when its load or its push hangs
+      this.abandoned = true;
+      this.pushStop.abort(new SyncStoppedError("close"));
+      this.shutDown().catch(() => undefined);
+      this.statusListeners.clear();
+      this.observers.clear();
+      return;
+    }
     let cancel: Cancel | undefined;
     const late = new Promise<void>((resolve) => {
       cancel = this.clock.after(grace, () => {

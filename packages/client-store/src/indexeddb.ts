@@ -23,7 +23,7 @@ export { IndexedDbStorage, type IndexedDbStorageOptions } from "./indexeddb/docu
 export { IndexedDbProgramStore, DEFAULT_PROGRAM_DATABASE } from "./indexeddb/program-store.js";
 export { IndexedDbQueueStore } from "./indexeddb/queue-store.js";
 export { IndexedDbSyncStateStore } from "./indexeddb/sync-state-store.js";
-export { hasIndexedDb, IdbStoreConnection, type IdbFactoryLike, type IdbObjectStoreLike, type IdbRequestLike, type IndexedDbOptions } from "./indexeddb/idb.js";
+export { hasIndexedDb, IdbStoreConnection, type IdbFactoryLike, type IdbObjectStoreLike, type IdbOpenOptions, type IdbRequestLike, type IndexedDbOptions } from "./indexeddb/idb.js";
 export { MemoryProgramStore } from "./program-store/memory.js";
 export { MemoryQueueStore } from "./storage/queue.js";
 export { MemorySyncStateStore } from "./storage/sync-state.js";

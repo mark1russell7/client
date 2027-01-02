@@ -597,11 +597,23 @@ The option `copy` tells the kind of the local copy:
 - For two writes of the same millisecond, the order of the messages at the leader decides. It also decides for a tab of an older release, which sends no time.
 - In the mode `"tab"`, the leader then sends its value of that id, and each copy takes it. An observer of a copy that has the value already gets no batch for it.
 
+The cursor of the sync with `copy: "tab"`:
+
+- The store of the sync state has one cursor for all the tabs, and each tab has its own copy. Thus the cursor can be newer than the copy of a new leader.
+- A new leader uses the stored cursor only when its copy is complete. Else its first pull reads all the items.
+- A copy is complete after a snapshot of a complete leader, or after a full pull.
+- Is the copy of each tab durable, and does it have each item up to the cursor? Then give `durableCopy: true`, and the new leader pulls only the changes.
+
 A new leader and a closed tab:
 
 - A follower keeps each own batch until the leader acknowledges it. The leader acknowledges a batch when its queue store holds it.
+- When the queue store refuses the queue, the leader sends no acknowledgement. It tries the write of the store again after a backoff.
+- The follower keeps these batches only in its memory. When its tab closes before the acknowledgement, the writes do not reach the remote. `pendingChanges` of its status counts them, so an application can warn the person before the close.
+- When no acknowledgement comes in the time `ackTimeout` (30 seconds), the follower gives an error with the code `LEADER_SILENT` to `onError`. Its status then has `connected: false`, and it sends the batches again until a leader answers.
+- When a local copy refuses a batch of another tab, the tab writes the changes again after a backoff.
 - A new leader tells the other tabs. Each follower then sends the batches that no leader acknowledged. Thus a write during the change of the leader reaches the new leader.
 - `close()` of the leader sends the queue, and then it releases the lock. The queue store keeps the operations that the remote did not take.
+- `close({ grace })` sets the longest wait for that last push, as in `HybridStorage`. With `ms(0)`, the tab releases the lock at once.
 - When the browser closes the tab of the leader, the browser releases the lock. The next leader loads the shared queue store and pushes the queue.
 - When the leader stops during a push, the next leader sends the operation again. A set or a delete gives the same result two times.
 - The load of the queue writes the queued operations to the local copy again. Thus the observers can get them again, with the origin `syncOrigin`.
@@ -611,11 +623,12 @@ A setup that fails (roadmap CLI-67):
 
 - A tab becomes the leader only after its `HybridStorage` loaded the queue. Until then, the tab is a follower.
 - When `remote()` throws or the load of the queue fails, the tab gives the error to `onError`. Then it releases the lock, and another tab can lead.
+- A load of the queue that takes more than `setupTimeout` (30 seconds) is a failed setup too. The error has the code `SETUP_TIMEOUT`.
 - The tab stays a follower, and it asks for the lock again after a backoff. Thus a short failure does not leave the browser without a sync.
 - The option `retry` sets the backoff: `delay` (1 second), `factor` (2), `maxDelay` (1 minute) and `jitter` (0.5).
 - After `n` failures in a row, the wait is `delay × factor^(n − 1)`, at most `maxDelay`. The jitter makes each wait shorter by up to its fraction.
 - A setup that succeeds sets the wait back to `delay`. `close()` stops a wait.
-- In the single mode, the tab tries its setup again after the same backoff.
+- In the single mode, the tab tries its setup again after the same backoff. Its role is `follower` until the queue loaded, and then `single`.
 - The options `clock` and `random` take the clock and the random numbers of the backoff, for example `fakeClock` of `@mark1russell7/service/testing` in a test.
 
 The status of the sync (roadmap CLI-65):
@@ -624,6 +637,7 @@ The status of the sync (roadmap CLI-65):
 - `onStatus()` tells each new status to a listener, one time.
 - The leader gives the status of its own `HybridStorage`. It sends each change to the followers, and it answers the hello of a new tab with its status.
 - After a change of the leader, a follower keeps the last status until the new leader sends its status.
+- In a follower, `pendingChanges` is the count of the leader and the own changes that no leader acknowledged.
 - A message keeps only values that a structured clone can copy. Thus in a follower, `error.error` is an `Error` with the `name`, the `message` and the `code` of the error of the leader.
 - A tab of an older release ignores the status messages. It still copies the batches, because the version of the messages stays 1.
 
@@ -665,7 +679,7 @@ Many collections in one group (roadmap CLI-64):
 - A `TabCollection` has `observe()`, `onRole()`, `getStatus()`, `onStatus()`, `role`, `isLeader` and `syncStorage`, as a `TabCoordinator`.
 - The options of a collection are `local`, `copy`, `remote`, `hybrid` and `snapshot`, as the options of a `TabCoordinator`. Give a different `queueStore` to each collection.
 - The leader of the group has one `HybridStorage` for each collection. Each message has the name of its collection. Each collection has its own batches, acknowledgements and status.
-- Each collection leads when its own queue loaded. It tells the other tabs at once, and the followers then send their batches of that collection. Thus a slow collection does not stop the batches of the other collections.
+- Each collection leads when its own queue loaded, and the group leads with its first collection. The collection tells the other tabs at once, and the followers then send their batches of that collection. Thus a slow collection does not stop the batches of the other collections.
 - A collection whose setup fails tries again alone after its backoff, and the other collections keep their sync.
 - After a failed setup, the tab sends a status of the collection with the error (operation `load`) to the other tabs. Thus a follower does not show the status of an old leader.
 - When no collection of the group leads or loads its queue, the tab releases the lock. It asks for the lock again after the backoff, as a `TabCoordinator` does.
@@ -708,7 +722,7 @@ A snapshot for a new tab (roadmap CLI-66):
 - The new tab keeps the values of its own writes after the snapshot. The snapshot does not delete an item that only the new tab has.
 - One case is different: the leader got a write of the new tab before the snapshot, and the snapshot has no entry for the item. Then the item was deleted, and the new tab deletes it too.
 - When the leader changes before the last chunk, the tab asks the new leader. It does not use the chunks of the old leader.
-- When no chunk comes in the time `snapshot.timeout` (10 seconds by default), the tab gives an error to `onError`. Then it writes the batches that waited, without a snapshot.
+- When no chunk comes in the time `snapshot.timeout` (10 seconds by default), the tab gives an error to `onError`. Then it writes the batches that waited, without a snapshot. It asks again after the backoff of `retry`, when a leader answers.
 - In the tab that holds the lock, no other tab sends a snapshot. The snapshot ends when the collection leads. While the collection loads its queue, the wait renews itself, at most 5 times. Thus the batches wait at most 6 × `snapshot.timeout`, also when the load stops.
 - A leader of an older release does not answer. Thus a new tab with a leader of an older release gets the error after the timeout.
 - The leader reads all the entries at one time, and the new tab keeps all the chunks until the last one. Thus a snapshot is for a copy that fits in the memory of a tab.

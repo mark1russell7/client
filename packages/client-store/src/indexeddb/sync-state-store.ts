@@ -58,7 +58,7 @@ export class IndexedDbSyncStateStore implements SyncStateStore {
    */
   constructor(name: string, options: IndexedDbOptions = {}) {
     if (typeof name !== "string" || name === "") throw new TypeError("IndexedDbSyncStateStore needs the name of a database");
-    this.connection = new IdbStoreConnection(name, "state", {}, options.indexedDB);
+    this.connection = new IdbStoreConnection(name, "state", {}, options.indexedDB, options);
   }
 
   /** The name of the database. */

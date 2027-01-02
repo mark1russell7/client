@@ -60,7 +60,7 @@ const EXPORTS = [
  * `adapters/websocket/node.test.ts` of the client pins that `@procedures/client/browser` loads
  * no module of Node.
  */
-const BROWSER_SAFE = new Set(["@procedures/client/browser", "@procedures/client/query", "@procedures/collections", "@mark1russell7/service/backoff"]);
+const BROWSER_SAFE = new Set(["@procedures/client/browser", "@procedures/client/query", "@procedures/collections", "@mark1russell7/service/backoff", "@mark1russell7/service/clock"]);
 
 const NODE_MODULES = new Set([...builtinModules, ...builtinModules.map((name) => `node:${name}`)]);
 
@@ -128,7 +128,7 @@ describe("the entry @procedures/store/browser", () => {
 });
 
 describe("the entry @procedures/store/indexeddb", () => {
-  it("loads only @procedures/client/query and @procedures/collections: not the root of the client, and not zod", () => {
+  it("loads only @procedures/client/query, @procedures/collections and the clock entry: not the root of the client, and not zod", () => {
     const files = walk(join(SRC, "indexeddb.ts"));
     const reached = [...files.keys()].map((file) => relative(SRC, file).replaceAll("\\", "/"));
     expect(reached).toEqual(expect.arrayContaining(["indexeddb/document-storage.ts", "indexeddb/idb.ts"]));
@@ -137,6 +137,6 @@ describe("the entry @procedures/store/indexeddb", () => {
     for (const imports of files.values()) {
       for (const { specifier, typeOnly } of imports) if (!specifier.startsWith(".") && !typeOnly) loaded.add(specifier);
     }
-    expect([...loaded].sort()).toEqual(["@procedures/client/query", "@procedures/collections"]);
+    expect([...loaded].sort()).toEqual(["@mark1russell7/service/clock", "@procedures/client/query", "@procedures/collections"]);
   });
 });
