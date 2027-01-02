@@ -10,7 +10,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createRegistry, invokePath } from "@procedures/client";
 import { fakePiper, silence, type FakePiper } from "../test/fake-piper.js";
 import { createSpeechModule, type SpeechSayItem, type VoiceHostOptions } from "./index.js";
-import { piperArgs, sentencesOf } from "./say.js";
+import { piperArgs } from "./say.js";
+import { sentencesOf } from "./spoken.js";
 import { findVoiceEngine, requireVoiceEngine, voiceCandidates } from "./voices.js";
 import { readWav } from "./wav.js";
 

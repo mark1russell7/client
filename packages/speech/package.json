@@ -34,6 +34,11 @@
       "types": "./dist/parse.d.ts",
       "import": "./dist/parse.js",
       "default": "./dist/parse.js"
+    },
+    "./talk": {
+      "types": "./dist/talk.d.ts",
+      "import": "./dist/talk.js",
+      "default": "./dist/talk.js"
     }
   },
   "files": [
@@ -67,6 +72,7 @@
     "@opentelemetry/sdk-metrics": "^3.1.1",
     "@opentelemetry/sdk-trace": "^3.1.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
+    "@mark1russell7/rigor-statistics": "^0.1.9",
     "fast-check": "^4.11.0"
   },
   "engines": {
@@ -75,7 +81,8 @@
   "client": {
     "procedures": "./dist/register.js",
     "browser": [
-      "./parse"
+      "./parse",
+      "./talk"
     ]
   },
   "dependencies": {

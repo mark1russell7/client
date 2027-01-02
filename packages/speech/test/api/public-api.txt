@@ -91,6 +91,22 @@ mergeTracks: .#mergeTracks
 parseWhisperJson: .#parseWhisperJson
 transcriptText: .#transcriptText
 
+## ./talk (dist/talk.d.ts): names
+
+type SpokenCutter: ./talk#SpokenCutter
+TALK_DELAY: ./talk#TALK_DELAY
+TALK_END: ./talk#TALK_END
+TALK_FAILED: ./talk#TALK_FAILED
+TALK_TURN: ./talk#TALK_TURN
+TalkEnd: ./talk#TalkEnd
+TalkEvent: ./talk#TalkEvent
+TalkOptions: ./talk#TalkOptions
+TalkPlayer: ./talk#TalkPlayer
+TalkTurn: ./talk#TalkTurn
+createSpokenCutter: ./talk#createSpokenCutter
+runTalk: ./talk#runTalk
+sentencesOf: ./talk#sentencesOf
+
 ## Declarations
 
 ### .#DEFAULT_MODEL
@@ -368,3 +384,79 @@ export declare function transcriptText(transcript: Transcript): string;
 
 ### .#whisperArgs
 export declare function whisperArgs(run: WhisperRun): string[];
+
+### ./talk#SpokenCutter
+export interface SpokenCutter {
+    push(part: string): string[];
+    end(): string[];
+}
+
+### ./talk#TALK_DELAY
+export declare const TALK_DELAY = "procedures.speech.talk.delay";
+
+### ./talk#TALK_END
+export declare const TALK_END = "procedures.speech.talk.end";
+
+### ./talk#TALK_FAILED
+export declare const TALK_FAILED = "procedures.speech.talk.failed";
+
+### ./talk#TALK_TURN
+export declare const TALK_TURN = "speech.talk.turn";
+
+### ./talk#TalkEnd
+export type TalkEnd = "done" | "stopped" | "failed";
+
+### ./talk#TalkEvent
+export type TalkEvent =
+{
+    readonly type: "speech";
+}
+ | {
+    readonly type: "text";
+    readonly text: string;
+    readonly end: number;
+}
+ | {
+    readonly type: "failed";
+}
+ | {
+    readonly type: "end";
+};
+
+### ./talk#TalkOptions
+export interface TalkOptions<Sound> {
+    readonly heard: AsyncIterable<TalkEvent>;
+    answer(text: string, signal: AbortSignal): AsyncIterable<string>;
+    say(sentence: string, signal: AbortSignal): AsyncIterable<Sound>;
+    readonly player: TalkPlayer<Sound>;
+    onTurn?(turn: TalkTurn): void;
+    readonly startedAt: number;
+    readonly now?: (() => number) | undefined;
+    readonly signal?: AbortSignal | undefined;
+}
+
+### ./talk#TalkPlayer
+export interface TalkPlayer<Sound> {
+    play(sound: Sound, signal: AbortSignal): Promise<void>;
+    pause(): void;
+    resume(): void;
+}
+
+### ./talk#TalkTurn
+export interface TalkTurn {
+    readonly asked: string;
+    readonly answer: string;
+    readonly said: readonly string[];
+    readonly end: TalkEnd;
+    readonly waitSeconds?: number | undefined;
+    readonly error?: unknown;
+}
+
+### ./talk#createSpokenCutter
+export declare function createSpokenCutter(): SpokenCutter;
+
+### ./talk#runTalk
+export declare function runTalk<Sound>(options: TalkOptions<Sound>): Promise<void>;
+
+### ./talk#sentencesOf
+export declare function sentencesOf(text: string): string[];

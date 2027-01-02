@@ -1,0 +1,82 @@
+diff --git a/.github/workflows/speech-voices.yml b/.github/workflows/speech-voices.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/speech-voices.yml
+@@ -0,0 +1,77 @@
++name: Voice comparison
++
++# Three voices say the same sentences (packages/speech/bench/voices.ts). The artifact has voices.html, a page for the ear
++# with no names, and voices.json, the times and the licenses. A person listens and picks.
++#
++# The workflow only measures: only a dispatch starts it, and no ruleset needs its checks.
++# Each download is a file of a release of k2-fsa/sherpa-onnx, and its SHA-256 is in this file.
++on:
++  workflow_dispatch:
++
++permissions:
++  contents: read
++
++concurrency:
++  group: speech-voices-${{ github.ref }}
++  cancel-in-progress: false
++
++jobs:
++  voices:
++    name: Voice comparison
++    runs-on: ubuntu-latest
++    timeout-minutes: 45
++    defaults:
++      run:
++        shell: bash
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@7a8e9470b1db32c76773fb594dd023c3927456cf # main
++      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version: 24
++          cache: pnpm
++      - name: Install @procedures/speech
++        uses: mark1russell7/template/.github/actions/pnpm-install@7a8e9470b1db32c76773fb594dd023c3927456cf # main
++        with:
++          args: --frozen-lockfile --filter "@procedures/speech..."
++      - name: Download and check the program and the three voices
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          mkdir -p "$RUNNER_TEMP/voices" && cd "$RUNNER_TEMP/voices"
++          while read -r tag file sha; do
++            gh release download "$tag" -R k2-fsa/sherpa-onnx -p "$file"
++            echo "$sha  $file" | sha256sum --check
++            tar -xjf "$file"
++            rm "$file"
++          done <<'FILES'
++          v2.0.4 sherpa-onnx-v2.0.4-linux-x64-shared.tar.bz2 941e4d2617bd6cc7a57c0b5db13d1066cecaf1972c500e885bbfd754d441f4d0
++          tts-models vits-piper-en_US-ljspeech-high.tar.bz2 00c6408d2409050312193b0d40ae07fde28af7d3d45a56efcc55440db516b935
++          tts-models kokoro-en-v0_19.tar.bz2 912804855a04745fa77a30be545b3f9a5d15c4d66db00b88cbcd4921df605ac7
++          tts-models sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2 f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293
++          FILES
++          program=$(find "$PWD" -type f -name sherpa-onnx-offline-tts | head -n 1)
++          if [ -z "$program" ]; then echo "::error::the release has no sherpa-onnx-offline-tts"; exit 1; fi
++          ln -s "$program" sherpa-onnx-offline-tts
++          echo "LD_LIBRARY_PATH=$(dirname "$(dirname "$program")")/lib" >> "$GITHUB_ENV"
++      - name: Write the list of voices
++        run: |
++          # The Piper voice runs in the same program here, so the run needs one download less
++          jq --arg at "$RUNNER_TEMP/voices" '
++            .[0].command = ["/opt/voices/sherpa-onnx-offline-tts",
++              "--vits-model=/opt/voices/vits-piper-en_US-ljspeech-high/en_US-ljspeech-high.onnx",
++              "--vits-tokens=/opt/voices/vits-piper-en_US-ljspeech-high/tokens.txt",
++              "--vits-data-dir=/opt/voices/vits-piper-en_US-ljspeech-high/espeak-ng-data",
++              "--num-threads=4", "--output-filename={out}", "{text}"]
++            | .[0].engineLicense = .[1].engineLicense
++            | map(.command |= map(gsub("/opt/voices"; $at)))
++          ' packages/speech/bench/voices.sample.json > "$RUNNER_TEMP/voices.json"
++      - name: The comparison
++        run: node packages/speech/bench/voices.ts --voices "$RUNNER_TEMP/voices.json" --out "$RUNNER_TEMP/out" | tee -a "$GITHUB_STEP_SUMMARY"
++      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: speech-voices
++          path: ${{ runner.temp }}/out
++          retention-days: 90

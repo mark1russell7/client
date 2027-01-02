@@ -12,11 +12,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { splitPassages } from "@mark1russell7/text/passage";
 import type { ProcedureContext } from "@procedures/client";
 import { CliToolError, defineCliTool, endWords, outcomeOf, stopWords } from "@procedures/shell/cli";
 import { firstSound } from "./say-telemetry.js";
 import type { SpeechSayItem } from "./say-types.js";
+import { sentencesOf } from "./spoken.js";
 import { PIPER, requireVoiceEngine, type FindVoiceEngineOptions, type VoiceChoice } from "./voices.js";
 import { readWav, type WavFacts } from "./wav.js";
 
@@ -69,41 +69,6 @@ export function piperArgs(run: PiperRun): string[] {
     ...(run.speakerId === undefined ? [] : ["--speaker", String(run.speakerId)]),
     ...(run.speed === undefined ? [] : ["--length_scale", String(1 / run.speed)]),
   ];
-}
-
-/** The most words of one sound. A longer sentence makes a person wait too long for its sound. */
-const MAX_WORDS = 50;
-
-/** The most characters of one sound. Chinese and Japanese have no space between words, so the count of words does not limit them. */
-const MAX_CHARACTERS = 400;
-
-/** This function cuts a long line between two words, also in a language with no spaces. One word that is too long gets cuts inside it. */
-function cutLong(line: string): string[] {
-  if (line.length <= MAX_CHARACTERS) return [line];
-  const parts = [""];
-  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "word" }).segment(line)) {
-    const pieces = segment.length <= MAX_CHARACTERS ? [segment] : [...new Intl.Segmenter().segment(segment)].map((each) => each.segment);
-    for (const piece of pieces) {
-      if (parts.at(-1)!.length + piece.length > MAX_CHARACTERS) parts.push("");
-      parts[parts.length - 1] += piece;
-    }
-  }
-  return parts.map((part) => part.trim());
-}
-
-/**
- * This function gives the sentences of a text, each on one line. A part with no letter and no digit goes away, because the
- * engine makes no sound of it. A text in the format `[[x]]` is a list of phonemes for the engine, so a space goes between
- * the brackets.
- */
-export function sentencesOf(text: string): string[] {
-  const paragraphs = text.split(/\n\s*\n/);
-  const sentences = paragraphs.flatMap((paragraph) => [...new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(paragraph.replace(/[\p{Cc}\s]+/gu, " "))]);
-  return sentences
-    .flatMap(({ segment }) => splitPassages(segment, { maxWords: MAX_WORDS }))
-    .flatMap((part) => cutLong(part.text))
-    .map((part) => part.replace(/\[(?=\[)/g, "[ "))
-    .filter((line) => /[\p{L}\p{N}]/u.test(line));
 }
 
 /** The name of a WAV file at the end of a line of the engine. The name has no folder, so it stays in the folder of the run. */
