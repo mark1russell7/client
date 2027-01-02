@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isMainThread } from "node:worker_threads";
 import { Client, createRegistry, LocalTransport, pathToKey } from "@procedures/client";
 import { fsModule } from "./module.js";
 import * as rootEntry from "./root.js";
@@ -37,7 +38,8 @@ describe("the README", () => {
   });
 });
 
-describe("the build example of the README", () => {
+// The example reads the working folder, a worker thread has no `chdir`, and the mutation lane starts the tests in one
+describe.skipIf(!isMainThread)("the build example of the README", () => {
   let folder: string;
   const start = process.cwd();
   beforeEach(() => {

@@ -8,14 +8,14 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /** The URL of the source of the REST client, for the import of the child script. */
-const restModule = new URL("./rest.ts", import.meta.url).href;
+const restModule = pathToFileURL(join(import.meta.dirname, "rest.ts")).href;
 
 /** The root of the repository: `--import tsx` resolves `tsx` from it. */
-const root = fileURLToPath(new URL("../../..", import.meta.url));
+const root = join(import.meta.dirname, "..", "..", "..");
 
 /** A clock whose timers do not keep a Node process alive, as the old default of the waits. */
 const unrefClock = `{ now: () => performance.now(), after: (ms, run) => { const timer = setTimeout(run, ms); timer.unref(); return () => clearTimeout(timer); } }`;

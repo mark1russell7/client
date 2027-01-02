@@ -34,7 +34,8 @@ import { HOST_PROFILES } from "../src/host.js";
 /** The bin of `procedure-server`. */
 const SERVER_BIN = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 /** The bin of `mark`, from the workspace. `@procedures/mark` depends on this package, not the reverse. */
-const MARK_BIN = fileURLToPath(new URL("../../mark/dist/bin.js", import.meta.url));
+// A mutation lane refuses an address that leaves the package, so the path has its parts
+const MARK_BIN = join(import.meta.dirname, "..", "..", "mark", "dist", "bin.js");
 /** The procedures `lifecycle.ticks`, `lifecycle.ticksOnce` and `lifecycle.count`, for `--procedures`. */
 const FIXTURE = new URL("./fixture-lifecycle.ts", import.meta.url).href;
 /** The module that holds the open of one file in the process of `mark`, for `--import`. */

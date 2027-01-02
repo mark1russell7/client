@@ -19,6 +19,7 @@ interface SchemaEntry extends ProcedureSchemas {
 }
 
 /** The module of each package, by its file: "./generated/schemas/client-git.js". */
+// Stryker disable next-line StringLiteral: Vite reads the pattern as text when it builds, so a mutant of it cannot start
 const modules = import.meta.glob<{ default: unknown }>("./generated/schemas/*.js");
 
 /**

@@ -7,7 +7,6 @@
 import { describe, it, expect } from "vitest";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { buildStatusBoard, readStatusBoard, roadmapItems, type GitHubOpenWork } from "@mark1russell7/site-pages";
 import {
   NO_FILTERS,
@@ -130,8 +129,9 @@ describe("the page", () => {
 });
 
 describe("the roadmap of this repository", () => {
-  it("is readable, and the board has items in each class it names", async () => {
-    const repo = fileURLToPath(new URL("../../../..", import.meta.url));
+  // The mutation tests run in a copy of this one package, so the other files of the repository are not next to it
+  it.skipIf(process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("is readable, and the board has items in each class it names", async () => {
+    const repo = join(import.meta.dirname, "..", "..", "..", "..");
     const roadmap = "packages/documentation/ROADMAP-2026-10.md";
     const items = roadmapItems(readFileSync(join(repo, roadmap), "utf8"), { file: roadmap, repository: "mark1russell7/client" });
     expect(items.length).toBeGreaterThan(100);
