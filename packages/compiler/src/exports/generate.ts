@@ -14,7 +14,6 @@
 
 import ts from "typescript-api";
 import type * as TS from "typescript-api";
-import { escapeRegExp } from "@mark1russell7/text";
 import type { Effects, FsRootRules } from "@procedures/client/browser";
 import { HANDLE_KEYWORD, handleSchema } from "@procedures/client/browser";
 import { BIGINT_PATTERN, MAX_ITERATED_ITEMS, errorSchema, nonFiniteNumberSchema } from "./codecs.js";
@@ -264,6 +263,8 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
 
   const defs = new Map<string, ExportsJsonSchema>();
   const defNames = new Map<TS.Type, string>();
+  /** The schemas of the template literal types. Their description stays next to the text of a doc comment. */
+  const templateSchemas = new WeakSet<ExportsJsonSchema>();
   /** The unions with an answer of `holdsItself()`. A walk of a large type is not free. */
   const selfHolding = new Map<TS.UnionType, boolean>();
   let depth = 0;
@@ -582,7 +583,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         }
       }
       const own = parameterText(parameter);
-      const generated = CONSTRUCT_KEYWORD in schema || HANDLE_KEYWORD in schema || narrowed;
+      const generated = CONSTRUCT_KEYWORD in schema || HANDLE_KEYWORD in schema || narrowed || templateSchemas.has(schema);
       const description = own && generated ? `${own} ${String(schema["description"])}` : own;
       properties[parameterName] = description ? { ...schema, description } : schema;
       if (parameterDeclaration.dotDotDotToken) rest = parameterName;
@@ -1180,8 +1181,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         return undefined;
       }
       const parameterName = names[index]!;
-      const description = parameterText(parameter);
-      properties[parameterName] = description ? { ...schema, description } : schema;
+      properties[parameterName] = described(schema, parameterText(parameter));
       params.push(parameterName);
       if (!optional && !takesUndefined(type)) required.push(parameterName);
     }
@@ -1220,7 +1220,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     if (flags & ts.TypeFlags.StringLiteral) return { const: (type as TS.StringLiteralType).value };
     if (flags & ts.TypeFlags.NumberLiteral) return { const: (type as TS.NumberLiteralType).value };
     if (flags & ts.TypeFlags.BooleanLiteral) return { const: checker.typeToString(type) === "true" };
-    if (flags & ts.TypeFlags.TemplateLiteral) return { type: "string", pattern: `^${templatePattern(type as TS.TemplateLiteralType)}$` };
+    if (flags & ts.TypeFlags.TemplateLiteral) return templateSchema(type);
     if (flags & (ts.TypeFlags.String | ts.TypeFlags.StringMapping)) return { type: "string" };
     if (flags & ts.TypeFlags.Number) return numberSchema();
     if (flags & ts.TypeFlags.Boolean) return { type: "boolean" };
@@ -1549,16 +1549,20 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
     return schemaOf(checker.getNonNullableType(constraint), output);
   }
 
-  /** The pattern of a template literal type, for example `v-?[0-9]+` for `v${bigint}`. A part that is a text matches each text. */
-  function templatePattern(type: TS.TemplateLiteralType): string {
-    return type.texts.map((text, index) => escapeRegExp(text) + (index < type.types.length ? templatePart(type.types[index]!) : "")).join("");
+  /**
+   * The schema of a template literal type: a string whose description has the text of the type. The schema refuses no text,
+   * because the function also takes each text at run time.
+   */
+  function templateSchema(type: TS.Type): ExportsJsonSchema {
+    const schema = { type: "string", description: `A text of the form ${checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation)}.` };
+    templateSchemas.add(schema);
+    return schema;
   }
 
-  function templatePart(type: TS.Type): string {
-    if (type.flags & ts.TypeFlags.TemplateLiteral) return templatePattern(type as TS.TemplateLiteralType);
-    if (type.flags & ts.TypeFlags.Number) return "(NaN|-?(Infinity|[0-9]+(\\.[0-9]+)?(e[+-]?[0-9]+)?))";
-    if (type.flags & ts.TypeFlags.BigInt) return "-?[0-9]+";
-    return "[\\s\\S]*";
+  /** A schema with the text of its doc comment. The form of a template literal type comes after this text. */
+  function described(schema: ExportsJsonSchema, own: string): ExportsJsonSchema {
+    if (own === "") return schema;
+    return { ...schema, description: templateSchemas.has(schema) ? `${own} ${String(schema["description"])}` : own };
   }
 
   /** A reference to the definition of a named type. The first reference builds the definition. */
@@ -1610,8 +1614,7 @@ export function generateExportsManifest(options: GenerateExportsOptions): Export
         }
         throw error instanceof NotJson ? error.inside(property.name) : error;
       }
-      const description = firstParagraph(text(property.getDocumentationComment(checker)));
-      properties[property.name] = description ? { ...schema, description } : schema;
+      properties[property.name] = described(schema, firstParagraph(text(property.getDocumentationComment(checker))));
       // JSON has no undefined: a property that can be undefined can be absent
       const optional = (property.flags & ts.SymbolFlags.Optional) !== 0 || canBeUndefined(propertyType);
       if (!optional) required.push(property.name);

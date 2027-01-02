@@ -2316,11 +2316,11 @@ export const manifest: ExportsManifest = {
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.cell\\.areaError$"
+              "description": "A text of the form `${S}.cell.areaError`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.cell\\.compactness$"
+              "description": "A text of the form `${S}.cell.compactness`."
             }
           ]
         },
@@ -2537,43 +2537,43 @@ export const manifest: ExportsManifest = {
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.centroidOffset$"
+              "description": "A text of the form `${S}.balance.centroidOffset`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.gapCv$"
+              "description": "A text of the form `${S}.balance.gapCv`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.gapMean$"
+              "description": "A text of the form `${S}.balance.gapMean`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.side\\.bottom$"
+              "description": "A text of the form `${S}.balance.side.bottom`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.side\\.left$"
+              "description": "A text of the form `${S}.balance.side.left`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.side\\.right$"
+              "description": "A text of the form `${S}.balance.side.right`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.side\\.top$"
+              "description": "A text of the form `${S}.balance.side.top`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.balance\\.sideRange$"
+              "description": "A text of the form `${S}.balance.sideRange`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.stability\\.procrustes$"
+              "description": "A text of the form `${S}.stability.procrustes`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.stability\\.seed$"
+              "description": "A text of the form `${S}.stability.seed`."
             }
           ]
         },
@@ -2658,11 +2658,11 @@ export const manifest: ExportsManifest = {
           "anyOf": [
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.cell\\.areaError$"
+              "description": "A text of the form `${S}.cell.areaError`."
             },
             {
               "type": "string",
-              "pattern": "^[\\s\\S]*\\.cell\\.compactness$"
+              "description": "A text of the form `${S}.cell.compactness`."
             }
           ]
         },

@@ -5839,11 +5839,11 @@ export const manifest: ExportsManifest = {
             },
             {
               "type": "string",
-              "pattern": "^known-best:[\\s\\S]*$"
+              "description": "A text of the form `known-best:${string}`."
             },
             {
               "type": "string",
-              "pattern": "^published:[\\s\\S]*$"
+              "description": "A text of the form `published:${string}`."
             }
           ],
           "description": "The origin of the input. The default is `made-up`."
@@ -6134,11 +6134,11 @@ export const manifest: ExportsManifest = {
         },
         {
           "type": "string",
-          "pattern": "^known-best:[\\s\\S]*$"
+          "description": "A text of the form `known-best:${string}`."
         },
         {
           "type": "string",
-          "pattern": "^published:[\\s\\S]*$"
+          "description": "A text of the form `published:${string}`."
         }
       ]
     },

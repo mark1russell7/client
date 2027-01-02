@@ -165,8 +165,11 @@ function scanRaw(node: IRNode, env: Env, diagnostics: Diagnostic[]): void {
   if (node.kind === "object") for (const entry of node.entries) scanRaw(entry.value, env, diagnostics);
   if (node.kind !== "literal") return;
   const seen = new Set<object>();
-  const walk = (value: unknown, pointer: Pointer): void => {
-    if (value === null || typeof value !== "object" || seen.has(value)) return;
+  // A list of places in place of a recursion: the data of a `$literal` has no limit of its depth
+  const places: Array<readonly [value: unknown, pointer: Pointer]> = [[node.value, node.pointer]];
+  for (let place = places.pop(); place !== undefined; place = places.pop()) {
+    const [value, pointer] = place;
+    if (value === null || typeof value !== "object" || seen.has(value)) continue;
     seen.add(value);
     if (isOutputRef(value)) {
       // path-check: the `$ref` text of a program: a name and its fields (PROGRAM-FORMAT.md).
@@ -179,10 +182,10 @@ function scanRaw(node: IRNode, env: Env, diagnostics: Diagnostic[]): void {
           pointer,
         });
       }
-      return;
+      continue;
     }
-    if (Array.isArray(value)) value.forEach((item, index) => walk(item, childPointer(pointer, index)));
-    else if (isPlainObject(value)) for (const [key, item] of Object.entries(value)) walk(item, childPointer(pointer, key));
-  };
-  walk(node.value, node.pointer);
+    const children = Array.isArray(value) ? [...value.entries()] : isPlainObject(value) ? Object.entries(value) : [];
+    // The last place goes first into the list, so the diagnostics keep the order of the program
+    for (const [key, item] of children.reverse()) places.push([item, childPointer(pointer, key)]);
+  }
 }

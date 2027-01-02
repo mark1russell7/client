@@ -5,7 +5,7 @@
 The generator of an exports manifest gives a procedure for more functions, and its schemas agree with the types.
 
 - A parameter with an `undefined` member can be absent. A parameter of the type `unknown` stays necessary.
-- A template literal type has a pattern. The type `object` takes a list and an object. A branded number, bigint or boolean is its primitive value.
+- The description of a template literal type has the text of the type. The type `object` takes a list and an object. A branded number, bigint or boolean is its primitive value.
 - `NonNullable` of a named union with `null` has no `null`.
 - Each error class of JavaScript has the codec `error`. A type that extends `Error` keeps its own JSON fields, and its output does not fail.
 - An output `T | Promise<T>` is the value of the promise. Each built-in iterator type is the list of its items.

@@ -25,7 +25,7 @@ import type { MediaDocument } from "./document.js";
 import { createOwnerToken, isOwnerToken, MAX_READ_BYTES } from "./media-store.js";
 import { browserNetwork, type MediaNetwork } from "./network.js";
 import { planChunks, type ByteRange } from "./ranges.js";
-import { countUploadBytes, MEDIA_ATTRIBUTES, observedMediaCall } from "./telemetry.js";
+import { countUploadBytes, MEDIA_ATTRIBUTES, noteProgressFailure, observedMediaCall } from "./telemetry.js";
 import type { MediaChunkOutput, MediaPutOutput, MediaStatusOutput } from "./types.js";
 import { UPLOAD_CODES } from "./upload-codes.js";
 
@@ -92,7 +92,7 @@ export interface UploadMediaOptions {
   readonly random?: (() => number) | undefined;
   /** This signal stops the upload. The helper then throws the reason of the signal. */
   readonly signal?: MediaUploadSignal | undefined;
-  /** This function gets the progress of a file after each chunk. An error of it stops the upload, and goes to the caller. */
+  /** This function gets the progress of a file after each chunk. An error of it does not stop the upload: the first one gets a log record. */
   readonly onProgress?: ((progress: MediaUploadProgress) => void) | undefined;
   /** This function tells if a new try of a failed call can succeed. The default is `isRetryableUploadError`. */
   readonly retryable?: ((error: unknown) => boolean) | undefined;
@@ -349,14 +349,15 @@ async function runUpload(call: MediaCall, options: UploadMediaOptions, counts: U
   let renewed: Promise<unknown> | undefined;
   const renew = (): Promise<unknown> => (renewed ??= status().then((now) => put(now.document as MediaDocument, true)));
 
+  let progressFailed = false;
   const progress = (id: string, size: number, received: number, state: "partial" | "complete"): void => {
     if (state === "complete") completed.add(id);
     try {
       onProgress?.({ id, size, received, state, files: missing.length, complete: completed.size });
     } catch (error) {
-      // An error of the caller is no failed chunk: it ends the upload with no new try.
-      fail(error);
-      throw error;
+      // The store has the chunk, so an error of the view of the caller is no failed chunk
+      if (!progressFailed) noteProgressFailure(error);
+      progressFailed = true;
     }
   };
 

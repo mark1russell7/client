@@ -204,7 +204,7 @@ const result = await uploadMedia(call, { name: "shelf-3", document, bytesOf, par
 
 - A step has 5 tries in a row (`tries`). An accepted chunk starts the count again.
 - `isRetryableUploadError` tells which errors get a new try. A refusal, for example `SIZE_CONFLICT` or `FORBIDDEN`, gets no new try.
-- `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk. An error of `onProgress` ends the upload and goes to the caller.
+- `signal` stops the upload, also in a wait. `onProgress` gets the state of a file after each chunk. An error of `onProgress` does not stop the upload. The first one gets a log record.
 - A final fault of one file ends the full upload at once, also while another file waits for a new try.
 - The helper makes the token with `createOwnerToken()`, and the result gives it. To resume in a new process, make the token first, keep it secret, and give it as `token`.
 - While the browser has no network, a failed step waits for the network and does not count as a try. The option `network` replaces the network state of the browser.

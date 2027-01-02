@@ -89,6 +89,15 @@ describe("programs that are deep, long or odd give a diagnostic, and no exceptio
     }
   });
 
+  it("examines the data of a $literal of each depth, also in the input of a procedure that runs refs", () => {
+    const names = (program: unknown): string[] => check(chain(call("client.eval", { program }))).diagnostics.filter(({ code }) => code === "unknown-name").map(({ pointer }) => pointer);
+    let deep: unknown = { $ref: "none.at" };
+    for (let level = 0; level < 20_000; level++) deep = [deep];
+    expect(names({ x: { $literal: deep } })).toHaveLength(1);
+    // The diagnostics keep the order of the program
+    expect(names({ x: [{ $ref: "one" }, { y: { $ref: "two" } }], z: { $ref: "three" } })).toEqual(["x/0", "x/1/y", "z"].map((place) => `/input/steps/0/input/program/${place}`));
+  });
+
   it("examines a program near the limit in each pass", async () => {
     // 60 calls, and the operand of each one has the next call under 17 arrays: 1140 levels
     let program: unknown = call("t.num", { value: 1 });

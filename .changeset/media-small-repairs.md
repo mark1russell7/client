@@ -15,14 +15,16 @@ New, and each option keeps the old behavior when it is absent:
 - `MediaHookCall` is the type of a call of the hook `before`. The name `MediaCall` of the root entry is deprecated.
 - A journal of open uploads can have `get(name)`.
 
-Changed rules:
+Repairs of rules. Each one refuses only a value that gave a wrong result before:
 
 - `mediaStore()` stores a new file in chunks of 4 MiB in place of 8 MiB, so a read gets each chunk one time. Stored files stay as they are.
-- A put can correct the size of a file while the upload has no part. A wrong size of a complete file gives `SIZE_CONFLICT`.
+- A put can correct the size of a file while the upload has no part. A wrong size of a complete file gives `SIZE_CONFLICT`, as the text of the code tells.
 - A drop of a document keeps an upload that another document of the owner waits for.
 - A sweep removes an upload whose record it cannot read, and gives the count in `damaged`.
-- An error of `onProgress` ends the upload. A fault of one file ends the waits of the other files.
+- An error of `onProgress` is no failed chunk. The upload goes on, and the first error gets a log record. A fault of one file ends the waits of the other files.
 - `mediaRefValue` throws for a wrong id, type or name. `limitCalls` and `fileTextReader` throw for an option out of its range.
 - The IndexedDB journal removes a record that it cannot read after 7 days, or when the record has no time.
 - A file of 0 bytes is `complete` in `withReceived`.
 - An error code that the package does not know is `_OTHER` in the metrics. The span and the log record have the code.
+
+PATCH: additions and repairs, before 1.0.0. No correct call gets a new refusal.

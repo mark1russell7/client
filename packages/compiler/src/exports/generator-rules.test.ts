@@ -61,12 +61,12 @@ describe("the schema of a type", () => {
     await expect(client.exec(["demo", "anyRest"], { values: 3 })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
-  it("is a string with the pattern of a template literal type", () => {
-    const takes = (tag: string, id: string): boolean => accepts(manifest, "version", { tag, id });
-    for (const tag of ["v1", "v-2.5", "v1e+21", "vNaN", "v-Infinity"]) expect(takes(tag, "id:a.7"), tag).toBe(true);
-    for (const tag of ["1", "v", "vx", "v1 ", "xv1"]) expect(takes(tag, "id:a.7"), tag).toBe(false);
-    for (const id of ["id:.0", "id:a\nb.-12"]) expect(takes("v1", id), id).toBe(true);
-    for (const id of ["id:a", "id:a.b", "id-a.7", "id:a.1.5x"]) expect(takes("v1", id), id).toBe(false);
+  it("is a string for a template literal type, and the description has the text of the type", () => {
+    const { tag, id } = inputsOf(manifest, "version");
+    expect(tag).toEqual({ type: "string", description: "A text of the form `v${number}`." });
+    expect(id).toEqual({ type: "string", description: expect.stringMatching(/^A text of the form `id:\$\{string\}\.\$\{.+\}`\.$/) });
+    // The function takes each text at run time, so the schema refuses none
+    expect(accepts(manifest, "version", { tag: "1", id: "a" })).toBe(true);
   });
 
   it("takes an array and an object for the type object, in an input and in an output", async () => {

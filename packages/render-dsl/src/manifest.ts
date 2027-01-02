@@ -64,7 +64,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "code": {
           "type": "string",
-          "pattern": "^#[\\s\\S]*$"
+          "description": "A text of the form `#${string}`."
         },
         "reason": {
           "type": "string"
@@ -117,7 +117,7 @@ export const manifest: ExportsManifest = {
       "properties": {
         "code": {
           "type": "string",
-          "pattern": "^#[\\s\\S]*$"
+          "description": "A text of the form `#${string}`."
         },
         "place": {
           "type": "array",

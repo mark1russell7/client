@@ -87,6 +87,10 @@ const DiagnosticSchema = z.object({
   code: z.string().describe("The code of the problem, for example unknown-name"),
   message: z.string().describe("The text of the problem"),
   pointer: z.string().describe("The JSON pointer of the part of the program"),
+  reason: z
+    .enum(["effects-undeclared", "effects-exceeded", "clearance", "deadline"])
+    .optional()
+    .describe("The reason of a refusal of the capability"),
 });
 
 const ProgramField = z.unknown().describe("The program: a call ({ $proc, input }). The procedure reads it as data: nothing in it starts.");

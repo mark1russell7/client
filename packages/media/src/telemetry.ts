@@ -210,6 +210,19 @@ export function noteJournalFailure(step: "put" | "stored" | "part" | "list" | "g
   });
 }
 
+/** This function records an error of the function `onProgress` of a caller. The upload goes on, so the record has the level WARN. */
+export function noteProgressFailure(error: unknown): void {
+  const type = errorTypeOf(error);
+  logs.getLogger(MEDIA_SCOPE).emit({
+    eventName: MEDIA_FAILURE_EVENT,
+    severityNumber: SeverityNumber.WARN,
+    severityText: "WARN",
+    body: `The function onProgress of an upload failed, and the upload goes on: ${type}`,
+    attributes: { [MEDIA_ATTRIBUTES.method]: "media.upload", [MEDIA_ATTRIBUTES.errorType]: type },
+    context: context.active(),
+  });
+}
+
 /** This function records the open uploads that a journal could not read and removed, as one log record with their count. */
 export function noteUnreadableUploads(count: number): void {
   logs.getLogger(MEDIA_SCOPE).emit({

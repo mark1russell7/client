@@ -585,7 +585,7 @@ export const manifest: ExportsManifest = {
             },
             {
               "type": "string",
-              "pattern": "^json-ld:[\\s\\S]*$"
+              "description": "A text of the form `json-ld:${string}`."
             }
           ],
           "description": "This value is the kind of the field. The default is `number` for a number and `text` for a text."

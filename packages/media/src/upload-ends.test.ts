@@ -1,8 +1,9 @@
-/** The ends of an upload: the fault of one file in the wait of another one, an error of the caller, and an upload that the store forgot. */
+/** The ends of an upload: the fault of one file in the wait of another one, an error of `onProgress`, and an upload that the store forgot. */
 
 import { fakeClock, fakeWallClock } from "@mark1russell7/algebra/clock";
 import { blobStore, memoryBytes } from "@mark1russell7/backup";
 import { sha256Hex } from "@mark1russell7/rigor-generators";
+import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { createRegistry, invokePath, outputValue } from "@procedures/client";
 import { describe, expect, it } from "vitest";
 import { bytesOf, documentWith } from "../test/fixtures/media.js";
@@ -62,14 +63,20 @@ describe("the fault of one file", () => {
 });
 
 describe("an error of onProgress", () => {
-  it("ends the upload and goes to the caller, and it is no failed chunk", async () => {
+  it("is no failed chunk: the upload goes on with no new try, and the first error gets one log record", async () => {
+    const capture = captureTelemetry();
+    const unregister = capture.register();
     const { call, calls } = host();
     const fault = new Error("the page is gone");
     const onProgress = (): void => {
       throw fault;
     };
-    await expect(uploadMedia(call, options({ onProgress, backoff: { base: 0 } }))).rejects.toBe(fault);
-    expect(calls).toEqual(["put", "status", "chunk"]);
+    expect(await uploadMedia(call, options({ onProgress, backoff: { base: 0 } }))).toMatchObject({ files: [photo], sentBytes: 300, retries: 0 });
+    expect(calls.filter((name) => name === "chunk")).toHaveLength(3);
+    const records = (await capture.logRecords()).filter((record) => record.body?.toString().startsWith("The function onProgress"));
+    expect(records.map((record) => [record.severityText, record.attributes["error.type"]])).toEqual([["WARN", "Error"]]);
+    unregister();
+    await capture.shutdown();
   });
 
   it("does not count a complete file two times", async () => {
