@@ -27,11 +27,18 @@ export interface IdbFactoryLike {
   open(name: string, version?: number): IdbOpenRequestLike;
 }
 
+/**
+ * When the browser tells that a transaction is complete. `strict`: after the disk has the data.
+ * `relaxed`: after the operating system has the data, so a power failure can lose it. `default`:
+ * the rule of the browser, which is `relaxed` in many browsers.
+ */
+export type IdbDurability = "default" | "strict" | "relaxed";
+
 /** An open database. */
 export interface IdbDatabaseLike {
   readonly objectStoreNames: { contains(name: string): boolean };
   createObjectStore(name: string, options?: { keyPath?: string; autoIncrement?: boolean }): IdbObjectStoreLike;
-  transaction(names: string | string[], mode?: "readonly" | "readwrite"): IdbTransactionLike;
+  transaction(names: string | string[], mode?: "readonly" | "readwrite", options?: { durability?: IdbDurability }): IdbTransactionLike;
   close(): void;
   onversionchange: ((event: any) => void) | null;
 }
@@ -64,8 +71,8 @@ export interface IdbObjectStoreLike {
  * without the key path of the index is not in the index.
  */
 export interface IdbIndexLike {
-  /** The records, the first `count` of them when `count` is given. */
-  getAll(query?: null, count?: number): IdbRequestLike<unknown[]>;
+  /** The records, the first `count` of them when `count` is given. The query is a key range, or null for all. */
+  getAll(query?: unknown, count?: number): IdbRequestLike<unknown[]>;
   /** The primary keys of the records, without their values. */
   getAllKeys(query?: null, count?: number): IdbRequestLike<unknown[]>;
   count(): IdbRequestLike<number>;
@@ -88,6 +95,11 @@ export interface IndexedDbOptions {
    * @default the `indexedDB` of the global scope
    */
   indexedDB?: IdbFactoryLike;
+  /**
+   * When a write is complete. With `strict`, each write waits for the disk, and it is slower.
+   * @default `strict` for `IndexedDbQueueStore`, and `default` for each other store
+   */
+  durability?: IdbDurability;
 }
 
 /** The `indexedDB` of the global scope, or undefined (Node, an old browser, some private windows). */
@@ -101,6 +113,19 @@ function globalFactory(): IdbFactoryLike | undefined {
  */
 export function hasIndexedDb(): boolean {
   return globalFactory() !== undefined;
+}
+
+/**
+ * This function gives the key range of the numbers above `from`, or undefined in an environment
+ * without `IDBKeyRange`. Each browser with IndexedDB has it.
+ */
+export function keysAfter(from: number): unknown {
+  return (globalThis as { IDBKeyRange?: { lowerBound(key: unknown, open?: boolean): unknown } }).IDBKeyRange?.lowerBound(from, true);
+}
+
+/** True for a factory of databases, and false for the options of a store. */
+function isFactory(value: IdbFactoryLike | IndexedDbOptions): value is IdbFactoryLike {
+  return typeof (value as Partial<IdbFactoryLike>).open === "function";
 }
 
 /** The error of a request or a transaction, as an `Error`. */
@@ -149,6 +174,8 @@ export class IdbConnection {
   private readonly factory: IdbFactoryLike | undefined;
   /** The function that writes the first records when the open makes the object stores. */
   private readonly onCreate?: ((store: (name: string) => IdbObjectStoreLike) => void) | undefined;
+  /** When a write of the connection is complete. */
+  private readonly durability: IdbDurability;
 
   private connection: Promise<IdbDatabaseLike> | undefined;
   private closed = false;
@@ -156,19 +183,22 @@ export class IdbConnection {
   constructor(
     database: string,
     stores: readonly IdbStoreSchema[],
-    factory: IdbFactoryLike | undefined,
+    options: IndexedDbOptions,
     onCreate?: (store: (name: string) => IdbObjectStoreLike) => void,
   ) {
+    if (typeof database !== "string" || database === "") throw new TypeError("An IndexedDB store needs the name of a database");
     this.database = database;
     this.stores = stores;
-    this.factory = factory;
+    this.factory = options.indexedDB;
+    this.durability = options.durability ?? "default";
     this.onCreate = onCreate;
   }
 
   /**
    * This method runs work in one transaction over the object stores of `names`. The promise resolves
-   * after the transaction commits, so a write is durable when the promise resolves. An error of a
-   * request, a throw of the work and a call of `fail` abort the transaction: each request is undone.
+   * after the transaction commits: each later read sees the write, also after a reload of the page.
+   * The option `durability` tells if the disk has it then. An error of a request, a throw of the
+   * work and a call of `fail` abort the transaction: each request is undone.
    */
   async transaction<R>(mode: "readonly" | "readwrite", names: readonly string[], work: IdbWork<R>): Promise<R> {
     const db = await this.open();
@@ -190,7 +220,7 @@ export class IdbConnection {
       };
       let read: () => R;
       try {
-        transaction = db.transaction(names.length === 1 ? names[0]! : [...names], mode);
+        transaction = db.transaction(names.length === 1 ? names[0]! : [...names], mode, { durability: this.durability });
         read = work(transaction, fail);
       } catch (error) {
         // A request that the work made before the throw does not commit
@@ -293,22 +323,31 @@ export class IdbStoreConnection {
 
   private readonly connection: IdbConnection;
 
+  /**
+   * @param database - The name of the database
+   * @param store - The name of the object store
+   * @param storeOptions - The key path of the object store, or its own keys
+   * @param options - The options of the IndexedDB stores, or only the factory of the databases
+   */
   constructor(
     database: string,
     store: string,
     storeOptions: { keyPath?: string; autoIncrement?: boolean },
-    factory: IdbFactoryLike | undefined,
+    options?: IndexedDbOptions | IdbFactoryLike | undefined,
   ) {
     this.database = database;
     this.store = store;
-    this.connection = new IdbConnection(database, [{ name: store, options: storeOptions }], factory);
+    const connection = options === undefined ? {} : isFactory(options) ? { indexedDB: options } : options;
+    this.connection = new IdbConnection(database, [{ name: store, options: storeOptions }], connection);
   }
 
   /**
    * This method runs work in one transaction. The work makes the requests, and it gives a function that reads
-   * their results. The promise resolves after the transaction commits, so a write is durable when
-   * the promise resolves. An error of a request aborts the transaction: each request is undone.
-   * The work gets `fail` too: a call of it aborts the transaction with its error.
+   * their results. The promise resolves after the transaction commits: each later read sees the
+   * write. The option `durability` tells if the disk has it then. An error of a request aborts the
+   * transaction: each request is undone. The work gets `fail` too: a call of it aborts the
+   * transaction with its error. `onResult()` gives the result of a request to a next step of the
+   * transaction.
    */
   run<R>(mode: "readonly" | "readwrite", work: (store: IdbObjectStoreLike, fail: (error: unknown) => void) => () => R): Promise<R> {
     return this.connection.transaction(mode, [this.store], (transaction, fail) => work(transaction.objectStore(this.store), fail));

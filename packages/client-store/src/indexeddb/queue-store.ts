@@ -26,11 +26,11 @@ export class IndexedDbQueueStore implements QueueStore {
 
   /**
    * @param name - The name of the database: one database for each storage. The store makes it at the first operation.
-   * @param options - The IndexedDB factory. The default is the `indexedDB` of the global scope.
+   * @param options - The IndexedDB factory and the durability. The default is the `indexedDB` of the
+   *   global scope, and the durability `strict`: the queue has the only copy of a pending write.
    */
   constructor(name: string, options: IndexedDbOptions = {}) {
-    if (typeof name !== "string" || name === "") throw new TypeError("IndexedDbQueueStore needs the name of a database");
-    this.connection = new IdbStoreConnection(name, "operations", { autoIncrement: true }, options.indexedDB);
+    this.connection = new IdbStoreConnection(name, "operations", { autoIncrement: true }, { ...options, durability: options.durability ?? "strict" });
   }
 
   /** The name of the database. */
@@ -52,16 +52,19 @@ export class IndexedDbQueueStore implements QueueStore {
   }
 
   async append(operation: QueuedOperation): Promise<void> {
+    // The copy comes before the first wait: a later change of the caller does not go to the database
+    const copy = structuredClone(operation);
     await this.connection.run("readwrite", (store) => {
-      store.add(operation);
+      store.add(copy);
       return () => undefined;
     });
   }
 
   async replace(operations: QueuedOperation[]): Promise<void> {
+    const copies = structuredClone(operations);
     await this.connection.run("readwrite", (store) => {
       store.clear();
-      for (const operation of operations) store.add(operation);
+      for (const operation of copies) store.add(operation);
       return () => undefined;
     });
   }

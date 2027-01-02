@@ -35,9 +35,11 @@ export {
   RemoteApplyHookError,
 } from "./storage/hybrid.js";
 export type {
+  DroppedWrite,
   HybridStorageOptions,
   HybridMode,
   LocalCopyStorage,
+  MergeContext,
   PushBatch,
   QueueRefusal,
   RemoteApplyCause,
@@ -58,7 +60,7 @@ export type {
   TabRole,
   TabSnapshotOptions,
 } from "./storage/tab-coordinator.js";
-export type { ConflictResolution, SyncError, SyncStatus } from "./storage/types.js";
+export type { ConflictResolution, SyncError, SyncStatus, WriteStrategy } from "./storage/types.js";
 // The collection storage over the db of an artifact page
 export { ArtifactDbError, ArtifactDbStorage, artifactDbId, artifactDbSegment } from "./storage/artifact-db.js";
 export type {

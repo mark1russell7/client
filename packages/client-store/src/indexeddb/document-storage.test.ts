@@ -7,16 +7,13 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { IDBFactory, IDBDatabase } from "fake-indexeddb";
-import { InMemoryStorage, type CollectionStorage, type StorageChangeBatch } from "@procedures/collections";
+import { IDBDatabase, IDBFactory, IDBIndex, IDBKeyRange } from "fake-indexeddb";
+import { InMemoryStorage, type StorageChangeBatch } from "@procedures/collections";
 import { describeCollectionStorageContract, type ContractItem } from "@procedures/collections/testing";
 import { ms } from "@procedures/client";
 import { HybridStorage } from "../storage/hybrid.js";
 import { IndexedDbQueueStore, IndexedDbStorage, IndexedDbSyncStateStore, type IdbFactoryLike } from "../indexeddb.js";
-
-/** The instances of the classes of fake-indexeddb: the package exports the classes as values. */
-type FakeFactory = InstanceType<typeof IDBFactory>;
-type FakeDatabase = InstanceType<typeof IDBDatabase>;
+import { connectionTo, openRaw, putRaw } from "../../test/indexeddb.js";
 
 type Item = { id?: string; n: number; rev?: string; tags?: string[] };
 
@@ -52,45 +49,6 @@ for (const mode of ["write-back", "local-only"] as const) {
     },
     { describe, it },
   );
-}
-
-/**
- * A connection to a remote that outlives the storage: its `close()` leaves the remote open, as the
- * close of an `ApiStorage` leaves the server. `HybridStorage.close()` closes its remote.
- */
-function connectionTo<T>(remote: CollectionStorage<T>): CollectionStorage<T> {
-  return new Proxy(remote, {
-    get(target, key) {
-      if (key === "close") return async () => undefined;
-      const value: unknown = Reflect.get(target, key, target);
-      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-    },
-  });
-}
-
-/** This function opens a database at version 1 without the storage, as another application does. */
-async function openRaw(factory: FakeFactory, database: string, upgrade?: (db: FakeDatabase) => void): Promise<FakeDatabase> {
-  return new Promise<FakeDatabase>((resolve, reject) => {
-    const request = factory.open(database, 1);
-    request.onupgradeneeded = () => upgrade?.(request.result);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-/** This function writes raw records in an object store of an existing database, as another application or an old version does. */
-async function putRaw(factory: FakeFactory, database: string, store: string, records: Array<{ value: unknown; key?: string }>): Promise<void> {
-  const db = await openRaw(factory, database);
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(store, "readwrite");
-    for (const { value, key } of records) {
-      if (key === undefined) transaction.objectStore(store).put(value);
-      else transaction.objectStore(store).put(value, key);
-    }
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-  });
-  db.close();
 }
 
 describe("IndexedDbStorage (CLI-22)", () => {
@@ -205,6 +163,90 @@ describe("IndexedDbStorage (CLI-22)", () => {
     expect(await third.get("ok")).toEqual({ n: 1 });
     expect(await third.has("x")).toBe(false);
     await third.close();
+  });
+
+  it("refuses a limit of the change log that is not a whole number, and keeps each delete with Infinity", async () => {
+    const indexedDB = new IDBFactory();
+    for (const maxTombstones of [Number.NaN, -1, 1.5, "3" as unknown as number]) {
+      expect(() => new IndexedDbStorage("limits", { indexedDB, maxTombstones }), String(maxTombstones)).toThrow(RangeError);
+    }
+    const storage = new IndexedDbStorage<Item>("limits", { indexedDB, maxTombstones: Number.POSITIVE_INFINITY });
+    await storage.set("a", { n: 1 });
+    const { version } = await storage.getChangesSince();
+    await storage.delete("a");
+    expect(await storage.getChangesSince(version)).toMatchObject({ full: false, deleted: ["a"] });
+  });
+
+  it("writes the values that the caller gave, also when the caller changes them before the write", async () => {
+    const storage = new IndexedDbStorage<Item>("copies", { indexedDB: new IDBFactory() });
+    await storage.setBatch([["a", { n: 1 }], ["b", { n: 2 }], ["c", { n: 3 }]]);
+    const fields = { n: 10 };
+    const patched = storage.patch("a", fields);
+    fields.n = 99;
+    await patched;
+    expect(await storage.get("a")).toEqual({ n: 10 });
+
+    const ids = ["a", "b"];
+    const deleted = storage.deleteBatch(ids);
+    ids[0] = "c";
+    ids.length = 1;
+    expect(await deleted).toBe(2);
+    expect(await storage.getIds()).toEqual(["c"]);
+  });
+
+  it("gives the same delta with a key range and with a cursor, and the range needs one request", async () => {
+    const storage = new IndexedDbStorage<Item>("delta", { indexedDB: new IDBFactory() });
+    await storage.setBatch(Array.from({ length: 30 }, (_, n): [string, Item] => [`id${n}`, { n }]));
+    const { version } = await storage.getChangesSince();
+    await storage.set("id7", { n: 70 });
+    await storage.delete("id3");
+    await storage.set("new", { n: 1 });
+    await storage.delete("id9");
+    await storage.set("id1", { n: 10 });
+    const expected = { full: false, changed: [["id7", { n: 70 }], ["new", { n: 1 }], ["id1", { n: 10 }]], deleted: ["id3", "id9"] };
+    expect(await storage.getChangesSince(version)).toMatchObject(expected);
+
+    vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+    const cursors = vi.spyOn(IDBIndex.prototype, "openCursor");
+    try {
+      expect(await storage.getChangesSince(version)).toMatchObject(expected);
+      expect(cursors).not.toHaveBeenCalled();
+    } finally {
+      cursors.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("clears the items without a read of their values", async () => {
+    const storage = new IndexedDbStorage<Item>("clear", { indexedDB: new IDBFactory() });
+    await storage.setBatch([["b", { n: 2 }], ["a", { n: 1 }]]);
+    const { version } = await storage.getChangesSince();
+    const values = vi.spyOn(IDBIndex.prototype, "getAll");
+    try {
+      await storage.clear();
+      expect(values).not.toHaveBeenCalled();
+    } finally {
+      values.mockRestore();
+    }
+    expect(await storage.getChangesSince(version)).toMatchObject({ full: false, changed: [], deleted: ["b", "a"] });
+  });
+
+  it("gives the durability of the options to each transaction, and the queue store waits for the disk", async () => {
+    const indexedDB = new IDBFactory();
+    const transactions = vi.spyOn(IDBDatabase.prototype, "transaction");
+    const durability = async (write: () => Promise<unknown>): Promise<unknown> => {
+      transactions.mockClear();
+      await write();
+      return transactions.mock.calls.at(-1)?.[2];
+    };
+    try {
+      expect(await durability(() => new IndexedDbStorage<Item>("d1", { indexedDB }).set("a", { n: 1 }))).toEqual({ durability: "default" });
+      expect(await durability(() => new IndexedDbStorage<Item>("d2", { indexedDB, durability: "strict" }).set("a", { n: 1 }))).toEqual({ durability: "strict" });
+      expect(await durability(() => new IndexedDbQueueStore("d3", { indexedDB }).clear())).toEqual({ durability: "strict" });
+      expect(await durability(() => new IndexedDbQueueStore("d4", { indexedDB, durability: "relaxed" }).clear())).toEqual({ durability: "relaxed" });
+    } finally {
+      transactions.mockRestore();
+    }
   });
 
   it("refuses a database of the same name without its object stores, a name that is empty, and a browser without IndexedDB", async () => {

@@ -5,19 +5,17 @@
  * not trust, the errors of the open, and the queue store under a `HybridStorage` restart.
  */
 
-import { describe, it, expect } from "vitest";
-import { IDBFactory, IDBDatabase } from "fake-indexeddb";
+import { describe, it, expect, vi } from "vitest";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 
-/** The instances of the classes of fake-indexeddb: the package exports the classes as values. */
-type FakeFactory = InstanceType<typeof IDBFactory>;
-type FakeDatabase = InstanceType<typeof IDBDatabase>;
-import { InMemoryStorage, type CollectionStorage } from "@procedures/collections";
+import { InMemoryStorage } from "@procedures/collections";
 import { ms } from "@procedures/client";
 import { HybridStorage } from "../storage/hybrid.js";
 import type { QueuedOperation } from "../storage/queue.js";
 import type { StoredProgram } from "../program-store/types.js";
 import {
   DEFAULT_PROGRAM_DATABASE,
+  IdbStoreConnection,
   IndexedDbProgramStore,
   IndexedDbQueueStore,
   IndexedDbSyncStateStore,
@@ -25,22 +23,10 @@ import {
   MemoryQueueStore,
   MemorySyncStateStore,
   hasIndexedDb,
+  onResult,
   type IdbFactoryLike,
 } from "../indexeddb.js";
-
-/**
- * A connection to a remote that outlives the storage: its `close()` leaves the remote open, as the
- * close of an `ApiStorage` leaves the server. `HybridStorage.close()` closes its remote.
- */
-function connectionTo<T>(remote: CollectionStorage<T>): CollectionStorage<T> {
-  return new Proxy(remote, {
-    get(target, key) {
-      if (key === "close") return async () => undefined;
-      const value: unknown = Reflect.get(target, key, target);
-      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-    },
-  });
-}
+import { connectionTo, putRaw, type FakeDatabase } from "../../test/indexeddb.js";
 
 function program(key: string, a = 1): StoredProgram {
   return {
@@ -52,23 +38,8 @@ function program(key: string, a = 1): StoredProgram {
   };
 }
 
-/** This function writes a raw record in an object store, as another application or an old version does. */
-async function putRaw(factory: FakeFactory, database: string, store: string, value: unknown, key?: string): Promise<void> {
-  const db = await new Promise<FakeDatabase>((resolve, reject) => {
-    const request = factory.open(database, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(store, store === "programs" ? { keyPath: "key" } : { autoIncrement: true });
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(store, "readwrite");
-    if (key === undefined) transaction.objectStore(store).put(value);
-    else transaction.objectStore(store).put(value, key);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-  });
-  db.close();
-}
+/** The object store of the program store, for a database that the test makes. */
+const programsStore = (db: FakeDatabase): unknown => db.createObjectStore("programs", { keyPath: "key" });
 
 const operation = (id: string, n: number): QueuedOperation => ({ type: "set", data: { id, value: { n } }, timestamp: n });
 
@@ -91,7 +62,7 @@ describe("IndexedDbProgramStore", () => {
 
   it("checks each record that it reads", async () => {
     const factory = new IDBFactory();
-    await putRaw(factory, "programs", "programs", { key: "bad.one", path: ["bad", "one"], program: { input: 1 }, storedAt: 1 });
+    await putRaw(factory, "programs", "programs", [{ value: { key: "bad.one", path: ["bad", "one"], program: { input: 1 }, storedAt: 1 } }], programsStore);
     const store = new IndexedDbProgramStore("programs", { indexedDB: factory });
     await expect(store.get("bad.one")).rejects.toThrow("procedure ref");
     await expect(store.list()).rejects.toThrow("procedure ref");
@@ -101,7 +72,7 @@ describe("IndexedDbProgramStore", () => {
 
   it("refuses a database of the same name without its object store", async () => {
     const factory = new IDBFactory();
-    await putRaw(factory, "taken", "something-else", { a: 1 }, "k");
+    await putRaw(factory, "taken", "something-else", [{ value: { a: 1 }, key: "k" }], (db) => db.createObjectStore("something-else"));
     const store = new IndexedDbProgramStore("taken", { indexedDB: factory });
     await expect(store.list()).rejects.toThrow("has no object store programs");
   });
@@ -151,7 +122,53 @@ describe("IndexedDbProgramStore", () => {
       request.onerror = () => reject(request.error);
     });
     // The store opens version 1, and the database has version 2 now
-    await expect(store.get("a.b")).rejects.toThrow();
+    await expect(store.get("a.b")).rejects.toMatchObject({ name: "VersionError" });
+  });
+
+  it("opens the database again after another connection deletes it", async () => {
+    const factory = new IDBFactory();
+    const store = new IndexedDbProgramStore("programs", { indexedDB: factory });
+    await store.put(program("a.b"));
+    await new Promise<void>((resolve, reject) => {
+      const request = factory.deleteDatabase("programs");
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+    expect(await store.list()).toEqual([]);
+    await store.put(program("a.c"));
+    expect((await store.list()).map((p) => p.key)).toEqual(["a.c"]);
+  });
+
+  it("refuses an expected version of a deleted program, and reads only the record of the key in a put", async () => {
+    const factory = new IDBFactory();
+    const store = new IndexedDbProgramStore("programs", { indexedDB: factory });
+    await store.put(program("a.b"));
+    const old = (await store.get("a.b"))!.version!;
+    await store.delete("a.b");
+    const all = vi.spyOn(IDBObjectStore.prototype, "getAll");
+    try {
+      // Another person saves a program of the same key
+      await store.put(program("a.b", 2));
+      expect(all).not.toHaveBeenCalled();
+    } finally {
+      all.mockRestore();
+    }
+    await expect(store.put(program("a.b", 3), { expectedVersion: old })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(store.delete("a.b", { expectedVersion: old })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect((await store.get("a.b"))?.program).toMatchObject({ input: { a: 2 } });
+  });
+
+  it("takes the numeric version of a record of an older release as the expected version", async () => {
+    const factory = new IDBFactory();
+    await putRaw(factory, "programs", "programs", [{ value: { ...program("a.b"), version: 7 } }], programsStore);
+    const store = new IndexedDbProgramStore("programs", { indexedDB: factory });
+    await store.put(program("a.b", 2), { expectedVersion: 7 });
+    expect((await store.get("a.b"))?.version).toMatch(/^8-/);
+  });
+
+  it("refuses an empty name of a database, as each other store does", () => {
+    expect(() => new IndexedDbProgramStore("")).toThrow(TypeError);
+    expect(() => new IdbStoreConnection("", "records", {})).toThrow("needs the name of a database");
   });
 
   it("the memory stores of the entry are the fallbacks", async () => {
@@ -198,9 +215,24 @@ describe("IndexedDbQueueStore", () => {
     await queue.close();
   });
 
+  it("keeps the operations that the caller gave, also when the caller changes them before the write", async () => {
+    const queue = new IndexedDbQueueStore("copies", { indexedDB: new IDBFactory() });
+    const first = operation("a", 1) as QueuedOperation & { timestamp: number };
+    const append = queue.append(first);
+    first.timestamp = 99;
+    await append;
+    expect((await queue.load()).map((op) => op.timestamp)).toEqual([1]);
+
+    const all = [operation("b", 2), operation("c", 3)];
+    const replace = queue.replace(all);
+    all.length = 0;
+    await replace;
+    expect((await queue.load()).map((op) => op.timestamp)).toEqual([2, 3]);
+  });
+
   it("refuses a record that is not a queued operation, and a database without a name", async () => {
     const factory = new IDBFactory();
-    await putRaw(factory, "queue", "operations", { type: "unknown" });
+    await putRaw(factory, "queue", "operations", [{ value: { type: "unknown" } }], (db) => db.createObjectStore("operations", { autoIncrement: true }));
     await expect(new IndexedDbQueueStore("queue", { indexedDB: factory }).load()).rejects.toThrow("not a queued operation (record 1)");
     expect(() => new IndexedDbQueueStore("")).toThrow(TypeError);
   });
@@ -256,7 +288,7 @@ describe("IndexedDbSyncStateStore (CLI-21)", () => {
 
   it("refuses a record that is not a sync state, and a database without a name", async () => {
     const factory = new IDBFactory();
-    await putRaw(factory, "odd-sync", "state", { kind: "base", id: 7 }, "base:7");
+    await putRaw(factory, "odd-sync", "state", [{ value: { kind: "base", id: 7 }, key: "base:7" }], (db) => db.createObjectStore("state"));
     await expect(new IndexedDbSyncStateStore("odd-sync", { indexedDB: factory }).load()).rejects.toThrow(/not a sync state/);
     expect(() => new IndexedDbSyncStateStore("")).toThrow(TypeError);
     // The memory store is the fallback
@@ -293,5 +325,31 @@ describe("IndexedDbSyncStateStore (CLI-21)", () => {
     expect(await second.getEntries()).toEqual([["a", { n: 1, rev: "r1" }]]);
     expect(sinces).toEqual([cursor]);
     await second.close();
+  });
+});
+
+describe("IdbStoreConnection", () => {
+  it("takes the options of the stores or only the factory, and onResult() undoes the transaction of a failed step", async () => {
+    const indexedDB = new IDBFactory();
+    const first = new IdbStoreConnection("records", "notes", {}, { indexedDB, durability: "strict" });
+    await first.run("readwrite", (store) => {
+      store.put({ n: 1 }, "a");
+      return () => undefined;
+    });
+    const second = new IdbStoreConnection("records", "notes", {}, indexedDB);
+    const failed = second.run("readwrite", (store, fail) => {
+      store.put({ n: 2 }, "a");
+      onResult(store.get("a"), fail, () => {
+        throw new Error("the step refuses the record");
+      });
+      return () => undefined;
+    });
+    await expect(failed).rejects.toThrow("the step refuses the record");
+    const read = second.run("readonly", (store) => {
+      const request = store.get("a");
+      return () => request.result;
+    });
+    expect(await read).toEqual({ n: 1 });
+    await Promise.all([first.close(), second.close()]);
   });
 });

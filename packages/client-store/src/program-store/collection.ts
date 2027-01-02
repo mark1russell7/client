@@ -20,17 +20,7 @@ import {
   type ProgramWriteOptions,
   type StoredProgram,
 } from "./types.js";
-
-/** The counter of a revision string: the digits before the dash, or 0. */
-function revisionCounter(version: string | number | null | undefined): number {
-  const counter = Number.parseInt(String(version ?? "0"), 10);
-  return Number.isSafeInteger(counter) && counter > 0 ? counter : 0;
-}
-
-/** A new revision string after a version. The random part makes two writes of one base differ. */
-function nextRevision(version: string | number | null | undefined): string {
-  return `${revisionCounter(version) + 1}-${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`;
-}
+import { nextRevision } from "./revision.js";
 
 export class CollectionProgramStore implements ProgramStore {
   private readonly storage: CollectionStorage<StoredProgram>;
