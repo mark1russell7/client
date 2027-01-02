@@ -28,13 +28,17 @@ Because the id is the hash of the bytes, an upload is idempotent. A reader can s
 
 ## The steps of an upload
 
-1. The client adds each file with `addMedia`. The function puts the id at the path in `$data`.
+1. The client adds each file with `addMedia`. The function puts the id at the path in `$data`. A file that was at the path leaves the document.
 2. The client sends the small document from `stripMedia`. The server stores it at once.
 3. The server answers with `missingIds`: the files that its store does not have.
 4. The client sends each missing file in the chunks of `planChunks`. After a cut, the plan has only the chunks that did not arrive.
 5. The server sets the count of each file with `withReceived`.
 
 A small file can stay in the document (`embedMedia`), or it can be at a URL (`linkMedia`).
+
+- A file has one path in a document. `addMedia` refuses a second path for the same bytes, and the document keeps its first path and its bytes.
+- To show one file at more places, use reference values (see below).
+- `removeMedia(document, id)` takes a file out of the document and its id out of `$data`. In an array, the files after it move by one.
 
 ## The check
 

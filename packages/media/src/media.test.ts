@@ -8,6 +8,7 @@ import {
   linkMedia,
   mediaIds,
   missingIds,
+  removeMedia,
   stripMedia,
   withReceived,
   type MediaDocument,
@@ -55,6 +56,74 @@ function codes(value: unknown): MediaIssueCode[] {
   const result = checkMediaDocument(value);
   return result.tag === "ok" ? [] : result.error.map((issue) => issue.code);
 }
+
+describe("one file at one path", () => {
+  const ICON = "a".repeat(64);
+  const NEW = "b".repeat(64);
+  const icon = { path: "/a", type: "image/png", size: 3, sha256: ICON };
+  const start = addMedia({ $media: {}, $data: { a: null, b: "text", title: "t" } }, icon);
+  const embedded = embedMedia(start, new Map([[ICON, new Uint8Array([1, 2, 3])]]));
+  const linked = linkMedia(start, ICON, "https://example.com/icon.png");
+
+  it("replaces the file at a path in each state, and keeps no entry of the old file", () => {
+    for (const document of [start, embedded, linked]) {
+      const next = addMedia(document, { ...icon, sha256: NEW, size: 9 });
+      expect(next).toEqual({ $media: { [NEW]: { path: "/a", type: "image/png", size: 9, sha256: NEW, state: "pending" } }, $data: { a: NEW, b: "text", title: "t" } });
+    }
+  });
+
+  it("refuses a second path for the same bytes, and the document keeps its bytes and its URL", () => {
+    for (const document of [start, embedded, linked]) {
+      const before = structuredClone(document);
+      expect(() => addMedia(document, { ...icon, path: "/b" })).toThrow(new RangeError(`The file ${ICON} is already at the path "/a". A file has one path, so it cannot also be at "/b"`));
+      expect(document).toEqual(before);
+    }
+  });
+
+  it("keeps the state and the bytes of a file that is added again at its path, and refuses a different size", () => {
+    for (const document of [start, embedded, linked, withReceived(start, ICON, 2)]) {
+      expect(addMedia(document, icon)).toEqual(document);
+      expect(addMedia(document, { ...icon, type: "image/webp" }).$media[ICON]).toEqual({ ...document.$media[ICON], type: "image/webp" });
+    }
+    expect(() => addMedia(embedded, { ...icon, size: 4 })).toThrow(/has 3 bytes in the document/);
+  });
+
+  it("takes the new path of a file that the caller moved in $data", () => {
+    const moved = addMedia({ $media: embedded.$media, $data: { b: null } }, { ...icon, path: "/b" });
+    expect(moved.$media[ICON]).toEqual({ ...embedded.$media[ICON], path: "/b" });
+  });
+
+  it("removes a file from an object and from the root, and refuses an id that it does not have", () => {
+    expect(removeMedia(embedded, ICON)).toEqual({ $media: {}, $data: { b: "text", title: "t" } });
+    expect(removeMedia(addMedia({ $media: {}, $data: {} }, { ...icon, path: "" }), ICON)).toEqual({ $media: {}, $data: null });
+    expect(() => removeMedia(start, NEW)).toThrow(/has no file with the id/);
+  });
+
+  it("moves the paths of the files after a removed file of an array, also in nested values", () => {
+    const ids = ["1", "2", "3", "4"].map((digit) => digit.repeat(64)) as [string, string, string, string];
+    let document: MediaDocument = { $media: {}, $data: { list: [{}, null, "text", { deep: [null] }], other: [0, 0, 0, null] } };
+    ["/list/0/file", "/list/1", "/list/3/deep/0", "/other/3"].forEach((path, i) => (document = addMedia(document, { ...icon, path, sha256: ids[i]! })));
+    const next = removeMedia(document, ids[1]);
+    expect(next.$data).toEqual({ list: [{ file: ids[0] }, "text", { deep: [ids[2]] }], other: [0, 0, 0, ids[3]] });
+    expect([ids[0], ids[2], ids[3]].map((id) => next.$media[id]!.path)).toEqual(["/list/0/file", "/list/2/deep/0", "/other/3"]);
+  });
+
+  it("gives a checked document after each removal, with the other files in their order", () => {
+    fc.assert(
+      fc.property(filesArb, fc.nat(), (files, pick) => {
+        fc.pre(files.length > 0);
+        const gone = files[pick % files.length]!;
+        const document = build(files);
+        const next = removeMedia(document, gone.id);
+        expect(codes(next)).toEqual([]);
+        const order = (each: MediaDocument): unknown[] => (each.$data as { list: unknown[] }).list;
+        expect(order(next)).toEqual(order(document).filter((id) => id !== gone.id));
+        expect(mediaIds(next)).toEqual(mediaIds(document).filter((id) => id !== gone.id));
+      }),
+      RUNS,
+    );
+  });
+});
 
 describe("media documents", () => {
   it("a built document passes the check, also after a JSON round trip", () => {
@@ -184,7 +253,11 @@ describe("media documents", () => {
     expect(document.$data).toEqual({ list: [one, "keep", two] });
     expect(document.$media[two]!.path).toBe("/list/2");
     expect(() => addMedia(document, { path: "/list/9", type: "image/png", size: 1, sha256: "3".repeat(64) })).toThrow(RangeError);
-    // A new file over the path of a file makes that file lose its path, and the check refuses it.
-    expect(() => addMedia(document, { path: "/list/2", type: "image/png", size: 1, sha256: "3".repeat(64) })).toThrow(/holds/);
+    // A new file over the path of a file takes its place, and the old file leaves the table.
+    const three = "3".repeat(64);
+    const replaced = addMedia(document, { path: "/list/2", type: "image/png", size: 1, sha256: three });
+    expect(replaced.$data).toEqual({ list: [one, "keep", three] });
+    expect(mediaIds(replaced)).toEqual([one, three]);
+    expect(mediaIds(document)).toEqual([one, two]);
   });
 });
