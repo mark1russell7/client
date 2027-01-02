@@ -4,13 +4,14 @@
  * the stdio face on streams of the test.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { PassThrough } from "node:stream";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createProcedure, createRegistry, defineModule, type AnyProcedure, type Interceptor, type ProcedurePath } from "@procedures/client";
 import { createMcpHost, type McpHost } from "./host.js";
+import { cleanupAfterEach } from "../test/support.js";
 
 const read = (path: string[], text: string): AnyProcedure =>
   createProcedure()
@@ -37,11 +38,7 @@ const appModule = defineModule("app-test", [
   read(["admin", "dump"], "secret"),
 ]);
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function connect(host: McpHost, clientSide: InMemoryTransport): Promise<McpClient> {
   await host.start();

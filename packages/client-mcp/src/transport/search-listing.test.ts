@@ -3,7 +3,7 @@
  * tools, and the model finds, reads and calls each other tool through them.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ToolListChangedNotificationSchema, type CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -11,6 +11,7 @@ import { ProcedureRegistry, ProcedureServer, defineProcedure, outputSchema } fro
 import type { McpToolFilter } from "@procedures/mcp";
 import { McpServerTransport } from "./mcp-transport.js";
 import { SEARCH_LISTING_NAMES, SEARCH_LISTING_TOOLS } from "./search-listing.js";
+import { cleanupAfterEach } from "../../test/support.js";
 
 function tool(path: string[], description: string) {
   return defineProcedure({
@@ -31,11 +32,7 @@ function catalog(): ProcedureRegistry {
   return registry;
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function start(registry: ProcedureRegistry, toolFilter?: McpToolFilter): Promise<{ client: McpClient; changes: () => number }> {
   const server = new ProcedureServer({ registry, autoRegister: true });

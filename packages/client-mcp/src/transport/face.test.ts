@@ -5,9 +5,7 @@
  * the MCP SDK over the in-memory transport and over Streamable HTTP.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -25,6 +23,7 @@ import {
   type ProcedureContext,
 } from "@procedures/client";
 import { createMcpHost, type McpHost, type McpHostOptions } from "../host.js";
+import { cleanupAfterEach, serve } from "../../test/support.js";
 
 const NONE = { reads: [], writes: [] };
 
@@ -99,31 +98,14 @@ function testModule(seen: Seen) {
   ]);
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 /**
  * This function mounts the Streamable HTTP face of a host on a listener of the test, on a free port
  * of loopback, and gives the URL of the endpoint. The face has no listener of its own (CLI-11).
  */
 async function listenFor(host: McpHost): Promise<URL> {
-  const listener = createServer((req, res) => {
-    if (host.handleHttp(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  return new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
+  return serve((req, res) => host.handleHttp(req, res), cleanups);
 }
 
 type Answer = (request: { params: { message: string; requestedSchema?: unknown } }) => SdkElicitResult | Promise<SdkElicitResult>;

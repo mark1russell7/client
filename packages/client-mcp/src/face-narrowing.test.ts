@@ -5,9 +5,7 @@
  * narrow: it gets no more than the policy of the host gives.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -27,6 +25,7 @@ import {
 } from "@procedures/client";
 import { mcpFace, type McpFaceOptions } from "./face.js";
 import { createMcpHost } from "./host.js";
+import { cleanupAfterEach, serve } from "../test/support.js";
 
 const TOKEN = "face-narrowing-token";
 const AUDIENCES = ["public", "guest", "intimate"];
@@ -67,11 +66,7 @@ function testRegistry(): ProcedureRegistry {
   });
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 interface Started {
   readonly client: McpClient;
@@ -97,20 +92,7 @@ async function start(faceOptions: McpFaceOptions, policyOptions: HostPolicyOptio
   const face = mcpFace({ serverInfo: { name: "face-narrowing", version: "0.0.0" }, ...faceOptions })({ handler, registry, policy });
   await face.parts.start();
   cleanups.push(() => face.parts.close());
-  const listener: Server = createServer((req, res) => {
-    if (face.handler(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", () => resolve()));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  const url = new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
+  const url = await serve((req, res) => face.handler(req, res), cleanups);
   const client = new McpClient({ name: "test", version: "0" });
   // The SDK types do not agree with exactOptionalPropertyTypes
   await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } } }) as never);
@@ -203,21 +185,8 @@ describe("mcpFace({ narrowing }) (CLI-43)", () => {
     const face = mcpFace({ serverInfo: { name: "face-narrowing", version: "0.0.0" }, narrowing: READ_ONLY, tasks: {} })({ handler, registry, policy });
     await face.parts.start();
     cleanups.push(() => face.parts.close());
-    const listener: Server = createServer((req, res) => {
-      if (face.handler(req, res)) return;
-      res.statusCode = 404;
-      res.end();
-    });
-    await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", () => resolve()));
-    cleanups.push(
-      () =>
-        new Promise<void>((resolve) => {
-          listener.close(() => resolve());
-          listener.closeAllConnections();
-        }),
-    );
-    const url = new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
-    const client = new McpClient({ name: "test", version: "0" });
+    const url = await serve((req, res) => face.handler(req, res), cleanups);
+      const client = new McpClient({ name: "test", version: "0" });
     await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } } }) as never);
     cleanups.push(() => client.close());
 

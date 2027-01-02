@@ -6,15 +6,14 @@
  * `@procedures/client`, `tracing/otel.client.test.ts`).
  */
 
-import { describe, it, expect, afterEach } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createProcedure, defineModule } from "@procedures/client";
 import { createMcpHost, type McpHost } from "../host.js";
+import { cleanupAfterEach, serve } from "../../test/support.js";
 
 const TRACEPARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
 
@@ -35,27 +34,10 @@ function testModule() {
   ]);
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function listenFor(host: McpHost): Promise<URL> {
-  const listener = createServer((req, res) => {
-    if (host.handleHttp(req, res)) return;
-    res.statusCode = 404;
-    res.end();
-  });
-  await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  cleanups.push(
-    () =>
-      new Promise<void>((resolve) => {
-        listener.close(() => resolve());
-        listener.closeAllConnections();
-      }),
-  );
-  return new URL(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/mcp`);
+  return serve((req, res) => host.handleHttp(req, res), cleanups);
 }
 
 type ToolResult = { structuredContent?: Record<string, unknown> };

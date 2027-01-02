@@ -17,6 +17,7 @@ import { httpTransport } from "@mark1russell7/service/http";
 import { fakeClock, fakeProcess, seeded } from "@mark1russell7/service/testing";
 import { createProcedure, defineModule, elicitInput, ms, seconds, type AnyProcedure } from "@procedures/client";
 import { createMcpHost, type McpRunnerPart, type McpServiceBuilder } from "./host.js";
+import { until } from "../test/support.js";
 
 const echo: AnyProcedure = createProcedure()
   .path(["test", "echo"])
@@ -40,11 +41,6 @@ const PROTOCOL = "2025-06-18";
 
 /** A tick of the event loop: the work of the promises and of the sockets goes on. */
 const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
-
-/** This function waits until a condition holds, in steps of 5 ms. */
-async function until(condition: () => boolean): Promise<void> {
-  while (!condition()) await new Promise((resolve) => setTimeout(resolve, 5));
-}
 
 type FakeClock = ReturnType<typeof fakeClock>;
 

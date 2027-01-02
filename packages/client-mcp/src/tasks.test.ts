@@ -4,9 +4,7 @@
  * in-memory transport, and over Streamable HTTP for the principal of the fair share (CLI-69).
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { describe, it, expect, vi } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -15,6 +13,7 @@ import { CallToolResultSchema, CreateTaskResultSchema, ErrorCode, McpError } fro
 import { createProcedure, defineModule, type Clock, type ProcedureContext } from "@procedures/client";
 import { createMcpHost, type McpHost, type McpHostOptions } from "./host.js";
 import { MCP_TASK_LIMITS, McpTaskStore, mcpTaskShareKey, type McpTaskCaller, type McpTaskShareContext } from "./tasks.js";
+import { cleanupAfterEach, serve, until } from "../test/support.js";
 
 const NONE = { reads: [], writes: [] };
 
@@ -83,11 +82,7 @@ function taskModule(seen: Seen, held: Promise<void>) {
   ]);
 }
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function start(host: Partial<McpHostOptions> = { tasks: {} }) {
   const seen: Seen = { aborted: false, started: 0 };
@@ -109,11 +104,6 @@ async function start(host: Partial<McpHostOptions> = { tasks: {} }) {
 async function startTask(client: McpClient, name: string, ttl?: number) {
   const created = await client.request({ method: "tools/call", params: { name, arguments: {}, task: ttl === undefined ? {} : { ttl } } }, CreateTaskResultSchema);
   return created.task;
-}
-
-async function until(check: () => boolean): Promise<void> {
-  for (let tries = 0; tries < 200 && !check(); tries++) await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(check()).toBe(true);
 }
 
 describe("the tools of a host with tasks", () => {
@@ -629,20 +619,7 @@ describe("the fair share of the task store (CLI-69)", () => {
 describe("the fair share over Streamable HTTP (CLI-69)", () => {
   /** This function mounts the HTTP face of a host on a listener of the test, on a free port of loopback. */
   async function listenFor(host: McpHost): Promise<URL> {
-    const listener = createServer((req, res) => {
-      if (host.handleHttp(req, res)) return;
-      res.statusCode = 404;
-      res.end();
-    });
-    await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
-    cleanups.push(
-      () =>
-        new Promise<void>((resolve) => {
-          listener.close(() => resolve());
-          listener.closeAllConnections();
-        }),
-    );
-    return new URL(`http://127.0.0.1:${String((listener.address() as AddressInfo).port)}/mcp`);
+    return serve((req, res) => host.handleHttp(req, res), cleanups);
   }
 
   it("keys each task with the principal of the request hook: one client with three sessions cannot take the store", async () => {

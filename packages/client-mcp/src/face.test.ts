@@ -4,7 +4,7 @@
  * the token of the policy.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import * as z from "zod";
@@ -12,14 +12,11 @@ import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ProcedureServer, createProcedure, createRegistry, hostPolicy, procedureServerOptions, type CollectionStorage } from "@procedures/client";
 import { mcpFace } from "./face.js";
+import { cleanupAfterEach } from "../test/support.js";
 
 const READ = { reads: [], writes: [] };
 
-let cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 /** A listener of the test: the face first, then a route of the app. It gives the base URL. */
 async function listen(handler: (req: IncomingMessage, res: ServerResponse) => boolean): Promise<string> {

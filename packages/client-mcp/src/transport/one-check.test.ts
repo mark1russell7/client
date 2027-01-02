@@ -12,7 +12,7 @@
  * with a foreign Host or Origin, is still refused.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { createServer, request, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import * as z from "zod";
@@ -33,6 +33,7 @@ import {
 } from "@procedures/client";
 import { createMcpHost, type McpHostOptions } from "../host.js";
 import { mcpFace } from "../face.js";
+import { cleanupAfterEach } from "../../test/support.js";
 
 const TOKEN = "one-check-token-0123456789";
 const APP = "http://app.test";
@@ -47,10 +48,7 @@ const whoAmI: AnyProcedure = createProcedure()
 
 const whoModule = defineModule("one-check", [whoAmI]);
 
-let cleanups: Array<() => Promise<unknown> | unknown> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
+const cleanups = cleanupAfterEach();
 
 interface Counts {
   admissions: number;

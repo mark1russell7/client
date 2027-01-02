@@ -4,12 +4,13 @@
  * out, so a call never reaches the wrong procedure.
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import * as z from "zod";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createProcedure, defineModule } from "@procedures/client";
 import { createMcpHost, type McpHostOptions } from "../host.js";
+import { cleanupAfterEach } from "../../test/support.js";
 
 const PATHS: string[][] = [["morning"], ["notes", "list"], ["a", "b", "c", "d"], ["a_b", "c"], ["a", "b_c"]];
 
@@ -29,11 +30,7 @@ function testModule() {
   );
 }
 
-let cleanups: Array<() => Promise<void> | void> = [];
-afterEach(async () => {
-  for (const cleanup of cleanups.reverse()) await cleanup();
-  cleanups = [];
-});
+const cleanups = cleanupAfterEach();
 
 async function start(options: Partial<McpHostOptions> = {}) {
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
