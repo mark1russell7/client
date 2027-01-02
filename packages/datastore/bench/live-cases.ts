@@ -6,6 +6,7 @@
  */
 
 import { random, seedOf } from "@mark1russell7/rigor-generators";
+import { median } from "@mark1russell7/rigor-statistics";
 import { LIVE_STRATEGIES, type LiveStrategyName } from "../src/contract/live/reader.js";
 import type { LiveSourceWrite } from "../src/contract/live/source.js";
 
@@ -14,6 +15,15 @@ const DAY_SECONDS = 86_400;
 /** The counts of changes a day of the laws. The third one is the rate of the gate: 1.2 changes a second. */
 export const RUNGS = [10_000, 30_000, 100_000, 300_000, 1_000_000] as const;
 export const GATE_RUNG = 100_000;
+
+/**
+ * The two top counts of changes a day of the laws: 116 and 1,157 changes a second. A computer can be too slow for such a
+ * rung. Its child then tells the reason, and the laws end at the last rung that runs.
+ */
+export const TOP_RUNGS = [10_000_000, 100_000_000] as const;
+
+/** The longest p99 of the delay, in milliseconds. A person who waits less than one second keeps the thought. */
+export const LIMIT_MS = 1_000;
 
 /** The counts of open queries of the laws, and the count of a case that has another variable. */
 export const OPEN = [10, 30, 100, 300, 1_000] as const;
@@ -50,7 +60,7 @@ export const rateOf = (rung: number): number => rung / DAY_SECONDS;
 export const CASES: Readonly<Record<CaseKind, readonly string[]>> = {
   gate: LIVE_STRATEGIES.map((strategy) => idOf({ strategy, rung: GATE_RUNG, open: USUAL_OPEN })),
   laws: LIVE_STRATEGIES.flatMap((strategy) => [
-    ...RUNGS.map((rung) => idOf({ strategy, rung, open: USUAL_OPEN })),
+    ...[...RUNGS, ...TOP_RUNGS].map((rung) => idOf({ strategy, rung, open: USUAL_OPEN })),
     ...OPEN.filter((open) => open !== USUAL_OPEN).map((open) => idOf({ strategy, rung: BUSY_RUNG, open })),
   ]),
 };
@@ -61,6 +71,33 @@ export function parseCase(id: string): LiveCase {
   const parts = id.split("-");
   const [rung, open] = parts.slice(-2).map(Number);
   return { strategy: parts.slice(0, -2).join("-") as LiveStrategyName, rung: rung!, open: open! };
+}
+
+/** This function tells that a case is at a top rung. */
+export const isTop = (id: string): boolean => (TOP_RUNGS as readonly number[]).includes(parseCase(id).rung);
+
+/** What a child read at the end of its window. */
+export interface WindowRead {
+  /** The delay of each write, in the order of the writes. A write that did not get to each query has `null`. */
+  readonly delays: readonly (number | null)[];
+  /** The sessions that the queries opened. */
+  readonly sessions: number;
+}
+
+/**
+ * This function gives the reason when the computer is too slow for a top rung, and `undefined` when the read is good. It
+ * throws for a fault of the strategy at each rung: a write that did not arrive, or a query with a second session. A queue
+ * that grows also leaves writes on their way, so the function examines it first.
+ */
+export function slowReason(id: string, { delays, sessions }: WindowRead): string | undefined {
+  const { open } = parseCase(id);
+  if (sessions !== open) throw new Error(`${id}: ${open} queries opened ${sessions} sessions`);
+  const arrived = delays.filter((delay) => delay !== null);
+  // A queue that grows has no steady delay, so its law has no meaning
+  const end = arrived.length === 0 ? 0 : median(arrived.slice(-Math.ceil(arrived.length / 4)));
+  if (isTop(id) && end > LIMIT_MS) return `the median delay at the end of the window is ${Math.round(end)} ms, so the messages wait in a queue that grows`;
+  if (arrived.length < delays.length) throw new Error(`${id}: ${delays.length - arrived.length} of ${delays.length} writes did not get to each query`);
+  return undefined;
 }
 
 /** This function gives the count of the writes of a child for a window of at least `seconds`. A slow rung has 3 writes or more. */

@@ -1,0 +1,46 @@
+[
+  {
+    "name": "Piper, LJ Speech",
+    "command": ["/opt/voices/piper", "--model", "/opt/voices/en_US-ljspeech-high.onnx", "--output_file", "{out}"],
+    "engineLicense": "GPL-3.0",
+    "voiceLicense": "public domain",
+    "source": "https://github.com/OHF-Voice/piper1-gpl"
+  },
+  {
+    "name": "Kokoro, speaker 0",
+    "command": [
+      "/opt/voices/sherpa-onnx-offline-tts",
+      "--kokoro-model=/opt/voices/kokoro-en-v0_19/model.onnx",
+      "--kokoro-voices=/opt/voices/kokoro-en-v0_19/voices.bin",
+      "--kokoro-tokens=/opt/voices/kokoro-en-v0_19/tokens.txt",
+      "--kokoro-data-dir=/opt/voices/kokoro-en-v0_19/espeak-ng-data",
+      "--num-threads=4",
+      "--sid=0",
+      "--output-filename={out}",
+      "{text}"
+    ],
+    "engineLicense": "Apache-2.0, with espeak-ng (GPL-3.0) in the program",
+    "voiceLicense": "Apache-2.0",
+    "source": "https://huggingface.co/hexgrad/Kokoro-82M"
+  },
+  {
+    "name": "Pocket TTS, sample bria",
+    "command": [
+      "/opt/voices/sherpa-onnx-offline-tts",
+      "--pocket-lm-flow=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/lm_flow.int8.onnx",
+      "--pocket-lm-main=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/lm_main.int8.onnx",
+      "--pocket-encoder=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/encoder.onnx",
+      "--pocket-decoder=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/decoder.int8.onnx",
+      "--pocket-text-conditioner=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/text_conditioner.onnx",
+      "--pocket-vocab-json=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/vocab.json",
+      "--pocket-token-scores-json=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/token_scores.json",
+      "--reference-audio=/opt/voices/sherpa-onnx-pocket-tts-int8-2026-01-26/test_wavs/bria.wav",
+      "--num-threads=4",
+      "--output-filename={out}",
+      "{text}"
+    ],
+    "engineLicense": "Apache-2.0, with espeak-ng (GPL-3.0) in the program",
+    "voiceLicense": "CC-BY-4.0",
+    "source": "https://huggingface.co/kyutai/pocket-tts"
+  }
+]

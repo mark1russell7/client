@@ -94,6 +94,52 @@ if (answer.kind === "stream") {
 - The histogram `procedures.speech.say.delay` has the wait from the call to the first sound.
 - `findVoiceEngine` tells if the host has the engine and a voice. It starts no program.
 
+## A spoken talk
+
+The entry `@procedures/speech/talk` connects the parts of a talk. A person says a sentence, and a voice says the answer while the rest of it arrives:
+
+```ts
+import { runTalk } from "@procedures/speech/talk";
+
+await runTalk({
+  heard, // the events of the person: "speech", "text", "failed" and "end"
+  startedAt, // the time of the first sample of the microphone, from performance.now()
+  answer: (text, signal) => session.ask(text, signal), // the answer, in parts
+  say: (sentence, signal) => voice(sentence, signal), // the sounds of speech.say for one sentence
+  player, // play, pause and resume
+  onTurn: ({ asked, answer, said, end }) => thread.add({ asked, answer, said, end }),
+});
+```
+
+- The voice says the first sentence of an answer before the answer is complete. The next sound is ready while one plays.
+- The voice pauses when a person starts to speak. It goes on when the sound had no words, for example a cough.
+- Each `speech` event gets one `text` or `failed` event later. The voice stays quiet until the last one of them has its result.
+- A new sentence stops the answer and its voice, and starts the next turn. The signal of the old turn aborts.
+- `onTurn` gets the text of each turn, and `said` has the sentences that the person heard to their end.
+- A failed turn does not end the talk. Its `error` has the cause, and the telemetry has only the type of the error.
+- The histogram `procedures.speech.talk.delay` has the wait from the end of a sentence to the first sound of its answer.
+- The histogram `procedures.speech.talk.duration` has each turn with its end, so it gives the rate of the failed turns.
+- Each turn is one span with the name `speech.talk.turn`. No text of the talk goes into the telemetry.
+
+`say` gets one sentence at a time. Each call of `speech.say` loads the voice model again, and this time is a part of the wait for each sentence. An engine that keeps its model loaded gives a shorter wait.
+
+The entry starts no process, so a browser can use it. In a browser, get the microphone with `echoCancellation: true`. Without it, the voice hears its own sound and stops.
+
+## Three voices, compared by ear
+
+`bench/voices.ts` in the repository compares three voices or more on one host. Each voice says the same five sentences:
+
+```sh
+node packages/speech/bench/voices.ts --voices packages/speech/bench/voices.sample.json --out voices-out
+```
+
+- `voices.html` is a page for the ear. The order of the voices changes, and the names come only after a pick for each sentence.
+- `voices.json` has the licenses of each voice, and the two measured times: the wait, and the time for one second of sound.
+- A voice with no license cannot start. Examine the page of its `source` before a choice, because a license can change.
+- The sample list has Piper, and Kokoro and Pocket TTS in the program of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Write the paths of your host into a copy.
+
+`speech.say` uses Piper. A different choice needs an adapter of its own.
+
 ## The search
 
 | What | The order of the search |

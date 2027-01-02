@@ -9,6 +9,9 @@
  * - `hash` is the hash of the final rows. Two children with different rows stop the run.
  * - `--slow <ms>` is the flip test of the gate: each message gets to its reader later by that time.
  *
+ * At a top rung, a computer can be too slow. The child then prints `{"skipped": <reason>}`, and `freshRun` skips the case.
+ * A lost write and a second session of a query are an error at each rung.
+ *
  * The strategy `local` has its readers in the server process, because it is a call in process.
  */
 
@@ -18,7 +21,7 @@ import { parseArgs } from "node:util";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { median } from "@mark1russell7/rigor-statistics";
 import { memoryLiveSource } from "../src/contract/live/source.js";
-import { parseCase, ROWS, writesFor, writesOf } from "./live-cases.js";
+import { isTop, LIMIT_MS, parseCase, rateOf, ROWS, slowReason, writesFor, writesOf } from "./live-cases.js";
 import { machineMs, openQueries, registryOf, serve } from "./live-rig.js";
 import type { FromReaders, ToReaders } from "./live-readers.js";
 
@@ -33,6 +36,11 @@ const slowMs = Number(values.slow);
 if (!(seconds > 0) || !(slowMs >= 0)) throw new RangeError("--seconds is more than 0, and --slow is 0 or more");
 const gc = (globalThis as { gc?: () => void }).gc;
 if (gc === undefined) throw new Error("this process needs --expose-gc");
+
+/** This function ends a child whose computer is too slow for a top rung. */
+function tooSlow(reason: string): Promise<never> {
+  return new Promise(() => void process.stdout.write(`${JSON.stringify({ skipped: reason })}\n`, () => process.exit(0)));
+}
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -97,6 +105,11 @@ const writtenAt: number[] = Array.from({ length: ROWS }, () => start);
 for (const { at, write } of writes) {
   const wait = start + at - machineMs();
   if (wait > 0) await sleep(wait);
+  else {
+    // A writer that is late lets the server send its messages before the next write
+    await new Promise((resolve) => setImmediate(resolve));
+    if (isTop(id) && -wait > LIMIT_MS) await tooSlow(`a write was ${Math.round(-wait)} ms late after ${Math.round(at)} ms, so the server cannot take ${Math.round(rateOf(rung))} changes a second`);
+  }
   writtenAt.push(machineMs());
   source.write(write);
 }
@@ -114,9 +127,8 @@ while (read.delays.slice(ROWS).includes(null) && machineMs() < until) {
 }
 const delays = read.delays.slice(ROWS);
 readers.close();
-const lost = delays.filter((delay) => delay === null).length;
-if (lost > 0) throw new Error(`${lost} of ${delays.length} writes did not get to each query of ${id}`);
-if (read.sessions !== open) throw new Error(`${open} queries of ${id} opened ${read.sessions} sessions`);
+const reason = slowReason(id, { delays, sessions: read.sessions });
+if (reason !== undefined) await tooSlow(reason);
 
 const line = { ms: median(delays as number[]), hash: canonicalHash(source.rows().map(({ id: row, values: { n } }) => [row, n])), delays, cpuMsPerSecond: (cpu.user + cpu.system) / 1_000 / windowSeconds, bytes };
 process.stdout.write(`${JSON.stringify(line)}\n`, () => process.exit(0));
