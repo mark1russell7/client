@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gitArg } from "./args.js";
 import { currentBranch, headHash } from "./refs.js";
-import { git, GitError, gitTry, type GitContext, type GitRunOptions } from "./run.js";
+import { git, GitError, type GitContext, type GitRunOptions } from "./run.js";
 import type {
   GitStashListInput,
   GitStashListOutput,
@@ -85,11 +85,6 @@ export async function gitStashList(input: GitStashListInput, ctx: GitContext = {
   return { stashes, count: stashes.length };
 }
 
-/** This function gives the hash of the newest stash, or "" when the repository has none. */
-async function newestStash(run: GitRunOptions): Promise<string> {
-  return (await gitTry(["rev-parse", "--verify", "--quiet", "refs/stash"], { ...run, isAnswer: ({ exitCode }) => exitCode === 1 })).stdout.trim();
-}
-
 /**
  * Push changes to stash
  */
@@ -117,11 +112,11 @@ export async function gitStashPush(input: GitStashPushInput, ctx: GitContext = {
   }
 
   try {
-    const before = await newestStash(run);
-    await git(args, run);
+    const output = await git(args, run);
 
-    // With no change, git makes no stash and ends with the exit code 0. The ref tells it, and no words of git
-    if ((await newestStash(run)) === before) {
+    // With no change, git makes no stash and ends with the exit code 0. Only its words tell it, and each command has the
+    // messages in English (command.ts). The ref refs/stash is no answer: all the worktrees of a repository share it
+    if (output.includes("No local changes to save")) {
       return { stashed: false, message: "No local changes to save" };
     }
 

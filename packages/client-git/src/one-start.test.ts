@@ -14,6 +14,7 @@ import { call, git, initRepo, useRepos } from "../test/repos.js";
 import { askGit } from "./ask.js";
 import { gitCommand, LOCAL_GIT_VARIABLES, OUTPUT_CONFIG } from "./command.js";
 import { NO_PROMPT_ENV, runNetworkGit, runNetworkGitSync } from "./network.js";
+import { underGitLimits } from "./procedures/git/limits.js";
 import { GitError, git as runGit, gitFailure } from "./procedures/git/run.js";
 import { pushRepo } from "./push-remote.js";
 import { runGitSync } from "./sync.js";
@@ -78,6 +79,22 @@ describe("the language", () => {
     expect([second.stashed, second.ref]).toEqual([false, undefined]);
     expect(git(repos.repo, "stash", "list").trim().split("\n")).toHaveLength(1);
   });
+
+  it("does not take the stash of a different worktree as the stash of this call", async () => {
+    const { repo, base } = repos;
+    const second = join(base, "worktree");
+    git(repo, "worktree", "add", "-q", "--detach", second);
+    writeFileSync(join(second, "a.txt"), "of the second worktree\n");
+    // The first read of a push starts this filter: a push of the second worktree comes between the start and the end
+    const other = join(base, "other.sh");
+    writeFileSync(other, `#!/bin/sh\ncd "${second}" && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE git -c core.fsmonitor=false stash push -q >/dev/null 2>&1\n`);
+    chmodSync(other, 0o755);
+    git(repo, "config", "core.fsmonitor", other);
+    const answer = await call<{ stashed: boolean }>(["git", "stash", "push"], { cwd: repo });
+    git(repo, "config", "--unset", "core.fsmonitor");
+    expect(git(repo, "stash", "list").trim().split("\n")).toHaveLength(1);
+    expect(answer.stashed).toBe(false);
+  });
 });
 
 describe("the environment of a hook", () => {
@@ -110,6 +127,18 @@ describe("the environment of a hook", () => {
       expect(await runGit(["log", "--format=%s"])).toBe("first\n");
     });
   });
+
+  it("does not hide a repository that starts a program from a call without that right", async () => {
+    git(repos.repo, "config", "diff.external", "a-program");
+    const limited = (options: object) => underGitLimits({ effects: { writes: [] } }, ["git", "log"], () => runGit(["log", "--format=%s"], options));
+    await withEnv(hook(), async () => {
+      for (const options of [{}, { cwd: other(), keepGitEnv: true }]) await expect(limited(options)).rejects.toMatchObject({ code: "FORBIDDEN", reason: "effects-exceeded" });
+      expect(await limited({ cwd: other() })).toBe("of the second\n");
+      // One handler with the two forms: the answer for one repository is no answer for the other
+      const both = underGitLimits({ effects: { writes: [] } }, ["git", "log"], async () => [await runGit(["log"], { cwd: other() }), await runGit(["log"], { cwd: other(), keepGitEnv: true })]);
+      await expect(both).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+  });
 });
 
 describe("the configuration of a person", () => {
@@ -117,6 +146,9 @@ describe("the configuration of a person", () => {
     const { repo, base } = repos;
     writeFileSync(join(repo, ".gitattributes"), "*.txt diff=shout\n");
     writeFileSync(join(repo, "a.txt"), "one\ntwo\n");
+    const lines = Array.from({ length: 30 }, (_, line) => (line % 5 === 0 ? "" : `line ${line}`));
+    mkdirSync(join(repo, "sub"));
+    writeFileSync(join(repo, "sub", "long.txt"), lines.join("\n"));
     git(repo, "add", ".");
     git(repo, "commit", "-q", "-m", "second");
     git(repo, "tag", "-a", "v1", "-m", "the first version");
@@ -126,6 +158,10 @@ describe("the configuration of a person", () => {
     writeFileSync(join(repo, "a.txt"), "four\n");
     git(repo, "add", "a.txt");
     writeFileSync(join(repo, "a.txt"), "five\n");
+    // Two hunks with an empty line in the context, a rename and a file that git does not track
+    writeFileSync(join(repo, "sub", "long.txt"), lines.with(6, "changed").with(16, "changed").join("\n"));
+    git(repo, "mv", ".gitattributes", "sub/.gitattributes");
+    writeFileSync(join(repo, "new.txt"), "new\n");
 
     const tool = join(base, "tool.sh");
     writeFileSync(tool, "#!/bin/sh\necho THE TOOL\n");
@@ -136,18 +172,23 @@ describe("the configuration of a person", () => {
       [
         "[color]\nui = always\nbranch = always\ndiff = always\nstatus = always",
         "[column]\nui = always\ntag = always\nbranch = always\nstatus = always",
-        "[log]\nshowSignature = true",
+        "[log]\nshowSignature = true\ndate = iso",
+        "[status]\nshowUntrackedFiles = no\nrenames = false",
         `[gpg]\nprogram = ${tool}`,
         `[diff]\nnoprefix = true\nmnemonicPrefix = true\nexternal = ${tool}`,
+        "srcPrefix = old/\ndstPrefix = new/\nrelative = true\ncontext = 1\ninterHunkContext = 9\nsuppressBlankEmpty = true\nalgorithm = patience\nrenames = false",
         `[diff "shout"]\ntextconv = ${tool}`,
         "",
       ].join("\n"),
     );
     const reads: readonly [string[], object][] = [
       [["git", "status"], {}],
+      [["git", "isClean"], {}],
+      [["git", "hasChanges"], {}],
       [["git", "log"], {}],
       [["git", "diff"], {}],
       [["git", "diff"], { staged: true }],
+      [["git", "diff"], { cwd: join(repo, "sub") }],
       [["git", "diff"], { ref: "HEAD~1", stat: true }],
       [["git", "nameStatus"], { ref: "HEAD~1" }],
       [["git", "show"], {}],
@@ -162,12 +203,13 @@ describe("the configuration of a person", () => {
     ];
     const answers = async (): Promise<unknown[]> => {
       const found = [];
-      for (const [path, input] of reads) found.push([path.join("."), await call(path, { ...input, cwd: repo })]);
+      for (const [path, input] of reads) found.push([path.join("."), await call(path, { cwd: repo, ...input })]);
       return found;
     };
     const usual = await answers();
     expect(await withEnv({ GIT_CONFIG_GLOBAL: hostile, GIT_EXTERNAL_DIFF: tool }, answers)).toEqual(usual);
     expect(JSON.stringify(usual)).toContain("--- a/a.txt");
+    expect(JSON.stringify(usual[0])).toContain("new.txt");
   });
 });
 
@@ -223,6 +265,11 @@ describe("the credentials of a URL", () => {
     expect(gitFailure(["push"], failed).message).toBe(`The signal SIGKILL ended git push: to http://[secret]@127.0.0.1:${port}/app.git`);
   });
 
+  it("are not in the text of a network command that failed", async () => {
+    git(repos.repo, "config", "alias.leak", "!echo to https://user:s3cret@example.com/app.git; exit 1");
+    expect(await runNetworkGit({ root: repos.repo, args: ["leak"] })).toEqual({ started: true, ok: false, out: "to https://[secret]@example.com/app.git" });
+  });
+
   it("are a fact of git.remote, and a caller that stores the URL gets it without them", async () => {
     git(repos.repo, "remote", "set-url", "origin", "https://user:s3cret@example.com/app.git");
     expect(await call(["git", "remote"], { cwd: repos.repo })).toEqual({ name: "origin", url: "https://user:s3cret@example.com/app.git", hasCredentials: true });
@@ -232,7 +279,7 @@ describe("the credentials of a URL", () => {
 });
 
 describe("a network command with a wrong credential", () => {
-  it("starts no program that asks for a password", async () => {
+  it("starts no program that asks for a password, and a procedure starts only the one of the host", async () => {
     const port = await listen(createHttpServer((_request, response) => response.writeHead(401, { "WWW-Authenticate": 'Basic realm="test"' }).end()));
     const asked = join(repos.base, "asked.txt");
     const program = join(repos.base, "ask.sh");
@@ -244,6 +291,10 @@ describe("a network command with a wrong credential", () => {
     expect(outcome).toMatchObject({ started: true, ok: false });
     expect(existsSync(asked)).toBe(false);
     expect(NO_PROMPT_ENV).toMatchObject({ GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "" });
+    // The procedures keep the program of the host: a CI job gives its token with GIT_ASKPASS
+    const fetch = withEnv({ GIT_ASKPASS: program, GIT_CONFIG_GLOBAL: join(repos.base, "none") }, () => call(["git", "fetch"], { remote: `http://127.0.0.1:${port}/app.git`, cwd: repos.repo }));
+    await expect(fetch).rejects.toThrow(/Authentication failed/);
+    expect(existsSync(asked)).toBe(true);
   });
 });
 

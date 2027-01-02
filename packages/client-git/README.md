@@ -1150,7 +1150,8 @@ These entries register no procedures. A tool uses them when it commits its own f
 Each command of this package starts with the same environment and the same options:
 
 - The messages of git are in English (`LC_ALL=C`), and git asks no question on a terminal.
-- The color, column, signature and prefix settings of a person do not change an output.
+- The color, column, signature, status and diff settings of a person do not change an output.
+- The git procedures keep the program for passwords of the host (`GIT_ASKPASS`), because a CI job can give its token with it. The commands of `@procedures/git/network` start none.
 - A call with `cwd` reads the repository of `cwd`. In a hook, git sets `GIT_DIR` and `GIT_INDEX_FILE`, and the command does not get them.
 - To keep these variables, do not give `cwd`, or give `keepGitEnv: true` to `gitTry`.
 - A `GitError` has a mark in place of each credential of a URL.

@@ -12,8 +12,8 @@
  */
 
 /**
- * The `-c` options that keep the default form of each output: no color, no columns, no text of a signature and the usual
- * prefixes of a patch. A `-c` option is stronger than each configuration file.
+ * The `-c` options that keep the default form of each output: no color, no columns, no text of a signature, the untracked files
+ * in a status, and the usual prefixes, paths, context and renames of a patch. A `-c` option is stronger than each configuration file.
  */
 export const OUTPUT_CONFIG: readonly string[] = Object.freeze(
   [
@@ -26,8 +26,19 @@ export const OUTPUT_CONFIG: readonly string[] = Object.freeze(
     "column.status=never",
     "column.tag=never",
     "log.showSignature=false",
+    "status.showUntrackedFiles=normal",
+    "status.renames=true",
     "diff.noprefix=false",
     "diff.mnemonicPrefix=false",
+    "diff.srcPrefix=a/",
+    "diff.dstPrefix=b/",
+    "diff.relative=false",
+    "diff.context=3",
+    "diff.interHunkContext=0",
+    "diff.suppressBlankEmpty=false",
+    "diff.submodule=short",
+    "diff.algorithm=default",
+    "diff.renames=true",
   ].flatMap((option) => ["-c", option]),
 );
 

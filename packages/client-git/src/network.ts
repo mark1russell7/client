@@ -23,6 +23,7 @@ import { MessageChannel, receiveMessageOnPort, Worker } from "node:worker_thread
 import { runCommand, startCommandSpan, type CommandOptions, type CommandResult } from "@procedures/shell/command";
 import { gitCommand, type GitCommand } from "./command.js";
 import { gitSubcommand } from "./shared-tree.js";
+import { urlRedactor } from "./url-credentials.js";
 
 export { gitSubcommand } from "./shared-tree.js";
 
@@ -83,11 +84,12 @@ export interface NetworkGitOutcome {
 /** The text of a command that passed its time limit. */
 const limitText = (args: readonly string[], ms: number): string => `git ${gitSubcommand(args)} passed its time limit of ${ms / 1000} s`;
 
-/** This function gives the outcome of a result of `runCommand`. */
+/** This function gives the outcome of a result of `runCommand`. The text of a command that failed has a mark in place of each credential of a URL. */
 export function outcomeOf(args: readonly string[], result: CommandResult, limitMs: number = GIT_NETWORK_MS): NetworkGitOutcome {
-  if (result.error !== undefined) return { started: false, ok: false, out: result.error };
+  if (result.error !== undefined) return { started: false, ok: false, out: urlRedactor(args)(result.error) };
   if (result.timedOut === true) return { started: true, ok: false, out: limitText(args, limitMs) };
-  return { started: true, ok: result.success, out: `${result.stdout}${result.stderr}`.trim() };
+  const out = `${result.stdout}${result.stderr}`.trim();
+  return { started: true, ok: result.success, out: result.success ? out : urlRedactor(args)(out) };
 }
 
 /** The options of `runCommand` for a network command. They are plain data, so a worker can take them. */

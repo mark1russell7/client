@@ -28,7 +28,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { join, resolve } from "node:path";
 import { InvocationError, permitsEffects, type Capability, type ProcedurePath } from "@procedures/client";
 import { runCommand } from "@procedures/shell/command";
-import { gitCommand } from "../../command.js";
+import { gitCommand, LOCAL_GIT_VARIABLES } from "../../command.js";
 import { withoutUrlCredentials } from "../../url-credentials.js";
 import { exists, gitRootSetup, noProgramConfig, parseConfigList, refusedConfigKeys, startsProgram } from "./root.js";
 
@@ -40,7 +40,7 @@ export interface GitLimits {
   readonly noLazyFetch: boolean;
   /** The procedure, for the errors. */
   readonly procedure: ProcedurePath;
-  /** The examinations of the repositories, by working folder. One call examines a folder one time. */
+  /** The examinations of the repositories, by working folder and variables that select a repository. One call examines each one time. */
   readonly examined: Map<string, Promise<void>>;
 }
 
@@ -90,12 +90,14 @@ export function remoteUrlUnderGitLimits(url: string): string {
  * This function examines the repository of a working folder for a call that cannot start a
  * program. It refuses a key of the configuration of the repository that starts a program, and a
  * repository with submodules: git starts git in each submodule, with the configuration of the
- * submodule. A folder that is not in a repository passes.
+ * submodule. A folder that is not in a repository passes. The examination starts in `cwd` with the
+ * environment `env` of the command, so it reads the repository that the command reads, also when
+ * the command keeps the `GIT_DIR` of a hook.
  */
 export async function examineForLimits(current: GitLimits, cwd: string, env: Record<string, string | undefined>, hooks: string): Promise<void> {
   // The examination does not fetch, also when the call can
   const examine = (args: string[], input?: string) =>
-    runCommand("git", { ...gitCommand([...noProgramConfig(hooks, "always"), ...args], { cwd, env: { ...env, GIT_NO_LAZY_FETCH: "1" } }), input });
+    runCommand("git", { ...gitCommand([...noProgramConfig(hooks, "always"), ...args], { cwd, env: { ...env, GIT_NO_LAZY_FETCH: "1" }, keepGitEnv: true }), input });
 
   // With the files that the configuration includes: each entry has the scope of the file that includes it
   const config = await examine(["config", "--list", "--show-scope", "-z"]);
@@ -130,10 +132,13 @@ export async function limitedGitCommand(
   if (!current.noProgram || confined) return { ...command, env };
   const files = await gitRootSetup();
   const folder = resolve(command.cwd ?? ".");
-  let examined = current.examined.get(folder);
+  // A command with a different GIT_DIR in the same folder reads a different repository
+  const selected = LOCAL_GIT_VARIABLES.filter((name) => env !== undefined && name in env).map((name) => `${name}=${env?.[name] ?? ""}`);
+  const key = [folder, ...selected].join("\0");
+  let examined = current.examined.get(key);
   if (examined === undefined) {
     examined = examineForLimits(current, folder, env ?? {}, files.hooks);
-    current.examined.set(folder, examined);
+    current.examined.set(key, examined);
   }
   await examined;
   return { args: [...noProgramConfig(files.hooks, "always"), ...command.args], cwd: command.cwd, env };
