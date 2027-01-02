@@ -779,6 +779,8 @@ class GroupEngine {
   private releaseLock: (() => void) | undefined;
   /** The time since which this tab knows no leader, or undefined while it knows one */
   private leaderlessSince: number | undefined;
+  /** True after the first sync of the single mode started */
+  private countedAlone = false;
 
   constructor(options: EngineOptions) {
     this.id = randomId();
@@ -1030,11 +1032,19 @@ class GroupEngine {
   private setRole(role: TabRole): void {
     if (this.currentRole === role) return;
     this.currentRole = role;
-    if (role === "leader" || role === "single") {
+    if (role === "leader") {
       tabElected(role);
       this.foundLeader(role);
     }
     this.roleListeners.emit(role);
+  }
+
+  /** This method runs when a collection starts its sync in the single mode. Before that, the setup can fail, and no tab runs the sync. */
+  syncsAlone(): void {
+    if (this.countedAlone) return;
+    this.countedAlone = true;
+    tabElected("single");
+    this.foundLeader("single");
   }
 
   /** This method ends the time without a leader: this tab leads, or another tab told that it leads. */
@@ -1464,6 +1474,7 @@ class CollectionSync<T> implements TabCollection<T> {
     // The copy of this tab is now the copy that the other tabs get: a snapshot that waits ends without entries
     this.endSnapshot();
     this.setRole(role);
+    if (role === "single") this.group.syncsAlone();
     if (announce) this.post({ v: PROTOCOL, type: "leader", from: this.group.id });
     // The old leader can have died before it sent its values
     this.incoming = this.incoming.then(() => this.settleContested()).catch((error: unknown) => this.group.onError(error));

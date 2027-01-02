@@ -256,6 +256,18 @@ describe("the memory of a HybridStorage has a limit", () => {
     });
   }
 
+  it("the mode remote-only keeps no base versions, and the next mode reads them again", async () => {
+    const data = new InMemoryStorage<Item>();
+    const hybrid = new HybridStorage<Item>(data, { ...base, versionOf });
+    for (const [id, item] of items(10, "1")) await hybrid.set(id, item);
+    await hybrid.setMode("remote-only");
+    for (const [id, item] of items(3000, "2")) await hybrid.set(id, item);
+    expect(sizes(hybrid).bases).toBe(0);
+    await hybrid.setMode("write-back");
+    expect(sizes(hybrid).bases).toBe(3000);
+    await hybrid.close();
+  });
+
   it("the reads of ids that the remote does not have keep at most 2000 base versions", async () => {
     const hybrid = new HybridStorage<Item>(new InMemoryStorage<Item>(), { ...base, mode: "write-through", versionOf });
     for (const [id] of items(5000)) await hybrid.get(id);

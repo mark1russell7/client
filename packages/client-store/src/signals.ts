@@ -21,7 +21,7 @@ const SYNC_DURATION = "procedure.store.sync.duration";
 const DB_DURATION = "db.client.operation.duration";
 const LEADERLESS_DURATION = "procedure.store.tab.leaderless.duration";
 
-/** The name of the attribute with the work of a sync: `push`, `pull`, `apply`, `load` or `store`. */
+/** The name of the attribute with the work of a sync: `push`, `pull`, `apply`, `load`, `store` (the queue store) or `state` (the store of the sync state). */
 const OPERATION = "procedure.store.sync.operation";
 /** The name of the attribute with the reason of a dropped write. */
 const REASON = "procedure.store.sync.reason";

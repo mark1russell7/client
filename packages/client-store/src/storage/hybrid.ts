@@ -1211,8 +1211,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   private readonly drainTimer: SyncTimer;
   /** The count of the ids that the remote does not have, above which the storage removes the oldest ones with no pull */
   private absentLimit = 2 * KEPT_DELETES;
-  /** The types of error of each operation that have a log record since its last success */
-  private readonly logged = new Map<SyncError["operation"], Set<string>>();
+  /** The types of error of each part that have a log record since its last success */
+  private readonly logged = new Map<string, Set<string>>();
   /** The failures that a later success did not clear, the newest last */
   private readonly failures = new Map<SyncError["operation"], SyncError>();
   /** The number of pushes and pulls that run */
@@ -1846,7 +1846,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       return state.cursor;
     } catch (error) {
       // The storage goes on without the state: the first pull reads all items
-      this.fail("store", new SyncStateError("load", error));
+      this.fail("store", new SyncStateError("load", error), "state");
       return undefined;
     }
   }
@@ -1888,10 +1888,10 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     try {
       await this.stateStore!.write({ reset, cursor, bases, forgotten: reset ? [] : forgotten });
       this.savedCursor = cursor;
-      this.succeed("store");
+      this.succeed("store", "state");
     } catch (error) {
       this.stateReset = true;
-      this.fail("store", new SyncStateError("write", error));
+      this.fail("store", new SyncStateError("write", error), "state");
     }
   }
 
@@ -1916,20 +1916,24 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     this.statusListeners.emit(status);
   }
 
-  /** This method keeps a failure for the status. The failure of an operation replaces its older one. */
-  private fail(operation: SyncError["operation"], error: unknown): void {
+  /**
+   * This method keeps a failure for the status. The failure of an operation replaces its older one.
+   *
+   * @param source The part that failed. The queue store and the store of the sync state have one operation, and each has its own log records.
+   */
+  private fail(operation: SyncError["operation"], error: unknown, source: string = operation): void {
     // A remote that stays away fails each try: one log record tells it, and the spans and the points have each try
-    const types = this.logged.get(operation) ?? new Set<string>();
-    if (!types.has(errorTypeOf(error))) syncFailed(operation, error);
-    this.logged.set(operation, types.add(errorTypeOf(error)));
+    const types = this.logged.get(source) ?? new Set<string>();
+    if (!types.has(errorTypeOf(error))) syncFailed(source, error);
+    this.logged.set(source, types.add(errorTypeOf(error)));
     this.failures.delete(operation);
     this.failures.set(operation, { operation, error });
     this.notify();
   }
 
   /** This method clears the failure of an operation after a success. */
-  private succeed(operation: SyncError["operation"]): void {
-    this.logged.delete(operation);
+  private succeed(operation: SyncError["operation"], source: string = operation): void {
+    this.logged.delete(source);
     if (this.failures.delete(operation)) this.notify();
   }
 
@@ -2003,6 +2007,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       }
       if (target === "remote-only") {
         await this.dropLocal();
+        // Nothing updates the versions in this mode, and the switch to another mode reads them again
+        for (const id of [...this.bases.keys()]) this.bases.delete(id);
       } else if (from === "remote-only" || from === "local-only") {
         if (from === "remote-only") await this.rebuildLocal();
         await this.pullRemote(from === "remote-only");
@@ -2728,6 +2734,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       return;
     }
     this.offlineOps = ops.slice();
+    this.noteDepth(this.offlineOps.length);
     try {
       for (const op of this.offlineOps) {
         for (const [id, version] of op.base ?? []) {
@@ -3510,14 +3517,16 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     // The timer of an empty queue gives no span
     if (this.offlineOps.length === 0) await this.sendQueue();
     else await observeSync("push", async (span) => {
-      await this.sendQueue((sent) => syncCounts(span, { sent }));
+      await this.sendQueue((sent, refused) => syncCounts(span, { sent, refused }));
     });
   }
 
-  /** The work of `pushQueue()`. `count` gets the number of the operations that left the queue, also after a failure. */
-  private async sendQueue(count?: (sent: number) => void): Promise<void> {
+  /** The work of `pushQueue()`. `count` gets the number of the sent operations and of the refused ones, also after a failure. */
+  private async sendQueue(count?: (sent: number, refused: number) => void): Promise<void> {
     this.pushing = true;
     let sent = 0;
+    // The operations that left the queue because the remote refused them
+    let refused = 0;
     // True when a batch went again as one write for each id: the queue store gets the new operations
     let split = false;
     // The operations whose conflicts this push resolved once (roadmap CLI-16)
@@ -3623,7 +3632,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
             // The remote refused the write: it leaves the queue, and the push goes on (roadmap O67)
             if (this.offlineOps[0] === op) {
               this.offlineOps.shift();
-              sent++;
+              refused++;
               this.storeDirty = true;
             }
             await this.refuseQueued(op, error, refusal);
@@ -3645,9 +3654,9 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       this.isOnline = true;
     } finally {
       this.pushing = false;
-      count?.(sent);
+      count?.(sent, refused);
       await this.dropDeleted(deleted);
-      if (sent > 0 || split) {
+      if (sent > 0 || refused > 0 || split) {
         // The store keeps sent operations, and the status gets the failure. A later direct write
         // repairs the store first.
         await this.persistAll().catch(() => undefined);
@@ -3891,6 +3900,12 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   /** This method records the remote versions after a write reached the remote. */
   private noteRemoteWrite(op: QueuedOperation): void {
     if (!this.options.versionOf) return;
+    if (this.mode === "remote-only") {
+      // No local copy needs a version, and the switch to another mode reads all versions. An old version is not true now.
+      const ids = idsOf(op);
+      for (const id of ids.includes("*") ? [...this.bases.keys()] : ids) this.bases.delete(id);
+      return;
+    }
     const data = op.data as { id: string; value: T; ids: string[]; items: Array<[string, T]> };
     switch (op.type) {
       case "set":

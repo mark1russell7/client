@@ -14,6 +14,7 @@ import { fakeClock } from "@mark1russell7/service/testing";
 import { IndexedDbQueueStore, IndexedDbStorage, type IdbFactoryLike } from "./indexeddb.js";
 import { HybridStorage, type HybridStorageOptions } from "./storage/hybrid.js";
 import { MemoryQueueStore } from "./storage/queue.js";
+import { MemorySyncStateStore } from "./storage/sync-state.js";
 import { TabCoordinator, type TabCoordinatorOptions } from "./storage/tab-coordinator.js";
 import { FakeBrowser, FakeTab } from "../test/fake-browser.js";
 
@@ -195,6 +196,45 @@ describe("the telemetry of the sync engine", () => {
     await hybrid.close();
   });
 
+  it("a write that the remote refuses is not a sent write", async () => {
+    const data = new InMemoryStorage<Item>();
+    const remote = remoteOf(data);
+    const refusing = new Proxy(remote, {
+      get: (target, property) =>
+        property === "set" ? (id: string, value: Item) => (id === A ? Promise.reject(Object.assign(new Error(SECRET), { code: "VALIDATION_ERROR" })) : data.set(id, value)) : (Reflect.get(target, property) as unknown),
+    });
+    const hybrid = new HybridStorage<Item>(refusing, { ...base, isRefusal: () => true });
+    await hybrid.set(A, item(1, "1"));
+    await hybrid.set(B, item(2, "1"));
+    await hybrid.syncToRemote();
+    expect(await data.getIds()).toEqual([B]);
+    expect((await spansOf("store.sync.push"))[0]?.attributes).toMatchObject({ "procedure.store.sync.sent": 1, "procedure.store.sync.refused": 1 });
+    await hybrid.close();
+  });
+
+  it("the gauge has the depth of a loaded queue before the first operation", async () => {
+    const queueStore = new MemoryQueueStore();
+    const first = new HybridStorage<Item>(remoteOf(new InMemoryStorage<Item>()), { ...base, mode: "local-only", queueStore });
+    await first.set(A, item(1, "1"));
+    await first.close();
+    const second = new HybridStorage<Item>(remoteOf(new InMemoryStorage<Item>()), { ...base, mode: "local-only", queueStore });
+    await second.whenQueued();
+    expect(await metricsOf("procedure.store.queue.")).toEqual({ depth: 1 });
+    await second.close();
+  });
+
+  it("a sync state store that stays broken gives one log record, also when the queue store works", async () => {
+    const syncState = new MemorySyncStateStore();
+    syncState.write = () => Promise.reject(new Error(SECRET));
+    const hybrid = new HybridStorage<Item>(remoteOf(new InMemoryStorage<Item>()), { ...base, syncState });
+    for (let at = 0; at < 4; at++) {
+      await hybrid.set(`${A}-${at}`, item(at, "1"));
+      await hybrid.sync();
+    }
+    await hybrid.close();
+    expect((await capture.logRecords()).map((record) => record.attributes["procedure.store.sync.operation"])).toEqual(["state"]);
+  });
+
   it("counts the overlaps of a merge", async () => {
     const data = new InMemoryStorage<Item>();
     await data.set(A, item(1, "1"));
@@ -301,6 +341,27 @@ describe("the telemetry of the tab coordinator", () => {
     await coordinator.close();
   });
 
+  it("a single mode whose setup fails is an election only when its sync starts", async () => {
+    const clock = fakeClock();
+    let failures = 1;
+    const { coordinator } = openTab(new FakeBrowser(), {
+      locks: null,
+      clock,
+      remote: () => {
+        if (failures-- > 0) throw new Error(SECRET);
+        return remoteOf(new InMemoryStorage<Item>());
+      },
+    });
+    expect(Object.keys(await metricsOf("procedure.store.tab.")).sort()).toEqual(["failed_setups Error", "outbox.depth"]);
+    await vi.waitFor(async () => {
+      await clock.advance(1000);
+      expect(coordinator.role).toBe("single");
+    });
+    expect(await metricsOf("procedure.store.tab.")).toMatchObject({ "elections single": 1, "leaderless.duration single": 1 });
+    expect(await secondsOf("procedure.store.tab.leaderless.duration single")).toBeGreaterThan(0);
+    await coordinator.close();
+  });
+
   it("the gauge of the outbox has the batches that no leader acknowledged", async () => {
     const browser = new FakeBrowser();
     browser.paused = true;
@@ -391,6 +452,22 @@ describe("the telemetry of the IndexedDB stores", () => {
     expect(await storage.get(A)).toEqual(item(1, "1"));
     expect(databases).toHaveLength(2);
     expect(await logsOf()).toEqual([["WARN", "The connection to an IndexedDB database closed: the next operation opens it again", { "procedure.store.indexeddb.reason": "browser" }]]);
+    await storage.close();
+  });
+
+  it("a connection that closes for the upgrade of another tab is a log record", async () => {
+    const indexedDB = new IDBFactory();
+    const storage = new IndexedDbStorage<Item>(SECRET, { indexedDB: indexedDB as unknown as IdbFactoryLike });
+    await storage.set(A, item(1, "1"));
+    await new Promise<void>((resolve, reject) => {
+      const upgrade = indexedDB.open(SECRET, 99);
+      upgrade.onerror = () => reject(new Error("no upgrade"));
+      upgrade.onsuccess = () => {
+        upgrade.result.close();
+        resolve();
+      };
+    });
+    expect(await logsOf()).toEqual([["WARN", "The connection to an IndexedDB database closed: the next operation opens it again", { "procedure.store.indexeddb.reason": "version-change" }]]);
     await storage.close();
   });
 

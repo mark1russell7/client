@@ -739,7 +739,7 @@ The sync engine, the coordinator of the tabs and the IndexedDB stores use the AP
 
 | Signal | Name | Content |
 | --- | --- | --- |
-| Span | `store.sync.push`, `store.sync.pull`, `store.sync.apply` | One sync, with the counts `procedure.store.sync.sent`, `.changed`, `.deleted` and `.conflicts`. |
+| Span | `store.sync.push`, `store.sync.pull`, `store.sync.apply` | One sync, with the counts `procedure.store.sync.sent`, `.refused`, `.changed`, `.deleted` and `.conflicts`. |
 | Span | `indexeddb readonly`, `indexeddb readwrite` | One transaction of an IndexedDB store. |
 | Histogram | `procedure.store.sync.duration` | The seconds of each push, pull and apply. |
 | Histogram | `db.client.operation.duration` | The seconds of each transaction of an IndexedDB store. |
