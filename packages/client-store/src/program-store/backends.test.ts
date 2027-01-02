@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, afterEach } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, utimesSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { IDBFactory } from "fake-indexeddb";
@@ -231,6 +231,19 @@ describe("FileProgramStore", () => {
     });
     expect(readFileSync(lock, "utf8")).toBe("another writer");
   }, 30_000);
+
+  it("puts a new file in the place of the old one, so a crash during a write leaves all programs", async () => {
+    const path = tempFile();
+    const store = new FileProgramStore(path);
+    await store.put(program("a"));
+    const before = readFileSync(path, "utf8");
+    // The second name stays at the old file. A write into that file, whole or in part, shows in it
+    const old = join(dirname(path), "old.json");
+    linkSync(path, old);
+    await store.put(program("b"));
+    expect(readFileSync(old, "utf8")).toBe(before);
+    expect((await store.list("")).map(({ key }) => key)).toEqual(["a", "b"]);
+  });
 
   it("is empty before the first write, and does not write over a file that is not JSON", async () => {
     const path = tempFile();

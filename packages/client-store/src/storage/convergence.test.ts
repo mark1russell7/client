@@ -5,9 +5,13 @@
  * - Each browser reaches the server through its own fault proxy of rigor-proxy, over HTTP. The plan of rigor-chaos cuts
  *   and resets the connections. It also delays, splits and stalls their frames. A cut of the direction `down` loses the
  *   answer of a write that the server took.
- * - The tabs write and delete the same few ids at the same time. Some leaders die in the middle of a push, and a new tab opens.
+ * - The tabs write and delete the same few ids at the same time. Any tab can die at any time, a leader in the middle of a
+ *   push, and a new tab opens.
  * - A second law tells that no write goes without a word: the server had the write, or a hook got it, or its browser
  *   wrote the id again.
+ * - The second law has one exception: a write of a dead tab that no leader promised to keep. The queue store of the
+ *   leader did not hold it at the death of its tab. A tab keeps such a write only in its memory.
+ * - The tests collect each error of the tabs. Only the errors of the faults are permitted.
  *
  * A seed fixes the writes and the plans. The order of the answers is real, so a run can differ from the run before it.
  */
@@ -107,6 +111,13 @@ function whileAlive<S extends object>(tab: FakeTab, target: () => S): S {
 interface Write {
   readonly id: string;
   readonly rev?: string;
+  /** The id of the coordinator of its tab, and the number of its batch */
+  readonly tab: string;
+  readonly seq: number;
+  /** True after the queue store of its leader tab told that it holds the write */
+  stored: boolean;
+  /** True for a write of a dead tab that no leader promised to keep */
+  orphan: boolean;
 }
 
 const conflictOptions = (policy: Policy): Partial<HybridStorageOptions> => ({
@@ -125,6 +136,9 @@ class Device {
   readonly browser = new FakeBrowser();
   readonly writes: Write[] = [];
   readonly told = new Set<string>();
+  readonly errors: unknown[] = [];
+  /** The number of the followers and of the leaders that died */
+  readonly deaths = { follower: 0, leader: 0 };
   tabs: ReturnType<Device["open"]>[] = [];
   /** False after the faults stop: then the calls go to the server with no proxy between them. */
   faults = true;
@@ -168,8 +182,8 @@ class Device {
       channel: tab.channel,
       ...(this.copy === "tab" && { snapshot: true }),
       retry: { delay: ms(5), maxDelay: ms(20) },
-      // The faults make errors of the sync by design
-      onError: () => undefined,
+      // The faults make errors of the sync by design: the test examines each error at the end
+      onError: (error) => void this.errors.push(error),
     });
     return { tab, local, coordinator };
   }
@@ -183,36 +197,61 @@ class Device {
   }
 
   async write(draw: Random, step: number): Promise<void> {
-    const { local } = draw.pick(this.tabs);
+    const { local, coordinator } = draw.pick(this.tabs);
     const id = draw.pick(IDS);
-    if (draw.chance(0.2)) {
-      this.writes.push({ id });
-      await local.delete(id);
-      return;
-    }
-    const rev = `${this.name}${String(step)}`;
-    this.writes.push({ id, rev });
-    await local.set(id, { id, rev });
+    const rev = draw.chance(0.2) ? undefined : `${this.name}${String(step)}`;
+    // The batch of this write is the next batch of its tab
+    const seq = this.browser.sent.filter(({ type, from }) => type === "changes" && from === coordinator.id).length + 1;
+    const write: Write = { id, ...(rev !== undefined && { rev }), tab: coordinator.id, seq, stored: false, orphan: false };
+    this.writes.push(write);
+    if (rev === undefined) await local.delete(id);
+    else await local.set(id, { id, rev });
+    if (!coordinator.isLeader) return;
+    const before = this.writes.filter(({ tab }) => tab === coordinator.id);
+    void coordinator.syncStorage!.whenStored().then(
+      (stored) => {
+        if (stored) for (const each of before) each.stored = true;
+      },
+      () => undefined,
+    );
   }
 
-  /** The leader dies in the middle of a push. Its queue store holds each write of the leader before that. */
-  async killLeader(): Promise<void> {
-    const { leader } = this;
-    if (!leader) return;
-    await pause(5);
-    await leader.coordinator.syncStorage?.whenQueued().catch(() => undefined);
-    void leader.coordinator.syncStorage?.flush().catch(() => undefined);
-    await pause(1);
-    leader.tab.kill();
-    this.tabs = this.tabs.filter((tab) => tab !== leader);
+  /** The highest number of the batches of a tab that a leader promised to keep. */
+  private promised(tab: string): number {
+    return Math.max(0, ...this.browser.sent.filter(({ type, to }) => type === "ack" && to === tab).map(({ seq }) => seq!));
+  }
+
+  /** A tab dies at any point of its work: a leader in the middle of a push, and a follower also before its leader has its writes. */
+  async killTab(draw: Random): Promise<void> {
+    const victim = draw.pick(this.tabs);
+    const { tab, coordinator } = victim;
+    if (coordinator.isLeader) {
+      void coordinator.syncStorage?.flush().catch(() => undefined);
+      await pause(1);
+    }
+    this.deaths[coordinator.isLeader ? "leader" : "follower"]++;
+    const promised = this.promised(coordinator.id);
+    for (const write of this.writes) if (write.tab === coordinator.id) write.orphan = !write.stored && write.seq > promised;
+    tab.kill();
+    this.tabs = this.tabs.filter((each) => each !== victim);
     this.openTab();
   }
 
   /** Each write that no one accounts for: the server did not have it, no hook got it, and its browser did not write the id again. */
   lost(taken: ReadonlySet<string>): Write[] {
-    return this.writes.filter(({ id, rev }, at) => rev !== undefined && !taken.has(rev) && !this.told.has(rev) && !this.writes.slice(at + 1).some((later) => later.id === id));
+    return this.writes.filter(
+      ({ id, rev, orphan }, at) => rev !== undefined && !orphan && !taken.has(rev) && !this.told.has(rev) && !this.writes.slice(at + 1).some((later) => later.id === id),
+    );
+  }
+
+  /** The ids whose last write of this browser is a write that no leader promised to keep. A shared local copy still has its value. */
+  orphans(): string[] {
+    return IDS.filter((id) => this.writes.findLast((write) => write.id === id)?.orphan === true);
   }
 }
+
+/** The errors that the faults make: the connection, and the time limit of a call. */
+const isFault = (error: unknown): boolean => error instanceof Error && /fetch failed|timed out|terminated|socket|ECONN|other side closed/i.test(`${error.message} ${String((error.cause as Error | undefined)?.message)}`);
 
 const recordsOf = async (storage: { getAll(): Promise<Item[]> }): Promise<Item[]> => (await storage.getAll()).sort((a, b) => (a.id < b.id ? -1 : 1));
 
@@ -237,6 +276,7 @@ async function openDevice(name: string, copy: Copy, policy: Policy, port: number
 }
 
 describe.each<Copy>(["shared", "tab"])("the convergence law with the local copy %s", (copy) => {
+  const deaths = { follower: 0, leader: 0 };
   describe.each<Policy>(["remote", "local", "merge"])("and the conflict policy %s", (policy) => {
     it.each([1, 2, 3])("each tab and the server hold the same records after the faults of the seed %i", async (seed) => {
       const server = await openServer();
@@ -251,7 +291,7 @@ describe.each<Copy>(["shared", "tab"])("the convergence law with the local copy 
         if (action === 0) await device.write(draw, step);
         // No wait: the next writes come while the sync runs. The faults make some syncs fail.
         else if (action === 1) syncs.push(Promise.resolve(device.leader?.coordinator.syncStorage?.sync()).catch(() => undefined));
-        else await device.killLeader();
+        else await device.killTab(draw);
         await pause(draw.int(0, 8));
       }
       // The faults did their work, or the law tells nothing
@@ -271,11 +311,23 @@ describe.each<Copy>(["shared", "tab"])("the convergence law with the local copy 
       await pause(30);
 
       const expected = await recordsOf(server.data);
-      const seen = await Promise.all(devices.flatMap((device) => device.tabs.map(async ({ local }, tab) => ({ tab: `${device.name}${String(tab)}`, records: await recordsOf(local) }))));
-      expect(seen).toEqual(seen.map(({ tab }) => ({ tab, records: expected })));
+      for (const device of devices) {
+        // The other ids hold the law in full
+        const orphans = new Set(device.orphans());
+        const kept = (records: Item[]): Item[] => records.filter(({ id }) => !orphans.has(id));
+        const seen = await Promise.all(device.tabs.map(async ({ local }, tab) => ({ tab: `${device.name}${String(tab)}`, records: kept(await recordsOf(local)) })));
+        expect(seen).toEqual(seen.map(({ tab }) => ({ tab, records: kept(expected) })));
+      }
+      expect(devices.flatMap((device) => device.errors).filter((error) => !isFault(error))).toEqual([]);
       expect(devices.map((device) => device.leader!.coordinator.syncStorage!.getPendingOpsCount())).toEqual([0, 0]);
       expect(devices.flatMap((device) => device.lost(server.taken))).toEqual([]);
       for (const device of devices) for (const { coordinator } of device.tabs) await coordinator.close();
+      for (const device of devices) for (const role of ["follower", "leader"] as const) deaths[role] += device.deaths[role];
     }, 30_000);
+  });
+
+  it("followers and leaders died in the plans, or the laws tell nothing about a dead tab", () => {
+    expect(deaths.follower).toBeGreaterThan(0);
+    expect(deaths.leader).toBeGreaterThan(0);
   });
 });

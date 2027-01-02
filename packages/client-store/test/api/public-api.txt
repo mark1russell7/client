@@ -522,11 +522,12 @@ export declare class HybridStorage<T> implements CollectionStorage<T> {
     delete(id: string, options?: StorageItemWriteOptions): Promise<boolean>;
     clear(options?: StorageWriteOptions): Promise<void>;
     setBatch(written: Array<[string, T]>, options?: StorageBatchWriteOptions): Promise<void>;
-    deleteBatch(ids: string[], options?: StorageWriteOptions): Promise<number>;
+    deleteBatch(listed: string[], options?: StorageWriteOptions): Promise<number>;
     syncFromRemote(): Promise<void>;
     syncToRemote(): Promise<void>;
     flush(): Promise<void>;
     whenQueued(): Promise<void>;
+    whenStored(): Promise<boolean>;
     sync(): Promise<void>;
     close(): Promise<void>;
     getMetadata(): Promise<StorageMetadata>;

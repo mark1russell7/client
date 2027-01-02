@@ -79,6 +79,27 @@ class GatedQueueStore extends MemoryQueueStore {
   }
 }
 
+/** A queue store in memory whose writes wait for the test, or fail. */
+class HeldQueueStore extends MemoryQueueStore {
+  /** The writes that wait, in their order */
+  readonly waiting: Array<{ readonly land: () => void; readonly fail: (error: unknown) => void }> = [];
+  held = true;
+
+  private pass(): Promise<void> {
+    return this.held ? new Promise((land, fail) => this.waiting.push({ land, fail })) : Promise.resolve();
+  }
+
+  override async append(op: QueuedOperation): Promise<void> {
+    await this.pass();
+    return super.append(op);
+  }
+
+  override async replace(ops: QueuedOperation[]): Promise<void> {
+    await this.pass();
+    return super.replace(ops);
+  }
+}
+
 /** A queue store in memory whose first loads fail. */
 class FlakyQueueStore extends MemoryQueueStore {
   private failures: number;
@@ -254,6 +275,39 @@ describe("TabCoordinator: the election (CLI-25)", () => {
     expect(c.errors).toEqual([]);
     await b.coordinator.close();
     await c.coordinator.close();
+  });
+
+  it("the leader acknowledges a batch only when its queue store holds it", async () => {
+    const browser = new FakeBrowser();
+    const remote = remoteOf();
+    const queueStore = new HeldQueueStore();
+    const a = openTab(browser, remote, "A", { copy: "shared", queueStore });
+    const b = openTab(browser, remote, "B", { copy: "shared", queueStore });
+    await leaderReady(browser, a, 1);
+    const acks = (): unknown[] => browser.sent.filter((message) => message.type === "ack").map(({ seq }) => seq);
+
+    // The write of the store waits: no acknowledgement
+    await b.local.set("x", { n: 1 });
+    await vi.waitFor(() => expect(queueStore.waiting).toHaveLength(1));
+    await settle();
+    expect(acks()).toEqual([]);
+    queueStore.waiting.shift()!.land();
+    await vi.waitFor(() => expect(acks()).toEqual([1]));
+
+    // The store refuses the next write: no acknowledgement, also after its end
+    await b.local.set("y", { n: 2 });
+    await vi.waitFor(() => expect(queueStore.waiting).toHaveLength(1));
+    queueStore.waiting.shift()!.fail(new Error("the disk is full"));
+    await settle();
+    expect(acks()).toEqual([1]);
+
+    // The next write gives the store the whole queue, so its acknowledgement holds for both batches
+    queueStore.held = false;
+    await b.local.set("z", { n: 3 });
+    await vi.waitFor(() => expect(acks()).toEqual([1, 3]));
+    expect((await queueStore.load()).map(({ data }) => (data as { id: string }).id)).toEqual(["x", "y", "z"]);
+    await b.coordinator.close();
+    await a.coordinator.close();
   });
 
   it("a follower that becomes the leader captures its own batches that no leader acknowledged", async () => {

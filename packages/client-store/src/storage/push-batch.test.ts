@@ -39,7 +39,7 @@ class RecordingRemote extends InMemoryStorage<Item> {
     return super.set(id, value, options);
   }
   override async delete(id: string, options?: StorageItemWriteOptions) {
-    await this.record({ method: "delete", ids: [id] });
+    await this.record({ method: "delete", ids: [id], ...(options?.expectedVersion !== undefined && { expected: [[id, options.expectedVersion]] }) });
     return super.delete(id, options);
   }
   override async setBatch(items: Array<[string, Item]>, options?: StorageBatchWriteOptions) {
@@ -204,8 +204,8 @@ describe("the merged send of the queue (CLI-121)", () => {
     await hybrid.delete("b");
     await hybrid.flush();
     expect(remote.calls).toEqual([
-      { method: "delete", ids: ["a"] },
-      { method: "delete", ids: ["b"] },
+      { method: "delete", ids: ["a"], expected: [["a", "1"]] },
+      { method: "delete", ids: ["b"], expected: [["b", "1"]] },
     ]);
     await hybrid.close();
   });

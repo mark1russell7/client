@@ -284,6 +284,7 @@ await users.setMode("write-through"); // The switch sends the queue, then syncs 
 - The option `onRefused` gets each refusal: the write, its ids, the error, and `restored`. An error of the hook does not stop the push.
 - The option `onDropped` gets each queued write that leaves the queue with no send that the remote took. The causes are a conflict that the policy `remote` decides, a delete of the remote, and a refusal. It gets one call for each id, with the value of the queued write, the reason and the sync. `getMetadata()` gives the count as `stats.dropped`.
 - The hook can write the value again. The sync waits for the hook, and an error of the hook does not stop the sync. After a crash, the hook can get a write again.
+- The hook can start a sync or change the mode. The sync that waits for the hook then goes on without it.
 - The option `queueStore` keeps the queue. The storage writes each change to the store before the write ends.
 - A new storage with the same store loads the queue, shows its writes, and sends them.
 - `MemoryQueueStore` is the default. `FileQueueStore` keeps the queue in a JSON Lines file, for Node.
@@ -642,9 +643,15 @@ users.getStatus(); // The last status, in each tab
 
 - `role` is `follower`, `leader`, `single` or `closed`. `onRole()` tells each change.
 - The options `locks` and `channel` take a lock manager and a channel factory, for example the ones of a test. `null` sets the single mode.
-- `HybridStorage.whenQueued()` resolves when the queue store holds the queue. The leader acknowledges the batches of the followers after it.
+- `HybridStorage.whenQueued()` resolves when the writes of the queue to its store ended, also after a failed write.
+- `HybridStorage.whenStored()` resolves with `true` when the queue store holds each write before the call. After a failed write, it resolves with `false`.
+- The leader acknowledges a batch only after `whenStored()` gives `true`. Without it, the follower keeps the batch.
 
-A test holds the law of convergence. Two devices with three tabs each write through proxies that cut, reset, delay and stall their connections. Leaders stop during a push. After the faults stop, each tab and the server hold the same records. Each write reached the server, or `onDropped` got it, or a later write of the device replaced it.
+A test holds the law of convergence. Two devices with three tabs each write through proxies that cut, reset, delay and stall their connections. Leaders stop during a push, and followers stop at any time. After the faults stop, each tab and the server hold the same records. Each write reached the server, or `onDropped` got it, or a later write of the device replaced it. One exception is a write of a closed tab that no leader acknowledged.
+
+A second test holds the same two laws for parallel calls. Two `HybridStorage` clients of one server start writes, batches, clears, pushes and pulls with no wait. The answers of the server come in each order, and an outage loses some of them.
+
+The test has one limit. Two writes of one id at the same time in `write-through` mode can reach the server in the other order. Wait for the first write before the second one.
 
 Many collections in one group (roadmap CLI-64):
 

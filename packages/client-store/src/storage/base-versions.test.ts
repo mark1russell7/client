@@ -252,6 +252,49 @@ describe("the base of a write that did not see a remote change stays", () => {
   });
 });
 
+describe("an older write never replaces a newer write", () => {
+  it("the undo of a refused write keeps a newer write that the remote took", async () => {
+    const remote = new Remote();
+    await remote.other("a", item(1, "r1"));
+    const hybrid = new HybridStorage<Item>(remote, { ...quiet, mode: "write-through" });
+    await hybrid.syncFromRemote();
+    const atSend = remote.sends.hold();
+    const older = hybrid.set("a", item(2, "L2"));
+    await atSend;
+    await hybrid.set("a", item(3, "L3"));
+    remote.refuse = true;
+    remote.sends.release();
+    await expect(older).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await hybrid.get("a")).toEqual(item(3, "L3"));
+    expect(await remote.get("a")).toEqual(item(3, "L3"));
+    await hybrid.close();
+  });
+
+  it("after a restart, a sent operation that the queue store could not remove does not replace a direct write", async () => {
+    const remote = new Remote();
+    const queueStore = new MemoryQueueStore();
+    const options = { ...quiet, mode: "write-through" as const, queueStore };
+    const first = new HybridStorage<Item>(remote, options);
+    remote.down = true;
+    await expect(first.set("a", item(2, "L2"))).rejects.toBeInstanceOf(PendingWriteError);
+    remote.down = false;
+    // The store cannot remove the sent operation one time
+    const clear = queueStore.clear.bind(queueStore);
+    let failures = 1;
+    queueStore.clear = () => (failures-- > 0 ? Promise.reject(new Error("the disk is full")) : clear());
+    await first.flush().catch(() => undefined);
+    expect(await remote.get("a")).toEqual(item(2, "L2"));
+    expect(await queueStore.load()).toHaveLength(1);
+    await first.set("a", item(3, "L3"));
+    // The process stops without a close, and the next process sends the queue that the store holds
+    const second = new HybridStorage<Item>(remote, options);
+    await second.flush();
+    expect(await remote.get("a")).toEqual(item(3, "L3"));
+    await second.close();
+    await first.close();
+  });
+});
+
 describe("the state after a restart and a switch", () => {
   it("a queued write does not make the storage trust the cursor of an emptied local copy", async () => {
     const remote = new Remote();
