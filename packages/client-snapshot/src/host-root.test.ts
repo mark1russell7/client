@@ -243,7 +243,8 @@ describe("the calls of the snapshot procedures", () => {
     return text.includes("listAllObjects(") ? text + read("s3-lookup.ts") : text;
   }
 
-  it("name each procedure that the source of a snapshot procedure calls, and no other", () => {
+  // The mutation tests change the text of the sources that this test reads
+  it.skipIf(process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("name each procedure that the source of a snapshot procedure calls, and no other", () => {
     for (const procedure of snapshotModule.procedures) {
       const name = procedure.path[1]!;
       const paths = [...sourceOf(name).matchAll(/\[("(?:s3|git)"(?:,\s*"[A-Za-z]+")+)\]/g)];

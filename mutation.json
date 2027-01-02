@@ -1,71 +1,89 @@
 {
   "costs": "mutation-costs.json",
-  "targetMinutes": 90,
-  "planPerClock": 7,
+  "targetMinutes": 30,
+  "planPerClock": 1,
   "packages": {
     "compiler": {
       "dir": "packages/compiler",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/bin/**"],
-      "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}" },
-      "gate": 69,
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/bin/**"
+      ],
+      "stryker": {
+        "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}"
+      },
+      "gate": 72,
       "gateOver": "package",
       "cuts": {
-        "generate": { "files": ["src/exports/generate.ts"], "count": 2 }
-      },
-      "parts": {
-        "wraps": ["src/exports/!(generate).ts", "src/wraps*.ts"],
-        "codegen": [
-          "src/api.ts",
-          "src/api-effects.ts",
-          "src/codegen-closure.ts",
-          "src/codegen-text.ts",
-          "src/diagnostics.ts",
-          "src/explain.ts",
-          "src/generate.ts",
-          "src/mermaid.ts",
-          "src/names.ts",
-          "src/openrpc.ts",
-          "src/print.ts",
-          "src/typescript-sdk.ts"
-        ],
-        "core": [
-          "src/checks.ts",
-          "src/effects.ts",
-          "src/facts.ts",
-          "src/fold.ts",
-          "src/interceptor.ts",
-          "src/ir.ts",
-          "src/module.ts",
-          "src/normalize.ts",
-          "src/program.ts",
-          "src/refs.ts",
-          "src/runtime.ts",
-          "src/schema.ts",
-          "src/scopes.ts",
-          "src/types.ts",
-          "src/procedures/**/*.ts"
-        ]
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 13
+        }
       }
     },
     "compiler-rules": {
       "dir": "packages/compiler",
-      "mutate": ["src/exports/arguments.ts", "src/exports/typed-arrays.ts"],
-      "stryker": { "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}", "vitest": { "related": false } },
-      "gate": 85
+      "mutate": [
+        "src/exports/arguments.ts",
+        "src/exports/typed-arrays.ts"
+      ],
+      "stryker": {
+        "disableTypeChecks": "src/**/*.{ts,mts,cts,js,mjs,cjs}",
+        "vitest": {
+          "related": false
+        }
+      },
+      "gate": 89.3
     },
     "cli-kit": {
       "dir": "packages/cli-kit",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 47
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "gate": 49.3
     },
     "shell": {
       "dir": "packages/client-shell",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 63
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "notRead": {
+        "src/command/host-signal.test.ts": "it starts the source in a new process, so it finds no mutant"
+      },
+      "gate": 68.8,
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 9
+        }
+      }
     },
     "datastore": {
       "dir": "packages/datastore",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/catalog/index.ts", "!src/contract/index.ts", "!src/move/index.ts", "!src/testing/index.ts", "!src/register.ts"],
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/catalog/index.ts",
+        "!src/contract/index.ts",
+        "!src/move/index.ts",
+        "!src/testing/index.ts",
+        "!src/register.ts"
+      ],
       "notRead": {
         "src/adapter-size.test.ts": "it reads the text of the sources and loads none of them, so it finds no mutant",
         "src/contract/faults.server.test.ts": "each test needs a real server, and the lane starts none",
@@ -76,135 +94,1470 @@
         "src/mongo/mongo.search.test.ts": "each test needs a real MongoDB, and the lane starts none",
         "src/mysql/faults.server.test.ts": "each test needs a real MySQL, and the lane starts none",
         "src/mysql/mysql.contract.test.ts": "each test needs a real MySQL, and the lane starts none",
+        "src/page-entries.test.ts": "it reads the size and the imports of a bundle, so it finds no mutant",
         "src/postgres/faults.server.test.ts": "each test needs a real Postgres, and the lane starts none",
         "src/postgres/postgres.contract.test.ts": "each test needs a real Postgres, and the lane starts none",
-        "src/redis/redis.contract.test.ts": "each test needs a real Redis, and the lane starts none"
+        "src/redis/redis.contract.test.ts": "each test needs a real Redis, and the lane starts none",
+        "src/sql/size.test.ts": "it reads the text of the sources and loads none of them, so it finds no mutant"
       },
-      "stryker": { "ignoreStatic": true },
+      "stryker": {
+        "ignoreStatic": true
+      },
       "gate": 80,
       "gateOver": "package",
       "cuts": {
-        "contract": { "files": ["src/contract/[a-c]*.ts", "src/contract/d!(atastore).ts", "src/contract/[e-g]*.ts"], "count": 3 },
-        "dialects": { "files": ["src/sql/features/**/*.ts", "src/sql/native/**/*.ts", "src/duckdb/**/*.ts", "src/migrate/**/*.ts", "src/mysql/**/*.ts", "src/native/**/*.ts", "src/postgres/**/*.ts", "src/sqlite/**/*.ts"], "count": 2 },
-        "catalog": { "files": ["src/catalog/**/*.ts", "src/data/**/*.ts", "src/import/**/*.ts", "src/move/**/*.ts"], "count": 5 },
-        "documents": { "files": ["src/document/**/*.ts", "src/graph/**/*.ts", "src/graphql/**/*.ts", "src/graphql-face/**/*.ts"], "count": 2 }
+        "all": {
+          "files": [
+            "src/*.ts",
+            "src/!(contract|testing|catalog|document)/**/*.ts",
+            "src/contract/!(datastore).ts",
+            "src/contract/*/**/*.ts",
+            "src/testing/!(contract|define-proofs|shape-proofs|document-proofs).ts",
+            "src/testing/*/**/*.ts",
+            "src/catalog/!(shape-refs).ts",
+            "src/catalog/*/**/*.ts",
+            "src/document/!(form).ts",
+            "src/document/*/**/*.ts"
+          ],
+          "count": 44
+        }
       },
       "parts": {
-        "core": ["src/*.ts"],
-        "open-reads": ["src/contract/datastore.ts:1-343"],
-        "open-writes": ["src/contract/datastore.ts:344-390"],
-        "open-tables": ["src/contract/datastore.ts:391-580"],
-        "open-queries": ["src/contract/datastore.ts:581-818"],
-        "open-changes": ["src/contract/datastore.ts:819-9999"],
-        "query": ["src/contract/[h-q]*.ts"],
-        "rows": ["src/contract/[r-z]*.ts", "src/contract/live/**/*.ts", "src/live/**/*.ts"],
-        "suite": ["src/testing/contract.ts"],
-        "proofs": ["src/testing/d*.ts", "src/definition-text/**/*.ts"],
-        "shapes": ["src/testing/[e-z]*.ts"],
-        "sql": ["src/sql/[a-q]*.ts"],
-        "tables": ["src/sql/[r-z]*.ts"],
-        "pages": ["src/access/**/*.ts", "src/define/**/*.ts", "src/entries/**/*.ts", "src/faults/**/*.ts", "src/frames/**/*.ts", "src/query-text/**/*.ts", "src/time/**/*.ts"],
-        "stores": ["src/blob/**/*.ts", "src/etcd/**/*.ts", "src/eventlog/**/*.ts", "src/events/**/*.ts", "src/file-cell/**/*.ts", "src/folder/**/*.ts", "src/key/**/*.ts", "src/memory/**/*.ts", "src/mongo/**/*.ts", "src/redis/**/*.ts", "src/s3/**/*.ts", "src/series/**/*.ts", "src/source/**/*.ts"]
+        "open-1": [
+          "src/contract/datastore.ts:1-323"
+        ],
+        "open-2": [
+          "src/contract/datastore.ts:324-352"
+        ],
+        "open-3": [
+          "src/contract/datastore.ts:353-361"
+        ],
+        "open-4": [
+          "src/contract/datastore.ts:362-402"
+        ],
+        "open-5": [
+          "src/contract/datastore.ts:403-435"
+        ],
+        "open-6": [
+          "src/contract/datastore.ts:436-448"
+        ],
+        "open-7": [
+          "src/contract/datastore.ts:449-540"
+        ],
+        "open-8": [
+          "src/contract/datastore.ts:541-692"
+        ],
+        "open-9": [
+          "src/contract/datastore.ts:693-828"
+        ],
+        "open-10": [
+          "src/contract/datastore.ts:829-9999"
+        ],
+        "suite-1": [
+          "src/testing/contract.ts:1-262"
+        ],
+        "suite-2": [
+          "src/testing/contract.ts:263-335"
+        ],
+        "suite-3": [
+          "src/testing/contract.ts:336-9999"
+        ],
+        "define-proofs": [
+          "src/testing/define-proofs.ts"
+        ],
+        "shape-proofs-1": [
+          "src/testing/shape-proofs.ts:1-153"
+        ],
+        "shape-proofs-2": [
+          "src/testing/shape-proofs.ts:154-9999"
+        ],
+        "shape-refs-1": [
+          "src/catalog/shape-refs.ts:1-37"
+        ],
+        "shape-refs-2": [
+          "src/catalog/shape-refs.ts:38-9999"
+        ],
+        "document-proofs": [
+          "src/testing/document-proofs.ts"
+        ],
+        "document-form-1": [
+          "src/document/form.ts:1-160"
+        ],
+        "document-form-2": [
+          "src/document/form.ts:161-9999"
+        ]
       }
     },
     "apps": {
       "dir": "packages/apps",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 77
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "notRead": {
+        "src/engine/second-host.test.ts": "it starts its bundle in a new process, so it finds no mutant"
+      },
+      "gate": 80,
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 6
+        }
+      }
     },
     "access": {
       "dir": "packages/access",
-      "mutate": ["src/app-rights.ts"],
+      "mutate": [
+        "src/app-rights.ts"
+      ],
       "notRead": {
         "src/access.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/collection.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/people.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/procedures.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
-        "src/rights.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/changes.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/decisions.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/workspaces/flow.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/joins.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/pipeline.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/records.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
         "src/workspaces/roles.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
-        "src/workspaces/workspaces.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests"
+        "src/workspaces/workspaces.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/rights.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests",
+        "src/read-rules.test.ts": "the lane mutates only src/app-rights.ts, and app-rights.test.ts holds its tests"
       },
-      "gate": 91
+      "gate": 94.8
+    },
+    "access-rest": {
+      "dir": "packages/access",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/app-rights.ts"
+      ],
+      "notRead": {
+        "src/app-rights.test.ts": "it loads only src/app-rights.ts, and the lane access mutates that file"
+      }
     },
     "pages": {
       "dir": "packages/pages",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 70
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "gate": 76.3,
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
+      }
     },
     "people": {
       "dir": "packages/people",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/projects/index.ts", "!src/workspaces/index.ts"],
-      "gate": 76
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/projects/index.ts",
+        "!src/workspaces/index.ts"
+      ],
+      "gate": 79.5,
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 3
+        }
+      }
     },
     "comments": {
       "dir": "packages/comments",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 81
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "gate": 84
     },
     "workflow": {
       "dir": "packages/workflow",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "gate": 68
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "gate": 72.1
     },
     "netdiag": {
       "dir": "packages/netdiag",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts", "!src/manifests/**"],
-      "gate": 71
-    },
-    "sink": {
-      "dir": "packages/sink",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts"],
-      "stryker": { "ignoreStatic": true },
-      "gate": 87
-    },
-    "optional-read": {
-      "dir": "packages/optional-read",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts", "!src/register.ts", "!src/manifest.ts"],
-      "gate": 97
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ],
+      "gate": 74.1
     },
     "copilot": {
       "dir": "packages/copilot",
-      "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/index.ts"],
-      "gate": 66,
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "gate": 71.4,
       "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 8
+        }
+      }
+    },
+    "sink": {
+      "dir": "packages/sink",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gate": 90.1,
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
+      }
+    },
+    "optional-read": {
+      "dir": "packages/optional-read",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ],
+      "gate": 100
+    },
+    "store": {
+      "dir": "packages/client-store",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 10
+        }
+      }
+    },
+    "mongo": {
+      "dir": "packages/client-mongo",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "notRead": {
+        "bench/gate-records.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/gate-spread.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/gate-verdict.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/partition-awake.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/partition-job.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/partition-limits.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/partition-pairs.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/partition-power.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/read-objective.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/site-results.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/slow-cases.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/tenant-cases.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/tenant-copies.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/tenant-form-copies.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/tenant-jobs.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/tenant-reading.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/tenant-server.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/tenant-spread.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "test/contract-it.test.ts": "it tests a tool of the tests, and it loads no source of the package",
+        "test/repeat-gate.test.ts": "it tests a tool of the tests, and it loads no source of the package",
+        "test/slowest-cases.test.ts": "it tests a tool of the tests, and it loads no source of the package",
+        "test/storage-tests.test.ts": "it tests a tool of the tests, and it loads no source of the package"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
+      }
+    },
+    "git": {
+      "dir": "packages/client-git",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "notRead": {
+        "src/test-environment.git.test.ts": "it tests the git environment of the tests, and it loads no source of the package"
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
+      }
+    },
+    "eventlog": {
+      "dir": "packages/eventlog",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "vitestConfig": "vitest.mutation.config.ts",
+      "notRead": {
+        "bench/lag-verdict.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "src/fault-proxy-close.test.ts": "it tests the fault proxy of the tests, and it loads no source of the package",
+        "src/matrix.test.ts": "one of its tests takes more than a minute for each mutant, and the job of the tests holds it"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/!(log).ts",
+            "src/*/**/*.ts"
+          ],
+          "count": 12
+        }
+      },
       "parts": {
-        "talk": [
-          "src/actions.ts",
-          "src/context.ts",
-          "src/copilot.ts",
-          "src/drafts.ts",
-          "src/errors.ts",
-          "src/memory.ts",
-          "src/session-telemetry.ts",
-          "src/stages.ts",
-          "src/stream.ts",
-          "src/talk.ts",
-          "src/telemetry.ts",
-          "src/tool.ts",
-          "src/turn.ts"
+        "log-1": [
+          "src/log.ts:1-242"
         ],
-        "run": [
-          "src/broker.ts",
-          "src/claude.ts",
-          "src/file-limits.ts",
-          "src/files.ts",
-          "src/host.ts",
-          "src/keeper.ts",
-          "src/prestart.ts",
-          "src/procedure-tools.ts",
-          "src/procedures.ts",
-          "src/run-procedures.ts",
-          "src/run-telemetry.ts",
-          "src/run.ts",
-          "src/scope.ts",
-          "src/session-store.ts",
-          "src/session.ts",
-          "src/testing.ts"
+        "log-2": [
+          "src/log.ts:243-327"
+        ],
+        "log-3": [
+          "src/log.ts:328-9999"
         ]
+      }
+    },
+    "gh": {
+      "dir": "packages/gh",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "notRead": {
+        "src/rest-exit.test.ts": "it starts its module in a new process, so it finds no mutant"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
+      }
+    },
+    "geo": {
+      "dir": "packages/geo",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "media": {
+      "dir": "packages/media",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "notify": {
+      "dir": "packages/notify",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "llm": {
+      "dir": "packages/llm",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "mcp-server": {
+      "dir": "packages/client-mcp",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "notRead": {
+        "scripts/bundle.test.ts": "it tests the script that builds the bundle, and it loads no source of the package"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "fs": {
+      "dir": "packages/client-fs",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "lib": {
+      "dir": "packages/client-lib",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "collections": {
+      "dir": "packages/client-collections",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "browser": {
+      "dir": "packages/browser",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
+      }
+    },
+    "peer": {
+      "dir": "packages/client-server",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true,
+        "vitest": {
+          "pool": "forks"
+        }
+      }
+    },
+    "mark": {
+      "dir": "packages/mark",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "vitestConfig": "vitest.mutation.config.ts",
+      "notRead": {
+        "e2e/cli.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "e2e/cold.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "e2e/commands.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "e2e/exit.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "e2e/hosts.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "e2e/lazy.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "e2e/scaffold.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "src/scaffold.test.ts": "it compiles a new package and imports that one, so it finds no mutant",
+        "src/lazy.test.ts": "it needs the built manifest of the same sources, and a mutant changes the sources",
+        "src/manifest.test.ts": "it needs the built manifest of the same sources, and a mutant changes the sources"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "strategy-search": {
+      "dir": "packages/strategy-search",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ]
+    },
+    "http": {
+      "dir": "packages/http",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "sqlite": {
+      "dir": "packages/client-sqlite",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "docker": {
+      "dir": "packages/client-docker",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "notRead": {
+        "__tests__/docker.integration.test.ts": "it needs a Docker daemon, and the lane starts none"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "json": {
+      "dir": "packages/json",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "server": {
+      "dir": "packages/server",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "notRead": {
+        "e2e/auto-warm.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "e2e/lifecycle.e2e.test.ts": "it starts the built hosts, and only the job of the end-to-end tests starts it",
+        "src/cli.test.ts": "it starts the built package, so it finds no mutant"
+      },
+      "stryker": {
+        "ignoreStatic": true,
+        "vitest": {
+          "pool": "forks"
+        }
+      }
+    },
+    "splay": {
+      "dir": "packages/client-splay",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "claude-cli": {
+      "dir": "packages/claude-cli",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "s3": {
+      "dir": "packages/client-s3",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "npm": {
+      "dir": "packages/npm",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "archive": {
+      "dir": "packages/archive",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "snapshot": {
+      "dir": "packages/client-snapshot",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "schedule": {
+      "dir": "packages/schedule",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "rtc": {
+      "dir": "packages/rtc",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "cue": {
+      "dir": "packages/client-cue",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "pnpm": {
+      "dir": "packages/client-pnpm",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "ocr": {
+      "dir": "packages/ocr",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "ics": {
+      "dir": "packages/ics",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "procedure": {
+      "dir": "packages/client-procedure",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "kube": {
+      "dir": "packages/kube",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "node": {
+      "dir": "packages/client-node",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "better-auth": {
+      "dir": "packages/better-auth",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "signaldb": {
+      "dir": "packages/signaldb",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "powershell": {
+      "dir": "packages/powershell",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "vitest": {
+      "dir": "packages/client-vitest",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "mcp-dev-tools": {
+      "dir": "packages/impl-mcp-dev",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "notRead": {
+        "src/assistant-tools.test.ts": "it starts the built server, so it finds no mutant",
+        "src/calls.test.ts": "it starts the built server, so it finds no mutant",
+        "src/listing-cost.test.ts": "it starts the built server, so it finds no mutant",
+        "src/schemas.test.ts": "it starts the built server, so it finds no mutant",
+        "src/stdin.test.ts": "it starts the built server, so it finds no mutant",
+        "src/structured.test.ts": "it starts the built server, so it finds no mutant",
+        "src/tools.test.ts": "it starts the built server, so it finds no mutant",
+        "src/workflow-parity.test.ts": "it starts the built server, so it finds no mutant"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "mail": {
+      "dir": "packages/mail",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "text": {
+      "dir": "packages/text",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "ios-backup": {
+      "dir": "packages/ios-backup",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "speech": {
+      "dir": "packages/speech",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "linux-net": {
+      "dir": "packages/linux-net",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "schtasks": {
+      "dir": "packages/schtasks",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "mcp": {
+      "dir": "packages/mcp",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "crawler": {
+      "dir": "packages/crawler",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "ffmpeg": {
+      "dir": "packages/ffmpeg",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "room-view": {
+      "dir": "packages/room-view",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "dag": {
+      "dir": "packages/client-dag",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "systems": {
+      "dir": "packages/systems",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "vite": {
+      "dir": "packages/client-vite",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "etcdctl": {
+      "dir": "packages/etcdctl",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "env": {
+      "dir": "packages/env",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "privacy-scan": {
+      "dir": "packages/privacy-scan",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "market-sources": {
+      "dir": "packages/market-sources",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ]
+    },
+    "systemctl": {
+      "dir": "packages/systemctl",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "weather": {
+      "dir": "packages/weather",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "restic": {
+      "dir": "packages/restic",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "pdf": {
+      "dir": "packages/pdf",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "ps": {
+      "dir": "packages/ps",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "vex": {
+      "dir": "packages/vex",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "exif": {
+      "dir": "packages/exif",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ],
+      "stryker": {
+        "ignoreStatic": true
+      }
+    },
+    "bundle-mcp": {
+      "dir": "packages/bundle-mcp",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "coeval": {
+      "dir": "packages/coeval",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "highways": {
+      "dir": "packages/highways",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ]
+    },
+    "service": {
+      "dir": "packages/service",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "tailscale": {
+      "dir": "packages/tailscale",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "electrical": {
+      "dir": "packages/electrical",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "typeset": {
+      "dir": "packages/typeset",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "ireko": {
+      "dir": "packages/ireko",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "cli-run": {
+      "dir": "packages/client-cli",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "vex-compiler": {
+      "dir": "packages/vex-compiler",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ]
+    },
+    "render-dsl": {
+      "dir": "packages/render-dsl",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ]
+    },
+    "layout-contract": {
+      "dir": "packages/layout-contract",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "testkit": {
+      "dir": "packages/testkit",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "packing": {
+      "dir": "packages/packing",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts"
+      ]
+    },
+    "quantity": {
+      "dir": "packages/quantity",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "files": {
+      "dir": "packages/files",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts",
+        "!src/manifest.ts",
+        "!src/manifests/**"
+      ]
+    },
+    "structures": {
+      "dir": "packages/structures",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "client-rest": {
+      "dir": "packages/client",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/procedures/ref.ts",
+        "!src/procedures/capability.ts",
+        "!src/procedures/policy.ts",
+        "!src/client/middleware/retry.ts",
+        "!src/client/middleware/timeout.ts",
+        "!src/client/middleware/circuit-breaker.ts",
+        "!src/client/middleware/cache.ts",
+        "!src/client/middleware/rate-limit.ts",
+        "!src/client/middleware/items.ts",
+        "!src/client/deadline.ts"
+      ],
+      "notRead": {
+        "bench/block-steps-read.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/call-work.test.ts": "it starts the source in a new process, so it finds no mutant",
+        "bench/chain-step-heap.test.ts": "it counts the bytes of the source in a new process, and the mutation tool adds bytes",
+        "bench/fan-out-budget.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/fan-out-gc.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/fan-out-growth.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "bench/http-heap.test.ts": "it tests the tools of the benchmarks, and it loads no source of the package",
+        "src/client/faults-random.test.ts": "it tests a tool of the tests, and it loads no source of the package",
+        "src/failure-limit.test.ts": "it tests a tool of the tests, and it loads no source of the package",
+        "src/entry-declarations.test.ts": "it reads the built declarations, so it finds no mutant",
+        "src/procedures/register-augmentation.test.ts": "it compiles a file against the built package, so it finds no mutant",
+        "src/startup.test.ts": "it bundles the source as text and starts none of it, so it finds no mutant"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 8
+        }
+      }
+    },
+    "playground": {
+      "dir": "packages/client-playground",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts"
+      ]
+    },
+    "bundle-assistant": {
+      "dir": "packages/bundle-assistant",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "bundle-dev": {
+      "dir": "packages/bundle-dev",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/index.ts",
+        "!src/register.ts"
+      ]
+    },
+    "site": {
+      "dir": "packages/site",
+      "mutate": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts",
+        "!src/**/*.d.ts",
+        "!src/data/generated/**"
+      ],
+      "vitestConfig": "vitest.mutation.config.ts",
+      "notRead": {
+        "e2e/cookie-session.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/docs.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/seo.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/smoke.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "e2e/upload-resume.spec.ts": "Playwright starts it in a browser, and only the job of the site starts it",
+        "src/build-time/docs-data.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/build-time/measured-record.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/build-time/measured.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/lib/kpi-data.test.ts": "it tests a script of the build, and it loads no source of the lane",
+        "src/lib/status.test.ts": "it tests a script of the build, and it loads no source of the lane"
+      },
+      "stryker": {
+        "ignoreStatic": true
+      },
+      "gateOver": "package",
+      "cuts": {
+        "all": {
+          "files": [
+            "src/**/*.ts"
+          ],
+          "count": 2
+        }
       }
     }
   }

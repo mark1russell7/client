@@ -7,6 +7,7 @@
 import type { DocPage } from "./docs";
 
 /** The module of each page, by its file: "./generated/docs/packages--client-git.js". */
+// Stryker disable next-line StringLiteral: Vite reads the pattern as text when it builds, so a mutant of it cannot start
 const modules = import.meta.glob<{ default: unknown }>("./generated/docs/*.js");
 
 /** The file name of the module of a page: "packages/client-git" gives "packages--client-git". */
