@@ -17,6 +17,7 @@
 import { readObjects } from "./objects.js";
 import { gitArg } from "./procedures/git/args.js";
 import { git, GitError, type GitContext } from "./procedures/git/run.js";
+import { STABLE_CONFIG, STABLE_DIFF, STABLE_LOG } from "./stable-options.js";
 
 /** The folder of the change notes, from the top of the repository. */
 export const CHANGE_NOTE_FOLDER = ".changeset";
@@ -121,7 +122,7 @@ export async function readChangeNotes(ref: string, options: { readonly cwd?: str
   if ((await git(["rev-parse", "--is-shallow-repository"], run)).trim() === "true") {
     throw new Error("The clone is shallow, so its history does not have the time of each change note. Start git fetch --unshallow first");
   }
-  const log = ["log", "-z", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A", "--no-renames", "--name-only", "--format=%x1e%ct"];
+  const log = [...STABLE_CONFIG, "log", ...STABLE_LOG, ...STABLE_DIFF, "-z", "--first-parent", "--diff-merges=first-parent", "--diff-filter=A", "--name-only", "--format=%x1e%ct"];
   const times = parseAddedTimes(await git([...log, commit, "--", `:(top)${CHANGE_NOTE_FOLDER}`], run));
   const objects = await readObjects(paths.map((path) => `${commit}:${path}`), run);
   if (objects === null) throw new GitError(["cat-file", "--batch"], 1, "", "git gave no complete answer");

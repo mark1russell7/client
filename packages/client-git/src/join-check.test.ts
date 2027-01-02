@@ -4,14 +4,14 @@
  * the lines of another member out. A merge kept the other side of a third member, and a fourth member is not in the join.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { captureTelemetry } from "@mark1russell7/rigor-testkit/otel";
 import { context, SpanStatusCode } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { call, git, useRepos } from "../test/repos.js";
+import { call, git, useHostileConfig, useRepos } from "../test/repos.js";
 import {
   addedLines,
   checkJoin,
@@ -190,8 +190,8 @@ describe("git.join.check", () => {
       join: sha("joined"),
       held: 0,
       members: [
-        { name: "#1", head: sha("one"), added: 30, missing: 0, share: 0, files: [], removals: [], holds: [] },
-        { name: "two", head: sha("two"), added: 31, missing: 0, share: 0, files: [], removals: [], holds: [] },
+        { name: "#1", head: sha("one"), added: 30, missing: 0, share: 0, files: [], lost: [], removals: [], holds: [] },
+        { name: "two", head: sha("two"), added: 31, missing: 0, share: 0, files: [], lost: [], removals: [], holds: [] },
       ],
     });
     expect(git(repos.repo, "status", "--porcelain=v2", "--branch")).toBe(before);
@@ -271,6 +271,89 @@ describe("git.join.check", () => {
     expect(result.members[0]?.files.map((file) => file.path)).toEqual(["[x]*.ts", 'q "r".ts']);
   });
 
+  const BEFORE = "\0\u0001 picture one \0";
+  const AFTER = "\0\u0001 picture two \0";
+
+  /** This function puts files and modes on `main` before the members. */
+  function start(files: Readonly<Record<string, string>>): void {
+    git(repos.repo, "checkout", "-q", "main");
+    commit("start", files);
+  }
+
+  /** This function joins a member, but each path keeps the state of the other side, as a wrong decision at a conflict does. */
+  function joinButKeep(name: string, ...paths: readonly string[]): void {
+    git(repos.repo, "checkout", "-q", "-b", "joined", "main");
+    git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", name);
+    for (const path of paths) git(repos.repo, "rm", "-q", "-f", "--ignore-unmatch", path);
+    for (const path of paths) if (git(repos.repo, "ls-tree", "main", "--", path) !== "") git(repos.repo, "checkout", "-q", "main", "--", path);
+    git(repos.repo, "commit", "-q", "-m", `join ${name}`);
+  }
+
+  it("holds each change with no line to compare that a merge dropped: a binary file, a short line, a mode, a deletion", async () => {
+    start({ "logo.png": BEFORE, ".version": "22\n", "run.sh": text("run"), "old.ts": text("old"), "data.txt": text("data"), ".gitattributes": "data.txt -diff\n" });
+    member("quiet", { "logo.png": AFTER, "new.png": AFTER + "new", ".version": "24\n", "old.ts": null, "data.txt": text("other"), "kept.ts": text("kept") });
+    chmodSync(join(repos.repo, "run.sh"), 0o755);
+    git(repos.repo, "commit", "-q", "-a", "-m", "mode");
+    joinButKeep("quiet", "logo.png", "new.png", ".version", "run.sh", "old.ts", "data.txt");
+    squash();
+    const [found] = (await check({ members: [{ head: "quiet" }] })).members;
+    // The lines tell nothing: each line that the check compares is on the target
+    expect(found).toMatchObject({ added: 30, missing: 0 });
+    expect(found?.lost).toEqual([
+      { path: ".version", lost: "content" },
+      { path: "data.txt", lost: "content" },
+      { path: "logo.png", lost: "content" },
+      { path: "new.png", lost: "file" },
+      { path: "old.ts", lost: "deletion" },
+      { path: "run.sh", lost: "mode" },
+    ]);
+    expect(found?.holds).toHaveLength(6);
+    expect(found?.holds[3]).toBe("new.png: the target does not have this file");
+  });
+
+  it("holds no later change: a commit that writes the file again, a move of a binary file, and a removal", async () => {
+    start({ "logo.png": BEFORE, ".version": "22\n" });
+    member("quiet", { "logo.png": AFTER, "icon.png": AFTER + "icon", ".version": "24\n", "gone.png": AFTER + "gone" });
+    joinOf("quiet");
+    git(repos.repo, "mv", "icon.png", "moved.png");
+    commit("later", { "logo.png": BEFORE + "three", ".version": "26\n", "gone.png": null });
+    squash();
+    const result = await check({ members: [{ head: "quiet" }] });
+    expect(result.members[0]).toMatchObject({ lost: [], holds: [] });
+  });
+
+  it("holds no short file in which the merge combined the lines of two members", async () => {
+    start({ "list.txt": "a\nb\nc\nd\ne\nf\ng\nh\n" });
+    member("first", { "list.txt": "a1\nb\nc\nd\ne\nf\ng\nh\n" });
+    member("last", { "list.txt": "a\nb\nc\nd\ne\nf\ng\nh1\n" });
+    joinOf("first", "last");
+    squash();
+    const result = await check({ members: [{ head: "first" }, { head: "last" }] });
+    expect(result.members.map(({ lost, holds }) => ({ lost, holds }))).toEqual([
+      { lost: [], holds: [] },
+      { lost: [], holds: [] },
+    ]);
+  });
+
+  it("has the same answer with each configuration of the user that changes the output of git", async () => {
+    start({ "logo.png": BEFORE, "code/x.ts": text("x"), "code/é.ts": text("old") });
+    member("kept", { "code/x.ts": text("x").replace("compute(3)", "other(3)").replace("compute(7)", "other(7)"), "code/é.ts": null, "code/moved.ts": text("old") });
+    member("lost", { "logo.png": AFTER, "code/lost.ts": text("lost"), "gap.ts": `${text("gap")}\n\n${text("gap2")}` });
+    joinButKeep("lost", "logo.png");
+    git(repos.repo, "merge", "-q", "--no-ff", "-m", "join kept", "kept");
+    commit("take it out", { "code/lost.ts": null });
+    squash();
+    const input = { members: [{ head: "kept" }, { head: "lost" }] };
+    const plain = await check(input);
+    expect(plain.members.map((one) => [one.missing, one.lost.map((path) => path.path), one.removals.length])).toEqual([
+      [0, [], 0],
+      [30, ["logo.png"], 1],
+    ]);
+    useHostileConfig(repos.repo);
+    expect(await check(input)).toEqual(plain);
+    expect(await check({ ...input, cwd: join(repos.repo, "code") })).toEqual(plain);
+  });
+
   it("gives an error for an unknown ref and for a ref that git reads as an option", async () => {
     await expect(check({ join: undefined, members: [{ head: "no-such-ref" }] })).rejects.toThrow(/rev-parse/);
     await expect(check({ join: undefined, target: "--output=x", members: [{ head: "main" }] })).rejects.toThrow(/must not start with "-"/);
@@ -280,8 +363,8 @@ describe("git.join.check", () => {
     member("kept", { "kept.ts": text("kept") });
     member("lost", { "lost.ts": text("lost") });
     joinOf("kept", "lost");
-    commit("take it out", { "lost.ts": null });
     squash();
+    commit("take it out", { "lost.ts": null });
     context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
     const capture = captureTelemetry();
     const unregister = capture.register();
@@ -291,7 +374,7 @@ describe("git.join.check", () => {
       const spans = await capture.spans();
       const own = spans.filter((span) => span.instrumentationScope.name === JOIN_CHECK_SCOPE);
       const checks = own.filter((span) => span.name === "git.join_check");
-      const { outcome, members, held, added, missing, errorType } = JOIN_CHECK_ATTRIBUTES;
+      const { outcome, members, held, added, missing, lost, errorType } = JOIN_CHECK_ATTRIBUTES;
       expect(checks.map((span) => span.attributes)).toEqual([
         { [outcome]: "held", [members]: 2, [held]: 1 },
         { [outcome]: "failed", [errorType]: "GitError" },
@@ -299,8 +382,8 @@ describe("git.join.check", () => {
       expect(checks[1]?.status).toEqual({ code: SpanStatusCode.ERROR });
       const children = own.filter((span) => span.parentSpanContext?.spanId === checks[0]?.spanContext().spanId);
       expect(children.map((span) => [span.name, span.attributes])).toEqual([
-        ["git.join_check.member", { [outcome]: "passed", [added]: 30, [missing]: 0 }],
-        ["git.join_check.member", { [outcome]: "held", [added]: 30, [missing]: 30 }],
+        ["git.join_check.member", { [outcome]: "passed", [added]: 30, [missing]: 0, [lost]: 0 }],
+        ["git.join_check.member", { [outcome]: "held", [added]: 30, [missing]: 30, [lost]: 1 }],
       ]);
       expect(spans.some((span) => /^git( |$)/.test(span.name) && span.parentSpanContext?.spanId === children[1]?.spanContext().spanId)).toBe(true);
       const points = (await capture.metricPoints()).filter((point) => point.name === JOIN_CHECK_COUNTER);

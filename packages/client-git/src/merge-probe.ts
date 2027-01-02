@@ -17,8 +17,10 @@
  */
 
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
+import { withLock } from "@procedures/fs/files";
 import { answerCode, runCommand } from "@procedures/shell/command";
 import { GH_CREDENTIAL_ARGS } from "./network.js";
 
@@ -31,6 +33,8 @@ export const MERGE_PROBE_ATTRIBUTES = {
   outcome: "procedure.git.merge_probe.outcome",
   /** The count of the paths with a conflict */
   conflicts: "procedure.git.merge_probe.conflicts",
+  /** The repair of a cache with a lost object: `refs` or `cache`. Absent: the cache needed no repair */
+  repair: "procedure.git.merge_probe.repair",
   /** The class of the failure: the step of git, for example `fetch` */
   errorType: "error.type",
 } as const;
@@ -139,19 +143,67 @@ export function conflictedPaths(out: string): string[] {
 export const cacheDir = (cache: string, t: Pick<MergeProbeTarget, "owner" | "repo">): string => join(cache, t.owner, `${t.repo}.git`);
 
 /** A bare cache after its fetch: its folder, the variables of each git command in it, and the ref of the base branch. Or the reason of a failure. */
-export type CacheFetch = { readonly dir: string; readonly env: Readonly<Record<string, string>>; readonly base: string } | { readonly why: string };
+export type CacheFetch = { readonly dir: string; readonly env: Readonly<Record<string, string>>; readonly base: string; readonly repair?: CacheRepair } | { readonly why: string };
+
+/** What a fetch did to a cache that had lost an object: it dropped the refs that need the object, or it made the cache new. */
+export type CacheRepair = "refs" | "cache";
 
 /** The ref of the head of a pull request in the cache. */
 export const pullRef = (n: string | number): string => `refs/remotes/pull/${String(n)}`;
 
 /**
+ * The texts of git for an object that the cache does not have. The cache can borrow its objects, and the lender can drop an
+ * object that a ref of the cache needs. Then each later command in the cache fails, until a repair.
+ */
+const LOST_OBJECT = /\b(?:bad object|(?:missing|unable to parse) (?:object|commit|tree|blob)|(?:could not|unable to) read (?:[0-9a-f]{7}|(?:commit|tree|blob|sha1)\b)|did not send all necessary objects)/i;
+
+/** The text of git for a ref that a different process holds or changed during the fetch. */
+const LOCKED_REF = /\bcannot lock ref\b|\.lock': File exists/;
+
+const saysOf = (pattern: RegExp, result: ProbeRunResult): boolean => result.code !== 0 && pattern.test(`${result.stderr}\n${result.stdout}`);
+
+/** The most refs that a repair reads one by one. A cache with more refs starts again, and that costs fewer commands. */
+const MAX_READ_REFS = 200;
+
+/** This function deletes each ref of the cache whose commit is lost, and gives their count. The next fetch brings the refs that it needs. */
+async function dropLostRefs(dir: string, env: Readonly<Record<string, string>>, run: ProbeRun): Promise<number> {
+  const options = { cwd: dir, timeoutMs: MERGE_PROBE_GIT_MS, env };
+  // The names and the ids come from the refs, so this read opens no lost object
+  const refs = await run("git", ["--git-dir", dir, "for-each-ref", `--count=${MAX_READ_REFS + 1}`, "--format=%(refname) %(objectname)", "refs/remotes"], options);
+  const lines = refs.code === 0 ? linesOf(refs.stdout) : [];
+  if (lines.length > MAX_READ_REFS) return 0;
+  let dropped = 0;
+  for (const line of lines) {
+    const [ref = "", id = ""] = line.split(" ");
+    if ((await run("git", ["--git-dir", dir, "cat-file", "-e", `${id}^{tree}`], options)).code === 0) continue;
+    if ((await run("git", ["--git-dir", dir, "update-ref", "-d", ref], options)).code === 0) dropped++;
+  }
+  return dropped;
+}
+
+/** The turn of a caller for a cache. The callers of one process read and write one cache one after the other. */
+const inTurn = <T>(dir: string, work: () => Promise<T>): Promise<T> => withLock(`git merge probe: ${resolve(dir)}`, work);
+
+/**
  * This function fetches the base branch and the heads of pull requests into the bare cache of their repository. It makes the cache when
  * none exists. The caller examines the names first (`badTarget`).
+ *
+ * - The calls of one process for one cache run one after the other. Two processes can fetch into one cache at the same time. Then
+ *   git refuses the second write of a ref, and this function fetches one more time.
+ * - A lost object of the cache needs no person. The function drops the refs that need the object and fetches again. When that is not
+ *   sufficient, it makes the cache new. `repair` tells it.
  */
 export async function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run: ProbeRun = runGit): Promise<CacheFetch> {
+  return inTurn(cacheDir(options.cache, t), () => fetchInTurn(t, pulls, options, run));
+}
+
+/** The work of `fetchCache` in the turn of the caller. With `renew`, the cache starts again with no object. */
+async function fetchInTurn(t: Pick<MergeProbeTarget, "owner" | "repo" | "base">, pulls: readonly (string | number)[], options: MergeProbeOptions, run: ProbeRun, renew = false): Promise<CacheFetch> {
   const dir = cacheDir(options.cache, t);
   const env = { ...NO_PROMPT_ENV, ...(options.objects ? { GIT_ALTERNATE_OBJECT_DIRECTORIES: options.objects } : {}) };
-  if (!(options.exists ?? existsSync)(dir)) {
+  // The folder has only copies of the remote
+  if (renew) await rm(dir, { recursive: true, force: true });
+  if (renew || !(options.exists ?? existsSync)(dir)) {
     const init = await run("git", ["init", "-q", "--bare", dir], { timeoutMs: MERGE_PROBE_GIT_MS, env: NO_PROMPT_ENV });
     if (init.code !== 0) return { why: reasonOf("init", init) };
   }
@@ -159,19 +211,37 @@ export async function fetchCache(t: Pick<MergeProbeTarget, "owner" | "repo" | "b
   const url = options.url ?? `https://github.com/${t.owner}/${t.repo}.git`;
   const refs = [`+refs/heads/${t.base}:${base}`, ...pulls.map((n) => `+refs/pull/${String(n)}/head:${pullRef(n)}`)];
   const args = [...LEAN, ...GH_CREDENTIAL_ARGS, "--git-dir", dir, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", url, ...refs];
-  const fetch = await run("git", args, { cwd: dir, timeoutMs: MERGE_PROBE_FETCH_MS, env });
-  return fetch.code === 0 ? { dir, env, base } : { why: reasonOf("fetch", fetch) };
+  const fetchOnce = (): Promise<ProbeRunResult> => run("git", args, { cwd: dir, timeoutMs: MERGE_PROBE_FETCH_MS, env });
+  let fetch = await fetchOnce();
+  if (saysOf(LOCKED_REF, fetch)) fetch = await fetchOnce();
+  let repair: CacheRepair | undefined = renew ? "cache" : undefined;
+  if (!renew && saysOf(LOST_OBJECT, fetch)) {
+    if ((await dropLostRefs(dir, env, run)) > 0) {
+      fetch = await fetchOnce();
+      repair = "refs";
+    }
+    if (saysOf(LOST_OBJECT, fetch)) return fetchInTurn(t, pulls, options, run, true);
+  }
+  return fetch.code === 0 ? { dir, env, base, ...(repair === undefined ? {} : { repair }) } : { why: reasonOf("fetch", fetch) };
 }
 
-async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: ProbeRun): Promise<MergeProbe> {
+async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: ProbeRun, repaired: (repair: CacheRepair) => void): Promise<MergeProbe> {
   const bad = badTarget(t);
   if (bad !== undefined) return { outcome: "failed", why: bad };
-  try {
-    const cache = await fetchCache(t, [t.n], options, run);
-    if ("why" in cache) return { outcome: "failed", why: cache.why };
+  const mergeIn = async (renew: boolean): Promise<ProbeRunResult | { readonly why: string }> => {
+    const cache = await fetchInTurn(t, [t.n], options, run, renew);
+    if ("why" in cache) return cache;
+    if (cache.repair !== undefined) repaired(cache.repair);
     const { dir, env, base } = cache;
     const args = ["-c", "core.quotePath=false", "--git-dir", dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", base, t.head.toLowerCase()];
     const merge = await run("git", args, { cwd: dir, timeoutMs: MERGE_PROBE_GIT_MS, env });
+    // A fetch with nothing to bring does not read the trees, so the merge can be the first command that needs a lost object
+    return !renew && saysOf(LOST_OBJECT, merge) ? mergeIn(true) : merge;
+  };
+  try {
+    // The merge is in the turn too: a repair of a different caller deletes refs
+    const merge = await inTurn(cacheDir(options.cache, t), () => mergeIn(false));
+    if ("why" in merge) return { outcome: "failed", why: merge.why };
     if (merge.code === 0) return { outcome: "clean" };
     // Exit 1 is also the exit of "not something we can merge" (a head that the fetch did not bring). A conflict writes
     // the id of its tree on the first line: no tree id is a failure, not a conflict.
@@ -190,7 +260,7 @@ async function testMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: P
  */
 export async function probeMerge(t: MergeProbeTarget, options: MergeProbeOptions, run: ProbeRun = runGit): Promise<MergeProbe> {
   return trace.getTracer(MERGE_PROBE_SCOPE).startActiveSpan("git.merge_probe", { kind: SpanKind.INTERNAL }, async (span) => {
-    const result = await testMerge(t, options, run);
+    const result = await testMerge(t, options, run, (repair) => span.setAttribute(MERGE_PROBE_ATTRIBUTES.repair, repair));
     span.setAttribute(MERGE_PROBE_ATTRIBUTES.outcome, result.outcome);
     if (result.outcome === "conflict") span.setAttribute(MERGE_PROBE_ATTRIBUTES.conflicts, result.paths.length);
     if (result.outcome === "failed") {

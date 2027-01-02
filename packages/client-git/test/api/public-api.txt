@@ -118,6 +118,7 @@ readChangeNotes: ./change-notes#readChangeNotes
 ## ./merge-probe (dist/merge-probe.d.ts): names
 
 CacheFetch: ./merge-probe#CacheFetch
+CacheRepair: ./merge-probe#CacheRepair
 MERGE_PROBE_ATTRIBUTES: ./merge-probe#MERGE_PROBE_ATTRIBUTES
 MERGE_PROBE_FETCH_MS: ./merge-probe#MERGE_PROBE_FETCH_MS
 MERGE_PROBE_GIT_MS: ./merge-probe#MERGE_PROBE_GIT_MS
@@ -164,10 +165,13 @@ JoinCheckResult: ./join-check#JoinCheckResult
 JoinComparison: ./join-check#JoinComparison
 JoinContent: ./join-check#JoinContent
 JoinFile: ./join-check#JoinFile
+type JoinLostPath: ./join-check#JoinLostPath
 JoinMember: ./join-check#JoinMember
 JoinMemberCheck: ./join-check#JoinMemberCheck
+type JoinPaths: ./join-check#JoinPaths
 JoinRemoval: ./join-check#JoinRemoval
 LINE_CHARS: ./join-check#LINE_CHARS
+type LostPart: ./join-check#LostPart
 PatchLines: ./join-check#PatchLines
 addedLines: ./join-check#addedLines
 checkJoin: ./join-check#checkJoin
@@ -751,6 +755,12 @@ export interface JoinFile {
     onTarget: boolean;
 }
 
+### ./join-check#JoinLostPath
+export interface JoinLostPath {
+    path: string;
+    lost: LostPart;
+}
+
 ### ./join-check#JoinMember
 export interface JoinMember {
     readonly head: string;
@@ -762,8 +772,15 @@ export interface JoinMember {
 export interface JoinMemberCheck extends JoinContent {
     name: string;
     head: string;
+    lost: JoinLostPath[];
     removals: JoinRemoval[];
     holds: string[];
+}
+
+### ./join-check#JoinPaths
+export interface JoinPaths {
+    readonly compared: number;
+    readonly lost: readonly JoinLostPath[];
 }
 
 ### ./join-check#JoinRemoval
@@ -775,6 +792,9 @@ export interface JoinRemoval {
 
 ### ./join-check#LINE_CHARS
 export declare const LINE_CHARS = 6;
+
+### ./join-check#LostPart
+export type LostPart = "file" | "content" | "deletion" | "mode";
 
 ### ./join-check#PatchLines
 export interface PatchLines {
@@ -792,7 +812,7 @@ export declare function checkJoin(check: JoinCheck, run?: GitRunOptions): Promis
 export declare function compareLines(lines: ReadonlyMap<string, readonly string[]>, targetFile: (path: string) => ReadonlySet<string> | null, elsewhere?: ReadonlySet<string>): JoinComparison;
 
 ### ./join-check#contentHolds
-export declare function contentHolds(content: JoinContent, removals?: readonly JoinRemoval[], limits?: JoinCheckLimits): string[];
+export declare function contentHolds(content: JoinContent, removals?: readonly JoinRemoval[], limits?: JoinCheckLimits, paths?: JoinPaths): string[];
 
 ### ./join-check#lineCounts
 export declare const lineCounts: (key: string) => boolean;
@@ -814,14 +834,19 @@ export type CacheFetch = {
     readonly dir: string;
     readonly env: Readonly<Record<string, string>>;
     readonly base: string;
+    readonly repair?: CacheRepair;
 } | {
     readonly why: string;
 };
+
+### ./merge-probe#CacheRepair
+export type CacheRepair = "refs" | "cache";
 
 ### ./merge-probe#MERGE_PROBE_ATTRIBUTES
 export declare const MERGE_PROBE_ATTRIBUTES: {
     readonly outcome: "procedure.git.merge_probe.outcome";
     readonly conflicts: "procedure.git.merge_probe.conflicts";
+    readonly repair: "procedure.git.merge_probe.repair";
     readonly errorType: "error.type";
 };
 

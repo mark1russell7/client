@@ -1,0 +1,138 @@
+/**
+ * The paths of a member that a join lost in full. The comparison of lines (`join-check.ts`) does not see a binary file, a file
+ * with short lines only, a mode or a deletion. This file compares the state of each path: its mode and the id of its content.
+ *
+ * A path is lost when the target has another state and no commit after the head of the member changed it. A merge is no
+ * such commit: it only selected another side.
+ */
+
+/** One state of a path: its mode and the id of its content. No state is a path that does not exist. */
+export interface PathState {
+  readonly mode: string;
+  readonly id: string;
+}
+
+/** The change of a path in a raw diff. */
+export interface PathChange {
+  readonly path: string;
+  readonly from: PathState | undefined;
+  readonly to: PathState | undefined;
+}
+
+/** The part of a change that the target does not have. */
+export type LostPart = "file" | "content" | "deletion" | "mode";
+
+/** A path of a member that the target does not have as the member made it. */
+export interface JoinLostPath {
+  path: string;
+  /** `file`: no such file. `content`: another content. `deletion`: the file is still there. `mode`: another mode. */
+  lost: LostPart;
+}
+
+/** The paths of a member: the count that the check compared, and the lost ones. */
+export interface JoinPaths {
+  readonly compared: number;
+  readonly lost: readonly JoinLostPath[];
+}
+
+const RAW = /^:(\d+) (\d+) ([0-9a-f]+) ([0-9a-f]+) [A-Z]\d*$/;
+const stateOf = (mode: string, id: string): PathState | undefined => (/^0+$/.test(mode) ? undefined : { mode, id });
+
+/** This function reads the output of `git diff --raw -z --no-abbrev`. */
+export function rawChanges(output: string): PathChange[] {
+  const fields = output.split("\0");
+  const changes: PathChange[] = [];
+  for (let at = 0; at + 1 < fields.length; at += 2) {
+    const raw = RAW.exec(fields[at]!);
+    if (raw === null) throw new Error(`git gave a raw diff that this package does not read: ${fields[at]!.slice(0, 80)}`);
+    changes.push({ path: fields[at + 1]!, from: stateOf(raw[1]!, raw[3]!), to: stateOf(raw[2]!, raw[4]!) });
+  }
+  return changes;
+}
+
+/** This function reads the output of `git ls-tree -r -z`: the state of each path of a tree. */
+export function treeStates(output: string): Map<string, PathState> {
+  const states = new Map<string, PathState>();
+  for (const record of output.split("\0")) {
+    const tab = record.indexOf("\t");
+    if (tab < 0) continue;
+    const [mode = "", , id = ""] = record.slice(0, tab).split(" ");
+    states.set(record.slice(tab + 1), { mode, id });
+  }
+  return states;
+}
+
+/** The commits that changed a path: the changes of the log, with the count of the parents of the commit. */
+export interface PathHistory {
+  readonly parents: number;
+  readonly changes: readonly PathChange[];
+}
+
+/** The mark of a commit in the output of a log with `RAW_LOG_FORMAT`. */
+const COMMIT = "\u0001";
+
+/** The format of the log that `rawHistory` reads: the parents of each commit. */
+export const RAW_LOG_FORMAT: string = `--format=${COMMIT}%P`;
+
+/** This function reads the output of `git log --diff-merges=separate --raw -z --no-abbrev` with `RAW_LOG_FORMAT`. */
+export function rawHistory(output: string): PathHistory[] {
+  return output
+    .split(COMMIT)
+    .slice(1)
+    .map((part) => {
+      // git puts a NUL or a line end between the format and the first change
+      const at = part.indexOf(":");
+      const head = at < 0 ? part : part.slice(0, at);
+      return { parents: head.split(/[^0-9a-f]+/).filter((id) => id !== "").length, changes: at < 0 ? [] : rawChanges(part.slice(at).replace(/\0+$/, "\0")) };
+    });
+}
+
+/** What the decision of a path reads. */
+export interface PathFacts {
+  readonly target: ReadonlyMap<string, PathState>;
+  readonly join: ReadonlyMap<string, PathState>;
+  /** The ids of the contents of the target, at each path. A file that moved is not lost. */
+  readonly targetIds: ReadonlySet<string>;
+  /** False when the head of the member is no ancestor of the join. Then no history tells about the path. */
+  readonly joined: boolean;
+}
+
+const sameId = (a: PathState | undefined, b: PathState | undefined): boolean => a?.id === b?.id;
+
+/** This function gives the part of a change that the target does not have, or `undefined`. It does not read the history. */
+export function missingPart(change: PathChange, { target, targetIds }: PathFacts): LostPart | undefined {
+  const now = target.get(change.path);
+  if (change.to === undefined) return now === undefined ? undefined : "deletion";
+  if (!sameId(change.from, change.to) && !sameId(now, change.to) && !targetIds.has(change.to.id)) return now === undefined ? "file" : "content";
+  const setMode = change.from === undefined || change.from.mode !== change.to.mode;
+  return setMode && now !== undefined && now.mode !== change.to.mode ? "mode" : undefined;
+}
+
+/**
+ * This function tells if a missing part is a loss, and not a later change. `history` has the commits from the head of the
+ * member to the join that changed the path.
+ */
+export function isLost(change: PathChange, part: LostPart, facts: PathFacts, history: readonly PathHistory[]): boolean {
+  const read = (state: PathState | undefined): string | undefined => (part === "mode" ? state?.mode : state?.id);
+  const isBefore = read(facts.target.get(change.path)) === read(change.from);
+  // With no history of the member, or after a join that had the path, only the state from before the member is a loss
+  if (!facts.joined || read(facts.join.get(change.path)) === read(change.to)) return isBefore;
+  const later = history.some(({ parents, changes }) => parents < 2 && changes.some((one) => one.path === change.path && read(one.from) === read(change.to) && read(one.to) !== read(change.to)));
+  return !later;
+}
+
+const TEXTS: Readonly<Record<LostPart, string>> = {
+  file: "the target does not have this file",
+  content: "the target has another content, and no later commit changed the content of the member",
+  deletion: "the member deleted this file, and the target has it",
+  mode: "the target has another mode, and no later commit changed the mode of the member",
+};
+
+/** The most paths that the holds of a member name. */
+const MOST_PATHS = 10;
+
+/** This function gives a hold for each lost path. After `MOST_PATHS` paths, one hold gives the count of the others. */
+export function pathHolds(lost: readonly JoinLostPath[]): string[] {
+  const holds = lost.slice(0, MOST_PATHS).map((one) => `${one.path}: ${TEXTS[one.lost]}`);
+  return lost.length > MOST_PATHS ? [...holds, `${lost.length - MOST_PATHS} more paths of the member are lost`] : holds;
+}

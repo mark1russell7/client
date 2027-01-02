@@ -12,7 +12,7 @@ import { context, SpanStatusCode, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { call, git, useRepos } from "../test/repos.js";
+import { call, git, useHostileConfig, useRepos } from "../test/repos.js";
 import { changeNotePackages, isChangeNote, oldestChangeNote, readChangeNotes, type ChangeNote } from "./change-notes.js";
 import type { GitChangeNotesOutput } from "./types.js";
 
@@ -123,6 +123,22 @@ describe("git.changeNotes", () => {
     commitAt("2026-06-10T09:00:00Z", "merge", "-q", "--no-ff", "-m", "join", "topic");
     expect((await read({ ref: "main" })).oldest?.ageMs).toBe(3 * HOUR);
     expect((await read({ ref: "topic" })).oldest?.ageMs).toBe(9 * DAY);
+  });
+
+  it("has the same answer with each configuration of the user that changes the output of git", async () => {
+    write("a.md", '---\n"a": patch\n---\n');
+    write("b é.md", '---\n"b": minor\n---\n');
+    commitAt("2026-06-01T12:00:00Z");
+    git(repos.repo, "checkout", "-q", "-b", "topic");
+    write("c.md", '---\n"c": patch\n---\n');
+    commitAt("2026-06-02T12:00:00Z");
+    git(repos.repo, "checkout", "-q", "main");
+    commitAt("2026-06-10T09:00:00Z", "merge", "-q", "--no-ff", "-m", "join", "topic");
+    const plain = await read();
+    expect(plain.notes).toHaveLength(3);
+    vi.useRealTimers();
+    useHostileConfig(repos.repo);
+    expect(await read()).toEqual(plain);
   });
 
   it("reads the notes of the top from a folder in the repository", async () => {
