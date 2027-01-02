@@ -861,7 +861,7 @@ describe("An own write that waits for the remote (CLI-21)", () => {
     remote.writes.landAll();
     await writing;
     // The storage reads the id again after the write: the remote has the own write
-    await vi.waitFor(() => expect(remote.count("get")).toBe(1));
+    await vi.waitFor(() => expect(remote.count("getBatch")).toBe(1));
     await vi.waitFor(() => expect(hybrid.getStatus().syncing).toBe(false));
     expect(await localOf(hybrid, "a")).toEqual({ n: 2, rev: "r2" });
     expect(await remote.data.get("a")).toEqual({ n: 2, rev: "r2" });

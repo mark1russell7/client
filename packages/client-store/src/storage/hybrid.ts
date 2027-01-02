@@ -72,7 +72,8 @@ import {
 } from "@procedures/client/query";
 import { optionalMs, realClock, type Cancel, type Clock, type Duration } from "@procedures/client/browser";
 import { backoffDelay } from "@mark1russell7/service/backoff";
-import { MemoryQueueStore, chunksOf, idsOf, singlesOf, withoutId, type QueuedOperation, type QueueStore } from "./queue.js";
+import { MemoryQueueStore, chunksOf, idsOf, jsonBytes, singlesOf, touches, withoutId, type QueuedOperation, type QueueStore } from "./queue.js";
+import { sameJson } from "./same-value.js";
 import type { SyncError, SyncStatus } from "./types.js";
 import type { RemoteChangeFeed, RemoteChangeHint, RemoteChanges } from "./feed.js";
 import { isSyncState, type SyncStateStore } from "./sync-state.js";
@@ -101,6 +102,8 @@ export type WriteStrategy = "write-through" | "write-back";
  *   (roadmap CLI-89). This mode sends no write: a queue that it holds waits for a mode that writes.
  */
 export type HybridMode = "local-only" | "write-through" | "write-back" | "remote-only" | "read-only";
+
+const POLICIES: ReadonlySet<string> = new Set<ConflictResolution>(["local", "remote", "merge", "error"]);
 
 const MODES: ReadonlySet<string> = new Set<HybridMode>(["local-only", "write-through", "write-back", "remote-only", "read-only"]);
 
@@ -236,8 +239,8 @@ export interface HybridStorageOptions {
   /**
    * True when an error of the remote means "not available now", so the write can wait in the
    * queue. Another error (a refusal of the remote) undoes the write. The default: an error with
-   * `retryable: true`, an error without a `code`, or a `TIMEOUT` (roadmap O68). The remote can have
-   * applied a write that timed out. Its queued copy goes again, and the collection writes are
+   * `retryable: true`, an error without a `code`, a `TIMEOUT` (roadmap O68), or a network error of Node.js, for
+   * example `ECONNREFUSED`. The remote can have applied a write that timed out. Its queued copy goes again, and the collection writes are
    * idempotent: a second send of a value by id gives the same item.
    */
   isUnavailable?: (error: unknown) => boolean;
@@ -817,12 +820,17 @@ export class RemoteApplyHookError extends Error {
   }
 }
 
+/** The codes of Node.js for a remote that a socket cannot reach or that cut the connection. */
+const NETWORK_CODES: ReadonlySet<unknown> = new Set([
+  "ECONNREFUSED", "ECONNRESET", "ECONNABORTED", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "EPIPE", "EHOSTUNREACH", "ENETUNREACH", "ENETDOWN",
+]);
+
 const defaultIsUnavailable = (error: unknown): boolean => {
   if (typeof error !== "object" || error === null) return true;
   const { retryable, code } = error as { retryable?: unknown; code?: unknown };
   // A TIMEOUT has `retryable: false`, because the remote can have the request. A write of the
   // queue goes again anyway: it sets a value by id, so a second send changes nothing (roadmap O68).
-  return retryable === true || code === undefined || code === "TIMEOUT";
+  return retryable === true || code === undefined || code === "TIMEOUT" || NETWORK_CODES.has(code);
 };
 
 /** The codes of the protocol that refuse a queued write for good: a new send gets the same refusal (roadmap O67). */
@@ -838,7 +846,7 @@ const defaultIsRefusal = (error: unknown): boolean => {
 export interface PushBatch {
   /** The most ids in one merged send. The default is 100. */
   readonly maxItems?: number | undefined;
-  /** The most characters of the JSON text of the writes in one merged send. The default is 1048576 (1 MiB). */
+  /** The most UTF-8 bytes of the JSON text of the writes in one merged send. The default is 1048576 (1 MiB). */
   readonly maxBytes?: number | undefined;
 }
 
@@ -898,20 +906,27 @@ function checkMode(mode: unknown): HybridMode {
   return mode as HybridMode;
 }
 
+/** This function gives the limit of the queue, or throws for a value that is not a whole number of 0 or more. */
+function checkMaxOfflineOps(limit: number): number {
+  if (limit === Infinity || (Number.isInteger(limit) && limit >= 0)) return limit;
+  throw new RangeError(`maxOfflineOps must be a whole number of 0 or more, or Infinity, not ${String(limit)}`);
+}
+
+/**
+ * This function gives the conflict policy. It throws for an unknown policy, and for `merge` without `mergeFn`: the first
+ * conflict would stop each sync.
+ */
+function checkPolicy(policy: ConflictResolution, mergeFn: HybridStorageOptions["mergeFn"]): ConflictResolution {
+  if (!POLICIES.has(policy)) throw new TypeError(`Unknown conflictResolution ${JSON.stringify(policy)}: use local, remote, merge or error`);
+  if (policy === "merge" && typeof mergeFn !== "function") throw new TypeError('conflictResolution: "merge" needs the option mergeFn');
+  return policy;
+}
+
 /** The changes that a pull applies: from `getChangesSince`, or all entries. */
 type PulledChanges<T> = Omit<StorageChanges<T>, "version"> & { version?: string };
 
 /** The data of a queued operation of each type. */
 type OperationData<T> = { id: string; value: T; ids: string[]; items: Array<[string, T]> };
-
-/** True when two values have the same JSON. A value without JSON is never the same. */
-function sameJson(a: unknown, b: unknown): boolean {
-  try {
-    return JSON.stringify(a) === JSON.stringify(b);
-  } catch {
-    return false;
-  }
-}
 
 /** A change with an origin, when there is one. */
 function withOrigin<T>(change: StorageChangeEvent<T>, origin: string | undefined): StorageChangeEvent<T> {
@@ -993,6 +1008,7 @@ interface EchoEntry {
  * - A remote change with a version of the ledger is an echo: that version and each older version
  *   leave the ledger. When a newer version stays, the echo is stale: the newer echo comes later.
  * - A remote change with another version is a write of another writer.
+ * - Only the time drops a version of an id in usual use. The limit of 1000 versions for each id bounds the memory.
  * - A version expires `window` milliseconds after its write, or after its send to the remote. Thus
  *   a write whose echo never comes does not hold an id long.
  */
@@ -1008,7 +1024,7 @@ class EchoLedger {
   constructor(
     window: number,
     now: () => number,
-    maxPerId = 20,
+    maxPerId = 1_000,
     maxIds = 10_000,
   ) {
     this.window = window;
@@ -1321,7 +1337,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     this.queueStore = options.queueStore ?? new MemoryQueueStore();
     this.mode = checkMode(options.mode ?? options.writeStrategy ?? "write-through");
     this.options = {
-      conflictResolution: options.conflictResolution ?? "remote",
+      conflictResolution: checkPolicy(options.conflictResolution ?? "remote", options.mergeFn),
       ...(options.mergeFn !== undefined && { mergeFn: options.mergeFn }),
       keyOf: options.keyOf ?? defaultKeyOf,
       ...(options.versionOf !== undefined && { versionOf: options.versionOf }),
@@ -1329,7 +1345,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       syncInterval: optionalMs(options.syncInterval, "syncInterval") ?? 5000,
       pullInterval: optionalMs(options.pullInterval, "pullInterval") ?? 0,
       syncOnInit: options.syncOnInit ?? true,
-      maxOfflineOps: options.maxOfflineOps ?? 1000,
+      maxOfflineOps: checkMaxOfflineOps(options.maxOfflineOps ?? 1000),
       offlineQueue: options.offlineQueue ?? true,
       isUnavailable: options.isUnavailable ?? defaultIsUnavailable,
       isRefusal: options.isRefusal ?? defaultIsRefusal,
@@ -1555,10 +1571,21 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     while (this.captured && this.captured.length > 0 && !this.loadError) {
       const batch = this.captured.splice(0);
       changes.push(...batch);
-      for (const op of operationsOf(batch)) await this.applyToLocal(op, this.syncOrigin);
+      for (const op of operationsOf(this.overwritten(batch))) await this.applyToLocal(op, this.syncOrigin);
     }
     this.captured = undefined;
     if (changes.length > 0) this.captureChanges(changes);
+  }
+
+  /**
+   * The captured changes that the load of the queue can have written over. The local copy and the observers have each
+   * other change already. A clear makes the order of all changes count, so then the method gives each change.
+   */
+  private overwritten(batch: readonly StorageChangeEvent<T>[]): readonly StorageChangeEvent<T>[] {
+    const loaded = this.offlineOps;
+    if (loaded.length === 0) return [];
+    if (batch.some((change) => change.type === "clear")) return batch;
+    return batch.filter((change) => change.type !== "clear" && loaded.some((op) => touches(op, change.id)));
   }
 
   /**
@@ -1604,8 +1631,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
 
   /** This method starts the echo time of the ids of an operation again: it goes to the remote. */
   private echoSent(op: QueuedOperation): void {
-    if (!this.echoes) return;
-    for (const id of idsOf(op)) if (id !== "*") this.echoes.sent(id);
+    if (!this.echoes || op.type === "clear") return;
+    for (const id of idsOf(op)) this.echoes.sent(id);
   }
 
   //
@@ -1991,8 +2018,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
 
   /**
    * This method starts and stops the timers for the mode. The push timer runs in `write-back`, the
-   * pull timer in `write-through`, `write-back` and `read-only`, and the send of the queue after a failure only
-   * in `write-through`. A failed run reports its error in the status, and the next delay grows.
+   * pull timer in `write-through`, `write-back` and `read-only`, and the send of the queue after a failure
+   * in `write-through` and `remote-only`. A failed run reports its error in the status, and the next delay grows.
    */
   private updateTimers(): void {
     if (this.closed) return;
@@ -2002,7 +2029,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     if (pullsRemote(this.mode)) this.pullTimer?.start();
     else this.pullTimer?.stop();
 
-    if (this.mode !== "write-through") this.drainTimer.stop();
+    if (!this.drains()) this.drainTimer.stop();
 
     this.updateFeed();
   }
@@ -2370,7 +2397,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       const version = this.recordedVersion(item);
       return version !== undefined && version === this.recordedVersion(value);
     }
-    return JSON.stringify(item) === JSON.stringify(value);
+    return sameJson(item, value);
   }
 
   /**
@@ -2395,16 +2422,18 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     if (this.closed) return;
     const conflicts: string[] = [];
     let queueChanged = false;
+    // One read gives the values of all ids. A write after the mark is newer than the read.
+    const mark = this.writeSeq;
+    let read: Promise<Map<string, T>> | undefined;
     for (const id of ids) {
       const deferred = this.deferred.get(id);
       // A new own write of the id waits: its end applies the value
       if (!deferred || this.waitsForRemote(id)) continue;
       this.deferred.delete(id);
-      const mark = this.writeSeq;
       let item = deferred.item;
       if (pullsRemote(this.mode)) {
         try {
-          item = await this.remote.get(id);
+          item = (await (read ??= this.remote.getBatch([...ids]))).get(id);
           this.remoteReached();
         } catch {
           // The deferred value is the newest value that the storage knows
@@ -2935,6 +2964,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     for (const id of gone) {
       if (await this.pullDelete(id, changedLocally, conflicts)) queueChanged = true;
     }
+    if (changes.full) this.forgetMissing(remoteIds, new Set(gone), changedLocally);
 
     if (queueChanged) {
       this.storeDirty = true;
@@ -2946,6 +2976,18 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     if (conflicts.length > 0) throw new ConflictError(conflicts);
     if (changes.version !== undefined) this.cursor = changes.version;
     this.lastSync = Date.now();
+  }
+
+  /**
+   * After a full pull, neither side has some ids with a known remote version, for example after a delete that another
+   * tab made. This method records that the remote has no item for them. Else the next write of such an id meets a remote
+   * delete that is older than the write, and the policy drops the write.
+   */
+  private forgetMissing(remoteIds: ReadonlySet<string>, gone: ReadonlySet<string>, changedLocally: (id: string) => boolean): void {
+    for (const [id, version] of this.bases) {
+      if (version === null || remoteIds.has(id) || gone.has(id) || changedLocally(id)) continue;
+      if (!this.hasPendingOp(id) && !this.waitsForRemote(id)) this.bases.set(id, null);
+    }
   }
 
   /**
@@ -3030,7 +3072,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     } else if (remoteVersion !== undefined && localVersion !== undefined) {
       // Only the remote changed: it is not a conflict
       if (localVersion !== remoteVersion) await this.localSet(id, item, this.syncOrigin);
-    } else if (JSON.stringify(localItem) !== JSON.stringify(item)) {
+    } else if (!sameJson(localItem, item)) {
       // Conflict - resolve according to strategy
       if (this.options.conflictResolution === "error") {
         this.stats.conflicts++;
@@ -3272,7 +3314,8 @@ export class HybridStorage<T> implements CollectionStorage<T> {
         if (chunks.length > 1) {
           // A batch over the caps goes as batches within the caps (roadmap CLI-121)
           if (alone.has(op)) for (const chunk of chunks) alone.add(chunk);
-          this.offlineOps.splice(0, 1, ...chunks);
+          // A spread of very many operations into splice() passes the limit of the call stack
+          this.offlineOps = chunks.concat(this.offlineOps.slice(1));
           split = true;
           this.storeDirty = true;
           continue;
@@ -3346,7 +3389,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
             if (singles.length > 1 && this.offlineOps[0] === op) {
               // A batch goes again as one write for each id, so only the bad write leaves the queue (roadmap CLI-108)
               if (alone.has(op)) for (const single of singles) alone.add(single);
-              this.offlineOps.splice(0, 1, ...singles);
+              this.offlineOps = singles.concat(this.offlineOps.slice(1));
               split = true;
               this.storeDirty = true;
               continue;
@@ -3373,7 +3416,9 @@ export class HybridStorage<T> implements CollectionStorage<T> {
           this.storeDirty = true;
         }
       }
-      this.isOnline = true;
+      // A push that sent nothing did not reach the remote
+      if (sent > 0) this.isOnline = true;
+      this.succeed("push");
     } finally {
       this.pushing = false;
       await this.dropDeleted(deleted);
@@ -3471,11 +3516,11 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     return this.bases.get((op.data as { id: string }).id) === undefined;
   }
 
-  /** The length of the JSON text of the data of an operation. */
+  /** The UTF-8 bytes of the JSON text of the data of an operation. */
   private sizeOf(op: QueuedOperation): number {
     let size = this.opSizes.get(op);
     if (size === undefined) {
-      size = JSON.stringify(op.data)?.length ?? 0;
+      size = jsonBytes(op.data);
       this.opSizes.set(op, size);
     }
     return size;
@@ -3488,7 +3533,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    */
   private async refuseQueued(op: QueuedOperation, error: unknown, reason: "refused" | "too-large"): Promise<void> {
     const ids = idsOf(op);
-    const all = ids.includes("*");
+    const all = op.type === "clear";
     let restored = false;
     if (all) {
       this.requestPull(undefined, true);
@@ -3611,10 +3656,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    * The value is undefined when that operation has none, or when it is a clear.
    */
   private queuedBaseValue(id: string): T | null | undefined {
-    const op = this.offlineOps.find((queued) => {
-      const ids = idsOf(queued);
-      return ids.includes(id) || ids.includes("*");
-    });
+    const op = this.offlineOps.find((queued) => touches(queued, id));
     return op?.baseValues?.find(([valueId]) => valueId === id)?.[1] as T | null | undefined;
   }
 
@@ -3647,11 +3689,10 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    * loads the queue after a restart takes the version of the first operation of each id.
    */
   private attachBase(op: QueuedOperation): void {
-    if (!this.options.versionOf) return;
+    if (!this.options.versionOf || op.type === "clear") return;
     const base: Array<[string, string | null]> = [];
     const values: Array<[string, unknown]> = [];
     for (const id of idsOf(op)) {
-      if (id === "*") continue;
       const version = this.expectedBase(id);
       if (version !== undefined) base.push([id, version]);
       const value = this.expectedBaseValue(id, version);
@@ -3720,17 +3761,16 @@ export class HybridStorage<T> implements CollectionStorage<T> {
   }
 
   private hasPendingOp(id: string): boolean {
-    return this.offlineOps.some((op) => {
-      const ids = idsOf(op);
-      return ids.includes(id) || ids.includes("*");
-    });
+    return this.offlineOps.some((op) => touches(op, id));
   }
 
   /**
    * Resolve conflict between local and remote versions.
    */
   private resolveConflict(local: T, remote: T, base?: T | null, overlaps?: string[][]): T {
-    switch (this.options.conflictResolution) {
+    // The callers stop at a conflict of the policy "error" before this call
+    const policy = this.options.conflictResolution as Exclude<ConflictResolution, "error">;
+    switch (policy) {
       case "local":
         return local;
 
@@ -3738,11 +3778,6 @@ export class HybridStorage<T> implements CollectionStorage<T> {
         return remote;
 
       case "merge":
-        if (!this.options.mergeFn) {
-          throw new Error(
-            "Merge function required for conflict resolution strategy 'merge'"
-          );
-        }
         {
           let open = true;
           const context: MergeContext = {
@@ -3751,19 +3786,13 @@ export class HybridStorage<T> implements CollectionStorage<T> {
             },
           };
           try {
-            return this.options.mergeFn(local, remote, base, context);
+            // The function gets copies, so a change of an argument does not change the saved base or the queue
+            return this.options.mergeFn!(structuredClone(local), structuredClone(remote), structuredClone(base), context);
           } finally {
             open = false;
           }
         }
 
-      case "error":
-        throw new Error(
-          `Conflict detected between local and remote versions`
-        );
-
-      default:
-        return remote;
     }
   }
 
@@ -3859,8 +3888,13 @@ export class HybridStorage<T> implements CollectionStorage<T> {
       if (!this.storeDirty && this.unpersisted.size === 0) return;
       const snapshot = this.offlineOps.slice();
       try {
-        if (snapshot.length === 0) await this.queueStore.clear();
-        else await this.queueStore.replace(snapshot);
+        if (snapshot.length === 0) {
+          // No write waits: the failure of an earlier push has no meaning now
+          this.succeed("push");
+          await this.queueStore.clear();
+        } else {
+          await this.queueStore.replace(snapshot);
+        }
         for (const kept of snapshot) this.unpersisted.delete(kept);
         this.storeDirty = false;
         this.succeed("store");
@@ -3890,8 +3924,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     if (id === undefined) return -1;
     for (let index = this.offlineOps.length - 1; index >= 0; index--) {
       const queued = this.offlineOps[index]!;
-      const ids = idsOf(queued);
-      if (!ids.includes(id) && !ids.includes("*")) continue;
+      if (!touches(queued, id)) continue;
       // pushQueue can be sending the first operations at this time: do not change them
       const sending = index < Math.max(1, this.sendingCount) && this.pushing;
       return !sending && (queued.type === "set" || queued.type === "delete") ? index : -1;
@@ -3909,12 +3942,17 @@ export class HybridStorage<T> implements CollectionStorage<T> {
     if (!this.hasQueueRoom(op)) throw new QueueFullError(this.options.maxOfflineOps);
   }
 
+  /** True in the modes that send each write at once: a queue that waits there needs the drain timer. */
+  private drains(): boolean {
+    return this.mode === "write-through" || this.mode === "remote-only";
+  }
+
   /**
-   * In write-through mode, a timer sends the queue after a failure, and again after each failed
-   * send, until the queue is empty. The delay after a failed send grows with the backoff.
+   * In the modes `write-through` and `remote-only`, a timer sends the queue after a failure, and again after each
+   * failed send, until the queue is empty. The delay after a failed send grows with the backoff.
    */
   private scheduleDrain(): void {
-    if (this.closed || this.mode !== "write-through") return;
+    if (this.closed || !this.drains()) return;
     this.drainTimer.start();
   }
 
@@ -4015,10 +4053,7 @@ export class HybridStorage<T> implements CollectionStorage<T> {
    * captured write before the storage gets the write, for example in a copy that the tabs share.
    */
   private queuedValue(id: string): { readonly value: T | undefined } | undefined {
-    const last = this.offlineOps.findLast((op) => {
-      const ids = idsOf(op);
-      return ids.includes(id) || ids.includes("*");
-    });
+    const last = this.offlineOps.findLast((op) => touches(op, id));
     return last && { value: this.writtenValue(last, id)?.value };
   }
 
