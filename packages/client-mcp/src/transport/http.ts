@@ -35,7 +35,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { hasAmbientCredentials, requestCredentials, type Admission, type Credentials } from "@procedures/client";
+import { hasAmbientCredentials, requestCredentials, urlParts, type Admission, type Credentials } from "@procedures/client";
 import { BodyError, readJsonBody } from "@procedures/client/node";
 import { errorMessage } from "@mark1russell7/text";
 import type { HttpTransportOptions } from "../types.js";
@@ -450,8 +450,8 @@ export function createHttpTransport(
   };
 
   const handle = (req: IncomingMessage, res: ServerResponse): boolean => {
-    const url = new URL(req.url ?? "/", "http://localhost");
-    if (url.pathname !== path) return false;
+    // No parser that throws: a throw here is an uncaught exception of a plain listener (the path "//" has no host)
+    if (urlParts(req.url).path !== path) return false;
     // A web page must not reach the tools: one check of the host and the origin of the request
     // (guard.ts), then one admission of its credentials by the server. A server that reads
     // cookies trusts a request with ambient credentials only from a named origin (CSRF)
