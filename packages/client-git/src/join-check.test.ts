@@ -518,7 +518,7 @@ describe("git.join.check", () => {
     ]);
   });
 
-  it("reads the objects one time when git fails, and names the cause", async () => {
+  it.skipIf(process.platform === "win32")("reads the objects one time when git fails, and names the cause", async () => {
     member("first", { "a.ts": text("first"), "b.ts": text("last") });
     joinOf("first");
     squash();
@@ -530,6 +530,22 @@ describe("git.join.check", () => {
     const input = { target: "main", join: "joined", members: [{ head: "first" }] };
     await expect(checkJoin(input, { cwd: repos.repo, env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}` } })).rejects.toThrow("no disk");
     expect(readFileSync(join(bin, "reads"), "utf8")).toBe("read\n");
+  });
+
+  it.skipIf(process.platform === "win32")("gives the environment of the caller to the merge of a change, and a stopped merge is an error", async () => {
+    start({ "code.ts": `${text("line")}return result;\n` });
+    member("first", { "code.ts": `${text("line")}return other;\n` });
+    member("last", { "code.ts": `return result;\n${text("line")}return result;\n` });
+    joinOf("last", "first");
+    squash();
+    // This git ends on a signal at the merge of a change
+    const bin = join(repos.repo, "..", "stopped-bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "git"), `#!/bin/sh\ncase "$*" in "merge-file "*) kill -KILL $$;; esac\nPATH='${process.env["PATH"] ?? ""}' exec git "$@"\n`);
+    chmodSync(join(bin, "git"), 0o755);
+    const input = { target: "main", join: "joined", members: [{ head: "first" }] };
+    await expect(checkJoin(input, { cwd: repos.repo, env: { PATH: `${bin}${delimiter}${process.env["PATH"] ?? ""}` } })).rejects.toThrow("SIGKILL");
+    expect((await checkJoin(input, { cwd: repos.repo })).members[0]?.lost).toEqual([]);
   });
 
   it("reads more objects than one group has, and a group that passes the output limit of git", async () => {
@@ -718,6 +734,24 @@ describe("git.join.check", () => {
     expect(plain.members[0]?.missing).toBe(30);
     git(repos.repo, "config", "submodule.recurse", "true");
     expect(await check(input)).toEqual(plain);
+  });
+
+  it("holds a line of a text file that became a binary file, and a dropped deletion of a file that the target renamed after the join", async () => {
+    start({ "notes.txt": text("note"), "old.ts": text("old") });
+    member("first", { "notes.txt": text("note").replace("compute(1)", "first(1)"), "old.ts": null });
+    member("last", { "notes.txt": `${text("note")}\0`, "old.ts": text("old").replace("compute(1)", "last(1)") });
+    joinOf("last");
+    expect(() => git(repos.repo, "merge", "-q", "--no-ff", "--no-commit", "first")).toThrow();
+    git(repos.repo, "checkout", "-q", "last", "--", "notes.txt", "old.ts");
+    git(repos.repo, "commit", "-q", "-m", "join first");
+    squash();
+    git(repos.repo, "mv", "old.ts", "new.ts");
+    git(repos.repo, "commit", "-q", "-m", "rename");
+    const result = await check({ members: [{ head: "first" }] });
+    expect(result.members[0]?.lost).toEqual([
+      { path: "notes.txt", lost: "content" },
+      { path: "old.ts", lost: "deletion" },
+    ]);
   });
 
   it.skipIf(process.platform === "win32")("stops the attributes file of the system in each patch", async () => {

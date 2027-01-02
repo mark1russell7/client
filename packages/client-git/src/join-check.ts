@@ -23,7 +23,7 @@ import { isLost, keptWithNewName, mergedIds, missingParts, modeIsLost, movePaths
 import { objectNames, parseObjects } from "./objects.js";
 import { EACH_PARENT, FIND_RENAMES, STABLE_CONFIG, STABLE_DIFF, STABLE_ENV, STABLE_GREP, STABLE_LOG } from "./stable-options.js";
 import { tracedStep } from "./traced-step.js";
-import { gitMergeFile } from "./procedures/git/mergeFile.js";
+import { tryMergeFile } from "./procedures/git/mergeFile.js";
 import { parseNameStatus } from "./procedures/git/nameStatus.js";
 import { commitOf } from "./procedures/git/refs.js";
 import { git, gitAnswerCode, GitError, gitFailure, gitTry, type GitRunOptions } from "./procedures/git/run.js";
@@ -435,8 +435,10 @@ async function changeReader(changes: readonly PathChange[], others: readonly str
     if (own === undefined || content === undefined) return false;
     if (hasChange(before ?? "", own, content, share)) return true;
     if (before === undefined) return false;
-    const merged = await gitMergeFile({ cwd: run.cwd, ours: content, base: before, theirs: own }, { signal: run.signal, timeout: run.timeout });
-    return !merged.conflict && merged.text === content;
+    const merged = await tryMergeFile({ ours: content, base: before, theirs: own }, run);
+    if (merged.aborted || merged.timedOut || merged.error !== undefined || merged.signal !== undefined) throw gitFailure(["merge-file"], { ...merged, stdout: "" }, run.timeout);
+    // A conflict, a binary file and an output over the limit are no proof
+    return merged.success && merged.stdout === content;
   };
 }
 
@@ -537,7 +539,8 @@ async function lostPaths(range: { readonly base: string; readonly head: string }
   }
   const lost = suspects.filter(({ change, part }) => {
     const to = after.get(change.path) ?? [];
-    if (part === "deletion" && to.length > 0) return keptWithNewName(change.path, to, others, history);
+    // When the join still has the file, the history of its path decides, also when the target gave it a new name later
+    if (part === "deletion" && to.length > 0 && !facts.join.has(change.path)) return keptWithNewName(change.path, to, others, history);
     return isLost(change, part, facts, history, carried.get(change.path)) && (part !== "mode" || to.length === 0 || to.some((path) => modeIsLost(change, path, facts, history)));
   });
   const files = lost.filter(({ part }) => part === "file" || part === "content").map(({ change }) => change);
